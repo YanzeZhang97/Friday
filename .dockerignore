@@ -1,0 +1,8 @@
+**
+!docker/
+!docker/sim/
+!docker/sim/**
+!docker/mshab/
+!docker/mshab/**
+**/__pycache__/
+**/*.pyc

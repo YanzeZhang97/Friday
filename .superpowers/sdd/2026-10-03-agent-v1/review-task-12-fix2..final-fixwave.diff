@@ -1,0 +1,970 @@
+# Review package: task-12-fix2 -> final-fixwave (snapshot diff; no git in this repository)
+
+## Changed files
+Files docs/superpowers/specs/2026-10-03-agent-v1-design.md and docs/superpowers/specs/2026-10-03-agent-v1-design.md differ
+Files pilot/cap_pilot/agent/belief.py and pilot/cap_pilot/agent/belief.py differ
+Files pilot/cap_pilot/agent/decide.py and pilot/cap_pilot/agent/decide.py differ
+Files pilot/cap_pilot/agent/knowledge.py and pilot/cap_pilot/agent/knowledge.py differ
+Files pilot/cap_pilot/agent/loop.py and pilot/cap_pilot/agent/loop.py differ
+Files pilot/cap_pilot/agent/oracle_user.py and pilot/cap_pilot/agent/oracle_user.py differ
+Files pilot/cap_pilot/agent/routines.py and pilot/cap_pilot/agent/routines.py differ
+Files pilot/scripts/analyze_agent.py and pilot/scripts/analyze_agent.py differ
+Files pilot/tests/test_agent_loop.py and pilot/tests/test_agent_loop.py differ
+Files pilot/tests/test_agent_oracle.py and pilot/tests/test_agent_oracle.py differ
+Files pilot/tests/test_agent_persist.py and pilot/tests/test_agent_persist.py differ
+Files pilot/tests/test_agent_routines.py and pilot/tests/test_agent_routines.py differ
+
+## Full diff (unified, 10 context lines)
+diff -ruN -U10 task-12-fix2/docs/superpowers/specs/2026-10-03-agent-v1-design.md final-fixwave/docs/superpowers/specs/2026-10-03-agent-v1-design.md
+--- task-12-fix2/docs/superpowers/specs/2026-10-03-agent-v1-design.md	2026-10-06 15:03:11.796636144 -0500
++++ final-fixwave/docs/superpowers/specs/2026-10-03-agent-v1-design.md	2026-10-06 15:30:54.386866943 -0500
+@@ -63,22 +63,22 @@
+ | `routines.py` | the routine interface and the v1 routines (Section 3) |
+ | `decide.py` | `choose_next`; the fixed-order baseline policy for the ablation |
+ | `verify.py` | `Verdict` from evidence; reliability weights |
+ | `persist.py` | store layout, load / save, truth guard, version stamps |
+ | `knowledge.py` | bindings, distinctness facts, confirmed-extent statistics per environment |
+ | `loop.py` | the one-step loop; per-step agent record and evaluation sidecar |
+ | `oracle_user.py` | the simulated task giver |
+ 
+ Data structures (all agent-visible unless marked eval):
+ 
+-- `Candidate{id, center[x,y,z], extent[hx, hy, hz] (the horizontal sides, largest first, then the vertical side; aligned at execution 2026-10-03 with the pre-flight ruling E1), yaw, hd, shape_bin, camera, flags: {ratio, clusters, depth_gap, gripper, environment}}`; the votes (`image_id -> candidate id`) and witnesses (`image_id -> Witness`) live on the ObjectBelief and a candidate's support is derived from them.
+-- `Witness{image_id, routine, camera, elevation_deg}` (camera = the home camera or the view name; aligned at execution 2026-10-03 with the plan's data model). Two witnesses are **independent** when their `image_id` differs (different camera or view). **Each image holds one vote**: the most informed routine applied to that image casts it. VerifyMarked's answer on an image re-casts that image's vote (it sees the candidates; the grounding did not); a 'none' or unparsed answer leaves the grounding's vote in place. A second routine on the same image therefore never adds a supporter, it can only move one; the identity-cues spike showed that a single image re-asked reproduces its own error, and that agreement across two images does not.
++- `Candidate{id, center[x,y,z], extent[hx, hy, hz] (the horizontal sides, largest first, then the vertical side; aligned at execution 2026-10-03 with the pre-flight ruling E1), yaw, hd, shape_bin, camera, flags: {ratio, clusters, depth_gap, gripper, environment}, image_id}` (image_id: the image whose estimate created the candidate, None when not known; act's home-only rule reads it, R-44; aligned after the runs, 2026-10-06); the votes (`image_id -> candidate id`) and witnesses (`image_id -> Witness`) live on the ObjectBelief and a candidate's support is derived from them.
++- `Witness{image_id, routine, camera, elevation_deg}` (camera = the home camera or the view name; aligned at execution 2026-10-03 with the plan's data model). Two witnesses are **independent** when their `image_id` differs (different camera or view). **Each image holds one vote**: the most informed routine applied to that image casts it. VerifyMarked's answer on an image re-casts that image's vote (it sees the candidates; the grounding did not); a 'none' or unparsed answer leaves the grounding's vote in place. (Aligned after the runs, 2026-10-06: with one live candidate the check asks the yes/no form of 3.4 instead; a 'yes' casts the image's vote for that candidate and a 'no' withdraws the image's vote from it. The agent camera's 'yes' votes too, although that camera's yes/no carries weight 0 in verdicts (Section 5); unchanged in v1.) A second routine on the same image therefore never adds a supporter, it can only move one; the identity-cues spike showed that a single image re-asked reproduces its own error, and that agreement across two images does not.
+ - `ObjectBelief{name, prompt, candidates, status in {confirmed, contested, unverified, absent}, pose, shape_bin, binding}`.
+ - **Status rule.** Sort candidates by support (number of independent witnesses within 3 cm). `confirmed` when the leader has at least two independent supporters and the runner-up has none; `unverified` when the leader has one supporter and nothing else exists; `contested` otherwise (2 vs 1, 2 vs 2, 2 vs 4 are all contested: the stage-1 adoption rule stopped at the first agreeing view and adopted the ketchup with two supporters against the can's four); `absent` when no camera produced a mask.
+ - `SceneBelief{objects: name -> ObjectBelief, environment_id, step}`.
+ - `CapabilityEntry{key = routine|condition_key, alpha, beta, n, updated}` (Section 5); the cost is per routine and the version per table; the verifier enters as the update's weight and is not stored per entry (aligned at execution 2026-10-03). The table file stores the entries as a list of records so that it passes the truth guard like every other agent-visible file.
+ - `Evidence{kind in {physical, agreement, vlm_yesno_wrist | vlm_yesno_agent, human}, payload, reliability}`; `Verdict{outcome in {success, failure, ambiguous}, evidence: [Evidence], weight, reason, identity_weight}` (weight = the outcome's own reliability; identity_weight = the strongest witness that the acted object is the named one: human yes 1.0, agreement confirmed 0.8, wrist yes 0.5, else 0; aligned at execution 2026-10-03).
+ - `Action{routine, target, params}`; `StepRecord` (agent-visible) and `StepEval` (truth: landings of every candidate, true success, which candidate was right, oracle-visible facts used) written to separate files with the pilot's field-name guard.
+ 
+ Condition keys use agent-visible quantities only (the pilot's lesson: object identity and model scores are not conditions):
+ 
+ | Routine | Condition key |
+@@ -111,67 +111,80 @@
+ 3. **Doubt signals.** X3 (the two cameras' chosen single-view centres more than 3 cm apart), D (two prompts whose leading candidates lie within 3 cm; with
+    a distinctness fact for the pair, D alone makes both contested), the extent checks. W (Molmo's point outside the top text instance) is logged, not used:
+    stage 1 measured its false-alarm rate at 0.43 to 0.48. (Amended at execution, 2026-10-03: D marks both objects contested whether or not a distinctness fact exists for the pair, because the stage-1 evidence for D did not depend on such a fact; the flag is recomputed, set and cleared, whenever votes change (after GroundHome, VerifyMarked and ObserveView), so a resolved duplicate claim can confirm; the distinctness fact is stored with the clarification and read by the proactive clarification's budget.) Two language priors from Molmo text-only on the task vocabulary, cached per vocabulary:
+    *confusable pairs* (these scenes: ketchup ~ tomato sauce, butter ~ cream cheese box, milk ~ orange juice) drive the proactive clarification of
+    Section 4; *expected shape class per name* (can, bottle, box, carton, flat box) is logged against the candidate's shape bin and not acted on in v1.
+ 4. **VerifyMarked.** Candidates of the target projected into both home images (agent-computable; a candidate is *visible* when it projects inside the
+    image and the rendered depth there is not more than 3 cm nearer than the candidate, the spike's rule; aligned at execution 2026-10-03), lettered white discs (radius 15 px on the 2x render, letters shuffled), the *vocab* question
+    form ("The objects on the table are grocery items from this list: ... Which marked object is the {prompt}? Answer with the letter only, or 'none'").
+    Both cameras answer; each answer re-casts its image's vote for the picked candidate (Section 2). The status rule then decides; the routine does not adopt by
+    itself (two images agreeing after VerifyMarked is exactly the spike's 'agree' rule, 0.84 to 1.00 precision on different-object candidates). Molmo's 'none' carries no information (0 of 95 abstentions when the right body was unmarked) and is treated as no answer.
++   (Aligned after the runs, 2026-10-06: with one live candidate the check asks the yes/no form ("Is the marked object the {prompt}?") in each home camera that shows the
++   candidate, its vote as in Section 2; a camera that cannot ask (fewer than two visible marks for the vocab form, the candidate hidden for the yes/no form)
++   is skipped. Amended after the runs, 2026-10-06: a check in which no camera could ask is unavailable: no cost, no resolution action, no table update, and it is not
++   offered again on the same images; in the runs it was charged, spent a resolution action and was booked as a VerifyMarked.resolves failure.)
+ 5. **ObserveView.** The stage-1 view family (candidate-aware A-S, A-S2, A-C, A-C2, then S180, S90, S-90, S0, C180, C0, Ctop; pose-twin rule), availability
+    by IK over rolls plus `KinematicWorld` against the planning state built from the current leading candidates (contested neighbours contribute all their
+    candidates as obstacles), the real wrist camera posed at the IK configuration. The view's hybrid single-view estimate is a witness (one view = one image).
+    Views are taken one at a time; after each the status rule runs and `choose_next` decides again.
+ 6. **AskUser.** One question to the task giver with a marked image: "Is the object marked {letter} the {prompt}?" (one letter per question; several
+    candidates = several letters in one image, answered letter by letter). Preconditions: a home camera shows at least one candidate; the routine picks the
+    camera showing the most, and the policy does not offer the question when no candidate is visible (a view comes first). Cost 30 s equivalent (a design parameter, Section 9.5). The answer
+    becomes a human witness (reliability 1.0) and writes a binding and a distinctness fact (Section 7). (Amended at pre-flight, 2026-10-03: the in-loop question uses
+    the "which letter is the {prompt}" form of Section 8, one 30 s question per target instead of one per letter; a letter answer writes a binding for the name (the chosen
+    candidate's shape bin; the answer adds no exclusion) and no distinctness fact, which only the proactive clarification of a pair, asking about both names, writes.)
+ 7. **Act.** `Primitive` M-v4 grasp and place with the pilot's planner, obstacles = the leading candidates of confirmed objects plus every candidate of
+    contested objects. Returns the result object with the seven-stage failure log, contact observation and gripper width.
+ 8. **Verify.** Evidence after an action: physical (closed on nothing, held after lift, placed in the basket by the agent's own `PredicateEvaluator`),
+    agreement (the status rule's state), vlm_yesno from the wrist camera on the object in view ("Is the marked object the {prompt}?"). The verdict module is
+    blind to the decision's rationale: it receives the evidence list and the routine's postcondition only. `ambiguous` is a legal verdict and buys one more
+-   observation (Section 4).
++   observation (Section 4). (Aligned after the runs, 2026-10-06: in v1 the wrist yes/no is asked before the act, on the leader marked in the wrist camera's latest capture (the home image unless a drop re-perceived),
++   because the executor runs the whole pick-and-place as one call (4.5); placed is judged by the executor's stage checks (the release stage), which stand in
++   for the robot's own outcome sensing (Section 11), not by a PredicateEvaluator; an `ambiguous` verdict buys no further observation in v1: the 4.5
++   amendment moved it to version 2, so it goes to the case library, fails the step and updates nothing.)
+ 
+ ## 4. Decision policy (`choose_next`)
+ 
+ Order of business for a step with target T:
+ 
+ 1. **Proactive clarification (once per environment).** For each confusable pair in the task vocabulary without a stored binding for this environment:
+    run GroundHome for both names, mark all their candidates in the home agent image (or the camera where all are visible) and ask the task giver which letter is each name.
+    Store bindings and the distinctness fact. Budget: one question per pair per environment, ever. This is the compensation for a known deficit of the
+    grounding tool: the pilot showed that every witness the agent has agrees on the ketchup when asked for tomato sauce (scene 2: X3 fires on 40 % of these
+    rows, the right body is among the candidates in 2 of 15), so no amount of looking detects it.
+ 2. **Absent target** -> ObserveView once (the view that brings the expected region into frame) -> if still absent, AskUser("Is the {prompt} on the
+-   table?") -> if no, the step is infeasible and reported.
++   table?") -> if no, the step is infeasible and reported. (Aligned after the runs, 2026-10-06, R-41: if yes and the target is still not found, the step ends abstained, since the target exists,
++   not infeasible. Amended after the runs, 2026-10-06: the search view is planned around the fallback centre of the pre-flight ruling E9 (the mean of the other objects'
++   live candidates) whenever the target has no live candidate, also after a refutation within the step, and it is the first view of that plan not yet taken in
++   the step; it books its cost and ObserveView.available, but it is no resolution action and books no ObserveView.resolves (Section 5). In the runs a search
++   after a refutation took the first view of the plan made around the refuted leader.)
+ 3. **Confirmed target** -> Act.
+ 4. **Contested or unverified target.** For every applicable routine r (VerifyMarked once per image set, ObserveView over available views, AskUser within
+    budget): `p_r` = the table's predicted probability that the target's status becomes confirmed-and-right after r under its condition key, the product of the routine's two entries `resolves` (the status becomes confirmed) and `right_given_resolved` (Section 5),
+    `p_now` = the table's probability that the current leader is right given the status, `cost_r` in seconds. Score `(p_r - p_now) / cost_r`; take the
+    largest positive score. Budget: two resolution actions per target; then AskUser if a question is allowed (confusable name, or any name when the
+    leader's `p_now` is below 0.5; at most one in-loop question per target per episode), else Act on the leader with the verification threshold raised (the step counts as success only with a `success` verdict
+    whose identity_weight is at least 0.9 — in v1 only a human 'yes' reaches it, so an ActRaised step is ambiguous unless the task giver confirms; aligned at execution 2026-10-03). The identity entries pending from the resolution routines are updated as successes at the verdict's identity_weight and as failures at the physical weight only when the gripper closed on nothing (the other physical failures say nothing about identity). Views are offered in family order among those not yet taken; a view found unavailable at its IK and collision check costs the check (0.5 s) and no resolution action, and the policy decides again (aligned at execution 2026-10-03). (Amended at pre-flight, 2026-10-03: the budgets count per target per episode; each plan branch of a state is one episode with its own
+-   budget, and the questions-per-state measure of Section 9 is the mean over episodes.)
++   budget, and the questions-per-state measure of Section 9 is the mean over episodes.) (Aligned after the runs, 2026-10-06, R-42 and R-43: a question that finds no
++   candidate visible in a home camera is skipped: it costs nothing, counts no question, and no further question is offered in that step.)
+ 5. **After Act.** Verify. `failure` -> the failure table of Section 6. `ambiguous` -> recorded in the case library, treated as failure for the step, no
+    capability update. (Amended at planning, 2026-10-03: the executor runs grasp, lift, transport and release as one call, so the object is already in the
+    basket when the verdict arrives and a further look at "the object in the gripper" is not available; the extra observation moves to version 2 with a
+    staged executor.)
+ 6. **Contested neighbours** are not resolved; all their candidates are obstacles (free, conservative). If planning fails because of a phantom candidate
+    (the planner reports the blocking body), the neighbour is resolved with one VerifyMarked before the plan is retried. (Aligned at execution 2026-10-03: the
+    executor plans on one pose per object and takes the first feasible grasp, so "every candidate is an obstacle" is implemented as: the grasp candidate chosen
+    under the leaders must be the one chosen under every alternative hypothesis of the contested neighbours; a hypothesis that fails or chooses another grasp
+-   blocks, naming its neighbours.)
++   blocks, naming its neighbours.) (Amended after the runs, 2026-10-06: after the blocking neighbours' check the target's status is read again; a target that was
++   confirmed and no longer is is not acted on, and the policy decides again. In the runs the act was retried on the status read before the check.)
+ 
+-The ablation's **fixed-order policy** is stage 1's: ObserveView in family order until the status rule confirms, then AskUser, then Act with the same raised verification threshold as the expected-value policy's fallback (ActRaised), so that the two policies differ in their order only (aligned at execution 2026-10-03).
++The ablation's **fixed-order policy** is stage 1's: ObserveView in family order until the status rule confirms, then AskUser, then Act with the same raised verification threshold as the expected-value policy's fallback (ActRaised), so that the two policies differ in their order only (aligned at execution 2026-10-03). (Aligned after the runs, 2026-10-06: they differ in more than the order: the fixed order never runs VerifyMarked, takes views without the two-resolution budget (every view of the plan, within the step's cap of 16 actions) and asks without the question gate of 4.4 (a confusable name or p_now below 0.5); its absent-target and confirmed-target branches are the expected-value policy's.)
+ 
+ ## 5. Capability model
+ 
+ `CapabilityTable[(routine, condition_key)] = {alpha, beta, n, updated}` (cost per routine, version per table; aligned at execution 2026-10-03); `predict` returns the posterior mean, the 10th
+ percentile and n. Priors are the pilot's numbers with pseudo-count n0 = 10 (alpha = p n0, beta = (1 - p) n0); costs are the measured medians.
+ 
+ | Routine, condition | prior p | source |
+ |---|---|---|
+ | GroundHome leader right, status confirmed | 0.94 | two views agree -> wrong 5 to 6 % (identity cues, stage 1) |
+ | GroundHome leader right, status contested or unverified | 0.30 | disagree -> wrong 61 to 78 % |
+@@ -187,64 +200,68 @@
+ | AskUser | 1.00 (visible) / 0.00 (occluded -> "cannot tell") | oracle by construction |
+ | Act grasp success given target right, every shape bin | 0.88 (the mean of the deterministic ceilings 0.84 / 0.92; the environment is not a condition key, so no per-scene prior) | the deterministic ceilings; per-bin entries fill from outcomes |
+ | Verify yes/no detects a wrong object, wrist / agent camera | 0.44 (scene 1) 0.77 (scene 2) -> 0.55 / 0.08 | check 3 |
+ | Costs (s) | GroundHome 2.0; VerifyMarked 1.2 (two cameras, vocab form); ObserveView 3.5 (move 3.0 + render and check 0.5); AskUser 30; Act as executed | measured |
+ 
+ (Amended at pre-flight, 2026-10-03: the name-class rows become the one row above for a confirmed status with a confusable name without binding, because a single-key name-class row ties with the status rows and was never chosen; the 'name bound' row (0.90) is dropped: a bound name uses the status rows and its binding acts as an exclusion; a contested or unverified leader is 0.30 whatever the name class. The Act prior is the single mean 0.88. The priors file holds no two rows of one routine with the same number of keys that can both match one condition.)
+ 
+ Update rule: after a verified outcome, `alpha += w * success`, `beta += w * (1 - success)`, `n += w`, with `w` the verdict's weight: physical evidence
+ 1.0 (presence, geometry), human 1.0, agreement 0.8, wrist yes/no 0.5, agent-camera yes/no 0 (it says yes to 92 % of wrong objects). The Act entry is updated at the verdict's weight; the identity entries pending from the resolution routines at its identity_weight (Section 4.4). `ambiguous` never
+ updates. Availability is computed each time (IK and collision) and its rate per view is logged so the table's availability priors can be replaced by
+-counts. The table carries the version hash of the pinned modules (one per table; aligned at execution 2026-10-03); a table from another executor version is read-only: it predicts, is never updated and is not saved over.
++counts. The table carries the version hash of the pinned modules (one per table; aligned at execution 2026-10-03); a table from another executor version is read-only: it predicts, is never updated and is not saved over. (Aligned after the runs, 2026-10-06: besides the verified outcomes, the routines' own outcomes are booked at weight 1.0 as they happen: VerifyMarked.resolves after each marked check, ObserveView.available after each view's IK and collision check, ObserveView.resolves after each available view; the update rule above did not declare them. Amended after the runs, 2026-10-06: a search view for an absent target books its cost and ObserveView.available only, since it is no resolution action and one vote cannot confirm, and a marked check in which no camera could ask books nothing; in the runs both were booked as .resolves failures, results document Section 7 item 20.)
+ 
+ ## 6. Data flow and error handling
+ 
+ One step writes one `StepRecord` (agent-visible) and one `StepEval` (truth) line. Loop: perceive -> doubt -> decide -> execute -> verify -> update ->
+ predicate check; failure branches re-enter the loop with their evidence.
+ 
+ | Failure | Goes to | Evidence left |
+ |---|---|---|
+ | No mask in either camera | absent -> ObserveView -> AskUser -> infeasible | views searched |
+ | SAM3 or Molmo unreachable | stop the step, report (`PerceptionUnavailable`); never a silent fallback | infrastructure record |
+ | Budget exhausted, still contested | AskUser if allowed; else Act on the leader with the raised verification threshold | the contested flag travels with the outcome |
+ | Planning fails (collision / IK) | the executor's own candidate loop (three box offsets or four closing angles) is the retry; if an alternative candidate of a contested neighbour breaks the grasp plan, that neighbour is resolved with one VerifyMarked and the plan is retried once; then `unreachable`, step fails | availability record |
+-| Unexpected contact on approach | the executor reports the stage (`grasp_exec` with the target pushed or the fingers touching before closing); the step fails and the contact fields go to the case library (amended at planning: turning the contact point into a candidate needs the staged executor of version 2) | contact log |
++| Unexpected contact on approach | the executor reports the stage (`grasp_exec` with the target pushed or the fingers touching before closing); the step fails and the contact fields go to the case library (amended at planning: turning the contact point into a candidate needs the staged executor of version 2; aligned after the runs, 2026-10-06: the v1 case row holds the belief, the actions and the verdict, whose physical evidence carries the failure stage, closed on nothing and held after lift, and no contact fields) | contact log |
+ | Closed on nothing | the leader is refuted and removed; status recomputed; back to decide | refutation record |
+-| Dropped after lift | re-perceive from the wrist at close range, retry once | geometry outcome for the corrector and the table |
+-| Verdict ambiguous | one more observation; then case library, step failure, no table update | case-library entry |
++| Dropped after lift | re-perceive from the wrist at close range, retry once (aligned after the runs, 2026-10-06: v1 captures both home cameras again (the wrist camera from where the failed call left the arm) and grounds the target once more; that wrist image is filed as non-home (R-38), so its cloud is not corrected and feeds no contact learning: it teaches the corrector nothing) | geometry outcome for the corrector and the table |
++| Verdict ambiguous | one more observation; then case library, step failure, no table update (aligned after the runs, 2026-10-06: the extra observation moved to version 2 with the 4.5 amendment; v1 goes to the case library directly) | case-library entry |
+ 
+ Principles: infrastructure errors fail closed; perception doubt fails open (a doubt produces an action, never a crash); every branch leaves evidence in the
+ belief; the verifier never sees why the decision was made.
+ 
+ ## 7. Persistence and world knowledge
+ 
+ Store: `outputs/agent/<run>/store/` with `capability.json`, `corrector.json` (the existing k tables and their contact counts), `knowledge_<environment_id>.json` (one file per environment),
+-`cases.jsonl`; every file stamped with the module version hash and the environment id.
++`cases.jsonl`; every file stamped with the module version hash and the environment id. (Aligned after the runs, 2026-10-06: the runs used `outputs/pilot/agent_<scene>_<arm>/store/`, the ask-cost sweep `outputs/pilot/agent_<scene>_ask<cost>/store/`.)
+ 
+ Persisted across steps and states: the capability table; the corrector tables; per environment the bindings `{name -> {shape_bin, excludes: [names],
+ question_record, created}}`, the distinctness facts `{(a, b) -> different}`, and the confirmed-extent statistics per shape bin (the environment check's
+ threshold); the failure case library (belief, decision, evidence, verdict; eval fields in the sidecar). Bindings are applied as shape expectations and exclusions in grounding: a candidate whose shape bin contradicts the name's binding, or whose shape
+-bin is the one bound to a name declared different from it while its own bound bin differs (two distinct bodies may share a bin, so a name without a bin excludes nothing; aligned at execution 2026-10-03), loses its support (instances move between states, so bindings are by shape bin, not position).
++bin is the one bound to a name declared different from it while its own bound bin differs (two distinct bodies may share a bin, so a name without a bin excludes nothing; aligned at execution 2026-10-03), loses its support (instances move between states, so bindings are by shape bin, not position). (Amended after the runs, 2026-10-06: an answer whose shape bin differs from the bound one keeps the earlier bin and is recorded in the binding under `conflicts` ({new_bin, question_record}), so an exclusion never flips silently; in the run version a later answer with another bin replaced the earlier one, and the final review found no such flip in the 26 runs.)
+ 
+ Not persisted: per-step beliefs (state, not knowledge), raw frames (except the marked images of asked questions and sampled audits), any free-text
+ reflection, anything derived from the truth.
+ 
+ Update rules: self-knowledge (table, corrector) only from agent-visible verified outcomes with the weights of Section 5; world knowledge only from the task
+ giver's answers and from interaction (a refuted candidate, a contact). Environment change (a new scene id) starts a new knowledge entry; the capability
+ table carries over.
+ 
+ ## 8. Human interface and the simulated task giver
+ 
+ Questions: the single-letter yes/no form and the "which letter is {name}" form, always with the marked image. The oracle task giver (`oracle_user.py`)
+ answers from the layout's true identities of the marked candidates, which is what a person who knows what they meant would answer from the image. It
+ answers "cannot tell" when the asked candidate is occluded or outside the image (the visibility flag), and refuses any question that is not about a marked
+-candidate. It counts questions and time. Its use of the truth is declared here and confined to this module; the agent sees only the answer text.
++candidate. It counts questions and time. (Amended after the runs, 2026-10-06: the task giver judges the drawn marks only, as a person looking at the picture would: a mark
++whose candidate is hidden or outside the chosen camera's image is not drawn and not judged, so a "which" question whose right body carries no drawn mark is
++answered "none" (a person sees no right letter), and "cannot tell" stays the yes/no form's answer when the asked candidate is occluded or outside the image;
++the agent's "none" refutes only the drawn candidates. In the runs the task giver judged every marked candidate and answered "cannot tell" when the right body's
++mark was not drawn, results document Section 7 item 20 (a). Aligned after the runs, 2026-10-06: it counts questions, not time; the loop charges the ask cost.) Its use of the truth is declared here and confined to this module; the agent sees only the answer text.
+ 
+ ## 9. Evaluation and testing
+ 
+ 9.1 Arms, all on the same states and seeds (scene 1: the 336 layouts of `transfer_v2`; scene 2: the 144 layouts of `transfer_scene2`; k perturbations
+ each, k fixed by the power estimate of 9.6, 3 by default; ablations with k = 1), paired by (layout, k, plan):
+ 
+ | Arm | Content | Question |
+ |---|---|---|
+ | B0 | text grounding, one-shot perception, the current executor (re-run in both scenes with the current code; the earlier x_text and o_binned_s0 runs are not comparable versions) | the ASPIRE-style baseline |
+ | B1 | hybrid grounding, one-shot, no doubt handling | the value of the better grounding alone |
+diff -ruN -U10 task-12-fix2/pilot/cap_pilot/agent/belief.py final-fixwave/pilot/cap_pilot/agent/belief.py
+--- task-12-fix2/pilot/cap_pilot/agent/belief.py	2026-10-06 15:03:11.766635981 -0500
++++ final-fixwave/pilot/cap_pilot/agent/belief.py	2026-10-06 15:30:54.356866774 -0500
+@@ -8,21 +8,21 @@
+ from cap_pilot.amodal import HD_EDGES
+ from cap_pilot.layouts import band_of
+ 
+ STATUSES = ("confirmed", "contested", "unverified", "absent")
+ GRIPPER_OPENING_M = 0.08          # Franka hand opening: a grasp target's smaller horizontal side (hy) cannot exceed it (spec 3.2 c)
+ RATIO_FACTOR = 2.0                # the same body's largest horizontal side (hx) differing by more than this between the two cameras (spec 3.2 a)
+ CLUSTER_EPS_M = 0.005             # DBSCAN eps of the pilot's cleaner; two clusters each above CLUSTER_MIN_SHARE of the points = not one object (spec 3.2 b)
+ CLUSTER_MIN_SHARE = 0.30
+ DEPTH_GAP_M = 0.03                # a jump above this in the sorted camera distances inside one mask (spec 3.2 b)
+ ENV_EXTENT_FACTOR = 2.0           # largest side above this times the environment's 90th percentile for the shape bin (spec 3.2 d)
+-ENV_EXTENT_INITIAL_M = 0.20       # the living-room scenes' labelled initial value of that percentile (spec 3.2 d); the knowledge store replaces it
++ENV_EXTENT_INITIAL_M = 0.20       # the living-room scenes' labelled initial threshold (spec 3.2 d): twice the initial 90th percentile 0.10 m (knowledge.ENV_P90_INITIAL_M); the knowledge store's counts replace the percentile
+ 
+ 
+ def shape_bin(hd: float) -> str:
+     return "flat" if hd < HD_EDGES[0] else ("medium" if hd < HD_EDGES[1] else "tall")
+ 
+ 
+ def ordered_extent(extent, R=None) -> list:
+     """[hx, hy, hz] from a box's side lengths and its axes R (columns, as `ObjectEstimate.R`): hz is the side along the axis with the largest |z|
+     component, hx >= hy the other two. With R None the input is already in this convention (only hx and hy are put in order)."""
+     e = [float(v) for v in extent]
+@@ -73,21 +73,21 @@
+     prompt: str
+     candidates: list = field(default_factory=list)
+     votes: dict = field(default_factory=dict)        # image_id -> candidate id (one vote per image)
+     witnesses: dict = field(default_factory=dict)    # image_id -> Witness (the routine that cast the vote)
+     refuted: list = field(default_factory=list)      # candidate ids refuted by the task giver's 'no' or by a closing on nothing
+     excluded: list = field(default_factory=list)     # candidate ids excluded by a binding (knowledge.apply_bindings)
+     human: str | None = None                          # candidate id the task giver confirmed
+     status: str = "absent"
+     d_flag: bool = False                              # duplicate claim with another object (SceneBelief.apply_duplicate_claims)
+     name_class: str = "plain"                         # plain | confusable_unbound | bound (knowledge.name_class)
+-    pose: dict | None = None                          # {"center": [x, y, z], "yaw": float | None} for the executor (routines.act)
++    pose: dict | None = None                          # {"center": [x, y, z], "yaw": float | None, "candidate": id} for the executor (routines.act); valid only for the candidate it was fitted for (R-21)
+ 
+     def add_candidate(self, center, extent, yaw, hd, camera: str, points=None, image_id: str | None = None) -> Candidate:
+         """A new candidate, or the existing one whose centre lies within AGREE_M (deduplication). `extent` is [hx, hy, hz] (`ordered_extent`).
+         `image_id` is stored on a new candidate only: a deduplicated hit keeps the id of the image that created it (R-44)."""
+         c = np.asarray(center, float)
+         for cand in self.candidates:
+             if np.linalg.norm(cand.xy - c[:2]) < AGREE_M:
+                 if cand.points is None and points is not None:
+                     cand.points = points
+                 return cand
+diff -ruN -U10 task-12-fix2/pilot/cap_pilot/agent/decide.py final-fixwave/pilot/cap_pilot/agent/decide.py
+--- task-12-fix2/pilot/cap_pilot/agent/decide.py	2026-10-06 15:03:11.767635987 -0500
++++ final-fixwave/pilot/cap_pilot/agent/decide.py	2026-10-06 15:30:54.357866780 -0500
+@@ -18,21 +18,21 @@
+     resolutions: int = 0
+     questions: int = 0
+     verified: bool = False
+     views_taken: list = field(default_factory=list)
+     grasp_attempts: int = 0
+     searched: bool = False
+ 
+ 
+ @dataclass
+ class Options:
+-    views: list                 # [(name, tier, available)] in ORDER
++    views: list                 # [(name, tier, offered)] in ORDER; offered = not yet taken in this step (availability is found at the view's IK check, spec 4.4)
+     all_visible: bool           # every live candidate visible in both home cameras
+     n_images: int = 2
+     ask_allowed: bool = True    # False in the no-AskUser ablation
+     ask_visible: bool = True    # some live candidate is visible in a home camera (a marked question needs one; spec 3.6)
+ 
+ 
+ @dataclass
+ class Action:
+     routine: str
+     target: str
+diff -ruN -U10 task-12-fix2/pilot/cap_pilot/agent/knowledge.py final-fixwave/pilot/cap_pilot/agent/knowledge.py
+--- task-12-fix2/pilot/cap_pilot/agent/knowledge.py	2026-10-06 15:03:11.767635987 -0500
++++ final-fixwave/pilot/cap_pilot/agent/knowledge.py	2026-10-06 15:30:54.356866774 -0500
+@@ -16,27 +16,34 @@
+     bindings: dict = field(default_factory=dict)
+     facts: dict = field(default_factory=dict)
+     extents: dict = field(default_factory=dict)
+     clarified: list = field(default_factory=list)
+ 
+     @staticmethod
+     def pair_key(a: str, b: str) -> str:
+         return "|".join(sorted((a, b)))
+ 
+     def bind(self, name: str, shape_bin: str | None, excludes: list, question_record: dict) -> None:
+-        """A binding from the task giver's answer. An answer without a shape bin ('none', 'cannot tell') never erases a bin learned earlier, the
+-        exclusions accumulate, the latest question record is kept."""
++        """A binding from the task giver's answer. An answer without a shape bin ('none', 'cannot tell') never erases a bin learned earlier; an answer
++        with another bin than the bound one keeps the earlier bin and is listed under "conflicts" ({new_bin, question_record}), so an exclusion never
++        flips silently (amended after the runs, 2026-10-06); the exclusions accumulate, the latest question record is kept."""
+         old = self.bindings.get(name, {})
++        conflicts = list(old.get("conflicts", []))
+         if shape_bin is None:
+             shape_bin = old.get("shape_bin")
++        elif old.get("shape_bin") is not None and shape_bin != old["shape_bin"]:
++            conflicts.append({"new_bin": shape_bin, "question_record": dict(question_record)})
++            shape_bin = old["shape_bin"]
+         self.bindings[name] = {"shape_bin": shape_bin, "excludes": sorted(set(old.get("excludes", [])) | set(excludes)), "question_record": dict(question_record),
+                                "created": old.get("created") or time.strftime("%Y-%m-%d %H:%M:%S")}
++        if conflicts:
++            self.bindings[name]["conflicts"] = conflicts
+ 
+     def declare_different(self, a: str, b: str) -> None:
+         self.facts[self.pair_key(a, b)] = "different"
+ 
+     def different(self, a: str, b: str) -> bool:
+         return self.facts.get(self.pair_key(a, b)) == "different"
+ 
+     def distinct_pairs(self) -> set:
+         return {tuple(k.split("|")) for k, v in self.facts.items() if v == "different"}
+ 
+diff -ruN -U10 task-12-fix2/pilot/cap_pilot/agent/loop.py final-fixwave/pilot/cap_pilot/agent/loop.py
+--- task-12-fix2/pilot/cap_pilot/agent/loop.py	2026-10-06 15:03:11.767635987 -0500
++++ final-fixwave/pilot/cap_pilot/agent/loop.py	2026-10-06 15:30:54.357866780 -0500
+@@ -146,24 +146,31 @@
+         ctx.keep.extend([ctx.frames, ctx.frames_hi])
+         ctx.frames, ctx.frames_hi = ctx.est.capture_views(seg=False), ctx.est.capture_views(seg=False, scale=2)
+         ctx.tag = ctx.tag + "+r"
+         ctx.nonhome_images.add(f"{ctx.tag}:robot0_eye_in_hand")
+         ob = belief.objects[target]
+         ob.human = None                                              # a pick names a position that no longer holds; the identity knowledge survives in the binding (R-35)
+         ob.votes.clear(); ob.witnesses.clear(); ob.update_status()
+         R.ground_home(ctx, belief, [target], target)
+         self._views = None
+ 
+-    def _observe(self, belief: SceneBelief, ob: ObjectBelief, params: dict) -> dict:
+-        """One view (spec 3.5): available only if the IK solution is free with the leaders and under every alternative of the contested neighbours."""
++    def _observe(self, belief: SceneBelief, ob: ObjectBelief, params: dict, taken=()) -> dict:
++        """One view (spec 3.5): available only if the IK solution is free with the leaders and under every alternative of the contested neighbours. A search
++        (absent target) plans the views again around the fallback centre (ruling E9: a plan made around a leader refuted since then would aim at it) and takes
++        the first view of that plan not in `taken`, the views taken in this step (fixed after the runs, 2026-10-06)."""
++        if params.get("search") and not ob.cands_for_marking():
++            self._views = None
+         views = self._view_plan(belief, ob)
+-        view = next((v for v in views if v["name"] == params.get("view")), views[0] if (params.get("search") and views) else None)
++        if params.get("search"):
++            view = next((v for v in views if v["name"] not in taken), None)
++        else:
++            view = next((v for v in views if v["name"] == params.get("view")), None)
+         if view is None:
+             return {"view": None, "available": False, "resolves": False, "tier": None}
+         hyps, capped = R.hypotheses(belief, ob.name, R.HYPOTHESES_CAP)
+         plan_ctxs = [CheckContext(poses=R.plan_state(self.ctx, belief)[0].poses)] + [CheckContext(poses=R.plan_state(self.ctx, belief, hypothesis=h)[0].poses) for h in hyps]
+         rec, ev = R.observe_view(self.ctx, ob, view, plan_ctxs, CheckContext(poses=self.ctx.scene.world_state().poses), grasp_target=True, hypotheses_capped=capped, belief=belief)
+         self._eval_views.append(ev)
+         return rec
+ 
+     def _landing(self, cand) -> str:
+         return "<none>" if cand is None else landing(np.asarray(cand.center, float)[:2], self.truth, self._target)
+@@ -211,41 +218,47 @@
+             a_rec = action.to_dict(); actions.append(a_rec)
+             a_rec["cost_s"], a_rec["resolution"] = 0.0, False                # charged seconds and whether a resolution action was spent, set below (R-37)
+             if action.routine == "Infeasible" or (action.routine == "ActRaised" and cfg.abstain_without_ask):
+                 missing = action.routine == "Infeasible" and on_table_yes          # the task giver says it is on the table; the agent cannot find it (R-41)
+                 infeasible = action.routine == "Infeasible" and not missing; abstained = not infeasible
+                 a_rec["result"] = {"reason": "on the table but not found"} if missing else "stop"; break
+             if action.routine == "VerifyMarked":
+                 res = R.verify_marked(ctx, ob, belief=belief); counters.verified = True
+                 if res.get("skipped"):                                                   # nothing to mark: no cost, no resolution action, no update
+                     a_rec["result"] = res; continue
++                if res["answers"] and all(x.get("skipped") for x in res["answers"]):     # no camera could ask: unavailable as above, and not offered again on these images (fixed after the runs)
++                    a_rec["result"] = {**{k: v for k, v in res.items() if k != "answers"}, "skipped": "no camera could ask"}; a_rec["answers"] = res["answers"]; continue
+                 counters.resolutions += 1; a_rec["resolution"] = True; charge(a_rec, table.cost("VerifyMarked"))
+                 cond = {"n_cands": res["n_cands"], "all_visible": res["all_visible"]}
+                 upd("VerifyMarked.resolves", cond, res["resolves"], 1.0)
+                 if res["resolves"]:
+                     pending.append(("VerifyMarked.right", cond))
+                 resolution_landings.append({"routine": "VerifyMarked", "landing_after": self._landing(ob.leader()[0])})
+                 a_rec["result"] = {k: v for k, v in res.items() if k != "answers"}; a_rec["answers"] = res["answers"]; continue
+             if action.routine == "ObserveView":
+-                res = self._observe(belief, ob, action.params)
+-                if action.params.get("search"):
+-                    counters.searched = True
++                search = bool(action.params.get("search"))                              # an absent target's search view (fixed after the runs: no resolution action)
++                res = self._observe(belief, ob, action.params, taken=counters.views_taken)
++                if search:
++                    counters.searched = True; a_rec["search"] = True
++                    if res.get("view") is None:                                          # every view of the plan already taken: nothing checked, nothing charged
++                        a_rec["result"] = {**res, "skipped": "every view taken"}; continue
+                 if res.get("view"):
+                     counters.views_taken.append(res["view"])
+                 charge(a_rec, table.cost("ObserveView") if res.get("available") else VIEW_CHECK_S)   # an unavailable view: the IK check only, no move, no resolution action
+                 if res.get("tier"):
+                     upd("ObserveView.available", {"tier": res["tier"]}, res["available"], 1.0)
+                 if res.get("available"):
+-                    counters.resolutions += 1; a_rec["resolution"] = True
+-                    upd("ObserveView.resolves", {"tier": res["tier"]}, res["resolves"], 1.0)
+-                    if res["resolves"]:
+-                        pending.append(("ObserveView.right", {"tier": res["tier"]}))
++                    if not search:                                                       # a search books its cost and the availability only: one vote cannot confirm
++                        counters.resolutions += 1; a_rec["resolution"] = True
++                        upd("ObserveView.resolves", {"tier": res["tier"]}, res["resolves"], 1.0)
++                        if res["resolves"]:
++                            pending.append(("ObserveView.right", {"tier": res["tier"]}))
+                     resolution_landings.append({"routine": f"ObserveView:{res['view']}", "landing_after": self._landing(ob.leader()[0])})
+                 a_rec["result"] = res; continue
+             if action.routine == "AskUser":
+                 res = R.ask_user(ctx, ob, action.params.get("kind", "which"), belief=belief)
+                 a_rec["result"] = res
+                 if res.get("skipped"):                                                   # nothing visible to mark: no question asked, no time, no question spent (R-42)
+                     ask_blocked = True; continue                                         # and none offered again in this step (R-43)
+                 counters.questions += 1; charge(a_rec, cfg.ask_cost)
+                 if res["kind"] == "on_table" and res["answer"] != "yes":
+                     infeasible = True; break
+@@ -258,28 +271,31 @@
+             a_rec["pre_checks"] = []                                                    # the wrist yes/no and the blocked neighbours' VerifyMarked runs (R-37)
+             pre = None if cfg.oneshot else R.yes_no_check(ctx, ob, "robot0_eye_in_hand")
+             if pre is not None:
+                 evidence.append(pre); charge(a_rec, table.cost("YesNoCheck")); a_rec["pre_checks"].append({"routine": "YesNoCheck", "cost_s": table.cost("YesNoCheck")})
+             status_before_act = ob.status
+             cbin = belief.clearance_bin(target)                       # the Act key from the belief (spec 2, amended at pre-flight)
+             attempt_id = call_id if counters.grasp_attempts == 0 else f"{call_id}-a{counters.grasp_attempts + 1}"   # a grasp retry is its own executor call (R-33)
+             attempt = {"attempt_id": attempt_id, "leader_landing": self._landing(ob.leader()[0]),          # eval only: the scene this act meets (R-34, R-36)
+                        "candidate_landings": {c.id: self._landing(c) for c in ob.candidates}}
+             rec_call, info = R.act(ctx, belief, target, DESTS[dest], attempt_id, rng, refit=not cfg.oneshot)
++            redecide = False
+             if rec_call is None and info.get("blocked"):
+                 blocked_log.append(info["blocked"])
+                 for n in info["blocked"]:
+                     if cfg.verify_allowed:
+                         R.verify_marked(ctx, belief.objects[n], belief=belief); charge(a_rec, table.cost("VerifyMarked"))
+                         a_rec["pre_checks"].append({"routine": "VerifyMarked", "target": n, "cost_s": table.cost("VerifyMarked")})
+-                attempt["attempt_id"] = attempt_id + "-r"
+-                rec_call, info = R.act(ctx, belief, target, DESTS[dest], attempt_id + "-r", rng, hypotheses_cap=0, refit=not cfg.oneshot)
++                redecide = not cfg.oneshot and status_before_act == "confirmed" and ob.status != "confirmed"   # the check moved the target's status: never act on a stale one (fixed after the runs)
++                if not redecide:
++                    attempt["attempt_id"] = attempt_id + "-r"
++                    rec_call, info = R.act(ctx, belief, target, DESTS[dest], attempt_id + "-r", rng, hypotheses_cap=0, refit=not cfg.oneshot)
+             acted = rec_call is not None
+             if acted:
+                 attempts.append(attempt); self.call_records.append(rec_call); self._refresh_truth()     # attempts[i] describes call_records[i]
+                 charge(a_rec, float(rec_call.sim_seconds))
+                 evidence.append(R.physical_evidence(rec_call))
+                 evidence.append(Evidence("agreement", {"status": status_before_act}))      # the status rule's state before acting is the identity witness (spec 3.8)
+                 verdict = verdict_from(evidence, "placed")
+                 if raised and verdict.outcome == "success" and verdict.identity_weight < action.params.get("min_verdict_weight", 0.9):
+                     verdict = verdict_from(evidence + [], "placed"); verdict.outcome = "ambiguous"; verdict.reason += "; raised threshold not met"
+                 if verdict.outcome != "ambiguous":
+@@ -293,26 +309,32 @@
+                             upd(routine, cond, False, verdict.weight)
+                     pending = []
+                     if verdict.outcome == "success" and lead is not None and lead.extent:
+                         ctx.knowledge.record_extent(lead.shape_bin, lead.extent)
+                 geo = getattr(ctx, "_last_geometry", None)
+                 learn = R.learn_from_contact(ctx, rec_call, geo, target)
+                 if learn is not None:
+                     a_rec["contact_learning"] = {k: v for k, v in learn.items() if k != "key"} | {"key": list(learn.get("key") or [])}
+             a_rec["result"] = {"acted": acted, "blocked": info.get("blocked", []), "status_before_act": status_before_act, "grasp_candidate": info.get("grasp_candidate"),
+                                "grasp_ok_leaders": info.get("grasp_ok_leaders"), "unperceived": (info.get("plan_state_info") or {}).get("unperceived", [])}
++            if redecide:                                                                 # nothing executed: the next act runs its own pre-checks
++                evidence = []; a_rec["result"]["retry"] = "re-decided after the neighbours' check"; continue
+             if acted and verdict.outcome == "failure" and not cfg.oneshot and counters.grasp_attempts < cfg.budget.grasp_retries:   # spec Section 6: one retry
+-                counters.grasp_attempts += 1
+                 phys = next((e.payload for e in reversed(evidence) if e.kind == "physical"), {}); lead = ob.leader()[0]   # the agreement item comes last (R-15)
+-                if phys.get("closed_on_nothing") and lead is not None:
+-                    ob.refuted.append(lead.id); ob.update_status(); belief.apply_duplicate_claims(ctx.knowledge.distinct_pairs()); evidence = []; a_rec["result"]["retry"] = "leader refuted"; continue
++                if phys.get("closed_on_nothing") and lead is not None:                   # grasp_attempts counts a retry that runs (fixed after the runs)
++                    counters.grasp_attempts += 1
++                    ob.refuted.append(lead.id); ob.update_status(); belief.apply_duplicate_claims(ctx.knowledge.distinct_pairs()); evidence = []; a_rec["result"]["retry"] = "leader refuted"
++                    if not ob.cands_for_marking():
++                        self._views = None                                               # nothing live left: the search is planned around the fallback centre (ruling E9)
++                    continue
+                 if rec_call.failure_stage in ("lift", "transport_exec"):
++                    counters.grasp_attempts += 1
+                     self._reperceive(belief, target); counters.verified = not cfg.verify_allowed; evidence = []; a_rec["result"]["retry"] = "re-perceived"; continue   # new image set: VerifyMarked may run once more (where the arm allows it)
+             break
+ 
+         outcome = ("infeasible" if infeasible else "abstained" if abstained else (verdict.outcome if verdict is not None else "failure"))
+         agent_rec = {**self.base, "plan": plan, "call_index": call_index, "call_id": call_id, "target": target, "dest": dest, "arm": cfg.arm,
+                      "status_home": status_home,
+                      "n_cands_home": len(ob.candidates), "actions": actions, "proactive": self.proactive_log, "acted": acted, "raised": raised, "abstained": abstained,
+                      "verdict": (None if verdict is None else verdict.to_dict()), "outcome_agent": outcome, "time_s": float(time_s), "questions": counters.questions,
+                      "updates": updates, "blocked": blocked_log, "geometry": info.get("geometry"), "clearance_bin": cbin,
+                      "status_final": ob.status, "grasp_attempts": counters.grasp_attempts,
+diff -ruN -U10 task-12-fix2/pilot/cap_pilot/agent/oracle_user.py final-fixwave/pilot/cap_pilot/agent/oracle_user.py
+--- task-12-fix2/pilot/cap_pilot/agent/oracle_user.py	2026-10-06 15:03:11.766635981 -0500
++++ final-fixwave/pilot/cap_pilot/agent/oracle_user.py	2026-10-06 15:30:54.356866774 -0500
+@@ -1,13 +1,16 @@
+ """The simulated task giver (spec Section 8). It answers questions about marked candidates from the layout's true identities, as a person who knows what
+-they meant would answer from the picture: a letter, 'none', 'yes', 'no', or 'cannot tell' when the asked candidate is hidden. This is the one declared use of
+-the truth inside the agent's process; the agent receives the answer text only."""
++they meant would answer from the picture: it judges the drawn marks only (a mark is drawn when its candidate is visible in the image). Answers: a letter,
++'none' when no drawn mark is on the named body (also when the right body's mark is not drawn: a person sees no right letter), 'yes', 'no', or 'cannot
++tell' when the candidate a yes/no question asks about is hidden or outside the image. (Amended after the runs, 2026-10-06: the run version judged every
++marked candidate, drawn or not, and answered 'cannot tell' to a 'which' question whose right mark was not drawn.) This is the one declared use of the
++truth inside the agent's process; the agent receives the answer text only."""
+ from __future__ import annotations
+ from cap_pilot.grounding import landing
+ 
+ KINDS = ("which", "yesno", "on_table")
+ 
+ 
+ class OracleTaskGiver:
+     def __init__(self, truth_xy_fn):
+         self._truth = truth_xy_fn
+         self.questions = 0
+@@ -23,18 +26,14 @@
+             self.questions += 1
+             truth = self._truth()
+             marks = q.get("marks", {})
+             if kind == "on_table":
+                 out["answer"] = "yes" if q["object"] in truth else "no"
+             elif kind == "yesno":
+                 m = marks.get(q.get("letter"))
+                 if m is not None:
+                     out["answer"] = "cannot tell" if not m.get("visible", True) else ("yes" if self._on_body(m, q["object"], truth) else "no")
+             else:
+-                right = [L for L, m in marks.items() if self._on_body(m, q["object"], truth)]
+-                if not right:
+-                    out["answer"] = "none"
+-                else:
+-                    vis = [L for L in right if marks[L].get("visible", True)]
+-                    out["answer"] = vis[0] if vis else "cannot tell"
++                right = [L for L, m in marks.items() if m.get("visible", True) and self._on_body(m, q["object"], truth)]   # the drawn marks only
++                out["answer"] = right[0] if right else "none"
+         self.log.append({"kind": kind, "object": q.get("object"), "prompt": q.get("prompt"), "letters": sorted(q.get("marks", {})), "answer": out["answer"]})
+         return out
+diff -ruN -U10 task-12-fix2/pilot/cap_pilot/agent/routines.py final-fixwave/pilot/cap_pilot/agent/routines.py
+--- task-12-fix2/pilot/cap_pilot/agent/routines.py	2026-10-06 15:03:11.767635987 -0500
++++ final-fixwave/pilot/cap_pilot/agent/routines.py	2026-10-06 15:30:54.357866780 -0500
+@@ -252,40 +252,42 @@
+     return best
+ 
+ 
+ def _marks_dict(cands: list, letters: list, vis: dict) -> dict:
+     return {L: {"center": [float(v) for v in c.center], "visible": bool(vis[L]["visible"])} for L, c in zip(letters, cands)}
+ 
+ 
+ def ask_user(ctx: Context, ob: ObjectBelief, kind: str = "which", belief=None) -> dict:
+     """Spec 3.6 (amended at pre-flight) and 8: one "which letter" question with a marked image; the answer is a human witness. A letter confirms that
+     candidate and writes a binding for the name (its shape bin; no new exclusion, no distinctness fact: those come from the proactive clarification of a
+-    pair); 'none' refutes every marked candidate."""
++    pair; `knowledge.bind` keeps an earlier, different bin and records the conflict). 'none' refutes the candidates whose marks were drawn: the task giver
++    judges what the image shows, so it says nothing about a candidate hidden in that camera (amended after the runs, 2026-10-06: the run version refuted
++    every marked candidate)."""
+     if kind == "on_table":
+         a = ctx.oracle.answer({"kind": "on_table", "object": ob.name, "prompt": ob.prompt, "marks": {}})["answer"]
+         return {"kind": kind, "answer": a, "status_after": ob.status, "resolves": False, "image": None}
+     cands, letters, by = _marks_for(ctx, ob, "ask")
+     cam, n_vis, vis = _best_camera(ctx, cands, letters)
+     if n_vis == 0:
+         return {"kind": kind, "camera": cam, "n_visible": 0, "letters": letters, "answer": "no_visible_candidate", "skipped": True, "status_after": ob.status, "resolves": False, "image": None}
+     marks = _marks_dict(cands, letters, vis)
+     img_path = None
+     if ctx.save_image is not None:
+         img_path = ctx.save_image(f"{ctx.tag}_{ob.name}_{cam}_ask", draw_markers(ctx.frames_hi[cam].rgb, [(vis[L]["uv"], L) for L in letters if vis[L]["visible"]]))
+     a = ctx.oracle.answer({"kind": "which", "object": ob.name, "prompt": ob.prompt, "marks": marks})["answer"]
+     bound = None
+     if a in by:
+         ob.human, bound = by[a].id, by[a].shape_bin
+         kept = ctx.knowledge.bindings.get(ob.prompt, {}).get("excludes", [])          # an earlier pair clarification's exclusion stays
+         ctx.knowledge.bind(ob.prompt, bound, kept, {"kind": "which", "answer": a, "tag": ctx.tag, "image": img_path})
+     elif a == "none":
+-        ob.refuted.extend(c.id for c in cands if c.id not in ob.refuted)
++        ob.refuted.extend(c.id for L, c in zip(letters, cands) if vis[L]["visible"] and c.id not in ob.refuted)      # the drawn candidates only
+     _recheck_duplicates(ctx, belief)
+     status = ob.update_status()
+     return {"kind": kind, "camera": cam, "n_visible": n_vis, "letters": letters, "answer": a, "status_after": status, "resolves": status == "confirmed",
+             "image": img_path, "bound": bound}
+ 
+ 
+ def clarify_pair(ctx: Context, belief: SceneBelief, prompt_a: str, prompt_b: str) -> dict:
+     """Spec 4.1: the proactive clarification of a confusable pair, once per environment: both names' candidates in one marked image, one question per name;
+     the answers become bindings (shape bin, exclusion) and a distinctness fact. The record's id "{environment_id}:{a}~{b}" (names sorted) counts the pair
+     once however many step records carry it (gate E-3); `tag` says in which state it was asked."""
+@@ -339,22 +341,24 @@
+         return None
+     v = visible(ctx.frames_hi[cam], lead.center)
+     if not v["visible"]:
+         return None
+     r = ask_yesno(ctx.molmo, draw_markers(ctx.frames_hi[cam].rgb, [(v["uv"], "A")]), "A", ob.prompt)
+     kind = "vlm_yesno_wrist" if cam == "robot0_eye_in_hand" else "vlm_yesno_agent"
+     return Evidence(kind, {"answer": r["answer"], "raw": r["raw"], "camera": cam, "candidate": lead.id})
+ 
+ 
+ def plan_state(ctx: Context, belief: SceneBelief, hypothesis: dict | None = None):
+-    """The planning state from the belief: every object with a leader at its pose (or the hypothesised candidate); as in the pilot, z, tilt and the cans' yaw
+-    come from the true state through `estimate_to_state` (spec Section 11)."""
++    """The planning state from the belief: every object with a leader at its pose (or the hypothesised candidate); a pose fitted for another candidate is
++    not used, the candidate's own centre and yaw are (R-21). A working object without a leader is parked PARK_BEHIND_M behind the robot base, never at
++    its true pose, and listed in info["unperceived"] (R-24). As in the pilot, z, tilt and the cans' yaw come from the true state through
++    `estimate_to_state` (spec Section 11)."""
+     ests, unperceived = {}, []
+     park = np.asarray([float(ctx.scene.base_pos[0]) - PARK_BEHIND_M, float(ctx.scene.base_pos[1]), float(ctx.scene.table_top)], float)
+     for name, ob in belief.objects.items():
+         cand = hypothesis[name] if hypothesis and name in hypothesis else ob.leader()[0]
+         if cand is None:                                                                 # nothing perceived: parked far behind the base, not at its true pose (R-24)
+             e = ObjectEstimate(name=name, view="agentview"); e.center = park.copy(); e.yaw = 0.0; e.failed = False
+             ests[name] = e; unperceived.append(name); continue
+         own = ob.pose if ob.pose and ob.pose.get("candidate") == cand.id else None       # a pose fitted for another candidate is stale (R-21)
+         pose = own if (not hypothesis or name not in hypothesis) and own else {"center": cand.center, "yaw": cand.yaw}
+         e = ObjectEstimate(name=name, view="agentview"); e.center = np.asarray(pose["center"], float); e.yaw = pose["yaw"]; e.failed = False
+@@ -376,22 +380,25 @@
+     for combo in itertools.product(*[o.cands_for_marking() for _, o in contested]):
+         hyp = {n: c for (n, _), c in zip(contested, combo)}
+         if any(hyp[n] is not leaders[n] for n in hyp):
+             out.append(hyp)
+     return out, False
+ 
+ 
+ def act(ctx: Context, belief: SceneBelief, target: str, dest, call_id: str, rng, hypotheses_cap: int = HYPOTHESES_CAP, refit: bool = True) -> tuple:
+     """Spec 3.7 and 4.6. The pose: with `refit`, an OBB fit of the clouds of the images that support the leader, its jitter seeded by `call_id` so the
+     executor's noise stream `rng` is not drawn before `execute` (spec 9.1); without it (the one-shot arms) the pose the one-shot estimate set is used as
+-    it is and no fit runs. Then a planning rollout under every alternative of the contested neighbours (`hypotheses`); if one breaks the grasp plan, the
+-    neighbour is reported as blocking and nothing is executed; else the executor runs."""
++    it is and no fit runs, unless there is no pose or it names another candidate (then it is refitted, R-21). The corrector is applied only when every
++    fitted cloud comes from a home image (geometry["home_only"], R-22, R-38, R-44). Then the leaders' rollout gives the grasp the executor will take (the
++    first feasible grasp candidate: info["grasp_candidate"], info["grasp_ok_leaders"]), and a rollout runs under every alternative of the contested
++    neighbours (`hypotheses`); an alternative whose rollout fails, or takes another grasp candidate than the leaders', blocks (R-26): its neighbours are
++    reported in info["blocked"] and nothing is executed; else the executor runs."""
+     ob = belief.objects[target]
+     lead = ob.leader()[0]
+     keys = [k for k in ctx.clouds if k[0] == target and k[1] == lead.id and ob.votes.get(k[2]) == lead.id]
+     cams = {k[2].rsplit(":", 1)[-1] for k in keys}
+     if keys:                                                                             # the corrector's camera is the one the fitted clouds come from (R-27, as the pilot's principal_camera)
+         cam = "robot0_eye_in_hand" if cams <= {"robot0_eye_in_hand"} else "agentview"
+         home_only = cams <= set(HOME_CAMS) and not any(k[2] in ctx.nonhome_images for k in keys)   # a posed view's cloud changes the viewing direction the corrector was learned for (R-22, R-38)
+     else:
+         cam = lead.camera if lead.camera in HOME_CAMS else "agentview"
+         home_only = lead.camera in HOME_CAMS and lead.image_id not in ctx.nonhome_images     # a leader born in a non-home capture (R-44)
+diff -ruN -U10 task-12-fix2/pilot/scripts/analyze_agent.py final-fixwave/pilot/scripts/analyze_agent.py
+--- task-12-fix2/pilot/scripts/analyze_agent.py	2026-10-06 15:03:11.771636008 -0500
++++ final-fixwave/pilot/scripts/analyze_agent.py	2026-10-06 15:30:54.362866808 -0500
+@@ -1,12 +1,12 @@
+ """Report of the agent v1 evaluation. Usage: pilot/run.sh python scripts/analyze_agent.py --runs ../outputs/pilot/agent_runs.json --out ../outputs/pilot/agent_report
+-runs.json: {"scene1": {"B0": dir, "B1": dir, "B2": dir, "B2rep": dir, "B2-noask": dir, ...}, "scene2": {...}, "ask_sweep": {"scene2": {"10": dir, "100": dir}, "scene1": {...}}}
++runs.json: {"scene1": {"B0": dir, "B1": dir, "B2": dir, "B2rep": dir, "B2-noask": dir, ...}, "scene2": {...}, "ask_sweep": {"scene2": {"3": dir, "10": dir, "100": dir}, "scene1": {...}}}
+ (the 30 s point of the sweep is B2 itself)."""
+ from __future__ import annotations
+ import argparse, json, os, sys
+ sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
+ from cap_pilot import agent_stats as S  # noqa: E402
+ 
+ 
+ def main():
+     ap = argparse.ArgumentParser(); ap.add_argument("--runs", required=True); ap.add_argument("--out", required=True); a = ap.parse_args()
+     spec = json.load(open(a.runs))
+diff -ruN -U10 task-12-fix2/pilot/tests/test_agent_loop.py final-fixwave/pilot/tests/test_agent_loop.py
+--- task-12-fix2/pilot/tests/test_agent_loop.py	2026-10-06 15:03:11.779636052 -0500
++++ final-fixwave/pilot/tests/test_agent_loop.py	2026-10-06 15:30:54.370866853 -0500
+@@ -422,10 +422,204 @@
+         ob.vote(img, c.id, Witness(img, "GroundHome", img.split(":")[1]))
+     ob.update_status(); assert ob.status == "contested" and len(ob.cands_for_marking()) == 5
+     monkeypatch.setattr(R, "visible", lambda fh, c: {"uv": (10, 10), "visible": bool(np.allclose(np.asarray(c, float)[:2], [0.9, 0.9])), "occluded": False, "z": 1.0})
+     monkeypatch.setattr(R, "view_plan", lambda ctx_, ob_, fallback_xy=None: [])
+     monkeypatch.setattr(R, "yes_no_check", lambda ctx_, ob_, cam: None)
+     monkeypatch.setattr(R, "act", lambda ctx_, b, t, d, cid, rng, **kw: (_Rec(True), {"blocked": [], "plan_state_info": {}, "geometry": None}))
+     rec = step.run(belief, "tomato_sauce_1", "G", "l-0-direct-0", "direct", 0, np.random.default_rng(0))
+     wa.close(); we.close()
+     assert [a["routine"] for a in rec["actions"]] == ["AskUser", "ActRaised"] and rec["actions"][0]["result"]["skipped"] is True and len(rec["actions"]) < L.MAX_ACTIONS
+     assert rec["questions"] == 0 and rec["actions"][0]["cost_s"] == 0.0 and rec["outcome_agent"] == "ambiguous" and ctx.oracle.questions == 0
++
++
++def test_grasp_attempts_count_only_a_retry_that_runs(tmp_path, monkeypatch):
++    """Fixed after the runs (2026-10-06): a failed act that gets no retry (a planning failure: the fingers did not close on nothing and nothing dropped)
++    leaves grasp_attempts at 0; the counter counts the retries that run (the closed-on-nothing test above counts 1)."""
++    truth = {"alphabet_soup_1": (0.0, 0.0, 0.45)}
++    ctx = fake_ctx(_FakeMolmo(SOUP), truth, pairs=set())
++    step, wa, we = _step(ctx, "B2", tmp_path, truth)
++    belief = SceneBelief("scene1", "s0"); step.prepare_state(belief, ["alphabet_soup_1"], "alphabet_soup_1")
++    ob = belief.objects["alphabet_soup_1"]
++    for c in ob.candidates:
++        c.center = [0.0, 0.0, 0.45]; c.flags = {}
++    ob.votes = {"s0:agentview": ob.candidates[0].id, "s0:robot0_eye_in_hand": ob.candidates[0].id}; ob.update_status()
++
++    def fake_act(ctx_, b, t, d, cid, rng, **kw):
++        r = _Rec(False); r.failure_stage = "grasp_plan"
++        return r, {"blocked": [], "plan_state_info": {}, "geometry": None}
++    monkeypatch.setattr(R, "act", fake_act)
++    monkeypatch.setattr(R, "yes_no_check", lambda ctx_, ob_, cam: None)
++    rec = step.run(belief, "alphabet_soup_1", "G", "l-0-direct-0", "direct", 0, np.random.default_rng(0))
++    wa.close(); we.close()
++    assert rec["outcome_agent"] == "failure" and "retry" not in rec["actions"][0]["result"] and len(step.call_records) == 1 and rec["grasp_attempts"] == 0
++
++
++def test_a_search_view_is_no_resolution_action(tmp_path, monkeypatch):
++    """Fixed after the runs (2026-10-06): a search view for an absent target brings the region into frame; it is charged and books ObserveView.available,
++    but it spends no resolution action and books no ObserveView.resolves (one vote cannot confirm)."""
++    truth = {}
++    ctx = fake_ctx(_FakeMolmo({}), truth, scene=FakeScene(plannable=True))
++    step, wa, we = _step(ctx, "B2-noproactive", tmp_path, truth)
++    belief = SceneBelief("scene2", "s0")
++    belief.objects["milk_1"] = ObjectBelief("milk_1", "milk"); belief.objects["milk_1"].update_status()
++    monkeypatch.setattr(R, "plan_state", lambda ctx_, b, hypothesis=None: (SimpleNamespace(poses={}), {}))
++    monkeypatch.setattr(R, "observe_view", lambda ctx_, ob_, view, pc, tc, **kw: ({"view": view["name"], "tier": R.TIER[view["name"]], "available": True,
++                                                                                    "resolves": False, "status_after": ob_.status}, {"view": view["name"], "free_true": None, "pairs_true": []}))
++    rec = step.run(belief, "milk_1", "G", "l-0-direct-0", "direct", 0, np.random.default_rng(0))
++    wa.close(); we.close()
++    a = rec["actions"][0]
++    assert [x["routine"] for x in rec["actions"]] == ["ObserveView", "AskUser"] and rec["outcome_agent"] == "infeasible"
++    assert a.get("search") is True and a["resolution"] is False and a["cost_s"] == TABLE.cost("ObserveView") and a["result"]["view"] == "S180"
++    assert [(u["routine"], u["success"]) for u in rec["updates"]] == [("ObserveView.available", True)]
++
++
++def test_after_refuting_the_only_candidate_the_search_is_planned_around_the_fallback(tmp_path, monkeypatch):
++    """Fixed after the runs (2026-10-06; ruling E9): the soup's only candidate is confirmed by view A-S and refuted when the fingers close on nothing.
++    The search view is then planned around the fallback centre (the other objects' live candidates) and is not a view taken before in the step; the run
++    version took A-S again from the plan made around the refuted leader."""
++    from cap_pilot.agent.belief import Witness
++    truth = {"alphabet_soup_1": (0.5, -0.3, 0.45), "tomato_sauce_1": (0.2, -0.1, 0.45)}
++    ctx = fake_ctx(_FakeMolmo({}), truth, pairs=set())
++    step, wa, we = _step(ctx, "B2-noverify", tmp_path, truth)
++    belief = SceneBelief("scene1", "s0")
++    ob = ObjectBelief("alphabet_soup_1", "alphabet soup"); belief.objects[ob.name] = ob
++    lead = ob.add_candidate([0.0, 0.0, 0.45], [0.07, 0.07, 0.1], None, 1.3, "agentview", points=np.zeros((30, 3)))
++    ob.vote("s0:agentview", lead.id, Witness("s0:agentview", "GroundHome", "agentview")); ob.update_status()
++    sauce = ObjectBelief("tomato_sauce_1", "tomato sauce"); belief.objects[sauce.name] = sauce
++    sc = sauce.add_candidate([0.2, -0.1, 0.45], [0.07, 0.07, 0.1], None, 1.3, "agentview")
++    sauce.vote("s0:agentview", sc.id, Witness("s0:agentview", "GroundHome", "agentview")); sauce.update_status()
++    assert ob.status == "unverified" and sauce.status == "unverified"
++    seen = []
++
++    def fake_observe_view(ctx_, ob_, view, pc, tc, **kw):
++        seen.append(view)
++        if len(seen) == 1:                                                     # A-S sees the soup's candidate: a second witness confirms it
++            ob_.vote(f"s0:{view['name']}", lead.id, Witness(f"s0:{view['name']}", "ObserveView", view["name"]))
++        st = ob_.update_status()
++        return ({"view": view["name"], "tier": R.TIER[view["name"]], "available": len(seen) == 1, "resolves": st == "confirmed", "status_after": st},
++                {"view": view["name"], "free_true": None, "pairs_true": []})
++
++    def fake_act(ctx_, b, t, d, cid, rng, **kw):                              # gap below 4 mm at grasp_exec: closed on nothing
++        r = _Rec(False); r.failure_stage, r.contact = "grasp_exec", {"gap_final": 0.001, "held_after_lift": False}
++        return r, {"blocked": [], "plan_state_info": {}, "geometry": None}
++    monkeypatch.setattr(R, "plan_state", lambda ctx_, b, hypothesis=None: (SimpleNamespace(poses={}), {}))
++    monkeypatch.setattr(R, "observe_view", fake_observe_view)
++    monkeypatch.setattr(R, "act", fake_act)
++    monkeypatch.setattr(R, "yes_no_check", lambda ctx_, ob_, cam: None)
++    rec = step.run(belief, "alphabet_soup_1", "G", "l-0-direct-0", "direct", 0, np.random.default_rng(0))
++    wa.close(); we.close()
++    assert [x["routine"] for x in rec["actions"][:3]] == ["ObserveView", "Act", "ObserveView"] and rec["actions"][1]["result"]["retry"] == "leader refuted"
++    assert [v["name"] for v in seen] == ["A-S", "S180"] and rec["actions"][2].get("search") is True and ob.status == "absent"
++    expected = next(v for v in R.view_plan(ctx, ObjectBelief("x", "x"), fallback_xy=[0.2, -0.1]) if v["name"] == "S180")
++    assert np.allclose(seen[1]["cam_pos"], expected["cam_pos"])                # around the fallback centre, not around the refuted candidate
++
++
++def test_a_search_skips_the_views_already_taken(tmp_path, monkeypatch):
++    """Fixed after the runs (2026-10-06): after six views of the contested sauce (A-S to A-C2 unavailable, S180 and S90 taken) the task giver's 'none'
++    refutes both drawn candidates. The search is planned around the fallback centre and takes the first view of that plan not taken in the step: S-90."""
++    from cap_pilot.agent.belief import Witness
++    truth = {"tomato_sauce_1": (0.9, 0.9, 0.45), "alphabet_soup_1": (0.2, -0.2, 0.45)}
++    ctx = fake_ctx(_FakeMolmo({}), truth, pairs=set())
++    step, wa, we = _step(ctx, "B2-noverify", tmp_path, truth)
++    belief = SceneBelief("scene1", "s0")
++    ob = ObjectBelief("tomato_sauce_1", "tomato sauce"); belief.objects[ob.name] = ob
++    for xy, img in (([0.0, 0.0], "s0:agentview"), ([0.3, 0.0], "s0:robot0_eye_in_hand")):
++        c = ob.add_candidate(xy + [0.45], [0.07, 0.07, 0.1], None, 1.3, "agentview"); ob.vote(img, c.id, Witness(img, "GroundHome", img.split(":")[1]))
++    soup = ObjectBelief("alphabet_soup_1", "alphabet soup"); belief.objects[soup.name] = soup
++    sc = soup.add_candidate([0.2, -0.2, 0.45], [0.07, 0.07, 0.1], None, 1.3, "agentview")
++    soup.vote("s0:agentview", sc.id, Witness("s0:agentview", "GroundHome", "agentview"))
++    ob.update_status(); soup.update_status(); assert ob.status == "contested"
++    seen = []
++
++    def fake_observe_view(ctx_, ob_, view, pc, tc, **kw):                     # the candidate-aware views are unreachable; the others see nothing
++        seen.append(view)
++        return ({"view": view["name"], "tier": R.TIER[view["name"]], "available": not view["name"].startswith("A-"), "resolves": False,
++                 "status_after": ob_.status}, {"view": view["name"], "free_true": None, "pairs_true": []})
++    monkeypatch.setattr(R, "visible", visible_everywhere)
++    monkeypatch.setattr(R, "plan_state", lambda ctx_, b, hypothesis=None: (SimpleNamespace(poses={}), {}))
++    monkeypatch.setattr(R, "observe_view", fake_observe_view)
++    rec = step.run(belief, "tomato_sauce_1", "G", "l-0-direct-0", "direct", 0, np.random.default_rng(0))
++    wa.close(); we.close()
++    a = rec["actions"]
++    assert [v["name"] for v in seen] == ["A-S", "A-S2", "A-C", "A-C2", "S180", "S90", "S-90"] and a[6]["routine"] == "AskUser" and a[6]["result"]["answer"] == "none"
++    assert a[7].get("search") is True and a[7]["result"]["view"] == "S-90" and rec["outcome_agent"] == "infeasible"
++    expected = next(v for v in R.view_plan(ctx, ObjectBelief("x", "x"), fallback_xy=[0.2, -0.2]) if v["name"] == "S-90")
++    assert np.allclose(seen[-1]["cam_pos"], expected["cam_pos"])
++
++
++def test_a_marked_check_that_asked_nothing_is_unavailable(tmp_path, monkeypatch):
++    """Fixed after the runs (2026-10-06): one of the sauce's two candidates is hidden in both home images, so neither camera can ask the vocab form (two
++    marks needed). The check costs nothing, spends no resolution action, books no update and is not offered again on these images."""
++    from cap_pilot.agent.belief import Witness
++    truth = {"tomato_sauce_1": (0.0, 0.0, 0.45)}
++    ctx = fake_ctx(_FakeMolmo({}), truth, pairs=set())
++    step, wa, we = _step(ctx, "B2-noproactive", tmp_path, truth)
++    belief = SceneBelief("scene1", "s0"); ob = ObjectBelief("tomato_sauce_1", "tomato sauce"); belief.objects[ob.name] = ob
++    for xy, img in (([0.0, 0.0], "s0:agentview"), ([0.3, 0.0], "s0:robot0_eye_in_hand")):
++        c = ob.add_candidate(xy + [0.45], [0.07, 0.07, 0.1], None, 1.3, "agentview"); ob.vote(img, c.id, Witness(img, "GroundHome", img.split(":")[1]))
++    ob.update_status(); assert ob.status == "contested"
++    monkeypatch.setattr(R, "visible", lambda fh, c: {"uv": (10, 10), "visible": bool(np.asarray(c, float)[0] < 0.2), "occluded": False, "z": 1.0})
++    monkeypatch.setattr(R, "view_plan", lambda ctx_, ob_, fallback_xy=None: [])
++    monkeypatch.setattr(R, "ask_vocab", lambda *a, **k: pytest.fail("no camera can ask"))
++    monkeypatch.setattr(R, "yes_no_check", lambda ctx_, ob_, cam: None)
++    monkeypatch.setattr(R, "act", lambda ctx_, b, t, d, cid, rng, **kw: (_Rec(True), {"blocked": [], "plan_state_info": {}, "geometry": None}))
++    rec = step.run(belief, "tomato_sauce_1", "G", "l-0-direct-0", "direct", 0, np.random.default_rng(0))
++    wa.close(); we.close()
++    v = rec["actions"][0]
++    assert [x["routine"] for x in rec["actions"]] == ["VerifyMarked", "AskUser", "Act"] and rec["outcome_agent"] == "success"
++    assert v["result"]["skipped"] == "no camera could ask" and v["cost_s"] == 0.0 and v["resolution"] is False and len(v["answers"]) == 2
++    assert not any(u["routine"].startswith("VerifyMarked") for u in rec["updates"]) and abs(rec["time_s"] - (30.0 + 12.0)) < 1e-9
++
++
++def test_a_blocked_act_decides_again_when_the_neighbours_check_changes_the_status(tmp_path, monkeypatch):
++    """Fixed after the runs (2026-10-06): the confirmed soup's act is blocked by the contested sauce, whose marked check moves its vote onto the candidate
++    lying on the soup, so D contests the soup. The loop does not act on the stale 'confirmed': it decides again (a marked check of the soup, then the task
++    giver's pick), and the act that runs is the step's first executed call."""
++    from cap_pilot.agent.belief import Witness
++    truth = {"alphabet_soup_1": (0.0, 0.0, 0.45), "tomato_sauce_1": (0.3, 0.3, 0.45)}
++    ctx = fake_ctx(_FakeMolmo({}), truth, pairs=set())
++    step, wa, we = _step(ctx, "B2-noproactive", tmp_path, truth)
++    belief = SceneBelief("scene1", "s0")
++    ob = ObjectBelief("alphabet_soup_1", "alphabet soup"); belief.objects[ob.name] = ob
++    lead = ob.add_candidate([0.0, 0.0, 0.45], [0.07, 0.07, 0.1], None, 1.3, "agentview", points=np.zeros((30, 3)))
++    for img in ("s0:agentview", "s0:robot0_eye_in_hand"):
++        ob.vote(img, lead.id, Witness(img, "GroundHome", img.split(":")[1]))
++    sauce = ObjectBelief("tomato_sauce_1", "tomato sauce"); belief.objects[sauce.name] = sauce
++    far = sauce.add_candidate([0.3, 0.3, 0.45], [0.07, 0.07, 0.1], None, 1.3, "agentview")
++    on_soup = sauce.add_candidate([0.01, 0.0, 0.45], [0.07, 0.07, 0.1], None, 1.3, "agentview")
++    sauce.vote("s0:agentview", far.id, Witness("s0:agentview", "GroundHome", "agentview"))
++    sauce.vote("s0:robot0_eye_in_hand", on_soup.id, Witness("s0:robot0_eye_in_hand", "GroundHome", "robot0_eye_in_hand"))
++    belief.apply_duplicate_claims(set()); assert ob.status == "confirmed" and sauce.status == "contested"
++    checked, acts = [], []
++
++    def fake_verify(ctx_, ob_, belief=None):
++        checked.append(ob_.name)
++        if ob_.name == "tomato_sauce_1":                                       # the agentview re-casts its vote onto the candidate on the soup's body
++            ob_.vote("s0:agentview", on_soup.id, ob_.witnesses["s0:agentview"])
++        belief.apply_duplicate_claims(set())
++        return {"n_cands": "2", "all_visible": True, "answers": [{"camera": "agentview", "letter": "A"}], "status_before": "contested",
++                "status_after": ob_.status, "resolves": ob_.status == "confirmed", "images": []}
++
++    def fake_ask(ctx_, ob_, kind="which", belief=None):                       # the task giver picks the soup's candidate
++        ob_.human = lead.id; st = ob_.update_status()
++        return {"kind": kind, "camera": "agentview", "n_visible": 1, "letters": ["A"], "answer": "A", "status_after": st, "resolves": st == "confirmed",
++                "image": None, "bound": None}
++
++    def fake_act(ctx_, b, t, d, cid, rng, **kw):
++        acts.append(cid)
++        if len(acts) == 1:
++            return None, {"blocked": ["tomato_sauce_1"], "plan_state_info": {}, "geometry": None}
++        return _Rec(True), {"blocked": [], "plan_state_info": {}, "geometry": None}
++    monkeypatch.setattr(R, "visible", visible_everywhere)
++    monkeypatch.setattr(R, "view_plan", lambda ctx_, ob_, fallback_xy=None: [])
++    monkeypatch.setattr(R, "verify_marked", fake_verify)
++    monkeypatch.setattr(R, "ask_user", fake_ask)
++    monkeypatch.setattr(R, "act", fake_act)
++    monkeypatch.setattr(R, "yes_no_check", lambda ctx_, ob_, cam: None)
++    rec = step.run(belief, "alphabet_soup_1", "G", "l-0-direct-0", "direct", 0, np.random.default_rng(0))
++    wa.close(); we.close()
++    a = rec["actions"]
++    assert [x["routine"] for x in a] == ["Act", "VerifyMarked", "AskUser", "Act"] and checked == ["tomato_sauce_1", "alphabet_soup_1"]
++    assert a[0]["result"]["acted"] is False and a[0]["result"]["retry"] == "re-decided after the neighbours' check" and a[0]["result"]["status_before_act"] == "confirmed"
++    assert a[0]["pre_checks"] == [{"routine": "VerifyMarked", "target": "tomato_sauce_1", "cost_s": TABLE.cost("VerifyMarked")}]
++    assert acts == ["l-0-direct-0", "l-0-direct-0"] and len(step.call_records) == 1 and rec["outcome_agent"] == "success"
++    assert [x["attempt_id"] for x in _eval(tmp_path)["attempts"]] == ["l-0-direct-0"]
+diff -ruN -U10 task-12-fix2/pilot/tests/test_agent_oracle.py final-fixwave/pilot/tests/test_agent_oracle.py
+--- task-12-fix2/pilot/tests/test_agent_oracle.py	2026-10-06 15:03:11.779636052 -0500
++++ final-fixwave/pilot/tests/test_agent_oracle.py	2026-10-06 15:30:54.369866847 -0500
+@@ -9,26 +9,29 @@
+     return OracleTaskGiver(lambda: TRUTH)
+ 
+ 
+ def test_which_picks_the_letter_on_the_true_body():
+     o = _o()
+     assert o.answer({"kind": "which", "object": "tomato_sauce_1", "prompt": "tomato sauce", "marks": MARKS})["answer"] == "A"
+     assert o.answer({"kind": "which", "object": "ketchup_1", "prompt": "ketchup", "marks": MARKS})["answer"] == "C"
+     assert o.questions == 2 and len(o.log) == 2
+ 
+ 
+-def test_which_says_none_when_the_body_is_unmarked_and_cannot_tell_when_hidden():
++def test_which_judges_the_drawn_marks_only():
++    """Amended after the runs (2026-10-06): a person sees the drawn marks only. The right body unmarked, or its mark not drawn (the candidate hidden or
++    outside the image): 'none', never 'cannot tell'; a drawn right mark is picked as before."""
+     o = _o()
+     marks = {k: v for k, v in MARKS.items() if k != "A"}
+     assert o.answer({"kind": "which", "object": "tomato_sauce_1", "prompt": "tomato sauce", "marks": marks})["answer"] == "none"
+     hidden = {**MARKS, "A": {"center": MARKS["A"]["center"], "visible": False}}
+-    assert o.answer({"kind": "which", "object": "tomato_sauce_1", "prompt": "tomato sauce", "marks": hidden})["answer"] == "cannot tell"
++    assert o.answer({"kind": "which", "object": "tomato_sauce_1", "prompt": "tomato sauce", "marks": hidden})["answer"] == "none"
++    assert o.answer({"kind": "which", "object": "ketchup_1", "prompt": "ketchup", "marks": hidden})["answer"] == "C"
+ 
+ 
+ def test_yesno_and_refusals():
+     o = _o()
+     assert o.answer({"kind": "yesno", "object": "tomato_sauce_1", "prompt": "tomato sauce", "marks": MARKS, "letter": "C"})["answer"] == "no"
+     assert o.answer({"kind": "yesno", "object": "tomato_sauce_1", "prompt": "tomato sauce", "marks": MARKS, "letter": "A"})["answer"] == "yes"
+     assert o.answer({"kind": "yesno", "object": "tomato_sauce_1", "prompt": "tomato sauce", "marks": MARKS, "letter": "D"})["answer"] == "refused"
+     hidden = {**MARKS, "A": {"center": MARKS["A"]["center"], "visible": False}}
+     assert o.answer({"kind": "yesno", "object": "tomato_sauce_1", "prompt": "tomato sauce", "marks": hidden, "letter": "A"})["answer"] == "cannot tell"
+     assert o.answer({"kind": "what", "object": "x", "prompt": "x", "marks": {}})["answer"] == "refused"
+diff -ruN -U10 task-12-fix2/pilot/tests/test_agent_persist.py final-fixwave/pilot/tests/test_agent_persist.py
+--- task-12-fix2/pilot/tests/test_agent_persist.py	2026-10-06 15:03:11.776636035 -0500
++++ final-fixwave/pilot/tests/test_agent_persist.py	2026-10-06 15:30:54.367866836 -0500
+@@ -17,20 +17,36 @@
+     k.bind("ketchup", "tall", ["tomato sauce"], {"q": "which", "answer": "C"}); k.declare_different("ketchup", "tomato sauce")
+     assert k.name_class("ketchup", PAIRS) == "bound" and k.different("tomato sauce", "ketchup") and k.distinct_pairs() == {("ketchup", "tomato sauce")}
+     d = json.loads(json.dumps(k.to_dict()))
+     assert Knowledge.from_dict(d).bindings["ketchup"]["shape_bin"] == "tall"
+     k.bind("ketchup", None, ["milk"], {"q": "which", "answer": "none"})          # a later answer without a bin keeps the bin and adds the exclusion
+     assert k.bindings["ketchup"]["shape_bin"] == "tall" and k.bindings["ketchup"]["excludes"] == ["milk", "tomato sauce"]
+     k.bind("tomato sauce", None, ["ketchup"], {"q": "which", "answer": "cannot tell"})
+     assert k.name_class("tomato sauce", PAIRS) == "confusable_unbound"             # bound needs a shape bin
+ 
+ 
++def test_a_conflicting_rebind_keeps_the_earlier_bin_and_records_the_conflict():
++    """Amended after the runs (2026-10-06): a later answer whose shape bin differs from the bound one keeps the earlier bin, so the exclusions it drives
++    never flip silently, and the conflict is recorded in the binding; an agreeing or binless answer adds no conflict."""
++    k = Knowledge("e"); k.bind("ketchup", "tall", ["tomato sauce"], {"q": "pair", "answer": "A"}); k.declare_different("ketchup", "tomato sauce")
++    assert "conflicts" not in k.bindings["ketchup"]
++    k.bind("ketchup", "medium", [], {"q": "which", "answer": "B"})
++    b = k.bindings["ketchup"]
++    assert b["shape_bin"] == "tall" and b["excludes"] == ["tomato sauce"] and b["conflicts"] == [{"new_bin": "medium", "question_record": {"q": "which", "answer": "B"}}]
++    k.bind("ketchup", "tall", [], {"q": "which", "answer": "C"}); k.bind("ketchup", None, [], {"q": "which", "answer": "none"})
++    assert k.bindings["ketchup"]["shape_bin"] == "tall" and len(k.bindings["ketchup"]["conflicts"]) == 1
++    ob = ObjectBelief("ketchup_1", "ketchup"); ob.add_candidate([0.0, 0.0, 0.45], [0.07, 0.07, 0.1], None, 1.3, "agentview")       # a medium candidate
++    assert apply_bindings(ob, k, PAIRS) == ["ketchup_1#0"]                                   # still excluded under the earlier bin
++    guard_record(k.to_dict(), "knowledge")
++    assert Knowledge.from_dict(json.loads(json.dumps(k.to_dict()))).bindings["ketchup"]["conflicts"][0]["new_bin"] == "medium"
++
++
+ def test_env_p90_initial_then_from_records():
+     k = Knowledge("e")
+     assert k.env_p90("medium") == pytest.approx(ENV_P90_INITIAL_M)
+     for v in (0.09, 0.10, 0.11, 0.10, 0.12):
+         k.record_extent("medium", [0.05, 0.04, v])                 # [hx, hy, hz] of a standing object: its largest side is recorded
+     assert 0.11 <= k.env_p90("medium") <= 0.12 and k.env_p90("tall") == pytest.approx(ENV_P90_INITIAL_M)
+ 
+ 
+ def test_apply_bindings_excludes_contradicting_shapes():
+     k = Knowledge("e"); k.bind("ketchup", "tall", ["tomato sauce"], {}); k.declare_different("ketchup", "tomato sauce")
+diff -ruN -U10 task-12-fix2/pilot/tests/test_agent_routines.py final-fixwave/pilot/tests/test_agent_routines.py
+--- task-12-fix2/pilot/tests/test_agent_routines.py	2026-10-06 15:03:11.779636052 -0500
++++ final-fixwave/pilot/tests/test_agent_routines.py	2026-10-06 15:30:54.370866853 -0500
+@@ -84,20 +84,35 @@
+     assert out["resolves"] is True and ob.status == "confirmed" and ctx.oracle.questions == 1
+     assert ob.leader()[0] is right and np.allclose(ob.leader()[0].xy, [0.0, 0.0])      # the task giver's pick leads although no image voted for it
+     k = ctx.knowledge
+     assert k.bindings["tomato sauce"]["shape_bin"] == right.shape_bin == out["bound"] and k.bindings["tomato sauce"]["excludes"] == []
+     assert not k.different("ketchup", "tomato sauce")                                 # a single-name answer writes no distinctness fact
+     out2 = R.clarify_pair(ctx, belief, "ketchup", "tomato sauce")
+     assert k.different("ketchup", "tomato sauce") and "tomato sauce" in k.bindings and "ketchup" in k.bindings and k.clarified == ["ketchup|tomato sauce"]
+     assert out2["answers"]["tomato sauce"] != "refused" and out2["id"] == "scene1:ketchup~tomato sauce" and out2["tag"] == "s0"
+ 
+ 
++def test_ask_user_none_refutes_only_the_drawn_candidates(monkeypatch):
++    """Amended after the runs (2026-10-06): the task giver judges the drawn marks only, so a 'none' says nothing about a candidate whose mark was not
++    drawn: it stays live. (a) The right body is not marked at all: 'none' refutes the drawn candidate only. (b) The right body carries the undrawn mark:
++    'none' (the run version answered 'cannot tell'), and that candidate stays live."""
++    monkeypatch.setattr(R, "visible", lambda fh, c: {"uv": (10, 10), "visible": bool(np.asarray(c, float)[0] < 0.2), "occluded": False, "z": 1.0})
++    for body in ((0.9, 0.9, 0.45), (0.3, 0.3, 0.45)):
++        ctx = fake_ctx(_FakeMolmo({}), {"tomato_sauce_1": body}); belief = SceneBelief("scene1", "s0")
++        ob = ObjectBelief("tomato_sauce_1", "tomato sauce"); belief.objects[ob.name] = ob
++        drawn = ob.add_candidate([0.0, 0.0, 0.45], None, None, 1.3, "agentview")
++        hidden = ob.add_candidate([0.3, 0.3, 0.45], None, None, 1.3, "agentview"); ob.update_status()
++        out = R.ask_user(ctx, ob, "which", belief=belief)
++        assert out["answer"] == "none" and out["n_visible"] == 1 and ob.refuted == [drawn.id] and ob.cands_for_marking() == [hidden]
++        assert ob.leader()[0] is hidden and ob.status == "contested" and ctx.oracle.questions == 1
++
++
+ def test_view_plan_without_candidates_uses_the_fallback():
+     ctx = fake_ctx(_FakeMolmo({})); ob = ObjectBelief("milk_1", "milk"); ob.update_status()
+     views = R.view_plan(ctx, ob)                                    # no candidate, no fallback: the table 0.5 m in front of the robot base
+     assert [v["name"] for v in views] == [s.name for s in FAMILY]
+     top = next(v for v in views if v["name"] == "Ctop")             # straight above the search centre
+     assert np.allclose(top["cam_pos"][:2], FakeScene.base_pos[:2] + [R.SEARCH_AHEAD_M, 0.0]) and top["cam_pos"][2] > FakeScene.table_top
+     top2 = next(v for v in R.view_plan(ctx, ob, fallback_xy=[0.1, -0.2]) if v["name"] == "Ctop")
+     assert np.allclose(top2["cam_pos"][:2], [0.1, -0.2])
+ 
+ 

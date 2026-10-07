@@ -1,0 +1,99 @@
+"""The store (spec Section 7): capability table, corrector state, environment knowledge and the failure case library under one directory. Every file is
+stamped with the module version and the environment id; a table from another version is read-only, a corrector from another version is not loaded (a
+fresh one starts and `corrector_reset` is recorded in the store's meta.json). Every case written here passes the truth-name guard."""
+from __future__ import annotations
+import hashlib, json, os
+from cap_pilot.amodal import _guard_names, AmodalCorrector
+from cap_pilot.agent.capability import CapabilityTable
+from cap_pilot.agent.knowledge import Knowledge
+
+
+class StoreVersionMismatch(RuntimeError):
+    pass
+
+
+def module_version(paths: list) -> str:
+    h = hashlib.sha1()
+    for p in paths:
+        h.update(open(p, "rb").read())
+    return h.hexdigest()[:12]
+
+
+def guard_record(rec, what: str) -> None:
+    if isinstance(rec, dict):
+        _guard_names(rec.keys(), what)
+        for v in rec.values():
+            guard_record(v, what)
+    elif isinstance(rec, (list, tuple)):
+        for v in rec:
+            guard_record(v, what)
+
+
+class Store:
+    def __init__(self, root: str, version: str, environment_id: str):
+        self.root, self.version, self.environment_id = root, version, environment_id
+        os.makedirs(root, exist_ok=True)
+        self.paths = {k: os.path.join(root, f) for k, f in (("table", "capability.json"), ("corrector", "corrector.json"), ("knowledge", "knowledge.json"),
+                                                               ("cases", "cases.jsonl"), ("meta", "meta.json"))}
+        self.status = {}
+        self.meta = {"version": version, "environment_id": environment_id, "corrector_reset": False}
+
+    def _write_meta(self) -> None:
+        json.dump({**self.meta, "status": dict(self.status)}, open(self.paths["meta"], "w"), indent=1)
+
+    def load_table(self, priors: dict) -> CapabilityTable:
+        p = self.paths["table"]
+        if not os.path.exists(p):
+            self.status["table"] = "fresh"; self._write_meta()
+            return CapabilityTable(priors, self.version)
+        t = CapabilityTable.from_dict(json.load(open(p)))
+        if t.version != self.version:
+            t.read_only = True; self.status["table"] = "read_only"
+        else:
+            self.status["table"] = "loaded"
+        self._write_meta()
+        return t
+
+    def save_table(self, table: CapabilityTable) -> None:
+        if table.read_only:
+            raise StoreVersionMismatch("a read-only table is not saved over its original")
+        rec = {**table.to_dict(), "environment_id": self.environment_id}
+        guard_record(rec, "table")
+        json.dump(rec, open(self.paths["table"], "w"), indent=1)
+
+    def load_knowledge(self) -> Knowledge:
+        p = self.paths["knowledge"]
+        if os.path.exists(p):
+            d = json.load(open(p))
+            if d.get("environment_id") == self.environment_id:
+                return Knowledge.from_dict(d)
+        return Knowledge(self.environment_id)
+
+    def save_knowledge(self, k: Knowledge) -> None:
+        rec = {**k.to_dict(), "version": self.version}
+        guard_record(rec, "knowledge")
+        json.dump(rec, open(self.paths["knowledge"], "w"), indent=1)
+
+    def load_corrector(self, factory) -> AmodalCorrector:
+        p = self.paths["corrector"]
+        if os.path.exists(p):
+            d = json.load(open(p))
+            if d.get("version") == self.version:
+                self.status["corrector"] = "loaded"; self._write_meta()
+                return AmodalCorrector.load(d["state"])
+            self.meta["corrector_reset"] = True; self.status["corrector"] = "reset"
+        else:
+            self.status["corrector"] = "fresh"
+        self._write_meta()
+        return factory()
+
+    def save_corrector(self, c: AmodalCorrector) -> None:
+        rec = {"version": self.version, "environment_id": self.environment_id, "state": c.state()}
+        guard_record(rec, "corrector")                                     # every store file passes the guard (Global Constraints)
+        json.dump(rec, open(self.paths["corrector"], "w"), indent=1)
+
+    def append_case(self, rec: dict) -> None:
+        row = {**rec, "version": self.version, "environment_id": self.environment_id}
+        guard_record(row, "case")
+        with open(self.paths["cases"], "a") as f:
+            f.write(json.dumps(row) + "\n")

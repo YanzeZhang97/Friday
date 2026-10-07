@@ -1,0 +1,47 @@
+name: friday
+services:
+  sim:
+    image: friday-sim:ms3.0.1-cu121
+    build:
+      context: .
+      dockerfile: docker/sim/Dockerfile
+    init: true
+    user: "${SIM_UID:-1000}:${SIM_GID:-1000}"
+    working_dir: /workspace/sim
+    environment:
+      MS_ASSET_DIR: /assets
+      MS_SKIP_ASSET_DOWNLOAD_PROMPT: "1"
+      NVIDIA_DRIVER_CAPABILITIES: compute,utility,graphics
+      NVIDIA_VISIBLE_DEVICES: "${SIM_GPU:-0}"
+      SIM_SELECTED_GPU: "${SIM_GPU:-0}"
+      HOME: /tmp/sim-home
+      XDG_CACHE_HOME: /tmp/sim-cache
+      XDG_RUNTIME_DIR: /tmp/sim-runtime
+      PYTHONDONTWRITEBYTECODE: "1"
+      PYTHONUNBUFFERED: "1"
+      OMP_NUM_THREADS: "2"
+    volumes:
+      - type: bind
+        source: ./sim
+        target: /workspace/sim
+        bind:
+          create_host_path: false
+      - type: bind
+        source: ./data/maniskill
+        target: /assets
+        bind:
+          create_host_path: false
+      - type: bind
+        source: ./outputs
+        target: /outputs
+        bind:
+          create_host_path: false
+    deploy:
+      resources:
+        reservations:
+          devices:
+            - driver: nvidia
+              device_ids: ["${SIM_GPU:-0}"]
+              capabilities: [gpu]
+    shm_size: 1gb
+    command: ["sleep", "infinity"]

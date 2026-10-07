@@ -1,0 +1,175 @@
+"""Run one arm of the agent v1 evaluation (spec Section 9) over the pilot's layouts.
+Usage: pilot/run.sh python scripts/run_agent.py --scene scene2 --layouts-from ../outputs/pilot/transfer_scene2 --out ../outputs/pilot/agent_scene2_B2 --arm B2
+One process at a time (one Molmo client). Refuses a non-empty --out. Truth goes to the *.eval.jsonl files (with the executor's CallRecords in
+calls.eval.jsonl and the layout's band and clearance) and to the oracle only."""
+from __future__ import annotations
+import argparse, copy, hashlib, json, os, shutil, sys, time
+import numpy as np
+sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
+from cap_pilot import bootstrap
+bootstrap.setup(os.environ.get("PILOT_GPU", "1"))
+from PIL import Image  # noqa: E402
+from cap_pilot.scene import Scene  # noqa: E402
+from cap_pilot.scenecfg import SCENES  # noqa: E402
+from cap_pilot.layouts import load, load_specs  # noqa: E402
+from cap_pilot.harness import Writer, perturb_layout, PLANS  # noqa: E402
+from cap_pilot.perception import PoseEstimator, Sam3Client, PerceptionUnavailable  # noqa: E402
+from cap_pilot.grounding import MolmoClient, MOLMO_URL, HybridGrounder  # noqa: E402
+from cap_pilot.grounding_measure import Memo  # noqa: E402
+from cap_pilot.kinematics import Kin  # noqa: E402
+from cap_pilot.collision import KinematicWorld  # noqa: E402
+from cap_pilot.planner import Planner  # noqa: E402
+from cap_pilot.primitive import Primitive, PrimitiveParams  # noqa: E402
+from cap_pilot.amodal import AmodalCorrector  # noqa: E402
+from cap_pilot.agent import routines as R  # noqa: E402
+from cap_pilot.agent import verify as V  # noqa: E402
+from cap_pilot.agent.belief import SceneBelief  # noqa: E402
+from cap_pilot.agent.capability import load_priors  # noqa: E402
+from cap_pilot.agent.loop import AgentStep, ARMS, step_config  # noqa: E402
+from cap_pilot.agent.oracle_user import OracleTaskGiver  # noqa: E402
+from cap_pilot.agent.persist import Store, module_version  # noqa: E402
+from cap_pilot.agent.priors import LanguagePriors  # noqa: E402
+
+HERE = os.path.dirname(os.path.abspath(__file__))
+PINNED = ("observe.py", "observe_measure.py", "grounding.py", "grounding_measure.py", "perception.py", "scene.py", "kinematics.py", "collision.py", "planner.py", "harness.py", "primitive.py",
+          "release.py", "amodal.py", "scenecfg.py", "layouts.py", "geometry2d.py",
+          "agent/belief.py", "agent/capability.py", "agent/priors_v1.json", "agent/knowledge.py", "agent/persist.py", "agent/marked.py", "agent/priors.py", "agent/verify.py", "agent/oracle_user.py",
+          "agent/routines.py", "agent/decide.py", "agent/loop.py")
+
+
+def _hash(path):
+    return hashlib.sha1(open(path, "rb").read()).hexdigest()[:12]
+
+
+def main():
+    ap = argparse.ArgumentParser()
+    ap.add_argument("--scene", default="scene2", choices=sorted(SCENES)); ap.add_argument("--layouts-from", required=True); ap.add_argument("--out", required=True)
+    ap.add_argument("--arm", required=True, choices=ARMS); ap.add_argument("--perturbations", type=int, default=3); ap.add_argument("--limit", type=int, default=0)
+    ap.add_argument("--order-seed", type=int, default=0); ap.add_argument("--ask-cost", type=float, default=30.0); ap.add_argument("--store-init", default=None)
+    ap.add_argument("--plans", default="direct,prep_o1,prep_o2"); ap.add_argument("--contact-close", type=int, default=60)
+    ap.add_argument("--sam3-url", default="http://127.0.0.1:8114"); ap.add_argument("--molmo-url", default=MOLMO_URL)
+    ap.add_argument("--yesno-weight", type=float, default=V.WEIGHTS["vlm_yesno_wrist"])
+    a = ap.parse_args()
+    out = os.path.abspath(a.out)
+    if os.path.exists(out) and (not os.path.isdir(out) or os.listdir(out)):
+        raise SystemExit(f"{out} exists and is not an empty directory; choose a fresh --out")
+    os.makedirs(os.path.join(out, "images"))
+    V.WEIGHTS["vlm_yesno_wrist"] = a.yesno_weight
+    scene, writers = None, []
+    try:
+        sam3, molmo = Sam3Client(a.sam3_url), MolmoClient(a.molmo_url)
+        if not sam3.alive():
+            raise PerceptionUnavailable(f"SAM3 not reachable at {a.sam3_url}; pilot/serve_sam3.sh start")
+        if not molmo.alive():
+            raise PerceptionUnavailable(f"Molmo not reachable at {a.molmo_url}; pilot/serve_molmo.sh start")
+        cfg = SCENES[a.scene]; load_specs(cfg)
+        scene = Scene(config=cfg); kin = Kin(scene.base_pos); world = KinematicWorld(scene, kin); planner = Planner(kin, world)
+        prim = Primitive(scene, kin, world, planner, PrimitiveParams(contact_close_steps=a.contact_close))
+        canonical = {n: o.canonical_quat for n, o in scene.objects.items()}
+        memo = Memo(sam3, molmo); est = PoseEstimator(scene, memo); hybrid = HybridGrounder(memo, memo, scale=2)
+        version = module_version([os.path.join(HERE, "..", "cap_pilot", f) for f in PINNED])
+        if a.store_init:
+            shutil.copytree(a.store_init, os.path.join(out, "store"))
+        store = Store(os.path.join(out, "store"), version, a.scene)
+        priors = load_priors(os.path.join(HERE, "..", "cap_pilot", "agent", "priors_v1.json"))
+        table = store.load_table(priors); knowledge = store.load_knowledge()
+        table.priors["costs_s"]["AskUser"] = float(a.ask_cost)                             # one ask cost per run, also over a --store-init table: the policy's and the table's agree
+        if table.read_only:                                                                 # spec 5: another module version's table predicts, learns nothing, is not saved over
+            print(f"[warn] the store's table was written by module version {table.version} (this run: {version}): read-only, learning off", flush=True)
+        corrector = store.load_corrector(lambda: AmodalCorrector("binned", "contact", seed=a.order_seed))
+        lp = LanguagePriors(a.molmo_url, os.path.join(HERE, "..", "..", "outputs", "pilot", "agent_language_priors.json"))
+        vocab_list = sorted(set(cfg.prompts.values())); pairs = lp.pairs(vocab_list); vocab = ", ".join(vocab_list)
+        scfg = step_config(a.arm, a.ask_cost)
+        if table.read_only:
+            scfg.learn = False
+        lays = load(os.path.join(a.layouts_from, "layouts.json"))
+        jobs = [(l, k) for l in lays for k in range(a.perturbations)]
+        jobs = [jobs[i] for i in np.random.default_rng(a.order_seed).permutation(len(jobs))][: (a.limit or None)]
+        plans = [p for p in PLANS if p[0] in a.plans.split(",")]
+        json.dump([{"state_index": i, "layout_id": l.layout_id, "k": k} for i, (l, k) in enumerate(jobs)], open(os.path.join(out, "order.json"), "w"))
+        json.dump({"scene": a.scene, "arm": a.arm, "layouts_from": os.path.abspath(a.layouts_from), "n_states": len(jobs), "perturbations": a.perturbations, "order_seed": a.order_seed,
+                   "ask_cost": a.ask_cost, "plans": [p[0] for p in plans], "contact_close": a.contact_close, "yesno_weight": a.yesno_weight, "store_init": a.store_init, "store_status": store.status,
+                   "corrector_reset": store.meta["corrector_reset"], "table_read_only": bool(table.read_only), "pairs": sorted(list(p) for p in pairs), "vocab": vocab_list, "prompts": cfg.prompts, "sam3": a.sam3_url,
+                   "molmo": a.molmo_url, "molmo_model": molmo.model, "version": version, "started": time.strftime("%Y-%m-%d %H:%M:%S"),
+                   "code": {**{f: _hash(os.path.join(HERE, "..", "cap_pilot", f)) for f in PINNED}, "scripts/run_agent.py": _hash(os.path.abspath(__file__))}},
+                  open(os.path.join(out, "meta.json"), "w"), indent=1)
+        wa, we = Writer(os.path.join(out, "steps.jsonl")), Writer(os.path.join(out, "steps.eval.jsonl")); writers += [wa, we]
+        wp, wpe = Writer(os.path.join(out, "plans.jsonl")), Writer(os.path.join(out, "plans.eval.jsonl")); writers += [wp, wpe]
+        wc = Writer(os.path.join(out, "calls.eval.jsonl")); writers.append(wc)
+
+        branch = {"plan": None}                                                                 # the branch whose images are saved; None while a state is prepared (R-51)
+
+        def save_image(name, rgb):
+            name = name if branch["plan"] is None else f"{branch['plan']}_{name}"            # every branch's first call shares the state's tag (R-51)
+            p = os.path.join(out, "images", name + ".png"); Image.fromarray(np.asarray(rgb, np.uint8)).save(p); return os.path.relpath(p, out)
+
+        t0 = time.time(); n_invalid = 0
+        for i, (l, k) in enumerate(jobs):
+            t_state = time.time()
+            base = {"layout_id": l.layout_id, "parent_id": l.parent_id, "k": k, "scene": a.scene, "state_index": i, "target_name": l.target}
+            eval_base = {"band": l.band, "clearance": float(l.clearance)}                        # the layout's labels: evaluation only (spec 2)
+            poses, robot_q, rng = perturb_layout(l, k, scene.home_q, cfg)
+            chk = scene.set_layout(poses, robot_q=robot_q)
+            if not chk.ok:
+                wp.write({**base, "invalid": True}); wpe.write({**base, **eval_base, "invalid": True, "message": chk.message}); n_invalid += 1; continue   # the message reads the true state (R-50)
+            snap = scene.snapshot(); memo.clear()
+            truth = {}                                                                          # read by the oracle and the eval landings; refreshed in place
+
+            def refresh_truth():
+                truth.clear(); truth.update({n: p[0] for n, p in scene.world_state().poses.items() if n in cfg.movable})
+            refresh_truth()
+            working = list(cfg.ordered((l.target, *l.neighbors)))
+            frames0, frames_hi0, tag0 = est.capture_views(seg=False), est.capture_views(seg=False, scale=2), f"{l.layout_id}-{k}"
+            ctx = R.Context(scene=scene, est=est, hybrid=hybrid, molmo=molmo, kin=kin, world=world, prim=prim, cfg=cfg, canonical=canonical, table=table, knowledge=knowledge,
+                            oracle=OracleTaskGiver(lambda: truth), geometry=R.CorrectedOBB(corrector, scene.table_top), corrector=corrector, pairs=pairs, vocab=vocab,
+                            frames=frames0, frames_hi=frames_hi0, tag=tag0, keep=[], clouds={}, save_image=save_image,
+                            shape_prior={pr: lp.shape_bin(pr, vocab_list) for pr in vocab_list})
+            step = AgentStep(ctx, scfg, wa, we, truth, base, store=store, eval_base=eval_base)
+            belief0 = SceneBelief(a.scene, tag0)
+            branch["plan"] = None
+            prep = step.prepare_state(belief0, working, l.target)
+            clouds0 = dict(ctx.clouds)
+            for plan, prep_idx in plans:
+                branch["plan"] = plan
+                scene.restore(snap); memo.clear(); refresh_truth()                              # every branch starts from the state's home captures
+                ctx.frames, ctx.frames_hi, ctx.tag, ctx.clouds = frames0, frames_hi0, tag0, dict(clouds0)
+                belief = copy.deepcopy(belief0)
+                calls = [(l.neighbors[j], "P") for j in prep_idx] + [(l.target, "G")]
+                outcomes, call_recs, times, questions = [], [], 0.0, 0
+                for ci, (obj, dn) in enumerate(calls):
+                    call_id = f"{l.layout_id}-{k}-{plan}-{ci}"
+                    if ci > 0:                                                    # re-perceive after a move, as the pilot did per call
+                        ctx.frames, ctx.frames_hi = est.capture_views(seg=False), est.capture_views(seg=False, scale=2); ctx.tag = call_id; memo.clear()
+                        prev = call_recs[-1] if len(call_recs) == ci else None
+                        if prev is not None and (prev.failure_stage == "return" or any(st.get("name") == "return" and not st.get("ok") for st in (prev.stages or []))):
+                            ctx.nonhome_images.add(f"{ctx.tag}:robot0_eye_in_hand")         # its return failed: the arm is not at home, the wrist image is no home image (R-52, as R-38)
+                        ctx.clouds = {}
+                        belief = SceneBelief(a.scene, ctx.tag); step.prepare_state(belief, working, obj)
+                    prim.last_record = None
+                    rec = step.run(belief, obj, dn, call_id, plan, ci, rng)
+                    refresh_truth()
+                    outcomes.append(rec["outcome_agent"]); times += rec["time_s"]; questions += rec["questions"]
+                    for ai, cr in enumerate(step.call_records):                  # every executed attempt of the step (a grasp retry is a second one)
+                        wc.write({**cr.d(), **base, **eval_base, "plan": plan, "call_index": ci, "attempt": ai})
+                    if step.call_records:
+                        call_recs.append(step.call_records[-1])                   # the last attempt decides the plan's truth success
+                    if rec["outcome_agent"] != "success":
+                        break
+                wp.write({**base, "plan": plan, "outcomes_agent": outcomes, "success_agent": all(o == "success" for o in outcomes) and len(outcomes) == len(calls), "time_s": times, "questions": questions, "n_calls": len(outcomes)})
+                wpe.write({**base, **eval_base, "plan": plan, "success": bool(call_recs) and len(call_recs) == len(calls) and all(r.success for r in call_recs),
+                           "native_success": (call_recs[-1].native_success if call_recs else None), "n_calls_attempted": len(outcomes), "outcomes_agent": outcomes})
+            if not table.read_only:
+                store.save_table(table)
+            store.save_knowledge(knowledge); store.save_corrector(corrector)
+            print(f"[{time.time()-t0:7.1f}s total, {time.time()-t_state:5.1f}s this state; {i+1}/{len(jobs)}] {l.layout_id} k={k} arm={a.arm} "
+                  f"proactive={len(prep.get('proactive', []))} calls={memo.n_calls}", flush=True)
+        print("done", out, "invalid states", n_invalid)
+    finally:
+        for w in writers:
+            w.close()
+        if scene is not None:
+            scene.close()
+
+
+if __name__ == "__main__":
+    main()

@@ -1,0 +1,25 @@
+        assert a[0]["result"]["acted"] is True and a[0]["result"]["retry"] == "re-perceived"
+        assert a[1]["result"]["acted"] is False and a[1]["result"]["retry"] == "re-decided after the neighbours' check"
+        assert acts == ["l-0-direct-0", "l-0-direct-0-a2"] and len(step.call_records) == 1 and rec["outcome_agent"] == "abstained"
+>       assert rec["acted"] is True and rec["grasp_attempts"] == 1                 # one attempt ran; the re-decided act is not an attempt
+        ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+E       assert (False is True)
+
+tests/test_agent_loop.py:676: AssertionError
+=============================== warnings summary ===============================
+../../ASPIRE/aspire/sim/cap/third_party/libero_dependencies/robosuite/robosuite/__init__.py:7
+
+../../ASPIRE/aspire/sim/cap/third_party/libero_dependencies/robosuite/robosuite/__init__.py:8
+
+../../ASPIRE/aspire/sim/cap/third_party/libero_dependencies/robosuite/robosuite/__init__.py:9
+
+../../ASPIRE/aspire/sim/cap/integrations/motion/pyroki_snippets/_solve_ik_vel_cost.py:22
+    @Cost.create_factory
+
+../../ASPIRE/aspire/sim/.venv-libero/lib/python3.12/site-packages/typing_extensions.py:3004
+    return arg(*args, **kwargs)
+
+-- Docs: https://docs.pytest.org/en/stable/how-to/capture-warnings.html
+=========================== short test summary info ============================
+FAILED tests/test_agent_loop.py::test_a_step_with_an_executed_attempt_and_a_later_re_decided_act_is_recorded_as_acted
+1 failed, 21 deselected, 5 warnings in 3.85s

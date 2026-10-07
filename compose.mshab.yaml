@@ -1,0 +1,15 @@
+# Overlay: the existing sim service runs both physics and local policy inference.
+services:
+  sim:
+    image: friday-sim:mshab-e9ff3d2-cu121
+    build:
+      dockerfile: docker/mshab/Dockerfile
+    environment:
+      MSHAB_CHECKPOINT_DIR: /checkpoints
+      HF_HOME: /checkpoints/.hf-cache
+    volumes:
+      - type: bind
+        source: ./data/checkpoints/mshab
+        target: /checkpoints
+        bind:
+          create_host_path: false

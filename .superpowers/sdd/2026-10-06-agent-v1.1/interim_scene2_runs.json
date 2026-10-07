@@ -1,0 +1,21 @@
+{
+ "scene2": {
+  "B0": "/data/home/yanzezhang/Documents/RoboticAgent/Friday/outputs/pilot/agent11_scene2_B0",
+  "B1": "/data/home/yanzezhang/Documents/RoboticAgent/Friday/outputs/pilot/agent11_scene2_B1",
+  "B2": "/data/home/yanzezhang/Documents/RoboticAgent/Friday/outputs/pilot/agent11_scene2_B2",
+  "B2rep": "/data/home/yanzezhang/Documents/RoboticAgent/Friday/outputs/pilot/agent11_scene2_B2rep",
+  "B2-noask": "/data/home/yanzezhang/Documents/RoboticAgent/Friday/outputs/pilot/agent11_scene2_B2-noask",
+  "B2-noobserve": "/data/home/yanzezhang/Documents/RoboticAgent/Friday/outputs/pilot/agent11_scene2_B2-noobserve",
+  "B2-noverify": "/data/home/yanzezhang/Documents/RoboticAgent/Friday/outputs/pilot/agent11_scene2_B2-noverify",
+  "B2-fixed": "/data/home/yanzezhang/Documents/RoboticAgent/Friday/outputs/pilot/agent11_scene2_B2-fixed",
+  "B2-frozen": "/data/home/yanzezhang/Documents/RoboticAgent/Friday/outputs/pilot/agent11_scene2_B2-frozen",
+  "B2-noproactive": "/data/home/yanzezhang/Documents/RoboticAgent/Friday/outputs/pilot/agent11_scene2_B2-noproactive"
+ },
+ "ask_sweep": {
+  "scene2": {
+   "3": "/data/home/yanzezhang/Documents/RoboticAgent/Friday/outputs/pilot/agent11_scene2_ask3",
+   "10": "/data/home/yanzezhang/Documents/RoboticAgent/Friday/outputs/pilot/agent11_scene2_ask10",
+   "100": "/data/home/yanzezhang/Documents/RoboticAgent/Friday/outputs/pilot/agent11_scene2_ask100"
+  }
+ }
+}

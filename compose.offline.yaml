@@ -1,0 +1,4 @@
+# Optional last overlay, for proving validation needs no network downloads.
+services:
+  sim:
+    network_mode: none

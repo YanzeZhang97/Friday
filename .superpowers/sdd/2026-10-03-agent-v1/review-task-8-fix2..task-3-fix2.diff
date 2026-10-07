@@ -1,0 +1,68 @@
+# Review package: task-8-fix2 -> task-3-fix2 (snapshot diff; no git in this repository)
+
+## Changed files
+Files pilot/cap_pilot/agent/knowledge.py and pilot/cap_pilot/agent/knowledge.py differ
+Files pilot/tests/test_agent_persist.py and pilot/tests/test_agent_persist.py differ
+
+## Full diff (unified, 10 context lines)
+diff -ruN -U10 task-8-fix2/pilot/cap_pilot/agent/knowledge.py task-3-fix2/pilot/cap_pilot/agent/knowledge.py
+--- task-8-fix2/pilot/cap_pilot/agent/knowledge.py	2026-10-03 22:07:10.684968043 -0500
++++ task-3-fix2/pilot/cap_pilot/agent/knowledge.py	2026-10-03 22:11:36.716080682 -0500
+@@ -56,26 +56,27 @@
+ 
+     def to_dict(self) -> dict:
+         return {"environment_id": self.environment_id, "bindings": self.bindings, "facts": self.facts, "extents": self.extents, "clarified": self.clarified}
+ 
+     @classmethod
+     def from_dict(cls, d: dict) -> "Knowledge":
+         return cls(d["environment_id"], dict(d.get("bindings", {})), dict(d.get("facts", {})), {k: list(v) for k, v in d.get("extents", {}).items()}, list(d.get("clarified", [])))
+ 
+ 
+ def apply_bindings(ob: ObjectBelief, know: Knowledge, confusable_pairs: set) -> list:
+-    """Candidates whose shape bin contradicts the name's binding, or carries the shape bin bound to a name declared different, are excluded (spec Section 7).
+-    Positions move between states, so bindings act through shape bins, never positions."""
++    """Candidates whose shape bin contradicts the name's binding, or carries the shape bin bound to a name declared different when the two bound bins
++    differ, are excluded (spec Section 7, amended at execution: distinct bodies may share a bin, so a name without a bin excludes nothing). Positions
++    move between states, so bindings act through shape bins, never positions."""
+     ob.name_class = know.name_class(ob.prompt, confusable_pairs)
+     own = know.bindings.get(ob.prompt, {})
+     forbidden = set()
+     for other, b in know.bindings.items():
+-        if other != ob.prompt and know.different(ob.prompt, other) and b.get("shape_bin") and b["shape_bin"] != own.get("shape_bin"):
+-            forbidden.add(b["shape_bin"])
++        if other != ob.prompt and know.different(ob.prompt, other) and b.get("shape_bin") and own.get("shape_bin") and b["shape_bin"] != own["shape_bin"]:
++            forbidden.add(b["shape_bin"])                                     # R-25: two bodies may share a bin, so a name without a bin excludes nothing
+     excluded = []
+     for c in ob.candidates:
+         if c.shape_bin is None or c.id in ob.excluded:
+             continue
+         if (own.get("shape_bin") and c.shape_bin != own["shape_bin"]) or c.shape_bin in forbidden:
+             ob.excluded.append(c.id); excluded.append(c.id)
+     ob.update_status()
+     return excluded
+diff -ruN -U10 task-8-fix2/pilot/tests/test_agent_persist.py task-3-fix2/pilot/tests/test_agent_persist.py
+--- task-8-fix2/pilot/tests/test_agent_persist.py	2026-10-03 22:07:10.694968085 -0500
++++ task-3-fix2/pilot/tests/test_agent_persist.py	2026-10-03 22:11:36.725080719 -0500
+@@ -31,21 +31,21 @@
+         k.record_extent("medium", [0.05, 0.04, v])                 # [hx, hy, hz] of a standing object: its largest side is recorded
+     assert 0.11 <= k.env_p90("medium") <= 0.12 and k.env_p90("tall") == pytest.approx(ENV_P90_INITIAL_M)
+ 
+ 
+ def test_apply_bindings_excludes_contradicting_shapes():
+     k = Knowledge("e"); k.bind("ketchup", "tall", ["tomato sauce"], {}); k.declare_different("ketchup", "tomato sauce")
+     ob = ObjectBelief("tomato_sauce_1", "tomato sauce")
+     bottle = ob.add_candidate([-0.3, -0.42, 0.5], [0.04, 0.03, 0.15], None, 5.0, "agentview")
+     can = ob.add_candidate([0.02, -0.1, 0.5], [0.065, 0.06, 0.1], None, 1.3, "agentview")
+     excluded = apply_bindings(ob, k, PAIRS)
+-    assert excluded == [bottle.id] and ob.name_class == "confusable_unbound" and ob.leader()[0] is can
++    assert excluded == [] and ob.name_class == "confusable_unbound"                # no bin of its own: the other's bin forbids nothing (two bodies may share a bin)
+     k.bind("tomato sauce", "medium", ["ketchup"], {})
+     ob2 = ObjectBelief("tomato_sauce_1", "tomato sauce"); ob2.add_candidate([-0.3, -0.42, 0.5], [0.04, 0.03, 0.15], None, 5.0, "agentview")
+     assert apply_bindings(ob2, k, PAIRS) == ["tomato_sauce_1#0"] and ob2.name_class == "bound"
+ 
+ 
+ def test_guard_record_recurses():
+     guard_record({"a": {"b": [{"c": 1}]}}, "rec")
+     with pytest.raises(ValueError):
+         guard_record({"a": {"b": [{"err_norm": 1}]}}, "rec")
+     with pytest.raises(ValueError):

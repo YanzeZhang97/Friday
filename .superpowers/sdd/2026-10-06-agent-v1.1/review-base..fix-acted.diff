@@ -1,0 +1,102 @@
+# Review package: base -> fix-acted (snapshot diff; no git in this repository)
+
+## Changed files
+Files pilot/cap_pilot/agent/loop.py and pilot/cap_pilot/agent/loop.py differ
+Files pilot/tests/test_agent_loop.py and pilot/tests/test_agent_loop.py differ
+
+## Full diff (unified, 10 context lines)
+diff -ruN -U10 base/pilot/cap_pilot/agent/loop.py fix-acted/pilot/cap_pilot/agent/loop.py
+--- base/pilot/cap_pilot/agent/loop.py	2026-10-06 18:46:59.865556070 -0500
++++ fix-acted/pilot/cap_pilot/agent/loop.py	2026-10-06 18:51:47.567334803 -0500
+@@ -324,20 +324,23 @@
+                     counters.grasp_attempts += 1
+                     ob.refuted.append(lead.id); ob.update_status(); belief.apply_duplicate_claims(ctx.knowledge.distinct_pairs()); evidence = []; a_rec["result"]["retry"] = "leader refuted"
+                     if not ob.cands_for_marking():
+                         self._views = None                                               # nothing live left: the search is planned around the fallback centre (ruling E9)
+                     continue
+                 if rec_call.failure_stage in ("lift", "transport_exec"):
+                     counters.grasp_attempts += 1
+                     self._reperceive(belief, target); counters.verified = not cfg.verify_allowed; evidence = []; a_rec["result"]["retry"] = "re-perceived"; continue   # new image set: VerifyMarked may run once more (where the arm allows it)
+             break
+ 
++        acted = bool(self.call_records)                                            # the attempts that ran, not the last act tried: a re-decided blocked act ran nothing (parked v1 ruling, fixed before the v1.1 re-run)
++        if acted and rec_call is None:
++            rec_call = self.call_records[-1]                                       # the step is labelled by its last executed attempt (call_success, failure_stage, call)
+         outcome = ("infeasible" if infeasible else "abstained" if abstained else (verdict.outcome if verdict is not None else "failure"))
+         agent_rec = {**self.base, "plan": plan, "call_index": call_index, "call_id": call_id, "target": target, "dest": dest, "arm": cfg.arm,
+                      "status_home": status_home,
+                      "n_cands_home": len(ob.candidates), "actions": actions, "proactive": self.proactive_log, "acted": acted, "raised": raised, "abstained": abstained,
+                      "verdict": (None if verdict is None else verdict.to_dict()), "outcome_agent": outcome, "time_s": float(time_s), "questions": counters.questions,
+                      "updates": updates, "blocked": blocked_log, "geometry": info.get("geometry"), "clearance_bin": cbin,
+                      "status_final": ob.status, "grasp_attempts": counters.grasp_attempts,
+                      "shape_prior": {"expected": ctx.shape_prior.get(ob.prompt), "leader": (ob.leader()[0].shape_bin if ob.leader()[0] else None)}}
+         guard_record(agent_rec, "agent step record")
+         self.wa.write(agent_rec)
+diff -ruN -U10 base/pilot/tests/test_agent_loop.py fix-acted/pilot/tests/test_agent_loop.py
+--- base/pilot/tests/test_agent_loop.py	2026-10-06 18:46:59.873556121 -0500
++++ fix-acted/pilot/tests/test_agent_loop.py	2026-10-06 18:51:47.574334845 -0500
+@@ -616,10 +616,64 @@
+     monkeypatch.setattr(R, "act", fake_act)
+     monkeypatch.setattr(R, "yes_no_check", lambda ctx_, ob_, cam: None)
+     rec = step.run(belief, "alphabet_soup_1", "G", "l-0-direct-0", "direct", 0, np.random.default_rng(0))
+     wa.close(); we.close()
+     a = rec["actions"]
+     assert [x["routine"] for x in a] == ["Act", "VerifyMarked", "AskUser", "Act"] and checked == ["tomato_sauce_1", "alphabet_soup_1"]
+     assert a[0]["result"]["acted"] is False and a[0]["result"]["retry"] == "re-decided after the neighbours' check" and a[0]["result"]["status_before_act"] == "confirmed"
+     assert a[0]["pre_checks"] == [{"routine": "VerifyMarked", "target": "tomato_sauce_1", "cost_s": TABLE.cost("VerifyMarked")}]
+     assert acts == ["l-0-direct-0", "l-0-direct-0"] and len(step.call_records) == 1 and rec["outcome_agent"] == "success"
+     assert [x["attempt_id"] for x in _eval(tmp_path)["attempts"]] == ["l-0-direct-0"]
++
++
++def test_a_step_with_an_executed_attempt_and_a_later_re_decided_act_is_recorded_as_acted(tmp_path, monkeypatch):
++    """Parked ruling of the v1 final review, fixed before the v1.1 re-run (2026-10-06): the first act runs and fails at lift, so the retry re-perceives
++    (here a no-op: the soup stays confirmed); the retry is blocked by the contested sauce, whose marked check moves its vote onto the candidate lying on
++    the soup, so D contests the soup and the loop decides again; the soup's own marked check settles nothing and the no-AskUser arm abstains. One attempt
++    did run: the step record says acted True and the eval record carries that attempt's call, not the re-decided act that ran nothing."""
++    from cap_pilot.agent.belief import Witness
++    truth = {"alphabet_soup_1": (0.0, 0.0, 0.45), "tomato_sauce_1": (0.3, 0.3, 0.45)}
++    ctx = fake_ctx(_FakeMolmo({}), truth, pairs=set())
++    step, wa, we = _step(ctx, "B2-noask", tmp_path, truth)
++    belief = SceneBelief("scene1", "s0")
++    ob = ObjectBelief("alphabet_soup_1", "alphabet soup"); belief.objects[ob.name] = ob
++    lead = ob.add_candidate([0.0, 0.0, 0.45], [0.07, 0.07, 0.1], None, 1.3, "agentview", points=np.zeros((30, 3)))
++    for img in ("s0:agentview", "s0:robot0_eye_in_hand"):
++        ob.vote(img, lead.id, Witness(img, "GroundHome", img.split(":")[1]))
++    sauce = ObjectBelief("tomato_sauce_1", "tomato sauce"); belief.objects[sauce.name] = sauce
++    far = sauce.add_candidate([0.3, 0.3, 0.45], [0.07, 0.07, 0.1], None, 1.3, "agentview")
++    on_soup = sauce.add_candidate([0.01, 0.0, 0.45], [0.07, 0.07, 0.1], None, 1.3, "agentview")
++    sauce.vote("s0:agentview", far.id, Witness("s0:agentview", "GroundHome", "agentview"))
++    sauce.vote("s0:robot0_eye_in_hand", on_soup.id, Witness("s0:robot0_eye_in_hand", "GroundHome", "robot0_eye_in_hand"))
++    belief.apply_duplicate_claims(set()); assert ob.status == "confirmed" and sauce.status == "contested"
++    checked, acts = [], []
++
++    def fake_verify(ctx_, ob_, belief=None):
++        checked.append(ob_.name)
++        if ob_.name == "tomato_sauce_1":                                       # the agentview re-casts its vote onto the candidate on the soup's body
++            ob_.vote("s0:agentview", on_soup.id, ob_.witnesses["s0:agentview"])
++        belief.apply_duplicate_claims(set())                                   # the soup's own check moves nothing: it stays contested
++        return {"n_cands": "2", "all_visible": True, "answers": [{"camera": "agentview", "letter": "A"}], "status_before": "contested",
++                "status_after": ob_.status, "resolves": ob_.status == "confirmed", "images": []}
++
++    def fake_act(ctx_, b, t, d, cid, rng, **kw):
++        acts.append(cid)
++        if len(acts) == 1:                                                     # executed, failed at lift (the retry re-perceives)
++            return _Rec(False), {"blocked": [], "plan_state_info": {}, "geometry": None}
++        return None, {"blocked": ["tomato_sauce_1"], "plan_state_info": {}, "geometry": None}   # the retry is blocked and re-decided
++    monkeypatch.setattr(step, "_reperceive", lambda belief_, target: None)     # the re-perception leaves the belief as it is
++    monkeypatch.setattr(R, "visible", visible_everywhere)
++    monkeypatch.setattr(R, "view_plan", lambda ctx_, ob_, fallback_xy=None: [])
++    monkeypatch.setattr(R, "verify_marked", fake_verify)
++    monkeypatch.setattr(R, "act", fake_act)
++    monkeypatch.setattr(R, "yes_no_check", lambda ctx_, ob_, cam: None)
++    rec = step.run(belief, "alphabet_soup_1", "G", "l-0-direct-0", "direct", 0, np.random.default_rng(0))
++    wa.close(); we.close()
++    a = rec["actions"]
++    assert [x["routine"] for x in a] == ["Act", "Act", "VerifyMarked", "ActRaised"] and checked == ["tomato_sauce_1", "alphabet_soup_1"]
++    assert a[0]["result"]["acted"] is True and a[0]["result"]["retry"] == "re-perceived"
++    assert a[1]["result"]["acted"] is False and a[1]["result"]["retry"] == "re-decided after the neighbours' check"
++    assert acts == ["l-0-direct-0", "l-0-direct-0-a2"] and len(step.call_records) == 1 and rec["outcome_agent"] == "abstained"
++    assert rec["acted"] is True and rec["grasp_attempts"] == 1                 # one attempt ran; the re-decided act is not an attempt
++    ev = _eval(tmp_path)
++    assert [x["attempt_id"] for x in ev["attempts"]] == ["l-0-direct-0"] and ev["acted_on_wrong"] is False
++    assert ev["call_success"] is False and ev["failure_stage"] == "lift" and ev["call"]["sim_seconds"] == 12.0   # labelled by the last executed attempt

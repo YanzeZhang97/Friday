@@ -1,0 +1,333 @@
+# Review package: task-2-fix1 -> task-3 (snapshot diff; no git in this repository)
+
+## Changed files
+Files docs/superpowers/specs/2026-10-03-agent-v1-design.md and docs/superpowers/specs/2026-10-03-agent-v1-design.md differ
+Files pilot/cap_pilot/agent/knowledge.py and pilot/cap_pilot/agent/knowledge.py differ
+Files pilot/cap_pilot/agent/persist.py and pilot/cap_pilot/agent/persist.py differ
+Files pilot/tests/test_agent_persist.py and pilot/tests/test_agent_persist.py differ
+
+## Full diff (unified, 10 context lines)
+diff -ruN -U10 task-2-fix1/docs/superpowers/specs/2026-10-03-agent-v1-design.md task-3/docs/superpowers/specs/2026-10-03-agent-v1-design.md
+--- task-2-fix1/docs/superpowers/specs/2026-10-03-agent-v1-design.md	2026-10-03 19:03:00.707612379 -0500
++++ task-3/docs/superpowers/specs/2026-10-03-agent-v1-design.md	2026-10-03 19:15:51.140103886 -0500
+@@ -33,21 +33,21 @@
+ Knowledge about this home (which physical thing a name denotes, which names denote different things) is updated only from the task giver's answers and
+ from interaction. The second kind is object-specific by nature and is allowed because it comes from asking, not from the truth.
+ 
+ ## 1. Architecture
+ 
+ | Layer | Content | Tools (existing / new / reserve) |
+ |---|---|---|
+ | Task and environment | LIBERO-PRO living-room scenes 1 and 2 (MuJoCo via the robosuite fork), the pilot's layouts and seeds, the goal as a symbolic step (pick target, place in basket; the pilot's two-step `prep_o2` plan that first moves an obstructing neighbour is kept) | `Scene`, `Harness`, `layouts` (existing) |
+ | Perception routines | Hybrid grounding (SAM3 text instances selected by Molmo's 2x point), single-view pose estimation, marked verification, yes/no verification, text-only language priors, posed wrist-camera views | SAM3 :8114, Molmo2 :8122, `PoseEstimator`, `HybridGrounder`, `PosedWristCapture`, `VirtualCamera` (existing); marked questions moved from the spike script into a module (new) |
+ | Belief | Per object: candidates with witnesses, status, shape bin, corrected pose, binding; per environment: bindings and distinctness facts | new |
+-| Capability model | (routine, condition key) -> Beta counts, cost, verifier; availability by IK and collision checks; priors from the pilot; `predict`, `best_observation` | `BinnedTable` extended, `Kin`, `KinematicWorld` (existing) |
++| Capability model | (routine, condition key) -> Beta counts (cost per routine; the verifier enters as the update's weight); availability by IK and collision checks; priors from the pilot; `predict`, `best_observation` | `BinnedTable` extended, `Kin`, `KinematicWorld` (existing) |
+ | Decision | `choose_next(belief, goal, table, budget) -> Action`: expected value over verify / observe / ask / act, with budgets | new; the LLM planner is the version-2 replacement behind the same interface |
+ | Execution | Grasp, place, move primitives returning result objects (failure stage, contact, gripper width, lifted), RRT planning around obstacles | `Primitive` M-v4, `Planner`, `KinematicWorld` (existing) |
+ | Verification | Physical checks, witness agreement, close-camera yes/no -> success / failure / ambiguous; blind to the decision's rationale | existing checks plus a verdict module (new) |
+ | Persistence | Capability table, corrector tables, bindings and distinctness facts, failure case library; versioned by module hashes | `AmodalCorrector` (existing), store (new) |
+ | Human interface | A clarification question with a marked image; in simulation an oracle task giver answers from the layout's intent (Section 8) | new |
+ | Offline evaluation and acceptance | Truth-based landings and success, noise floor from repeated runs, acceptance of policy or table changes above the noise floor, audit against downstream success | existing analysis scripts extended |
+ 
+ Reserve, not in v1: GraspNet, cuRobo, ASPIRE's program generation, an LLM planner, learned shape completion, the SAM3 video tracker, a stronger VLM that
+ looks at the image for hard cases.
+ 
+@@ -158,21 +158,21 @@
+    capability update. (Amended at planning, 2026-10-03: the executor runs grasp, lift, transport and release as one call, so the object is already in the
+    basket when the verdict arrives and a further look at "the object in the gripper" is not available; the extra observation moves to version 2 with a
+    staged executor.)
+ 6. **Contested neighbours** are not resolved; all their candidates are obstacles (free, conservative). If planning fails because of a phantom candidate
+    (the planner reports the blocking body), the neighbour is resolved with one VerifyMarked before the plan is retried.
+ 
+ The ablation's **fixed-order policy** is stage 1's: ObserveView in family order until the status rule confirms, then AskUser, then Act.
+ 
+ ## 5. Capability model
+ 
+-`CapabilityTable[(routine, condition_key)] = {alpha, beta, n, cost_s, verifier, version, updated}`; `predict` returns the posterior mean, the 10th
++`CapabilityTable[(routine, condition_key)] = {alpha, beta, n, updated}` (cost per routine, version per table; aligned at execution 2026-10-03); `predict` returns the posterior mean, the 10th
+ percentile and n. Priors are the pilot's numbers with pseudo-count n0 = 10 (alpha = p n0, beta = (1 - p) n0); costs are the measured medians.
+ 
+ | Routine, condition | prior p | source |
+ |---|---|---|
+ | GroundHome leader right, status confirmed | 0.94 | two views agree -> wrong 5 to 6 % (identity cues, stage 1) |
+ | GroundHome leader right, status contested or unverified | 0.30 | disagree -> wrong 61 to 78 % |
+ | GroundHome leader right, status confirmed and the name in a confusable pair without a binding | 0.60 | scene 1 tomato sauce 135 of 336 wrong although the cameras agree |
+ | VerifyMarked `resolves` (both images agree, vocab form) | 0.60 | agree-rule coverage 0.505 to 0.73 on different-object candidates |
+ | VerifyMarked `right_given_resolved`, n_cands = 2, both cameras see all | 0.90 | agreement precision 0.84 to 1.00 on different-object candidates |
+ | VerifyMarked, same for n_cands >= 3 | 0.80 | nowhere rows with 3 to 4 candidates |
+diff -ruN -U10 task-2-fix1/pilot/cap_pilot/agent/knowledge.py task-3/pilot/cap_pilot/agent/knowledge.py
+--- task-2-fix1/pilot/cap_pilot/agent/knowledge.py	1969-12-31 18:00:00.000000000 -0600
++++ task-3/pilot/cap_pilot/agent/knowledge.py	2026-10-03 19:15:51.113103784 -0500
+@@ -0,0 +1,74 @@
++"""Knowledge about one environment (spec Section 7): name bindings (shape bin plus exclusions) and distinctness facts from the task giver's answers, the
++extents of confirmed objects per shape bin for the environment check. Updated from answers and interaction only, never from the truth."""
++from __future__ import annotations
++from dataclasses import dataclass, field
++import time
++import numpy as np
++from cap_pilot.agent.belief import ObjectBelief, ENV_EXTENT_INITIAL_M, ENV_EXTENT_FACTOR
++
++ENV_P90_INITIAL_M = ENV_EXTENT_INITIAL_M / ENV_EXTENT_FACTOR     # 0.10: the living-room scenes' labelled start; replaced by counts after 5 confirmed extents
++MIN_EXTENT_RECORDS = 5
++
++
++@dataclass
++class Knowledge:
++    environment_id: str
++    bindings: dict = field(default_factory=dict)
++    facts: dict = field(default_factory=dict)
++    extents: dict = field(default_factory=dict)
++    clarified: list = field(default_factory=list)
++
++    @staticmethod
++    def pair_key(a: str, b: str) -> str:
++        return "|".join(sorted((a, b)))
++
++    def bind(self, name: str, shape_bin: str | None, excludes: list, question_record: dict) -> None:
++        self.bindings[name] = {"shape_bin": shape_bin, "excludes": sorted(set(excludes)), "question_record": dict(question_record), "created": time.strftime("%Y-%m-%d %H:%M:%S")}
++
++    def declare_different(self, a: str, b: str) -> None:
++        self.facts[self.pair_key(a, b)] = "different"
++
++    def different(self, a: str, b: str) -> bool:
++        return self.facts.get(self.pair_key(a, b)) == "different"
++
++    def distinct_pairs(self) -> set:
++        return {tuple(k.split("|")) for k, v in self.facts.items() if v == "different"}
++
++    def name_class(self, name: str, confusable_pairs: set) -> str:
++        if name in self.bindings:
++            return "bound"
++        return "confusable_unbound" if any(name in p for p in confusable_pairs) else "plain"
++
++    def record_extent(self, shape_bin: str | None, extent: list) -> None:
++        """A confirmed object's extent [hx, hy, hz]: its largest side enters the environment check of its shape bin (spec 3.2 d)."""
++        self.extents.setdefault(shape_bin or "", []).append(float(max(extent)))
++
++    def env_p90(self, shape_bin: str | None) -> float:
++        v = self.extents.get(shape_bin or "", [])
++        return float(np.percentile(v, 90)) if len(v) >= MIN_EXTENT_RECORDS else ENV_P90_INITIAL_M
++
++    def to_dict(self) -> dict:
++        return {"environment_id": self.environment_id, "bindings": self.bindings, "facts": self.facts, "extents": self.extents, "clarified": self.clarified}
++
++    @classmethod
++    def from_dict(cls, d: dict) -> "Knowledge":
++        return cls(d["environment_id"], dict(d.get("bindings", {})), dict(d.get("facts", {})), {k: list(v) for k, v in d.get("extents", {}).items()}, list(d.get("clarified", [])))
++
++
++def apply_bindings(ob: ObjectBelief, know: Knowledge, confusable_pairs: set) -> list:
++    """Candidates whose shape bin contradicts the name's binding, or carries the shape bin bound to a name declared different, are excluded (spec Section 7).
++    Positions move between states, so bindings act through shape bins, never positions."""
++    ob.name_class = know.name_class(ob.prompt, confusable_pairs)
++    own = know.bindings.get(ob.prompt, {})
++    forbidden = set()
++    for other, b in know.bindings.items():
++        if other != ob.prompt and know.different(ob.prompt, other) and b.get("shape_bin") and b["shape_bin"] != own.get("shape_bin"):
++            forbidden.add(b["shape_bin"])
++    excluded = []
++    for c in ob.candidates:
++        if c.shape_bin is None or c.id in ob.excluded:
++            continue
++        if (own.get("shape_bin") and c.shape_bin != own["shape_bin"]) or c.shape_bin in forbidden:
++            ob.excluded.append(c.id); excluded.append(c.id)
++    ob.update_status()
++    return excluded
+diff -ruN -U10 task-2-fix1/pilot/cap_pilot/agent/persist.py task-3/pilot/cap_pilot/agent/persist.py
+--- task-2-fix1/pilot/cap_pilot/agent/persist.py	1969-12-31 18:00:00.000000000 -0600
++++ task-3/pilot/cap_pilot/agent/persist.py	2026-10-03 19:15:51.113103784 -0500
+@@ -0,0 +1,99 @@
++"""The store (spec Section 7): capability table, corrector state, environment knowledge and the failure case library under one directory. Every file is
++stamped with the module version and the environment id; a table from another version is read-only, a corrector from another version is not loaded (a
++fresh one starts and `corrector_reset` is recorded in the store's meta.json). Every case written here passes the truth-name guard."""
++from __future__ import annotations
++import hashlib, json, os
++from cap_pilot.amodal import _guard_names, AmodalCorrector
++from cap_pilot.agent.capability import CapabilityTable
++from cap_pilot.agent.knowledge import Knowledge
++
++
++class StoreVersionMismatch(RuntimeError):
++    pass
++
++
++def module_version(paths: list) -> str:
++    h = hashlib.sha1()
++    for p in paths:
++        h.update(open(p, "rb").read())
++    return h.hexdigest()[:12]
++
++
++def guard_record(rec, what: str) -> None:
++    if isinstance(rec, dict):
++        _guard_names(rec.keys(), what)
++        for v in rec.values():
++            guard_record(v, what)
++    elif isinstance(rec, (list, tuple)):
++        for v in rec:
++            guard_record(v, what)
++
++
++class Store:
++    def __init__(self, root: str, version: str, environment_id: str):
++        self.root, self.version, self.environment_id = root, version, environment_id
++        os.makedirs(root, exist_ok=True)
++        self.paths = {k: os.path.join(root, f) for k, f in (("table", "capability.json"), ("corrector", "corrector.json"), ("knowledge", "knowledge.json"),
++                                                               ("cases", "cases.jsonl"), ("meta", "meta.json"))}
++        self.status = {}
++        self.meta = {"version": version, "environment_id": environment_id, "corrector_reset": False}
++
++    def _write_meta(self) -> None:
++        json.dump({**self.meta, "status": dict(self.status)}, open(self.paths["meta"], "w"), indent=1)
++
++    def load_table(self, priors: dict) -> CapabilityTable:
++        p = self.paths["table"]
++        if not os.path.exists(p):
++            self.status["table"] = "fresh"; self._write_meta()
++            return CapabilityTable(priors, self.version)
++        t = CapabilityTable.from_dict(json.load(open(p)))
++        if t.version != self.version:
++            t.read_only = True; self.status["table"] = "read_only"
++        else:
++            self.status["table"] = "loaded"
++        self._write_meta()
++        return t
++
++    def save_table(self, table: CapabilityTable) -> None:
++        if table.read_only:
++            raise StoreVersionMismatch("a read-only table is not saved over its original")
++        rec = {**table.to_dict(), "environment_id": self.environment_id}
++        guard_record(rec, "table")
++        json.dump(rec, open(self.paths["table"], "w"), indent=1)
++
++    def load_knowledge(self) -> Knowledge:
++        p = self.paths["knowledge"]
++        if os.path.exists(p):
++            d = json.load(open(p))
++            if d.get("environment_id") == self.environment_id:
++                return Knowledge.from_dict(d)
++        return Knowledge(self.environment_id)
++
++    def save_knowledge(self, k: Knowledge) -> None:
++        rec = {**k.to_dict(), "version": self.version}
++        guard_record(rec, "knowledge")
++        json.dump(rec, open(self.paths["knowledge"], "w"), indent=1)
++
++    def load_corrector(self, factory) -> AmodalCorrector:
++        p = self.paths["corrector"]
++        if os.path.exists(p):
++            d = json.load(open(p))
++            if d.get("version") == self.version:
++                self.status["corrector"] = "loaded"; self._write_meta()
++                return AmodalCorrector.load(d["state"])
++            self.meta["corrector_reset"] = True; self.status["corrector"] = "reset"
++        else:
++            self.status["corrector"] = "fresh"
++        self._write_meta()
++        return factory()
++
++    def save_corrector(self, c: AmodalCorrector) -> None:
++        rec = {"version": self.version, "environment_id": self.environment_id, "state": c.state()}
++        guard_record(rec, "corrector")                                     # every store file passes the guard (Global Constraints)
++        json.dump(rec, open(self.paths["corrector"], "w"), indent=1)
++
++    def append_case(self, rec: dict) -> None:
++        row = {**rec, "version": self.version, "environment_id": self.environment_id}
++        guard_record(row, "case")
++        with open(self.paths["cases"], "a") as f:
++            f.write(json.dumps(row) + "\n")
+diff -ruN -U10 task-2-fix1/pilot/tests/test_agent_persist.py task-3/pilot/tests/test_agent_persist.py
+--- task-2-fix1/pilot/tests/test_agent_persist.py	1969-12-31 18:00:00.000000000 -0600
++++ task-3/pilot/tests/test_agent_persist.py	2026-10-03 19:15:51.123103822 -0500
+@@ -0,0 +1,90 @@
++# pilot/tests/test_agent_persist.py
++import json, os, pytest
++from cap_pilot.agent.belief import ObjectBelief
++from cap_pilot.agent.capability import CapabilityReadOnly, load_priors
++from cap_pilot.agent.knowledge import Knowledge, apply_bindings, ENV_P90_INITIAL_M
++from cap_pilot.agent.persist import Store, guard_record, module_version
++from cap_pilot.amodal import AmodalCorrector
++
++HERE = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
++PRIORS = load_priors(os.path.join(HERE, "cap_pilot", "agent", "priors_v1.json"))
++PAIRS = {("ketchup", "tomato sauce")}
++
++
++def test_knowledge_bindings_facts_and_name_class():
++    k = Knowledge("scene1")
++    assert k.name_class("tomato sauce", PAIRS) == "confusable_unbound" and k.name_class("cream cheese box", PAIRS) == "plain"
++    k.bind("ketchup", "tall", ["tomato sauce"], {"q": "which", "answer": "C"}); k.declare_different("ketchup", "tomato sauce")
++    assert k.name_class("ketchup", PAIRS) == "bound" and k.different("tomato sauce", "ketchup") and k.distinct_pairs() == {("ketchup", "tomato sauce")}
++    d = json.loads(json.dumps(k.to_dict()))
++    assert Knowledge.from_dict(d).bindings["ketchup"]["shape_bin"] == "tall"
++
++
++def test_env_p90_initial_then_from_records():
++    k = Knowledge("e")
++    assert k.env_p90("medium") == pytest.approx(ENV_P90_INITIAL_M)
++    for v in (0.09, 0.10, 0.11, 0.10, 0.12):
++        k.record_extent("medium", [0.05, 0.04, v])                 # [hx, hy, hz] of a standing object: its largest side is recorded
++    assert 0.11 <= k.env_p90("medium") <= 0.12 and k.env_p90("tall") == pytest.approx(ENV_P90_INITIAL_M)
++
++
++def test_apply_bindings_excludes_contradicting_shapes():
++    k = Knowledge("e"); k.bind("ketchup", "tall", ["tomato sauce"], {}); k.declare_different("ketchup", "tomato sauce")
++    ob = ObjectBelief("tomato_sauce_1", "tomato sauce")
++    bottle = ob.add_candidate([-0.3, -0.42, 0.5], [0.04, 0.03, 0.15], None, 5.0, "agentview")
++    can = ob.add_candidate([0.02, -0.1, 0.5], [0.065, 0.06, 0.1], None, 1.3, "agentview")
++    excluded = apply_bindings(ob, k, PAIRS)
++    assert excluded == [bottle.id] and ob.name_class == "confusable_unbound" and ob.leader()[0] is can
++    k.bind("tomato sauce", "medium", ["ketchup"], {})
++    ob2 = ObjectBelief("tomato_sauce_1", "tomato sauce"); ob2.add_candidate([-0.3, -0.42, 0.5], [0.04, 0.03, 0.15], None, 5.0, "agentview")
++    assert apply_bindings(ob2, k, PAIRS) == ["tomato_sauce_1#0"] and ob2.name_class == "bound"
++
++
++def test_guard_record_recurses():
++    guard_record({"a": {"b": [{"c": 1}]}}, "rec")
++    with pytest.raises(ValueError):
++        guard_record({"a": {"b": [{"err_norm": 1}]}}, "rec")
++    with pytest.raises(ValueError):
++        guard_record({"preferred": 1}, "rec")     # 'err' is a substring: the guard is deliberately coarse
++
++
++def test_store_round_trip_and_stamps(tmp_path):
++    files = [os.path.join(HERE, "cap_pilot", "agent", "capability.py"), os.path.join(HERE, "cap_pilot", "agent", "belief.py")]
++    v = module_version(files)
++    assert len(v) == 12 and v == module_version(files)
++    s = Store(str(tmp_path), v, "scene1")
++    t = s.load_table(PRIORS); assert s.status["table"] == "fresh"
++    t.update("Act.success", {"shape_bin": "medium"}, True, 1.0); t.update("VerifyMarked.right", {"n_cands": "2", "all_visible": True}, True, 0.8); s.save_table(t)   # a bool in a key: the guarded write must pass
++    k = s.load_knowledge(); k.declare_different("a", "b"); s.save_knowledge(k)
++    c = s.load_corrector(lambda: AmodalCorrector("binned", "contact")); s.save_corrector(c)
++    s.append_case({"step": "s0", "status": "contested"})
++    stamped = {f: json.load(open(s.paths[f])) for f in ("table", "knowledge", "corrector")}
++    assert all(d["environment_id"] == "scene1" and d["version"] == v for d in stamped.values()) and set(stamped["corrector"]) == {"version", "environment_id", "state"}
++    s2 = Store(str(tmp_path), v, "scene1")
++    assert s2.load_table(PRIORS).predict("Act.success", {"shape_bin": "medium"})["known"] is True and s2.status["table"] == "loaded"
++    assert s2.load_knowledge().different("a", "b") and isinstance(s2.load_corrector(lambda: None), AmodalCorrector) and s2.status["corrector"] == "loaded"
++    rows = [json.loads(l) for l in open(s2.paths["cases"])]
++    assert len(rows) == 1 and rows[0]["version"] == v and rows[0]["environment_id"] == "scene1"
++    assert Store(str(tmp_path), v, "scene2").load_knowledge().facts == {}          # another environment starts its own knowledge
++
++
++def test_store_version_mismatch_is_read_only(tmp_path):
++    s = Store(str(tmp_path), "aaaaaaaaaaaa", "e"); t = s.load_table(PRIORS); s.save_table(t)
++    s2 = Store(str(tmp_path), "bbbbbbbbbbbb", "e"); t2 = s2.load_table(PRIORS)
++    assert s2.status["table"] == "read_only" and t2.read_only is True
++    with pytest.raises(CapabilityReadOnly):
++        t2.update("Act.success", {}, True, 1.0)
++
++
++def test_corrector_from_another_version_is_reset(tmp_path):
++    s = Store(str(tmp_path), "aaaaaaaaaaaa", "e"); s.save_corrector(AmodalCorrector("binned", "contact"))
++    s2 = Store(str(tmp_path), "bbbbbbbbbbbb", "e"); fresh = AmodalCorrector("binned", "contact")
++    assert s2.load_corrector(lambda: fresh) is fresh and s2.status["corrector"] == "reset"
++    meta = json.load(open(s2.paths["meta"]))
++    assert meta["corrector_reset"] is True and meta["version"] == "bbbbbbbbbbbb" and meta["environment_id"] == "e"
++
++
++def test_append_case_refuses_truth_fields(tmp_path):
++    s = Store(str(tmp_path), "v", "e")
++    with pytest.raises(ValueError):
++        s.append_case({"true_xy": [0, 0]})

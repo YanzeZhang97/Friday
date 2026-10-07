@@ -1,0 +1,42 @@
+=== smoke scene2 start 2026-10-06 18:57:02 ===
+smoke scene2 exit 0 at 2026-10-06 18:58:56
+[   53.6s total,  53.6s this state; 1/2] scene2-butter_1-2028-019B k=2 arm=B2 proactive=3 calls={'segment': 6, 'point': 6, 'segment_point': 0}
+[  100.4s total,  46.8s this state; 2/2] scene2-orange_juice_1-2028-008B k=1 arm=B2 proactive=0 calls={'segment': 6, 'point': 6, 'segment_point': 0}
+done /data/home/yanzezhang/Documents/RoboticAgent/Friday/outputs/pilot/agent11_smoke_scene2 invalid states 0
+=== smoke scene1 start 2026-10-06 18:58:56 ===
+smoke scene1 exit 0 at 2026-10-06 19:00:57
+[   51.9s total,  51.9s this state; 1/2] standard-2026-044B k=2 arm=B2 proactive=1 calls={'segment': 2, 'point': 2, 'segment_point': 0}
+[  106.9s total,  54.9s this state; 2/2] standard-2026-005A k=1 arm=B2 proactive=0 calls={'segment': 6, 'point': 6, 'segment_point': 0}
+done /data/home/yanzezhang/Documents/RoboticAgent/Friday/outputs/pilot/agent11_smoke_scene1 invalid states 0
+
+=== checks ===
+[robosuite WARNING] No private macro file found! (__init__.py:7)
+[robosuite WARNING] It is recommended to use a private macro file (__init__.py:8)
+[robosuite WARNING] To setup, run: python /data/home/yanzezhang/Documents/RoboticAgent/ASPIRE/aspire/sim/cap/third_party/libero_dependencies/robosuite/robosuite/scripts/setup_macros.py (__init__.py:9)
+Gym has been unmaintained since 2022 and does not support NumPy 2.0 amongst other critical functionality.
+Please upgrade to Gymnasium, the maintained drop-in replacement of Gym, or contact the authors of your software and request that they upgrade.
+See the migration guide at https://gymnasium.farama.org/introduction/migration_guide/ for additional information.
+[info] Applying task order index 0 (permutation: [0, 1, 2, 3, 4, 5, 6, 7, 8, 9]) for benchmark 'libero_10' (10 tasks).
+[info] Using default task order for benchmark 'libero_90' (90 tasks).
+[info] Applying task order index 0 (permutation: [0, 1, 2, 3, 4, 5, 6, 7, 8, 9]) for benchmark 'libero_object' (10 tasks).
+[info] Applying task order index 0 (permutation: [0, 1, 2, 3, 4, 5, 6, 7, 8, 9]) for benchmark 'libero_spatial' (10 tasks).
+[info] Applying task order index 0 (permutation: [0, 1, 2, 3, 4, 5, 6, 7, 8, 9]) for benchmark 'libero_goal' (10 tasks).
+/data/home/yanzezhang/Documents/RoboticAgent/ASPIRE/aspire/sim/cap/integrations/motion/pyroki_snippets/_solve_ik_vel_cost.py:22: DeprecationWarning: Use Cost.factory instead of Cost.create_factory
+  @Cost.create_factory
+/data/home/yanzezhang/Documents/RoboticAgent/ASPIRE/aspire/sim/.venv-libero/lib/python3.12/site-packages/typing_extensions.py:3004: DeprecationWarning: Cost.create_factory is deprecated, use Cost.factory instead
+  return arg(*args, **kwargs)
+scene2 | steps 8 plans 6 guarded | version 37a2cc7b249f | yesno_weight 0.0 | n_states 2 | hashes in meta 29 | mismatches vs files now: none
+scene2 | files: ['calls.eval.jsonl', 'images', 'meta.json', 'order.json', 'plans.eval.jsonl', 'plans.jsonl', 'steps.eval.jsonl', 'steps.jsonl', 'store'] | images: 7 | store: ['capability.json', 'cases.jsonl', 'corrector.json', 'knowledge_scene2.json', 'meta.json']
+scene2 | knowledge: {'environment_id': 'scene2', 'bindings': 6, 'facts': 3, 'extents': 1, 'clarified': 3}
+scene2 | steps acted/right-before-act: [('scene2-butter_1-2028-019B-2-direct-0', True, 'failure'), ('scene2-butter_1-2028-019B-2-prep_o1-0', True, 'failure'), ('scene2-butter_1-2028-019B-2-prep_o2-0', True, 'success'), ('scene2-butter_1-2028-019B-2-prep_o2-1', True, 'failure'), ('scene2-orange_juice_1-2028-008B-1-direct-0', True, 'failure'), ('scene2-orange_juice_1-2028-008B-1-prep_o1-0', True, 'failure'), ('scene2-orange_juice_1-2028-008B-1-prep_o2-0', True, 'success'), ('scene2-orange_juice_1-2028-008B-1-prep_o2-1', True, 'success')]
+scene2 | eval target_right_before_act: [True, True, True, True, True, True, True, True] | plan truth success: [False, False, False, False, False, True]
+scene1 | steps 9 plans 6 guarded | version 37a2cc7b249f | yesno_weight 0.0 | n_states 2 | hashes in meta 29 | mismatches vs files now: none
+scene1 | files: ['calls.eval.jsonl', 'images', 'meta.json', 'order.json', 'plans.eval.jsonl', 'plans.jsonl', 'steps.eval.jsonl', 'steps.jsonl', 'store'] | images: 19 | store: ['capability.json', 'cases.jsonl', 'corrector.json', 'knowledge_scene1.json', 'meta.json']
+scene1 | knowledge: {'environment_id': 'scene1', 'bindings': 3, 'facts': 1, 'extents': 2, 'clarified': 1}
+scene1 | steps acted/right-before-act: [('standard-2026-044B-2-direct-0', True, 'failure'), ('standard-2026-044B-2-prep_o1-0', True, 'success'), ('standard-2026-044B-2-prep_o1-1', True, 'success'), ('standard-2026-044B-2-prep_o2-0', True, 'infeasible'), ('standard-2026-005A-1-direct-0', True, 'failure'), ('standard-2026-005A-1-prep_o1-0', True, 'success'), ('standard-2026-005A-1-prep_o1-1', True, 'failure'), ('standard-2026-005A-1-prep_o2-0', True, 'success'), ('standard-2026-005A-1-prep_o2-1', True, 'success')]
+scene1 | eval target_right_before_act: [True, True, True, True, True, True, True, True, True] | plan truth success: [False, True, False, False, False, True]
+yesno over both smokes: right 13 false no 4 | wrong 0 detected 0
+language prior cache sha1: c688f2611be1
+=== smoke done 2026-10-06 19:01:00 ===
+
+[exited with code 0]

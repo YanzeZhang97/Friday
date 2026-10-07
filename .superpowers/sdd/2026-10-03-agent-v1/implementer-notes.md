@@ -1,0 +1,16 @@
+# Notes for every implementer of plan docs/superpowers/plans/2026-10-03-agent-v1.md
+
+Repository root: /data/home/yanzezhang/Documents/RoboticAgent/Friday (work from here). There is NO git in this repository: never run git commands; a "commit" step in your brief means
+`bash .superpowers/sdd/2026-10-03-agent-v1/snap.sh <label>` (it prints the snapshot directory; use the label your brief names, e.g. task-1). Do not snapshot more than the brief asks.
+
+Running Python: every command goes through `pilot/run.sh` from the repository root. `pilot/run.sh python scripts/foo.py` runs a script (cwd becomes pilot/), `pilot/run.sh pytest tests/test_agent_belief.py -q` runs one test file, `pilot/run.sh pytest tests -q` runs the fast suite (about 45 s; baseline before this plan: 218 passed, 51 skipped, 5 pre-existing DeprecationWarnings from typing_extensions/robosuite that are not yours). `PILOT_SLOW=1 pilot/run.sh pytest ...` enables simulator tests; do not run them unless your brief says so. The interpreter is ASPIRE's .venv-libero (Python 3.12, numpy, pandas, scikit-learn 1.9, PIL, requests, pytest). Do not pip install anything.
+
+Package under construction: pilot/cap_pilot/agent/ (its __init__.py exists). Tests go in pilot/tests/test_agent_<module>.py as your brief names them. Import existing pilot modules as `from cap_pilot.observe import AGREE_M` etc.; the verbatim signatures of the existing modules are in .superpowers/sdd/2026-10-03-agent-v1/interfaces.md (grep it for a name before reading a pilot module's source; its "Read first" section lists known gaps). Never edit a pinned pilot module (observe.py, observe_measure.py, grounding.py, perception.py, primitive.py, harness.py, amodal.py, kinematics.py, scene.py, planner.py, collision.py): if a routine needs something they lack, add a wrapper in the agent package and say so in your report.
+
+Servers: SAM3 at http://127.0.0.1:8114 and Molmo at http://127.0.0.1:8122/v1 are up and shared. Only ONE Molmo client may run at a time; do not start a second one, do not start or stop servers (pilot/serve_sam3.sh, pilot/serve_molmo.sh) and do not run anything on GPU 0. Do not touch other users' processes.
+
+Truth rule (binding): the simulator's true poses, true identities and BDDL success never enter an agent-visible record or an agent-visible module; truth goes only to *.eval.jsonl sidecars and to the oracle task giver (agent/oracle_user.py). Field names containing "true", "truth" or "err" are refused by cap_pilot.amodal._guard_names.
+
+Style: plain sentences in docstrings and docs, numbers with their n, no claims beyond the measurement. Follow the brief's code; where the brief's code and the brief's tests disagree, prefer the tests' expected behaviour only if the spec supports it, and report the disagreement. Keep the files the brief names; do not create extra modules.
+
+Report: write the full report to the report file named in your dispatch (what you implemented, tests run with the command and output, TDD evidence RED/GREEN, files changed, self-review, concerns), then answer with under 15 lines: Status (DONE | DONE_WITH_CONCERNS | BLOCKED | NEEDS_CONTEXT), snapshot label(s), one-line test summary, concerns, report path. You do not dispatch subagents of any kind.

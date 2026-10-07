@@ -1,0 +1,296 @@
+"""One task step of the agent (spec Sections 4 and 6): perceive, doubt, decide, execute, verify, update; the arms B0 / B1 (one-shot) and the ablations.
+One step is one call of a plan branch; a plan branch of a state is one episode with its own budget (spec 4.4, amended at pre-flight). The agent record
+and the eval record (truth: landings, the executor's CallRecord fields, the layout's labels) are written to separate files; the agent record passes the
+name guard. Declared assumption: the executor's stage checks (held after lift, placed) stand in for the robot's own outcome sensing (spec Section 11)."""
+from __future__ import annotations
+from dataclasses import dataclass
+import numpy as np
+from cap_pilot.perception import TextGrounder, best_result, CamGrounding
+from cap_pilot.grounding import CamChoice, landing
+from cap_pilot.collision import CheckContext
+from cap_pilot.observe_measure import HOME_CAMS
+from cap_pilot.primitive import G_BASKET, P_REGION
+from cap_pilot.agent import routines as R
+from cap_pilot.agent.belief import SceneBelief, ObjectBelief, Witness, ordered_extent
+from cap_pilot.agent.decide import Budget, Counters, Options, choose_next, fixed_order_policy
+from cap_pilot.agent.persist import guard_record
+from cap_pilot.agent.verify import Evidence, verdict_from
+
+ARMS = ("B0", "B1", "B2", "B2-noask", "B2-noobserve", "B2-noverify", "B2-fixed", "B2-frozen", "B2-noproactive")
+MAX_ACTIONS = 16                                                   # 11 views + VerifyMarked + AskUser + Act + a grasp retry (the fixed-order ablation needs them all)
+VIEW_CHECK_S = 0.5                                                 # the render-and-check part of the ObserveView cost (spec 5: move 3.0 + check 0.5); a view found unavailable costs only this
+DESTS = {"G": G_BASKET, "P": P_REGION}
+
+
+@dataclass
+class StepConfig:
+    arm: str
+    oneshot: bool
+    grounding: str
+    policy: str
+    ask_allowed: bool
+    observe_allowed: bool
+    verify_allowed: bool
+    proactive: bool
+    learn: bool
+    abstain_without_ask: bool
+    ask_cost: float
+    budget: Budget
+
+
+def step_config(arm: str, ask_cost: float) -> StepConfig:
+    if arm not in ARMS:
+        raise ValueError(f"unknown arm {arm}; one of {ARMS}")
+    c = StepConfig(arm, oneshot=arm in ("B0", "B1"), grounding=("text" if arm == "B0" else "hybrid"), policy=("fixed" if arm == "B2-fixed" else "ev"),
+                   ask_allowed=arm != "B2-noask", observe_allowed=arm != "B2-noobserve", verify_allowed=arm != "B2-noverify", proactive=arm not in ("B0", "B1", "B2-noproactive", "B2-noask"),
+                   learn=arm != "B2-frozen", abstain_without_ask=arm == "B2-noask", ask_cost=ask_cost, budget=Budget())
+    return c
+
+
+class TextAsHybrid:
+    """B0's grounding behind the hybrid's `ground_camera` interface: the top-scored text instance, no Molmo."""
+
+    def __init__(self, sam3):
+        self.sam3, self.molmo, self.scale = sam3, None, 2
+
+    def ground_camera(self, fr, src, prompt: str, cam: str) -> CamChoice:
+        text = sorted(self.sam3.segment(fr.rgb, prompt, cam=cam), key=lambda r: -float(r["score"]))
+        mask, score, gap = best_result(text)
+        info = CamGrounding(used="text", rule="instance", n_instances=len(text), instance_index=(0 if text else None), flag=None)
+        return CamChoice(mask=mask, score=score, gap=gap, info=info, text=text, point_results=None)
+
+    def masks(self, frames: dict, prompt: str, frames_hi=None):
+        return TextGrounder(self.sam3).masks(frames, prompt, None)
+
+
+def oneshot_estimate(ctx: R.Context, grounder, belief: SceneBelief, names: list) -> dict:
+    """B0 / B1: the pilot's one-shot multi-view estimate (merge rule, corrector) as one candidate with two home votes and a pose; no doubt handling.
+    `routines.act` uses this pose as it is when the loop passes refit=False (the one-shot arms)."""
+    out = {}
+    for name in names:
+        ob = belief.objects.setdefault(name, ObjectBelief(name, ctx.cfg.prompts[name]))
+        masks = grounder.masks(ctx.frames, ob.prompt, ctx.frames_hi if getattr(grounder, "scale", 1) > 1 else None)
+        ctx.est.rng = np.random.default_rng(R.stable_seed(ctx.tag, name, "oneshot"))
+        e = ctx.est.estimate_from_masks(ctx.frames, name, masks, "multiview")
+        if e.failed or e.center is None:
+            ob.update_status(); out[name] = {"failed": True, "reason": e.reason}; continue
+        cam = "robot0_eye_in_hand" if e.merge_mode == "wrist" else "agentview"
+        f, cxy, info = R.shape_and_correction(ctx.corrector, e.points, e.center, ctx.frames[cam].t, cam, ctx.scene.table_top)
+        cand = ob.add_candidate(e.center, (None if e.extent is None else ordered_extent(e.extent, e.R)), e.yaw, f.hd, cam, points=e.points)
+        for c in HOME_CAMS:
+            ob.vote(f"{ctx.tag}:{c}", cand.id, Witness(f"{ctx.tag}:{c}", "OneShot", c))
+        ob.pose = {"center": [float(cxy[0]), float(cxy[1]), float(e.center[2])], "yaw": (None if e.yaw is None else float(e.yaw)), "candidate": cand.id}
+        ob.update_status()
+        out[name] = {"failed": False, "merge_mode": e.merge_mode, "status": ob.status, "corr_info": info}
+    return out
+
+
+class AgentStep:
+    """The steps of one state. `truth_xy` is read at each landing (the driver refreshes the dict in place after every call); `base` goes into both records,
+    `eval_base` (the layout's labels: band, clearance) into the eval record only. The proactive log holds the clarifications asked in this state."""
+
+    def __init__(self, ctx: R.Context, cfg: StepConfig, writer_agent, writer_eval, truth_xy: dict, base: dict, store=None, eval_base: dict | None = None):
+        self.ctx, self.cfg, self.wa, self.we, self.truth, self.base, self.store = ctx, cfg, writer_agent, writer_eval, truth_xy, dict(base), store
+        self.eval_base = dict(eval_base or {})
+        self.proactive_log = []
+        self._target, self._views, self._eval_views = None, None, []
+
+    # ----------------------------------------------------------------- perception
+    def prepare_state(self, belief: SceneBelief, working: list, target: str) -> dict:
+        ctx = self.ctx
+        if self.cfg.oneshot:
+            grounder = TextAsHybrid(ctx.hybrid.sam3) if self.cfg.grounding == "text" else ctx.hybrid
+            return {"oneshot": oneshot_estimate(ctx, grounder, belief, working)}
+        names = list(working)
+        pairs_here = []
+        if self.cfg.proactive:
+            prompts = set(ctx.cfg.prompts.values())
+            for a, b in sorted(ctx.pairs):
+                if a in prompts and b in prompts and ctx.knowledge.pair_key(a, b) not in ctx.knowledge.clarified:
+                    pairs_here.append((a, b))
+                    for p in (a, b):
+                        n = next(n for n, pr in ctx.cfg.prompts.items() if pr == p)
+                        if n not in names:
+                            names.append(n)
+        rec = {"grounding": R.ground_home(ctx, belief, names, target), "proactive": []}
+        for a, b in pairs_here:
+            rec["proactive"].append(R.clarify_pair(ctx, belief, a, b))
+        self.proactive_log.extend(rec["proactive"])
+        return rec
+
+    # ----------------------------------------------------------------- helpers
+    def _fallback_xy(self, belief: SceneBelief, ob: ObjectBelief):
+        """The search centre for an object without candidates: the mean of the other objects' live candidate centres (None if there are none)."""
+        pts = [c.center[:2] for n, o in belief.objects.items() if n != ob.name for c in o.cands_for_marking()]
+        return None if not pts else [float(v) for v in np.mean(np.asarray(pts, float), axis=0)]
+
+    def _view_plan(self, belief: SceneBelief, ob: ObjectBelief) -> list:
+        if self._views is None:
+            self._views = R.view_plan(self.ctx, ob, fallback_xy=self._fallback_xy(belief, ob))
+        return self._views
+
+    def _options(self, belief: SceneBelief, ob: ObjectBelief, counters: Counters) -> Options:
+        views = []
+        if self.cfg.observe_allowed:
+            views = [(v["name"], R.TIER[v["name"]], v["name"] not in counters.views_taken) for v in self._view_plan(belief, ob)]   # offered = not yet taken; availability is found at the view's IK check (spec 4.4 as amended)
+        vis = [R.visible(self.ctx.frames_hi[c], cand.center)["visible"] for c in HOME_CAMS for cand in ob.cands_for_marking()]
+        return Options(views=views, all_visible=bool(vis) and all(vis), ask_allowed=self.cfg.ask_allowed, ask_visible=any(vis))
+
+    def _reperceive(self, belief: SceneBelief, target: str) -> None:
+        """After a dropped object: fresh home frames and one more grounding of the target (new image ids, so new votes)."""
+        ctx = self.ctx
+        ctx.frames, ctx.frames_hi = ctx.est.capture_views(seg=False), ctx.est.capture_views(seg=False, scale=2)
+        ctx.tag = ctx.tag + "+r"
+        R.ground_home(ctx, belief, [target], target)
+
+    def _observe(self, belief: SceneBelief, ob: ObjectBelief, params: dict) -> dict:
+        """One view (spec 3.5): available only if the IK solution is free with the leaders and under every alternative of the contested neighbours."""
+        views = self._view_plan(belief, ob)
+        view = next((v for v in views if v["name"] == params.get("view")), views[0] if (params.get("search") and views) else None)
+        if view is None:
+            return {"view": None, "available": False, "resolves": False, "tier": None}
+        hyps, capped = R.hypotheses(belief, ob.name, R.HYPOTHESES_CAP)
+        plan_ctxs = [CheckContext(poses=R.plan_state(self.ctx, belief)[0].poses)] + [CheckContext(poses=R.plan_state(self.ctx, belief, hypothesis=h)[0].poses) for h in hyps]
+        rec, ev = R.observe_view(self.ctx, ob, view, plan_ctxs, CheckContext(poses=self.ctx.scene.world_state().poses), grasp_target=True, hypotheses_capped=capped, belief=belief)
+        self._eval_views.append(ev)
+        return rec
+
+    def _landing(self, cand) -> str:
+        return "<none>" if cand is None else landing(np.asarray(cand.center, float)[:2], self.truth, self._target)
+
+    # ----------------------------------------------------------------- one step
+    def run(self, belief: SceneBelief, target: str, dest: str, call_id: str, plan: str, call_index: int, rng) -> dict:
+        ctx, cfg, table = self.ctx, self.cfg, self.ctx.table
+        self._target, self._views, self._eval_views = target, None, []
+        ob = belief.objects[target]
+        counters = Counters()
+        if not cfg.verify_allowed:
+            counters.verified = True
+        confusable = ob.name_class == "confusable_unbound"
+        actions, updates, pending, blocked_log = [], [], [], []
+        time_s, acted, raised, abstained, infeasible = 0.0, False, False, False, False
+        rec_call, info, verdict, evidence, cbin = None, {}, None, [], None
+        resolution_landings = []
+        home_leader = ob.leader()[0]
+        status_home = ob.status
+        policy = choose_next if cfg.policy == "ev" else fixed_order_policy
+
+        def upd(routine, cond, success, weight):
+            if cfg.learn and weight > 0 and not table.read_only:                 # a table from another module version predicts but is never updated (spec 5)
+                u = table.update(routine, cond, bool(success), float(weight)); u["routine"] = routine; u["success"] = bool(success); updates.append(u)
+
+        for _ in range(MAX_ACTIONS):                                   # the budgets stop the ev policy long before this; the fixed order may take every view
+            if cfg.oneshot:
+                action = type("A", (), {"routine": "Act" if ob.leader()[0] is not None else "Infeasible", "to_dict": lambda s: {"routine": s.routine, "target": target}})()
+            else:
+                action = policy(ob, table, counters, self._options(belief, ob, counters), cfg.budget, cfg.ask_cost, confusable)
+            a_rec = action.to_dict(); actions.append(a_rec)
+            if action.routine == "Infeasible" or (action.routine == "ActRaised" and cfg.abstain_without_ask):
+                infeasible = action.routine == "Infeasible"; abstained = not infeasible; a_rec["result"] = "stop"; break
+            if action.routine == "VerifyMarked":
+                res = R.verify_marked(ctx, ob, belief=belief); counters.verified = True
+                if res.get("skipped"):                                                   # nothing to mark: no cost, no resolution action, no update
+                    a_rec["result"] = res; continue
+                counters.resolutions += 1; time_s += table.cost("VerifyMarked")
+                cond = {"n_cands": res["n_cands"], "all_visible": res["all_visible"]}
+                upd("VerifyMarked.resolves", cond, res["resolves"], 1.0)
+                if res["resolves"]:
+                    pending.append(("VerifyMarked.right", cond))
+                resolution_landings.append({"routine": "VerifyMarked", "landing_after": self._landing(ob.leader()[0])})
+                a_rec["result"] = {k: v for k, v in res.items() if k != "answers"}; a_rec["answers"] = res["answers"]; continue
+            if action.routine == "ObserveView":
+                res = self._observe(belief, ob, action.params)
+                if action.params.get("search"):
+                    counters.searched = True
+                if res.get("view"):
+                    counters.views_taken.append(res["view"])
+                time_s += table.cost("ObserveView") if res.get("available") else VIEW_CHECK_S   # an unavailable view: the IK check only, no move, no resolution action
+                if res.get("tier"):
+                    upd("ObserveView.available", {"tier": res["tier"]}, res["available"], 1.0)
+                if res.get("available"):
+                    counters.resolutions += 1
+                    upd("ObserveView.resolves", {"tier": res["tier"]}, res["resolves"], 1.0)
+                    if res["resolves"]:
+                        pending.append(("ObserveView.right", {"tier": res["tier"]}))
+                    resolution_landings.append({"routine": f"ObserveView:{res['view']}", "landing_after": self._landing(ob.leader()[0])})
+                a_rec["result"] = res; continue
+            if action.routine == "AskUser":
+                res = R.ask_user(ctx, ob, action.params.get("kind", "which"), belief=belief); counters.questions += 1; time_s += cfg.ask_cost
+                a_rec["result"] = res
+                if res["kind"] == "on_table" and res["answer"] != "yes":
+                    infeasible = True; break
+                if res["resolves"]:
+                    resolution_landings.append({"routine": "AskUser", "landing_after": self._landing(ob.leader()[0])})
+                continue
+            # Act or ActRaised
+            raised = action.routine == "ActRaised"
+            pre = None if cfg.oneshot else R.yes_no_check(ctx, ob, "robot0_eye_in_hand")
+            if pre is not None:
+                evidence.append(pre); time_s += table.cost("YesNoCheck")
+            status_before_act = ob.status
+            cbin = belief.clearance_bin(target)                       # the Act key from the belief (spec 2, amended at pre-flight)
+            rec_call, info = R.act(ctx, belief, target, DESTS[dest], call_id, rng, refit=not cfg.oneshot)
+            if rec_call is None and info.get("blocked"):
+                blocked_log.append(info["blocked"])
+                for n in info["blocked"]:
+                    if cfg.verify_allowed:
+                        R.verify_marked(ctx, belief.objects[n], belief=belief); time_s += table.cost("VerifyMarked")
+                rec_call, info = R.act(ctx, belief, target, DESTS[dest], call_id + "-r", rng, hypotheses_cap=0, refit=not cfg.oneshot)
+            acted = rec_call is not None
+            if acted:
+                time_s += float(rec_call.sim_seconds)
+                evidence.append(R.physical_evidence(rec_call))
+                evidence.append(Evidence("agreement", {"status": status_before_act}))      # the status rule's state before acting is the identity witness (spec 3.8)
+                verdict = verdict_from(evidence, "placed")
+                if raised and verdict.outcome == "success" and verdict.identity_weight < action.params.get("min_verdict_weight", 0.9):
+                    verdict = verdict_from(evidence + [], "placed"); verdict.outcome = "ambiguous"; verdict.reason += "; raised threshold not met"
+                if verdict.outcome != "ambiguous":
+                    lead = ob.leader()[0]
+                    upd("Act.success", {"shape_bin": (lead.shape_bin if lead else None), "clearance_bin": cbin}, verdict.outcome == "success", verdict.weight)
+                    if verdict.outcome == "success":                                            # identity claims are confirmed only as far as an identity witness goes
+                        for routine, cond in pending:
+                            upd(routine, cond, True, verdict.identity_weight)
+                    elif verdict.reason == "closed_on_nothing":                                 # the leader's body was not there: the claims were wrong
+                        for routine, cond in pending:
+                            upd(routine, cond, False, verdict.weight)
+                    pending = []
+                    if verdict.outcome == "success" and lead is not None and lead.extent:
+                        ctx.knowledge.record_extent(lead.shape_bin, lead.extent)
+                geo = getattr(ctx, "_last_geometry", None)
+                learn = R.learn_from_contact(ctx, rec_call, geo, target)
+                if learn is not None:
+                    a_rec["contact_learning"] = {k: v for k, v in learn.items() if k != "key"} | {"key": list(learn.get("key") or [])}
+            a_rec["result"] = {"acted": acted, "blocked": info.get("blocked", []), "status_before_act": status_before_act, "grasp_candidate": info.get("grasp_candidate"),
+                               "grasp_ok_leaders": info.get("grasp_ok_leaders"), "unperceived": (info.get("plan_state_info") or {}).get("unperceived", [])}
+            if acted and verdict.outcome == "failure" and not cfg.oneshot and counters.grasp_attempts < cfg.budget.grasp_retries:   # spec Section 6: one retry
+                counters.grasp_attempts += 1
+                phys = evidence[-1].payload; lead = ob.leader()[0]
+                if phys.get("closed_on_nothing") and lead is not None:
+                    ob.refuted.append(lead.id); ob.update_status(); belief.apply_duplicate_claims(ctx.knowledge.distinct_pairs()); evidence = []; a_rec["result"]["retry"] = "leader refuted"; continue
+                if rec_call.failure_stage in ("lift", "transport_exec"):
+                    self._reperceive(belief, target); counters.verified = False; evidence = []; a_rec["result"]["retry"] = "re-perceived"; continue   # new image set: VerifyMarked may run once more
+            break
+
+        outcome = ("infeasible" if infeasible else "abstained" if abstained else (verdict.outcome if verdict is not None else "failure"))
+        agent_rec = {**self.base, "plan": plan, "call_index": call_index, "call_id": call_id, "target": target, "dest": dest, "arm": cfg.arm,
+                     "status_home": status_home,
+                     "n_cands_home": len(ob.candidates), "actions": actions, "proactive": self.proactive_log, "acted": acted, "raised": raised, "abstained": abstained,
+                     "verdict": (None if verdict is None else verdict.to_dict()), "outcome_agent": outcome, "time_s": float(time_s), "questions": counters.questions,
+                     "updates": updates, "blocked": blocked_log, "geometry": info.get("geometry"), "clearance_bin": cbin,
+                     "status_final": ob.status, "grasp_attempts": counters.grasp_attempts,
+                     "shape_prior": {"expected": ctx.shape_prior.get(ob.prompt), "leader": (ob.leader()[0].shape_bin if ob.leader()[0] else None)}}
+        guard_record(agent_rec, "agent step record")
+        self.wa.write(agent_rec)
+        if outcome != "success" and self.store is not None:
+            self.store.append_case({"call_id": call_id, "target": target, "arm": cfg.arm, "outcome": outcome, "belief": ob.to_dict(), "actions": actions, "verdict": (None if verdict is None else verdict.to_dict())})
+        lead = ob.leader()[0]
+        eval_rec = {**self.base, **self.eval_base, "plan": plan, "call_index": call_index, "call_id": call_id, "target": target, "arm": cfg.arm,
+                    "home_leader_landing": self._landing(home_leader), "target_right_before_act": (self._landing(lead) == target) if acted else None,
+                    "acted_on_wrong": bool(acted and self._landing(lead) != target), "candidate_landings": {c.id: self._landing(c) for c in ob.candidates},
+                    "resolution_landings": resolution_landings, "free_true_views": self._eval_views, "oracle_log": list(ctx.oracle.log),
+                    "call_success": (None if rec_call is None else bool(rec_call.success)), "native_success": (None if rec_call is None else rec_call.native_success),
+                    "failure_stage": (None if rec_call is None else rec_call.failure_stage), "outcome_agent": outcome,
+                    "call": (None if rec_call is None else {"failure_stage": rec_call.failure_stage, "sim_seconds": rec_call.sim_seconds, "version": rec_call.version})}
+        self.we.write(eval_rec)
+        ctx.oracle.log.clear()
+        return agent_rec

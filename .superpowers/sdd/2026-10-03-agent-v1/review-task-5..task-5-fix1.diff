@@ -1,0 +1,180 @@
+# Review package: task-5 -> task-5-fix1 (snapshot diff; no git in this repository)
+
+## Changed files
+Files docs/superpowers/specs/2026-10-03-agent-v1-design.md and docs/superpowers/specs/2026-10-03-agent-v1-design.md differ
+Files pilot/cap_pilot/agent/verify.py and pilot/cap_pilot/agent/verify.py differ
+Files pilot/tests/test_agent_verify.py and pilot/tests/test_agent_verify.py differ
+
+## Full diff (unified, 10 context lines)
+diff -ruN -U10 task-5/docs/superpowers/specs/2026-10-03-agent-v1-design.md task-5-fix1/docs/superpowers/specs/2026-10-03-agent-v1-design.md
+--- task-5/docs/superpowers/specs/2026-10-03-agent-v1-design.md	2026-10-03 20:05:53.091138064 -0500
++++ task-5-fix1/docs/superpowers/specs/2026-10-03-agent-v1-design.md	2026-10-03 20:22:40.956668951 -0500
+@@ -69,21 +69,21 @@
+ | `oracle_user.py` | the simulated task giver |
+ 
+ Data structures (all agent-visible unless marked eval):
+ 
+ - `Candidate{id, center[x,y,z], extent[hx, hy, hz] (the horizontal sides, largest first, then the vertical side; aligned at execution 2026-10-03 with the pre-flight ruling E1), yaw, hd, shape_bin, camera, flags: {ratio, clusters, depth_gap, gripper, environment}}`; the votes (`image_id -> candidate id`) and witnesses (`image_id -> Witness`) live on the ObjectBelief and a candidate's support is derived from them.
+ - `Witness{image_id, routine, camera, elevation_deg}` (camera = the home camera or the view name; aligned at execution 2026-10-03 with the plan's data model). Two witnesses are **independent** when their `image_id` differs (different camera or view). **Each image holds one vote**: the most informed routine applied to that image casts it. VerifyMarked's answer on an image re-casts that image's vote (it sees the candidates; the grounding did not); a 'none' or unparsed answer leaves the grounding's vote in place. A second routine on the same image therefore never adds a supporter, it can only move one; the identity-cues spike showed that a single image re-asked reproduces its own error, and that agreement across two images does not.
+ - `ObjectBelief{name, prompt, candidates, status in {confirmed, contested, unverified, absent}, pose, shape_bin, binding}`.
+ - **Status rule.** Sort candidates by support (number of independent witnesses within 3 cm). `confirmed` when the leader has at least two independent supporters and the runner-up has none; `unverified` when the leader has one supporter and nothing else exists; `contested` otherwise (2 vs 1, 2 vs 2, 2 vs 4 are all contested: the stage-1 adoption rule stopped at the first agreeing view and adopted the ketchup with two supporters against the can's four); `absent` when no camera produced a mask.
+ - `SceneBelief{objects: name -> ObjectBelief, environment_id, step}`.
+ - `CapabilityEntry{key = routine|condition_key, alpha, beta, n, updated}` (Section 5); the cost is per routine and the version per table; the verifier enters as the update's weight and is not stored per entry (aligned at execution 2026-10-03). The table file stores the entries as a list of records so that it passes the truth guard like every other agent-visible file.
+-- `Evidence{kind in {physical, agreement, vlm_yesno_wrist | vlm_yesno_agent, human}, payload, reliability}`; `Verdict{outcome in {success, failure, ambiguous}, evidence: [Evidence], weight}`.
++- `Evidence{kind in {physical, agreement, vlm_yesno_wrist | vlm_yesno_agent, human}, payload, reliability}`; `Verdict{outcome in {success, failure, ambiguous}, evidence: [Evidence], weight, reason, identity_weight}` (weight = the outcome's own reliability; identity_weight = the strongest witness that the acted object is the named one: human yes 1.0, agreement confirmed 0.8, wrist yes 0.5, else 0; aligned at execution 2026-10-03).
+ - `Action{routine, target, params}`; `StepRecord` (agent-visible) and `StepEval` (truth: landings of every candidate, true success, which candidate was right, oracle-visible facts used) written to separate files with the pilot's field-name guard.
+ 
+ Condition keys use agent-visible quantities only (the pilot's lesson: object identity and model scores are not conditions):
+ 
+ | Routine | Condition key |
+ |---|---|
+ | GroundHome | `(status, name_class {plain, confusable_unbound, bound})` |
+ | VerifyMarked | `(n_cands bin, all_visible_in_both_cams)` |
+ | ObserveView | `(tier {S, C}, available)` (elevation logged, not a key in v1) |
+ | AskUser | none |
+@@ -145,21 +145,21 @@
+    grounding tool: the pilot showed that every witness the agent has agrees on the ketchup when asked for tomato sauce (scene 2: X3 fires on 40 % of these
+    rows, the right body is among the candidates in 2 of 15), so no amount of looking detects it.
+ 2. **Absent target** -> ObserveView once (the view that brings the expected region into frame) -> if still absent, AskUser("Is the {prompt} on the
+    table?") -> if no, the step is infeasible and reported.
+ 3. **Confirmed target** -> Act.
+ 4. **Contested or unverified target.** For every applicable routine r (VerifyMarked once per image set, ObserveView over available views, AskUser within
+    budget): `p_r` = the table's predicted probability that the target's status becomes confirmed-and-right after r under its condition key, the product of the routine's two entries `resolves` (the status becomes confirmed) and `right_given_resolved` (Section 5),
+    `p_now` = the table's probability that the current leader is right given the status, `cost_r` in seconds. Score `(p_r - p_now) / cost_r`; take the
+    largest positive score. Budget: two resolution actions per target; then AskUser if a question is allowed (confusable name, or any name when the
+    leader's `p_now` is below 0.5; at most one in-loop question per target per episode), else Act on the leader with the verification threshold raised (the step counts as success only with a `success` verdict
+-   whose weight is at least 0.9). (Amended at pre-flight, 2026-10-03: the budgets count per target per episode; each plan branch of a state is one episode with its own
++   whose identity_weight is at least 0.9 — in v1 only a human 'yes' reaches it, so an ActRaised step is ambiguous unless the task giver confirms; aligned at execution 2026-10-03). The identity entries pending from the resolution routines are updated as successes at the verdict's identity_weight and as failures only when the gripper closed on nothing (the other physical failures say nothing about identity). (Amended at pre-flight, 2026-10-03: the budgets count per target per episode; each plan branch of a state is one episode with its own
+    budget, and the questions-per-state measure of Section 9 is the mean over episodes.)
+ 5. **After Act.** Verify. `failure` -> the failure table of Section 6. `ambiguous` -> recorded in the case library, treated as failure for the step, no
+    capability update. (Amended at planning, 2026-10-03: the executor runs grasp, lift, transport and release as one call, so the object is already in the
+    basket when the verdict arrives and a further look at "the object in the gripper" is not available; the extra observation moves to version 2 with a
+    staged executor.)
+ 6. **Contested neighbours** are not resolved; all their candidates are obstacles (free, conservative). If planning fails because of a phantom candidate
+    (the planner reports the blocking body), the neighbour is resolved with one VerifyMarked before the plan is retried.
+ 
+ The ablation's **fixed-order policy** is stage 1's: ObserveView in family order until the status rule confirms, then AskUser, then Act.
+ 
+diff -ruN -U10 task-5/pilot/cap_pilot/agent/verify.py task-5-fix1/pilot/cap_pilot/agent/verify.py
+--- task-5/pilot/cap_pilot/agent/verify.py	2026-10-03 20:05:53.063137996 -0500
++++ task-5-fix1/pilot/cap_pilot/agent/verify.py	2026-10-03 20:22:40.926668829 -0500
+@@ -16,42 +16,62 @@
+         return WEIGHTS[self.kind]
+ 
+     def to_dict(self) -> dict:
+         return {"kind": self.kind, "payload": dict(self.payload), "reliability": self.reliability}
+ 
+ 
+ @dataclass
+ class Verdict:
+     outcome: str
+     evidence: list
+-    weight: float
++    weight: float                      # reliability of the outcome itself (physical 1.0, human 1.0, a wrist doubt 0.5)
+     reason: str = ""
++    identity_weight: float = 0.0       # reliability of the strongest witness that the acted object IS the named one (identity_weight())
+ 
+     def to_dict(self) -> dict:
+-        return {"outcome": self.outcome, "evidence": [e.to_dict() for e in self.evidence], "weight": float(self.weight), "reason": self.reason}
++        return {"outcome": self.outcome, "evidence": [e.to_dict() for e in self.evidence], "weight": float(self.weight), "reason": self.reason,
++                "identity_weight": float(self.identity_weight)}
++
++
++def identity_weight(evidence: list) -> float:
++    """The reliability of the strongest evidence that the acted object is the named one: a human 'yes' (1.0), an agreement item with status
++    confirmed (0.8), a yes/no 'yes' from the wrist camera (0.5; the agent camera's weight is 0). Physical evidence says nothing about identity, so a
++    placed outcome alone has identity weight 0.0 (spec 4.4: the raised threshold and the identity updates read this, not the physical weight)."""
++    w = 0.0
++    for e in evidence:
++        if e.kind == "human" and e.payload.get("answer") == "yes":
++            w = max(w, e.reliability)
++        elif e.kind == "agreement" and e.payload.get("status") == "confirmed":
++            w = max(w, e.reliability)
++        elif e.kind.startswith("vlm_yesno") and e.payload.get("answer") == "yes":
++            w = max(w, e.reliability)
++    return float(w)
+ 
+ 
+ def verdict_from(evidence: list, postcondition: str) -> Verdict:
++    """Human yes/no first; for `placed`: closed on nothing and not placed are failures, a wrist 'no' makes a placed outcome ambiguous at the wrist
++    weight, else success; `identity` reads the agreement item. Every verdict carries identity_weight(evidence)."""
++    iw = identity_weight(evidence)
+     human = [e for e in evidence if e.kind == "human"]
+     if human:
+         ans = human[-1].payload.get("answer")
+         if ans in ("yes", "no"):
+-            return Verdict("success" if ans == "yes" else "failure", evidence, 1.0, f"human:{ans}")
++            return Verdict("success" if ans == "yes" else "failure", evidence, 1.0, f"human:{ans}", iw)
+     if postcondition == "placed":
+         phys = [e for e in evidence if e.kind == "physical"]
+         if not phys:
+-            return Verdict("ambiguous", evidence, 0.0, "no physical evidence")
++            return Verdict("ambiguous", evidence, 0.0, "no physical evidence", iw)
+         p = phys[-1].payload
+         if p.get("closed_on_nothing"):
+-            return Verdict("failure", evidence, 1.0, "closed_on_nothing")
++            return Verdict("failure", evidence, 1.0, "closed_on_nothing", iw)
+         if not p.get("placed"):
+-            return Verdict("failure", evidence, 1.0, f"not placed: {p.get('failure_stage')}")
++            return Verdict("failure", evidence, 1.0, f"not placed: {p.get('failure_stage')}", iw)
+         doubts = [e for e in evidence if e.kind.startswith("vlm_yesno") and e.payload.get("answer") == "no" and e.reliability > 0]
+         if doubts:
+-            return Verdict("ambiguous", evidence, max(e.reliability for e in doubts), "placed but the close camera says no")
+-        return Verdict("success", evidence, 1.0, "placed")
++            return Verdict("ambiguous", evidence, max(e.reliability for e in doubts), "placed but the close camera says no", iw)
++        return Verdict("success", evidence, 1.0, "placed", iw)
+     if postcondition == "identity":
+         agree = [e for e in evidence if e.kind == "agreement"]
+         if agree and agree[-1].payload.get("status") == "confirmed":
+-            return Verdict("success", evidence, WEIGHTS["agreement"], "confirmed by agreement")
+-        return Verdict("ambiguous", evidence, WEIGHTS["agreement"] if agree else 0.0, "not confirmed")
++            return Verdict("success", evidence, WEIGHTS["agreement"], "confirmed by agreement", iw)
++        return Verdict("ambiguous", evidence, WEIGHTS["agreement"] if agree else 0.0, "not confirmed", iw)
+     raise ValueError(f"unknown postcondition {postcondition}")
+diff -ruN -U10 task-5/pilot/tests/test_agent_verify.py task-5-fix1/pilot/tests/test_agent_verify.py
+--- task-5/pilot/tests/test_agent_verify.py	2026-10-03 20:05:53.074138022 -0500
++++ task-5-fix1/pilot/tests/test_agent_verify.py	2026-10-03 20:22:40.936668869 -0500
+@@ -1,13 +1,13 @@
+ # pilot/tests/test_agent_verify.py
+ import pytest
+-from cap_pilot.agent.verify import Evidence, Verdict, verdict_from, WEIGHTS
++from cap_pilot.agent.verify import Evidence, Verdict, verdict_from, identity_weight, WEIGHTS
+ 
+ 
+ def _phys(placed, closed_on_nothing=False, held=True, stage=None):
+     return Evidence("physical", {"placed": placed, "closed_on_nothing": closed_on_nothing, "held_after_lift": held, "failure_stage": stage})
+ 
+ 
+ def test_weights_are_the_spec_values():
+     assert WEIGHTS == {"physical": 1.0, "human": 1.0, "agreement": 0.8, "vlm_yesno_wrist": 0.5, "vlm_yesno_agent": 0.0}
+     assert Evidence("vlm_yesno_agent", {"answer": "no"}).reliability == 0.0
+ 
+@@ -42,18 +42,27 @@
+     assert verdict_from([_phys(True), Evidence("vlm_yesno_wrist", {"answer": "no"}), Evidence("human", {"answer": "yes"})], "placed").outcome == "success"
+ 
+ 
+ def test_identity_postcondition_uses_agreement():
+     assert verdict_from([Evidence("agreement", {"status": "confirmed"})], "identity").outcome == "success"
+     v = verdict_from([Evidence("agreement", {"status": "contested"})], "identity")
+     assert v.outcome == "ambiguous" and v.weight == pytest.approx(0.8)
+     assert verdict_from([], "identity").outcome == "ambiguous"
+ 
+ 
++def test_identity_weight_tracks_the_strongest_identity_witness():
++    assert verdict_from([_phys(True)], "placed").identity_weight == 0.0                       # a placement says nothing about identity
++    assert verdict_from([_phys(True), Evidence("agreement", {"status": "confirmed"})], "placed").identity_weight == 0.8
++    assert verdict_from([_phys(True), Evidence("agreement", {"status": "contested"}), Evidence("vlm_yesno_wrist", {"answer": "yes"})], "placed").identity_weight == 0.5
++    assert identity_weight([Evidence("vlm_yesno_agent", {"answer": "yes"})]) == 0.0
++    v = verdict_from([_phys(True), Evidence("human", {"answer": "yes"})], "placed")
++    assert v.identity_weight == 1.0 and v.to_dict()["identity_weight"] == 1.0
++
++
+ def test_verdict_to_dict_is_json_safe_and_guarded():
+     import json
+     from cap_pilot.agent.persist import guard_record
+     d = verdict_from([_phys(True), Evidence("vlm_yesno_agent", {"answer": "no"})], "placed").to_dict()
+     guard_record(d, "verdict")
+     back = json.loads(json.dumps(d))
+-    assert back == d and set(back) == {"outcome", "evidence", "weight", "reason"} and [e["kind"] for e in back["evidence"]] == ["physical", "vlm_yesno_agent"]
++    assert back == d and set(back) == {"outcome", "evidence", "weight", "reason", "identity_weight"} and [e["kind"] for e in back["evidence"]] == ["physical", "vlm_yesno_agent"]
+     assert set(back["evidence"][0]) == {"kind", "payload", "reliability"} and back["evidence"][1]["reliability"] == 0.0 and back["outcome"] == "success"

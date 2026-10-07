@@ -1,0 +1,363 @@
+# Review package: task-8-fix1 -> task-8-fix2 (snapshot diff; no git in this repository)
+
+## Changed files
+Files docs/superpowers/specs/2026-10-03-agent-v1-design.md and docs/superpowers/specs/2026-10-03-agent-v1-design.md differ
+Files pilot/cap_pilot/agent/routines.py and pilot/cap_pilot/agent/routines.py differ
+Files pilot/tests/test_agent_routines.py and pilot/tests/test_agent_routines.py differ
+
+## Full diff (unified, 10 context lines)
+diff -ruN -U10 task-8-fix1/docs/superpowers/specs/2026-10-03-agent-v1-design.md task-8-fix2/docs/superpowers/specs/2026-10-03-agent-v1-design.md
+--- task-8-fix1/docs/superpowers/specs/2026-10-03-agent-v1-design.md	2026-10-03 21:30:08.622456816 -0500
++++ task-8-fix2/docs/superpowers/specs/2026-10-03-agent-v1-design.md	2026-10-03 22:07:10.713968165 -0500
+@@ -152,21 +152,24 @@
+    `p_now` = the table's probability that the current leader is right given the status, `cost_r` in seconds. Score `(p_r - p_now) / cost_r`; take the
+    largest positive score. Budget: two resolution actions per target; then AskUser if a question is allowed (confusable name, or any name when the
+    leader's `p_now` is below 0.5; at most one in-loop question per target per episode), else Act on the leader with the verification threshold raised (the step counts as success only with a `success` verdict
+    whose identity_weight is at least 0.9 — in v1 only a human 'yes' reaches it, so an ActRaised step is ambiguous unless the task giver confirms; aligned at execution 2026-10-03). The identity entries pending from the resolution routines are updated as successes at the verdict's identity_weight and as failures at the physical weight only when the gripper closed on nothing (the other physical failures say nothing about identity). Views are offered in family order among those not yet taken; a view found unavailable at its IK and collision check costs the check (0.5 s) and no resolution action, and the policy decides again (aligned at execution 2026-10-03). (Amended at pre-flight, 2026-10-03: the budgets count per target per episode; each plan branch of a state is one episode with its own
+    budget, and the questions-per-state measure of Section 9 is the mean over episodes.)
+ 5. **After Act.** Verify. `failure` -> the failure table of Section 6. `ambiguous` -> recorded in the case library, treated as failure for the step, no
+    capability update. (Amended at planning, 2026-10-03: the executor runs grasp, lift, transport and release as one call, so the object is already in the
+    basket when the verdict arrives and a further look at "the object in the gripper" is not available; the extra observation moves to version 2 with a
+    staged executor.)
+ 6. **Contested neighbours** are not resolved; all their candidates are obstacles (free, conservative). If planning fails because of a phantom candidate
+-   (the planner reports the blocking body), the neighbour is resolved with one VerifyMarked before the plan is retried.
++   (the planner reports the blocking body), the neighbour is resolved with one VerifyMarked before the plan is retried. (Aligned at execution 2026-10-03: the
++   executor plans on one pose per object and takes the first feasible grasp, so "every candidate is an obstacle" is implemented as: the grasp candidate chosen
++   under the leaders must be the one chosen under every alternative hypothesis of the contested neighbours; a hypothesis that fails or chooses another grasp
++   blocks, naming its neighbours.)
+ 
+ The ablation's **fixed-order policy** is stage 1's: ObserveView in family order until the status rule confirms, then AskUser, then Act with the same raised verification threshold as the expected-value policy's fallback (ActRaised), so that the two policies differ in their order only (aligned at execution 2026-10-03).
+ 
+ ## 5. Capability model
+ 
+ `CapabilityTable[(routine, condition_key)] = {alpha, beta, n, updated}` (cost per routine, version per table; aligned at execution 2026-10-03); `predict` returns the posterior mean, the 10th
+ percentile and n. Priors are the pilot's numbers with pseudo-count n0 = 10 (alpha = p n0, beta = (1 - p) n0); costs are the measured medians.
+ 
+ | Routine, condition | prior p | source |
+ |---|---|---|
+@@ -213,21 +216,21 @@
+ belief; the verifier never sees why the decision was made.
+ 
+ ## 7. Persistence and world knowledge
+ 
+ Store: `outputs/agent/<run>/store/` with `capability.json`, `corrector.json` (the existing k tables and their contact counts), `knowledge_<environment_id>.json` (one file per environment),
+ `cases.jsonl`; every file stamped with the module version hash and the environment id.
+ 
+ Persisted across steps and states: the capability table; the corrector tables; per environment the bindings `{name -> {shape_bin, excludes: [names],
+ question_record, created}}`, the distinctness facts `{(a, b) -> different}`, and the confirmed-extent statistics per shape bin (the environment check's
+ threshold); the failure case library (belief, decision, evidence, verdict; eval fields in the sidecar). Bindings are applied as shape expectations and exclusions in grounding: a candidate whose shape bin contradicts the name's binding, or whose shape
+-bin is the one bound to a name declared different from it, loses its support (instances move between states, so bindings are by shape bin, not position).
++bin is the one bound to a name declared different from it while its own bound bin differs (two distinct bodies may share a bin, so a name without a bin excludes nothing; aligned at execution 2026-10-03), loses its support (instances move between states, so bindings are by shape bin, not position).
+ 
+ Not persisted: per-step beliefs (state, not knowledge), raw frames (except the marked images of asked questions and sampled audits), any free-text
+ reflection, anything derived from the truth.
+ 
+ Update rules: self-knowledge (table, corrector) only from agent-visible verified outcomes with the weights of Section 5; world knowledge only from the task
+ giver's answers and from interaction (a refuted candidate, a contact). Environment change (a new scene id) starts a new knowledge entry; the capability
+ table carries over.
+ 
+ ## 8. Human interface and the simulated task giver
+ 
+@@ -288,17 +291,18 @@
+ elevation (logged in v1, decided from the logs); reference-image bindings; the offline self-improvement loop that proposes new routines (ASPIRE's fix
+ loop, DGM / SICA style), which would be gated by the same noise floor and audit as the table.
+ 
+ ## 11. Assumptions and real-robot caveats
+ 
+ Camera poses are exact (simulation); depth has no minimum range and no noise; as in the pilot, the planning state takes z, tilt and the cans' yaw from the
+ true state through `estimate_to_state`; the executor's stage checks (held after lift, placed in the basket) stand in for the robot's own outcome sensing; Molmo latency 0.29 s per marked question and 0.7 s per 2x point is the
+ server's figure on an A100-class card; the contact signal is per-finger first contact during a slow closing, an idealisation of a parallel gripper that
+ reports width and force; the task giver answers instantly and truthfully; the environment id is given.
+ 
++- Planning states: a working object the agent has not perceived (no leader) is parked 2 m behind the robot base, never at its true pose; the movable objects outside the task's working set keep the pilot's treatment and stand at their true poses in the planning state (an inherited pilot assumption, named in the results). (Added at execution 2026-10-03.)
+ ## 12. Provenance
+ 
+ Numbers: `docs/capability-identity-cues.md` (doubt rule, marked verification, yes/no), `docs/capability-observe-results.md` (viewpoint changes,
+ availability), `docs/capability-grounding-results.md` (hybrid and point grounding, exploratory loop), `docs/capability-amodal-results.md` and
+ `docs/capability-amodal-transfer-results.md` (geometry, Section 9.1 queued validation). Architecture decisions and the user's rulings: the brainstorming of
+ 2026-10-03 (B skeleton with A focus; no LLM planner in v1; oracle task giver; proactive clarification for confusable pairs with persisted bindings; ask cost
+ 30 s with sensitivity; vocab question form; shape-bin bindings; extent checks environment-independent and marking, not discarding).
+diff -ruN -U10 task-8-fix1/pilot/cap_pilot/agent/routines.py task-8-fix2/pilot/cap_pilot/agent/routines.py
+--- task-8-fix1/pilot/cap_pilot/agent/routines.py	2026-10-03 21:30:08.591456721 -0500
++++ task-8-fix2/pilot/cap_pilot/agent/routines.py	2026-10-03 22:07:10.684968043 -0500
+@@ -1,31 +1,33 @@
+ """The v1 routines (spec Section 3) over the pilot's modules: home grounding into candidates and votes, the marked question, the posed wrist view, the
+ question to the task giver, the proactive clarification, acting with the executor under every neighbour hypothesis, the geometry estimate, contact learning.
+-Truth is touched in exactly two places, both declared: the oracle (its own module) and `reachability`'s true-state collision check, whose result goes to
+-the eval record only."""
++Truth is read in declared places only: the oracle (its own module); `reachability`'s true-state collision check, whose result goes to the eval record
++only; `plan_state`, which takes z, tilt and the cans' yaw from the true state through `estimate_to_state` and leaves the non-working movables at the
++pilot's true poses (spec Section 11); and the executor's physics. A working object without a leader is parked far behind the robot, never at its true pose."""
+ from __future__ import annotations
+ from dataclasses import dataclass, field
+ import itertools
+ import numpy as np
+ from cap_pilot.perception import fit_obb, yaw_from_obb, estimate_to_state, ObjectEstimate
+ from cap_pilot.amodal import shape_features, observation_from_contact
+ from cap_pilot.observe import AGREE_M, TIER, FAMILY, camera_pose, candidate_views, horizontal_dir, reachability, PosedWristCapture
+ from cap_pilot.observe_measure import single_view_estimate, HOME_CAMS
+ from cap_pilot.primitive import stable_seed
+ from cap_pilot.agent.belief import SceneBelief, ObjectBelief, Candidate, Witness, extent_flags, ordered_extent
+ from cap_pilot.agent.decide import n_cands_bin
+ from cap_pilot.agent.knowledge import apply_bindings
+ from cap_pilot.agent.marked import shuffled_letters, visible, draw_markers, ask_vocab, ask_yesno, LETTERS
+ from cap_pilot.agent.verify import Evidence
+ 
+ HYPOTHESES_CAP = 8      # alternative neighbour hypotheses checked by `act` and by a view's availability; more than this: the leaders only, recorded as capped
+ SEARCH_AHEAD_M = 0.5    # an absent object and nothing else seen: the search view looks at the table this far in front of the robot base
++PARK_BEHIND_M = 2.0     # a working object without a leader is planned this far behind the robot base: out of every reach, never at its true pose (R-24)
+ 
+ 
+ @dataclass
+ class Context:
+     scene: object; est: object; hybrid: object; molmo: object; kin: object; world: object; prim: object; cfg: object; canonical: dict
+     table: object; knowledge: object; oracle: object; geometry: object; corrector: object
+     pairs: set; vocab: str; frames: dict; frames_hi: dict; tag: str
+     keep: list = field(default_factory=list)       # frames kept alive for the Memo (ids must stay unique within a state)
+     clouds: dict = field(default_factory=dict)     # (object, candidate id, image id) -> cloud of that image's voting mask (spec 3.1)
+     save_image: object = None                      # callable(name, rgb) -> path, or None
+@@ -338,30 +340,33 @@
+     if not v["visible"]:
+         return None
+     r = ask_yesno(ctx.molmo, draw_markers(ctx.frames_hi[cam].rgb, [(v["uv"], "A")]), "A", ob.prompt)
+     kind = "vlm_yesno_wrist" if cam == "robot0_eye_in_hand" else "vlm_yesno_agent"
+     return Evidence(kind, {"answer": r["answer"], "raw": r["raw"], "camera": cam, "candidate": lead.id})
+ 
+ 
+ def plan_state(ctx: Context, belief: SceneBelief, hypothesis: dict | None = None):
+     """The planning state from the belief: every object with a leader at its pose (or the hypothesised candidate); as in the pilot, z, tilt and the cans' yaw
+     come from the true state through `estimate_to_state` (spec Section 11)."""
+-    ests = {}
++    ests, unperceived = {}, []
++    park = np.asarray([float(ctx.scene.base_pos[0]) - PARK_BEHIND_M, float(ctx.scene.base_pos[1]), float(ctx.scene.table_top)], float)
+     for name, ob in belief.objects.items():
+         cand = hypothesis[name] if hypothesis and name in hypothesis else ob.leader()[0]
+-        if cand is None:
+-            continue
++        if cand is None:                                                                 # nothing perceived: parked far behind the base, not at its true pose (R-24)
++            e = ObjectEstimate(name=name, view="agentview"); e.center = park.copy(); e.yaw = 0.0; e.failed = False
++            ests[name] = e; unperceived.append(name); continue
+         own = ob.pose if ob.pose and ob.pose.get("candidate") == cand.id else None       # a pose fitted for another candidate is stale (R-21)
+         pose = own if (not hypothesis or name not in hypothesis) and own else {"center": cand.center, "yaw": cand.yaw}
+         e = ObjectEstimate(name=name, view="agentview"); e.center = np.asarray(pose["center"], float); e.yaw = pose["yaw"]; e.failed = False
+         ests[name] = e
+-    return estimate_to_state(ctx.scene.world_state(), ests, ctx.canonical, fallback=None, box_like=ctx.cfg.box_like)
++    st, info = estimate_to_state(ctx.scene.world_state(), ests, ctx.canonical, fallback=None, box_like=ctx.cfg.box_like)
++    return st, {**info, "unperceived": unperceived}
+ 
+ 
+ def hypotheses(belief: SceneBelief, target: str, cap: int = HYPOTHESES_CAP) -> tuple:
+     """The alternative states of the contested neighbours (spec 3.5, 3.7): every combination of their live candidates except the all-leaders one, as
+     [{name: Candidate}], and whether the cap cut them: more than `cap` alternatives return none (the leaders only) with capped = True."""
+     contested = [(n, o) for n, o in belief.objects.items() if n != target and o.status == "contested" and len(o.cands_for_marking()) > 1]
+     if not contested:
+         return [], False
+     if int(np.prod([len(o.cands_for_marking()) for _, o in contested])) - 1 > cap:
+         return [], True
+@@ -374,46 +379,53 @@
+     return out, False
+ 
+ 
+ def act(ctx: Context, belief: SceneBelief, target: str, dest, call_id: str, rng, hypotheses_cap: int = HYPOTHESES_CAP, refit: bool = True) -> tuple:
+     """Spec 3.7 and 4.6. The pose: with `refit`, an OBB fit of the clouds of the images that support the leader, its jitter seeded by `call_id` so the
+     executor's noise stream `rng` is not drawn before `execute` (spec 9.1); without it (the one-shot arms) the pose the one-shot estimate set is used as
+     it is and no fit runs. Then a planning rollout under every alternative of the contested neighbours (`hypotheses`); if one breaks the grasp plan, the
+     neighbour is reported as blocking and nothing is executed; else the executor runs."""
+     ob = belief.objects[target]
+     lead = ob.leader()[0]
+-    cam = lead.camera if lead.camera in HOME_CAMS else "agentview"
++    keys = [k for k in ctx.clouds if k[0] == target and k[1] == lead.id and ob.votes.get(k[2]) == lead.id]
++    cams = {k[2].rsplit(":", 1)[-1] for k in keys}
++    if keys:                                                                             # the corrector's camera is the one the fitted clouds come from (R-27, as the pilot's principal_camera)
++        cam = "robot0_eye_in_hand" if cams <= {"robot0_eye_in_hand"} else "agentview"
++        home_only = cams <= set(HOME_CAMS)                                               # a posed view's cloud changes the viewing direction the corrector was learned for (R-22)
++    else:
++        cam = lead.camera if lead.camera in HOME_CAMS else "agentview"
++        home_only = lead.camera in HOME_CAMS
+     cam_xyz = ctx.frames[cam].t
+     fitted = bool(refit or ob.pose is None or ob.pose.get("candidate") != lead.id)
+     if fitted:
+-        keys = [k for k in ctx.clouds if k[0] == target and k[1] == lead.id and ob.votes.get(k[2]) == lead.id]
+         supporting = [ctx.clouds[k] for k in keys]
+-        home_only = all(k[2].rsplit(":", 1)[-1] in HOME_CAMS for k in keys)           # a posed view's cloud changes the viewing direction the corrector was learned for (R-22)
+         geo = ctx.geometry.estimate(supporting or [lead.points], cam_xyz, cam, np.random.default_rng(stable_seed(call_id, "geo")), correct=home_only)
+         if geo is not None:
+             geo["home_only"] = home_only
+             ob.pose = {"center": geo["center"], "yaw": geo["yaw"], "candidate": lead.id}
+     else:
+         f, _, _ = shape_and_correction(None, lead.points, lead.center, cam_xyz, cam, ctx.scene.table_top)
+         geo = {"center": [float(v) for v in ob.pose["center"]], "center_raw": [float(v) for v in lead.center], "yaw": ob.pose["yaw"], "shape": f,
+                "corr_info": None, "points": lead.points, "home_only": True}
+     st, info = plan_state(ctx, belief)
++    r0 = ctx.prim.rollout(st, target, dest, stable_seed(call_id, "hyp", "leaders"))     # the grasp the executor will take (first feasible candidate under the leaders)
+     hyps, capped = hypotheses(belief, target, hypotheses_cap)
+     blocked = set()
+     for hyp in hyps:
+         st_h, _ = plan_state(ctx, belief, hypothesis=hyp)
+         r = ctx.prim.rollout(st_h, target, dest, stable_seed(call_id, "hyp", *[c.id for c in hyp.values()]))
+-        if not r.grasp_ok:
++        if not r.grasp_ok or (r0.grasp_ok and r.candidate_idx != r0.candidate_idx):     # R-26: that same grasp must be the one every alternative allows
+             blocked.update(n for n, c in hyp.items() if c is not belief.objects[n].leader()[0])
+     geo_rec = None if geo is None else {"center": geo["center"], "center_raw": geo["center_raw"], "yaw": geo["yaw"], "shape": geo["shape"].to_dict(),
+                                         "corr_info": geo["corr_info"], "fitted": fitted, "home_only": geo.get("home_only", True)}
+-    out = {"blocked": sorted(blocked), "plan_state_info": info, "geometry": geo_rec, "hypotheses": len(hyps), "hypotheses_capped": capped}
++    out = {"blocked": sorted(blocked), "plan_state_info": info, "geometry": geo_rec, "hypotheses": len(hyps), "hypotheses_capped": capped,
++           "grasp_candidate": (None if r0.candidate_idx is None else int(r0.candidate_idx)), "grasp_ok_leaders": bool(r0.grasp_ok)}
+     ctx.prim.last_record = None                       # the executor's record, read by the driver for calls.eval.jsonl and the truth plan success
+     if blocked:
+         return None, out
+     rec = ctx.prim.execute(target, dest, call_id, rng, plan_state=st)
+     ctx.prim.last_record = rec
+     ctx._last_geometry = geo
+     return rec, out
+ 
+ 
+ def learn_from_contact(ctx: Context, rec, geometry: dict | None, target: str):
+diff -ruN -U10 task-8-fix1/pilot/tests/test_agent_routines.py task-8-fix2/pilot/tests/test_agent_routines.py
+--- task-8-fix1/pilot/tests/test_agent_routines.py	2026-10-03 21:30:08.605456764 -0500
++++ task-8-fix2/pilot/tests/test_agent_routines.py	2026-10-03 22:07:10.697968098 -0500
+@@ -153,23 +153,26 @@
+ 
+ 
+ def test_act_tags_the_pose_and_corrects_home_clouds_only():
+     """R-21 and R-22 without the simulator: the fitted pose names its candidate, a pose of another candidate is refitted even with refit=False, and a
+     posed view's cloud among the leader's supporting clouds leaves the centre uncorrected and skips contact learning."""
+     from types import SimpleNamespace
+     from cap_pilot.amodal import AmodalCorrector
+     from cap_pilot.agent.belief import Witness
+     from cap_pilot.scene import WorldState
+ 
+-    class Prim:                                                                      # the executor's interface act uses (no neighbour: no rollout)
++    class Prim:                                                                      # the executor's interface act uses
+         planned = []
+ 
++        def rollout(self, st, obj, dest, seed):                                      # the leaders' grasp (R-26); no neighbour, no hypothesis
++            return SimpleNamespace(grasp_ok=True, candidate_idx=0)
++
+         def execute(self, obj, dest, call_id, rng, plan_state=None):
+             self.planned.append(plan_state)
+             return SimpleNamespace(contact={"gap_final": 0.02})
+ 
+         def grasp_height(self, obj):
+             raise AssertionError("contact learning must stop before the contact log is read")
+ 
+     molmo = _FakeMolmo({"tomato sauce": ((30, 30), "<points coords=\"1 1 30 30\">tomato sauce</points>")})
+     ctx = fake_ctx(molmo, scene=FakeScene(plannable=True)); belief = SceneBelief("scene1", "s0")
+     R.ground_home(ctx, belief, ["tomato_sauce_1"], "tomato_sauce_1")
+@@ -183,20 +186,95 @@
+     assert g["fitted"] is True and g["home_only"] is True and ob.pose["candidate"] == lead.id and g["corr_info"]["k"] == 0.5
+     assert not np.allclose(g["center"][:2], g["center_raw"][:2]) and np.allclose(Prim.planned[-1].poses["tomato_sauce_1"][0][:2], g["center"][:2])
+     ctx.clouds[("tomato_sauce_1", lead.id, "s0:Ctop")] = ctx.clouds[("tomato_sauce_1", lead.id, "s0:agentview")].copy()    # a posed view supports the leader too
+     ob.vote("s0:Ctop", lead.id, Witness("s0:Ctop", "ObserveView", "Ctop"))
+     rec, info = R.act(ctx, belief, "tomato_sauce_1", None, "c-1", np.random.default_rng(0))
+     g = info["geometry"]
+     assert g["home_only"] is False and g["corr_info"]["skipped"] == "mixed views" and np.allclose(g["center"][:2], g["center_raw"][:2])
+     assert R.learn_from_contact(ctx, rec, ctx._last_geometry, "tomato_sauce_1") is None
+ 
+ 
++def test_plan_state_parks_an_unperceived_object_far_behind_the_base():
++    from cap_pilot.scene import WorldState
++    ctx = fake_ctx(_FakeMolmo({}), scene=FakeScene(plannable=True))
++    q = np.array([1.0, 0.0, 0.0, 0.0])
++    ctx.scene.world_state = lambda: WorldState({"tomato_sauce_1": (np.array([0.9, 0.9, 0.45]), q), "ketchup_1": (np.array([0.1, 0.2, 0.45]), q)}, np.zeros(7))
++    sb = SceneBelief("scene1", "s0")
++    seen = ObjectBelief("tomato_sauce_1", "tomato sauce"); sb.objects[seen.name] = seen; seen.add_candidate([0.0, 0.0, 0.45], None, None, 1.3, "agentview")
++    gone = ObjectBelief("ketchup_1", "ketchup"); sb.objects[gone.name] = gone
++    c = gone.add_candidate([0.1, 0.2, 0.45], None, None, 1.3, "agentview"); gone.refuted.append(c.id)       # its only candidate refuted: no leader
++    seen.update_status(); gone.update_status()
++    assert gone.leader()[0] is None and gone.status == "absent"
++    st, info = R.plan_state(ctx, sb)
++    assert info["unperceived"] == ["ketchup_1"] and np.allclose(st.poses["tomato_sauce_1"][0][:2], [0.0, 0.0])
++    assert np.allclose(st.poses["ketchup_1"][0][:2], [FakeScene.base_pos[0] - 2.0, FakeScene.base_pos[1]])    # 2 m behind the base, not its true (0.1, 0.2)
++
++
++def test_act_blocks_when_a_hypothesis_chooses_another_grasp():
++    """R-26: the executor takes the first feasible grasp under the leaders; an alternative neighbour candidate under which the rollout takes another grasp
++    blocks the act although that rollout succeeds."""
++    from types import SimpleNamespace
++    from cap_pilot.scene import WorldState
++
++    class Prim:                                                                      # grasp candidate 0, or `alt` when the ketchup sits on its other candidate
++        def __init__(self):
++            self.alt, self.executed = 1, []
++
++        def rollout(self, st, obj, dest, seed):
++            on_other = bool(np.isclose(st.poses["ketchup_1"][0][0], 0.3))
++            return SimpleNamespace(grasp_ok=True, candidate_idx=(self.alt if on_other else 0))
++
++        def execute(self, obj, dest, call_id, rng, plan_state=None):
++            self.executed.append(call_id)
++            return SimpleNamespace(contact=None)
++
++    molmo = _FakeMolmo({"tomato sauce": ((30, 30), "<points coords=\"1 1 30 30\">tomato sauce</points>")})
++    ctx = fake_ctx(molmo, scene=FakeScene(plannable=True)); belief = SceneBelief("scene1", "s0")
++    R.ground_home(ctx, belief, ["tomato_sauce_1"], "tomato_sauce_1")
++    k = ObjectBelief("ketchup_1", "ketchup"); belief.objects[k.name] = k
++    k.add_candidate([0.2, 0.0, 0.45], None, None, 3.0, "agentview"); k.add_candidate([0.3, 0.0, 0.45], None, None, 3.0, "agentview"); k.update_status()
++    hyps, capped = R.hypotheses(belief, "tomato_sauce_1")
++    assert k.status == "contested" and capped is False and len(hyps) == 1 and hyps[0]["ketchup_1"] is k.candidates[1]
++    q = np.array([1.0, 0.0, 0.0, 0.0])
++    ctx.scene.world_state = lambda: WorldState({"tomato_sauce_1": (np.array([0.9, 0.9, 0.45]), q), "ketchup_1": (np.array([0.9, -0.9, 0.45]), q)}, np.zeros(7))
++    ctx.prim = Prim(); ctx.geometry = R.CorrectedOBB(None, FakeScene.table_top)
++    call, out = R.act(ctx, belief, "tomato_sauce_1", None, "c-0", np.random.default_rng(0))
++    assert call is None and out["blocked"] == ["ketchup_1"] and out["grasp_candidate"] == 0 and out["grasp_ok_leaders"] is True and ctx.prim.executed == []
++    ctx.prim.alt = 0                                                                 # the alternative allows the same grasp: nothing blocks
++    call, out = R.act(ctx, belief, "tomato_sauce_1", None, "c-1", np.random.default_rng(0))
++    assert call is not None and out["blocked"] == [] and out["grasp_candidate"] == 0 and ctx.prim.executed == ["c-1"]
++
++
++def test_act_takes_the_corrector_camera_from_the_clouds():
++    """R-27: the leader was created by the agentview's text-top estimate (no cloud of its own) and only the wrist image's cloud supports it, so the shape
++    features and the corrector's camera are the wrist camera's. A leader without any supporting cloud takes them from its own camera: born in a posed
++    view, it is not home-only and its centre is not corrected."""
++    from types import SimpleNamespace
++    from cap_pilot.scene import WorldState
++    from tests.test_grounding import _FakeMolmoByCamera
++    molmo = _FakeMolmoByCamera({"tomato sauce": [((90, 30), "agentview: the second block"), ((30, 30), "wrist: the first block")]})
++    ctx = fake_ctx(molmo, scene=FakeScene(plannable=True)); belief = SceneBelief("scene1", "s0")
++    cams = R.ground_home(ctx, belief, ["tomato_sauce_1"], "tomato_sauce_1")["tomato_sauce_1"]["cameras"]
++    ob = belief.objects["tomato_sauce_1"]; top = next(c for c in ob.candidates if c.id == cams["agentview"]["top"])
++    assert top.camera == "agentview" and cams["robot0_eye_in_hand"]["chosen"] == top.id and [key[2] for key in ctx.clouds if key[1] == top.id] == ["s0:robot0_eye_in_hand"]
++    ob.human = top.id; ob.update_status()                                            # the task giver's pick leads
++    ctx.scene.world_state = lambda: WorldState({"tomato_sauce_1": (np.array([0.9, 0.9, 0.45]), np.array([1.0, 0.0, 0.0, 0.0]))}, np.zeros(7))
++    ctx.prim = SimpleNamespace(rollout=lambda *a: SimpleNamespace(grasp_ok=True, candidate_idx=0), execute=lambda *a, **kw: SimpleNamespace(contact=None))
++    ctx.geometry = R.CorrectedOBB(None, FakeScene.table_top)
++    _, info = R.act(ctx, belief, "tomato_sauce_1", None, "c-0", np.random.default_rng(0))
++    assert info["geometry"]["shape"]["cam"] == "robot0_eye_in_hand" and info["geometry"]["home_only"] is True
++    born = ob.add_candidate([0.0, 0.3, 0.45], None, None, 1.3, "Ctop", points=top.points.copy()); ob.human = born.id      # no supporting cloud, born in a posed view
++    _, info = R.act(ctx, belief, "tomato_sauce_1", None, "c-1", np.random.default_rng(0))
++    g = info["geometry"]
++    assert g["shape"]["cam"] == "agentview" and g["home_only"] is False and g["corr_info"]["skipped"] == "mixed views"
++
++
+ SERVERS = os.environ.get("PILOT_SLOW") == "1"
+ 
+ 
+ @pytest.mark.slow
+ @pytest.mark.skipif(not SERVERS, reason="simulator and servers")
+ def test_observe_view_and_act_on_a_scene2_state():
+     from cap_pilot.perception import Sam3Client, PoseEstimator
+     from cap_pilot.grounding import MolmoClient, HybridGrounder
+     from cap_pilot.grounding_measure import Memo
+     from cap_pilot.scene import Scene
+@@ -228,15 +306,20 @@
+         R.ground_home(ctx, belief, list(cfg.ordered((lay.target, *lay.neighbors))), lay.target)
+         ob = belief.objects[lay.target]
+         hyps, capped = R.hypotheses(belief, lay.target)
+         plan_ctxs = [CheckContext(poses=R.plan_state(ctx, belief)[0].poses)] + [CheckContext(poses=R.plan_state(ctx, belief, hypothesis=h)[0].poses) for h in hyps]
+         true_ctx = CheckContext(poses=scene.world_state().poses)
+         views = R.view_plan(ctx, ob)
+         assert [v["name"] for v in views][:4] == list(ORDER[:4]) or len(views) == 7
+         rec, ev = R.observe_view(ctx, ob, views[-1], plan_ctxs, true_ctx, hypotheses_capped=capped)      # Ctop: available nearly always
+         assert rec["view"] == "Ctop" and "available" in rec and rec["n_hypotheses"] == len(plan_ctxs) and "free_true" in ev
+         call, info = R.act(ctx, belief, lay.target, G_BASKET, "slow-0", rng)
++        print("act branch:", {"view_available": rec["available"], "view_candidate": rec.get("candidate"), "blocked": info["blocked"],
++                              "grasp_ok_leaders": info["grasp_ok_leaders"], "grasp_candidate": info["grasp_candidate"], "hypotheses": info["hypotheses"],
++                              "hypotheses_capped": info["hypotheses_capped"], "unperceived": info["plan_state_info"]["unperceived"],
++                              "home_only": (None if info["geometry"] is None else info["geometry"]["home_only"]), "executed": call is not None,
++                              "success": (None if call is None else call.success), "failure_stage": (None if call is None else call.failure_stage)})
+         assert (call is None and info["blocked"]) or (call.version == "M-v4" and (info["geometry"] is None or info["geometry"]["fitted"] is True))
+         lead = ob.leader()[0]                                    # R-21, R-22: the fitted pose names the leader; mixed views iff the view voted for the leader
+         assert info["geometry"] is None or (ob.pose["candidate"] == lead.id and info["geometry"]["home_only"] is (rec.get("candidate") != lead.id))
+     finally:
+         scene.close()

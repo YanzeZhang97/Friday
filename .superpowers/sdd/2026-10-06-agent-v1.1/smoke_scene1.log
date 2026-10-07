@@ -1,0 +1,34 @@
+[robosuite WARNING] No private macro file found! (__init__.py:7)
+[robosuite WARNING] It is recommended to use a private macro file (__init__.py:8)
+[robosuite WARNING] To setup, run: python /data/home/yanzezhang/Documents/RoboticAgent/ASPIRE/aspire/sim/cap/third_party/libero_dependencies/robosuite/robosuite/scripts/setup_macros.py (__init__.py:9)
+Gym has been unmaintained since 2022 and does not support NumPy 2.0 amongst other critical functionality.
+Please upgrade to Gymnasium, the maintained drop-in replacement of Gym, or contact the authors of your software and request that they upgrade.
+See the migration guide at https://gymnasium.farama.org/introduction/migration_guide/ for additional information.
+[info] Applying task order index 0 (permutation: [0, 1, 2, 3, 4, 5, 6, 7, 8, 9]) for benchmark 'libero_10' (10 tasks).
+[info] Using default task order for benchmark 'libero_90' (90 tasks).
+[info] Applying task order index 0 (permutation: [0, 1, 2, 3, 4, 5, 6, 7, 8, 9]) for benchmark 'libero_object' (10 tasks).
+[info] Applying task order index 0 (permutation: [0, 1, 2, 3, 4, 5, 6, 7, 8, 9]) for benchmark 'libero_spatial' (10 tasks).
+[info] Applying task order index 0 (permutation: [0, 1, 2, 3, 4, 5, 6, 7, 8, 9]) for benchmark 'libero_goal' (10 tasks).
+/data/home/yanzezhang/Documents/RoboticAgent/ASPIRE/aspire/sim/cap/integrations/motion/pyroki_snippets/_solve_ik_vel_cost.py:22: DeprecationWarning: Use Cost.factory instead of Cost.create_factory
+  @Cost.create_factory
+/data/home/yanzezhang/Documents/RoboticAgent/ASPIRE/aspire/sim/.venv-libero/lib/python3.12/site-packages/typing_extensions.py:3004: DeprecationWarning: Cost.create_factory is deprecated, use Cost.factory instead
+  return arg(*args, **kwargs)
+[info] Using default task order for benchmark 'libero_90' (90 tasks).
+[Warning]: datasets path /data/home/yanzezhang/Documents/RoboticAgent/ASPIRE/aspire/sim/cap/third_party/LIBERO-PRO/libero/datasets does not exist!
+/data/home/yanzezhang/Documents/RoboticAgent/ASPIRE/aspire/sim/cap/third_party/LIBERO-PRO/libero/libero/benchmark/__init__.py:273: UserWarning: Environment variable TORCH_FORCE_NO_WEIGHTS_ONLY_LOAD detected, since the`weights_only` argument was not explicitly passed to `torch.load`, forcing weights_only=False.
+  init_states = torch.load(init_states_path)
+/data/home/yanzezhang/Documents/RoboticAgent/Friday/pilot/scripts/run_agent.py:78: UserWarning: Gimbal lock detected. Setting third angle to zero since it is not possible to uniquely determine all angles.
+  scene = Scene(config=cfg); kin = Kin(scene.base_pos); world = KinematicWorld(scene, kin); planner = Planner(kin, world)
+2026-10-06 18:59:03.917 | INFO     | pyroki.collision._robot_collision:from_urdf:95 - Created RobotCollision with 13 links and 66 active self-collision pairs.
+2026-10-06 18:59:03.933 | INFO     | jaxls._problem:analyze:237 - Building optimization problem with 2 terms and 1 variables: 1 costs, 0 eq_zero, 1 leq_zero, 0 geq_zero
+2026-10-06 18:59:03.948 | INFO     | jaxls._problem:analyze:356 - Vectorizing constraint group with 1 constraints (constraint_leq_zero), 1 variables each: augmented_limit_residual
+2026-10-06 18:59:04.012 | INFO     | jaxls._problem:analyze:364 - Vectorizing group with 1 costs, 1 variables each: _pose_cost_analytical_jac
+2026-10-06 18:59:04.020 | INFO     | jaxls._problem:analyze:451 - Variable elimination: variable IDs are traced; solves will not use elimination
+2026-10-06 18:59:05.963 | INFO     | jaxls._problem:analyze:237 - Building optimization problem with 3 terms and 1 variables: 3 costs, 0 eq_zero, 0 leq_zero, 0 geq_zero
+2026-10-06 18:59:05.973 | INFO     | jaxls._problem:analyze:364 - Vectorizing group with 1 costs, 1 variables each: limit_velocity_cost
+2026-10-06 18:59:05.984 | INFO     | jaxls._problem:analyze:364 - Vectorizing group with 1 costs, 1 variables each: limit_residual
+2026-10-06 18:59:06.004 | INFO     | jaxls._problem:analyze:364 - Vectorizing group with 1 costs, 1 variables each: _pose_cost_analytical_jac
+2026-10-06 18:59:06.011 | INFO     | jaxls._problem:analyze:451 - Variable elimination: variable IDs are traced; solves will not use elimination
+[   51.9s total,  51.9s this state; 1/2] standard-2026-044B k=2 arm=B2 proactive=1 calls={'segment': 2, 'point': 2, 'segment_point': 0}
+[  106.9s total,  54.9s this state; 2/2] standard-2026-005A k=1 arm=B2 proactive=0 calls={'segment': 6, 'point': 6, 'segment_point': 0}
+done /data/home/yanzezhang/Documents/RoboticAgent/Friday/outputs/pilot/agent11_smoke_scene1 invalid states 0

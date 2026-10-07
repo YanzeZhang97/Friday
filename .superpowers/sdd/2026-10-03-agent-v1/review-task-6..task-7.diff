@@ -1,0 +1,290 @@
+# Review package: task-6 -> task-7 (snapshot diff; no git in this repository)
+
+## Changed files
+Files docs/superpowers/specs/2026-10-03-agent-v1-design.md and docs/superpowers/specs/2026-10-03-agent-v1-design.md differ
+Files pilot/cap_pilot/agent/decide.py and pilot/cap_pilot/agent/decide.py differ
+Files pilot/tests/test_agent_decide.py and pilot/tests/test_agent_decide.py differ
+
+## Full diff (unified, 10 context lines)
+diff -ruN -U10 task-6/docs/superpowers/specs/2026-10-03-agent-v1-design.md task-7/docs/superpowers/specs/2026-10-03-agent-v1-design.md
+--- task-6/docs/superpowers/specs/2026-10-03-agent-v1-design.md	2026-10-03 20:33:44.502452256 -0500
++++ task-7/docs/superpowers/specs/2026-10-03-agent-v1-design.md	2026-10-03 20:51:13.514770636 -0500
+@@ -182,21 +182,21 @@
+ | ObserveView `right_given_resolved`, C tier | 0.76 | same (tier not separated in stage 1) |
+ | ObserveView availability S / C | 0.88 / 0.99 | 0.895 / 0.863 and 0.98 to 1.00 |
+ | AskUser | 1.00 (visible) / 0.00 (occluded -> "cannot tell") | oracle by construction |
+ | Act grasp success given target right, every shape bin | 0.88 (the mean of the deterministic ceilings 0.84 / 0.92; the environment is not a condition key, so no per-scene prior) | the deterministic ceilings; per-bin entries fill from outcomes |
+ | Verify yes/no detects a wrong object, wrist / agent camera | 0.44 (scene 1) 0.77 (scene 2) -> 0.55 / 0.08 | check 3 |
+ | Costs (s) | GroundHome 2.0; VerifyMarked 1.2 (two cameras, vocab form); ObserveView 3.5 (move 3.0 + render and check 0.5); AskUser 30; Act as executed | measured |
+ 
+ (Amended at pre-flight, 2026-10-03: the name-class rows become the one row above for a confirmed status with a confusable name without binding, because a single-key name-class row ties with the status rows and was never chosen; the 'name bound' row (0.90) is dropped: a bound name uses the status rows and its binding acts as an exclusion; a contested or unverified leader is 0.30 whatever the name class. The Act prior is the single mean 0.88. The priors file holds no two rows of one routine with the same number of keys that can both match one condition.)
+ 
+ Update rule: after a verified outcome, `alpha += w * success`, `beta += w * (1 - success)`, `n += w`, with `w` the verdict's weight: physical evidence
+-1.0 (presence, geometry), human 1.0, agreement 0.8, wrist yes/no 0.5, agent-camera yes/no 0 (the Act entry uses the verdict's weight; the identity entries pending from the resolution routines use its identity_weight, Section 4.4) (it says yes to 92 % of wrong objects). `ambiguous` never
++1.0 (presence, geometry), human 1.0, agreement 0.8, wrist yes/no 0.5, agent-camera yes/no 0 (it says yes to 92 % of wrong objects). The Act entry is updated at the verdict's weight; the identity entries pending from the resolution routines at its identity_weight (Section 4.4). `ambiguous` never
+ updates. Availability is computed each time (IK and collision) and its rate per view is logged so the table's availability priors can be replaced by
+ counts. The table carries the version hash of the pinned modules (one per table; aligned at execution 2026-10-03); a table from another executor version is read-only: it predicts, is never updated and is not saved over.
+ 
+ ## 6. Data flow and error handling
+ 
+ One step writes one `StepRecord` (agent-visible) and one `StepEval` (truth) line. Loop: perceive -> doubt -> decide -> execute -> verify -> update ->
+ predicate check; failure branches re-enter the loop with their evidence.
+ 
+ | Failure | Goes to | Evidence left |
+ |---|---|---|
+diff -ruN -U10 task-6/pilot/cap_pilot/agent/decide.py task-7/pilot/cap_pilot/agent/decide.py
+--- task-6/pilot/cap_pilot/agent/decide.py	1969-12-31 18:00:00.000000000 -0600
++++ task-7/pilot/cap_pilot/agent/decide.py	2026-10-03 20:51:13.485770462 -0500
+@@ -0,0 +1,119 @@
++"""The decision policy (spec Section 4): expected value over the resolution routines, budgets, the absent-target path, the fixed-order ablation."""
++from __future__ import annotations
++from dataclasses import dataclass, field
++from cap_pilot.observe import ORDER
++from cap_pilot.agent.belief import ObjectBelief
++from cap_pilot.agent.capability import CapabilityTable
++
++
++@dataclass
++class Budget:
++    resolution_actions: int = 2
++    questions_per_target: int = 1
++    grasp_retries: int = 1
++
++
++@dataclass
++class Counters:
++    resolutions: int = 0
++    questions: int = 0
++    verified: bool = False
++    views_taken: list = field(default_factory=list)
++    grasp_attempts: int = 0
++    searched: bool = False
++
++
++@dataclass
++class Options:
++    views: list                 # [(name, tier, available)] in ORDER
++    all_visible: bool           # every live candidate visible in both home cameras
++    n_images: int = 2
++    ask_allowed: bool = True    # False in the no-AskUser ablation
++    ask_visible: bool = True    # some live candidate is visible in a home camera (a marked question needs one; spec 3.6)
++
++
++@dataclass
++class Action:
++    routine: str
++    target: str
++    params: dict = field(default_factory=dict)
++    score: float | None = None
++    p_now: float | None = None
++    p_r: float | None = None
++    cost_s: float | None = None
++    reason: str = ""
++
++    def to_dict(self) -> dict:
++        return {"routine": self.routine, "target": self.target, "params": dict(self.params), "score": self.score, "p_now": self.p_now, "p_r": self.p_r,
++                "cost_s": self.cost_s, "reason": self.reason}
++
++
++def n_cands_bin(n: int) -> str:
++    return "1" if n <= 1 else ("2" if n == 2 else "3+")
++
++
++def p_now(ob: ObjectBelief, table: CapabilityTable) -> float:
++    return table.predict("GroundHome.right", {"status": ob.status, "name_class": ob.name_class})["p"]
++
++
++def _next_view(options: Options, counters: Counters):
++    for name in ORDER:
++        for vname, tier, avail in options.views:
++            if vname == name and avail and vname not in counters.views_taken:
++                return vname, tier
++    return None, None
++
++
++def _ask_action(ob, table, counters, options, budget, ask_cost, p0, reason) -> Action | None:
++    if options.ask_allowed and options.ask_visible and counters.questions < budget.questions_per_target:
++        p_r = table.predict("AskUser.right", {})["p"]
++        return Action("AskUser", ob.name, {"kind": "which"}, (p_r - p0) / ask_cost, p0, p_r, ask_cost, reason)
++    return None
++
++
++def choose_next(ob: ObjectBelief, table: CapabilityTable, counters: Counters, options: Options, budget: Budget, ask_cost: float, confusable: bool) -> Action:
++    if ob.status == "absent":
++        if not counters.searched and options.views:
++            return Action("ObserveView", ob.name, {"search": True}, None, None, None, table.cost("ObserveView"), "absent: one view to bring the region into frame")
++        if options.ask_allowed and counters.questions < budget.questions_per_target:
++            return Action("AskUser", ob.name, {"kind": "on_table"}, None, None, None, ask_cost, "absent after a search")
++        return Action("Infeasible", ob.name, {}, None, None, None, None, "absent: no view, no question left")
++    if ob.status == "confirmed":
++        return Action("Act", ob.name, {}, None, p_now(ob, table), None, None, "confirmed")
++    p0 = p_now(ob, table)
++    n_live = len(ob.cands_for_marking())
++    scored = []
++    if counters.resolutions < budget.resolution_actions:
++        if not counters.verified:
++            cond = {"n_cands": n_cands_bin(n_live), "all_visible": options.all_visible}
++            p_r = table.predict("VerifyMarked.resolves", cond)["p"] * table.predict("VerifyMarked.right", cond)["p"]
++            cost = table.cost("VerifyMarked")
++            scored.append(Action("VerifyMarked", ob.name, dict(cond), (p_r - p0) / cost, p0, p_r, cost, "cheapest second witness"))
++        vname, tier = _next_view(options, counters)
++        if vname is not None:
++            cond = {"tier": tier}
++            p_r = table.predict("ObserveView.resolves", cond)["p"] * table.predict("ObserveView.right", cond)["p"]
++            cost = table.cost("ObserveView")
++            scored.append(Action("ObserveView", ob.name, {"view": vname, "tier": tier}, (p_r - p0) / cost, p0, p_r, cost, "a view from another pose"))
++    ask_ok = options.ask_allowed and options.ask_visible and counters.questions < budget.questions_per_target and (confusable or p0 < 0.5)
++    if ask_ok:
++        p_r = table.predict("AskUser.right", {})["p"]
++        scored.append(Action("AskUser", ob.name, {"kind": "which"}, (p_r - p0) / ask_cost, p0, p_r, ask_cost, "the task giver settles it"))
++    positive = [a for a in scored if a.score is not None and a.score > 0]
++    if positive:
++        return max(positive, key=lambda a: a.score)
++    ask = _ask_action(ob, table, counters, options, budget, ask_cost, p0, "budget exhausted") if (confusable or p0 < 0.5) else None
++    if ask is not None:
++        return ask
++    return Action("ActRaised", ob.name, {"min_verdict_weight": 0.9}, None, p0, None, None, "budget exhausted, no question allowed: act on the leader, verification raised")
++
++
++def fixed_order_policy(ob: ObjectBelief, table: CapabilityTable, counters: Counters, options: Options, budget: Budget, ask_cost: float, confusable: bool) -> Action:
++    """Stage 1's rule for the ablation: views in family order until confirmed, then the task giver, then act."""
++    if ob.status in ("confirmed", "absent"):
++        return choose_next(ob, table, counters, options, budget, ask_cost, confusable)
++    vname, tier = _next_view(options, counters)
++    if vname is not None:
++        return Action("ObserveView", ob.name, {"view": vname, "tier": tier}, None, p_now(ob, table), None, table.cost("ObserveView"), "fixed order")
++    ask = _ask_action(ob, table, counters, options, budget, ask_cost, p_now(ob, table), "fixed order: views exhausted")
++    return ask if ask is not None else Action("ActRaised", ob.name, {"min_verdict_weight": 0.9}, None, p_now(ob, table), None, None, "fixed order: nothing left")
+diff -ruN -U10 task-6/pilot/tests/test_agent_decide.py task-7/pilot/tests/test_agent_decide.py
+--- task-6/pilot/tests/test_agent_decide.py	1969-12-31 18:00:00.000000000 -0600
++++ task-7/pilot/tests/test_agent_decide.py	2026-10-03 20:51:13.496770528 -0500
+@@ -0,0 +1,129 @@
++# pilot/tests/test_agent_decide.py
++import os, pytest
++from cap_pilot.agent.belief import ObjectBelief, Witness
++from cap_pilot.agent.capability import CapabilityTable, load_priors
++from cap_pilot.agent.decide import Action, Budget, Counters, Options, choose_next, fixed_order_policy, n_cands_bin, p_now
++
++HERE = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
++TABLE = CapabilityTable(load_priors(os.path.join(HERE, "cap_pilot", "agent", "priors_v1.json")), "t")
++VIEWS = [("A-S", "S", False), ("A-S2", "S", True), ("A-C", "C", True), ("C180", "C", True)]
++
++
++def _w(img):
++    return Witness(img, "GroundHome", "agentview")
++
++
++def _contested(n=2):
++    ob = ObjectBelief("tomato_sauce_1", "tomato sauce")
++    cands = [ob.add_candidate([0.1 * i, 0, 0.5], None, None, 1.3, "agentview") for i in range(n)]
++    ob.vote("s:agentview", cands[0].id, _w("s:agentview"))
++    if n > 1:
++        ob.vote("s:robot0_eye_in_hand", cands[1].id, _w("s:robot0_eye_in_hand"))
++    ob.update_status()
++    return ob
++
++
++def _confirmed():
++    ob = ObjectBelief("cream_cheese_1", "cream cheese box")
++    c = ob.add_candidate([0, 0, 0.5], None, None, 0.3, "agentview")
++    ob.vote("s:agentview", c.id, _w("s:agentview")); ob.vote("s:robot0_eye_in_hand", c.id, _w("s:robot0_eye_in_hand")); ob.update_status()
++    return ob
++
++
++def test_n_cands_bin():
++    assert (n_cands_bin(1), n_cands_bin(2), n_cands_bin(3), n_cands_bin(7)) == ("1", "2", "3+", "3+")
++
++
++def test_confirmed_acts():
++    a = choose_next(_confirmed(), TABLE, Counters(), Options(VIEWS, True), Budget(), 30.0, False)
++    assert a.routine == "Act" and a.target == "cream_cheese_1"
++
++
++def test_contested_prefers_the_cheap_marked_question_first():
++    ob = _contested()
++    a = choose_next(ob, TABLE, Counters(), Options(VIEWS, True), Budget(), 30.0, False)
++    assert a.routine == "VerifyMarked" and a.score is not None and a.score > 0 and a.p_now == pytest.approx(p_now(ob, TABLE))
++
++
++def test_after_verify_the_view_comes_next_then_the_question_or_raised_act():
++    ob = _contested(); c = Counters(verified=True, resolutions=1)
++    a = choose_next(ob, TABLE, c, Options(VIEWS, True), Budget(), 30.0, False)
++    assert a.routine == "ObserveView" and a.params["view"] == "A-S2"          # the first available view in ORDER
++    c2 = Counters(verified=True, resolutions=2, views_taken=["A-S2"])
++    a2 = choose_next(ob, TABLE, c2, Options(VIEWS, True), Budget(), 30.0, confusable=True)
++    assert a2.routine == "AskUser"
++    a3 = choose_next(ob, TABLE, c2, Options(VIEWS, True, ask_allowed=False), Budget(), 30.0, confusable=True)
++    assert a3.routine == "ActRaised"
++
++
++def test_budget_stops_repeated_verify():
++    """Review Focus 4: the counters advance as the loop advances them; VerifyMarked comes at most once and no resolution action follows the budget."""
++    ob = _contested(); c = Counters(); chosen = []
++    for _ in range(10):
++        a = choose_next(ob, TABLE, c, Options(VIEWS, True), Budget(), 30.0, False)
++        chosen.append((a.routine, c.resolutions))
++        if a.routine == "VerifyMarked":
++            c.verified = True; c.resolutions += 1
++        elif a.routine == "ObserveView":
++            c.views_taken.append(a.params["view"]); c.resolutions += 1
++        elif a.routine == "AskUser":
++            c.questions += 1
++        else:
++            break
++    routines = [r for r, _ in chosen]
++    assert routines == ["VerifyMarked", "ObserveView", "AskUser", "ActRaised"] and routines.count("VerifyMarked") == 1
++    assert all(r not in ("VerifyMarked", "ObserveView") for r, n in chosen if n >= Budget().resolution_actions)
++
++
++def test_question_budget_per_target():
++    ob = _contested(); c = Counters(verified=True, resolutions=2, questions=1)
++    a = choose_next(ob, TABLE, c, Options([], True), Budget(), 30.0, confusable=True)
++    assert a.routine == "ActRaised"
++
++
++def test_post_budget_question_needs_a_confusable_name_or_a_low_p_now():
++    pri = load_priors(os.path.join(HERE, "cap_pilot", "agent", "priors_v1.json"))
++    t = CapabilityTable({"costs_s": pri["costs_s"], "entries": [e for e in pri["entries"] if e["routine"] != "GroundHome.right"]
++                         + [{"routine": "GroundHome.right", "condition": {}, "p": 0.6}]}, "t")              # p_now 0.6 for every status
++    ob = _contested(); c = Counters(verified=True, resolutions=2)
++    assert choose_next(ob, t, c, Options([], True), Budget(), 30.0, confusable=False).routine == "ActRaised"   # spec 4.4: no question
++    a = choose_next(ob, t, c, Options([], True), Budget(), 30.0, confusable=True)
++    assert a.routine == "AskUser" and a.p_r == pytest.approx(t.predict("AskUser.right", {})["p"])
++
++
++def test_ask_cost_changes_the_choice():
++    ob = _contested(); c = Counters()
++    cheap = choose_next(ob, TABLE, c, Options(VIEWS, True), Budget(), 0.5, confusable=True)
++    assert cheap.routine == "AskUser"
++    dear = choose_next(ob, TABLE, c, Options(VIEWS, True), Budget(), 30.0, confusable=True)
++    assert dear.routine == "VerifyMarked"
++
++
++def test_absent_target_path():
++    ob = ObjectBelief("milk_1", "milk"); ob.update_status()
++    a = choose_next(ob, TABLE, Counters(), Options(VIEWS, True), Budget(), 30.0, False)
++    assert a.routine == "ObserveView" and a.params.get("search") is True
++    a0 = choose_next(ob, TABLE, Counters(), Options([], True), Budget(), 30.0, False)                # no view offered (the no-ObserveView ablation)
++    assert a0.routine == "AskUser" and a0.params["kind"] == "on_table"
++    a2 = choose_next(ob, TABLE, Counters(searched=True), Options(VIEWS, True), Budget(), 30.0, False)
++    assert a2.routine == "AskUser" and a2.params["kind"] == "on_table"
++    a3 = choose_next(ob, TABLE, Counters(searched=True, questions=1), Options(VIEWS, True), Budget(), 30.0, False)
++    assert a3.routine == "Infeasible"
++
++
++def test_fixed_order_is_observe_first():
++    ob = _contested()
++    a = fixed_order_policy(ob, TABLE, Counters(), Options(VIEWS, True), Budget(), 30.0, False)
++    assert a.routine == "ObserveView" and a.params["view"] == "A-S2"
++    a2 = fixed_order_policy(ob, TABLE, Counters(views_taken=["A-S2", "A-C", "C180"]), Options(VIEWS, True), Budget(), 30.0, False)
++    assert a2.routine == "AskUser"
++    assert fixed_order_policy(_confirmed(), TABLE, Counters(), Options(VIEWS, True), Budget(), 30.0, False).routine == "Act"
++
++
++def test_action_to_dict_passes_guard():
++    import json
++    from cap_pilot.agent.persist import guard_record
++    d = choose_next(_contested(), TABLE, Counters(), Options(VIEWS, True), Budget(), 30.0, False).to_dict()
++    guard_record(d, "action")
++    assert json.loads(json.dumps(d)) == d and set(d) == {"routine", "target", "params", "score", "p_now", "p_r", "cost_s", "reason"}
++    assert d["routine"] == "VerifyMarked" and d["params"] == {"n_cands": "2", "all_visible": True} and d["cost_s"] == 1.2

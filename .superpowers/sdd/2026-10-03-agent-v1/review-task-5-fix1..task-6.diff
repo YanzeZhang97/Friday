@@ -1,0 +1,128 @@
+# Review package: task-5-fix1 -> task-6 (snapshot diff; no git in this repository)
+
+## Changed files
+Files docs/superpowers/specs/2026-10-03-agent-v1-design.md and docs/superpowers/specs/2026-10-03-agent-v1-design.md differ
+Files pilot/cap_pilot/agent/oracle_user.py and pilot/cap_pilot/agent/oracle_user.py differ
+Files pilot/tests/test_agent_oracle.py and pilot/tests/test_agent_oracle.py differ
+
+## Full diff (unified, 10 context lines)
+diff -ruN -U10 task-5-fix1/docs/superpowers/specs/2026-10-03-agent-v1-design.md task-6/docs/superpowers/specs/2026-10-03-agent-v1-design.md
+--- task-5-fix1/docs/superpowers/specs/2026-10-03-agent-v1-design.md	2026-10-03 20:22:40.956668951 -0500
++++ task-6/docs/superpowers/specs/2026-10-03-agent-v1-design.md	2026-10-03 20:33:44.502452256 -0500
+@@ -182,21 +182,21 @@
+ | ObserveView `right_given_resolved`, C tier | 0.76 | same (tier not separated in stage 1) |
+ | ObserveView availability S / C | 0.88 / 0.99 | 0.895 / 0.863 and 0.98 to 1.00 |
+ | AskUser | 1.00 (visible) / 0.00 (occluded -> "cannot tell") | oracle by construction |
+ | Act grasp success given target right, every shape bin | 0.88 (the mean of the deterministic ceilings 0.84 / 0.92; the environment is not a condition key, so no per-scene prior) | the deterministic ceilings; per-bin entries fill from outcomes |
+ | Verify yes/no detects a wrong object, wrist / agent camera | 0.44 (scene 1) 0.77 (scene 2) -> 0.55 / 0.08 | check 3 |
+ | Costs (s) | GroundHome 2.0; VerifyMarked 1.2 (two cameras, vocab form); ObserveView 3.5 (move 3.0 + render and check 0.5); AskUser 30; Act as executed | measured |
+ 
+ (Amended at pre-flight, 2026-10-03: the name-class rows become the one row above for a confirmed status with a confusable name without binding, because a single-key name-class row ties with the status rows and was never chosen; the 'name bound' row (0.90) is dropped: a bound name uses the status rows and its binding acts as an exclusion; a contested or unverified leader is 0.30 whatever the name class. The Act prior is the single mean 0.88. The priors file holds no two rows of one routine with the same number of keys that can both match one condition.)
+ 
+ Update rule: after a verified outcome, `alpha += w * success`, `beta += w * (1 - success)`, `n += w`, with `w` the verdict's weight: physical evidence
+-1.0 (presence, geometry), human 1.0, agreement 0.8, wrist yes/no 0.5, agent-camera yes/no 0 (it says yes to 92 % of wrong objects). `ambiguous` never
++1.0 (presence, geometry), human 1.0, agreement 0.8, wrist yes/no 0.5, agent-camera yes/no 0 (the Act entry uses the verdict's weight; the identity entries pending from the resolution routines use its identity_weight, Section 4.4) (it says yes to 92 % of wrong objects). `ambiguous` never
+ updates. Availability is computed each time (IK and collision) and its rate per view is logged so the table's availability priors can be replaced by
+ counts. The table carries the version hash of the pinned modules (one per table; aligned at execution 2026-10-03); a table from another executor version is read-only: it predicts, is never updated and is not saved over.
+ 
+ ## 6. Data flow and error handling
+ 
+ One step writes one `StepRecord` (agent-visible) and one `StepEval` (truth) line. Loop: perceive -> doubt -> decide -> execute -> verify -> update ->
+ predicate check; failure branches re-enter the loop with their evidence.
+ 
+ | Failure | Goes to | Evidence left |
+ |---|---|---|
+diff -ruN -U10 task-5-fix1/pilot/cap_pilot/agent/oracle_user.py task-6/pilot/cap_pilot/agent/oracle_user.py
+--- task-5-fix1/pilot/cap_pilot/agent/oracle_user.py	1969-12-31 18:00:00.000000000 -0600
++++ task-6/pilot/cap_pilot/agent/oracle_user.py	2026-10-03 20:33:44.477452150 -0500
+@@ -0,0 +1,40 @@
++"""The simulated task giver (spec Section 8). It answers questions about marked candidates from the layout's true identities, as a person who knows what
++they meant would answer from the picture: a letter, 'none', 'yes', 'no', or 'cannot tell' when the asked candidate is hidden. This is the one declared use of
++the truth inside the agent's process; the agent receives the answer text only."""
++from __future__ import annotations
++from cap_pilot.grounding import landing
++
++KINDS = ("which", "yesno", "on_table")
++
++
++class OracleTaskGiver:
++    def __init__(self, truth_xy_fn):
++        self._truth = truth_xy_fn
++        self.questions = 0
++        self.log = []
++
++    def _on_body(self, mark: dict, obj: str, truth: dict) -> bool:
++        return landing(mark["center"][:2], truth, obj) == obj
++
++    def answer(self, q: dict) -> dict:
++        kind = q.get("kind")
++        out = {"answer": "refused", "kind": kind}
++        if kind in KINDS:
++            self.questions += 1
++            truth = self._truth()
++            marks = q.get("marks", {})
++            if kind == "on_table":
++                out["answer"] = "yes" if q["object"] in truth else "no"
++            elif kind == "yesno":
++                m = marks.get(q.get("letter"))
++                if m is not None:
++                    out["answer"] = "cannot tell" if not m.get("visible", True) else ("yes" if self._on_body(m, q["object"], truth) else "no")
++            else:
++                right = [L for L, m in marks.items() if self._on_body(m, q["object"], truth)]
++                if not right:
++                    out["answer"] = "none"
++                else:
++                    vis = [L for L in right if marks[L].get("visible", True)]
++                    out["answer"] = vis[0] if vis else "cannot tell"
++        self.log.append({"kind": kind, "object": q.get("object"), "prompt": q.get("prompt"), "letters": sorted(q.get("marks", {})), "answer": out["answer"]})
++        return out
+diff -ruN -U10 task-5-fix1/pilot/tests/test_agent_oracle.py task-6/pilot/tests/test_agent_oracle.py
+--- task-5-fix1/pilot/tests/test_agent_oracle.py	1969-12-31 18:00:00.000000000 -0600
++++ task-6/pilot/tests/test_agent_oracle.py	2026-10-03 20:33:44.487452192 -0500
+@@ -0,0 +1,46 @@
++# pilot/tests/test_agent_oracle.py
++from cap_pilot.agent.oracle_user import OracleTaskGiver
++
++TRUTH = {"tomato_sauce_1": (0.025, -0.103, 0.47), "ketchup_1": (-0.30, -0.42, 0.5), "alphabet_soup_1": (-0.155, 0.016, 0.47)}
++MARKS = {"A": {"center": [0.03, -0.10, 0.47], "visible": True}, "B": {"center": [-0.15, 0.02, 0.47], "visible": True}, "C": {"center": [-0.29, -0.41, 0.5], "visible": True}}
++
++
++def _o():
++    return OracleTaskGiver(lambda: TRUTH)
++
++
++def test_which_picks_the_letter_on_the_true_body():
++    o = _o()
++    assert o.answer({"kind": "which", "object": "tomato_sauce_1", "prompt": "tomato sauce", "marks": MARKS})["answer"] == "A"
++    assert o.answer({"kind": "which", "object": "ketchup_1", "prompt": "ketchup", "marks": MARKS})["answer"] == "C"
++    assert o.questions == 2 and len(o.log) == 2
++
++
++def test_which_says_none_when_the_body_is_unmarked_and_cannot_tell_when_hidden():
++    o = _o()
++    marks = {k: v for k, v in MARKS.items() if k != "A"}
++    assert o.answer({"kind": "which", "object": "tomato_sauce_1", "prompt": "tomato sauce", "marks": marks})["answer"] == "none"
++    hidden = {**MARKS, "A": {"center": MARKS["A"]["center"], "visible": False}}
++    assert o.answer({"kind": "which", "object": "tomato_sauce_1", "prompt": "tomato sauce", "marks": hidden})["answer"] == "cannot tell"
++
++
++def test_yesno_and_refusals():
++    o = _o()
++    assert o.answer({"kind": "yesno", "object": "tomato_sauce_1", "prompt": "tomato sauce", "marks": MARKS, "letter": "C"})["answer"] == "no"
++    assert o.answer({"kind": "yesno", "object": "tomato_sauce_1", "prompt": "tomato sauce", "marks": MARKS, "letter": "A"})["answer"] == "yes"
++    assert o.answer({"kind": "yesno", "object": "tomato_sauce_1", "prompt": "tomato sauce", "marks": MARKS, "letter": "D"})["answer"] == "refused"
++    hidden = {**MARKS, "A": {"center": MARKS["A"]["center"], "visible": False}}
++    assert o.answer({"kind": "yesno", "object": "tomato_sauce_1", "prompt": "tomato sauce", "marks": hidden, "letter": "A"})["answer"] == "cannot tell"
++    assert o.answer({"kind": "what", "object": "x", "prompt": "x", "marks": {}})["answer"] == "refused"
++
++
++def test_on_table():
++    o = _o()
++    assert o.answer({"kind": "on_table", "object": "ketchup_1", "prompt": "ketchup", "marks": {}})["answer"] == "yes"
++    assert o.answer({"kind": "on_table", "object": "milk_1", "prompt": "milk", "marks": {}})["answer"] == "no"
++
++
++def test_answers_carry_no_positions():
++    o = _o()
++    a = o.answer({"kind": "which", "object": "tomato_sauce_1", "prompt": "tomato sauce", "marks": MARKS})
++    assert set(a) == {"answer", "kind"}
