@@ -1,0 +1,4 @@
+scene1 home leader right by status: {'confirmed': '885/885=1.00', 'contested': '446/548=0.81', 'unverified': '139/142=0.98', 'absent': '0/2=0.00'}
+scene1 steps with a which-question: 684; home leader already right: 580 (0.85)
+scene2 home leader right by status: {'confirmed': '510/510=1.00', 'absent': '0/18=0.00', 'contested': '67/101=0.66', 'unverified': '50/54=0.93'}
+scene2 steps with a which-question: 158; home leader already right: 113 (0.72)

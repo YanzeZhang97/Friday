@@ -1,0 +1,4 @@
+false refusal  n  27: truth best_hand_clr median   -4.2 mm; share in [0, 12) mm: 2/27; share < 0: 21/27
+true refusal   n  73: truth best_hand_clr median  -26.7 mm; share in [0, 12) mm: 0/73; share < 0: 73/73
+false accept   n  26: truth best_hand_clr median  -19.1 mm; share in [0, 12) mm: 0/26; share < 0: 26/26
+true accept    n 208: truth best_hand_clr median  +35.5 mm; share in [0, 12) mm: 28/208; share < 0: 24/208

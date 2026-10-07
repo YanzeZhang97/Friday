@@ -1,0 +1,8 @@
+scene1 trigger_eval  all     n 336: direct 0.655  nearest 0.899  right neighbour 0.929  oracle 0.940
+scene1 trigger_eval  blocked n 153: direct 0.294  nearest 0.817  right neighbour 0.876  oracle 0.902
+scene1 trigger_agent all     n 336: direct 0.655  nearest 0.899  right neighbour 0.929  oracle 0.940
+scene1 trigger_agent blocked n 153: direct 0.294  nearest 0.817  right neighbour 0.876  oracle 0.902
+scene2 trigger_eval  all     n 144: direct 0.868  nearest 0.910  right neighbour 0.910  oracle 0.979
+scene2 trigger_eval  blocked n  18: direct 0.389  nearest 0.722  right neighbour 0.722  oracle 0.833
+scene2 trigger_agent all     n 144: direct 0.868  nearest 0.910  right neighbour 0.931  oracle 0.979
+scene2 trigger_agent blocked n  18: direct 0.389  nearest 0.722  right neighbour 0.778  oracle 0.833

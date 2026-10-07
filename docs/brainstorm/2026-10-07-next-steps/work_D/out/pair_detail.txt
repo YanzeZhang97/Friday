@@ -1,0 +1,46 @@
+B2 scene 1, per band x plan: truth-success x B2 class
+  blocked  direct   n=153 truth_succ= 54 B2_succ= 45 :: F/phys:grasp_plan@target=73, T/success=30, T/phys:grasp_plan@target=22, F/success=15, F/stopped_no_act=10, T/stopped_no_act=2, F/side_effect_only=1
+  blocked  prep_o1  n=153 truth_succ= 97 B2_succ= 78 :: T/success=71, F/phys:grasp_plan@target=35, T/phys:grasp_plan@target=15, F/stopped_no_act=8, F/success=7, T/stopped_no_act=5, F/phys:grasp_plan@neighbour=4, T/stopped_ambiguous=3, T/phys:grasp_plan@neighbour=3, F/stopped_ambiguous=1, F/wrong_target=1
+  blocked  prep_o2  n=153 truth_succ=112 B2_succ= 90 :: T/success=82, F/phys:grasp_plan@target=29, T/phys:grasp_plan@target=12, T/stopped_no_act=8, F/success=8, T/phys:transport_plan@neighbour=8, F/phys:transport_plan@neighbour=1, T/stopped_ambiguous=1, T/wrong_target=1, F/stopped_ambiguous=1, F/stopped_no_act=1, F/phys:return@target=1
+  tight    direct   n= 66 truth_succ= 66 B2_succ= 64 :: T/success=64, T/phys:grasp_plan@target=2
+  tight    prep_o1  n= 66 truth_succ= 60 B2_succ= 46 :: T/success=46, F/phys:grasp_plan@neighbour=6, T/phys:grasp_plan@neighbour=6, T/wrong_target=2, T/stopped_no_act=2, T/phys:transport_plan@neighbour=2, T/phys:grasp_plan@target=1, T/stopped_ambiguous=1
+  tight    prep_o2  n= 66 truth_succ= 66 B2_succ= 56 :: T/success=56, T/stopped_no_act=5, T/phys:grasp_plan@neighbour=2, T/stopped_ambiguous=2, T/wrong_target=1
+  near     direct   n= 78 truth_succ= 78 B2_succ= 73 :: T/success=73, T/phys:grasp_plan@target=3, T/stopped_no_act=2
+  near     prep_o1  n= 78 truth_succ= 68 B2_succ= 57 :: T/success=56, F/phys:grasp_plan@neighbour=9, T/stopped_ambiguous=4, T/phys:grasp_plan@neighbour=4, T/phys:grasp_plan@target=2, F/success=1, T/wrong_target=1, T/stopped_no_act=1
+  near     prep_o2  n= 78 truth_succ= 78 B2_succ= 65 :: T/success=65, T/phys:grasp_plan@neighbour=7, T/stopped_ambiguous=3, T/phys:transport_plan@neighbour=1, T/phys:grasp_plan@target=1, T/stopped_no_act=1
+  free     direct   n= 39 truth_succ= 39 B2_succ= 38 :: T/success=38, T/wrong_target=1
+  free     prep_o1  n= 39 truth_succ= 39 B2_succ= 33 :: T/success=33, T/phys:grasp_plan@neighbour=5, T/phys:grasp_plan@target=1
+  free     prep_o2  n= 39 truth_succ= 39 B2_succ= 33 :: T/success=33, T/wrong_target=2, T/stopped_ambiguous=2, T/phys:transport_plan@neighbour=1, T/stopped_no_act=1
+
+B2 failures by band: truth also fails (same episode) vs truth succeeds
+  blocked  B2 failures 246: truth also fails 166, truth succeeds  80; B2 succ where truth fails 30
+  tight    B2 failures  32: truth also fails   6, truth succeeds  26; B2 succ where truth fails 0
+  near     B2 failures  39: truth also fails   9, truth succeeds  30; B2 succ where truth fails 1
+  free     B2 failures  13: truth also fails   0, truth succeeds  13; B2 succ where truth fails 0
+  all      B2 failures 330: truth also fails 181, truth succeeds 149
+
+B2: direct succeeded but forced prep failed -> (band, B2 class, truth success of that prep episode)
+   ('near', 'phys:grasp_plan@neighbour', True) 10
+   ('tight', 'phys:grasp_plan@neighbour', True) 8
+   ('tight', 'stopped_no_act', True) 7
+   ('near', 'phys:grasp_plan@neighbour', False) 7
+   ('blocked', 'phys:grasp_plan@target', True) 7
+   ('blocked', 'stopped_no_act', True) 6
+   ('near', 'stopped_ambiguous', True) 6
+   ('tight', 'phys:grasp_plan@neighbour', False) 6
+   ('free', 'phys:grasp_plan@neighbour', True) 5
+   ('blocked', 'phys:transport_plan@neighbour', True) 4
+   ('tight', 'wrong_target', True) 3
+   ('tight', 'stopped_ambiguous', True) 3
+   ('free', 'wrong_target', True) 2
+   ('blocked', 'phys:grasp_plan@neighbour', True) 2
+   ('tight', 'phys:transport_plan@neighbour', True) 2
+   ('free', 'stopped_ambiguous', True) 2
+   ('blocked', 'phys:grasp_plan@target', False) 2
+   ('blocked', 'phys:grasp_plan@neighbour', False) 1
+   ('free', 'stopped_no_act', True) 1
+   ('near', 'wrong_target', True) 1
+   ('tight', 'phys:grasp_plan@target', True) 1
+   ('near', 'stopped_no_act', True) 1
+   ('blocked', 'phys:return@target', False) 1
+  total 88

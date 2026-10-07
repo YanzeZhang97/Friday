@@ -1,0 +1,60 @@
+=== (1) 2x2, scene 1 B2 direct call 0 (first executed act) vs truth-geometry direct outcome
+  belief gok=False truth direct ok=False: 73
+  belief gok=False truth direct ok=True : 27
+  belief gok=None  truth direct ok=True : 2
+  belief gok=True  truth direct ok=False: 26
+  belief gok=True  truth direct ok=True : 208
+  perception error of the first executed attempt (median / 90th pct): target xy mm, worse neighbour xy mm, box yaw deg, target shift toward nearest neighbour mm
+  false refusal (gok F, truth ok)  n= 27  target   1.1/  4.9  nb  14.7/157.6  yaw  3.4/ 6.9  toward  +0.6  bands {'blocked': 22, 'near': 3, 'tight': 2}  targets {'cream_cheese_1': 23, 'alphabet_soup_1': 4}
+  true refusal (gok F, truth F)    n= 73  target   0.8/  1.5  nb  14.1/ 16.5  yaw  2.5/ 5.1  toward  +0.2  bands {'blocked': 73}  targets {'cream_cheese_1': 73}
+  false accept (gok T, truth F)    n= 26  target   0.8/  1.7  nb  59.5/115.4  yaw  2.8/ 7.5  toward  +0.2  bands {'blocked': 26}  targets {'cream_cheese_1': 26}
+  true accept (gok T, truth ok)    n=208  target   0.9/  3.3  nb  14.6/185.3  yaw  2.7/ 6.1  toward  +0.2  bands {'near': 74, 'free': 39, 'tight': 64, 'blocked': 31}  targets {'alphabet_soup_1': 44, 'cream_cheese_1': 164}
+  the 27 false refusals, one line each (target err mm, worse-neighbour err mm, yaw deg, toward-nearest mm, band):
+     67.4  15.5   0.0  +66.3 tight
+     14.0 130.3   0.0   +9.0 near
+      4.9 209.3   0.0   +0.9 near
+      3.1 206.4   0.0   -0.1 near
+      2.7  14.2   5.5   +2.0 blocked
+      1.8  14.6   9.4   +0.4 blocked
+      1.6  13.2   3.4   -1.5 blocked
+      1.5  14.0   6.9   +0.8 blocked
+      1.5 157.6   2.7   +0.9 blocked
+      1.4  12.9   6.2   -1.1 blocked
+      1.4  64.3   2.0   -0.2 blocked
+      1.2  14.6   2.9   +0.9 blocked
+      1.1  59.0   3.8   +0.3 blocked
+      1.1  13.2   0.8   +0.3 blocked
+      1.0  58.5   6.7   +0.4 blocked
+      1.0  15.3   8.1   +1.0 blocked
+      0.9  13.6   1.7   +0.1 blocked
+      0.9  14.7   1.4   +0.8 blocked
+      0.8  14.4   0.1   +0.3 blocked
+      0.8  14.7   5.4   +0.7 blocked
+      0.7  15.5   3.2   +0.7 blocked
+      0.7  13.4   0.5   +0.6 blocked
+      0.7  14.9   4.2   -0.6 tight
+      0.6 148.2   3.9   +0.6 blocked
+      0.6  14.2   0.8   +0.6 blocked
+      0.5  14.5   5.8   +0.5 blocked
+      0.3  14.4   2.9   +0.0 blocked
+  dominant error per false refusal (scaled by 5 mm / 5 deg): {'neighbour xy': 26, 'target xy': 1}
+
+=== (2) luck inside the any-of-3 oracle (B2 v1)
+  scene1: states 336 {'Clear-attributable, truth direct feasible (false refusal)': '21 (0.062)', 'Clear-attributable, truth direct infeasible': '71 (0.211)', 'direct ok': '220 (0.655)', 'luck: direct failed for a non-Clear reason (stopped_no_act)': '4 (0.012)', 'nothing works': '20 (0.060)'}
+  scene2: states 144 {'Clear-attributable': '6 (0.042)', 'direct ok': '125 (0.868)', 'luck: direct failed for a non-Clear reason (lift)': '1 (0.007)', 'luck: direct failed for a non-Clear reason (release)': '4 (0.028)', 'luck: direct failed for a non-Clear reason (wrong_target)': '5 (0.035)', 'nothing works': '3 (0.021)'}
+
+=== (3) R prequential Brier, independent implementation, and its decomposition
+  scene1: rows 1550 (gok F 248, gok T 1302); residual base rate | gok T = 0.955; constant-in-hindsight Brier on gok T rows = 0.0426
+    v1 key       : all-rows Brier 0.1280 | on gok F rows 0.4493 (n 248) | on gok T rows 0.0668 (n 1302)
+    gok only     : all-rows Brier 0.0412 | on gok F rows 0.0316 (n 248) | on gok T rows 0.0430 (n 1302)
+    v1 key + gok : all-rows Brier 0.0596 | on gok F rows 0.1452 (n 248) | on gok T rows 0.0433 (n 1302)
+  scene2: rows 673 (gok F 31, gok T 642); residual base rate | gok T = 0.945; constant-in-hindsight Brier on gok T rows = 0.0515
+    v1 key       : all-rows Brier 0.0798 | on gok F rows 0.5589 (n 31) | on gok T rows 0.0566 (n 642)
+    gok only     : all-rows Brier 0.0593 | on gok F rows 0.2010 (n 31) | on gok T rows 0.0525 (n 642)
+    v1 key + gok : all-rows Brier 0.0719 | on gok F rows 0.4965 (n 31) | on gok T rows 0.0514 (n 642)
+  scene1->scene2 v1 key       : all rows fresh 0.0798 -> transferred 0.0877 | gok F rows 0.5589 -> 0.4274 | gok T rows 0.0566 -> 0.0713
+  scene1->scene2 gok only     : all rows fresh 0.0593 -> transferred 0.0493 | gok F rows 0.2010 -> 0.0010 | gok T rows 0.0525 -> 0.0516
+  scene1->scene2 v1 key + gok : all rows fresh 0.0719 -> transferred 0.0563 | gok F rows 0.4965 -> 0.1506 | gok T rows 0.0514 -> 0.0517
+  scene2->scene1 v1 key       : all rows fresh 0.1280 -> transferred 0.1314 | gok F rows 0.4493 -> 0.4897 | gok T rows 0.0668 -> 0.0632
+  scene2->scene1 gok only     : all rows fresh 0.0412 -> transferred 0.0369 | gok F rows 0.0316 -> 0.0066 | gok T rows 0.0430 -> 0.0426
+  scene2->scene1 v1 key + gok : all rows fresh 0.0596 -> transferred 0.0529 | gok F rows 0.1452 -> 0.1019 | gok T rows 0.0433 -> 0.0436

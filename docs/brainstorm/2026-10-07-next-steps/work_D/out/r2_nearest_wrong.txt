@@ -1,0 +1,50 @@
+states where the two prep branches differ: 142
+  nearest by near_belief: right 102, wrong 37, undefined 3
+  nearest by near_truth: right 103, wrong 39, undefined 0
+  nearest WRONG: n 37; distance ratio near/far median 0.75; box targets 24; |cos| to closing axis, helpful vs other neighbour (box): 0.96 vs 0.64; truth nominal-edit rollout names the helpful neighbour 7, the other 2, ties 28; bands {'blocked': 16, 'free': 6, 'near': 11, 'tight': 4}; direct ok 24
+  nearest right: n 102; distance ratio near/far median 0.72; box targets 88; |cos| to closing axis, helpful vs other neighbour (box): 0.98 vs 0.46; truth nominal-edit rollout names the helpful neighbour 59, the other 0, ties 43; bands {'blocked': 83, 'tight': 15, 'near': 3, 'free': 1}; direct ok 30
+  the wrong picks, one line each (layout k, band, role, ratio, |cos| helpful/other, nominal pick ok?, direct ok, how the nearest prep failed):
+    standard-2026-000B k2 blocked standard ratio 0.96 cos 1.00/0.10 nominal right direct_ok True nearest-prep failed as physical ('grasp_plan', 'neighbour')
+    swap-2027-007A k1 free    swap     ratio 0.61 cos -/- nominal tie direct_ok True nearest-prep failed as physical ('grasp_plan', 'neighbour')
+    swap-2027-005A k0 near    swap     ratio 0.96 cos -/- nominal tie direct_ok True nearest-prep failed as physical ('grasp_plan', 'neighbour')
+    swap-2027-007A k0 free    swap     ratio 0.61 cos -/- nominal tie direct_ok True nearest-prep failed as physical ('grasp_plan', 'neighbour')
+    standard-2026-033A k1 near    standard ratio 0.53 cos 0.89/0.72 nominal tie direct_ok True nearest-prep failed as physical ('grasp_plan', 'neighbour')
+    standard-2026-011B k2 free    standard ratio 0.69 cos 0.49/0.45 nominal tie direct_ok True nearest-prep failed as wrong_target None
+    standard-2026-023B k0 blocked standard ratio 0.99 cos 0.93/0.45 nominal tie direct_ok True nearest-prep failed as stopped_no_act None
+    standard-2026-007B k0 blocked standard ratio 0.52 cos 0.90/0.97 nominal WRONG direct_ok False nearest-prep failed as stopped_ambiguous None
+    standard-2026-007B k2 blocked standard ratio 0.52 cos 0.90/0.97 nominal WRONG direct_ok False nearest-prep failed as stopped_ambiguous None
+    standard-2026-034B k2 tight   standard ratio 0.91 cos 0.96/0.18 nominal tie direct_ok True nearest-prep failed as physical ('transport_plan', 'neighbour')
+    swap-2027-006B k0 near    swap     ratio 0.57 cos -/- nominal tie direct_ok False nearest-prep failed as physical ('grasp_plan', 'neighbour')
+    swap-2027-002B k1 near    swap     ratio 0.49 cos -/- nominal tie direct_ok True nearest-prep failed as wrong_target None
+    swap-2027-006A k1 free    swap     ratio 0.67 cos -/- nominal tie direct_ok True nearest-prep failed as stopped_ambiguous None
+    standard-2026-017A k1 blocked standard ratio 0.72 cos 0.97/0.96 nominal tie direct_ok False nearest-prep failed as physical ('grasp_plan', 'target')
+    swap-2027-004A k0 near    swap     ratio 0.84 cos -/- nominal tie direct_ok True nearest-prep failed as physical ('grasp_plan', 'neighbour')
+    standard-2026-004B k1 blocked standard ratio 0.75 cos 0.99/0.54 nominal tie direct_ok False nearest-prep failed as physical ('grasp_plan', 'target')
+    swap-2027-006B k1 near    swap     ratio 0.57 cos -/- nominal tie direct_ok True nearest-prep failed as physical ('grasp_plan', 'neighbour')
+    standard-2026-017A k0 blocked standard ratio 0.72 cos 0.97/0.96 nominal tie direct_ok False nearest-prep failed as physical ('grasp_plan', 'target')
+    standard-2026-008A k2 blocked standard ratio 0.84 cos 0.99/0.34 nominal right direct_ok False nearest-prep failed as physical ('grasp_plan', 'target')
+    standard-2026-004B k0 blocked standard ratio 0.75 cos 0.99/0.54 nominal right direct_ok False nearest-prep failed as physical ('grasp_plan', 'target')
+    standard-2026-021B k0 blocked standard ratio 0.97 cos 0.96/0.66 nominal right direct_ok False nearest-prep failed as stopped_no_act None
+    swap-2027-007A k2 free    swap     ratio 0.61 cos -/- nominal tie direct_ok True nearest-prep failed as physical ('grasp_plan', 'neighbour')
+    standard-2026-046B k0 tight   standard ratio 0.57 cos 0.77/0.87 nominal tie direct_ok True nearest-prep failed as physical ('grasp_plan', 'neighbour')
+    standard-2026-008A k0 blocked standard ratio 0.84 cos 0.99/0.34 nominal right direct_ok False nearest-prep failed as physical ('grasp_plan', 'target')
+    standard-2026-038A k0 near    standard ratio 0.56 cos 0.46/0.09 nominal tie direct_ok True nearest-prep failed as stopped_ambiguous None
+    swap-2027-005A k1 near    swap     ratio 0.96 cos -/- nominal tie direct_ok True nearest-prep failed as physical ('grasp_plan', 'neighbour')
+    standard-2026-035A k1 near    standard ratio 0.97 cos 0.35/1.00 nominal tie direct_ok True nearest-prep failed as physical ('grasp_plan', 'neighbour')
+    standard-2026-022A k2 tight   standard ratio 0.80 cos 0.36/0.99 nominal tie direct_ok True nearest-prep failed as stopped_ambiguous None
+    standard-2026-013B k0 blocked standard ratio 0.96 cos 1.00/0.90 nominal tie direct_ok False nearest-prep failed as physical ('grasp_plan', 'target')
+    swap-2027-000B k2 blocked swap     ratio 0.49 cos -/- nominal tie direct_ok True nearest-prep failed as physical ('transport_plan', 'neighbour')
+    standard-2026-027A k1 tight   standard ratio 0.65 cos 0.96/0.69 nominal tie direct_ok True nearest-prep failed as stopped_ambiguous None
+    swap-2027-004A k1 near    swap     ratio 0.84 cos -/- nominal tie direct_ok True nearest-prep failed as physical ('grasp_plan', 'neighbour')
+    standard-2026-008A k1 blocked standard ratio 0.84 cos 0.99/0.34 nominal right direct_ok False nearest-prep failed as physical ('grasp_plan', 'target')
+    swap-2027-004A k2 near    swap     ratio 0.84 cos -/- nominal tie direct_ok True nearest-prep failed as physical ('grasp_plan', 'neighbour')
+    standard-2026-045A k0 free    standard ratio 0.83 cos 0.52/0.63 nominal tie direct_ok True nearest-prep failed as physical ('grasp_plan', 'neighbour')
+    standard-2026-017A k2 blocked standard ratio 0.72 cos 0.97/0.96 nominal tie direct_ok True nearest-prep failed as physical ('grasp_plan', 'target')
+    standard-2026-004B k2 blocked standard ratio 0.75 cos 0.99/0.54 nominal right direct_ok False nearest-prep failed as physical ('grasp_plan', 'target')
+
+--- restricted to the reactive case (T's 82): direct failed at zero-motion grasp planning on the target, and the prep branches differ
+  nearest by near_belief: n 83, right 71, wrong 11, undefined 1
+  nearest by near_truth: n 83, right 73, wrong 10, undefined 0
+  nearest WRONG: n 11; ratio near/far median 0.75; box targets 10; helpful neighbour more aligned with the closing axis than the other: 10/10 (median |cos| 0.99 vs 0.54); truth nominal edit: names helpful 6, other 0, tie 5; how the nearest prep failed: {'grasp_plan@neighbour': 1, 'grasp_plan@target': 9, 'stopped_no_act': 1}
+  nearest right: n 71; ratio near/far median 0.71; box targets 71; helpful more aligned with closing axis: 65/71; truth nominal edit names helpful 56, other 0, tie 15
+  rule "most aligned with the closing axis" on box targets: right 76/82; nearest (belief): right 71/82

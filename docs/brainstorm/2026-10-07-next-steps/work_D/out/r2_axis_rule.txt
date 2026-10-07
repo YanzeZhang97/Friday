@@ -1,0 +1,2 @@
+scene1: direct 0.655  nearest 0.899  closing-axis rule 0.908  right neighbour (one Clear) 0.929
+scene2: direct 0.868  nearest 0.910  closing-axis rule 0.910  right neighbour (one Clear) 0.931

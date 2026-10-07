@@ -1,0 +1,4 @@
+scene1: grasp_plan failures 248; control steps max 0; sim s max 0.0; max object displacement 0.00e+00 m; max joint change 0.00e+00 rad
+   direct grasp_plan failure vs prep-branch initial state: pairs 197, max object pose difference 3.93e-04 m, max arm difference 1.45e+00 rad
+scene2: grasp_plan failures 31; control steps max 0; sim s max 0.0; max object displacement 0.00e+00 m; max joint change 0.00e+00 rad
+   direct grasp_plan failure vs prep-branch initial state: pairs 22, max object pose difference 3.87e-04 m, max arm difference 2.21e-01 rad

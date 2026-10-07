@@ -1,0 +1,69 @@
+===== scene1 B0: pairs missing 0, clearance mismatches 0
+  direct   truth&agent: TT 150 TF 87 FT 16 FF 83
+  prep_o1  truth&agent: TT 111 TF 153 FT 3 FF 69
+  prep_o2  truth&agent: TT 153 TF 142 FT 4 FF 37
+  grasp_plan failures (which call, band, truth success, truth failure stage):
+     ('target', 'blocked', False, 'grasp_plan') 102
+     ('target', 'blocked', True, None) 37
+     ('target', 'tight', True, None) 28
+     ('target', 'near', True, None) 18
+     ('neighbour', 'near', False, 'grasp_plan') 9
+     ('target', 'free', True, None) 9
+     ('neighbour', 'tight', True, None) 6
+     ('neighbour', 'blocked', True, None) 3
+     ('neighbour', 'tight', False, 'grasp_plan') 3
+     ('neighbour', 'free', True, None) 2
+     ('neighbour', 'blocked', False, 'grasp_plan') 2
+     ('neighbour', 'near', True, None) 2
+  blocked  per-plan success truth(M-v2) 0.573  B0 0.353
+  tight    per-plan success truth(M-v2) 0.970  B0 0.419
+  near     per-plan success truth(M-v2) 0.957  B0 0.509
+  free     per-plan success truth(M-v2) 1.000  B0 0.624
+===== scene1 B1: pairs missing 0, clearance mismatches 0
+  direct   truth&agent: TT 163 TF 74 FT 15 FF 84
+  prep_o1  truth&agent: TT 175 TF 89 FT 7 FF 65
+  prep_o2  truth&agent: TT 146 TF 149 FT 1 FF 40
+  grasp_plan failures (which call, band, truth success, truth failure stage):
+     ('target', 'blocked', False, 'grasp_plan') 105
+     ('target', 'blocked', True, None) 24
+     ('target', 'tight', True, None) 12
+     ('neighbour', 'near', False, 'grasp_plan') 9
+     ('target', 'free', True, None) 6
+     ('neighbour', 'tight', False, 'grasp_plan') 6
+     ('target', 'near', True, None) 5
+     ('neighbour', 'blocked', True, None) 4
+     ('neighbour', 'blocked', False, 'grasp_plan') 2
+     ('neighbour', 'free', True, None) 1
+     ('neighbour', 'near', True, None) 1
+  blocked  per-plan success truth(M-v2) 0.573  B1 0.368
+  tight    per-plan success truth(M-v2) 0.970  B1 0.626
+  near     per-plan success truth(M-v2) 0.957  B1 0.590
+  free     per-plan success truth(M-v2) 1.000  B1 0.650
+===== scene1 B2: pairs missing 0, clearance mismatches 0
+  direct   truth&agent: TT 205 TF 32 FT 15 FF 84
+  prep_o1  truth&agent: TT 206 TF 58 FT 8 FF 64
+  prep_o2  truth&agent: TT 236 TF 59 FT 8 FF 33
+  grasp_plan failures (which call, band, truth success, truth failure stage):
+     ('target', 'blocked', False, 'grasp_plan') 137
+     ('target', 'blocked', True, None) 49
+     ('neighbour', 'near', True, None) 11
+     ('neighbour', 'near', False, 'grasp_plan') 9
+     ('neighbour', 'tight', True, None) 8
+     ('neighbour', 'tight', False, 'grasp_plan') 6
+     ('target', 'near', True, None) 6
+     ('neighbour', 'free', True, None) 5
+     ('neighbour', 'blocked', False, 'grasp_plan') 4
+     ('neighbour', 'blocked', True, None) 3
+     ('target', 'tight', True, None) 3
+     ('target', 'free', True, None) 1
+  blocked  per-plan success truth(M-v2) 0.573  B2 0.464
+  tight    per-plan success truth(M-v2) 0.970  B2 0.838
+  near     per-plan success truth(M-v2) 0.957  B2 0.833
+  free     per-plan success truth(M-v2) 1.000  B2 0.889
+  truth blocked  states 153 direct 0.353 any-plan 0.961 mean-over-plans 0.573
+  truth tight    states 66 direct 1.000 any-plan 1.000 mean-over-plans 0.970
+  truth near     states 78 direct 1.000 any-plan 1.000 mean-over-plans 0.957
+  truth free     states 39 direct 1.000 any-plan 1.000 mean-over-plans 1.000
+  truth all      states 336 direct 0.705 any-plan 0.982 mean-over-plans 0.790
+  truth: direct ok but prep_o1 fails 16, prep_o2 fails 0
+  truth failures (plan, stage, failing call): {('direct', 'grasp_plan', 0): 99, ('prep_o1', 'grasp_plan', 1): 53, ('prep_o2', 'grasp_plan', 1): 41, ('prep_o1', 'grasp_plan', 0): 19}

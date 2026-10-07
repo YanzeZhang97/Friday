@@ -1,0 +1,4 @@
+v1.1 scene2 B1: acted n 598 mean (+0.7,+0.5) mm median |e| 4.4 mm | other n 1140 mean (+0.5,+0.6) mm median |e| 4.9 mm
+v1.1 scene2 B2: acted n 679 mean (+0.4,+0.4) mm median |e| 4.1 mm | other n 1234 mean (+9.6,+0.9) mm median |e| 11.5 mm
+v1.1 scene1 B1: acted n 1156 mean (-0.2,+0.4) mm median |e| 1.1 mm | other n 2173 mean (-1.6,+0.7) mm median |e| 2.4 mm
+v1.1 scene1 B2: acted n 1284 mean (-0.7,-0.2) mm median |e| 1.3 mm | other n 2351 mean (+9.5,+1.1) mm median |e| 12.6 mm

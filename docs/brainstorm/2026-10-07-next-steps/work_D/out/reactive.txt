@@ -1,0 +1,12 @@
+===== agent_scene1_B2, per state
+  blocked  states 153: direct 0.294  R1 0.817  R2 0.869  oracle 0.902   (clears triggered 95)
+  tight    states  66: direct 0.970  R1 1.000  R2 1.000  oracle 1.000   (clears triggered 2)
+  near     states  78: direct 0.936  R1 0.936  R2 0.949  oracle 0.949   (clears triggered 3)
+  free     states  39: direct 0.974  R1 0.974  R2 0.974  oracle 0.974   (clears triggered 0)
+  all      states 336: direct 0.655  R1 0.899  R2 0.926  oracle 0.940   (clears triggered 100)
+===== agent_scene2_B2, per state
+  blocked  states  18: direct 0.389  R1 0.722  R2 0.722  oracle 0.833   (clears triggered 7)
+  tight    states  42: direct 0.929  R1 0.929  R2 0.929  oracle 1.000   (clears triggered 0)
+  near     states  54: direct 0.926  R1 0.926  R2 0.926  oracle 1.000   (clears triggered 0)
+  free     states  30: direct 0.967  R1 0.967  R2 0.967  oracle 1.000   (clears triggered 0)
+  all      states 144: direct 0.868  R1 0.910  R2 0.910  oracle 0.979   (clears triggered 7)

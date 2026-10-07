@@ -1,0 +1,18 @@
+(a) neighbour error vectors, scene 1 direct first attempts (neighbour leaders within 50 mm of their own body only):
+  B0: n 463  mean error vector (-0.9, +0.5) mm, |mean| 1.1 mm, median |error| 2.8 mm;  target error median 0.7 mm (target right)
+  B1: n 458  mean error vector (-0.9, +0.8) mm, |mean| 1.2 mm, median |error| 2.9 mm;  target error median 0.8 mm (target right)
+  B2: n 592  mean error vector (+11.9, +0.3) mm, |mean| 11.9 mm, median |error| 13.4 mm;  target error median 0.9 mm (target right)
+(b) B2: nearest neighbour shift toward the target (mm, + = gap shrinks in the belief), by verdict x truth:
+  false refusal  n  27: nearest-neighbour shift toward target median  +7.9 mm (n 23 with nn error < 50 mm); gross neighbour error (> 50 mm, a neighbour leader on another body) 8
+  true refusal   n  73: nearest-neighbour shift toward target median  +8.8 mm (n 73 with nn error < 50 mm); gross neighbour error (> 50 mm, a neighbour leader on another body) 1
+  false accept   n  26: nearest-neighbour shift toward target median  +8.2 mm (n 15 with nn error < 50 mm); gross neighbour error (> 50 mm, a neighbour leader on another body) 13
+  true accept    n 208: nearest-neighbour shift toward target median  +1.8 mm (n 186 with nn error < 50 mm); gross neighbour error (> 50 mm, a neighbour leader on another body) 48
+(c) target-right direct first attempts: grasp_plan failure rate by band and arm, with median errors (mm)
+  blocked  B0 gp 86/148=0.58 [tgt  0.7 vs  0.9; nb  81.1 vs  97.3] | B1 gp 86/139=0.62 [tgt  0.7 vs  1.0; nb  13.8 vs 359.4] | B2 gp 95/152=0.62 [tgt  0.9 vs  0.9; nb  14.2 vs  15.4]
+  tight    B0 gp 19/57=0.33 [tgt  0.8 vs  0.6; nb 161.9 vs  12.3] | B1 gp 12/60=0.20 [tgt  0.8 vs  0.8; nb 398.2 vs   4.6] | B2 gp 2/66=0.03 [tgt 34.0 vs  0.7; nb  15.2 vs  15.3]
+  near     B0 gp 11/60=0.18 [tgt  0.9 vs  0.7; nb 114.1 vs  12.9] | B1 gp 5/62=0.08 [tgt  1.0 vs  0.7; nb 479.0 vs   5.4] | B2 gp 3/77=0.04 [tgt  4.9 vs  1.0; nb 206.4 vs  14.4]
+  free     B0 gp 8/37=0.22 [tgt  0.8 vs  0.7; nb 199.3 vs  85.5] | B1 gp 5/37=0.14 [tgt  0.8 vs  0.6; nb 484.1 vs 355.1] | B2 gp 0/39=0.00 [tgt  nan vs  0.9; nb   nan vs  14.1]
+    [gp-failure median vs non-gp median]; truth-geometry direct succeeds in every tight/near/free state
+  B0: target-right attempts 302, of which target error 10-30 mm: 2; grasp_plan failure rate with target error >= 10 mm: 1/2, < 10 mm: 123/300
+  B1: target-right attempts 298, of which target error 10-30 mm: 10; grasp_plan failure rate with target error >= 10 mm: 1/10, < 10 mm: 107/288
+  B2: target-right attempts 334, of which target error 10-30 mm: 9; grasp_plan failure rate with target error >= 10 mm: 2/9, < 10 mm: 98/325
