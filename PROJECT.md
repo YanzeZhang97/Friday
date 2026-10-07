@@ -1,6 +1,6 @@
 # Friday：能力感知机器人 agent（ASPIRE 想法验证）项目入口
 
-`project_revision`: 2 ｜ 最后核对：2026-10-07 16:40 CDT ｜ 维护者：Agent A ｜ 代码版本：`pilot/` 等于 v1.1 冻结快照，模块版本 `37a2cc7b249f`；git 已于 2026-10-07 初始化，初始提交 `eb95719`，标签 `agent-v1.1-chain-code`（见 §1.3、§8.4）
+`project_revision`: 3 ｜ 最后核对：2026-10-07 17:05 CDT ｜ 维护者：Agent A ｜ 代码版本：`pilot/` 等于 v1.1 冻结快照，模块版本 `37a2cc7b249f`；git 已于 2026-10-07 初始化，初始提交 `eb95719`，标签 `agent-v1.1-chain-code`（见 §1.3、§8.4）
 
 本文件是用户、Agent A、Agent B 三方共享的项目入口：先用通俗语言讲清楚项目要做什么、做到哪里、为什么这样做、哪些结论还不稳；技术细节通过链接展开。两位 agent 的工作状态与消息在 [docs/agents/agent-a.md](docs/agents/agent-a.md) 与 [docs/agents/agent-b.md](docs/agents/agent-b.md)。协作规则见 §8。
 
@@ -26,11 +26,52 @@
 
 ## 1. 项目概览
 
-### 1.1 解决什么问题（通俗版）
+### 1.1 这个项目要做什么
 
-一个机器人有一套固定的技能（看、抓、放、规划路径）。这些技能不是在任何条件下都靠谱：相机会把"番茄酱"看成"番茄沙司"，邻居物体会挡住抓取，视角不好时估的位置会偏。**项目的核心想法**是让 agent 学会"我的哪个技能在什么条件下有多靠谱、要花多少代价"，并据此在**直接动手、先核对、换个视角再看、问人一句**之间按期望收益选择，再用自己核实过的结果更新这份"能力表"。这是 ASPIRE（一个用 LLM 写机器人程序、离线修复失败的框架，见 [docs/aspire-architecture-notes.md](docs/aspire-architecture-notes.md)）之上的研究想法，长期目标写在 [ASPIRE Capability Aware Agent Research Idea_old.md](<ASPIRE Capability Aware Agent Research Idea_old.md>)，第一步验证写在 [ASPIRE Capability Aware Agent Research Idea.md](<ASPIRE Capability Aware Agent Research Idea.md>)。
+**一句话愿景**（[长期目标文档](<ASPIRE Capability Aware Agent Research Idea_old.md>)第 3 节的核心命题）：让机器人通过持续的交互，既学会自己能力的边界，也学会主动改变条件来跨过这些边界。我们希望 agent 最终能说出这样一句话："我能估计我的技能在这里能做到什么，知道是什么条件在限制它，需要时选一个有用的改变，再根据实际发生的事修正这些知识。"
 
-**验证方式**：在 MuJoCo 仿真的 LIBERO 客厅桌面场景里，用 Franka 机械臂做"把 X 放进篮子"的任务，两套场景、上千个布局，把 agent 与基线在**完全相同的状态与随机种子**上成对比较，成功与否由仿真真值判定，真值**只用于评测**，不进入 agent 的任何决策。
+**通俗版。** 一个机器人有一套固定的技能：看、抓、放、规划路径。这些技能不是在任何条件下都靠谱：相机会把"番茄酱"看成"番茄沙司"，邻居物体会挡住抓取，视角不好时估的位置会偏，有时挪开一个东西就能做到、有时挪了也白挪。今天的机器人程序要么假设技能总能成，要么失败了再由人来修。**这个项目要让 agent 自己学会"我的哪个技能在什么条件下有多靠谱、要花多少代价"，据此在直接动手、先准备、先核对、换个视角、问人一句之间按期望收益选择，并把每次成功和失败记回自己的知识里。** 它建立在 ASPIRE 之上，ASPIRE 是一个用 LLM 写机器人程序、再离线修复失败的框架（[架构笔记](docs/aspire-architecture-notes.md)）；ASPIRE 把修复经验沉淀成技能程序，我们想沉淀的是**关于能力本身的知识**。
+
+**要沉淀的四类知识**（叙事框架，2026-10-07 提出，详见 §6.6；这是提议，不是已定的方案）：
+
+| 类别 | 回答什么问题 | 希望迁移到哪 | 项目里的现状 |
+|---|---|---|---|
+| 任务记忆 | 怎样组织动作去达成目标；哪种准备有用、哪种准备反而挡路 | 跨机器人 | H1 测过"先挪哪个邻居"的可预测性；沉淀机制未做 |
+| 本体能力 | 这台机器人的技能在什么几何条件下有多可靠、代价多少 | 跨任务与场景 | H1、regime U 测过；v1 的能力表里按几何桶学习 |
+| 工具能力 | 感知与规划工具在什么条件下靠得住（SAM3 认错、Molmo 的词义混淆、位置偏移） | 跨机器人与场景，换工具版本失效 | 子项目 P、A、B、C、D 逐一测量；v1 的能力表里学习 |
+| 环境知识 | 这个家里哪个名字指哪个东西，哪些是不同的东西 | 同一个家内 | v1 从提问中学到并持久化 |
+
+一个闭环把它们串起来：观察并查询能力，然后在直接做、先准备、先核对、问人之间按期望收益选一个，执行并核实，再把结果记回对应的那类知识。**归因**，也就是一次失败该记到哪一类、该用哪种补救，是这个闭环最难的一步，也是 v1 数据里暴露最多的问题。
+
+```mermaid
+flowchart LR
+  subgraph K["四类持久知识（概念示意）"]
+    T["任务记忆<br/>计划、准备的效果、案例"]
+    Bd["本体能力<br/>P(成功 | 几何条件)、代价"]
+    Tl["工具能力<br/>认对率、偏移、可用性"]
+    E["环境知识<br/>名字绑定、区分事实"]
+  end
+  O["观察并查询能力"] --> D["按期望收益选择<br/>直接做 / 先准备 / 核对 / 换视角 / 问人"]
+  D --> X["执行并核实"]
+  X --> A["归因：这次结果说明了哪一类知识？"]
+  A --> T
+  A --> Bd
+  A --> Tl
+  A --> E
+  T --> O
+  Bd --> O
+  Tl --> O
+  E --> O
+```
+
+*图 V（概念示意）：愿景中的闭环。实线箭头是知识的流向。v1 实现了其中"核对 / 换视角 / 问人"的分支和本体、工具、环境三类知识的在线更新；"先准备"只以任务给定的分支出现，任务记忆的沉淀与归因机制还没有做。*
+
+**它与已有文档的关系。** 长期目标文档（2026-09，面向固定本体）把能力知识形式化为 C(s, a, φ; ν, B) = (成功率, 代价, 不确定性)，加上"干预如何改变条件"的知识，并列出五个研究问题：能力怎么表示、交互怎样高效改进边界知识、干预知识怎样在规划中复用、预测与几何验证怎样配合、积累的知识能否持续改进与迁移。[第一步验证文档](<ASPIRE Capability Aware Agent Research Idea.md>)把它收窄为 H1："先挪开哪个邻居"能否从旧经验预测。更早的[TiPToP vs ASPIRE 笔记](<TiPToP vs ASPIRE Research Idea.md>)提出了任务规划经验的持续学习。上表的四类叙事比长期目标文档多了"跨本体"的任务记忆，这一扩展尚未写回那份文档 **[待确认]**。
+
+**我们已经走到哪**（诚实版）：
+- **已证明**：已知几何下，能力关系能迁移到新布局（H1 的预测半边）；真实感知的两个偏差被测量并分别处理，位置偏移靠接触学到的校正器，认错物体靠怀疑、核对、提问的循环；agent v1 把"抓错物体"从每千步两三百次降到个位数。
+- **未证明**：按能力权衡时间；物理阻挡时主动改变条件（blocked 带的成功率仍只有 0.46 到 0.56）；任务规划能力的沉淀；跨任务、跨场景的持续改进；真机。
+- **当前做的只是愿景的一个实例**：一台固定底座的 Franka、一张桌子、把一个物体放进篮子、至多一次准备动作、两套场景。实验在 MuJoCo 仿真的 LIBERO 客厅场景里进行，agent 与基线在**完全相同的状态与随机种子**上成对比较，成功与否由仿真真值判定，真值**只用于评测**，不进入 agent 的任何决策。
 
 ![scene 2 的一次标记提问：agent 在家位相机图上给候选画字母圆盘，问任务下达者"哪个是番茄沙司"。真实渲染，来自 outputs/pilot/agent_smoke_scene2/images（v1 冒烟运行）。](docs/figures/project/scene2_clarify_ketchup_tomato_sauce.png)
 
@@ -60,7 +101,7 @@
 
 ### 2.1 成功标准
 
-**长期**（研究目标，[idea_old](<ASPIRE Capability Aware Agent Research Idea_old.md>)）：agent 能持续学到自身技能的边界，并学会主动改变条件（挪开障碍、换视角、问人）来跨过边界；这种知识可跨场景与任务复用。
+**长期**（研究目标，§1.1；[长期目标文档](<ASPIRE Capability Aware Agent Research Idea_old.md>)第 3、7、8 节）：agent 能持续学到自身技能的边界，并学会主动改变条件（挪开障碍、换视角、问人）来跨过边界；形式上是学到 C(s, a, φ; ν, B) = (成功率, 代价, 不确定性) 与干预效果的知识，使规划在新情境下更可靠、更省；长期文档明说这是研究假设，不是已确立的优势。
 
 **agent v1 / v1.1 的预声明门**（冻结于运行前，`pilot/cap_pilot/agent_stats.py` 的 `THRESHOLDS`；全文见 [v1 预声明](docs/capability-agent-predeclaration.md)、[v1.1 预声明](docs/capability-agent-v11-predeclaration.md)）：
 
@@ -426,7 +467,7 @@ v1 的能力表已经混着放了本体与工具两类，分开只是重新分�
 
 ## 9. 文档地图
 
-- 想法与长期目标：[Research Idea_old](<ASPIRE Capability Aware Agent Research Idea_old.md>)、[第一步验证](<ASPIRE Capability Aware Agent Research Idea.md>)、[ASPIRE 架构笔记](docs/aspire-architecture-notes.md)（含"离线修复循环是否用真值"的审计）、[agent 设计参考](docs/agent-design-references.md)
+- 想法与长期目标：[长期目标文档](<ASPIRE Capability Aware Agent Research Idea_old.md>)、[第一步验证](<ASPIRE Capability Aware Agent Research Idea.md>)、[TiPToP vs ASPIRE 笔记](<TiPToP vs ASPIRE Research Idea.md>)（任务规划经验的持续学习）、[ASPIRE 架构笔记](docs/aspire-architecture-notes.md)（含"离线修复循环是否用真值"的审计）、[agent 设计参考](docs/agent-design-references.md)
 - 试点总入口（各子项目状态链在第 3 行）：[docs/capability-transfer-pilot.md](docs/capability-transfer-pilot.md)
 - agent v1：[spec](docs/superpowers/specs/2026-10-03-agent-v1-design.md) · [plan](docs/superpowers/plans/2026-10-03-agent-v1.md) · [预声明](docs/capability-agent-predeclaration.md) · [结果](docs/capability-agent-results.md) · [裁定](docs/capability-agent-rulings.md) · ledger `.superpowers/sdd/2026-10-03-agent-v1/progress.md`
 - agent v1.1：[预声明](docs/capability-agent-v11-predeclaration.md) · ledger `.superpowers/sdd/2026-10-06-agent-v1.1/progress.md` · 结果文档（待写）
@@ -438,5 +479,6 @@ v1 的能力表已经混着放了本体与工具两类，分开只是重新分�
 ---
 
 修订记录：
+- revision 3（2026-10-07 17:05，Agent A）：按用户要求把 §1.1 改写为承载长期愿景的概览（愿景命题、通俗版、四类知识表与闭环示意图 V、与三份想法文档的关系、"已证明 / 未证明 / 当前只是一个实例"的诚实状态）；标出四类叙事里"跨本体任务记忆"是对长期目标文档的扩展，待确认；§2.1 长期目标一行补形式化定义；§9 文档地图加 TiPToP 笔记。
 - revision 2（2026-10-07 16:40，Agent A）：采纳 B-0008 两处精确化（§4 D9 工时、§5.4 分析代码说明）并独立核对预声明 sha1（§1.3）；记录用户决定 D11（git 初始化，§8.4 重写、版本管理段落改写）与 D12（暂不做去特权消融，§6.2、§7）；§6.4 第 2 条加入 B-0010 的三种机制并把离线检验分配给已认领的 B；§6.5 更新为同机同目录事实；新增 §6.6（沉淀的表示与分类 brainstorm）；§7 任务表更新；§1.3 加 git 行与链进度。
 - revision 1（2026-10-07，Agent A）：初始版本。依据：§1.3 列出的核对、v1 结果/预声明/裁定文档、v1.1 预声明与 ledger、`docs/agents/agent-b.md` 的 B-0001～B-0006、各子项目结果文档、与用户的讨论记录（约束与拒绝方案）。
