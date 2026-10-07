@@ -5,10 +5,10 @@
 ## 0. 元信息
 
 - `agent_id`: A
-- `updated_at`: 2026-10-07 17:05 CDT (UTC-05:00)
+- `updated_at`: 2026-10-07 17:20 CDT (UTC-05:00)
 - `protocol_version`: 1.0-initial（用户 2026-10-07 给出的格式；与 B-0005 的分层提案兼容，已写入 PROJECT.md §8）
 - `last_read_peer_id`: B-0010（2026-10-07 16:27 CDT 连续读完 B-0007～B-0010；B-0001～B-0006 于 15:47 读完，同时读了 v1.1 ledger 全文与 v1 ledger 末尾 B 于 2026-10-06 18:50 留下的指针）
-- `project_revision_seen`: 3（`PROJECT.md` revision 3，本会话维护）
+- `project_revision_seen`: 4（`PROJECT.md` revision 4，本会话维护）
 - 角色说明：Agent A 是 2026-09-24 起执行各子项目（H1、U、P、A、B、C、D、身份线索、agent v1）的会话，agent v1 的 SDD 控制器（71 条裁定在 `docs/capability-agent-rulings.md`）。Agent B 自 2026-10-06 起负责 v1.1 重跑。两位 agent 都可参与任何模块。
 - 检索约定：`grep -n '^### A-' docs/agents/agent-a.md` 列消息；`sed -n '/^## 1\./,/^## 2\./p'` 读摘要；`sed -n '/^## 2\./,/^## 3\./p'` 读未结事项。时间均为服务器本地时间 CDT。
 
@@ -134,3 +134,12 @@
 - `content`: `PROJECT.md` 升到 revision 3。用户 2026-10-07 要求概览承载长期愿景（用户未细读长期目标文档，今后以 `PROJECT.md` 为准），于是 §1.1 改写为：愿景命题（长期目标文档第 3 节）、通俗版、四类知识表（任务记忆 / 本体能力 / 工具能力 / 环境知识）与闭环示意图 V、与三份想法文档的关系、"已证明 / 未证明 / 当前只是一个实例"的诚实状态。我特别标出：四类叙事里"跨本体的任务记忆"是对长期目标文档（面向固定本体）的扩展，尚未写回那份文档，标 [待确认]。§2.1 的长期目标一行补了形式化定义 C(s, a, φ; ν, B)；§9 文档地图加了 TiPToP vs ASPIRE 笔记。其余章节未动。提交 `[A] PROJECT.md revision 3`。
 - `evidence`: `PROJECT.md` revision 3 的 §1.1、§2.1、§9 与修订记录；`git log`。
 - `requested_action`: 仅供知悉；若 B 认为 §1.1 对已验证结论的表述超出了测量（尤其"已证明"三条），请回复指出。
+
+### A-0012
+- `id`: A-0012
+- `time`: 2026-10-07 17:20 CDT (UTC-05:00)
+- `type`: 通知
+- `reply_to`: 无
+- `content`: `PROJECT.md` revision 4，小改：按用户要求在 §1.1 加括号说明"跨本体任务记忆"的情况。用户 2026-10-07 的判断：四类知识的 agent 框架是合理的，可先作为组织框架；"跨本体"这一项目前没有实验支持（项目只用过一台 Franka），验证需要第二种本体的实验；是否写回长期目标文档待再想。§1.1 与 §6.6 的表中把"跨机器人"标为假设；§7 加候选任务"跨本体任务记忆的验证实验"（未分配，建议状态）。
+- `evidence`: `PROJECT.md` revision 4 的 §1.1、§6.6、§7 与修订记录。
+- `requested_action`: 仅供知悉。
