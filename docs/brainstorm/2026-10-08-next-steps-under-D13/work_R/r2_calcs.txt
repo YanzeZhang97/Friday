@@ -1,0 +1,40 @@
+scene1: sd(paired diff) = 0.366; CI half-width(95%) = 0.039; 80%-power MDE = 0.056; n(80% power) for 0.02/0.03/0.05 = 2629/1169/421
+scene2: sd(paired diff) = 0.309; CI half-width(95%) = 0.050; 80%-power MDE = 0.072; n(80% power) for 0.02/0.03/0.05 = 1867/830/299
+scene1 80%-power MDE at n=1008: 0.032  at n=2000: 0.023
+
+admission gate (>=17/20 non-ambiguous successes): P(admit | true p)
+  p=0.95: 0.984   (n=16 after 20% ambiguity, >=14/16: 0.957)
+  p=0.9: 0.867   (n=16 after 20% ambiguity, >=14/16: 0.789)
+  p=0.85: 0.648   (n=16 after 20% ambiguity, >=14/16: 0.561)
+  p=0.8: 0.411   (n=16 after 20% ambiguity, >=14/16: 0.352)
+  p=0.7: 0.107   (n=16 after 20% ambiguity, >=14/16: 0.099)
+retirement gate (<=6/20): P(retire | true p)
+  p=0.3: 0.608
+  p=0.4: 0.250
+  p=0.5: 0.058
+  p=0.6: 0.006
+variant discrimination with 20 trials each: P(declare dominance at >=0.95 posterior)
+  p1=0.95 vs p2=0.75: 0.53
+  p1=0.95 vs p2=0.85: 0.23
+  p1=0.9 vs p2=0.8: 0.20
+  p1=0.9 vs p2=0.6: 0.73
+/scenes/scene1/cost/B2/time_per_episode_median_s 47.775
+/scenes/scene1/cost/B2/agent_time_per_episode_median_s 30.6
+/scenes/scene1/cost/B2rep/time_per_episode_median_s 47.775
+/scenes/scene1/cost/B2rep/agent_time_per_episode_median_s 30.6
+/scenes/scene1/cost/B2-noask/time_per_episode_median_s 1.5
+/scenes/scene1/cost/B2-noask/agent_time_per_episode_median_s 1.2
+/scenes/scene1/cost/B2-noobserve/time_per_episode_median_s 43.849999999999994
+/scenes/scene1/cost/B2-noobserve/agent_time_per_episode_median_s 30.3
+/scenes/scene1/cost/B2-noverify/time_per_episode_median_s 46.400000000000006
+/scenes/scene1/cost/B2-noverify/agent_time_per_episode_median_s 30.3
+/scenes/scene1/cost/B2-fixed/time_per_episode_median_s 44.15
+/scenes/scene1/cost/B2-fixed/agent_time_per_episode_median_s 8.9
+/scenes/scene1/cost/B2-frozen/time_per_episode_median_s 37.725
+/scenes/scene1/cost/B2-frozen/agent_time_per_episode_median_s 10.65
+/scenes/scene1/cost/B2-noproactive/time_per_episode_median_s 46.45
+/scenes/scene1/cost/B2-noproactive/agent_time_per_episode_median_s 30.6
+/scenes/scene1/vs_B2/B2-frozen/b2_cost/time_per_episode_median_s 46.5
+/scenes/scene1/vs_B2/B2-frozen/b2_cost/agent_time_per_episode_median_s 30.6
+/ask_sweep/scene1/B2_same_k/cost/time_per_episode_median_s 46.5
+/ask_sweep/scene1/B2_same_k/cost/agent_time_per_episode_median_s 30.6

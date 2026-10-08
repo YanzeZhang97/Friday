@@ -1,0 +1,5 @@
+unique programs 86
+median comparisons with numeric literals (in-code thresholds): 10.0  p90: 18
+median raise sites (program-declared failures): 0.0
+median loops: 9.0  median ifs: 20.0
+programs reading robot_cartesian_pos/joint_pos (proprioceptive checks): 60 of 86

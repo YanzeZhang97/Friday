@@ -1,0 +1,22 @@
+p_true  amb   P(rel) P(ret) P(und)  median_attempts  mean_true_failures_before_decision
+ 0.95  0.05   1.000  0.000  0.000     21              1.0
+ 0.95  0.20   1.000  0.000  0.000     25              1.2
+ 0.90  0.05   1.000  0.000  0.000     21              2.2
+ 0.90  0.20   1.000  0.000  0.000     25              2.7
+ 0.80  0.05   0.884  0.000  0.116     28              7.5
+ 0.80  0.20   0.830  0.000  0.170     32              8.7
+ 0.70  0.05   0.267  0.001  0.732     80             20.3
+ 0.70  0.20   0.266  0.002  0.733     80             20.6
+ 0.60  0.05   0.033  0.032  0.935     80             30.6
+ 0.60  0.20   0.029  0.032  0.940     80             30.9
+ 0.40  0.05   0.000  0.834  0.166     27             23.8
+ 0.40  0.20   0.000  0.794  0.206     33             26.8
+
+release precision (released variants with true p >= 0.7) for a mix of variant qualities, amb=0.1
+FP=0.00 FN=0.00: released 0.345 of variants; precision 0.987
+FP=0.05 FN=0.05: released 0.320 of variants; precision 0.986
+FP=0.10 FN=0.05: released 0.337 of variants; precision 0.977
+FP=0.20 FN=0.05: released 0.394 of variants; precision 0.952
+
+permutation control: both variants see pooled success 0.65 (labels shuffled between them)
+P(release) under permutation: 0.0985  P(retire): 0.00925

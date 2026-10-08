@@ -1,0 +1,20 @@
+== scene1: steps 1577, first-action in-loop questions about the target 642; leader already right 544 (0.85)
+   empirical P(leader right | status) = {'unverified': 0.978, 'contested': 0.812}  counts = {'unverified': 138, 'contested': 504}
+   lambda(1/s)  1-success=sec | logged p_now: asks kept, dropped(right/wrong) | empirical p_now: asks kept, dropped(right/wrong), dSucc/ep, dTime/ep(s), d(S - lambda*T)/ep
+   0.0000    inf |  642 kept, dropped 0/0 |  642 kept, dropped 0/0, -0.000, +0.0, -0.000
+   0.0010   1000 |  642 kept, dropped 0/0 |  504 kept, dropped 135/3, -0.002, -2.6, +0.001
+   0.0033    300 |  642 kept, dropped 0/0 |  504 kept, dropped 135/3, -0.002, -2.6, +0.007
+   0.0100    100 |  642 kept, dropped 0/0 |    0 kept, dropped 544/98, -0.059, -12.2, +0.063
+   0.0200     50 |  642 kept, dropped 0/0 |    0 kept, dropped 544/98, -0.059, -12.2, +0.185
+   0.0333     30 |    0 kept, dropped 544/98 |    0 kept, dropped 544/98, -0.059, -12.2, +0.348
+   0.1000     10 |    0 kept, dropped 544/98 |    0 kept, dropped 544/98, -0.059, -12.2, +1.162
+== scene2: steps 686, first-action in-loop questions about the target 121; leader already right 90 (0.74)
+   empirical P(leader right | status) = {'unverified': 0.93, 'contested': 0.641}  counts = {'unverified': 43, 'contested': 78}
+   lambda(1/s)  1-success=sec | logged p_now: asks kept, dropped(right/wrong) | empirical p_now: asks kept, dropped(right/wrong), dSucc/ep, dTime/ep(s), d(S - lambda*T)/ep
+   0.0000    inf |  121 kept, dropped 0/0 |  121 kept, dropped 0/0, -0.000, +0.0, -0.000
+   0.0010   1000 |  121 kept, dropped 0/0 |  121 kept, dropped 0/0, -0.000, +0.0, -0.000
+   0.0033    300 |  121 kept, dropped 0/0 |   78 kept, dropped 40/3, -0.004, -1.9, +0.002
+   0.0100    100 |  121 kept, dropped 0/0 |   78 kept, dropped 40/3, -0.004, -1.9, +0.015
+   0.0200     50 |  121 kept, dropped 0/0 |    0 kept, dropped 90/31, -0.043, -5.3, +0.063
+   0.0333     30 |    0 kept, dropped 90/31 |    0 kept, dropped 90/31, -0.043, -5.3, +0.133
+   0.1000     10 |    0 kept, dropped 90/31 |    0 kept, dropped 90/31, -0.043, -5.3, +0.486

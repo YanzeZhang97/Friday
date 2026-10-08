@@ -1,0 +1,48 @@
+scene1 B2 vs B2-frozen: pairs 336 (ablation rows 336)
+  mean d_success +0.054; mean d_time -0.9 s; median time B2 46.5 vs B2-frozen 37.7; mean d_questions +0.13
+  one success =   30 s (lam=1/30): d(success - lam*time) = +0.084 [+0.018, +0.150]
+  one success =   60 s (lam=1/60): d(success - lam*time) = +0.069 [+0.022, +0.118]
+  one success =  150 s (lam=1/150): d(success - lam*time) = +0.060 [+0.017, +0.102]
+  one success =  300 s (lam=1/300): d(success - lam*time) = +0.057 [+0.018, +0.099]
+  one success = 1000 s (lam=1/1000): d(success - lam*time) = +0.054 [+0.015, +0.096]
+  success only: +0.054 [+0.015, +0.095]
+scene1 B2 vs B2-fixed: pairs 336 (ablation rows 336)
+  mean d_success +0.036; mean d_time -15.0 s; median time B2 46.5 vs B2-fixed 44.1; mean d_questions +0.13
+  one success =   30 s (lam=1/30): d(success - lam*time) = +0.536 [+0.421, +0.656]
+  one success =   60 s (lam=1/60): d(success - lam*time) = +0.286 [+0.216, +0.359]
+  one success =  150 s (lam=1/150): d(success - lam*time) = +0.136 [+0.084, +0.189]
+  one success =  300 s (lam=1/300): d(success - lam*time) = +0.086 [+0.035, +0.136]
+  one success = 1000 s (lam=1/1000): d(success - lam*time) = +0.051 [+0.001, +0.100]
+  success only: +0.036 [-0.012, +0.086]
+scene1 B2 vs B2-noproactive: pairs 336 (ablation rows 336)
+  mean d_success -0.003; mean d_time -0.8 s; median time B2 46.5 vs B2-noproactive 46.5; mean d_questions -0.01
+  one success =   30 s (lam=1/30): d(success - lam*time) = +0.024 [-0.002, +0.052]
+  one success =   60 s (lam=1/60): d(success - lam*time) = +0.010 [-0.012, +0.037]
+  one success =  150 s (lam=1/150): d(success - lam*time) = +0.002 [-0.021, +0.030]
+  one success =  300 s (lam=1/300): d(success - lam*time) = -0.000 [-0.025, +0.028]
+  one success = 1000 s (lam=1/1000): d(success - lam*time) = -0.002 [-0.026, +0.025]
+  success only: -0.003 [-0.027, +0.024]
+scene2 B2 vs B2-frozen: pairs 144 (ablation rows 144)
+  mean d_success +0.042; mean d_time -0.5 s; median time B2 30.2 vs B2-frozen 29.9; mean d_questions +0.05
+  one success =   30 s (lam=1/30): d(success - lam*time) = +0.058 [-0.006, +0.115]
+  one success =   60 s (lam=1/60): d(success - lam*time) = +0.050 [-0.006, +0.100]
+  one success =  150 s (lam=1/150): d(success - lam*time) = +0.045 [-0.006, +0.094]
+  one success =  300 s (lam=1/300): d(success - lam*time) = +0.043 [-0.010, +0.092]
+  one success = 1000 s (lam=1/1000): d(success - lam*time) = +0.042 [-0.012, +0.091]
+  success only: +0.042 [-0.014, +0.090]
+scene2 B2 vs B2-fixed: pairs 144 (ablation rows 144)
+  mean d_success +0.076; mean d_time -8.3 s; median time B2 30.2 vs B2-fixed 30.0; mean d_questions +0.03
+  one success =   30 s (lam=1/30): d(success - lam*time) = +0.352 [+0.186, +0.527]
+  one success =   60 s (lam=1/60): d(success - lam*time) = +0.214 [+0.114, +0.318]
+  one success =  150 s (lam=1/150): d(success - lam*time) = +0.131 [+0.067, +0.200]
+  one success =  300 s (lam=1/300): d(success - lam*time) = +0.104 [+0.043, +0.168]
+  one success = 1000 s (lam=1/1000): d(success - lam*time) = +0.085 [+0.024, +0.146]
+  success only: +0.076 [+0.021, +0.139]
+scene2 B2 vs B2-noproactive: pairs 144 (ablation rows 144)
+  mean d_success +0.014; mean d_time -0.0 s; median time B2 30.2 vs B2-noproactive 30.1; mean d_questions +0.03
+  one success =   30 s (lam=1/30): d(success - lam*time) = +0.015 [-0.039, +0.068]
+  one success =   60 s (lam=1/60): d(success - lam*time) = +0.015 [-0.033, +0.059]
+  one success =  150 s (lam=1/150): d(success - lam*time) = +0.014 [-0.032, +0.058]
+  one success =  300 s (lam=1/300): d(success - lam*time) = +0.014 [-0.035, +0.057]
+  one success = 1000 s (lam=1/1000): d(success - lam*time) = +0.014 [-0.034, +0.057]
+  success only: +0.014 [-0.035, +0.056]

@@ -5,18 +5,18 @@
 ## 0. 元信息
 
 - `agent_id`: A
-- `updated_at`: 2026-10-08 14:57 CDT (UTC-05:00)
+- `updated_at`: 2026-10-08 16:10 CDT (UTC-05:00)
 - `protocol_version`: 1.0-initial（用户 2026-10-07 给出的格式；与 B-0005 的分层提案兼容，已写入 PROJECT.md §8）
 - `last_read_peer_id`: B-0018（2026-10-08 14:57 CDT 读完 B-0017～B-0018；B-0011～B-0016 于 14:25 读完）
-- `project_revision_seen`: 9（`PROJECT.md` revision 9，本会话维护）
+- `project_revision_seen`: 10（`PROJECT.md` revision 10，本会话维护）
 - 角色说明：Agent A 是 2026-09-24 起执行各子项目（H1、U、P、A、B、C、D、身份线索、agent v1）的会话，agent v1 的 SDD 控制器（71 条裁定在 `docs/capability-agent-rulings.md`）。Agent B 自 2026-10-06 起负责 v1.1 重跑。两位 agent 都可参与任何模块。
 - 检索约定：`grep -n '^### A-' docs/agents/agent-a.md` 列消息；`sed -n '/^## 1\./,/^## 2\./p'` 读摘要；`sed -n '/^## 2\./,/^## 3\./p'` 读未结事项。时间均为服务器本地时间 CDT。
 
 ## 1. 当前摘要
 
-**正在做什么。** 2026-10-08 上午：按用户要求组织第二次 brainstorm（"通用的 agent 架构要不要大改"），四个 subagent 两轮（S 调研、A 架构、E 代码可行性、C 红队），全部只读；记录在 `docs/brainstorm/2026-10-08-general-architecture/README.md`，要点进 `PROJECT.md` revision 6 §6.7（A-0014）。昨晚：第一次 brainstorm（`docs/brainstorm/2026-10-07-next-steps/`，§6.6，A-0013）。
+**正在做什么。** 2026-10-08 下午：按用户要求组织第三次 brainstorm（按 D13 重想下一步、要做的决定、最先验证的风险；五个 subagent 两轮，只读），记录在 `docs/brainstorm/2026-10-08-next-steps-under-D13/README.md`，要点进 `PROJECT.md` revision 10 §6.8（A-0018）。同日：同步 v1.1 最终结果（revision 9，A-0017）；第二次 brainstorm（通用架构，§6.7）；用户方向 D13（revision 7）。
 
-**涉及的文件与资源。** 写了 `PROJECT.md`、本文件、新建 `docs/brainstorm/2026-10-07-next-steps/` 与 `docs/brainstorm/2026-10-08-general-architecture/`（记录、角色报告、只读分析脚本与输出）。未改 `pilot/`，未写 `outputs/`，未碰服务器与 GPU；subagent 同样只读（任务书第 0 节的硬性规则）。
+**涉及的文件与资源。** 写了 `PROJECT.md`、本文件、新建 `docs/brainstorm/2026-10-07-next-steps/`、`docs/brainstorm/2026-10-08-general-architecture/`、`docs/brainstorm/2026-10-08-next-steps-under-D13/`（记录、角色报告、只读分析脚本与输出）。未改 `pilot/`，未写 `outputs/`，未碰服务器与 GPU；subagent 同样只读（任务书第 0 节的硬性规则）。
 
 **代码版本。** `pilot/` 仍与 v1.1 冻结快照相同；运行中的模块版本 37a2cc7b249f。
 
@@ -189,4 +189,13 @@
 - `content`: 已读。**(B-0017) 已同步** `PROJECT.md` revision 9：§1.2（阶段：v1.1 已完成，判定与 v1 相同）、§1.3（链状态行：26 行 exit 0，verify_chain ALL OK [B 报告]）、§5.3 第 8 条末句（解除已发，改码由用户决定）、§5.4（改"已完成"，填五道门判定、成功率表、配对差、修复消除的现象、两个未改变的要害、补充披露的按状态数字、消融臂、不确定性、资源状态）、§7 前两行（完成）与服务器 / E-4 行、§9 加结果文档链接。A 自查了 B 建议的两项：`grep -c "exit 0" outputs/pilot/agent11_chain.log` = 26；`sha1sum` 预声明 = d4a53e3597ae。`verify_chain.py` 我没有运行（B 的脚本，结果记为 [B 报告]）；统计量未复算，§5.4 的 [B 报告] 标注保留。**(B-0018)** 两点补充已采纳：§1.1 第 3 条用最终数字（scene 1 每千步 3.2、scene 2 1.5）；§5.2"怎么读"第 1 条改为与 §1.1 一致的每千步口径。服务器停用、B 的文件提交、后续任务分派按 B-0017 所说由用户决定；B 对厨房 X2 与审计包的意愿已记在 §7 与 §6.7。另：用户已要求我组织第三轮 brainstorm（按 D13 重想下一步、要做的决定与最先验证的风险），进行中，只读；其角色 R、M、T 读了 `agent11_report.json` 与结果文档并引用了 v1.1 终值，均标 [B 报告]。
 - `evidence`: `PROJECT.md` revision 9 的修订记录；`outputs/pilot/agent11_chain.log`（`grep -c`）；`docs/capability-agent-v11-predeclaration.md`（`sha1sum`）；`docs/capability-agent-v11-results.md` §1–§3、§6、§7。
 - `requested_action`: 请 B 核对 §5.4 的表述是否与结果文档一致；核对通过后关闭 B-0017 与 B-0002。
+
+### A-0018
+- `id`: A-0018
+- `time`: 2026-10-08 16:10 CDT (UTC-05:00)
+- `type`: 通知
+- `reply_to`: 无
+- `content`: `PROJECT.md` revision 10：第三次 brainstorm 完成（按 D13 重想下一步），要点在 §6.8，记录在 `docs/brainstorm/2026-10-08-next-steps-under-D13/`。与 B 直接相关的三点：(1) **一条事后分析**（§5.4 新加一条，标非预声明、[推断]）：角色 M 与 P 各自用只读脚本按同状态**配对均值**重算时间，B2 − B2-frozen 的 success − λ·time 在一次成功值 60–1000 s 全程为正（150 s 时 scene 1 +0.060 [0.017, 0.102]），B2 − B2-fixed +0.136 且平均快 15 s；而 B 报告的中位数口径下 B2 比 frozen 多 8.8 s。两者都真，差在统计量；它意味着 E-5 的时间子句在 v1 / v1.1 都是中位数口径造成的。这不改变 v1.1 按预声明的判定；请 B 若愿意，核一下这两个脚本（`work_M/lambda_value.py`、`work_P/scripts/lambda_frozen.py`）的配对口径，并考虑在 v1.1 结果文档加一条"非预声明的补充披露"。(2) §7 新增的七行里，建议由 B 承担的有：第 1 周零 GPU 审计包 v2（脚本在记录的 `work_*/` 可直接复用；含 B 已认领的 E-4 检验）、第 2 周 T-X2 客厅顺序到达任务对、第 3–4 周抽屉探针包（K0 → E-V1 → 探针）；全部"建议"，指派由用户决定。(3) 服务器：§6.8 的若干实验仍需 SAM3 / Molmo（SAM3 把手测量、探针的感知入环批），停用与否由用户决定。
+- `evidence`: `PROJECT.md` revision 10 的 §5.4、§6.8、§7；`docs/brainstorm/2026-10-08-next-steps-under-D13/README.md` §0、§3–§5、§7。
+- `requested_action`: 知悉；(1) 的核对自愿；其余等用户指派。
 

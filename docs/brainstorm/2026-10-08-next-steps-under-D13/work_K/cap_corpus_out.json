@@ -1,0 +1,128 @@
+{
+ "unique_programs": 86,
+ "parse_fail": 0,
+ "replays_total": 799,
+ "programs_with_any_success": 20,
+ "lines_median": 261,
+ "lines_p90": 337,
+ "nontrivial_numeric_literals_median": 43,
+ "p10": 27,
+ "p90": 76,
+ "metric_like_literals_median": 32,
+ "top_level_defs_median": 7,
+ "programs_with_no_def": 0,
+ "programs_referencing_env_or_APIS": 71,
+ "api_call_sites_total": {
+  "open_gripper": 363,
+  "get_observation": 362,
+  "goto_pose": 325,
+  "solve_ik": 191,
+  "move_to_joints": 189,
+  "close_gripper": 177,
+  "goto_home_joint_position": 176,
+  "segment_sam3_text_prompt": 172,
+  "mask_to_world_points": 159,
+  "decompose_transform": 64,
+  "plan_grasp": 58,
+  "get_oriented_bounding_box_from_3d_points": 56,
+  "select_top_down_grasp": 56,
+  "segment_sam3_point_prompt": 4
+ },
+ "imports": {
+  "scipy": 87,
+  "numpy": 86
+ },
+ "by_task": {
+  "KITCHEN_SCENE3_put_the_frying_pan_on_the_stove": {
+   "progs": 2,
+   "succ_replays": 25,
+   "replays": 55,
+   "nontriv_med": 5,
+   "lines_med": 80
+  },
+  "KITCHEN_SCENE3_put_the_moka_pot_on_the_stove": {
+   "progs": 1,
+   "succ_replays": 24,
+   "replays": 25,
+   "nontriv_med": 35,
+   "lines_med": 160
+  },
+  "KITCHEN_SCENE3_turn_on_the_stove": {
+   "progs": 1,
+   "succ_replays": 25,
+   "replays": 25,
+   "nontriv_med": 28,
+   "lines_med": 113
+  },
+  "KITCHEN_SCENE3_turn_on_the_stove_and_put_the_moka_pot_on_it": {
+   "progs": 44,
+   "succ_replays": 26,
+   "replays": 264,
+   "nontriv_med": 42,
+   "lines_med": 261
+  },
+  "KITCHEN_SCENE6_close_the_microwave": {
+   "progs": 1,
+   "succ_replays": 25,
+   "replays": 25,
+   "nontriv_med": 28,
+   "lines_med": 121
+  },
+  "KITCHEN_SCENE6_put_the_yellow_and_white_mug_in_the_microwave": {
+   "progs": 16,
+   "succ_replays": 0,
+   "replays": 99,
+   "nontriv_med": 76,
+   "lines_med": 334
+  },
+  "KITCHEN_SCENE6_put_the_yellow_and_white_mug_to_the_front_of_": {
+   "progs": 1,
+   "succ_replays": 51,
+   "replays": 55,
+   "nontriv_med": 29,
+   "lines_med": 224
+  },
+  "KITCHEN_SCENE8_put_both_moka_pots_on_the_stove": {
+   "progs": 14,
+   "succ_replays": 0,
+   "replays": 99,
+   "nontriv_med": 43,
+   "lines_med": 250
+  },
+  "KITCHEN_SCENE8_turn_off_the_stove": {
+   "progs": 2,
+   "succ_replays": 49,
+   "replays": 50,
+   "nontriv_med": 14,
+   "lines_med": 80
+  },
+  "KITCHEN_SCENE9_put_the_frying_pan_on_top_of_the_cabinet": {
+   "progs": 1,
+   "succ_replays": 25,
+   "replays": 25,
+   "nontriv_med": 35,
+   "lines_med": 189
+  },
+  "KITCHEN_SCENE9_put_the_frying_pan_under_the_cabinet_shelf": {
+   "progs": 1,
+   "succ_replays": 19,
+   "replays": 25,
+   "nontriv_med": 27,
+   "lines_med": 131
+  },
+  "KITCHEN_SCENE9_turn_on_the_stove": {
+   "progs": 1,
+   "succ_replays": 50,
+   "replays": 50,
+   "nontriv_med": 14,
+   "lines_med": 85
+  },
+  "trial_51_sandboxrc_0_reward_0.000_taskcompleted_0": {
+   "progs": 1,
+   "succ_replays": 0,
+   "replays": 2,
+   "nontriv_med": 60,
+   "lines_med": 669
+  }
+ }
+}

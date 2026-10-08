@@ -1,0 +1,27 @@
+scene arm n_pairs pB2 pArm diff b(B2 only) c(arm only) disc MDE_now n_for_0.02 n_for_0.03 n_for_0.05
+scene1 B2-frozen 336 0.673 0.619 +0.054 32 14 0.137 0.040 1315 585 211
+scene1 B2-noproactive 336 0.673 0.676 -0.003 8 9 0.051 0.024 486 216 78
+scene1 B2-noobserve 336 0.673 0.682 -0.009 6 9 0.045 0.023 429 191 69
+scene1 B2-noverify 336 0.673 0.673 +0.000 10 10 0.060 0.026 572 255 92
+scene1 B2-fixed 336 0.673 0.637 +0.036 35 23 0.173 0.044 1658 737 266
+scene1 B2-noask 336 0.673 0.286 +0.387 132 2 0.399 0.068 3831 1703 613
+scene2 B2-frozen 144 0.861 0.819 +0.042 10 4 0.097 0.051 934 415 150
+scene2 B2-noproactive 144 0.861 0.847 +0.014 7 5 0.083 0.047 801 356 129
+scene2 B2-noobserve 144 0.861 0.833 +0.028 9 5 0.097 0.051 934 415 150
+scene2 B2-noverify 144 0.861 0.819 +0.042 10 4 0.097 0.051 934 415 150
+scene2 B2-fixed 144 0.861 0.785 +0.076 16 5 0.146 0.062 1401 623 225
+scene2 B2-noask 144 0.861 0.583 +0.278 45 5 0.347 0.096 3335 1483 534
+
+direct-plan-only pairs (proxy for per-state):
+scene1 B2-frozen 112 +0.009 disc 0.027 MDE 0.030
+scene1 B2-noproactive 112 +0.009 disc 0.009 MDE 0.017
+scene1 B2-noobserve 112 -0.009 disc 0.009 MDE 0.017
+scene1 B2-noverify 112 +0.000 disc 0.018 MDE 0.025
+scene1 B2-fixed 112 +0.000 disc 0.018 MDE 0.025
+scene1 B2-noask 112 +0.143 disc 0.143 MDE 0.070
+scene2 B2-frozen 48 +0.000 disc 0.000 MDE 0.000
+scene2 B2-noproactive 48 +0.000 disc 0.000 MDE 0.000
+scene2 B2-noobserve 48 +0.021 disc 0.021 MDE 0.041
+scene2 B2-noverify 48 +0.000 disc 0.000 MDE 0.000
+scene2 B2-fixed 48 +0.021 disc 0.021 MDE 0.041
+scene2 B2-noask 48 +0.125 disc 0.167 MDE 0.115

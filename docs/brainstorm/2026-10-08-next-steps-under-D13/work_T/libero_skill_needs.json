@@ -1,0 +1,50 @@
+{
+ "libero_90": {
+  "n": 90,
+  "categories": {
+   "pick-place only": 65,
+   "close": 5,
+   "place-into-open-container": 5,
+   "turnon": 5,
+   "open": 4,
+   "close+place-into-open-container": 3,
+   "open+open(implied)": 1,
+   "close+open": 1,
+   "turnoff": 1
+  },
+  "non_pp_fraction": 0.278
+ },
+ "libero_10": {
+  "n": 10,
+  "categories": {
+   "pick-place only": 6,
+   "turnon": 2,
+   "close+place-into-open-container": 2
+  },
+  "non_pp_fraction": 0.4
+ },
+ "libero_goal": {
+  "n": 10,
+  "categories": {
+   "pick-place only": 7,
+   "open": 1,
+   "open(implied)": 1,
+   "turnon": 1
+  },
+  "non_pp_fraction": 0.3
+ },
+ "libero_object": {
+  "n": 10,
+  "categories": {
+   "pick-place only": 10
+  },
+  "non_pp_fraction": 0.0
+ },
+ "libero_spatial": {
+  "n": 10,
+  "categories": {
+   "pick-place only": 10
+  },
+  "non_pp_fraction": 0.0
+ }
+}
