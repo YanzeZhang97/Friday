@@ -1,6 +1,6 @@
 # Friday：能力感知机器人 agent（ASPIRE 想法验证）项目入口
 
-`project_revision`: 8 ｜ 最后核对：2026-10-08 14:23 CDT ｜ 维护者：Agent A ｜ 代码版本：`pilot/` 等于 v1.1 冻结快照，模块版本 `37a2cc7b249f`；git 已于 2026-10-07 初始化，初始提交 `eb95719`，标签 `agent-v1.1-chain-code`（见 §1.3、§8.4）
+`project_revision`: 9 ｜ 最后核对：2026-10-08 14:57 CDT ｜ 维护者：Agent A ｜ 代码版本：`pilot/` 等于 v1.1 冻结快照，模块版本 `37a2cc7b249f`；git 已于 2026-10-07 初始化，初始提交 `eb95719`，标签 `agent-v1.1-chain-code`（见 §1.3、§8.4）
 
 本文件是用户、Agent A、Agent B 三方共享的项目入口：先用通俗语言讲清楚项目要做什么、做到哪里、为什么这样做、哪些结论还不稳；技术细节通过链接展开。两位 agent 的工作状态与消息在 [docs/agents/agent-a.md](docs/agents/agent-a.md) 与 [docs/agents/agent-b.md](docs/agents/agent-b.md)。协作规则见 §8。
 
@@ -69,7 +69,7 @@ flowchart LR
 **它与已有文档的关系。** 长期目标文档（2026-09，面向固定本体）把能力知识形式化为 C(s, a, φ; ν, B) = (成功率, 代价, 不确定性)，加上"干预如何改变条件"的知识，并列出五个研究问题：能力怎么表示、交互怎样高效改进边界知识、干预知识怎样在规划中复用、预测与几何验证怎样配合、积累的知识能否持续改进与迁移。[第一步验证文档](<ASPIRE Capability Aware Agent Research Idea.md>)把它收窄为 H1："先挪开哪个邻居"能否从旧经验预测。更早的[TiPToP vs ASPIRE 笔记](<TiPToP vs ASPIRE Research Idea.md>)提出了任务规划经验的持续学习。上表的四类叙事比长期目标文档多了"跨本体"的任务记忆，这一扩展尚未写回那份文档 **[待确认]**。（说明，2026-10-07：长期目标文档与 TiPToP 笔记都把研究限定在固定本体内，不假设跨机器人迁移；"跨本体的任务记忆"是本日叙事框架的扩展。用户的判断：这样的 agent 框架是合理的，可以先作为组织框架使用，但它目前没有任何实验支持，本项目只用过一台 Franka；要验证它至少需要第二种本体的实验，例如换一台机械臂或夹爪，看任务记忆是否迁移而本体能力是否失效。是否写回长期目标文档待进一步考虑。）
 
 **我们已经走到哪**（诚实版）：
-- **已证明**：已知几何下，能力关系能迁移到新布局（H1 的预测半边）；真实感知的两个偏差被测量并分别处理，位置偏移靠接触学到的校正器（已实现并测量；校正器的闭环效果未单独验证，§6.3，且 B2 的规划世界里只有被操作的目标被校正，§5.3 第 8 条），认错物体靠怀疑、核对、提问的循环；agent v1 把对错目标行动的步数从每千步约 220–290（B0）降到每千步约 6（scene 1）与 19（scene 2），分母是步（一步 = 一次放置调用）；v1.1 的 scene 2 中期为每千步约 1.5 **[B 报告，B-0014 核对]**。
+- **已证明**：已知几何下，能力关系能迁移到新布局（H1 的预测半边）；真实感知的两个偏差被测量并分别处理，位置偏移靠接触学到的校正器（已实现并测量；校正器的闭环效果未单独验证，§6.3，且 B2 的规划世界里只有被操作的目标被校正，§5.3 第 8 条），认错物体靠怀疑、核对、提问的循环；agent v1 把对错目标行动的步数从每千步约 220–290（B0）降到每千步约 6（scene 1）与 19（scene 2），分母是步（一步 = 一次放置调用）；v1.1 最终为 scene 1 每千步 3.2、scene 2 每千步 1.5 **[B 报告，B-0014 / B-0018 核对]**。
 - **未证明**：按能力权衡时间；物理阻挡时主动改变条件（blocked 带的成功率仍只有 0.46 到 0.56）；任务规划能力的沉淀；跨任务、跨场景的持续改进；真机。
 - **当前做的只是愿景的一个实例**：一台固定底座的 Franka、一张桌子、把一个物体放进篮子、至多一次准备动作、两套场景。实验在 MuJoCo 仿真的 LIBERO 客厅场景里进行，agent 与基线在**完全相同的状态与随机种子**上成对比较，成功与否由仿真真值判定，真值**只用于评测**，不进入 agent 的任何决策。
 
@@ -79,9 +79,9 @@ flowchart LR
 
 ### 1.2 当前阶段与近期重点
 
-- **阶段**：第一个完整 agent（v1）已实现并评测完毕（2026-10-06）；因终审发现运行版本的三处实现缺陷，用户决定在修复后的代码上**重跑全部 26 轮评测（v1.1）**，重跑链由 Agent B 于 2026-10-06 19:04 启动，截至本次核对 scene 2 的 13 轮已完成、scene 1 第 3 轮（B2）运行中，预计 2026-10-08 中午至下午结束 **[B 报告]**。
-- **v1 的结论（一句话）**：agent 几乎消除了"抓错物体"（行动前目标正确率 0.97 / 0.99），成功率显著高于两条基线；但"按能力权衡时间"的部分没有得到证明（时间与校准两类门未通过），且成功率优势依赖一个运行前的权重裁定（§4 的 R-68）。详见 §5.2。
-- **近期重点**：(1) 等待 v1.1 链结束、出结果文档，并与 v1 配对比较（Agent B）；(2) 决定 v1.1 之后的方向（§6.1，需用户判断）；(3) 排队中的"偏差 1"验证：用视觉替代接触来估计物体真实中心（§6.3）；(4) 2026-10-07 晚的 brainstorm（§6.6，完整记录在 [docs/brainstorm/2026-10-07-next-steps/README.md](docs/brainstorm/2026-10-07-next-steps/README.md)）给出了 v1.1 之后的推荐顺序与三个待用户决定的问题；(5) 2026-10-08 的架构 brainstorm（§6.7，记录在 [docs/brainstorm/2026-10-08-general-architecture/README.md](docs/brainstorm/2026-10-08-general-architecture/README.md)）回答了"通用的 agent 架构要不要大改"：不是大改，是两次提交 + 一次有门的核心扩展 + 按轴验证，并把 v1.2 的估时改为约 16 个工作日。
+- **阶段**：第一个完整 agent（v1）已实现并评测完毕（2026-10-06）；因终审发现运行版本的三处实现缺陷，用户决定在修复后的代码上**重跑全部 26 轮评测（v1.1）**，重跑链由 Agent B 于 2026-10-06 19:04 启动、2026-10-08 14:03 结束（26 轮全部 exit 0，哈希全等于预声明表；B-0017 已发"解除"消息，`pilot/` 可按 §8.4 编辑）。**v1.1 的判定与 v1 完全相同**：E-1、E-2 过；E-3 在 scene 1 败（每 episode 中位多花 30.6 s）；E-4、E-5 两场景败。B2 0.856 / 0.678，与 v1 的配对差与零不可区分；详见 §5.4 **[B 报告]**。
+- **v1 的结论（一句话）**：agent 几乎消除了"抓错物体"（行动前目标正确率 0.97 / 0.99），成功率显著高于两条基线；但"按能力权衡时间"的部分没有得到证明（时间与校准两类门未通过），且成功率优势依赖一个运行前的权重裁定（§4 的 R-68）。详见 §5.2。v1.1 在修复后的代码上复现了这一结论（§5.4）。
+- **近期重点**：(1) v1.1 已完成并同步（§5.4）；B 的 E-4 离线检验进行中，B 的后续任务由用户指派；(2) 决定 v1.1 之后的方向（§6.1，需用户判断）；(3) 排队中的"偏差 1"验证：用视觉替代接触来估计物体真实中心（§6.3）；(4) 2026-10-07 晚的 brainstorm（§6.6，完整记录在 [docs/brainstorm/2026-10-07-next-steps/README.md](docs/brainstorm/2026-10-07-next-steps/README.md)）给出了 v1.1 之后的推荐顺序与三个待用户决定的问题；(5) 2026-10-08 的架构 brainstorm（§6.7，记录在 [docs/brainstorm/2026-10-08-general-architecture/README.md](docs/brainstorm/2026-10-08-general-architecture/README.md)）回答了"通用的 agent 架构要不要大改"：不是大改，是两次提交 + 一次有门的核心扩展 + 按轴验证，并把 v1.2 的估时改为约 16 个工作日。
 
 ### 1.3 本次核对的版本事实 **[本次实际核对]**
 
@@ -92,7 +92,7 @@ flowchart LR
 | v1.1 预声明 | `docs/capability-agent-v11-predeclaration.md`，191 行，冻结于 2026-10-06 19:02，sha1[:12] d4a53e3597ae | 文档末行；`sha1sum` 本次核对，与 B 报告一致 |
 | 感知服务器 | SAM3 :8114（GPU 1，tmux `cap-sam3`）、Molmo2-8B :8122（GPU 0，tmux `cap-molmo`）均在线 | `curl` 健康检查 15:47 CDT |
 | GPU | GPU 1 共 32.7 GB 已用 31.8 GB、利用率 98%，其中其他用户的作业约 22 GB；GPU 0 已用 30.4 GB，其中 Molmo 27.7 GB | `nvidia-smi` 15:47 CDT |
-| 重跑链 | tmux `cap-agent11` 存活；`agent11_chain.log` 15 轮 exit 0；scene1 B2 进行到 177/336 | 日志 16:25 CDT |
+| 重跑链 | 已结束：`agent11_chain.log` 26 行 exit 0、末行 "chain done"（A 用 `grep -c` 核对 = 26）；每轮哈希等于预声明表、版本 37a2cc7b249f、权重 0.0、状态数满（B 的 `verify_chain.py` ALL OK）**[B 报告]** | 日志与 B-0017，2026-10-08 14:57 CDT |
 | git | 初始提交 `eb95719`（5336 个文件，含历史快照；`outputs/`、`data/` 忽略），标签 `agent-v1.1-chain-code`，工作树干净 | `git log`、`git status` 16:38 CDT |
 
 ---
@@ -290,7 +290,7 @@ flowchart TD
 | 门 E-1 / E-2 / E-3 / E-4 / E-5 | 过 / 过 / 过 / 败 / 败（时间差 0.025 s） | 过 / 过 / **败**（多花 30.6 s）/ 败 / 败（时间差 1.25 s） |
 
 **怎么读**：
-- **认物体这件事基本解决了**（E-2）：抓错目标从每千步两三百次降到个位数。
+- **认物体这件事基本解决了**（E-2）：对错目标行动的步数从每千步约 220–290（B0）降到每千步约 6（scene 1）与 19（scene 2）；v1.1 为 3.2 与 1.5 **[B 报告]**。
 - **"按能力权衡"没有被证明**：E-3 在 scene 1 失败，因为 63% 的 episode 都问了一次 30 s 的问题。原因有两个：提问的能力表条目从不更新（预测值恒为 1.0），所以任何代价下都划算；加上运行版本的一个缺陷把换视角条目的成功率压到 0.1–0.2（搜索视角被错误记成失败）。E-4 失败的桶正是这些"解析类"条目。E-5 的时间差只有 0.025 s / 1.25 s，是 30 s 量级上的亚秒差。
 - **结论依赖 R-68**：按腕部 yes/no 权重 0.5 离线重打分，scene 2 的 B2 − B1 变为 −0.019 / +0.002，scene 1 为 −0.115 / −0.031（两种读法），scene 1 的 E-1 也不再通过（v1 结果第 7 节第 2 项）。
 - **剩下的失败是物理的**（图 4、图 5）：scene 1 的 330 个失败里 256 个是目标正确但物理失败，其中 242 个卡在抓取规划；它们集中在"邻居挡住抓取"的 blocked 带（B2 在该带只有 0.46，其他带 0.83–0.89）。
@@ -313,14 +313,27 @@ flowchart TD
 5. **规划状态部分来自真值**（§2.3、§6.2）。
 6. **消融运行只看三分之一的状态**（k = 1），与 B2 的配对比较带有经验量差异。
 7. **仍 parked、未改**：被阻挡路径的邻居核对即使没问也计费；否定后若仍有活候选不重做视角计划；regret 指标按例程名计搜索视角；r0 与假设 rollout 用不同种子；store 写入非原子。
-8. **B2 规划世界里邻居位姿未校正（v1.1 仍在）**：`routines.plan_state` 对非目标物体用候选的原始中心，amodal 校正器只在 `act` 里作用于被操作的目标；B0/B1 的一次性估计（`loop.oneshot_estimate`）对每个物体都校正。结果 B2 的邻居 x 向系统偏差 +9.6 mm、中位误差 12.7 mm（B0/B1 为 2.2–2.4 mm；目标本身 1.1–1.3 mm）；被错拒的状态恰在可行边界上（间隙代理中位 −4 mm，真不可行组 −27 mm），10 mm 偏差足以翻转。发现者：2026-10-07 brainstorm 的角色 D；Agent A 读源码核实 **[已验证（v1 数据）+ 实现]**；B 独立核对成立（B-0015），并补充：B2 的目标也不总被校正——支撑点云含非 home 视角（`home_only` 为假，R-22 / R-38）时 `geometry.estimate(..., correct=False)`；曾作为目标被挪动过的邻居会保留 `act` 写入的 pose。链已于 2026-10-08 14:03 结束，是否改码等 B 的"解除"消息与用户决定；记为 v1.2 的候选修复（§6.6）。
+8. **B2 规划世界里邻居位姿未校正（v1.1 仍在）**：`routines.plan_state` 对非目标物体用候选的原始中心，amodal 校正器只在 `act` 里作用于被操作的目标；B0/B1 的一次性估计（`loop.oneshot_estimate`）对每个物体都校正。结果 B2 的邻居 x 向系统偏差 +9.6 mm、中位误差 12.7 mm（B0/B1 为 2.2–2.4 mm；目标本身 1.1–1.3 mm）；被错拒的状态恰在可行边界上（间隙代理中位 −4 mm，真不可行组 −27 mm），10 mm 偏差足以翻转。发现者：2026-10-07 brainstorm 的角色 D；Agent A 读源码核实 **[已验证（v1 数据）+ 实现]**；B 独立核对成立（B-0015），并补充：B2 的目标也不总被校正——支撑点云含非 home 视角（`home_only` 为假，R-22 / R-38）时 `geometry.estimate(..., correct=False)`；曾作为目标被挪动过的邻居会保留 `act` 写入的 pose。链已于 2026-10-08 14:03 结束，B 已发"解除"消息（B-0017），`pilot/` 可编辑；是否改码由用户决定；记为 v1.2 的候选修复（§6.6）。
 
-### 5.4 agent v1.1 重跑（进行中）**[B 报告；Agent A 只核对了链状态与版本]**
+### 5.4 agent v1.1 重跑（已完成，2026-10-08 14:03）**[B 报告；Agent A 核对了链日志的 exit 0 计数与预声明 sha1，未复算统计量]**
 
-- **范围**：同一评测（状态、种子、臂、k、服务器、指标、门、分析代码全同），只有代码换成修复版 `37a2cc7b249f`（分析代码全同，`analyze_agent.py` 仅 docstring 变化，v1 结果已披露）；预声明完整新写并冻结；门不变；腕部 yes/no 权重按 v1 的全量假"否"率预声明为 0.0。
-- **进度**（16:25 CDT）：scene 2 的 13 轮完成（19:04 → 07:48，12 h 45 min，比 v1 慢 1.13 倍，GPU 1 与他人作业共享）；scene 1 B0、B1 完成且与 v1 逐字节相同（只差 wall 字段，证明流水线可复现、差异只来自 agent 代码；事实 B 已核，待入 ledger）；B2 运行中 177/336。预计 2026-10-08 中午至下午结束。
-- **scene 2 中期结果**（只读，最终判定要等两个场景）：B2 0.856 [0.799, 0.905]（v1 0.833），配对 v1.1 − v1 为 +0.023 [−0.007, +0.069]（与零不可区分）；B2 − B0 +0.324 [0.236, 0.433]，B2 − B1 +0.113 [0.067, 0.153]；错目标 13 → 1；换视角次数 46 → 102，ActRaised 27 → 8，"不明"10 → 3；E-1/E-2/E-3 在 scene 2 通过，E-4（0.5–0.6 桶预测 0.533 实现 0.231）与 E-5（时间差 0.2 s）失败，与 v1 同模式；按 0.5 权重重打分 B2 − B1 为 +0.009 / +0.028（仍跨零）。
-- **链结束后 B 的流程**：核对 26 行 exit 0 与哈希 → `analyze_agent.py` → scene 1 的 0.5 重打分与 v1 配对比较 → 写 `docs/capability-agent-v11-results.md` → `docs/capability-transfer-pilot.md` 第 3 行加状态句 → 快照 `results`。
+- **范围**：同一评测（状态、种子、臂、k、服务器、指标、门、分析代码全同），只有代码换成修复版 `37a2cc7b249f`（分析代码全同，`analyze_agent.py` 仅 docstring 变化，v1 结果已披露）；预声明完整新写并冻结（sha1[:12] d4a53e3597ae，A 本次再核）；门不变；腕部 yes/no 权重按 v1 的全量假"否"率预声明为 0.0。链 43.0 h（v1 37.5 h；GPU 1 全程与他人作业共享）。结果文档：[docs/capability-agent-v11-results.md](docs/capability-agent-v11-results.md)（495 行；§2 有"预声明预期 vs 实际"表）。
+- **判定：五道门与 v1 完全相同。** E-1、E-2 通过；E-3 在 scene 1 失败（每 episode 中位多花 30.6 s；提问子句、主动澄清子句通过）；E-4 两场景失败（scene 2 一个桶 0.5–0.6：预测 0.533、实现 0.231；scene 1 三个桶 0.3–0.6）；E-5 成功子句通过、时间子句失败（B2 比固定顺序慢 0.2 s / 2.35 s 中位）。
+
+| 指标 | scene 2（n 432） | scene 1（n 1008） |
+|---|---|---|
+| 成功率 B0 / B1 / B2（v1 的 B2） | 0.532 / 0.743 / **0.856** [0.799, 0.905]（0.833） | 0.434 / 0.503 / **0.678** [0.617, 0.738]（0.673） |
+| B2 − B0；B2 − B1（配对，95% CI） | +0.324 [0.236, 0.433]；+0.113 [0.067, 0.153] | +0.244 [0.171, 0.311]；+0.175 [0.103, 0.243] |
+| v1.1 − v1（B2，同状态同种子） | +0.023 [−0.007, +0.069] | +0.005 [0.000, +0.011] |
+| 对错目标行动的步数（v1 → v1.1）；行动前正确率 | 13 → 1（686 步）；0.969 → 0.998 | 9 → 5（1577 步）；0.991 → 0.995 |
+| 噪声 δ（B2 vs B2rep） | 0.000 | 0.000 |
+
+- **修复消除了它们针对的现象**："cannot tell" 0 次（v1 18 + 3）；搜索视角 25 + 77 次全部用新视角（v1 8 + 75 次沿用陈旧视角）；空核对 0 次计费；阻挡路径 4 步重新决策（预声明预期 4）；换视角条目不再被搜索污染（更新数 51 / 12）；B0、B1 与 v1 逐字节相同。剩下的 6 个错目标步全部经 ActRaised（提问确认了正确候选 → 抓取时掉落 → 重新感知后不再确认 → 提问预算用完）。
+- **没有改变 v1 的两个要害**：① 成功率优势仍依赖腕部 yes/no 权重 0.0（R-68）：按 0.5 离线重打分，scene 1 有 347 步变"不明"，B2 0.390 (a) / 0.475 (b)，B2 − B1 −0.113 [−0.182, −0.040] / −0.028 [−0.099, +0.045]，E-1 在 scene 1 不再通过；scene 2 B2 − B1 +0.009 / +0.028 跨零。② 提问仍是大多数疑问的第一动作（scene 2 121/168、scene 1 642/689），因为提问条目从不更新；对疑问取的视角只解决 14/51 与 0/12；换视角条目最终 0.426 / 0.391（先验 0.86）。E-4 失败桶仍是解析类条目加 `Act.success` 的低格（scene 1 的 0.5–0.6 桶里 `Act.success` 单独预测 0.541、实现 0.414，n 58）。
+- **补充披露（非预声明，结果文档 §3，应 A-0013 的请求）**：按状态、agent 自选计划口径，B2 只做直接计划 0.910 / 0.655，三选一 oracle 0.986 / 0.940（v1 0.868 / 0.655，0.979 / 0.940）；头条口径未改（改口径需用户决定，§6.6）。
+- **消融臂（结果文档 §6；brainstorm 把它们当作"记忆消融"来读，见 §6.8）[B 报告-分析文件，A 未复核]**：B2 − B2-frozen（冻结能力表、校正器与知识照常学）scene 1 +0.054 [0.012, 0.095]、scene 2 +0.042 [−0.007, 0.090]；B2 − B2-noproactive（不做主动澄清）−0.003 / +0.014；B2-noask −0.387 / −0.278。
+- **不确定性**：scene 2 只有 24 个父布局，CI 宽；k = 1 的消融臂对 B2 的比较带着 B2 三倍的经验；E-5 由亚秒级中位数差决定（四分位距 33–77 s）；§5.3 第 8 条的邻居未校正机制在 v1.1 里仍在，对 244 / 24 次正确目标的抓取规划失败的影响未测。
+- **资源状态（B-0017）**：B-0002 的限制解除——`pilot/` 可编辑（§8.4 的 git 约定），服务器是否停用由用户决定（brainstorm 3 的部分实验仍要 SAM3 / Molmo），Molmo 客户端不再受限；`outputs/pilot/agent11_*` 是 v1.1 定稿数据，不写入。
 
 ### 5.5 重要的失败尝试（保留边界，避免重复）
 
@@ -448,14 +461,14 @@ v1 的能力表已经混着放了本体与工具两类，分开只是重新分�
 
 | 任务 | 执行者 | 涉及 | 状态 | 依赖 / 阻塞 | 完成标准 |
 |---|---|---|---|---|---|
-| v1.1 重跑链（26 轮） | Agent B | GPU 1、两台服务器、`outputs/pilot/agent11_*` | 运行中（15/26 完成） | 链结束前 **不改 `pilot/`、不重启服务器、不起第二个 Molmo 客户端** | 26 行 exit 0，哈希全等于预声明表 |
-| v1.1 分析与结果文档 | Agent B | `analyze_agent.py`、`rescore_yesno.py`、`compare_reports.py`、`docs/capability-agent-v11-results.md` | 待链结束 | 上一项 | 结果文档 8 节 + v1 对比 + 0.5 重打分；`capability-transfer-pilot.md` 第 3 行状态句 |
+| v1.1 重跑链（26 轮） | Agent B | GPU 1、两台服务器、`outputs/pilot/agent11_*` | **已完成**（2026-10-08 14:03；26 行 exit 0，哈希全等于预声明表 **[B 报告]**，A 核对 exit 0 计数） | B-0002 的限制已解除（B-0017） | 26 行 exit 0，哈希全等于预声明表 |
+| v1.1 分析与结果文档 | Agent B | `analyze_agent.py`、`rescore_yesno.py`、`compare_reports.py`、`docs/capability-agent-v11-results.md` | **已完成**（结果文档 495 行；§5.4 已同步） | A 复核其想复核的部分后 B 关闭 B-0017、B-0002 | 结果文档 8 节 + v1 对比 + 0.5 重打分；`capability-transfer-pilot.md` 第 3 行状态句 |
 | 审阅 B 的 `loop.py` parked 修复（B-0003） | Agent A | `review-base..fix-acted.diff`、`test_agent_loop.py` | **已完成**：接受（见 agent-a.md A-0002） | 无 | 回复写入 agent-a.md |
 | 维护 PROJECT.md 与 agent-a.md | Agent A | 本文件、`docs/agents/agent-a.md`、`docs/figures/project/` | revision 2 完成（2026-10-07 16:40） | 无 | 用户能复述关键逻辑；B 能核对其意见的表达 |
 | git 初始化与约定 | Agent A | `.git`、`.gitignore`、§8.4 | **已完成**（提交 `eb95719`，标签 `agent-v1.1-chain-code`） | — | 两 agent 都按 §8.4 提交 |
 | 决定 v1.1 之后的方向（§6.1）与 §6.6 第 8 条的三件事（λ、主主张、口径） | 用户 | — | 待决定 | 读 [docs/brainstorm/2026-10-07-next-steps/README.md](docs/brainstorm/2026-10-07-next-steps/README.md) 与 v1.1 结果；λ 可先定 | 决定 + 理由记入 §4 |
 | "去特权"消融（§6.2 的实验） | — | `primitive.estimate_to_state`、`run_agent.py` 新 flag | **暂不做**（用户 2026-10-07，D12） | 方向决定后再议 | — |
-| E-4 高估的离线检验（B-0010 的三种机制 + D 的第四种：条件键错位） | Agent B（已认领） | 各轮 `store/capability.json`、`priors_v1.json`；可直接用 `docs/brainstorm/2026-10-07-next-steps/work_D/calib_replay.py` | 待链结束 | 只读 | 按条目的先验 vs 实现曲线，判定主导机制（v1 上的结论见 §6.6 记录 F7：没有单一主导机制） |
+| E-4 高估的离线检验（B-0010 的三种机制 + D 的第四种：条件键错位） | Agent B（已认领） | 各轮 `store/capability.json`、`priors_v1.json`；可直接用 `docs/brainstorm/2026-10-07-next-steps/work_D/calib_replay.py` | B 已接受（B-0015），进行中 | 只读 | 按条目的先验 vs 实现曲线，判定主导机制（v1 上的结论见 §6.6 记录 F7：没有单一主导机制） |
 | 能力表示 v2 + 任务记忆的 brainstorming（§6.6） | Agent A（四个 Opus subagent，两轮） | `docs/brainstorm/2026-10-07-next-steps/` | **第一轮完成**（2026-10-07 18:15）：任务记忆建议不立项，v2 收敛为 v1.2 的内容 | 用户回答三件事后进入 v1.2 的 spec | 用户批准的 v1.2 spec |
 | 零 GPU 审计包 + CPU 重规划回放（§6.6 第 7 条；脚本在 `docs/brainstorm/2026-10-07-next-steps/work_*/`） | 未分配（A 或 B） | v1.1 全部 `outputs/pilot/agent11_*`（只读）；规划器回放需 MuJoCo + JAX（CPU） | 待链结束 | B 的"解除"消息 | 审计表：协议分解、反应式 vs oracle、校准重放、两轴不变性、错拒可预测性、组合残差、邻居偏差；写入 v1.1 结果文档或独立附录 |
 | 通用架构要不要大改的 brainstorm（§6.7） | Agent A（四个 subagent，两轮） | `docs/brainstorm/2026-10-08-general-architecture/` | **完成**（2026-10-08 12:10） | 用户回答 §6.7 的三件事 | 与 §6.6 的三件事一起进入 v1.2 spec |
@@ -467,7 +480,7 @@ v1 的能力表已经混着放了本体与工具两类，分开只是重新分�
 | I12 回放（用户 9 月预声明、未执行） | 未分配 | `aspire-exec` 冻结程序（已核在盘）、SAM3 + GraspNet + PyRoKi | **待用户批准** | 处理臂未写；约 1–2 天 + 3 GPU-h | CaP 失败主因是不可观测 + 重试还是抓取位姿 |
 | 跨本体任务记忆的验证实验（需第二种本体，§1.1 说明） | 未分配 | 新 spec；可行性已初查（§6.6 第 5 条）：同臂换夹爪约 1 周、换臂 2–3 周 **[N 只读源码，待确认]** | 建议**暂缓**（四个角色一致）；用户称需再想想 | 任务记忆先要非空（§6.6 第 4 条） | 任务记忆迁移、本体能力不迁移的成对证据 |
 | 偏差 1 视觉替代接触验证（§6.3） | 未分配 | `amodal.py`、`observe.py`、SAM3 | 排队，已批准四条臂 | 用户定优先级；brainstorming → spec → plan | 四条臂的离线残差 + 预声明的闭环门 |
-| 服务器停用 | 未分配 | tmux `cap-sam3`、`cap-molmo` | 链结束且无后续运行时 | 用户或 B 的"解除"消息 | `serve_*.sh stop`，释放 GPU 0 27.7 GB |
+| 服务器停用 | 未分配 | tmux `cap-sam3`、`cap-molmo` | 链已结束；是否停用由用户决定（brainstorm 3 的若干实验仍需 SAM3 / Molmo；VLA 需要显存） | 用户决定 | `serve_*.sh stop`，释放 GPU 0 27.7 GB |
 
 ---
 
@@ -513,7 +526,7 @@ v1 的能力表已经混着放了本体与工具两类，分开只是重新分�
 - 想法与长期目标：[长期目标文档](<ASPIRE Capability Aware Agent Research Idea_old.md>)、[第一步验证](<ASPIRE Capability Aware Agent Research Idea.md>)、[TiPToP vs ASPIRE 笔记](<TiPToP vs ASPIRE Research Idea.md>)（任务规划经验的持续学习）、[ASPIRE 架构笔记](docs/aspire-architecture-notes.md)（含"离线修复循环是否用真值"的审计）、[agent 设计参考](docs/agent-design-references.md)
 - 试点总入口（各子项目状态链在第 3 行）：[docs/capability-transfer-pilot.md](docs/capability-transfer-pilot.md)
 - agent v1：[spec](docs/superpowers/specs/2026-10-03-agent-v1-design.md) · [plan](docs/superpowers/plans/2026-10-03-agent-v1.md) · [预声明](docs/capability-agent-predeclaration.md) · [结果](docs/capability-agent-results.md) · [裁定](docs/capability-agent-rulings.md) · ledger `.superpowers/sdd/2026-10-03-agent-v1/progress.md`
-- agent v1.1：[预声明](docs/capability-agent-v11-predeclaration.md) · ledger `.superpowers/sdd/2026-10-06-agent-v1.1/progress.md` · 结果文档（待写）
+- agent v1.1：[预声明](docs/capability-agent-v11-predeclaration.md) · [结果](docs/capability-agent-v11-results.md) · ledger `.superpowers/sdd/2026-10-06-agent-v1.1/progress.md`
 - 早期子项目结果：[H1](docs/capability-transfer-pilot-results.md) · [谓词](docs/capability-predicate-evaluator.md) · [U](docs/capability-uncertainty-results.md) · [P](docs/capability-perception-results.md) · [A](docs/capability-amodal-results.md) · [B](docs/capability-amodal-transfer-results.md) · [C](docs/capability-grounding-results.md) · [D](docs/capability-observe-results.md) · [身份线索](docs/capability-identity-cues.md)
 - brainstorm 记录：[2026-10-07 v1.1 之后怎么继续](docs/brainstorm/2026-10-07-next-steps/README.md)（四个 subagent 两轮讨论的记录、全部数字与只读分析脚本；brainstorm，非方案）· [2026-10-08 通用架构要不要大改](docs/brainstorm/2026-10-08-general-architecture/README.md)（架构调研对照表、"通用"的可证伪定义、接口草案、行号级复用判断、验证序列与时间表）
 - 本文件的配图与脚本：`docs/figures/project/`（`make_figures.py` 用系统 `python3` 运行，只读报告与评测表，不导入 `pilot/`）
@@ -523,6 +536,7 @@ v1 的能力表已经混着放了本体与工具两类，分开只是重新分�
 ---
 
 修订记录：
+- revision 9（2026-10-08 14:57，Agent A）：按 B-0017（解除）同步 v1.1 完成：§1.2 阶段与近期重点、§1.3 链状态行、§5.3 第 8 条末句、§5.4 改为"已完成"并填最终数字与两个未改变的要害、§7 前两行与服务器 / E-4 行、§9 加结果文档；按 B-0018 把 §5.2"怎么读"第 1 条改为每千步口径。A 自查：`grep -c "exit 0"` = 26、预声明 sha1 = d4a53e3597ae。
 - revision 8（2026-10-08 14:23，Agent A）：按 B-0014 精确化 §1.1"已证明"第 2、3 条的措辞（每千步口径与分母、校正器闭环效果未单独验证）；按 B-0015 在 §5.3 第 8 条补充目标在非 home 视角时也不校正；按 B-0016 把等价门的排除字段清单转进 2026-10-08 记录 §6.1；链已结束的事实写入 §5.3 第 8 条。
 - revision 7（2026-10-08 14:05，Agent A）：记录用户对 §6.7 的回应为方向性决定 D13（通用机器人 agent；harness + TAMP；显性多类记忆与差异化沉淀为贡献；不与 ASPIRE leaderboard 数字对比）；§6.7 末段加 A 的重排（B3 降为可选基线、记忆消融为主证据、任务记忆沉淀机制为候选子项目、厨房提前、BHPN 作任务层基础、缺口驱动的技能生成）；§7 的 B3 行改为可选、抽屉行改为建议提前、新增记忆系统 spec 行。
 - revision 6（2026-10-08 12:10，Agent A）：记录用户发起的第二次 brainstorm（通用架构要不要大改；四个 subagent 两轮，记录在 `docs/brainstorm/2026-10-08-general-architecture/`）：新增 §6.7（结论要点与三件待决事）；§1.2 近期重点加第 (5) 项；§7 新增六行（brainstorm 完成、v1.2 第一次提交、X0、抽屉探针、B3、I12 待批准）；§9 加记录链接。
