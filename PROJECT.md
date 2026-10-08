@@ -1,6 +1,6 @@
 # Friday：能力感知机器人 agent（ASPIRE 想法验证）项目入口
 
-`project_revision`: 5 ｜ 最后核对：2026-10-07 18:15 CDT ｜ 维护者：Agent A ｜ 代码版本：`pilot/` 等于 v1.1 冻结快照，模块版本 `37a2cc7b249f`；git 已于 2026-10-07 初始化，初始提交 `eb95719`，标签 `agent-v1.1-chain-code`（见 §1.3、§8.4）
+`project_revision`: 6 ｜ 最后核对：2026-10-08 12:10 CDT ｜ 维护者：Agent A ｜ 代码版本：`pilot/` 等于 v1.1 冻结快照，模块版本 `37a2cc7b249f`；git 已于 2026-10-07 初始化，初始提交 `eb95719`，标签 `agent-v1.1-chain-code`（见 §1.3、§8.4）
 
 本文件是用户、Agent A、Agent B 三方共享的项目入口：先用通俗语言讲清楚项目要做什么、做到哪里、为什么这样做、哪些结论还不稳；技术细节通过链接展开。两位 agent 的工作状态与消息在 [docs/agents/agent-a.md](docs/agents/agent-a.md) 与 [docs/agents/agent-b.md](docs/agents/agent-b.md)。协作规则见 §8。
 
@@ -81,7 +81,7 @@ flowchart LR
 
 - **阶段**：第一个完整 agent（v1）已实现并评测完毕（2026-10-06）；因终审发现运行版本的三处实现缺陷，用户决定在修复后的代码上**重跑全部 26 轮评测（v1.1）**，重跑链由 Agent B 于 2026-10-06 19:04 启动，截至本次核对 scene 2 的 13 轮已完成、scene 1 第 3 轮（B2）运行中，预计 2026-10-08 中午至下午结束 **[B 报告]**。
 - **v1 的结论（一句话）**：agent 几乎消除了"抓错物体"（行动前目标正确率 0.97 / 0.99），成功率显著高于两条基线；但"按能力权衡时间"的部分没有得到证明（时间与校准两类门未通过），且成功率优势依赖一个运行前的权重裁定（§4 的 R-68）。详见 §5.2。
-- **近期重点**：(1) 等待 v1.1 链结束、出结果文档，并与 v1 配对比较（Agent B）；(2) 决定 v1.1 之后的方向（§6.1，需用户判断）；(3) 排队中的"偏差 1"验证：用视觉替代接触来估计物体真实中心（§6.3）；(4) 2026-10-07 晚的 brainstorm（§6.6，完整记录在 [docs/brainstorm/2026-10-07-next-steps/README.md](docs/brainstorm/2026-10-07-next-steps/README.md)）给出了 v1.1 之后的推荐顺序与三个待用户决定的问题。
+- **近期重点**：(1) 等待 v1.1 链结束、出结果文档，并与 v1 配对比较（Agent B）；(2) 决定 v1.1 之后的方向（§6.1，需用户判断）；(3) 排队中的"偏差 1"验证：用视觉替代接触来估计物体真实中心（§6.3）；(4) 2026-10-07 晚的 brainstorm（§6.6，完整记录在 [docs/brainstorm/2026-10-07-next-steps/README.md](docs/brainstorm/2026-10-07-next-steps/README.md)）给出了 v1.1 之后的推荐顺序与三个待用户决定的问题；(5) 2026-10-08 的架构 brainstorm（§6.7，记录在 [docs/brainstorm/2026-10-08-general-architecture/README.md](docs/brainstorm/2026-10-08-general-architecture/README.md)）回答了"通用的 agent 架构要不要大改"：不是大改，是两次提交 + 一次有门的核心扩展 + 按轴验证，并把 v1.2 的估时改为约 16 个工作日。
 
 ### 1.3 本次核对的版本事实 **[本次实际核对]**
 
@@ -423,6 +423,22 @@ v1 的能力表已经混着放了本体与工具两类，分开只是重新分�
 
 **状态**：brainstorm 第一轮完成（2026-10-07 18:15），等待用户回答上述三件事；之后按 brainstorming → spec → plan 推进 v1.2（含反应式 Clear 与新评测口径的预声明）。
 
+### 6.7 通用的 agent 架构要不要大改（用户 2026-10-08 的问题，brainstorm，非方案）
+
+用户原话："我还是想要一个非常通用的 agent 架构，像 ASPIRE 一样可以做任何事情。我同意这种模块化的组装，可以像 ASPIRE 一样也可以像 TiPToP 一样，但是我不认为 code as policy 可以解决任何事情。整体框架是不是要大改，你怎么看。"四个 subagent（S 架构调研、A 架构方案、E 代码与工程可行性、C 红队）两轮讨论，全部只读；完整记录、证据与接口草案在 [docs/brainstorm/2026-10-08-general-architecture/README.md](docs/brainstorm/2026-10-08-general-architecture/README.md)。要点：
+
+1. **不是推倒重来，也不只是"改边界"：两次提交 + 一次有门的核心扩展 + 按轴验证** **[四人一致，建议]**。第一次提交是零行为改变的重构（门：B0/B1 跨版本逐字节相同、B2 逐决策相同，v1.1 链已证明可测），第二次才动规则。核心里三处到厨房必坏的假设（物体只按平面 xy 判同；碰撞世界里没有关节状态；信念里没有关系事实）**[E 已核，行号在记录 §2.3]** 在第二任务族立项时扩展一次再冻结。
+2. **code-as-policy 的判断成立，原因要说准** **[事实-文档]**：问题不在"代码"，而在数从哪里来、谁来验证、何时值得花时间（用户 9 月复现 ASPIRE：371 次失败每个原语都报"完成"；guard 26% 可机器检查；指令歧义靠猜不问人）。它是最强的组合器与提议器，在我们的架构里是一种执行器 + 离线提议器，不是架构。
+3. **"像 ASPIRE 一样通用"要拆开**：harness 的通用（能尝试任何有 API 的事）≠ 学到的知识的通用（抽屉、微波炉在所有库规模下 0.00；sim→real 是文本提示）。我们要的是"自知的通用"，用四条可证伪的替换不变性（核心冻结不回归；自知仍校准；相对最强不学习基线有决策价值；按戳迁移且反事实更差）作预注册的次级主张；**主目标仍是 λ 门**。
+4. **v1.2 拆成两次提交**：第一次（约 4.5–5 天）= 只含 agent 可见量的执行器结果结构 + 包住现有例程的技能注册表 + 逐条目依赖戳（旁车文件）+ 等价门工具（录制—回放感知缓存：现在 Molmo/SAM3 没有持久缓存）；第二次 = §6.6 列的规则改动。**不进 v1.2**：任务层、离线沉淀环、新执行器、信念扩展、任何位置的 LLM。
+5. **开发级别 vs 留出级别**：核心扩展边界预注册为四个槽（3D 判同、关节状态、关系事实、计划级 λ 评估），在开发级别（客厅取放、木柜厨房、程序型执行器）上扩展后冻结，"通用"只在留出级别（白柜厨房最便宜、LIBERO 内的 VLA）上判。
+6. **新意收窄**：信念 + 带代价的观察 + 再规划在 BHPN（2013）早有；RegenHarness 的能力卡与五值裁决已很完整；我们的新意只剩"按条件校准的能力 + 逐条目戳，并由它们驱动 λ 决策"，契约与裁决形状直接借。
+7. **λ 门之后两条岔路**：抽屉探针（已知几何 + 噪声 + 一小批感知入环；三条相对零学习规则的检验）与 B3（ASPIRE 式 code-as-policy 跑我们的 336 个状态，两种标签协议）。红队争点：抽屉族是被 ASPIRE 的 0.00 选中的，B3 要先于或并行于抽屉。S 核出 Zetta（π0.5 + 代码评审器）开抽屉 0.8–0.9，所以抽屉格的基线里最终要有 VLA 执行器，与"VLA 在扰动布局上是稻草人、显存放不下"的张力未了结。
+8. **时间**：到 v1.2 出结果约 16 个工作日（昨天估"约 1 周"偏乐观）；两个 agent 并行全部做完约 40–45 天 **[推断]**。
+9. **需用户决定的三件事**：(i) "通用"要哪一半（一句话能尝试新任务 / 经验累积可复用 / 同一核心可插拔执行器）与哪几条轴（LIBERO 内 2 任务族 × 2 执行器 × 2 环境、缺客厅×抽屉一格，够不够）；(ii) B3 与离线环能否用仿真成功信号作标签（agent 本身仍守真值只评估）；若 B3 追平 B2，主主张是否改；(iii) 第一条轴选抽屉（接受两项新特权：柜子作已知 fixture、抽屉状态来自动作记账 + 视觉核对）还是执行器（B3 冻结程序 / 换夹爪）；头条是否改按状态口径；探针能否与 v1.2 并行（看人手）；是否批准 I12 回放（约 1–2 天 + 3 GPU-h）。
+
+**状态**：brainstorm 完成（2026-10-08 12:10），等待用户回答；与 §6.6 的三件事合并后进入 v1.2 的 spec。
+
 ---
 
 ## 7. 当前工作与下一步
@@ -439,6 +455,12 @@ v1 的能力表已经混着放了本体与工具两类，分开只是重新分�
 | E-4 高估的离线检验（B-0010 的三种机制 + D 的第四种：条件键错位） | Agent B（已认领） | 各轮 `store/capability.json`、`priors_v1.json`；可直接用 `docs/brainstorm/2026-10-07-next-steps/work_D/calib_replay.py` | 待链结束 | 只读 | 按条目的先验 vs 实现曲线，判定主导机制（v1 上的结论见 §6.6 记录 F7：没有单一主导机制） |
 | 能力表示 v2 + 任务记忆的 brainstorming（§6.6） | Agent A（四个 Opus subagent，两轮） | `docs/brainstorm/2026-10-07-next-steps/` | **第一轮完成**（2026-10-07 18:15）：任务记忆建议不立项，v2 收敛为 v1.2 的内容 | 用户回答三件事后进入 v1.2 的 spec | 用户批准的 v1.2 spec |
 | 零 GPU 审计包 + CPU 重规划回放（§6.6 第 7 条；脚本在 `docs/brainstorm/2026-10-07-next-steps/work_*/`） | 未分配（A 或 B） | v1.1 全部 `outputs/pilot/agent11_*`（只读）；规划器回放需 MuJoCo + JAX（CPU） | 待链结束 | B 的"解除"消息 | 审计表：协议分解、反应式 vs oracle、校准重放、两轴不变性、错拒可预测性、组合残差、邻居偏差；写入 v1.1 结果文档或独立附录 |
+| 通用架构要不要大改的 brainstorm（§6.7） | Agent A（四个 subagent，两轮） | `docs/brainstorm/2026-10-08-general-architecture/` | **完成**（2026-10-08 12:10） | 用户回答 §6.7 的三件事 | 与 §6.6 的三件事一起进入 v1.2 spec |
+| v1.2 第一次提交：零行为改变的接缝重构 + 等价门（§6.7 第 4 条） | 未分配 | `pilot/cap_pilot/agent/`（注册表、结果结构、旁车戳、门工具） | 待链结束与用户决定 | B 的"解除"消息；λ 可先不定 | B0/B1 逐字节、B2 逐决策与 v1.1 相同 |
+| X0 接口一致性表 + ASPIRE trace 裁决一致率（§6.7 记录 §7 P0） | 未分配 | 五种执行器逐字段映射；`ASPIRE/research/aspire-longhorizon/results/`（只读） | 待分配 | 零 GPU | ≥ 2 个字段只能靠真值填或一致率 < 0.7 → 接口重做 |
+| 抽屉余量探针 X2（§6.7 第 7 条） | 未分配 | 厨房 KITCHEN_SCENE1/2，关节基础设施 + 开关抽屉原语，已知几何 + 噪声 | 候选，待用户选轴与特权 | v1.2 之后或并行（看人手）；需 EGL | 三条相对检验；开抽屉 < 0.6 → 改学习型执行器 |
+| B3：ASPIRE 式 code-as-policy 跑我们的 336 个状态（§6.7 第 7 条） | 未分配 | ASPIRE 式 API 层、LLM 端点 :8110、GraspNet 可选 | 候选，待用户定标签协议 | v1.2 之后；≤ 10M token | C 的三档判读 |
+| I12 回放（用户 9 月预声明、未执行） | 未分配 | `aspire-exec` 冻结程序（已核在盘）、SAM3 + GraspNet + PyRoKi | **待用户批准** | 处理臂未写；约 1–2 天 + 3 GPU-h | CaP 失败主因是不可观测 + 重试还是抓取位姿 |
 | 跨本体任务记忆的验证实验（需第二种本体，§1.1 说明） | 未分配 | 新 spec；可行性已初查（§6.6 第 5 条）：同臂换夹爪约 1 周、换臂 2–3 周 **[N 只读源码，待确认]** | 建议**暂缓**（四个角色一致）；用户称需再想想 | 任务记忆先要非空（§6.6 第 4 条） | 任务记忆迁移、本体能力不迁移的成对证据 |
 | 偏差 1 视觉替代接触验证（§6.3） | 未分配 | `amodal.py`、`observe.py`、SAM3 | 排队，已批准四条臂 | 用户定优先级；brainstorming → spec → plan | 四条臂的离线残差 + 预声明的闭环门 |
 | 服务器停用 | 未分配 | tmux `cap-sam3`、`cap-molmo` | 链结束且无后续运行时 | 用户或 B 的"解除"消息 | `serve_*.sh stop`，释放 GPU 0 27.7 GB |
@@ -489,7 +511,7 @@ v1 的能力表已经混着放了本体与工具两类，分开只是重新分�
 - agent v1：[spec](docs/superpowers/specs/2026-10-03-agent-v1-design.md) · [plan](docs/superpowers/plans/2026-10-03-agent-v1.md) · [预声明](docs/capability-agent-predeclaration.md) · [结果](docs/capability-agent-results.md) · [裁定](docs/capability-agent-rulings.md) · ledger `.superpowers/sdd/2026-10-03-agent-v1/progress.md`
 - agent v1.1：[预声明](docs/capability-agent-v11-predeclaration.md) · ledger `.superpowers/sdd/2026-10-06-agent-v1.1/progress.md` · 结果文档（待写）
 - 早期子项目结果：[H1](docs/capability-transfer-pilot-results.md) · [谓词](docs/capability-predicate-evaluator.md) · [U](docs/capability-uncertainty-results.md) · [P](docs/capability-perception-results.md) · [A](docs/capability-amodal-results.md) · [B](docs/capability-amodal-transfer-results.md) · [C](docs/capability-grounding-results.md) · [D](docs/capability-observe-results.md) · [身份线索](docs/capability-identity-cues.md)
-- brainstorm 记录：[2026-10-07 v1.1 之后怎么继续](docs/brainstorm/2026-10-07-next-steps/README.md)（四个 subagent 两轮讨论的记录、全部数字与只读分析脚本；brainstorm，非方案）
+- brainstorm 记录：[2026-10-07 v1.1 之后怎么继续](docs/brainstorm/2026-10-07-next-steps/README.md)（四个 subagent 两轮讨论的记录、全部数字与只读分析脚本；brainstorm，非方案）· [2026-10-08 通用架构要不要大改](docs/brainstorm/2026-10-08-general-architecture/README.md)（架构调研对照表、"通用"的可证伪定义、接口草案、行号级复用判断、验证序列与时间表）
 - 本文件的配图与脚本：`docs/figures/project/`（`make_figures.py` 用系统 `python3` 运行，只读报告与评测表，不导入 `pilot/`）
 - 旧阶段（ManiSkill / HAB 仿真，已不是当前方向，保留为基础设施）：[README.md](README.md)、[docs/simulation.md](docs/simulation.md)、[docs/mshab.md](docs/mshab.md)
 - 相关但隔离的想法：具身能力基准（`../embodiment-benchmark/`，与 Friday 分离）
@@ -497,6 +519,7 @@ v1 的能力表已经混着放了本体与工具两类，分开只是重新分�
 ---
 
 修订记录：
+- revision 6（2026-10-08 12:10，Agent A）：记录用户发起的第二次 brainstorm（通用架构要不要大改；四个 subagent 两轮，记录在 `docs/brainstorm/2026-10-08-general-architecture/`）：新增 §6.7（结论要点与三件待决事）；§1.2 近期重点加第 (5) 项；§7 新增六行（brainstorm 完成、v1.2 第一次提交、X0、抽屉探针、B3、I12 待批准）；§9 加记录链接。
 - revision 5（2026-10-07 18:15，Agent A）：记录用户发起的 brainstorm（四个 Opus 5.5 subagent 分角色两轮讨论，记录在 `docs/brainstorm/2026-10-07-next-steps/`）：§6.6 加结论要点与需用户决定的三件事；§5.2 加"头条是三分支平均"的注与按状态口径的数字（A 独立复算）；§5.3 加第 8 条（B2 邻居位姿未校正，A 读源码核实）；§6.1 加对四个选项的重估；§7 更新 brainstorm 任务、新增零 GPU 审计包、E-4 检验加第四种机制、跨本体实验标暂缓；§1.2 近期重点加第 (4) 项；§9 加 brainstorm 记录。
 - revision 4（2026-10-07 17:20，Agent A）：按用户要求在 §1.1 加括号说明"跨本体任务记忆"的来龙去脉与用户判断（框架合理、可作组织框架、验证需第二种本体的实验、是否写回长期文档待想）；§1.1 与 §6.6 的表中把跨机器人迁移标为假设；§7 加候选任务"跨本体任务记忆的验证实验"。
 - revision 3（2026-10-07 17:05，Agent A）：按用户要求把 §1.1 改写为承载长期愿景的概览（愿景命题、通俗版、四类知识表与闭环示意图 V、与三份想法文档的关系、"已证明 / 未证明 / 当前只是一个实例"的诚实状态）；标出四类叙事里"跨本体任务记忆"是对长期目标文档的扩展，待确认；§2.1 长期目标一行补形式化定义；§9 文档地图加 TiPToP 笔记。

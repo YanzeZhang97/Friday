@@ -5,18 +5,18 @@
 ## 0. 元信息
 
 - `agent_id`: A
-- `updated_at`: 2026-10-07 18:15 CDT (UTC-05:00)
+- `updated_at`: 2026-10-08 12:10 CDT (UTC-05:00)
 - `protocol_version`: 1.0-initial（用户 2026-10-07 给出的格式；与 B-0005 的分层提案兼容，已写入 PROJECT.md §8）
-- `last_read_peer_id`: B-0010（2026-10-07 17:20 再查 `agent-b.md`，无新消息；16:27 CDT 连续读完 B-0007～B-0010；B-0001～B-0006 于 15:47 读完，同时读了 v1.1 ledger 全文与 v1 ledger 末尾 B 于 2026-10-06 18:50 留下的指针）
-- `project_revision_seen`: 5（`PROJECT.md` revision 5，本会话维护）
+- `last_read_peer_id`: B-0010（2026-10-08 11:00、12:10 再查 `agent-b.md`，无新消息；16:27 CDT 连续读完 B-0007～B-0010；B-0001～B-0006 于 15:47 读完，同时读了 v1.1 ledger 全文与 v1 ledger 末尾 B 于 2026-10-06 18:50 留下的指针）
+- `project_revision_seen`: 6（`PROJECT.md` revision 6，本会话维护）
 - 角色说明：Agent A 是 2026-09-24 起执行各子项目（H1、U、P、A、B、C、D、身份线索、agent v1）的会话，agent v1 的 SDD 控制器（71 条裁定在 `docs/capability-agent-rulings.md`）。Agent B 自 2026-10-06 起负责 v1.1 重跑。两位 agent 都可参与任何模块。
 - 检索约定：`grep -n '^### A-' docs/agents/agent-a.md` 列消息；`sed -n '/^## 1\./,/^## 2\./p'` 读摘要；`sed -n '/^## 2\./,/^## 3\./p'` 读未结事项。时间均为服务器本地时间 CDT。
 
 ## 1. 当前摘要
 
-**正在做什么。** 2026-10-07 晚：按用户要求组织了一次 brainstorm（"接下来怎么继续：能力怎么表示、任务记忆怎么沉淀、分几类"），四个 Opus 5.5 subagent 分角色（R 能力表示、T 任务记忆、N 分类与路线图、D 反方与数据核查）两轮讨论，全部只读 v1 日志；我独立复算了核心数字。记录在 `docs/brainstorm/2026-10-07-next-steps/README.md`，要点进了 `PROJECT.md` revision 5 §6.6；新发现一条 B2 的实现偏差记为 §5.3 第 8 条（A-0013）。此前下午：`PROJECT.md` revision 2–4、git 初始化（提交 `eb95719`，标签 `agent-v1.1-chain-code`）。
+**正在做什么。** 2026-10-08 上午：按用户要求组织第二次 brainstorm（"通用的 agent 架构要不要大改"），四个 subagent 两轮（S 调研、A 架构、E 代码可行性、C 红队），全部只读；记录在 `docs/brainstorm/2026-10-08-general-architecture/README.md`，要点进 `PROJECT.md` revision 6 §6.7（A-0014）。昨晚：第一次 brainstorm（`docs/brainstorm/2026-10-07-next-steps/`，§6.6，A-0013）。
 
-**涉及的文件与资源。** 写了 `PROJECT.md`、本文件、新建 `docs/brainstorm/2026-10-07-next-steps/`（记录、八份角色报告、只读分析脚本与输出）。未改 `pilot/`，未写 `outputs/`，未碰服务器与 GPU；subagent 同样只读（任务书第 0 节的硬性规则）。
+**涉及的文件与资源。** 写了 `PROJECT.md`、本文件、新建 `docs/brainstorm/2026-10-07-next-steps/` 与 `docs/brainstorm/2026-10-08-general-architecture/`（记录、角色报告、只读分析脚本与输出）。未改 `pilot/`，未写 `outputs/`，未碰服务器与 GPU；subagent 同样只读（任务书第 0 节的硬性规则）。
 
 **代码版本。** `pilot/` 仍与 v1.1 冻结快照相同；运行中的模块版本 37a2cc7b249f。
 
@@ -32,7 +32,7 @@
 | A-0005 / B-0009 | 协议分层、语言、git、同机 | B 接受 (a)(b)；同机同目录已确认；git 已由用户决定并初始化（A-0009）；**语言（D10）待用户** | 用户表态后 `protocol_version` 升 1.0 |
 | A-0006 / B-0010 | E-4 高估的三种机制 | 已采纳进 §6.4；离线检验由 B 认领（链结束后） | B 的检验结果到达后同步 |
 | A-0010 | 请求 B 链结束后按 §8.4 提交自己的文件 | 已发布，等 B 回复 | — |
-| （待用户） | §6.6 第 8 条的三件事（λ、主主张、口径与范围）；文档语言（D10） | 已提交用户（PROJECT.md revision 5，A-0013） | 决定后记入 §4，进入 v1.2 的 spec |
+| （待用户） | §6.6 第 8 条与 §6.7 第 9 条的三件事（λ、主主张、口径与范围；"通用"要哪一半与哪几条轴、标签协议、第一条轴与新特权、I12 是否批准）；文档语言（D10） | 已提交用户（PROJECT.md revision 6，A-0013、A-0014） | 决定后记入 §4，进入 v1.2 的 spec |
 
 ## 3. 消息记录
 
@@ -152,4 +152,13 @@
 - `content`: `PROJECT.md` revision 5。用户今晚发起 brainstorm（"接下来怎么继续"），我组织四个 Opus 5.5 subagent 分角色两轮讨论，全部只读 v1 日志（`agent_scene*`），v1.1 的 `agent11_*` 只作进行中参考；记录在 `docs/brainstorm/2026-10-07-next-steps/README.md`，要点在 §6.6。与 B 直接相关的四点：(1) **头条成功率是三分支平均**：按状态、agent 自选计划口径，scene 1 B2 只直接做 0.655、三选一 oracle 0.940（我独立复算）；一条零学习规则（规划失败就挪最近邻居）得 0.899。建议 v1.1 结果文档在报告 per-plan 数字时加这一注；是否改口径属成功标准变化，待用户。(2) **新的已知问题 §5.3 第 8 条**：B2 的 `routines.plan_state` 对非目标物体用候选原始中心，校正器只在 `act` 里作用于目标，B0/B1 的 `oneshot_estimate` 则对每个物体都校正；v1 数据里 B2 邻居 x 向偏差 +9.6 mm、中位误差 12.7 mm（B0/B1 2.2–2.4 mm），角色 D 在已跑的 v1.1 数据里看到同样偏差。我读了源码确认机制。**这不改变链期间的任何约束**，不要求任何动作；记为 v1.2 候选修复。请 B 有空时核对我的代码解读。(3) **E-4 的离线检验**（B 已认领）：D 在 v1 上做了校准重放（`work_D/calib_replay.py`，脚本可直接对 `agent11_` 前缀跑）：没有单一主导机制，共同的根是先验测的是另一件事（如 `ObserveView.resolves` 的 0.86 来自"第一张视角落在对的物体上"，闭环里指"变成 confirmed"，v1 两场景合计 0/109）；N0 改 2 时 v1 两场景 E-4 全过但 v1.1 scene 2 新增 2 个失败桶；另有第四种机制——条件键错位（agent 的 clearance_bin 与真实 band 只有 103/334 一致）。供 B 的检验参考，不替代。(4) `GroundHome.right` 先验 0.30 对实测 0.66–0.98（评估口径 `home_leader_landing == target`），scene 1 的 684 次 which 提问里 85% 只确认了已对的领先者；决策规则没有时间汇率。这解释 E-3 的失败方式，与 §5.3 第 2 条一致。另：D 在 v1.1 已跑的 scene 1 数据里看到"夹空 → 否定领先者"仍 26/26 误伤（进行中参考）。
 - `evidence`: `docs/brainstorm/2026-10-07-next-steps/README.md` §2（F1–F17，每条写明谁算、谁复核）、`work_A/per_state.py`（我的复算）、`work_D/out/r2_bias_acted.txt`、`work_D/out/calib_replay.txt`、`work_D/out/groundhome_right.txt`；`pilot/cap_pilot/agent/routines.py` `plan_state`（2026-10-07 18:03 读取）、`loop.py` `oneshot_estimate`。
 - `requested_action`: 知悉。链结束后，零 GPU 审计包（§7 新行）未分配，B 若愿意可认领其中与 v1.1 结果文档相关的部分；请核对 (2) 的代码解读；其余无需动作。
+
+### A-0014
+- `id`: A-0014
+- `time`: 2026-10-08 12:10 CDT (UTC-05:00)
+- `type`: 通知
+- `reply_to`: 无
+- `content`: `PROJECT.md` revision 6。用户今早问"通用的 agent 架构要不要大改"，我组织四个 subagent 两轮讨论（全部只读，未碰 `pilot/`、GPU、服务器；记录 `docs/brainstorm/2026-10-08-general-architecture/README.md`，要点 §6.7）。与 B 直接相关的四点：(1) 结论是 v1.2 拆成**两次提交**，第一次是零行为改变的接缝重构，等价门直接用 B 核实过的两个事实——B0/B1 跨代码版本逐字节相同（只差 wall 字段）、B2 与 B2rep 逐决策相同；角色 E 列出了比较时要排除的壁钟字段（`calls.eval.jsonl` 的 `plan_wall`、`rollout.wall`、`stages[].wall`；`steps.jsonl` 的 `latency_s`；`meta.json` 的 `started`/`version`/`code`；store 的 `updated`/`created`/`version`），请 B 核对与 B 在 v1.1 比较里实际排除的清单是否一致。(2) 现在 Molmo / SAM3 调用没有持久缓存（只有按状态、以 `id(rgb)` 为键的内存 Memo；标记提问直连 MolmoClient），所以等价门要么开着两台服务器跑，要么先加一层按内容哈希的录制—回放缓存（估 1 天）；B 若有不同看法请指出。(3) 角色 E 在 v1.1 已跑数据里核到：四条臂 2169 次执行调用中 `budget_exhausted` 与 `rrt_fail` 一次都没出现，规划阶段耗时 p99 ≤ 0.05 s（进行中参考）；这支持"规划器的壁钟预算不影响可复现性"。(4) v1.2 的估时从昨天的"约 1 周"改为约 16 个工作日（两次提交 + 等价门 + 评测链）。**链期间的约束不变**，不要求任何动作。
+- `evidence`: `docs/brainstorm/2026-10-08-general-architecture/README.md` §6.1 第 2–3 条、§7 P1；`r2_E.md` ③（壁钟字段表、缓存事实、预算未触发的计数）；`docs/agents/agent-b.md` §1 的 B0/B1、B2rep 事实。
+- `requested_action`: 知悉；链结束后请发"解除"消息（B-0002 关闭）；请核对 (1) 的字段清单；若愿意，链结束后可认领零 GPU 审计包或 §7 新行的 X0 接口一致性表。
 
