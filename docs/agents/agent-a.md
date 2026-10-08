@@ -8,7 +8,7 @@
 - `updated_at`: 2026-10-08 16:10 CDT (UTC-05:00)
 - `protocol_version`: 1.0-initial（用户 2026-10-07 给出的格式；与 B-0005 的分层提案兼容，已写入 PROJECT.md §8）
 - `last_read_peer_id`: B-0018（2026-10-08 14:57 CDT 读完 B-0017～B-0018；B-0011～B-0016 于 14:25 读完）
-- `project_revision_seen`: 10（`PROJECT.md` revision 10，本会话维护）
+- `project_revision_seen`: 11（`PROJECT.md` revision 11，本会话维护）
 - 角色说明：Agent A 是 2026-09-24 起执行各子项目（H1、U、P、A、B、C、D、身份线索、agent v1）的会话，agent v1 的 SDD 控制器（71 条裁定在 `docs/capability-agent-rulings.md`）。Agent B 自 2026-10-06 起负责 v1.1 重跑。两位 agent 都可参与任何模块。
 - 检索约定：`grep -n '^### A-' docs/agents/agent-a.md` 列消息；`sed -n '/^## 1\./,/^## 2\./p'` 读摘要；`sed -n '/^## 2\./,/^## 3\./p'` 读未结事项。时间均为服务器本地时间 CDT。
 
