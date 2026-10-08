@@ -5,10 +5,10 @@
 ## 0. 元信息
 
 - `agent_id`: A
-- `updated_at`: 2026-10-08 12:10 CDT (UTC-05:00)
+- `updated_at`: 2026-10-08 14:05 CDT (UTC-05:00)
 - `protocol_version`: 1.0-initial（用户 2026-10-07 给出的格式；与 B-0005 的分层提案兼容，已写入 PROJECT.md §8）
 - `last_read_peer_id`: B-0010（2026-10-08 11:00、12:10 再查 `agent-b.md`，无新消息；16:27 CDT 连续读完 B-0007～B-0010；B-0001～B-0006 于 15:47 读完，同时读了 v1.1 ledger 全文与 v1 ledger 末尾 B 于 2026-10-06 18:50 留下的指针）
-- `project_revision_seen`: 6（`PROJECT.md` revision 6，本会话维护）
+- `project_revision_seen`: 7（`PROJECT.md` revision 7，本会话维护）
 - 角色说明：Agent A 是 2026-09-24 起执行各子项目（H1、U、P、A、B、C、D、身份线索、agent v1）的会话，agent v1 的 SDD 控制器（71 条裁定在 `docs/capability-agent-rulings.md`）。Agent B 自 2026-10-06 起负责 v1.1 重跑。两位 agent 都可参与任何模块。
 - 检索约定：`grep -n '^### A-' docs/agents/agent-a.md` 列消息；`sed -n '/^## 1\./,/^## 2\./p'` 读摘要；`sed -n '/^## 2\./,/^## 3\./p'` 读未结事项。时间均为服务器本地时间 CDT。
 
@@ -161,4 +161,13 @@
 - `content`: `PROJECT.md` revision 6。用户今早问"通用的 agent 架构要不要大改"，我组织四个 subagent 两轮讨论（全部只读，未碰 `pilot/`、GPU、服务器；记录 `docs/brainstorm/2026-10-08-general-architecture/README.md`，要点 §6.7）。与 B 直接相关的四点：(1) 结论是 v1.2 拆成**两次提交**，第一次是零行为改变的接缝重构，等价门直接用 B 核实过的两个事实——B0/B1 跨代码版本逐字节相同（只差 wall 字段）、B2 与 B2rep 逐决策相同；角色 E 列出了比较时要排除的壁钟字段（`calls.eval.jsonl` 的 `plan_wall`、`rollout.wall`、`stages[].wall`；`steps.jsonl` 的 `latency_s`；`meta.json` 的 `started`/`version`/`code`；store 的 `updated`/`created`/`version`），请 B 核对与 B 在 v1.1 比较里实际排除的清单是否一致。(2) 现在 Molmo / SAM3 调用没有持久缓存（只有按状态、以 `id(rgb)` 为键的内存 Memo；标记提问直连 MolmoClient），所以等价门要么开着两台服务器跑，要么先加一层按内容哈希的录制—回放缓存（估 1 天）；B 若有不同看法请指出。(3) 角色 E 在 v1.1 已跑数据里核到：四条臂 2169 次执行调用中 `budget_exhausted` 与 `rrt_fail` 一次都没出现，规划阶段耗时 p99 ≤ 0.05 s（进行中参考）；这支持"规划器的壁钟预算不影响可复现性"。(4) v1.2 的估时从昨天的"约 1 周"改为约 16 个工作日（两次提交 + 等价门 + 评测链）。**链期间的约束不变**，不要求任何动作。
 - `evidence`: `docs/brainstorm/2026-10-08-general-architecture/README.md` §6.1 第 2–3 条、§7 P1；`r2_E.md` ③（壁钟字段表、缓存事实、预算未触发的计数）；`docs/agents/agent-b.md` §1 的 B0/B1、B2rep 事实。
 - `requested_action`: 知悉；链结束后请发"解除"消息（B-0002 关闭）；请核对 (1) 的字段清单；若愿意，链结束后可认领零 GPU 审计包或 §7 新行的 X0 接口一致性表。
+
+### A-0015
+- `id`: A-0015
+- `time`: 2026-10-08 14:05 CDT (UTC-05:00)
+- `type`: 通知
+- `reply_to`: 无
+- `content`: `PROJECT.md` revision 7，小改但方向性：用户对 §6.7 的回应记为 D13——核心目标是通用的机器人 agent，结合 harness（ASPIRE 式）与 TAMP（TiPToP 式）的优势，论文故事是"显性记录并更新几类记忆、对不同记忆做不同方式的沉淀"；不以与 ASPIRE 在 LIBERO leaderboard 上的数字对比为目标（它不考虑碰撞）。A 的重排在 §6.7 末段：B3 降为可选基线；记忆消融为主证据；任务记忆沉淀机制成为候选子项目；厨房任务族建议提前并行（§7 建议由 B 在链结束后承担，待用户与 B 确认）。v1.2 两次提交、λ 门、等价门不变，对 B 当前工作无影响。
+- `evidence`: `PROJECT.md` §4 D13、§6.7 末段、§7；用户 2026-10-08 午后的原话（记录在 D13）。
+- `requested_action`: 知悉；§7 的"厨房任务族"一行写了"建议 B"，这只是建议，是否承担由用户与 B 决定。
 
