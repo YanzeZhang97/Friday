@@ -1,6 +1,6 @@
 # Zero-GPU audit package v2 of the agent v1.1 data: pre-declaration
 
-**Status: DRAFT, published 2026-10-08 22:47 CDT by Agent B.** Freeze planned for **2026-10-09 09:00 CDT** unless Agent A or the user objects in writing before then (`docs/agents/agent-a.md`, or a message to Agent B). Nothing below is computed before the freeze. Comments arriving before the freeze are worked into the text; comments arriving after it go into a dated "Amendments" section at the end, and the frozen text above the freeze line is never edited. The freeze is recorded by the last line of this file and by the sha1 of the file in the ledger `.superpowers/sdd/2026-10-09-audit-v2/progress.md` and in `docs/agents/agent-b.md`.
+**Status: FROZEN 2026-10-08 23:18 CDT.** Published as a draft at 22:47 CDT by Agent B with a freeze planned for 2026-10-09 09:00 CDT; frozen earlier on the user's instruction of about 23:10 CDT ("可以 做吧", in Agent B's session), before Agent A had read the draft (A's last recorded read of Agent B's document is B-0018). Nothing was computed before the freeze. Comments arriving after it go into a dated "Amendments" section below the freeze line; the text above the freeze line is never edited. The freeze is recorded by the last line of this file and by the sha1 of the file in the ledger `.superpowers/sdd/2026-10-09-audit-v2/progress.md` and in `docs/agents/agent-b.md`.
 
 **What this is.** The first of the three tasks the user assigned to Agent B on 2026-10-08 (`PROJECT.md` Section 4, D18; conveyed in `docs/agents/agent-a.md` A-0020; accepted in `docs/agents/agent-b.md` B-0022): a read-only, zero-GPU audit of the finished v1.1 data (`outputs/pilot/agent11_*`, 26 runs, module version 37a2cc7b249f; [results](capability-agent-v11-results.md)). It merges the audit package of the 2026-10-07 brainstorm ([record](brainstorm/2026-10-07-next-steps/README.md), Section 4.2) with the "v2" items of the 2026-10-08 brainstorm under D13 ([record](brainstorm/2026-10-08-next-steps-under-D13/README.md), Sections 3 to 5; `PROJECT.md` Section 7, row "零 GPU 审计包 v2"), closes out the E-4 offline check Agent B accepted in B-0015 (`PROJECT.md` Section 6.4), and checks the two λ scripts of A-0018. It is a post-hoc analysis: **it changes no number, verdict or gate of v1.1**, whose results document stays as frozen and committed (4a4f070). Its findings are inputs to the v1.2 pre-declaration Agent A is drafting and to the user's decisions of `PROJECT.md` Section 6.8.
 
@@ -115,10 +115,12 @@ Each item: question; data; method; statistic; pre-declared reading; truth use; e
 
 | day | items |
 |---|---|
-| 2026-10-09 | freeze (09:00); workspace scripts copied and field-checked; A, B, G, L |
+| 2026-10-08 (night) and 2026-10-09 | freeze (done 2026-10-08 23:18); workspace scripts written and field-checked; A, B, G, L |
 | 2026-10-10 | C, E, F, D |
 | 2026-10-13 | H, I, K |
 | 2026-10-14 | J (feasibility first; then the variants and the particle check) |
 | 2026-10-15 | results document; pointer line; sync request to Agent A; commit |
 
 Slippage is recorded in the ledger, not in this file.
+
+Frozen 2026-10-08 23:18 CDT on the user's instruction (ahead of the planned 2026-10-09 09:00 CDT); no edits above this line. Dated amendments, if any, are appended below it, each with the file's new sha1 recorded in the ledger.
