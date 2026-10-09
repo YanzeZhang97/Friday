@@ -19,7 +19,7 @@ Status: **DRAFT v0, not frozen** (Agent A, 2026-10-08 evening). Companion of the
 | B1 | 1 | 1, 2 | hybrid grounding, one shot, no doubt handling, no learning | open-loop precedent |
 | Frozen-all | 1 | 1, 2 | every entry at its declared prior; no updates; no binding reuse; recovery on | C2 |
 | Commission-once | 1 | 1, 2 | `--store-init` from the v1.1 B2 store, then frozen | parameters measured once |
-| Uniform-rule | 1 | 1, 2 | all kinds learn with one rule (same N0, no per-source weights, whole-store lock, bindings as hard rules) | C3 |
+| Uniform-rule | — | — | **not run in the living room (D23, 2026-10-09)**: the audit's uniform-rule replay flips no decision on the v1.1 data; the arm (all kinds learn with one rule: same N0, no per-source weights, whole-store lock, bindings as hard rules) and C3 are pre-registered at the kitchen entry | C3 (deferred) |
 | ¬T | 1 | 1, 2 | tool entries frozen; the rest as Full | descriptive, power-gated |
 | ¬E | 1 | 1, 2 | no binding or exemplar reuse; questions still asked; the rest as Full | descriptive, power-gated |
 | A0 | 1 | 1, 2 | Full with recovery handlers off | value of recovery |
@@ -61,7 +61,7 @@ Pre-declared and frozen before the runs, compared inclusively, fail closed (a mi
 | G-4 fewer questions | Full − Frozen-all questions per episode: CI upper bound < 0 in both scenes; question-count slope of Full: CI upper bound < 0 in at least one scene | 0 |
 | G-5 decision value (C2) | Full − Frozen-all success per state: CI lower bound > δ in at least one scene and CI not entirely below 0 in the other | δ |
 | G-6 content (C1) | per kind with n ≥ 20 entries: held-out log-loss ≤ constant and ≤ M-perm; calibration gap ≤ 0.10 in every bin of n ≥ 20 (reported per kind; the gate names T and B) | 0.10 |
-| G-7 typed vs uniform (C3) | Full − Uniform-rule: in at least one scene, success per state CI lower bound > 0, or questions per episode CI upper bound < 0, or held-out log-loss improvement ≥ g | g [to fix] |
+| G-7 typed vs uniform (C3) | **deferred to the kitchen entry (D23, 2026-10-09; not testable in the living room, audit v2 item I)**; re-declared there as: Full − Uniform-rule in at least one scene, success per state CI lower bound > 0, or questions per episode CI upper bound < 0, or held-out log-loss improvement ≥ g | g [to fix at the kitchen entry] |
 
 Time is reported, not gated (D15). C4 (invalidation on the tool axis) is an offline analysis on the B0 / B1 / B2 stores with the random-partition null (≥ 20 draws); its pass statement **[to fix]** is written by the audit before the chain.
 
@@ -85,6 +85,8 @@ MDE at 80 % power, two-sided 5 %, from the paired standard deviations of v1.1 (b
 ## Declared observations (reported, not gated)
 
 Per-plan continuity numbers against v1.1 B2 (paired); medians beside means; each headline number labelled with the privileges it depends on (P1 to P4); questions per home over episodes in Frozen-all (expected flat) and Full (expected falling); the recovery handlers' own entries; the composition residual (expected ≈ 0 in this family).
+
+**Task memory (P), added 2026-10-09 (D22):** pre-registered as empty in the living room under the fixed-region placement rule (T-X2: 0 of 1391 valid placements block the next task; M_P 0 of 93 and 0 of 10); the composition residual and the sequential-dependence statistic are reported, nothing is gated.
 
 ## Procedure
 

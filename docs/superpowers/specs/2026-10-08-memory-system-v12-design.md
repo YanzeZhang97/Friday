@@ -110,6 +110,8 @@ An `episodes.jsonl` (replacing `store/cases.jsonl`, same writer, more fields) re
 
 v1.2 writes the fields of §2.1 and computes offline the composition residual CR (plan-level success minus the product of the stage entries, held out by parent layout) and the sequential dependence of entries on the previous step. No fragment is admitted in v1.2. The first gate for content is T-X2 (§7); the kitchen's open-place-close is the second.
 
+**Amendment 2026-10-09 (D22, user).** v1.2 keeps v1.1's relocation placement rule, the fixed region P. Under that rule the living-room task-memory class is pre-registered as empty: T-X2 found 0 of 1391 valid temporary placements blocking the next task, and M_P blocked 0 of 93 (scene 1) and 0 of 10 (scene 2). The content that A's post-hoc probe found under tight placement in scene 2 (23 of 91) is not reachable by this agent's rule and is not claimed. No further living-room run; the kitchen family (§7) carries the task-memory claim.
+
 ### 2.6 Label-free rule
 
 All updates use the agent's own evidence: executor phase signals plus a verifier or monitor (two witnesses). Ambiguous verdicts update no counts (as v1), only the episode log. Evaluation truth is never read by the memory module; the tests of §5 assert this structurally (no truth field exists in `RunRecord`).
@@ -193,6 +195,8 @@ Retired entries are kept with provenance and never served. Program skills (not i
 | C2 decision value | Full − Frozen-all: success per state CI above zero in at least one scene and not below in the other; questions per episode CI below zero; time reported | Frozen-all (BHPN-like) |
 | C3 typed beats uniform | Full − Uniform-rule: at least one of success, questions CI on the right side in at least one scene | "one table" |
 | C4 invalidation | tool axis offline: keep-by-stamp beats keep-all and clear-all on the first N interactions after a tool change; random partition as null | "stamps are a relabelling" |
+
+**Amendment 2026-10-09 (D23, user).** C3 is not testable in the living room: the audit's uniform-rule replay on the v1.1 data flips no decision (audit v2 item I). The Uniform-rule arm ③u is therefore not run in the living-room chain, and C3 with its arm is pre-registered for the kitchen entry, the first point where entries actually go stale (environment stamp, new skills). The pre-declaration's G-7 is marked "deferred to the kitchen entry".
 
 **Power gate.** Before the chain, the audit predicts each arm's effect by offline replay; an arm whose predicted effect is below the MDE at its planned n is pre-declared "not testable at this size" and run only if cheap. MDE at 80 % power **[verified: brainstorm 3 M]**: scene 1, 0.056 at n = 336 and 0.033 at 1008; scene 2, 0.072 at 144.
 
