@@ -1,0 +1,266 @@
+{
+ "n_states": 180,
+ "invalid": 0,
+ "layouts": 60,
+ "parents": 30,
+ "open": {
+  "attempted": 180,
+  "truth_success": {
+   "k": 105,
+   "n": 180,
+   "rate": 0.5833333333333334,
+   "ci95": [
+    0.5076572083977932,
+    0.6562182781394736
+   ]
+  },
+  "truth_success_contents_excluded": {
+   "k": 154,
+   "n": 180,
+   "rate": 0.8555555555555555,
+   "ci95": [
+    0.7955606639063159,
+    0.9034238187240795
+   ]
+  },
+  "executor_success": {
+   "k": 160,
+   "n": 180,
+   "rate": 0.8888888888888888,
+   "ci95": [
+    0.8336228875925452,
+    0.9307951413961708
+   ]
+  },
+  "truth_only": {
+   "k": 160,
+   "n": 180,
+   "rate": 0.8888888888888888,
+   "ci95": [
+    0.8336228875925452,
+    0.9307951413961708
+   ]
+  },
+  "failure_stages": {
+   "open_plan": 20
+  },
+  "exec_says_ok_truth_fails": 0,
+  "exec_says_fail_truth_ok": 0,
+  "verdicts": {
+   "open": 113,
+   "ambiguous": 67
+  },
+  "w2_abs_err_median_p90": [
+   0.0005622471406434709,
+   0.000633415234143811
+  ],
+  "w1_abs_err_median_p90": [
+   0.005458790118939516,
+   0.006122694798804104
+  ],
+  "sim_seconds_mean": 8.388055555555553
+ },
+ "close": {
+  "attempted": 99,
+  "truth_success": {
+   "k": 99,
+   "n": 99,
+   "rate": 1.0,
+   "ci95": [
+    0.9634242550165187,
+    1.0
+   ]
+  },
+  "truth_success_contents_excluded": {
+   "k": 99,
+   "n": 99,
+   "rate": 1.0,
+   "ci95": [
+    0.9634242550165187,
+    1.0
+   ]
+  },
+  "executor_success": {
+   "k": 99,
+   "n": 99,
+   "rate": 1.0,
+   "ci95": [
+    0.9634242550165187,
+    1.0
+   ]
+  },
+  "truth_only": {
+   "k": 99,
+   "n": 99,
+   "rate": 1.0,
+   "ci95": [
+    0.9634242550165187,
+    1.0
+   ]
+  },
+  "failure_stages": {},
+  "exec_says_ok_truth_fails": 0,
+  "exec_says_fail_truth_ok": 0,
+  "verdicts": {
+   "closed": 99
+  },
+  "w2_abs_err_median_p90": [
+   0.0006313721272284841,
+   0.0006313863828257098
+  ],
+  "w1_abs_err_median_p90": [
+   0.002543292251798826,
+   0.0030628527753848406
+  ],
+  "sim_seconds_mean": 15.115151515151515
+ },
+ "place_in": {
+  "attempted": 160,
+  "truth_success": {
+   "k": 99,
+   "n": 160,
+   "rate": 0.61875,
+   "ci95": [
+    0.5387289586406069,
+    0.6942851879708749
+   ]
+  },
+  "truth_success_contents_excluded": {
+   "k": 99,
+   "n": 160,
+   "rate": 0.61875,
+   "ci95": [
+    0.5387289586406069,
+    0.6942851879708749
+   ]
+  },
+  "executor_success": {
+   "k": 99,
+   "n": 160,
+   "rate": 0.61875,
+   "ci95": [
+    0.5387289586406069,
+    0.6942851879708749
+   ]
+  },
+  "truth_only": {
+   "k": 99,
+   "n": 160,
+   "rate": 0.61875,
+   "ci95": [
+    0.5387289586406069,
+    0.6942851879708749
+   ]
+  },
+  "failure_stages": {
+   "release": 55,
+   "grasp_plan": 6
+  },
+  "exec_says_ok_truth_fails": 0,
+  "exec_says_fail_truth_ok": 0
+ },
+ "relocate": {
+  "attempted": 62,
+  "executor_success": {
+   "k": 62,
+   "n": 62,
+   "rate": 1.0,
+   "ci95": [
+    0.9422373655706983,
+    1.0
+   ]
+  },
+  "states_with_blockers": 6,
+  "corridor_relocations": 31,
+  "relocate_plan_failures": 0
+ },
+ "task": {
+  "success": {
+   "k": 99,
+   "n": 180,
+   "rate": 0.55,
+   "ci95": [
+    0.4742360538815112,
+    0.6240899339066802
+   ]
+  },
+  "stop_stages": {
+   "None": 99,
+   "open": 20,
+   "place_in": 61
+  }
+ },
+ "open_side_effects_by_band": {
+  "blocked": {
+   "k": 20,
+   "n": 42,
+   "rate": 0.47619047619047616,
+   "ci95": [
+    0.3200405088602235,
+    0.6358220290786674
+   ]
+  },
+  "tight": {
+   "k": 12,
+   "n": 42,
+   "rate": 0.2857142857142857,
+   "ci95": [
+    0.1571914667657416,
+    0.4458388033079687
+   ]
+  },
+  "near": {
+   "k": 0,
+   "n": 6,
+   "rate": 0.0,
+   "ci95": [
+    0.0,
+    0.45925812643990044
+   ]
+  },
+  "free": {
+   "k": 0,
+   "n": 0,
+   "rate": null,
+   "ci95": null
+  }
+ },
+ "open_side_effects_o1_outside_sweep": {
+  "k": 23,
+  "n": 90,
+  "rate": 0.25555555555555554,
+  "ci95": [
+   0.16940626930249905,
+   0.35838597067464717
+  ]
+ },
+ "hidden": {
+  "place_fail_with_H": {
+   "k": 55,
+   "n": 55,
+   "rate": 1.0,
+   "ci95": [
+    0.9351292391745806,
+    1.0
+   ]
+  },
+  "place_fail_without_H": {
+   "k": 6,
+   "n": 105,
+   "rate": 0.05714285714285714,
+   "ci95": [
+    0.021256640463313936,
+    0.1202336349889232
+   ]
+  },
+  "states_with_H": 66
+ },
+ "wall_mean_s": 7.9331387758255,
+ "sim_seconds_mean": 30.77638888888889
+}
+GATE E-V1 open [literal (every other object)]: 105/180 = 0.583 CI (0.508, 0.656) threshold 0.8 -> FAIL (n >= 50 ok)
+GATE E-V1 open [drawer contents excluded]: 154/180 = 0.856 CI (0.796, 0.903) threshold 0.8 -> PASS (n >= 50 ok)
+GATE E-V1 close [literal (every other object)]: 99/99 = 1.000 CI (0.963, 1.0) threshold 0.9 -> PASS (n >= 50 ok)
+GATE E-V1 close [drawer contents excluded]: 99/99 = 1.000 CI (0.963, 1.0) threshold 0.9 -> PASS (n >= 50 ok)
+GATE E-V1 place_in [literal (every other object)]: 99/160 = 0.619 CI (0.539, 0.694) threshold 0.8 -> FAIL (n >= 50 ok)
+GATE E-V1 place_in [drawer contents excluded]: 99/160 = 0.619 CI (0.539, 0.694) threshold 0.8 -> FAIL (n >= 50 ok)

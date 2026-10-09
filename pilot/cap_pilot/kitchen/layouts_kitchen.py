@@ -229,7 +229,7 @@ def generate(config: KitchenConfig, zones_by_level: dict, n_parents: int, seed: 
     for level, zones in zones_by_level.items():
         k = 0
         for i in range(n_parents):
-            rng = np.random.default_rng([seed, hash(level) % 1000, i])
+            rng = np.random.default_rng([seed, list(config.levels).index(level), i])   # deterministic across processes (str hash is salted per process)
             band = bands[i % len(bands)] if rng.uniform() < sweep_p else None
             a = None
             for _ in range(20):

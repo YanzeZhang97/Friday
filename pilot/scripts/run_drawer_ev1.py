@@ -66,6 +66,7 @@ def main():
     ap.add_argument("--out", required=True); ap.add_argument("--level", default="top"); ap.add_argument("--n-parents", type=int, default=30); ap.add_argument("--k", type=int, default=3)
     ap.add_argument("--seed", type=int, default=20261011); ap.add_argument("--limit", type=int, default=0); ap.add_argument("--hidden-p", type=float, default=0.3); ap.add_argument("--sweep-p", type=float, default=0.5)
     ap.add_argument("--neighbor-rule", action="store_true", help="amendment 1: when place_in's grasp plan is infeasible, relocate X's nearest neighbour once and retry (the living room's reactive rule)")
+    ap.add_argument("--layouts-from", default=None, help="reuse the layouts.json of an earlier run instead of generating (the same states)")
     a = ap.parse_args()
     out = os.path.abspath(a.out)
     if os.path.exists(out) and (not os.path.isdir(out) or os.listdir(out)):
@@ -77,7 +78,10 @@ def main():
     vis = VisualOpening(s, cfg.cameras); cab = s.cabinet; lv = a.level
     zones = LK.zones_from_scene(s, lv)
     region_xy = cab.region_center(lv, 0.0)[:2]
-    lays = LK.generate(cfg, {lv: zones}, a.n_parents, a.seed, prim.gripper_geom(), hidden_p=a.hidden_p, sweep_p=a.sweep_p, region_xy_by_level={lv: region_xy})
+    if a.layouts_from:
+        lays = LK.load(os.path.join(a.layouts_from, "layouts.json"))
+    else:
+        lays = LK.generate(cfg, {lv: zones}, a.n_parents, a.seed, prim.gripper_geom(), hidden_p=a.hidden_p, sweep_p=a.sweep_p, region_xy_by_level={lv: region_xy})
     LK.save(lays, os.path.join(out, "layouts.json"))
     jobs = [(l, kk) for l in lays for kk in range(a.k)]
     if a.limit:
@@ -85,7 +89,7 @@ def main():
     far = cfg.parking[-1]
     pre = os.path.join(HERE, "..", "..", "docs", "capability-drawer-probe-predeclaration.md")
     meta = {"gate": "E-V1", "level": lv, "n_layouts": len(lays), "n_parents": a.n_parents, "k": a.k, "n_states": len(jobs), "seed": a.seed, "hidden_p": a.hidden_p, "sweep_p": a.sweep_p,
-            "q_target": Q_TARGET, "sweep_margin": SWEEP_MARGIN, "max_reloc": MAX_RELOC, "neighbor_rule": bool(a.neighbor_rule), "zones": {k2: v for k2, v in zones.__dict__.items() if k2 != "sweep_rect"},
+            "q_target": Q_TARGET, "sweep_margin": SWEEP_MARGIN, "max_reloc": MAX_RELOC, "neighbor_rule": bool(a.neighbor_rule), "layouts_from": a.layouts_from, "zones": {k2: v for k2, v in zones.__dict__.items() if k2 != "sweep_rect"},
             "started": time.strftime("%Y-%m-%d %H:%M:%S"), "code": {f: _hash(os.path.join(HERE, "..", "cap_pilot", f)) for f in PINNED}, "scripts/run_drawer_ev1.py": _hash(os.path.abspath(__file__)),
             "predeclaration_sha1": _hash(pre) if os.path.exists(pre) else None, "drawer_params": prim.dp.__dict__, "primitive_params": prim.p.__dict__, "gpu": os.environ.get("PILOT_GPU"),
             "cabinet_pos": cab.pos.tolist(), "table_top": s.table_top}
