@@ -1,0 +1,859 @@
+{
+ "scene": "scene1",
+ "arm": "B2",
+ "mode": "feasibility",
+ "n": 50,
+ "seconds": 15.364352941513062,
+ "records": [
+  {
+   "call_id": "standard-2026-044B-2-direct-0",
+   "layout_id": "standard-2026-044B",
+   "k": 2,
+   "target": "cream_cheese_1",
+   "band": "blocked",
+   "logged_grasp_ok": false,
+   "logged_candidate_idx": null,
+   "logged_success": false,
+   "truth_feasible": true,
+   "as_logged": {
+    "grasp_ok": false,
+    "all_ok": false,
+    "candidate_idx": null,
+    "wall": 0.01108407974243164
+   }
+  },
+  {
+   "call_id": "standard-2026-005A-1-direct-0-r",
+   "layout_id": "standard-2026-005A",
+   "k": 1,
+   "target": "cream_cheese_1",
+   "band": "blocked",
+   "logged_grasp_ok": false,
+   "logged_candidate_idx": null,
+   "logged_success": false,
+   "truth_feasible": false,
+   "as_logged": {
+    "grasp_ok": false,
+    "all_ok": false,
+    "candidate_idx": null,
+    "wall": 0.007443904876708984
+   }
+  },
+  {
+   "call_id": "swap-2027-006B-2-direct-0",
+   "layout_id": "swap-2027-006B",
+   "k": 2,
+   "target": "alphabet_soup_1",
+   "band": "near",
+   "logged_grasp_ok": true,
+   "logged_candidate_idx": 0,
+   "logged_success": false,
+   "truth_feasible": true,
+   "as_logged": {
+    "grasp_ok": true,
+    "all_ok": true,
+    "candidate_idx": 0,
+    "wall": 0.017943620681762695
+   }
+  },
+  {
+   "call_id": "swap-2027-006A-2-direct-0",
+   "layout_id": "swap-2027-006A",
+   "k": 2,
+   "target": "alphabet_soup_1",
+   "band": "free",
+   "logged_grasp_ok": true,
+   "logged_candidate_idx": 0,
+   "logged_success": false,
+   "truth_feasible": true,
+   "as_logged": {
+    "grasp_ok": true,
+    "all_ok": true,
+    "candidate_idx": 0,
+    "wall": 0.01836681365966797
+   }
+  },
+  {
+   "call_id": "standard-2026-032B-0-direct-0",
+   "layout_id": "standard-2026-032B",
+   "k": 0,
+   "target": "cream_cheese_1",
+   "band": "tight",
+   "logged_grasp_ok": true,
+   "logged_candidate_idx": 0,
+   "logged_success": true,
+   "truth_feasible": true,
+   "as_logged": {
+    "grasp_ok": true,
+    "all_ok": true,
+    "candidate_idx": 0,
+    "wall": 0.03955888748168945
+   }
+  },
+  {
+   "call_id": "swap-2027-001A-1-direct-0",
+   "layout_id": "swap-2027-001A",
+   "k": 1,
+   "target": "alphabet_soup_1",
+   "band": "blocked",
+   "logged_grasp_ok": true,
+   "logged_candidate_idx": 0,
+   "logged_success": true,
+   "truth_feasible": true,
+   "as_logged": {
+    "grasp_ok": true,
+    "all_ok": true,
+    "candidate_idx": 0,
+    "wall": 0.017569303512573242
+   }
+  },
+  {
+   "call_id": "standard-2026-017B-2-direct-0-r",
+   "layout_id": "standard-2026-017B",
+   "k": 2,
+   "target": "cream_cheese_1",
+   "band": "blocked",
+   "logged_grasp_ok": true,
+   "logged_candidate_idx": 1,
+   "logged_success": true,
+   "truth_feasible": true,
+   "as_logged": {
+    "grasp_ok": true,
+    "all_ok": true,
+    "candidate_idx": 1,
+    "wall": 0.017600297927856445
+   }
+  },
+  {
+   "call_id": "swap-2027-001B-1-direct-0",
+   "layout_id": "swap-2027-001B",
+   "k": 1,
+   "target": "alphabet_soup_1",
+   "band": "near",
+   "logged_grasp_ok": true,
+   "logged_candidate_idx": 0,
+   "logged_success": true,
+   "truth_feasible": true,
+   "as_logged": {
+    "grasp_ok": true,
+    "all_ok": true,
+    "candidate_idx": 0,
+    "wall": 0.017882585525512695
+   }
+  },
+  {
+   "call_id": "standard-2026-041B-0-direct-0-r",
+   "layout_id": "standard-2026-041B",
+   "k": 0,
+   "target": "cream_cheese_1",
+   "band": "blocked",
+   "logged_grasp_ok": true,
+   "logged_candidate_idx": 2,
+   "logged_success": true,
+   "truth_feasible": true,
+   "as_logged": {
+    "grasp_ok": true,
+    "all_ok": true,
+    "candidate_idx": 2,
+    "wall": 0.02322697639465332
+   }
+  },
+  {
+   "call_id": "standard-2026-046A-2-direct-0",
+   "layout_id": "standard-2026-046A",
+   "k": 2,
+   "target": "cream_cheese_1",
+   "band": "free",
+   "logged_grasp_ok": true,
+   "logged_candidate_idx": 0,
+   "logged_success": true,
+   "truth_feasible": true,
+   "as_logged": {
+    "grasp_ok": true,
+    "all_ok": true,
+    "candidate_idx": 0,
+    "wall": 0.0170595645904541
+   }
+  },
+  {
+   "call_id": "standard-2026-027B-2-direct-0-r",
+   "layout_id": "standard-2026-027B",
+   "k": 2,
+   "target": "cream_cheese_1",
+   "band": "blocked",
+   "logged_grasp_ok": true,
+   "logged_candidate_idx": 2,
+   "logged_success": true,
+   "truth_feasible": true,
+   "as_logged": {
+    "grasp_ok": true,
+    "all_ok": true,
+    "candidate_idx": 2,
+    "wall": 0.02079916000366211
+   }
+  },
+  {
+   "call_id": "standard-2026-013B-2-direct-0",
+   "layout_id": "standard-2026-013B",
+   "k": 2,
+   "target": "cream_cheese_1",
+   "band": "blocked",
+   "logged_grasp_ok": false,
+   "logged_candidate_idx": null,
+   "logged_success": false,
+   "truth_feasible": true,
+   "as_logged": {
+    "grasp_ok": false,
+    "all_ok": false,
+    "candidate_idx": null,
+    "wall": 0.015886306762695312
+   }
+  },
+  {
+   "call_id": "swap-2027-003B-0-direct-0",
+   "layout_id": "swap-2027-003B",
+   "k": 0,
+   "target": "alphabet_soup_1",
+   "band": "near",
+   "logged_grasp_ok": true,
+   "logged_candidate_idx": 0,
+   "logged_success": true,
+   "truth_feasible": true,
+   "as_logged": {
+    "grasp_ok": true,
+    "all_ok": true,
+    "candidate_idx": 0,
+    "wall": 0.0162353515625
+   }
+  },
+  {
+   "call_id": "standard-2026-032B-2-direct-0",
+   "layout_id": "standard-2026-032B",
+   "k": 2,
+   "target": "cream_cheese_1",
+   "band": "tight",
+   "logged_grasp_ok": true,
+   "logged_candidate_idx": 0,
+   "logged_success": true,
+   "truth_feasible": true,
+   "as_logged": {
+    "grasp_ok": true,
+    "all_ok": true,
+    "candidate_idx": 0,
+    "wall": 0.04159832000732422
+   }
+  },
+  {
+   "call_id": "standard-2026-003A-0-direct-0-r",
+   "layout_id": "standard-2026-003A",
+   "k": 0,
+   "target": "cream_cheese_1",
+   "band": "blocked",
+   "logged_grasp_ok": false,
+   "logged_candidate_idx": null,
+   "logged_success": false,
+   "truth_feasible": false,
+   "as_logged": {
+    "grasp_ok": false,
+    "all_ok": false,
+    "candidate_idx": null,
+    "wall": 0.011180400848388672
+   }
+  },
+  {
+   "call_id": "standard-2026-027A-2-direct-0",
+   "layout_id": "standard-2026-027A",
+   "k": 2,
+   "target": "cream_cheese_1",
+   "band": "tight",
+   "logged_grasp_ok": true,
+   "logged_candidate_idx": 0,
+   "logged_success": true,
+   "truth_feasible": true,
+   "as_logged": {
+    "grasp_ok": true,
+    "all_ok": true,
+    "candidate_idx": 0,
+    "wall": 0.04569387435913086
+   }
+  },
+  {
+   "call_id": "swap-2027-001A-0-direct-0",
+   "layout_id": "swap-2027-001A",
+   "k": 0,
+   "target": "alphabet_soup_1",
+   "band": "blocked",
+   "logged_grasp_ok": true,
+   "logged_candidate_idx": 0,
+   "logged_success": true,
+   "truth_feasible": true,
+   "as_logged": {
+    "grasp_ok": true,
+    "all_ok": true,
+    "candidate_idx": 0,
+    "wall": 0.018011808395385742
+   }
+  },
+  {
+   "call_id": "standard-2026-042B-2-direct-0",
+   "layout_id": "standard-2026-042B",
+   "k": 2,
+   "target": "cream_cheese_1",
+   "band": "near",
+   "logged_grasp_ok": true,
+   "logged_candidate_idx": 1,
+   "logged_success": true,
+   "truth_feasible": true,
+   "as_logged": {
+    "grasp_ok": true,
+    "all_ok": true,
+    "candidate_idx": 1,
+    "wall": 0.01789236068725586
+   }
+  },
+  {
+   "call_id": "standard-2026-006B-0-direct-0-r",
+   "layout_id": "standard-2026-006B",
+   "k": 0,
+   "target": "cream_cheese_1",
+   "band": "blocked",
+   "logged_grasp_ok": false,
+   "logged_candidate_idx": null,
+   "logged_success": false,
+   "truth_feasible": false,
+   "as_logged": {
+    "grasp_ok": false,
+    "all_ok": false,
+    "candidate_idx": null,
+    "wall": 0.009717464447021484
+   }
+  },
+  {
+   "call_id": "standard-2026-022A-1-direct-0",
+   "layout_id": "standard-2026-022A",
+   "k": 1,
+   "target": "cream_cheese_1",
+   "band": "tight",
+   "logged_grasp_ok": true,
+   "logged_candidate_idx": 0,
+   "logged_success": true,
+   "truth_feasible": true,
+   "as_logged": {
+    "grasp_ok": true,
+    "all_ok": true,
+    "candidate_idx": 0,
+    "wall": 0.0291597843170166
+   }
+  },
+  {
+   "call_id": "standard-2026-019A-2-direct-0",
+   "layout_id": "standard-2026-019A",
+   "k": 2,
+   "target": "cream_cheese_1",
+   "band": "blocked",
+   "logged_grasp_ok": false,
+   "logged_candidate_idx": null,
+   "logged_success": false,
+   "truth_feasible": false,
+   "as_logged": {
+    "grasp_ok": false,
+    "all_ok": false,
+    "candidate_idx": null,
+    "wall": 0.01100611686706543
+   }
+  },
+  {
+   "call_id": "standard-2026-037A-1-direct-0",
+   "layout_id": "standard-2026-037A",
+   "k": 1,
+   "target": "cream_cheese_1",
+   "band": "near",
+   "logged_grasp_ok": true,
+   "logged_candidate_idx": 0,
+   "logged_success": true,
+   "truth_feasible": true,
+   "as_logged": {
+    "grasp_ok": true,
+    "all_ok": true,
+    "candidate_idx": 0,
+    "wall": 0.015530109405517578
+   }
+  },
+  {
+   "call_id": "standard-2026-000B-2-direct-0-r",
+   "layout_id": "standard-2026-000B",
+   "k": 2,
+   "target": "cream_cheese_1",
+   "band": "blocked",
+   "logged_grasp_ok": true,
+   "logged_candidate_idx": 2,
+   "logged_success": true,
+   "truth_feasible": false,
+   "as_logged": {
+    "grasp_ok": true,
+    "all_ok": true,
+    "candidate_idx": 2,
+    "wall": 0.0215146541595459
+   }
+  },
+  {
+   "call_id": "standard-2026-009A-1-direct-0",
+   "layout_id": "standard-2026-009A",
+   "k": 1,
+   "target": "cream_cheese_1",
+   "band": "blocked",
+   "logged_grasp_ok": true,
+   "logged_candidate_idx": 0,
+   "logged_success": true,
+   "truth_feasible": true,
+   "as_logged": {
+    "grasp_ok": true,
+    "all_ok": true,
+    "candidate_idx": 0,
+    "wall": 0.014823436737060547
+   }
+  },
+  {
+   "call_id": "standard-2026-006A-2-direct-0",
+   "layout_id": "standard-2026-006A",
+   "k": 2,
+   "target": "cream_cheese_1",
+   "band": "blocked",
+   "logged_grasp_ok": false,
+   "logged_candidate_idx": null,
+   "logged_success": false,
+   "truth_feasible": false,
+   "as_logged": {
+    "grasp_ok": false,
+    "all_ok": false,
+    "candidate_idx": null,
+    "wall": 0.00832056999206543
+   }
+  },
+  {
+   "call_id": "swap-2027-007A-1-direct-0-r",
+   "layout_id": "swap-2027-007A",
+   "k": 1,
+   "target": "alphabet_soup_1",
+   "band": "free",
+   "logged_grasp_ok": true,
+   "logged_candidate_idx": 0,
+   "logged_success": true,
+   "truth_feasible": true,
+   "as_logged": {
+    "grasp_ok": true,
+    "all_ok": true,
+    "candidate_idx": 0,
+    "wall": 0.015812397003173828
+   }
+  },
+  {
+   "call_id": "swap-2027-005A-0-direct-0-r",
+   "layout_id": "swap-2027-005A",
+   "k": 0,
+   "target": "alphabet_soup_1",
+   "band": "near",
+   "logged_grasp_ok": true,
+   "logged_candidate_idx": 0,
+   "logged_success": true,
+   "truth_feasible": true,
+   "as_logged": {
+    "grasp_ok": true,
+    "all_ok": true,
+    "candidate_idx": 0,
+    "wall": 0.018317699432373047
+   }
+  },
+  {
+   "call_id": "standard-2026-028B-2-direct-0",
+   "layout_id": "standard-2026-028B",
+   "k": 2,
+   "target": "cream_cheese_1",
+   "band": "blocked",
+   "logged_grasp_ok": true,
+   "logged_candidate_idx": 2,
+   "logged_success": true,
+   "truth_feasible": false,
+   "as_logged": {
+    "grasp_ok": true,
+    "all_ok": true,
+    "candidate_idx": 2,
+    "wall": 0.04948091506958008
+   }
+  },
+  {
+   "call_id": "standard-2026-046A-0-direct-0",
+   "layout_id": "standard-2026-046A",
+   "k": 0,
+   "target": "cream_cheese_1",
+   "band": "free",
+   "logged_grasp_ok": true,
+   "logged_candidate_idx": 0,
+   "logged_success": true,
+   "truth_feasible": true,
+   "as_logged": {
+    "grasp_ok": true,
+    "all_ok": true,
+    "candidate_idx": 0,
+    "wall": 0.014991283416748047
+   }
+  },
+  {
+   "call_id": "standard-2026-042A-1-direct-0",
+   "layout_id": "standard-2026-042A",
+   "k": 1,
+   "target": "cream_cheese_1",
+   "band": "free",
+   "logged_grasp_ok": true,
+   "logged_candidate_idx": 0,
+   "logged_success": true,
+   "truth_feasible": true,
+   "as_logged": {
+    "grasp_ok": true,
+    "all_ok": true,
+    "candidate_idx": 0,
+    "wall": 0.014474153518676758
+   }
+  },
+  {
+   "call_id": "standard-2026-025B-2-direct-0",
+   "layout_id": "standard-2026-025B",
+   "k": 2,
+   "target": "cream_cheese_1",
+   "band": "near",
+   "logged_grasp_ok": true,
+   "logged_candidate_idx": 0,
+   "logged_success": true,
+   "truth_feasible": true,
+   "as_logged": {
+    "grasp_ok": true,
+    "all_ok": true,
+    "candidate_idx": 0,
+    "wall": 0.015113592147827148
+   }
+  },
+  {
+   "call_id": "standard-2026-009A-0-direct-0",
+   "layout_id": "standard-2026-009A",
+   "k": 0,
+   "target": "cream_cheese_1",
+   "band": "blocked",
+   "logged_grasp_ok": true,
+   "logged_candidate_idx": 0,
+   "logged_success": true,
+   "truth_feasible": true,
+   "as_logged": {
+    "grasp_ok": true,
+    "all_ok": true,
+    "candidate_idx": 0,
+    "wall": 0.014808416366577148
+   }
+  },
+  {
+   "call_id": "standard-2026-000A-0-direct-0",
+   "layout_id": "standard-2026-000A",
+   "k": 0,
+   "target": "cream_cheese_1",
+   "band": "blocked",
+   "logged_grasp_ok": true,
+   "logged_candidate_idx": 0,
+   "logged_success": true,
+   "truth_feasible": false,
+   "as_logged": {
+    "grasp_ok": true,
+    "all_ok": true,
+    "candidate_idx": 0,
+    "wall": 0.014800786972045898
+   }
+  },
+  {
+   "call_id": "standard-2026-026B-0-direct-0-r",
+   "layout_id": "standard-2026-026B",
+   "k": 0,
+   "target": "cream_cheese_1",
+   "band": "blocked",
+   "logged_grasp_ok": false,
+   "logged_candidate_idx": null,
+   "logged_success": false,
+   "truth_feasible": false,
+   "as_logged": {
+    "grasp_ok": false,
+    "all_ok": false,
+    "candidate_idx": null,
+    "wall": 0.0076868534088134766
+   }
+  },
+  {
+   "call_id": "standard-2026-007A-2-direct-0-r",
+   "layout_id": "standard-2026-007A",
+   "k": 2,
+   "target": "cream_cheese_1",
+   "band": "blocked",
+   "logged_grasp_ok": true,
+   "logged_candidate_idx": 1,
+   "logged_success": true,
+   "truth_feasible": false,
+   "as_logged": {
+    "grasp_ok": true,
+    "all_ok": true,
+    "candidate_idx": 1,
+    "wall": 0.01908278465270996
+   }
+  },
+  {
+   "call_id": "standard-2026-006A-0-direct-0",
+   "layout_id": "standard-2026-006A",
+   "k": 0,
+   "target": "cream_cheese_1",
+   "band": "blocked",
+   "logged_grasp_ok": true,
+   "logged_candidate_idx": 0,
+   "logged_success": false,
+   "truth_feasible": false,
+   "as_logged": {
+    "grasp_ok": true,
+    "all_ok": true,
+    "candidate_idx": 0,
+    "wall": 0.0344691276550293
+   }
+  },
+  {
+   "call_id": "standard-2026-011B-1-direct-0",
+   "layout_id": "standard-2026-011B",
+   "k": 1,
+   "target": "cream_cheese_1",
+   "band": "free",
+   "logged_grasp_ok": true,
+   "logged_candidate_idx": 0,
+   "logged_success": true,
+   "truth_feasible": true,
+   "as_logged": {
+    "grasp_ok": true,
+    "all_ok": true,
+    "candidate_idx": 0,
+    "wall": 0.02107858657836914
+   }
+  },
+  {
+   "call_id": "standard-2026-010B-0-direct-0-r",
+   "layout_id": "standard-2026-010B",
+   "k": 0,
+   "target": "cream_cheese_1",
+   "band": "blocked",
+   "logged_grasp_ok": false,
+   "logged_candidate_idx": null,
+   "logged_success": false,
+   "truth_feasible": true,
+   "as_logged": {
+    "grasp_ok": false,
+    "all_ok": false,
+    "candidate_idx": null,
+    "wall": 0.015184879302978516
+   }
+  },
+  {
+   "call_id": "standard-2026-033B-2-direct-0",
+   "layout_id": "standard-2026-033B",
+   "k": 2,
+   "target": "cream_cheese_1",
+   "band": "blocked",
+   "logged_grasp_ok": true,
+   "logged_candidate_idx": 2,
+   "logged_success": true,
+   "truth_feasible": false,
+   "as_logged": {
+    "grasp_ok": true,
+    "all_ok": true,
+    "candidate_idx": 2,
+    "wall": 0.07763314247131348
+   }
+  },
+  {
+   "call_id": "standard-2026-019B-0-direct-0",
+   "layout_id": "standard-2026-019B",
+   "k": 0,
+   "target": "cream_cheese_1",
+   "band": "near",
+   "logged_grasp_ok": true,
+   "logged_candidate_idx": 0,
+   "logged_success": true,
+   "truth_feasible": true,
+   "as_logged": {
+    "grasp_ok": true,
+    "all_ok": true,
+    "candidate_idx": 0,
+    "wall": 0.015138864517211914
+   }
+  },
+  {
+   "call_id": "standard-2026-026B-2-direct-0-r",
+   "layout_id": "standard-2026-026B",
+   "k": 2,
+   "target": "cream_cheese_1",
+   "band": "blocked",
+   "logged_grasp_ok": false,
+   "logged_candidate_idx": null,
+   "logged_success": false,
+   "truth_feasible": false,
+   "as_logged": {
+    "grasp_ok": false,
+    "all_ok": false,
+    "candidate_idx": null,
+    "wall": 0.0077707767486572266
+   }
+  },
+  {
+   "call_id": "standard-2026-012B-0-direct-0",
+   "layout_id": "standard-2026-012B",
+   "k": 0,
+   "target": "cream_cheese_1",
+   "band": "free",
+   "logged_grasp_ok": true,
+   "logged_candidate_idx": 0,
+   "logged_success": true,
+   "truth_feasible": true,
+   "as_logged": {
+    "grasp_ok": true,
+    "all_ok": true,
+    "candidate_idx": 0,
+    "wall": 0.015123605728149414
+   }
+  },
+  {
+   "call_id": "swap-2027-007A-0-direct-0-r",
+   "layout_id": "swap-2027-007A",
+   "k": 0,
+   "target": "alphabet_soup_1",
+   "band": "free",
+   "logged_grasp_ok": true,
+   "logged_candidate_idx": 0,
+   "logged_success": true,
+   "truth_feasible": true,
+   "as_logged": {
+    "grasp_ok": true,
+    "all_ok": true,
+    "candidate_idx": 0,
+    "wall": 0.016847848892211914
+   }
+  },
+  {
+   "call_id": "standard-2026-015B-0-direct-0",
+   "layout_id": "standard-2026-015B",
+   "k": 0,
+   "target": "cream_cheese_1",
+   "band": "near",
+   "logged_grasp_ok": true,
+   "logged_candidate_idx": 0,
+   "logged_success": true,
+   "truth_feasible": true,
+   "as_logged": {
+    "grasp_ok": true,
+    "all_ok": true,
+    "candidate_idx": 0,
+    "wall": 0.014562606811523438
+   }
+  },
+  {
+   "call_id": "standard-2026-033A-1-direct-0",
+   "layout_id": "standard-2026-033A",
+   "k": 1,
+   "target": "cream_cheese_1",
+   "band": "near",
+   "logged_grasp_ok": true,
+   "logged_candidate_idx": 0,
+   "logged_success": true,
+   "truth_feasible": true,
+   "as_logged": {
+    "grasp_ok": true,
+    "all_ok": true,
+    "candidate_idx": 0,
+    "wall": 0.026658296585083008
+   }
+  },
+  {
+   "call_id": "standard-2026-037B-1-direct-0",
+   "layout_id": "standard-2026-037B",
+   "k": 1,
+   "target": "cream_cheese_1",
+   "band": "tight",
+   "logged_grasp_ok": true,
+   "logged_candidate_idx": 2,
+   "logged_success": true,
+   "truth_feasible": true,
+   "as_logged": {
+    "grasp_ok": true,
+    "all_ok": true,
+    "candidate_idx": 2,
+    "wall": 0.02143383026123047
+   }
+  },
+  {
+   "call_id": "standard-2026-035B-2-direct-0",
+   "layout_id": "standard-2026-035B",
+   "k": 2,
+   "target": "cream_cheese_1",
+   "band": "blocked",
+   "logged_grasp_ok": false,
+   "logged_candidate_idx": null,
+   "logged_success": false,
+   "truth_feasible": false,
+   "as_logged": {
+    "grasp_ok": false,
+    "all_ok": false,
+    "candidate_idx": null,
+    "wall": 0.007408857345581055
+   }
+  },
+  {
+   "call_id": "standard-2026-045B-0-direct-0",
+   "layout_id": "standard-2026-045B",
+   "k": 0,
+   "target": "cream_cheese_1",
+   "band": "near",
+   "logged_grasp_ok": true,
+   "logged_candidate_idx": 0,
+   "logged_success": true,
+   "truth_feasible": true,
+   "as_logged": {
+    "grasp_ok": true,
+    "all_ok": true,
+    "candidate_idx": 0,
+    "wall": 0.040734291076660156
+   }
+  },
+  {
+   "call_id": "swap-2027-003A-2-direct-0",
+   "layout_id": "swap-2027-003A",
+   "k": 2,
+   "target": "alphabet_soup_1",
+   "band": "tight",
+   "logged_grasp_ok": true,
+   "logged_candidate_idx": 0,
+   "logged_success": true,
+   "truth_feasible": true,
+   "as_logged": {
+    "grasp_ok": true,
+    "all_ok": true,
+    "candidate_idx": 0,
+    "wall": 0.01639723777770996
+   }
+  },
+  {
+   "call_id": "standard-2026-011B-2-direct-0",
+   "layout_id": "standard-2026-011B",
+   "k": 2,
+   "target": "cream_cheese_1",
+   "band": "free",
+   "logged_grasp_ok": true,
+   "logged_candidate_idx": 0,
+   "logged_success": true,
+   "truth_feasible": true,
+   "as_logged": {
+    "grasp_ok": true,
+    "all_ok": true,
+    "candidate_idx": 0,
+    "wall": 0.025096654891967773
+   }
+  }
+ ]
+}

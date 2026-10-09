@@ -26,3 +26,10 @@ Task: the first of the three items the user assigned to Agent B on 2026-10-08 (P
   - K `k_scripts/`: the 2026-10-07 scripts copied and re-pointed at agent11_ (sed; the reactive.py import path and xtab.py's output path changed to this workspace); outputs `out/item_K_*.txt`; plus the plan-level composition residual computed inline (recorded in the results document).
   - J not started tonight (feasibility step pending: run_agent.py's state construction to be read).
 - 2026-10-08 23:36 Interim commit of the workspace (scripts, k_scripts, outputs). Results document not yet written.
+
+## 2026-10-09 (after midnight)
+
+- 23:39 J step 0: `item_J_replan.py --mode feasibility --limit 50` through `pilot/run.sh` (CPU; EGL context on GPU 1): 50/50 re-planned verdicts equal the logged ones (15 s).
+- 23:40–23:48 J full run in tmux `cap-audit-j`: scene 1 (334 direct first attempts, variants + 32 particles, 314 s), scene 2 (144, 136 s); agreement 334/334 and 144/144. The 81 (3) `-r` ids are first executed attempts re-planned without hypotheses after a blocked first act; nothing is excluded. `item_J_replan.py` patched after the start to record the planner's detail string; `--mode variants` re-run for scene 1 (115 s) to get the detail features of the debiased variant.
+- 00:05–00:20 `item_J_summary.py`: variants, flips, particle predictor against the single-point predictors, LOPO AUC under the debiased variant (first run failed on the `-r` step lookup; fixed).
+- 2026-10-08 23:55 Results document written: `docs/capability-agent-v11-audit.md` (Sections 0–13). Pointer line appended to `docs/capability-agent-v11-results.md` (its only change). B-0026 published; commit follows. Not done: PROJECT.md sync (Agent A), T-X2 design notes (week 2).

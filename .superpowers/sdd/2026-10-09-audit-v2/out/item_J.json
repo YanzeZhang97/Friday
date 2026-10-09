@@ -1,0 +1,75 @@
+{
+ "scene1": {
+  "n": 334,
+  "agreement": 334,
+  "as_logged": {
+   "rejected": 100,
+   "accepted": 234,
+   "false_rej": 27,
+   "false_acc": 26
+  },
+  "neighbours_truth": {
+   "rejected": 95,
+   "accepted": 239,
+   "false_rej": 4,
+   "false_acc": 8
+  },
+  "neighbours_debiased": {
+   "rejected": 89,
+   "accepted": 245,
+   "false_rej": 12,
+   "false_acc": 22
+  },
+  "flips_neighbours_truth": {
+   "rej_to_acc": 29,
+   "acc_to_rej": 24
+  },
+  "flips_neighbours_debiased": {
+   "rej_to_acc": 20,
+   "acc_to_rej": 9
+  },
+  "particle": {
+   "auc_p32": 0.8693556570268899,
+   "auc_p16": 0.873921867072552,
+   "auc_single": 0.7683916793505835,
+   "auc_lopo": 0.7006595636732623,
+   "brier_p32": 0.124150390625,
+   "brier_lopo": 0.15241179746508968,
+   "brier_base": 0.1971,
+   "auc_all_p32": 0.907070707070707,
+   "auc_all_gok": 0.8112400601762304,
+   "auc_all_debiased": 0.8633569739952719,
+   "reading": "false rejections are mostly computable (dAUC >= 0.05)"
+  },
+  "lopo_debiased": {
+   "n": 89,
+   "false": 12,
+   "auc": 0.48484848484848486,
+   "reading": "body capability = computed check + constant (AUC < 0.6)"
+  }
+ },
+ "scene2": {
+  "n": 144,
+  "agreement": 144,
+  "as_logged": {
+   "rejected": 10,
+   "accepted": 134
+  },
+  "neighbours_truth": {
+   "rejected": 11,
+   "accepted": 133
+  },
+  "neighbours_debiased": {
+   "rejected": 11,
+   "accepted": 133
+  },
+  "flips_neighbours_truth": {
+   "rej_to_acc": 2,
+   "acc_to_rej": 3
+  },
+  "flips_neighbours_debiased": {
+   "rej_to_acc": 2,
+   "acc_to_rej": 3
+  }
+ }
+}

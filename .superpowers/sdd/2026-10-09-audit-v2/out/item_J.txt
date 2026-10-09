@@ -1,0 +1,17 @@
+== scene1: 334 direct calls (first executed attempts; 81 of them re-planned without hypotheses after the first act was blocked, the '-r' ids); as-logged re-planning agrees with the logged verdict in 334/334
+   as_logged            rejected 100 accepted 234 | false rejections 27/100 = 0.270; false acceptances 26/234 = 0.111
+   neighbours_truth     rejected  95 accepted 239 | false rejections 4/95 = 0.042; false acceptances 8/239 = 0.033
+   neighbours_debiased  rejected  89 accepted 245 | false rejections 12/89 = 0.135; false acceptances 22/245 = 0.090
+   flips as-logged -> neighbours_truth: rejected->accepted 29, accepted->rejected 24; of the newly accepted, truth feasible 26; of the newly rejected, truth infeasible 21
+   flips as-logged -> neighbours_debiased: rejected->accepted 20, accepted->rejected 9; of the newly accepted, truth feasible 19; of the newly rejected, truth infeasible 5
+   particle check among the 100 as-logged rejections (27 truth feasible): AUC p32 0.869, p16 0.874 | single-point: mean collision index 0.768, LOPO logistic (4 features) 0.701 | Brier p32 0.1242, LOPO 0.1524, base rate 0.1971
+   p32 distribution among rejections: feasible-labelled mean 0.735, infeasible-labelled mean 0.160; rejections with p32 >= 0.5: 33
+   over all 334 calls: AUC for truth feasibility of p32 0.907, of the binary as-logged verdict 0.811, of the binary debiased verdict 0.863
+   under the debiased variant: 89 rejections, 12 false; LOPO logistic AUC 0.485 (as logged 0.701); single feature mean collision index 0.598
+   readings: particle check -> false rejections are mostly computable (dAUC >= 0.05); LOPO under the debiased variant -> body capability = computed check + constant (AUC < 0.6)
+== scene2: 144 direct calls (first executed attempts; 3 of them re-planned without hypotheses after the first act was blocked, the '-r' ids); as-logged re-planning agrees with the logged verdict in 144/144
+   as_logged            rejected  10 accepted 134
+   neighbours_truth     rejected  11 accepted 133
+   neighbours_debiased  rejected  11 accepted 133
+   flips as-logged -> neighbours_truth: rejected->accepted 2, accepted->rejected 3
+   flips as-logged -> neighbours_debiased: rejected->accepted 2, accepted->rejected 3

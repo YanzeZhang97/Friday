@@ -1,0 +1,4473 @@
+{
+ "scene": "scene2",
+ "arm": "B2",
+ "mode": "particles",
+ "n": 144,
+ "seconds": 135.8964467048645,
+ "records": [
+  {
+   "call_id": "scene2-butter_1-2028-019B-2-direct-0",
+   "layout_id": "scene2-butter_1-2028-019B",
+   "k": 2,
+   "target": "butter_1",
+   "band": "blocked",
+   "logged_grasp_ok": false,
+   "logged_candidate_idx": null,
+   "logged_success": false,
+   "truth_feasible": null,
+   "as_logged": {
+    "grasp_ok": false,
+    "all_ok": false,
+    "candidate_idx": null,
+    "wall": 0.007761478424072266
+   },
+   "neighbours_truth": {
+    "grasp_ok": false,
+    "all_ok": false,
+    "candidate_idx": null,
+    "wall": 0.0073392391204833984
+   },
+   "neighbours_debiased": {
+    "grasp_ok": false,
+    "all_ok": false,
+    "candidate_idx": null,
+    "wall": 0.0077211856842041016
+   },
+   "particle_p32": 0.0,
+   "particle_p16": 0.0
+  },
+  {
+   "call_id": "scene2-orange_juice_1-2028-008B-1-direct-0",
+   "layout_id": "scene2-orange_juice_1-2028-008B",
+   "k": 1,
+   "target": "orange_juice_1",
+   "band": "tight",
+   "logged_grasp_ok": true,
+   "logged_candidate_idx": 0,
+   "logged_success": false,
+   "truth_feasible": null,
+   "as_logged": {
+    "grasp_ok": true,
+    "all_ok": true,
+    "candidate_idx": 0,
+    "wall": 0.01312565803527832
+   },
+   "neighbours_truth": {
+    "grasp_ok": true,
+    "all_ok": true,
+    "candidate_idx": 0,
+    "wall": 0.013535737991333008
+   },
+   "neighbours_debiased": {
+    "grasp_ok": true,
+    "all_ok": true,
+    "candidate_idx": 0,
+    "wall": 0.012894153594970703
+   },
+   "particle_p32": 1.0,
+   "particle_p16": 1.0
+  },
+  {
+   "call_id": "scene2-butter_1-2028-018B-1-direct-0",
+   "layout_id": "scene2-butter_1-2028-018B",
+   "k": 1,
+   "target": "butter_1",
+   "band": "tight",
+   "logged_grasp_ok": true,
+   "logged_candidate_idx": 0,
+   "logged_success": true,
+   "truth_feasible": null,
+   "as_logged": {
+    "grasp_ok": true,
+    "all_ok": true,
+    "candidate_idx": 0,
+    "wall": 0.014848709106445312
+   },
+   "neighbours_truth": {
+    "grasp_ok": true,
+    "all_ok": true,
+    "candidate_idx": 2,
+    "wall": 0.0196382999420166
+   },
+   "neighbours_debiased": {
+    "grasp_ok": true,
+    "all_ok": true,
+    "candidate_idx": 2,
+    "wall": 0.019065141677856445
+   },
+   "particle_p32": 0.53125,
+   "particle_p16": 0.5625
+  },
+  {
+   "call_id": "scene2-ketchup_1-2028-002B-1-direct-0",
+   "layout_id": "scene2-ketchup_1-2028-002B",
+   "k": 1,
+   "target": "ketchup_1",
+   "band": "tight",
+   "logged_grasp_ok": true,
+   "logged_candidate_idx": 0,
+   "logged_success": true,
+   "truth_feasible": null,
+   "as_logged": {
+    "grasp_ok": true,
+    "all_ok": true,
+    "candidate_idx": 0,
+    "wall": 0.018779516220092773
+   },
+   "neighbours_truth": {
+    "grasp_ok": true,
+    "all_ok": true,
+    "candidate_idx": 0,
+    "wall": 0.018807411193847656
+   },
+   "neighbours_debiased": {
+    "grasp_ok": true,
+    "all_ok": true,
+    "candidate_idx": 3,
+    "wall": 0.03540658950805664
+   },
+   "particle_p32": 1.0,
+   "particle_p16": 1.0
+  },
+  {
+   "call_id": "scene2-orange_juice_1-2028-008B-2-direct-0",
+   "layout_id": "scene2-orange_juice_1-2028-008B",
+   "k": 2,
+   "target": "orange_juice_1",
+   "band": "tight",
+   "logged_grasp_ok": true,
+   "logged_candidate_idx": 0,
+   "logged_success": true,
+   "truth_feasible": null,
+   "as_logged": {
+    "grasp_ok": true,
+    "all_ok": true,
+    "candidate_idx": 0,
+    "wall": 0.014822959899902344
+   },
+   "neighbours_truth": {
+    "grasp_ok": true,
+    "all_ok": true,
+    "candidate_idx": 0,
+    "wall": 0.014029741287231445
+   },
+   "neighbours_debiased": {
+    "grasp_ok": true,
+    "all_ok": true,
+    "candidate_idx": 0,
+    "wall": 0.014154672622680664
+   },
+   "particle_p32": 1.0,
+   "particle_p16": 1.0
+  },
+  {
+   "call_id": "scene2-butter_1-2028-021B-1-direct-0",
+   "layout_id": "scene2-butter_1-2028-021B",
+   "k": 1,
+   "target": "butter_1",
+   "band": "tight",
+   "logged_grasp_ok": true,
+   "logged_candidate_idx": 0,
+   "logged_success": true,
+   "truth_feasible": null,
+   "as_logged": {
+    "grasp_ok": true,
+    "all_ok": true,
+    "candidate_idx": 0,
+    "wall": 0.016640901565551758
+   },
+   "neighbours_truth": {
+    "grasp_ok": true,
+    "all_ok": true,
+    "candidate_idx": 0,
+    "wall": 0.01624774932861328
+   },
+   "neighbours_debiased": {
+    "grasp_ok": true,
+    "all_ok": true,
+    "candidate_idx": 0,
+    "wall": 0.01603555679321289
+   },
+   "particle_p32": 0.875,
+   "particle_p16": 0.9375
+  },
+  {
+   "call_id": "scene2-orange_juice_1-2028-007A-0-direct-0",
+   "layout_id": "scene2-orange_juice_1-2028-007A",
+   "k": 0,
+   "target": "orange_juice_1",
+   "band": "tight",
+   "logged_grasp_ok": true,
+   "logged_candidate_idx": 0,
+   "logged_success": true,
+   "truth_feasible": null,
+   "as_logged": {
+    "grasp_ok": true,
+    "all_ok": true,
+    "candidate_idx": 0,
+    "wall": 0.014012336730957031
+   },
+   "neighbours_truth": {
+    "grasp_ok": true,
+    "all_ok": true,
+    "candidate_idx": 0,
+    "wall": 0.013597726821899414
+   },
+   "neighbours_debiased": {
+    "grasp_ok": true,
+    "all_ok": true,
+    "candidate_idx": 0,
+    "wall": 0.01357269287109375
+   },
+   "particle_p32": 1.0,
+   "particle_p16": 1.0
+  },
+  {
+   "call_id": "scene2-butter_1-2028-018A-1-direct-0",
+   "layout_id": "scene2-butter_1-2028-018A",
+   "k": 1,
+   "target": "butter_1",
+   "band": "blocked",
+   "logged_grasp_ok": false,
+   "logged_candidate_idx": null,
+   "logged_success": false,
+   "truth_feasible": null,
+   "as_logged": {
+    "grasp_ok": false,
+    "all_ok": false,
+    "candidate_idx": null,
+    "wall": 0.005472660064697266
+   },
+   "neighbours_truth": {
+    "grasp_ok": true,
+    "all_ok": true,
+    "candidate_idx": 2,
+    "wall": 0.01797652244567871
+   },
+   "neighbours_debiased": {
+    "grasp_ok": true,
+    "all_ok": true,
+    "candidate_idx": 2,
+    "wall": 0.01829361915588379
+   },
+   "particle_p32": 0.75,
+   "particle_p16": 0.75
+  },
+  {
+   "call_id": "scene2-orange_juice_1-2028-008A-0-direct-0",
+   "layout_id": "scene2-orange_juice_1-2028-008A",
+   "k": 0,
+   "target": "orange_juice_1",
+   "band": "tight",
+   "logged_grasp_ok": true,
+   "logged_candidate_idx": 0,
+   "logged_success": true,
+   "truth_feasible": null,
+   "as_logged": {
+    "grasp_ok": true,
+    "all_ok": true,
+    "candidate_idx": 0,
+    "wall": 0.015576839447021484
+   },
+   "neighbours_truth": {
+    "grasp_ok": true,
+    "all_ok": true,
+    "candidate_idx": 0,
+    "wall": 0.01512765884399414
+   },
+   "neighbours_debiased": {
+    "grasp_ok": true,
+    "all_ok": true,
+    "candidate_idx": 0,
+    "wall": 0.015151739120483398
+   },
+   "particle_p32": 1.0,
+   "particle_p16": 1.0
+  },
+  {
+   "call_id": "scene2-orange_juice_1-2028-006B-0-direct-0",
+   "layout_id": "scene2-orange_juice_1-2028-006B",
+   "k": 0,
+   "target": "orange_juice_1",
+   "band": "near",
+   "logged_grasp_ok": true,
+   "logged_candidate_idx": 1,
+   "logged_success": true,
+   "truth_feasible": null,
+   "as_logged": {
+    "grasp_ok": true,
+    "all_ok": true,
+    "candidate_idx": 1,
+    "wall": 0.03312349319458008
+   },
+   "neighbours_truth": {
+    "grasp_ok": true,
+    "all_ok": true,
+    "candidate_idx": 1,
+    "wall": 0.01977705955505371
+   },
+   "neighbours_debiased": {
+    "grasp_ok": true,
+    "all_ok": true,
+    "candidate_idx": 1,
+    "wall": 0.04656529426574707
+   },
+   "particle_p32": 1.0,
+   "particle_p16": 1.0
+  },
+  {
+   "call_id": "scene2-milk_1-2028-017B-1-direct-0",
+   "layout_id": "scene2-milk_1-2028-017B",
+   "k": 1,
+   "target": "milk_1",
+   "band": "tight",
+   "logged_grasp_ok": true,
+   "logged_candidate_idx": 0,
+   "logged_success": true,
+   "truth_feasible": null,
+   "as_logged": {
+    "grasp_ok": true,
+    "all_ok": true,
+    "candidate_idx": 0,
+    "wall": 0.0160672664642334
+   },
+   "neighbours_truth": {
+    "grasp_ok": true,
+    "all_ok": true,
+    "candidate_idx": 0,
+    "wall": 0.015589237213134766
+   },
+   "neighbours_debiased": {
+    "grasp_ok": true,
+    "all_ok": true,
+    "candidate_idx": 0,
+    "wall": 0.015634536743164062
+   },
+   "particle_p32": 1.0,
+   "particle_p16": 1.0
+  },
+  {
+   "call_id": "scene2-ketchup_1-2028-000B-2-direct-0",
+   "layout_id": "scene2-ketchup_1-2028-000B",
+   "k": 2,
+   "target": "ketchup_1",
+   "band": "near",
+   "logged_grasp_ok": true,
+   "logged_candidate_idx": 0,
+   "logged_success": true,
+   "truth_feasible": null,
+   "as_logged": {
+    "grasp_ok": true,
+    "all_ok": true,
+    "candidate_idx": 0,
+    "wall": 0.01637578010559082
+   },
+   "neighbours_truth": {
+    "grasp_ok": true,
+    "all_ok": true,
+    "candidate_idx": 0,
+    "wall": 0.01589798927307129
+   },
+   "neighbours_debiased": {
+    "grasp_ok": true,
+    "all_ok": true,
+    "candidate_idx": 0,
+    "wall": 0.015702486038208008
+   },
+   "particle_p32": 1.0,
+   "particle_p16": 1.0
+  },
+  {
+   "call_id": "scene2-milk_1-2028-017A-0-direct-0",
+   "layout_id": "scene2-milk_1-2028-017A",
+   "k": 0,
+   "target": "milk_1",
+   "band": "free",
+   "logged_grasp_ok": true,
+   "logged_candidate_idx": 0,
+   "logged_success": true,
+   "truth_feasible": null,
+   "as_logged": {
+    "grasp_ok": true,
+    "all_ok": true,
+    "candidate_idx": 0,
+    "wall": 0.016733884811401367
+   },
+   "neighbours_truth": {
+    "grasp_ok": true,
+    "all_ok": true,
+    "candidate_idx": 0,
+    "wall": 0.01535654067993164
+   },
+   "neighbours_debiased": {
+    "grasp_ok": true,
+    "all_ok": true,
+    "candidate_idx": 0,
+    "wall": 0.015416622161865234
+   },
+   "particle_p32": 1.0,
+   "particle_p16": 1.0
+  },
+  {
+   "call_id": "scene2-butter_1-2028-023B-1-direct-0",
+   "layout_id": "scene2-butter_1-2028-023B",
+   "k": 1,
+   "target": "butter_1",
+   "band": "near",
+   "logged_grasp_ok": true,
+   "logged_candidate_idx": 0,
+   "logged_success": true,
+   "truth_feasible": null,
+   "as_logged": {
+    "grasp_ok": true,
+    "all_ok": true,
+    "candidate_idx": 0,
+    "wall": 0.016286134719848633
+   },
+   "neighbours_truth": {
+    "grasp_ok": true,
+    "all_ok": true,
+    "candidate_idx": 0,
+    "wall": 0.0157926082611084
+   },
+   "neighbours_debiased": {
+    "grasp_ok": true,
+    "all_ok": true,
+    "candidate_idx": 0,
+    "wall": 0.01575779914855957
+   },
+   "particle_p32": 1.0,
+   "particle_p16": 1.0
+  },
+  {
+   "call_id": "scene2-orange_juice_1-2028-011A-2-direct-0",
+   "layout_id": "scene2-orange_juice_1-2028-011A",
+   "k": 2,
+   "target": "orange_juice_1",
+   "band": "free",
+   "logged_grasp_ok": true,
+   "logged_candidate_idx": 0,
+   "logged_success": true,
+   "truth_feasible": null,
+   "as_logged": {
+    "grasp_ok": true,
+    "all_ok": true,
+    "candidate_idx": 0,
+    "wall": 0.014801979064941406
+   },
+   "neighbours_truth": {
+    "grasp_ok": true,
+    "all_ok": true,
+    "candidate_idx": 0,
+    "wall": 0.015105962753295898
+   },
+   "neighbours_debiased": {
+    "grasp_ok": true,
+    "all_ok": true,
+    "candidate_idx": 0,
+    "wall": 0.014391183853149414
+   },
+   "particle_p32": 1.0,
+   "particle_p16": 1.0
+  },
+  {
+   "call_id": "scene2-milk_1-2028-015A-1-direct-0",
+   "layout_id": "scene2-milk_1-2028-015A",
+   "k": 1,
+   "target": "milk_1",
+   "band": "near",
+   "logged_grasp_ok": true,
+   "logged_candidate_idx": 0,
+   "logged_success": true,
+   "truth_feasible": null,
+   "as_logged": {
+    "grasp_ok": true,
+    "all_ok": true,
+    "candidate_idx": 0,
+    "wall": 0.017462491989135742
+   },
+   "neighbours_truth": {
+    "grasp_ok": true,
+    "all_ok": true,
+    "candidate_idx": 0,
+    "wall": 0.016420602798461914
+   },
+   "neighbours_debiased": {
+    "grasp_ok": true,
+    "all_ok": true,
+    "candidate_idx": 0,
+    "wall": 0.01521444320678711
+   },
+   "particle_p32": 1.0,
+   "particle_p16": 1.0
+  },
+  {
+   "call_id": "scene2-orange_juice_1-2028-006A-1-direct-0",
+   "layout_id": "scene2-orange_juice_1-2028-006A",
+   "k": 1,
+   "target": "orange_juice_1",
+   "band": "blocked",
+   "logged_grasp_ok": true,
+   "logged_candidate_idx": 0,
+   "logged_success": true,
+   "truth_feasible": null,
+   "as_logged": {
+    "grasp_ok": true,
+    "all_ok": true,
+    "candidate_idx": 0,
+    "wall": 0.013707399368286133
+   },
+   "neighbours_truth": {
+    "grasp_ok": true,
+    "all_ok": true,
+    "candidate_idx": 0,
+    "wall": 0.01299905776977539
+   },
+   "neighbours_debiased": {
+    "grasp_ok": true,
+    "all_ok": true,
+    "candidate_idx": 0,
+    "wall": 0.013054370880126953
+   },
+   "particle_p32": 1.0,
+   "particle_p16": 1.0
+  },
+  {
+   "call_id": "scene2-orange_juice_1-2028-010B-1-direct-0",
+   "layout_id": "scene2-orange_juice_1-2028-010B",
+   "k": 1,
+   "target": "orange_juice_1",
+   "band": "near",
+   "logged_grasp_ok": true,
+   "logged_candidate_idx": 1,
+   "logged_success": true,
+   "truth_feasible": null,
+   "as_logged": {
+    "grasp_ok": true,
+    "all_ok": true,
+    "candidate_idx": 1,
+    "wall": 0.0194399356842041
+   },
+   "neighbours_truth": {
+    "grasp_ok": true,
+    "all_ok": true,
+    "candidate_idx": 1,
+    "wall": 0.019380807876586914
+   },
+   "neighbours_debiased": {
+    "grasp_ok": true,
+    "all_ok": true,
+    "candidate_idx": 1,
+    "wall": 0.020132064819335938
+   },
+   "particle_p32": 1.0,
+   "particle_p16": 1.0
+  },
+  {
+   "call_id": "scene2-milk_1-2028-015A-2-direct-0",
+   "layout_id": "scene2-milk_1-2028-015A",
+   "k": 2,
+   "target": "milk_1",
+   "band": "near",
+   "logged_grasp_ok": true,
+   "logged_candidate_idx": 0,
+   "logged_success": true,
+   "truth_feasible": null,
+   "as_logged": {
+    "grasp_ok": true,
+    "all_ok": true,
+    "candidate_idx": 0,
+    "wall": 0.017360687255859375
+   },
+   "neighbours_truth": {
+    "grasp_ok": true,
+    "all_ok": true,
+    "candidate_idx": 0,
+    "wall": 0.01673722267150879
+   },
+   "neighbours_debiased": {
+    "grasp_ok": true,
+    "all_ok": true,
+    "candidate_idx": 0,
+    "wall": 0.015402078628540039
+   },
+   "particle_p32": 1.0,
+   "particle_p16": 1.0
+  },
+  {
+   "call_id": "scene2-butter_1-2028-022B-1-direct-0",
+   "layout_id": "scene2-butter_1-2028-022B",
+   "k": 1,
+   "target": "butter_1",
+   "band": "tight",
+   "logged_grasp_ok": true,
+   "logged_candidate_idx": 0,
+   "logged_success": true,
+   "truth_feasible": null,
+   "as_logged": {
+    "grasp_ok": true,
+    "all_ok": true,
+    "candidate_idx": 0,
+    "wall": 0.017022132873535156
+   },
+   "neighbours_truth": {
+    "grasp_ok": true,
+    "all_ok": true,
+    "candidate_idx": 0,
+    "wall": 0.01640772819519043
+   },
+   "neighbours_debiased": {
+    "grasp_ok": true,
+    "all_ok": true,
+    "candidate_idx": 0,
+    "wall": 0.015246391296386719
+   },
+   "particle_p32": 1.0,
+   "particle_p16": 1.0
+  },
+  {
+   "call_id": "scene2-butter_1-2028-021A-2-direct-0",
+   "layout_id": "scene2-butter_1-2028-021A",
+   "k": 2,
+   "target": "butter_1",
+   "band": "near",
+   "logged_grasp_ok": true,
+   "logged_candidate_idx": 0,
+   "logged_success": true,
+   "truth_feasible": null,
+   "as_logged": {
+    "grasp_ok": true,
+    "all_ok": true,
+    "candidate_idx": 0,
+    "wall": 0.017614126205444336
+   },
+   "neighbours_truth": {
+    "grasp_ok": true,
+    "all_ok": true,
+    "candidate_idx": 0,
+    "wall": 0.01609516143798828
+   },
+   "neighbours_debiased": {
+    "grasp_ok": true,
+    "all_ok": true,
+    "candidate_idx": 0,
+    "wall": 0.01606130599975586
+   },
+   "particle_p32": 1.0,
+   "particle_p16": 1.0
+  },
+  {
+   "call_id": "scene2-butter_1-2028-018B-0-direct-0",
+   "layout_id": "scene2-butter_1-2028-018B",
+   "k": 0,
+   "target": "butter_1",
+   "band": "tight",
+   "logged_grasp_ok": true,
+   "logged_candidate_idx": 2,
+   "logged_success": true,
+   "truth_feasible": null,
+   "as_logged": {
+    "grasp_ok": true,
+    "all_ok": true,
+    "candidate_idx": 2,
+    "wall": 0.02004408836364746
+   },
+   "neighbours_truth": {
+    "grasp_ok": false,
+    "all_ok": false,
+    "candidate_idx": null,
+    "wall": 0.008531570434570312
+   },
+   "neighbours_debiased": {
+    "grasp_ok": false,
+    "all_ok": false,
+    "candidate_idx": null,
+    "wall": 0.009028434753417969
+   },
+   "particle_p32": 0.0625,
+   "particle_p16": 0.0625
+  },
+  {
+   "call_id": "scene2-ketchup_1-2028-002A-1-direct-0",
+   "layout_id": "scene2-ketchup_1-2028-002A",
+   "k": 1,
+   "target": "ketchup_1",
+   "band": "tight",
+   "logged_grasp_ok": true,
+   "logged_candidate_idx": 0,
+   "logged_success": true,
+   "truth_feasible": null,
+   "as_logged": {
+    "grasp_ok": true,
+    "all_ok": true,
+    "candidate_idx": 0,
+    "wall": 0.01721477508544922
+   },
+   "neighbours_truth": {
+    "grasp_ok": true,
+    "all_ok": true,
+    "candidate_idx": 0,
+    "wall": 0.016826868057250977
+   },
+   "neighbours_debiased": {
+    "grasp_ok": true,
+    "all_ok": true,
+    "candidate_idx": 0,
+    "wall": 0.0168149471282959
+   },
+   "particle_p32": 1.0,
+   "particle_p16": 1.0
+  },
+  {
+   "call_id": "scene2-butter_1-2028-020A-2-direct-0",
+   "layout_id": "scene2-butter_1-2028-020A",
+   "k": 2,
+   "target": "butter_1",
+   "band": "tight",
+   "logged_grasp_ok": true,
+   "logged_candidate_idx": 0,
+   "logged_success": true,
+   "truth_feasible": null,
+   "as_logged": {
+    "grasp_ok": true,
+    "all_ok": true,
+    "candidate_idx": 0,
+    "wall": 0.014923095703125
+   },
+   "neighbours_truth": {
+    "grasp_ok": true,
+    "all_ok": true,
+    "candidate_idx": 0,
+    "wall": 0.015917301177978516
+   },
+   "neighbours_debiased": {
+    "grasp_ok": true,
+    "all_ok": true,
+    "candidate_idx": 0,
+    "wall": 0.014632463455200195
+   },
+   "particle_p32": 1.0,
+   "particle_p16": 1.0
+  },
+  {
+   "call_id": "scene2-milk_1-2028-017B-0-direct-0",
+   "layout_id": "scene2-milk_1-2028-017B",
+   "k": 0,
+   "target": "milk_1",
+   "band": "tight",
+   "logged_grasp_ok": true,
+   "logged_candidate_idx": 0,
+   "logged_success": true,
+   "truth_feasible": null,
+   "as_logged": {
+    "grasp_ok": true,
+    "all_ok": true,
+    "candidate_idx": 0,
+    "wall": 0.017499208450317383
+   },
+   "neighbours_truth": {
+    "grasp_ok": true,
+    "all_ok": true,
+    "candidate_idx": 0,
+    "wall": 0.01617598533630371
+   },
+   "neighbours_debiased": {
+    "grasp_ok": true,
+    "all_ok": true,
+    "candidate_idx": 0,
+    "wall": 0.01548314094543457
+   },
+   "particle_p32": 1.0,
+   "particle_p16": 1.0
+  },
+  {
+   "call_id": "scene2-butter_1-2028-022A-2-direct-0",
+   "layout_id": "scene2-butter_1-2028-022A",
+   "k": 2,
+   "target": "butter_1",
+   "band": "near",
+   "logged_grasp_ok": true,
+   "logged_candidate_idx": 0,
+   "logged_success": true,
+   "truth_feasible": null,
+   "as_logged": {
+    "grasp_ok": true,
+    "all_ok": true,
+    "candidate_idx": 0,
+    "wall": 0.016449928283691406
+   },
+   "neighbours_truth": {
+    "grasp_ok": true,
+    "all_ok": true,
+    "candidate_idx": 0,
+    "wall": 0.015753507614135742
+   },
+   "neighbours_debiased": {
+    "grasp_ok": true,
+    "all_ok": true,
+    "candidate_idx": 0,
+    "wall": 0.015824556350708008
+   },
+   "particle_p32": 1.0,
+   "particle_p16": 1.0
+  },
+  {
+   "call_id": "scene2-milk_1-2028-013B-0-direct-0",
+   "layout_id": "scene2-milk_1-2028-013B",
+   "k": 0,
+   "target": "milk_1",
+   "band": "free",
+   "logged_grasp_ok": true,
+   "logged_candidate_idx": 0,
+   "logged_success": true,
+   "truth_feasible": null,
+   "as_logged": {
+    "grasp_ok": true,
+    "all_ok": true,
+    "candidate_idx": 0,
+    "wall": 0.014560937881469727
+   },
+   "neighbours_truth": {
+    "grasp_ok": true,
+    "all_ok": true,
+    "candidate_idx": 0,
+    "wall": 0.014936447143554688
+   },
+   "neighbours_debiased": {
+    "grasp_ok": true,
+    "all_ok": true,
+    "candidate_idx": 0,
+    "wall": 0.014346599578857422
+   },
+   "particle_p32": 1.0,
+   "particle_p16": 1.0
+  },
+  {
+   "call_id": "scene2-milk_1-2028-015B-0-direct-0",
+   "layout_id": "scene2-milk_1-2028-015B",
+   "k": 0,
+   "target": "milk_1",
+   "band": "near",
+   "logged_grasp_ok": true,
+   "logged_candidate_idx": 0,
+   "logged_success": true,
+   "truth_feasible": null,
+   "as_logged": {
+    "grasp_ok": true,
+    "all_ok": true,
+    "candidate_idx": 0,
+    "wall": 0.014923810958862305
+   },
+   "neighbours_truth": {
+    "grasp_ok": true,
+    "all_ok": true,
+    "candidate_idx": 0,
+    "wall": 0.01522207260131836
+   },
+   "neighbours_debiased": {
+    "grasp_ok": true,
+    "all_ok": true,
+    "candidate_idx": 0,
+    "wall": 0.014533281326293945
+   },
+   "particle_p32": 1.0,
+   "particle_p16": 1.0
+  },
+  {
+   "call_id": "scene2-orange_juice_1-2028-008A-2-direct-0",
+   "layout_id": "scene2-orange_juice_1-2028-008A",
+   "k": 2,
+   "target": "orange_juice_1",
+   "band": "tight",
+   "logged_grasp_ok": true,
+   "logged_candidate_idx": 0,
+   "logged_success": true,
+   "truth_feasible": null,
+   "as_logged": {
+    "grasp_ok": true,
+    "all_ok": true,
+    "candidate_idx": 0,
+    "wall": 0.014318227767944336
+   },
+   "neighbours_truth": {
+    "grasp_ok": true,
+    "all_ok": true,
+    "candidate_idx": 0,
+    "wall": 0.013596773147583008
+   },
+   "neighbours_debiased": {
+    "grasp_ok": true,
+    "all_ok": true,
+    "candidate_idx": 0,
+    "wall": 0.01358485221862793
+   },
+   "particle_p32": 1.0,
+   "particle_p16": 1.0
+  },
+  {
+   "call_id": "scene2-butter_1-2028-023B-0-direct-0",
+   "layout_id": "scene2-butter_1-2028-023B",
+   "k": 0,
+   "target": "butter_1",
+   "band": "near",
+   "logged_grasp_ok": true,
+   "logged_candidate_idx": 0,
+   "logged_success": true,
+   "truth_feasible": null,
+   "as_logged": {
+    "grasp_ok": true,
+    "all_ok": true,
+    "candidate_idx": 0,
+    "wall": 0.014669418334960938
+   },
+   "neighbours_truth": {
+    "grasp_ok": true,
+    "all_ok": true,
+    "candidate_idx": 0,
+    "wall": 0.014234066009521484
+   },
+   "neighbours_debiased": {
+    "grasp_ok": true,
+    "all_ok": true,
+    "candidate_idx": 0,
+    "wall": 0.01433420181274414
+   },
+   "particle_p32": 1.0,
+   "particle_p16": 1.0
+  },
+  {
+   "call_id": "scene2-milk_1-2028-012A-0-direct-0",
+   "layout_id": "scene2-milk_1-2028-012A",
+   "k": 0,
+   "target": "milk_1",
+   "band": "blocked",
+   "logged_grasp_ok": true,
+   "logged_candidate_idx": 0,
+   "logged_success": true,
+   "truth_feasible": null,
+   "as_logged": {
+    "grasp_ok": true,
+    "all_ok": true,
+    "candidate_idx": 0,
+    "wall": 0.013058185577392578
+   },
+   "neighbours_truth": {
+    "grasp_ok": true,
+    "all_ok": true,
+    "candidate_idx": 1,
+    "wall": 0.01885986328125
+   },
+   "neighbours_debiased": {
+    "grasp_ok": true,
+    "all_ok": true,
+    "candidate_idx": 1,
+    "wall": 0.018888473510742188
+   },
+   "particle_p32": 0.90625,
+   "particle_p16": 0.9375
+  },
+  {
+   "call_id": "scene2-orange_juice_1-2028-009A-0-direct-0",
+   "layout_id": "scene2-orange_juice_1-2028-009A",
+   "k": 0,
+   "target": "orange_juice_1",
+   "band": "near",
+   "logged_grasp_ok": true,
+   "logged_candidate_idx": 0,
+   "logged_success": false,
+   "truth_feasible": null,
+   "as_logged": {
+    "grasp_ok": true,
+    "all_ok": true,
+    "candidate_idx": 0,
+    "wall": 0.013128995895385742
+   },
+   "neighbours_truth": {
+    "grasp_ok": true,
+    "all_ok": true,
+    "candidate_idx": 0,
+    "wall": 0.013202905654907227
+   },
+   "neighbours_debiased": {
+    "grasp_ok": true,
+    "all_ok": true,
+    "candidate_idx": 0,
+    "wall": 0.012674570083618164
+   },
+   "particle_p32": 1.0,
+   "particle_p16": 1.0
+  },
+  {
+   "call_id": "scene2-ketchup_1-2028-000A-1-direct-0",
+   "layout_id": "scene2-ketchup_1-2028-000A",
+   "k": 1,
+   "target": "ketchup_1",
+   "band": "blocked",
+   "logged_grasp_ok": true,
+   "logged_candidate_idx": 3,
+   "logged_success": true,
+   "truth_feasible": null,
+   "as_logged": {
+    "grasp_ok": true,
+    "all_ok": true,
+    "candidate_idx": 3,
+    "wall": 0.0319514274597168
+   },
+   "neighbours_truth": {
+    "grasp_ok": false,
+    "all_ok": false,
+    "candidate_idx": null,
+    "wall": 0.022898435592651367
+   },
+   "neighbours_debiased": {
+    "grasp_ok": false,
+    "all_ok": false,
+    "candidate_idx": null,
+    "wall": 0.0225067138671875
+   },
+   "particle_p32": 0.0,
+   "particle_p16": 0.0
+  },
+  {
+   "call_id": "scene2-orange_juice_1-2028-011B-2-direct-0",
+   "layout_id": "scene2-orange_juice_1-2028-011B",
+   "k": 2,
+   "target": "orange_juice_1",
+   "band": "near",
+   "logged_grasp_ok": true,
+   "logged_candidate_idx": 0,
+   "logged_success": true,
+   "truth_feasible": null,
+   "as_logged": {
+    "grasp_ok": true,
+    "all_ok": true,
+    "candidate_idx": 0,
+    "wall": 0.01593756675720215
+   },
+   "neighbours_truth": {
+    "grasp_ok": true,
+    "all_ok": true,
+    "candidate_idx": 0,
+    "wall": 0.015561580657958984
+   },
+   "neighbours_debiased": {
+    "grasp_ok": true,
+    "all_ok": true,
+    "candidate_idx": 0,
+    "wall": 0.0156252384185791
+   },
+   "particle_p32": 1.0,
+   "particle_p16": 1.0
+  },
+  {
+   "call_id": "scene2-ketchup_1-2028-000A-2-direct-0",
+   "layout_id": "scene2-ketchup_1-2028-000A",
+   "k": 2,
+   "target": "ketchup_1",
+   "band": "blocked",
+   "logged_grasp_ok": false,
+   "logged_candidate_idx": null,
+   "logged_success": false,
+   "truth_feasible": null,
+   "as_logged": {
+    "grasp_ok": false,
+    "all_ok": false,
+    "candidate_idx": null,
+    "wall": 0.023825407028198242
+   },
+   "neighbours_truth": {
+    "grasp_ok": false,
+    "all_ok": false,
+    "candidate_idx": null,
+    "wall": 0.0235135555267334
+   },
+   "neighbours_debiased": {
+    "grasp_ok": false,
+    "all_ok": false,
+    "candidate_idx": null,
+    "wall": 0.023193836212158203
+   },
+   "particle_p32": 0.6875,
+   "particle_p16": 0.5625
+  },
+  {
+   "call_id": "scene2-butter_1-2028-019A-0-direct-0",
+   "layout_id": "scene2-butter_1-2028-019A",
+   "k": 0,
+   "target": "butter_1",
+   "band": "tight",
+   "logged_grasp_ok": true,
+   "logged_candidate_idx": 2,
+   "logged_success": true,
+   "truth_feasible": null,
+   "as_logged": {
+    "grasp_ok": true,
+    "all_ok": true,
+    "candidate_idx": 2,
+    "wall": 0.023630857467651367
+   },
+   "neighbours_truth": {
+    "grasp_ok": true,
+    "all_ok": true,
+    "candidate_idx": 2,
+    "wall": 0.02459859848022461
+   },
+   "neighbours_debiased": {
+    "grasp_ok": true,
+    "all_ok": true,
+    "candidate_idx": 2,
+    "wall": 0.024744510650634766
+   },
+   "particle_p32": 0.96875,
+   "particle_p16": 0.9375
+  },
+  {
+   "call_id": "scene2-ketchup_1-2028-001B-2-direct-0",
+   "layout_id": "scene2-ketchup_1-2028-001B",
+   "k": 2,
+   "target": "ketchup_1",
+   "band": "free",
+   "logged_grasp_ok": true,
+   "logged_candidate_idx": 0,
+   "logged_success": true,
+   "truth_feasible": null,
+   "as_logged": {
+    "grasp_ok": true,
+    "all_ok": true,
+    "candidate_idx": 0,
+    "wall": 0.01654219627380371
+   },
+   "neighbours_truth": {
+    "grasp_ok": true,
+    "all_ok": true,
+    "candidate_idx": 0,
+    "wall": 0.016138315200805664
+   },
+   "neighbours_debiased": {
+    "grasp_ok": true,
+    "all_ok": true,
+    "candidate_idx": 0,
+    "wall": 0.01622605323791504
+   },
+   "particle_p32": 1.0,
+   "particle_p16": 1.0
+  },
+  {
+   "call_id": "scene2-milk_1-2028-012A-2-direct-0",
+   "layout_id": "scene2-milk_1-2028-012A",
+   "k": 2,
+   "target": "milk_1",
+   "band": "blocked",
+   "logged_grasp_ok": true,
+   "logged_candidate_idx": 0,
+   "logged_success": true,
+   "truth_feasible": null,
+   "as_logged": {
+    "grasp_ok": true,
+    "all_ok": true,
+    "candidate_idx": 0,
+    "wall": 0.014862298965454102
+   },
+   "neighbours_truth": {
+    "grasp_ok": true,
+    "all_ok": true,
+    "candidate_idx": 1,
+    "wall": 0.0200955867767334
+   },
+   "neighbours_debiased": {
+    "grasp_ok": true,
+    "all_ok": true,
+    "candidate_idx": 1,
+    "wall": 0.019290447235107422
+   },
+   "particle_p32": 1.0,
+   "particle_p16": 1.0
+  },
+  {
+   "call_id": "scene2-milk_1-2028-014B-0-direct-0",
+   "layout_id": "scene2-milk_1-2028-014B",
+   "k": 0,
+   "target": "milk_1",
+   "band": "free",
+   "logged_grasp_ok": true,
+   "logged_candidate_idx": 0,
+   "logged_success": true,
+   "truth_feasible": null,
+   "as_logged": {
+    "grasp_ok": true,
+    "all_ok": true,
+    "candidate_idx": 0,
+    "wall": 0.016129493713378906
+   },
+   "neighbours_truth": {
+    "grasp_ok": true,
+    "all_ok": true,
+    "candidate_idx": 0,
+    "wall": 0.01577615737915039
+   },
+   "neighbours_debiased": {
+    "grasp_ok": true,
+    "all_ok": true,
+    "candidate_idx": 0,
+    "wall": 0.01567697525024414
+   },
+   "particle_p32": 1.0,
+   "particle_p16": 1.0
+  },
+  {
+   "call_id": "scene2-butter_1-2028-020B-2-direct-0",
+   "layout_id": "scene2-butter_1-2028-020B",
+   "k": 2,
+   "target": "butter_1",
+   "band": "blocked",
+   "logged_grasp_ok": false,
+   "logged_candidate_idx": null,
+   "logged_success": false,
+   "truth_feasible": null,
+   "as_logged": {
+    "grasp_ok": false,
+    "all_ok": false,
+    "candidate_idx": null,
+    "wall": 0.009495019912719727
+   },
+   "neighbours_truth": {
+    "grasp_ok": false,
+    "all_ok": false,
+    "candidate_idx": null,
+    "wall": 0.009078741073608398
+   },
+   "neighbours_debiased": {
+    "grasp_ok": false,
+    "all_ok": false,
+    "candidate_idx": null,
+    "wall": 0.008977174758911133
+   },
+   "particle_p32": 0.0,
+   "particle_p16": 0.0
+  },
+  {
+   "call_id": "scene2-ketchup_1-2028-003B-2-direct-0",
+   "layout_id": "scene2-ketchup_1-2028-003B",
+   "k": 2,
+   "target": "ketchup_1",
+   "band": "near",
+   "logged_grasp_ok": true,
+   "logged_candidate_idx": 0,
+   "logged_success": true,
+   "truth_feasible": null,
+   "as_logged": {
+    "grasp_ok": true,
+    "all_ok": true,
+    "candidate_idx": 0,
+    "wall": 0.018100500106811523
+   },
+   "neighbours_truth": {
+    "grasp_ok": true,
+    "all_ok": true,
+    "candidate_idx": 0,
+    "wall": 0.017596960067749023
+   },
+   "neighbours_debiased": {
+    "grasp_ok": true,
+    "all_ok": true,
+    "candidate_idx": 0,
+    "wall": 0.017528533935546875
+   },
+   "particle_p32": 1.0,
+   "particle_p16": 1.0
+  },
+  {
+   "call_id": "scene2-milk_1-2028-014A-1-direct-0",
+   "layout_id": "scene2-milk_1-2028-014A",
+   "k": 1,
+   "target": "milk_1",
+   "band": "tight",
+   "logged_grasp_ok": true,
+   "logged_candidate_idx": 0,
+   "logged_success": true,
+   "truth_feasible": null,
+   "as_logged": {
+    "grasp_ok": true,
+    "all_ok": true,
+    "candidate_idx": 0,
+    "wall": 0.015440225601196289
+   },
+   "neighbours_truth": {
+    "grasp_ok": true,
+    "all_ok": true,
+    "candidate_idx": 0,
+    "wall": 0.015021085739135742
+   },
+   "neighbours_debiased": {
+    "grasp_ok": true,
+    "all_ok": true,
+    "candidate_idx": 0,
+    "wall": 0.015089035034179688
+   },
+   "particle_p32": 1.0,
+   "particle_p16": 1.0
+  },
+  {
+   "call_id": "scene2-milk_1-2028-016B-1-direct-0",
+   "layout_id": "scene2-milk_1-2028-016B",
+   "k": 1,
+   "target": "milk_1",
+   "band": "free",
+   "logged_grasp_ok": true,
+   "logged_candidate_idx": 0,
+   "logged_success": true,
+   "truth_feasible": null,
+   "as_logged": {
+    "grasp_ok": true,
+    "all_ok": true,
+    "candidate_idx": 0,
+    "wall": 0.014035701751708984
+   },
+   "neighbours_truth": {
+    "grasp_ok": true,
+    "all_ok": true,
+    "candidate_idx": 0,
+    "wall": 0.013561248779296875
+   },
+   "neighbours_debiased": {
+    "grasp_ok": true,
+    "all_ok": true,
+    "candidate_idx": 0,
+    "wall": 0.01348114013671875
+   },
+   "particle_p32": 1.0,
+   "particle_p16": 1.0
+  },
+  {
+   "call_id": "scene2-butter_1-2028-020B-1-direct-0",
+   "layout_id": "scene2-butter_1-2028-020B",
+   "k": 1,
+   "target": "butter_1",
+   "band": "blocked",
+   "logged_grasp_ok": false,
+   "logged_candidate_idx": null,
+   "logged_success": false,
+   "truth_feasible": null,
+   "as_logged": {
+    "grasp_ok": false,
+    "all_ok": false,
+    "candidate_idx": null,
+    "wall": 0.009415149688720703
+   },
+   "neighbours_truth": {
+    "grasp_ok": false,
+    "all_ok": false,
+    "candidate_idx": null,
+    "wall": 0.008922576904296875
+   },
+   "neighbours_debiased": {
+    "grasp_ok": false,
+    "all_ok": false,
+    "candidate_idx": null,
+    "wall": 0.008955955505371094
+   },
+   "particle_p32": 0.0,
+   "particle_p16": 0.0
+  },
+  {
+   "call_id": "scene2-orange_juice_1-2028-006A-0-direct-0",
+   "layout_id": "scene2-orange_juice_1-2028-006A",
+   "k": 0,
+   "target": "orange_juice_1",
+   "band": "blocked",
+   "logged_grasp_ok": true,
+   "logged_candidate_idx": 0,
+   "logged_success": true,
+   "truth_feasible": null,
+   "as_logged": {
+    "grasp_ok": true,
+    "all_ok": true,
+    "candidate_idx": 0,
+    "wall": 0.013613462448120117
+   },
+   "neighbours_truth": {
+    "grasp_ok": true,
+    "all_ok": true,
+    "candidate_idx": 0,
+    "wall": 0.013278007507324219
+   },
+   "neighbours_debiased": {
+    "grasp_ok": true,
+    "all_ok": true,
+    "candidate_idx": 0,
+    "wall": 0.01306915283203125
+   },
+   "particle_p32": 0.96875,
+   "particle_p16": 1.0
+  },
+  {
+   "call_id": "scene2-ketchup_1-2028-003A-2-direct-0",
+   "layout_id": "scene2-ketchup_1-2028-003A",
+   "k": 2,
+   "target": "ketchup_1",
+   "band": "near",
+   "logged_grasp_ok": true,
+   "logged_candidate_idx": 0,
+   "logged_success": true,
+   "truth_feasible": null,
+   "as_logged": {
+    "grasp_ok": true,
+    "all_ok": true,
+    "candidate_idx": 0,
+    "wall": 0.01789569854736328
+   },
+   "neighbours_truth": {
+    "grasp_ok": true,
+    "all_ok": true,
+    "candidate_idx": 0,
+    "wall": 0.017559528350830078
+   },
+   "neighbours_debiased": {
+    "grasp_ok": true,
+    "all_ok": true,
+    "candidate_idx": 0,
+    "wall": 0.017522573471069336
+   },
+   "particle_p32": 1.0,
+   "particle_p16": 1.0
+  },
+  {
+   "call_id": "scene2-milk_1-2028-015A-0-direct-0",
+   "layout_id": "scene2-milk_1-2028-015A",
+   "k": 0,
+   "target": "milk_1",
+   "band": "near",
+   "logged_grasp_ok": true,
+   "logged_candidate_idx": 0,
+   "logged_success": true,
+   "truth_feasible": null,
+   "as_logged": {
+    "grasp_ok": true,
+    "all_ok": true,
+    "candidate_idx": 0,
+    "wall": 0.015579938888549805
+   },
+   "neighbours_truth": {
+    "grasp_ok": true,
+    "all_ok": true,
+    "candidate_idx": 0,
+    "wall": 0.016197919845581055
+   },
+   "neighbours_debiased": {
+    "grasp_ok": true,
+    "all_ok": true,
+    "candidate_idx": 0,
+    "wall": 0.015465974807739258
+   },
+   "particle_p32": 1.0,
+   "particle_p16": 1.0
+  },
+  {
+   "call_id": "scene2-ketchup_1-2028-005B-1-direct-0",
+   "layout_id": "scene2-ketchup_1-2028-005B",
+   "k": 1,
+   "target": "ketchup_1",
+   "band": "free",
+   "logged_grasp_ok": true,
+   "logged_candidate_idx": 0,
+   "logged_success": true,
+   "truth_feasible": null,
+   "as_logged": {
+    "grasp_ok": true,
+    "all_ok": true,
+    "candidate_idx": 0,
+    "wall": 0.018090486526489258
+   },
+   "neighbours_truth": {
+    "grasp_ok": true,
+    "all_ok": true,
+    "candidate_idx": 0,
+    "wall": 0.017268896102905273
+   },
+   "neighbours_debiased": {
+    "grasp_ok": true,
+    "all_ok": true,
+    "candidate_idx": 0,
+    "wall": 0.017312288284301758
+   },
+   "particle_p32": 1.0,
+   "particle_p16": 1.0
+  },
+  {
+   "call_id": "scene2-ketchup_1-2028-001B-1-direct-0",
+   "layout_id": "scene2-ketchup_1-2028-001B",
+   "k": 1,
+   "target": "ketchup_1",
+   "band": "free",
+   "logged_grasp_ok": true,
+   "logged_candidate_idx": 0,
+   "logged_success": true,
+   "truth_feasible": null,
+   "as_logged": {
+    "grasp_ok": true,
+    "all_ok": true,
+    "candidate_idx": 0,
+    "wall": 0.017488479614257812
+   },
+   "neighbours_truth": {
+    "grasp_ok": true,
+    "all_ok": true,
+    "candidate_idx": 0,
+    "wall": 0.0160977840423584
+   },
+   "neighbours_debiased": {
+    "grasp_ok": true,
+    "all_ok": true,
+    "candidate_idx": 0,
+    "wall": 0.017244815826416016
+   },
+   "particle_p32": 1.0,
+   "particle_p16": 1.0
+  },
+  {
+   "call_id": "scene2-ketchup_1-2028-004B-0-direct-0",
+   "layout_id": "scene2-ketchup_1-2028-004B",
+   "k": 0,
+   "target": "ketchup_1",
+   "band": "near",
+   "logged_grasp_ok": true,
+   "logged_candidate_idx": 1,
+   "logged_success": true,
+   "truth_feasible": null,
+   "as_logged": {
+    "grasp_ok": true,
+    "all_ok": true,
+    "candidate_idx": 1,
+    "wall": 0.02221512794494629
+   },
+   "neighbours_truth": {
+    "grasp_ok": true,
+    "all_ok": true,
+    "candidate_idx": 0,
+    "wall": 0.017008066177368164
+   },
+   "neighbours_debiased": {
+    "grasp_ok": true,
+    "all_ok": true,
+    "candidate_idx": 0,
+    "wall": 0.017466068267822266
+   },
+   "particle_p32": 1.0,
+   "particle_p16": 1.0
+  },
+  {
+   "call_id": "scene2-butter_1-2028-019B-0-direct-0",
+   "layout_id": "scene2-butter_1-2028-019B",
+   "k": 0,
+   "target": "butter_1",
+   "band": "blocked",
+   "logged_grasp_ok": false,
+   "logged_candidate_idx": null,
+   "logged_success": false,
+   "truth_feasible": null,
+   "as_logged": {
+    "grasp_ok": false,
+    "all_ok": false,
+    "candidate_idx": null,
+    "wall": 0.00999903678894043
+   },
+   "neighbours_truth": {
+    "grasp_ok": false,
+    "all_ok": false,
+    "candidate_idx": null,
+    "wall": 0.010244607925415039
+   },
+   "neighbours_debiased": {
+    "grasp_ok": false,
+    "all_ok": false,
+    "candidate_idx": null,
+    "wall": 0.01014399528503418
+   },
+   "particle_p32": 0.0,
+   "particle_p16": 0.0
+  },
+  {
+   "call_id": "scene2-ketchup_1-2028-004A-1-direct-0",
+   "layout_id": "scene2-ketchup_1-2028-004A",
+   "k": 1,
+   "target": "ketchup_1",
+   "band": "near",
+   "logged_grasp_ok": true,
+   "logged_candidate_idx": 0,
+   "logged_success": true,
+   "truth_feasible": null,
+   "as_logged": {
+    "grasp_ok": true,
+    "all_ok": true,
+    "candidate_idx": 0,
+    "wall": 0.017478466033935547
+   },
+   "neighbours_truth": {
+    "grasp_ok": true,
+    "all_ok": true,
+    "candidate_idx": 0,
+    "wall": 0.017456531524658203
+   },
+   "neighbours_debiased": {
+    "grasp_ok": true,
+    "all_ok": true,
+    "candidate_idx": 0,
+    "wall": 0.01692652702331543
+   },
+   "particle_p32": 1.0,
+   "particle_p16": 1.0
+  },
+  {
+   "call_id": "scene2-orange_juice_1-2028-007A-1-direct-0",
+   "layout_id": "scene2-orange_juice_1-2028-007A",
+   "k": 1,
+   "target": "orange_juice_1",
+   "band": "tight",
+   "logged_grasp_ok": true,
+   "logged_candidate_idx": 0,
+   "logged_success": true,
+   "truth_feasible": null,
+   "as_logged": {
+    "grasp_ok": true,
+    "all_ok": true,
+    "candidate_idx": 0,
+    "wall": 0.013458013534545898
+   },
+   "neighbours_truth": {
+    "grasp_ok": true,
+    "all_ok": true,
+    "candidate_idx": 0,
+    "wall": 0.013477325439453125
+   },
+   "neighbours_debiased": {
+    "grasp_ok": true,
+    "all_ok": true,
+    "candidate_idx": 0,
+    "wall": 0.013034343719482422
+   },
+   "particle_p32": 1.0,
+   "particle_p16": 1.0
+  },
+  {
+   "call_id": "scene2-butter_1-2028-020B-0-direct-0",
+   "layout_id": "scene2-butter_1-2028-020B",
+   "k": 0,
+   "target": "butter_1",
+   "band": "blocked",
+   "logged_grasp_ok": false,
+   "logged_candidate_idx": null,
+   "logged_success": false,
+   "truth_feasible": null,
+   "as_logged": {
+    "grasp_ok": false,
+    "all_ok": false,
+    "candidate_idx": null,
+    "wall": 0.009281396865844727
+   },
+   "neighbours_truth": {
+    "grasp_ok": false,
+    "all_ok": false,
+    "candidate_idx": null,
+    "wall": 0.00887751579284668
+   },
+   "neighbours_debiased": {
+    "grasp_ok": false,
+    "all_ok": false,
+    "candidate_idx": null,
+    "wall": 0.00886225700378418
+   },
+   "particle_p32": 0.03125,
+   "particle_p16": 0.0
+  },
+  {
+   "call_id": "scene2-ketchup_1-2028-001A-2-direct-0",
+   "layout_id": "scene2-ketchup_1-2028-001A",
+   "k": 2,
+   "target": "ketchup_1",
+   "band": "tight",
+   "logged_grasp_ok": true,
+   "logged_candidate_idx": 0,
+   "logged_success": true,
+   "truth_feasible": null,
+   "as_logged": {
+    "grasp_ok": true,
+    "all_ok": true,
+    "candidate_idx": 0,
+    "wall": 0.01728963851928711
+   },
+   "neighbours_truth": {
+    "grasp_ok": true,
+    "all_ok": true,
+    "candidate_idx": 0,
+    "wall": 0.016907453536987305
+   },
+   "neighbours_debiased": {
+    "grasp_ok": true,
+    "all_ok": true,
+    "candidate_idx": 0,
+    "wall": 0.016421079635620117
+   },
+   "particle_p32": 1.0,
+   "particle_p16": 1.0
+  },
+  {
+   "call_id": "scene2-butter_1-2028-018A-2-direct-0",
+   "layout_id": "scene2-butter_1-2028-018A",
+   "k": 2,
+   "target": "butter_1",
+   "band": "blocked",
+   "logged_grasp_ok": false,
+   "logged_candidate_idx": null,
+   "logged_success": false,
+   "truth_feasible": null,
+   "as_logged": {
+    "grasp_ok": false,
+    "all_ok": false,
+    "candidate_idx": null,
+    "wall": 0.006951332092285156
+   },
+   "neighbours_truth": {
+    "grasp_ok": false,
+    "all_ok": false,
+    "candidate_idx": null,
+    "wall": 0.0072019100189208984
+   },
+   "neighbours_debiased": {
+    "grasp_ok": false,
+    "all_ok": false,
+    "candidate_idx": null,
+    "wall": 0.004696369171142578
+   },
+   "particle_p32": 0.4375,
+   "particle_p16": 0.4375
+  },
+  {
+   "call_id": "scene2-orange_juice_1-2028-007A-2-direct-0",
+   "layout_id": "scene2-orange_juice_1-2028-007A",
+   "k": 2,
+   "target": "orange_juice_1",
+   "band": "tight",
+   "logged_grasp_ok": true,
+   "logged_candidate_idx": 0,
+   "logged_success": true,
+   "truth_feasible": null,
+   "as_logged": {
+    "grasp_ok": true,
+    "all_ok": true,
+    "candidate_idx": 0,
+    "wall": 0.013461828231811523
+   },
+   "neighbours_truth": {
+    "grasp_ok": true,
+    "all_ok": true,
+    "candidate_idx": 0,
+    "wall": 0.01373744010925293
+   },
+   "neighbours_debiased": {
+    "grasp_ok": true,
+    "all_ok": true,
+    "candidate_idx": 0,
+    "wall": 0.013306617736816406
+   },
+   "particle_p32": 1.0,
+   "particle_p16": 1.0
+  },
+  {
+   "call_id": "scene2-ketchup_1-2028-001B-0-direct-0",
+   "layout_id": "scene2-ketchup_1-2028-001B",
+   "k": 0,
+   "target": "ketchup_1",
+   "band": "free",
+   "logged_grasp_ok": true,
+   "logged_candidate_idx": 0,
+   "logged_success": true,
+   "truth_feasible": null,
+   "as_logged": {
+    "grasp_ok": true,
+    "all_ok": true,
+    "candidate_idx": 0,
+    "wall": 0.017195940017700195
+   },
+   "neighbours_truth": {
+    "grasp_ok": true,
+    "all_ok": true,
+    "candidate_idx": 0,
+    "wall": 0.016694068908691406
+   },
+   "neighbours_debiased": {
+    "grasp_ok": true,
+    "all_ok": true,
+    "candidate_idx": 0,
+    "wall": 0.01751565933227539
+   },
+   "particle_p32": 1.0,
+   "particle_p16": 1.0
+  },
+  {
+   "call_id": "scene2-butter_1-2028-022A-1-direct-0",
+   "layout_id": "scene2-butter_1-2028-022A",
+   "k": 1,
+   "target": "butter_1",
+   "band": "near",
+   "logged_grasp_ok": true,
+   "logged_candidate_idx": 0,
+   "logged_success": true,
+   "truth_feasible": null,
+   "as_logged": {
+    "grasp_ok": true,
+    "all_ok": true,
+    "candidate_idx": 0,
+    "wall": 0.015474557876586914
+   },
+   "neighbours_truth": {
+    "grasp_ok": true,
+    "all_ok": true,
+    "candidate_idx": 0,
+    "wall": 0.015195846557617188
+   },
+   "neighbours_debiased": {
+    "grasp_ok": true,
+    "all_ok": true,
+    "candidate_idx": 0,
+    "wall": 0.015207529067993164
+   },
+   "particle_p32": 1.0,
+   "particle_p16": 1.0
+  },
+  {
+   "call_id": "scene2-butter_1-2028-019A-2-direct-0",
+   "layout_id": "scene2-butter_1-2028-019A",
+   "k": 2,
+   "target": "butter_1",
+   "band": "tight",
+   "logged_grasp_ok": true,
+   "logged_candidate_idx": 2,
+   "logged_success": true,
+   "truth_feasible": null,
+   "as_logged": {
+    "grasp_ok": true,
+    "all_ok": true,
+    "candidate_idx": 2,
+    "wall": 0.02477288246154785
+   },
+   "neighbours_truth": {
+    "grasp_ok": true,
+    "all_ok": true,
+    "candidate_idx": 2,
+    "wall": 0.02453756332397461
+   },
+   "neighbours_debiased": {
+    "grasp_ok": true,
+    "all_ok": true,
+    "candidate_idx": 2,
+    "wall": 0.024817705154418945
+   },
+   "particle_p32": 1.0,
+   "particle_p16": 1.0
+  },
+  {
+   "call_id": "scene2-ketchup_1-2028-003B-1-direct-0",
+   "layout_id": "scene2-ketchup_1-2028-003B",
+   "k": 1,
+   "target": "ketchup_1",
+   "band": "near",
+   "logged_grasp_ok": true,
+   "logged_candidate_idx": 0,
+   "logged_success": true,
+   "truth_feasible": null,
+   "as_logged": {
+    "grasp_ok": true,
+    "all_ok": true,
+    "candidate_idx": 0,
+    "wall": 0.017652511596679688
+   },
+   "neighbours_truth": {
+    "grasp_ok": true,
+    "all_ok": true,
+    "candidate_idx": 0,
+    "wall": 0.01719212532043457
+   },
+   "neighbours_debiased": {
+    "grasp_ok": true,
+    "all_ok": true,
+    "candidate_idx": 0,
+    "wall": 0.01707625389099121
+   },
+   "particle_p32": 1.0,
+   "particle_p16": 1.0
+  },
+  {
+   "call_id": "scene2-ketchup_1-2028-003A-1-direct-0",
+   "layout_id": "scene2-ketchup_1-2028-003A",
+   "k": 1,
+   "target": "ketchup_1",
+   "band": "near",
+   "logged_grasp_ok": true,
+   "logged_candidate_idx": 0,
+   "logged_success": true,
+   "truth_feasible": null,
+   "as_logged": {
+    "grasp_ok": true,
+    "all_ok": true,
+    "candidate_idx": 0,
+    "wall": 0.017772912979125977
+   },
+   "neighbours_truth": {
+    "grasp_ok": true,
+    "all_ok": true,
+    "candidate_idx": 0,
+    "wall": 0.018250465393066406
+   },
+   "neighbours_debiased": {
+    "grasp_ok": true,
+    "all_ok": true,
+    "candidate_idx": 0,
+    "wall": 0.017310380935668945
+   },
+   "particle_p32": 1.0,
+   "particle_p16": 1.0
+  },
+  {
+   "call_id": "scene2-butter_1-2028-019B-1-direct-0",
+   "layout_id": "scene2-butter_1-2028-019B",
+   "k": 1,
+   "target": "butter_1",
+   "band": "blocked",
+   "logged_grasp_ok": false,
+   "logged_candidate_idx": null,
+   "logged_success": false,
+   "truth_feasible": null,
+   "as_logged": {
+    "grasp_ok": false,
+    "all_ok": false,
+    "candidate_idx": null,
+    "wall": 0.009611845016479492
+   },
+   "neighbours_truth": {
+    "grasp_ok": false,
+    "all_ok": false,
+    "candidate_idx": null,
+    "wall": 0.009660720825195312
+   },
+   "neighbours_debiased": {
+    "grasp_ok": false,
+    "all_ok": false,
+    "candidate_idx": null,
+    "wall": 0.009088754653930664
+   },
+   "particle_p32": 0.0,
+   "particle_p16": 0.0
+  },
+  {
+   "call_id": "scene2-milk_1-2028-014A-0-direct-0",
+   "layout_id": "scene2-milk_1-2028-014A",
+   "k": 0,
+   "target": "milk_1",
+   "band": "tight",
+   "logged_grasp_ok": true,
+   "logged_candidate_idx": 0,
+   "logged_success": true,
+   "truth_feasible": null,
+   "as_logged": {
+    "grasp_ok": true,
+    "all_ok": true,
+    "candidate_idx": 0,
+    "wall": 0.017705678939819336
+   },
+   "neighbours_truth": {
+    "grasp_ok": true,
+    "all_ok": true,
+    "candidate_idx": 3,
+    "wall": 0.031238555908203125
+   },
+   "neighbours_debiased": {
+    "grasp_ok": true,
+    "all_ok": true,
+    "candidate_idx": 0,
+    "wall": 0.017436981201171875
+   },
+   "particle_p32": 1.0,
+   "particle_p16": 1.0
+  },
+  {
+   "call_id": "scene2-butter_1-2028-023A-1-direct-0",
+   "layout_id": "scene2-butter_1-2028-023A",
+   "k": 1,
+   "target": "butter_1",
+   "band": "free",
+   "logged_grasp_ok": true,
+   "logged_candidate_idx": 0,
+   "logged_success": true,
+   "truth_feasible": null,
+   "as_logged": {
+    "grasp_ok": true,
+    "all_ok": true,
+    "candidate_idx": 0,
+    "wall": 0.016368627548217773
+   },
+   "neighbours_truth": {
+    "grasp_ok": true,
+    "all_ok": true,
+    "candidate_idx": 0,
+    "wall": 0.015886306762695312
+   },
+   "neighbours_debiased": {
+    "grasp_ok": true,
+    "all_ok": true,
+    "candidate_idx": 0,
+    "wall": 0.015863895416259766
+   },
+   "particle_p32": 1.0,
+   "particle_p16": 1.0
+  },
+  {
+   "call_id": "scene2-milk_1-2028-013B-2-direct-0",
+   "layout_id": "scene2-milk_1-2028-013B",
+   "k": 2,
+   "target": "milk_1",
+   "band": "free",
+   "logged_grasp_ok": true,
+   "logged_candidate_idx": 0,
+   "logged_success": false,
+   "truth_feasible": null,
+   "as_logged": {
+    "grasp_ok": true,
+    "all_ok": true,
+    "candidate_idx": 0,
+    "wall": 0.014018058776855469
+   },
+   "neighbours_truth": {
+    "grasp_ok": true,
+    "all_ok": true,
+    "candidate_idx": 0,
+    "wall": 0.014594793319702148
+   },
+   "neighbours_debiased": {
+    "grasp_ok": true,
+    "all_ok": true,
+    "candidate_idx": 0,
+    "wall": 0.013769388198852539
+   },
+   "particle_p32": 1.0,
+   "particle_p16": 1.0
+  },
+  {
+   "call_id": "scene2-ketchup_1-2028-000B-1-direct-0",
+   "layout_id": "scene2-ketchup_1-2028-000B",
+   "k": 1,
+   "target": "ketchup_1",
+   "band": "near",
+   "logged_grasp_ok": true,
+   "logged_candidate_idx": 0,
+   "logged_success": true,
+   "truth_feasible": null,
+   "as_logged": {
+    "grasp_ok": true,
+    "all_ok": true,
+    "candidate_idx": 0,
+    "wall": 0.01599407196044922
+   },
+   "neighbours_truth": {
+    "grasp_ok": true,
+    "all_ok": true,
+    "candidate_idx": 0,
+    "wall": 0.015637874603271484
+   },
+   "neighbours_debiased": {
+    "grasp_ok": true,
+    "all_ok": true,
+    "candidate_idx": 0,
+    "wall": 0.01567363739013672
+   },
+   "particle_p32": 1.0,
+   "particle_p16": 1.0
+  },
+  {
+   "call_id": "scene2-orange_juice_1-2028-009A-1-direct-0",
+   "layout_id": "scene2-orange_juice_1-2028-009A",
+   "k": 1,
+   "target": "orange_juice_1",
+   "band": "near",
+   "logged_grasp_ok": true,
+   "logged_candidate_idx": 0,
+   "logged_success": true,
+   "truth_feasible": null,
+   "as_logged": {
+    "grasp_ok": true,
+    "all_ok": true,
+    "candidate_idx": 0,
+    "wall": 0.013070344924926758
+   },
+   "neighbours_truth": {
+    "grasp_ok": true,
+    "all_ok": true,
+    "candidate_idx": 0,
+    "wall": 0.01324915885925293
+   },
+   "neighbours_debiased": {
+    "grasp_ok": true,
+    "all_ok": true,
+    "candidate_idx": 0,
+    "wall": 0.012675285339355469
+   },
+   "particle_p32": 1.0,
+   "particle_p16": 1.0
+  },
+  {
+   "call_id": "scene2-milk_1-2028-016A-2-direct-0-r",
+   "layout_id": "scene2-milk_1-2028-016A",
+   "k": 2,
+   "target": "milk_1",
+   "band": "near",
+   "logged_grasp_ok": true,
+   "logged_candidate_idx": 1,
+   "logged_success": true,
+   "truth_feasible": null,
+   "as_logged": {
+    "grasp_ok": true,
+    "all_ok": true,
+    "candidate_idx": 1,
+    "wall": 0.0204925537109375
+   },
+   "neighbours_truth": {
+    "grasp_ok": true,
+    "all_ok": true,
+    "candidate_idx": 0,
+    "wall": 0.013898372650146484
+   },
+   "neighbours_debiased": {
+    "grasp_ok": true,
+    "all_ok": true,
+    "candidate_idx": 0,
+    "wall": 0.014202594757080078
+   },
+   "particle_p32": 1.0,
+   "particle_p16": 1.0
+  },
+  {
+   "call_id": "scene2-ketchup_1-2028-002B-2-direct-0",
+   "layout_id": "scene2-ketchup_1-2028-002B",
+   "k": 2,
+   "target": "ketchup_1",
+   "band": "tight",
+   "logged_grasp_ok": true,
+   "logged_candidate_idx": 2,
+   "logged_success": true,
+   "truth_feasible": null,
+   "as_logged": {
+    "grasp_ok": true,
+    "all_ok": true,
+    "candidate_idx": 2,
+    "wall": 0.02314138412475586
+   },
+   "neighbours_truth": {
+    "grasp_ok": true,
+    "all_ok": true,
+    "candidate_idx": 3,
+    "wall": 0.0303342342376709
+   },
+   "neighbours_debiased": {
+    "grasp_ok": true,
+    "all_ok": true,
+    "candidate_idx": 2,
+    "wall": 0.023104429244995117
+   },
+   "particle_p32": 1.0,
+   "particle_p16": 1.0
+  },
+  {
+   "call_id": "scene2-milk_1-2028-012B-0-direct-0",
+   "layout_id": "scene2-milk_1-2028-012B",
+   "k": 0,
+   "target": "milk_1",
+   "band": "near",
+   "logged_grasp_ok": true,
+   "logged_candidate_idx": 0,
+   "logged_success": true,
+   "truth_feasible": null,
+   "as_logged": {
+    "grasp_ok": true,
+    "all_ok": true,
+    "candidate_idx": 0,
+    "wall": 0.013334512710571289
+   },
+   "neighbours_truth": {
+    "grasp_ok": true,
+    "all_ok": true,
+    "candidate_idx": 0,
+    "wall": 0.012854814529418945
+   },
+   "neighbours_debiased": {
+    "grasp_ok": true,
+    "all_ok": true,
+    "candidate_idx": 0,
+    "wall": 0.012897968292236328
+   },
+   "particle_p32": 1.0,
+   "particle_p16": 1.0
+  },
+  {
+   "call_id": "scene2-ketchup_1-2028-000B-0-direct-0",
+   "layout_id": "scene2-ketchup_1-2028-000B",
+   "k": 0,
+   "target": "ketchup_1",
+   "band": "near",
+   "logged_grasp_ok": true,
+   "logged_candidate_idx": 0,
+   "logged_success": true,
+   "truth_feasible": null,
+   "as_logged": {
+    "grasp_ok": true,
+    "all_ok": true,
+    "candidate_idx": 0,
+    "wall": 0.0161283016204834
+   },
+   "neighbours_truth": {
+    "grasp_ok": true,
+    "all_ok": true,
+    "candidate_idx": 0,
+    "wall": 0.01555323600769043
+   },
+   "neighbours_debiased": {
+    "grasp_ok": true,
+    "all_ok": true,
+    "candidate_idx": 0,
+    "wall": 0.01553654670715332
+   },
+   "particle_p32": 1.0,
+   "particle_p16": 1.0
+  },
+  {
+   "call_id": "scene2-butter_1-2028-023A-0-direct-0",
+   "layout_id": "scene2-butter_1-2028-023A",
+   "k": 0,
+   "target": "butter_1",
+   "band": "free",
+   "logged_grasp_ok": true,
+   "logged_candidate_idx": 0,
+   "logged_success": true,
+   "truth_feasible": null,
+   "as_logged": {
+    "grasp_ok": true,
+    "all_ok": true,
+    "candidate_idx": 0,
+    "wall": 0.014890432357788086
+   },
+   "neighbours_truth": {
+    "grasp_ok": true,
+    "all_ok": true,
+    "candidate_idx": 0,
+    "wall": 0.014484882354736328
+   },
+   "neighbours_debiased": {
+    "grasp_ok": true,
+    "all_ok": true,
+    "candidate_idx": 0,
+    "wall": 0.014472246170043945
+   },
+   "particle_p32": 1.0,
+   "particle_p16": 1.0
+  },
+  {
+   "call_id": "scene2-milk_1-2028-017A-1-direct-0",
+   "layout_id": "scene2-milk_1-2028-017A",
+   "k": 1,
+   "target": "milk_1",
+   "band": "free",
+   "logged_grasp_ok": true,
+   "logged_candidate_idx": 0,
+   "logged_success": true,
+   "truth_feasible": null,
+   "as_logged": {
+    "grasp_ok": true,
+    "all_ok": true,
+    "candidate_idx": 0,
+    "wall": 0.01785445213317871
+   },
+   "neighbours_truth": {
+    "grasp_ok": true,
+    "all_ok": true,
+    "candidate_idx": 0,
+    "wall": 0.01765275001525879
+   },
+   "neighbours_debiased": {
+    "grasp_ok": true,
+    "all_ok": true,
+    "candidate_idx": 0,
+    "wall": 0.018476009368896484
+   },
+   "particle_p32": 1.0,
+   "particle_p16": 1.0
+  },
+  {
+   "call_id": "scene2-ketchup_1-2028-002B-0-direct-0",
+   "layout_id": "scene2-ketchup_1-2028-002B",
+   "k": 0,
+   "target": "ketchup_1",
+   "band": "tight",
+   "logged_grasp_ok": true,
+   "logged_candidate_idx": 0,
+   "logged_success": true,
+   "truth_feasible": null,
+   "as_logged": {
+    "grasp_ok": true,
+    "all_ok": true,
+    "candidate_idx": 0,
+    "wall": 0.01948237419128418
+   },
+   "neighbours_truth": {
+    "grasp_ok": true,
+    "all_ok": true,
+    "candidate_idx": 0,
+    "wall": 0.019806385040283203
+   },
+   "neighbours_debiased": {
+    "grasp_ok": true,
+    "all_ok": true,
+    "candidate_idx": 0,
+    "wall": 0.022366762161254883
+   },
+   "particle_p32": 1.0,
+   "particle_p16": 1.0
+  },
+  {
+   "call_id": "scene2-milk_1-2028-015B-1-direct-0",
+   "layout_id": "scene2-milk_1-2028-015B",
+   "k": 1,
+   "target": "milk_1",
+   "band": "near",
+   "logged_grasp_ok": true,
+   "logged_candidate_idx": 0,
+   "logged_success": true,
+   "truth_feasible": null,
+   "as_logged": {
+    "grasp_ok": true,
+    "all_ok": true,
+    "candidate_idx": 0,
+    "wall": 0.015450716018676758
+   },
+   "neighbours_truth": {
+    "grasp_ok": true,
+    "all_ok": true,
+    "candidate_idx": 0,
+    "wall": 0.015740633010864258
+   },
+   "neighbours_debiased": {
+    "grasp_ok": true,
+    "all_ok": true,
+    "candidate_idx": 0,
+    "wall": 0.015142202377319336
+   },
+   "particle_p32": 1.0,
+   "particle_p16": 1.0
+  },
+  {
+   "call_id": "scene2-ketchup_1-2028-005A-0-direct-0",
+   "layout_id": "scene2-ketchup_1-2028-005A",
+   "k": 0,
+   "target": "ketchup_1",
+   "band": "free",
+   "logged_grasp_ok": true,
+   "logged_candidate_idx": 0,
+   "logged_success": true,
+   "truth_feasible": null,
+   "as_logged": {
+    "grasp_ok": true,
+    "all_ok": true,
+    "candidate_idx": 0,
+    "wall": 0.01807999610900879
+   },
+   "neighbours_truth": {
+    "grasp_ok": true,
+    "all_ok": true,
+    "candidate_idx": 0,
+    "wall": 0.017930030822753906
+   },
+   "neighbours_debiased": {
+    "grasp_ok": true,
+    "all_ok": true,
+    "candidate_idx": 0,
+    "wall": 0.01826643943786621
+   },
+   "particle_p32": 1.0,
+   "particle_p16": 1.0
+  },
+  {
+   "call_id": "scene2-orange_juice_1-2028-011A-0-direct-0",
+   "layout_id": "scene2-orange_juice_1-2028-011A",
+   "k": 0,
+   "target": "orange_juice_1",
+   "band": "free",
+   "logged_grasp_ok": true,
+   "logged_candidate_idx": 0,
+   "logged_success": true,
+   "truth_feasible": null,
+   "as_logged": {
+    "grasp_ok": true,
+    "all_ok": true,
+    "candidate_idx": 0,
+    "wall": 0.015485525131225586
+   },
+   "neighbours_truth": {
+    "grasp_ok": true,
+    "all_ok": true,
+    "candidate_idx": 0,
+    "wall": 0.01510763168334961
+   },
+   "neighbours_debiased": {
+    "grasp_ok": true,
+    "all_ok": true,
+    "candidate_idx": 0,
+    "wall": 0.015021562576293945
+   },
+   "particle_p32": 1.0,
+   "particle_p16": 1.0
+  },
+  {
+   "call_id": "scene2-ketchup_1-2028-005B-2-direct-0",
+   "layout_id": "scene2-ketchup_1-2028-005B",
+   "k": 2,
+   "target": "ketchup_1",
+   "band": "free",
+   "logged_grasp_ok": true,
+   "logged_candidate_idx": 0,
+   "logged_success": true,
+   "truth_feasible": null,
+   "as_logged": {
+    "grasp_ok": true,
+    "all_ok": true,
+    "candidate_idx": 0,
+    "wall": 0.016831159591674805
+   },
+   "neighbours_truth": {
+    "grasp_ok": true,
+    "all_ok": true,
+    "candidate_idx": 0,
+    "wall": 0.017203330993652344
+   },
+   "neighbours_debiased": {
+    "grasp_ok": true,
+    "all_ok": true,
+    "candidate_idx": 0,
+    "wall": 0.016379356384277344
+   },
+   "particle_p32": 1.0,
+   "particle_p16": 1.0
+  },
+  {
+   "call_id": "scene2-milk_1-2028-013A-2-direct-0",
+   "layout_id": "scene2-milk_1-2028-013A",
+   "k": 2,
+   "target": "milk_1",
+   "band": "tight",
+   "logged_grasp_ok": true,
+   "logged_candidate_idx": 0,
+   "logged_success": true,
+   "truth_feasible": null,
+   "as_logged": {
+    "grasp_ok": true,
+    "all_ok": true,
+    "candidate_idx": 0,
+    "wall": 0.01423954963684082
+   },
+   "neighbours_truth": {
+    "grasp_ok": true,
+    "all_ok": true,
+    "candidate_idx": 0,
+    "wall": 0.013740062713623047
+   },
+   "neighbours_debiased": {
+    "grasp_ok": true,
+    "all_ok": true,
+    "candidate_idx": 0,
+    "wall": 0.013767242431640625
+   },
+   "particle_p32": 0.96875,
+   "particle_p16": 1.0
+  },
+  {
+   "call_id": "scene2-butter_1-2028-021B-2-direct-0",
+   "layout_id": "scene2-butter_1-2028-021B",
+   "k": 2,
+   "target": "butter_1",
+   "band": "tight",
+   "logged_grasp_ok": true,
+   "logged_candidate_idx": 0,
+   "logged_success": true,
+   "truth_feasible": null,
+   "as_logged": {
+    "grasp_ok": true,
+    "all_ok": true,
+    "candidate_idx": 0,
+    "wall": 0.017114639282226562
+   },
+   "neighbours_truth": {
+    "grasp_ok": true,
+    "all_ok": true,
+    "candidate_idx": 0,
+    "wall": 0.017444849014282227
+   },
+   "neighbours_debiased": {
+    "grasp_ok": true,
+    "all_ok": true,
+    "candidate_idx": 0,
+    "wall": 0.017400503158569336
+   },
+   "particle_p32": 0.96875,
+   "particle_p16": 1.0
+  },
+  {
+   "call_id": "scene2-ketchup_1-2028-004B-1-direct-0",
+   "layout_id": "scene2-ketchup_1-2028-004B",
+   "k": 1,
+   "target": "ketchup_1",
+   "band": "near",
+   "logged_grasp_ok": true,
+   "logged_candidate_idx": 1,
+   "logged_success": true,
+   "truth_feasible": null,
+   "as_logged": {
+    "grasp_ok": true,
+    "all_ok": true,
+    "candidate_idx": 1,
+    "wall": 0.021497488021850586
+   },
+   "neighbours_truth": {
+    "grasp_ok": true,
+    "all_ok": true,
+    "candidate_idx": 0,
+    "wall": 0.017206192016601562
+   },
+   "neighbours_debiased": {
+    "grasp_ok": true,
+    "all_ok": true,
+    "candidate_idx": 0,
+    "wall": 0.01708364486694336
+   },
+   "particle_p32": 1.0,
+   "particle_p16": 1.0
+  },
+  {
+   "call_id": "scene2-milk_1-2028-013B-1-direct-0",
+   "layout_id": "scene2-milk_1-2028-013B",
+   "k": 1,
+   "target": "milk_1",
+   "band": "free",
+   "logged_grasp_ok": true,
+   "logged_candidate_idx": 0,
+   "logged_success": true,
+   "truth_feasible": null,
+   "as_logged": {
+    "grasp_ok": true,
+    "all_ok": true,
+    "candidate_idx": 0,
+    "wall": 0.014770030975341797
+   },
+   "neighbours_truth": {
+    "grasp_ok": true,
+    "all_ok": true,
+    "candidate_idx": 0,
+    "wall": 0.014309883117675781
+   },
+   "neighbours_debiased": {
+    "grasp_ok": true,
+    "all_ok": true,
+    "candidate_idx": 0,
+    "wall": 0.014370918273925781
+   },
+   "particle_p32": 1.0,
+   "particle_p16": 1.0
+  },
+  {
+   "call_id": "scene2-ketchup_1-2028-003A-0-direct-0",
+   "layout_id": "scene2-ketchup_1-2028-003A",
+   "k": 0,
+   "target": "ketchup_1",
+   "band": "near",
+   "logged_grasp_ok": true,
+   "logged_candidate_idx": 0,
+   "logged_success": true,
+   "truth_feasible": null,
+   "as_logged": {
+    "grasp_ok": true,
+    "all_ok": true,
+    "candidate_idx": 0,
+    "wall": 0.017552614212036133
+   },
+   "neighbours_truth": {
+    "grasp_ok": true,
+    "all_ok": true,
+    "candidate_idx": 0,
+    "wall": 0.01783919334411621
+   },
+   "neighbours_debiased": {
+    "grasp_ok": true,
+    "all_ok": true,
+    "candidate_idx": 0,
+    "wall": 0.0177609920501709
+   },
+   "particle_p32": 1.0,
+   "particle_p16": 1.0
+  },
+  {
+   "call_id": "scene2-ketchup_1-2028-001A-0-direct-0",
+   "layout_id": "scene2-ketchup_1-2028-001A",
+   "k": 0,
+   "target": "ketchup_1",
+   "band": "tight",
+   "logged_grasp_ok": true,
+   "logged_candidate_idx": 0,
+   "logged_success": true,
+   "truth_feasible": null,
+   "as_logged": {
+    "grasp_ok": true,
+    "all_ok": true,
+    "candidate_idx": 0,
+    "wall": 0.016585111618041992
+   },
+   "neighbours_truth": {
+    "grasp_ok": true,
+    "all_ok": true,
+    "candidate_idx": 0,
+    "wall": 0.016333341598510742
+   },
+   "neighbours_debiased": {
+    "grasp_ok": true,
+    "all_ok": true,
+    "candidate_idx": 0,
+    "wall": 0.01629638671875
+   },
+   "particle_p32": 1.0,
+   "particle_p16": 1.0
+  },
+  {
+   "call_id": "scene2-orange_juice_1-2028-011A-1-direct-0",
+   "layout_id": "scene2-orange_juice_1-2028-011A",
+   "k": 1,
+   "target": "orange_juice_1",
+   "band": "free",
+   "logged_grasp_ok": true,
+   "logged_candidate_idx": 0,
+   "logged_success": true,
+   "truth_feasible": null,
+   "as_logged": {
+    "grasp_ok": true,
+    "all_ok": true,
+    "candidate_idx": 0,
+    "wall": 0.016417980194091797
+   },
+   "neighbours_truth": {
+    "grasp_ok": true,
+    "all_ok": true,
+    "candidate_idx": 0,
+    "wall": 0.016796588897705078
+   },
+   "neighbours_debiased": {
+    "grasp_ok": true,
+    "all_ok": true,
+    "candidate_idx": 0,
+    "wall": 0.015982627868652344
+   },
+   "particle_p32": 1.0,
+   "particle_p16": 1.0
+  },
+  {
+   "call_id": "scene2-orange_juice_1-2028-010B-2-direct-0",
+   "layout_id": "scene2-orange_juice_1-2028-010B",
+   "k": 2,
+   "target": "orange_juice_1",
+   "band": "near",
+   "logged_grasp_ok": true,
+   "logged_candidate_idx": 1,
+   "logged_success": true,
+   "truth_feasible": null,
+   "as_logged": {
+    "grasp_ok": true,
+    "all_ok": true,
+    "candidate_idx": 1,
+    "wall": 0.018437623977661133
+   },
+   "neighbours_truth": {
+    "grasp_ok": true,
+    "all_ok": true,
+    "candidate_idx": 1,
+    "wall": 0.018787145614624023
+   },
+   "neighbours_debiased": {
+    "grasp_ok": true,
+    "all_ok": true,
+    "candidate_idx": 1,
+    "wall": 0.019810914993286133
+   },
+   "particle_p32": 1.0,
+   "particle_p16": 1.0
+  },
+  {
+   "call_id": "scene2-milk_1-2028-014B-1-direct-0",
+   "layout_id": "scene2-milk_1-2028-014B",
+   "k": 1,
+   "target": "milk_1",
+   "band": "free",
+   "logged_grasp_ok": true,
+   "logged_candidate_idx": 0,
+   "logged_success": true,
+   "truth_feasible": null,
+   "as_logged": {
+    "grasp_ok": true,
+    "all_ok": true,
+    "candidate_idx": 0,
+    "wall": 0.01555943489074707
+   },
+   "neighbours_truth": {
+    "grasp_ok": true,
+    "all_ok": true,
+    "candidate_idx": 0,
+    "wall": 0.015159368515014648
+   },
+   "neighbours_debiased": {
+    "grasp_ok": true,
+    "all_ok": true,
+    "candidate_idx": 0,
+    "wall": 0.015192985534667969
+   },
+   "particle_p32": 1.0,
+   "particle_p16": 1.0
+  },
+  {
+   "call_id": "scene2-ketchup_1-2028-004A-0-direct-0",
+   "layout_id": "scene2-ketchup_1-2028-004A",
+   "k": 0,
+   "target": "ketchup_1",
+   "band": "near",
+   "logged_grasp_ok": true,
+   "logged_candidate_idx": 0,
+   "logged_success": true,
+   "truth_feasible": null,
+   "as_logged": {
+    "grasp_ok": true,
+    "all_ok": true,
+    "candidate_idx": 0,
+    "wall": 0.017145395278930664
+   },
+   "neighbours_truth": {
+    "grasp_ok": true,
+    "all_ok": true,
+    "candidate_idx": 0,
+    "wall": 0.01692652702331543
+   },
+   "neighbours_debiased": {
+    "grasp_ok": true,
+    "all_ok": true,
+    "candidate_idx": 0,
+    "wall": 0.01687335968017578
+   },
+   "particle_p32": 1.0,
+   "particle_p16": 1.0
+  },
+  {
+   "call_id": "scene2-butter_1-2028-018A-0-direct-0",
+   "layout_id": "scene2-butter_1-2028-018A",
+   "k": 0,
+   "target": "butter_1",
+   "band": "blocked",
+   "logged_grasp_ok": false,
+   "logged_candidate_idx": null,
+   "logged_success": false,
+   "truth_feasible": null,
+   "as_logged": {
+    "grasp_ok": false,
+    "all_ok": false,
+    "candidate_idx": null,
+    "wall": 0.005430698394775391
+   },
+   "neighbours_truth": {
+    "grasp_ok": true,
+    "all_ok": true,
+    "candidate_idx": 2,
+    "wall": 0.019475221633911133
+   },
+   "neighbours_debiased": {
+    "grasp_ok": true,
+    "all_ok": true,
+    "candidate_idx": 2,
+    "wall": 0.01880502700805664
+   },
+   "particle_p32": 1.0,
+   "particle_p16": 1.0
+  },
+  {
+   "call_id": "scene2-orange_juice_1-2028-009B-0-direct-0",
+   "layout_id": "scene2-orange_juice_1-2028-009B",
+   "k": 0,
+   "target": "orange_juice_1",
+   "band": "near",
+   "logged_grasp_ok": true,
+   "logged_candidate_idx": 0,
+   "logged_success": true,
+   "truth_feasible": null,
+   "as_logged": {
+    "grasp_ok": true,
+    "all_ok": true,
+    "candidate_idx": 0,
+    "wall": 0.013379335403442383
+   },
+   "neighbours_truth": {
+    "grasp_ok": true,
+    "all_ok": true,
+    "candidate_idx": 0,
+    "wall": 0.013463020324707031
+   },
+   "neighbours_debiased": {
+    "grasp_ok": true,
+    "all_ok": true,
+    "candidate_idx": 0,
+    "wall": 0.012929677963256836
+   },
+   "particle_p32": 1.0,
+   "particle_p16": 1.0
+  },
+  {
+   "call_id": "scene2-ketchup_1-2028-003B-0-direct-0",
+   "layout_id": "scene2-ketchup_1-2028-003B",
+   "k": 0,
+   "target": "ketchup_1",
+   "band": "near",
+   "logged_grasp_ok": true,
+   "logged_candidate_idx": 0,
+   "logged_success": true,
+   "truth_feasible": null,
+   "as_logged": {
+    "grasp_ok": true,
+    "all_ok": true,
+    "candidate_idx": 0,
+    "wall": 0.018126487731933594
+   },
+   "neighbours_truth": {
+    "grasp_ok": true,
+    "all_ok": true,
+    "candidate_idx": 0,
+    "wall": 0.017854690551757812
+   },
+   "neighbours_debiased": {
+    "grasp_ok": true,
+    "all_ok": true,
+    "candidate_idx": 1,
+    "wall": 0.022220611572265625
+   },
+   "particle_p32": 1.0,
+   "particle_p16": 1.0
+  },
+  {
+   "call_id": "scene2-milk_1-2028-016B-0-direct-0",
+   "layout_id": "scene2-milk_1-2028-016B",
+   "k": 0,
+   "target": "milk_1",
+   "band": "free",
+   "logged_grasp_ok": true,
+   "logged_candidate_idx": 0,
+   "logged_success": true,
+   "truth_feasible": null,
+   "as_logged": {
+    "grasp_ok": true,
+    "all_ok": true,
+    "candidate_idx": 0,
+    "wall": 0.013666152954101562
+   },
+   "neighbours_truth": {
+    "grasp_ok": true,
+    "all_ok": true,
+    "candidate_idx": 0,
+    "wall": 0.01316523551940918
+   },
+   "neighbours_debiased": {
+    "grasp_ok": true,
+    "all_ok": true,
+    "candidate_idx": 0,
+    "wall": 0.013145685195922852
+   },
+   "particle_p32": 1.0,
+   "particle_p16": 1.0
+  },
+  {
+   "call_id": "scene2-milk_1-2028-017B-2-direct-0",
+   "layout_id": "scene2-milk_1-2028-017B",
+   "k": 2,
+   "target": "milk_1",
+   "band": "tight",
+   "logged_grasp_ok": true,
+   "logged_candidate_idx": 0,
+   "logged_success": true,
+   "truth_feasible": null,
+   "as_logged": {
+    "grasp_ok": true,
+    "all_ok": true,
+    "candidate_idx": 0,
+    "wall": 0.01830577850341797
+   },
+   "neighbours_truth": {
+    "grasp_ok": true,
+    "all_ok": true,
+    "candidate_idx": 0,
+    "wall": 0.016178369522094727
+   },
+   "neighbours_debiased": {
+    "grasp_ok": true,
+    "all_ok": true,
+    "candidate_idx": 0,
+    "wall": 0.016001462936401367
+   },
+   "particle_p32": 1.0,
+   "particle_p16": 1.0
+  },
+  {
+   "call_id": "scene2-milk_1-2028-016A-1-direct-0-r",
+   "layout_id": "scene2-milk_1-2028-016A",
+   "k": 1,
+   "target": "milk_1",
+   "band": "near",
+   "logged_grasp_ok": true,
+   "logged_candidate_idx": 1,
+   "logged_success": true,
+   "truth_feasible": null,
+   "as_logged": {
+    "grasp_ok": true,
+    "all_ok": true,
+    "candidate_idx": 1,
+    "wall": 0.02024984359741211
+   },
+   "neighbours_truth": {
+    "grasp_ok": true,
+    "all_ok": true,
+    "candidate_idx": 1,
+    "wall": 0.020636320114135742
+   },
+   "neighbours_debiased": {
+    "grasp_ok": true,
+    "all_ok": true,
+    "candidate_idx": 0,
+    "wall": 0.013253450393676758
+   },
+   "particle_p32": 1.0,
+   "particle_p16": 1.0
+  },
+  {
+   "call_id": "scene2-orange_juice_1-2028-007B-2-direct-0",
+   "layout_id": "scene2-orange_juice_1-2028-007B",
+   "k": 2,
+   "target": "orange_juice_1",
+   "band": "free",
+   "logged_grasp_ok": true,
+   "logged_candidate_idx": 0,
+   "logged_success": true,
+   "truth_feasible": null,
+   "as_logged": {
+    "grasp_ok": true,
+    "all_ok": true,
+    "candidate_idx": 0,
+    "wall": 0.015599489212036133
+   },
+   "neighbours_truth": {
+    "grasp_ok": true,
+    "all_ok": true,
+    "candidate_idx": 0,
+    "wall": 0.015303850173950195
+   },
+   "neighbours_debiased": {
+    "grasp_ok": true,
+    "all_ok": true,
+    "candidate_idx": 0,
+    "wall": 0.015307188034057617
+   },
+   "particle_p32": 1.0,
+   "particle_p16": 1.0
+  },
+  {
+   "call_id": "scene2-ketchup_1-2028-000A-0-direct-0",
+   "layout_id": "scene2-ketchup_1-2028-000A",
+   "k": 0,
+   "target": "ketchup_1",
+   "band": "blocked",
+   "logged_grasp_ok": true,
+   "logged_candidate_idx": 1,
+   "logged_success": true,
+   "truth_feasible": null,
+   "as_logged": {
+    "grasp_ok": true,
+    "all_ok": true,
+    "candidate_idx": 1,
+    "wall": 0.023848533630371094
+   },
+   "neighbours_truth": {
+    "grasp_ok": true,
+    "all_ok": true,
+    "candidate_idx": 1,
+    "wall": 0.02210688591003418
+   },
+   "neighbours_debiased": {
+    "grasp_ok": true,
+    "all_ok": true,
+    "candidate_idx": 1,
+    "wall": 0.020805835723876953
+   },
+   "particle_p32": 0.96875,
+   "particle_p16": 0.9375
+  },
+  {
+   "call_id": "scene2-orange_juice_1-2028-010A-0-direct-0",
+   "layout_id": "scene2-orange_juice_1-2028-010A",
+   "k": 0,
+   "target": "orange_juice_1",
+   "band": "near",
+   "logged_grasp_ok": true,
+   "logged_candidate_idx": 1,
+   "logged_success": true,
+   "truth_feasible": null,
+   "as_logged": {
+    "grasp_ok": true,
+    "all_ok": true,
+    "candidate_idx": 1,
+    "wall": 0.030326366424560547
+   },
+   "neighbours_truth": {
+    "grasp_ok": true,
+    "all_ok": true,
+    "candidate_idx": 1,
+    "wall": 0.018323421478271484
+   },
+   "neighbours_debiased": {
+    "grasp_ok": true,
+    "all_ok": true,
+    "candidate_idx": 1,
+    "wall": 0.04072451591491699
+   },
+   "particle_p32": 1.0,
+   "particle_p16": 1.0
+  },
+  {
+   "call_id": "scene2-orange_juice_1-2028-011B-1-direct-0",
+   "layout_id": "scene2-orange_juice_1-2028-011B",
+   "k": 1,
+   "target": "orange_juice_1",
+   "band": "near",
+   "logged_grasp_ok": true,
+   "logged_candidate_idx": 0,
+   "logged_success": true,
+   "truth_feasible": null,
+   "as_logged": {
+    "grasp_ok": true,
+    "all_ok": true,
+    "candidate_idx": 0,
+    "wall": 0.01795649528503418
+   },
+   "neighbours_truth": {
+    "grasp_ok": true,
+    "all_ok": true,
+    "candidate_idx": 0,
+    "wall": 0.015315771102905273
+   },
+   "neighbours_debiased": {
+    "grasp_ok": true,
+    "all_ok": true,
+    "candidate_idx": 0,
+    "wall": 0.017969608306884766
+   },
+   "particle_p32": 1.0,
+   "particle_p16": 1.0
+  },
+  {
+   "call_id": "scene2-orange_juice_1-2028-010A-2-direct-0",
+   "layout_id": "scene2-orange_juice_1-2028-010A",
+   "k": 2,
+   "target": "orange_juice_1",
+   "band": "near",
+   "logged_grasp_ok": true,
+   "logged_candidate_idx": 1,
+   "logged_success": true,
+   "truth_feasible": null,
+   "as_logged": {
+    "grasp_ok": true,
+    "all_ok": true,
+    "candidate_idx": 1,
+    "wall": 0.01858973503112793
+   },
+   "neighbours_truth": {
+    "grasp_ok": true,
+    "all_ok": true,
+    "candidate_idx": 1,
+    "wall": 0.01878833770751953
+   },
+   "neighbours_debiased": {
+    "grasp_ok": true,
+    "all_ok": true,
+    "candidate_idx": 1,
+    "wall": 0.0194551944732666
+   },
+   "particle_p32": 1.0,
+   "particle_p16": 1.0
+  },
+  {
+   "call_id": "scene2-orange_juice_1-2028-007B-0-direct-0",
+   "layout_id": "scene2-orange_juice_1-2028-007B",
+   "k": 0,
+   "target": "orange_juice_1",
+   "band": "free",
+   "logged_grasp_ok": true,
+   "logged_candidate_idx": 0,
+   "logged_success": true,
+   "truth_feasible": null,
+   "as_logged": {
+    "grasp_ok": true,
+    "all_ok": true,
+    "candidate_idx": 0,
+    "wall": 0.013637781143188477
+   },
+   "neighbours_truth": {
+    "grasp_ok": true,
+    "all_ok": true,
+    "candidate_idx": 0,
+    "wall": 0.013646364212036133
+   },
+   "neighbours_debiased": {
+    "grasp_ok": true,
+    "all_ok": true,
+    "candidate_idx": 0,
+    "wall": 0.01339864730834961
+   },
+   "particle_p32": 1.0,
+   "particle_p16": 1.0
+  },
+  {
+   "call_id": "scene2-milk_1-2028-014A-2-direct-0",
+   "layout_id": "scene2-milk_1-2028-014A",
+   "k": 2,
+   "target": "milk_1",
+   "band": "tight",
+   "logged_grasp_ok": true,
+   "logged_candidate_idx": 0,
+   "logged_success": true,
+   "truth_feasible": null,
+   "as_logged": {
+    "grasp_ok": true,
+    "all_ok": true,
+    "candidate_idx": 0,
+    "wall": 0.01576995849609375
+   },
+   "neighbours_truth": {
+    "grasp_ok": true,
+    "all_ok": true,
+    "candidate_idx": 0,
+    "wall": 0.01573944091796875
+   },
+   "neighbours_debiased": {
+    "grasp_ok": true,
+    "all_ok": true,
+    "candidate_idx": 0,
+    "wall": 0.016410350799560547
+   },
+   "particle_p32": 1.0,
+   "particle_p16": 1.0
+  },
+  {
+   "call_id": "scene2-orange_juice_1-2028-010B-0-direct-0",
+   "layout_id": "scene2-orange_juice_1-2028-010B",
+   "k": 0,
+   "target": "orange_juice_1",
+   "band": "near",
+   "logged_grasp_ok": true,
+   "logged_candidate_idx": 1,
+   "logged_success": true,
+   "truth_feasible": null,
+   "as_logged": {
+    "grasp_ok": true,
+    "all_ok": true,
+    "candidate_idx": 1,
+    "wall": 0.01885056495666504
+   },
+   "neighbours_truth": {
+    "grasp_ok": true,
+    "all_ok": true,
+    "candidate_idx": 1,
+    "wall": 0.019075393676757812
+   },
+   "neighbours_debiased": {
+    "grasp_ok": true,
+    "all_ok": true,
+    "candidate_idx": 1,
+    "wall": 0.01954817771911621
+   },
+   "particle_p32": 1.0,
+   "particle_p16": 1.0
+  },
+  {
+   "call_id": "scene2-ketchup_1-2028-004A-2-direct-0",
+   "layout_id": "scene2-ketchup_1-2028-004A",
+   "k": 2,
+   "target": "ketchup_1",
+   "band": "near",
+   "logged_grasp_ok": true,
+   "logged_candidate_idx": 1,
+   "logged_success": true,
+   "truth_feasible": null,
+   "as_logged": {
+    "grasp_ok": true,
+    "all_ok": true,
+    "candidate_idx": 1,
+    "wall": 0.0239560604095459
+   },
+   "neighbours_truth": {
+    "grasp_ok": true,
+    "all_ok": true,
+    "candidate_idx": 1,
+    "wall": 0.022876977920532227
+   },
+   "neighbours_debiased": {
+    "grasp_ok": true,
+    "all_ok": true,
+    "candidate_idx": 0,
+    "wall": 0.018616914749145508
+   },
+   "particle_p32": 1.0,
+   "particle_p16": 1.0
+  },
+  {
+   "call_id": "scene2-orange_juice_1-2028-008B-0-direct-0",
+   "layout_id": "scene2-orange_juice_1-2028-008B",
+   "k": 0,
+   "target": "orange_juice_1",
+   "band": "tight",
+   "logged_grasp_ok": true,
+   "logged_candidate_idx": 0,
+   "logged_success": true,
+   "truth_feasible": null,
+   "as_logged": {
+    "grasp_ok": true,
+    "all_ok": true,
+    "candidate_idx": 0,
+    "wall": 0.013391256332397461
+   },
+   "neighbours_truth": {
+    "grasp_ok": true,
+    "all_ok": true,
+    "candidate_idx": 0,
+    "wall": 0.013599157333374023
+   },
+   "neighbours_debiased": {
+    "grasp_ok": true,
+    "all_ok": true,
+    "candidate_idx": 0,
+    "wall": 0.012799263000488281
+   },
+   "particle_p32": 1.0,
+   "particle_p16": 1.0
+  },
+  {
+   "call_id": "scene2-milk_1-2028-016B-2-direct-0",
+   "layout_id": "scene2-milk_1-2028-016B",
+   "k": 2,
+   "target": "milk_1",
+   "band": "free",
+   "logged_grasp_ok": true,
+   "logged_candidate_idx": 0,
+   "logged_success": true,
+   "truth_feasible": null,
+   "as_logged": {
+    "grasp_ok": true,
+    "all_ok": true,
+    "candidate_idx": 0,
+    "wall": 0.01487588882446289
+   },
+   "neighbours_truth": {
+    "grasp_ok": true,
+    "all_ok": true,
+    "candidate_idx": 0,
+    "wall": 0.015041112899780273
+   },
+   "neighbours_debiased": {
+    "grasp_ok": true,
+    "all_ok": true,
+    "candidate_idx": 0,
+    "wall": 0.01493978500366211
+   },
+   "particle_p32": 1.0,
+   "particle_p16": 1.0
+  },
+  {
+   "call_id": "scene2-orange_juice_1-2028-008A-1-direct-0",
+   "layout_id": "scene2-orange_juice_1-2028-008A",
+   "k": 1,
+   "target": "orange_juice_1",
+   "band": "tight",
+   "logged_grasp_ok": true,
+   "logged_candidate_idx": 0,
+   "logged_success": true,
+   "truth_feasible": null,
+   "as_logged": {
+    "grasp_ok": true,
+    "all_ok": true,
+    "candidate_idx": 0,
+    "wall": 0.013800382614135742
+   },
+   "neighbours_truth": {
+    "grasp_ok": true,
+    "all_ok": true,
+    "candidate_idx": 0,
+    "wall": 0.013336658477783203
+   },
+   "neighbours_debiased": {
+    "grasp_ok": true,
+    "all_ok": true,
+    "candidate_idx": 0,
+    "wall": 0.013288259506225586
+   },
+   "particle_p32": 1.0,
+   "particle_p16": 1.0
+  },
+  {
+   "call_id": "scene2-butter_1-2028-021A-0-direct-0",
+   "layout_id": "scene2-butter_1-2028-021A",
+   "k": 0,
+   "target": "butter_1",
+   "band": "near",
+   "logged_grasp_ok": true,
+   "logged_candidate_idx": 0,
+   "logged_success": true,
+   "truth_feasible": null,
+   "as_logged": {
+    "grasp_ok": true,
+    "all_ok": true,
+    "candidate_idx": 0,
+    "wall": 0.01809859275817871
+   },
+   "neighbours_truth": {
+    "grasp_ok": true,
+    "all_ok": true,
+    "candidate_idx": 0,
+    "wall": 0.016968488693237305
+   },
+   "neighbours_debiased": {
+    "grasp_ok": true,
+    "all_ok": true,
+    "candidate_idx": 0,
+    "wall": 0.017505884170532227
+   },
+   "particle_p32": 1.0,
+   "particle_p16": 1.0
+  },
+  {
+   "call_id": "scene2-butter_1-2028-023A-2-direct-0",
+   "layout_id": "scene2-butter_1-2028-023A",
+   "k": 2,
+   "target": "butter_1",
+   "band": "free",
+   "logged_grasp_ok": true,
+   "logged_candidate_idx": 0,
+   "logged_success": true,
+   "truth_feasible": null,
+   "as_logged": {
+    "grasp_ok": true,
+    "all_ok": true,
+    "candidate_idx": 0,
+    "wall": 0.015223503112792969
+   },
+   "neighbours_truth": {
+    "grasp_ok": true,
+    "all_ok": true,
+    "candidate_idx": 0,
+    "wall": 0.014841079711914062
+   },
+   "neighbours_debiased": {
+    "grasp_ok": true,
+    "all_ok": true,
+    "candidate_idx": 0,
+    "wall": 0.01479482650756836
+   },
+   "particle_p32": 1.0,
+   "particle_p16": 1.0
+  },
+  {
+   "call_id": "scene2-orange_juice_1-2028-006B-2-direct-0",
+   "layout_id": "scene2-orange_juice_1-2028-006B",
+   "k": 2,
+   "target": "orange_juice_1",
+   "band": "near",
+   "logged_grasp_ok": true,
+   "logged_candidate_idx": 1,
+   "logged_success": true,
+   "truth_feasible": null,
+   "as_logged": {
+    "grasp_ok": true,
+    "all_ok": true,
+    "candidate_idx": 1,
+    "wall": 0.03204154968261719
+   },
+   "neighbours_truth": {
+    "grasp_ok": true,
+    "all_ok": true,
+    "candidate_idx": 1,
+    "wall": 0.018976211547851562
+   },
+   "neighbours_debiased": {
+    "grasp_ok": true,
+    "all_ok": true,
+    "candidate_idx": 1,
+    "wall": 0.04000043869018555
+   },
+   "particle_p32": 1.0,
+   "particle_p16": 1.0
+  },
+  {
+   "call_id": "scene2-orange_juice_1-2028-006B-1-direct-0",
+   "layout_id": "scene2-orange_juice_1-2028-006B",
+   "k": 1,
+   "target": "orange_juice_1",
+   "band": "near",
+   "logged_grasp_ok": true,
+   "logged_candidate_idx": 1,
+   "logged_success": true,
+   "truth_feasible": null,
+   "as_logged": {
+    "grasp_ok": true,
+    "all_ok": true,
+    "candidate_idx": 1,
+    "wall": 0.032216787338256836
+   },
+   "neighbours_truth": {
+    "grasp_ok": true,
+    "all_ok": true,
+    "candidate_idx": 1,
+    "wall": 0.019101381301879883
+   },
+   "neighbours_debiased": {
+    "grasp_ok": true,
+    "all_ok": true,
+    "candidate_idx": 1,
+    "wall": 0.04558277130126953
+   },
+   "particle_p32": 1.0,
+   "particle_p16": 1.0
+  },
+  {
+   "call_id": "scene2-milk_1-2028-016A-0-direct-0-r",
+   "layout_id": "scene2-milk_1-2028-016A",
+   "k": 0,
+   "target": "milk_1",
+   "band": "near",
+   "logged_grasp_ok": true,
+   "logged_candidate_idx": 1,
+   "logged_success": true,
+   "truth_feasible": null,
+   "as_logged": {
+    "grasp_ok": true,
+    "all_ok": true,
+    "candidate_idx": 1,
+    "wall": 0.02029132843017578
+   },
+   "neighbours_truth": {
+    "grasp_ok": true,
+    "all_ok": true,
+    "candidate_idx": 1,
+    "wall": 0.019792556762695312
+   },
+   "neighbours_debiased": {
+    "grasp_ok": true,
+    "all_ok": true,
+    "candidate_idx": 1,
+    "wall": 0.019829273223876953
+   },
+   "particle_p32": 1.0,
+   "particle_p16": 1.0
+  },
+  {
+   "call_id": "scene2-butter_1-2028-021B-0-direct-0",
+   "layout_id": "scene2-butter_1-2028-021B",
+   "k": 0,
+   "target": "butter_1",
+   "band": "tight",
+   "logged_grasp_ok": true,
+   "logged_candidate_idx": 0,
+   "logged_success": true,
+   "truth_feasible": null,
+   "as_logged": {
+    "grasp_ok": true,
+    "all_ok": true,
+    "candidate_idx": 0,
+    "wall": 0.016758203506469727
+   },
+   "neighbours_truth": {
+    "grasp_ok": true,
+    "all_ok": true,
+    "candidate_idx": 0,
+    "wall": 0.016169071197509766
+   },
+   "neighbours_debiased": {
+    "grasp_ok": true,
+    "all_ok": true,
+    "candidate_idx": 0,
+    "wall": 0.016092538833618164
+   },
+   "particle_p32": 0.84375,
+   "particle_p16": 0.875
+  },
+  {
+   "call_id": "scene2-orange_juice_1-2028-010A-1-direct-0",
+   "layout_id": "scene2-orange_juice_1-2028-010A",
+   "k": 1,
+   "target": "orange_juice_1",
+   "band": "near",
+   "logged_grasp_ok": true,
+   "logged_candidate_idx": 1,
+   "logged_success": true,
+   "truth_feasible": null,
+   "as_logged": {
+    "grasp_ok": true,
+    "all_ok": true,
+    "candidate_idx": 1,
+    "wall": 0.018961191177368164
+   },
+   "neighbours_truth": {
+    "grasp_ok": true,
+    "all_ok": true,
+    "candidate_idx": 1,
+    "wall": 0.019057512283325195
+   },
+   "neighbours_debiased": {
+    "grasp_ok": true,
+    "all_ok": true,
+    "candidate_idx": 1,
+    "wall": 0.019793987274169922
+   },
+   "particle_p32": 1.0,
+   "particle_p16": 1.0
+  },
+  {
+   "call_id": "scene2-ketchup_1-2028-002A-0-direct-0",
+   "layout_id": "scene2-ketchup_1-2028-002A",
+   "k": 0,
+   "target": "ketchup_1",
+   "band": "tight",
+   "logged_grasp_ok": true,
+   "logged_candidate_idx": 0,
+   "logged_success": true,
+   "truth_feasible": null,
+   "as_logged": {
+    "grasp_ok": true,
+    "all_ok": true,
+    "candidate_idx": 0,
+    "wall": 0.018494129180908203
+   },
+   "neighbours_truth": {
+    "grasp_ok": true,
+    "all_ok": true,
+    "candidate_idx": 0,
+    "wall": 0.017713546752929688
+   },
+   "neighbours_debiased": {
+    "grasp_ok": true,
+    "all_ok": true,
+    "candidate_idx": 2,
+    "wall": 0.02441549301147461
+   },
+   "particle_p32": 1.0,
+   "particle_p16": 1.0
+  },
+  {
+   "call_id": "scene2-milk_1-2028-013A-1-direct-0",
+   "layout_id": "scene2-milk_1-2028-013A",
+   "k": 1,
+   "target": "milk_1",
+   "band": "tight",
+   "logged_grasp_ok": true,
+   "logged_candidate_idx": 0,
+   "logged_success": true,
+   "truth_feasible": null,
+   "as_logged": {
+    "grasp_ok": true,
+    "all_ok": true,
+    "candidate_idx": 0,
+    "wall": 0.01434779167175293
+   },
+   "neighbours_truth": {
+    "grasp_ok": true,
+    "all_ok": true,
+    "candidate_idx": 0,
+    "wall": 0.014026641845703125
+   },
+   "neighbours_debiased": {
+    "grasp_ok": true,
+    "all_ok": true,
+    "candidate_idx": 0,
+    "wall": 0.013779640197753906
+   },
+   "particle_p32": 0.96875,
+   "particle_p16": 1.0
+  },
+  {
+   "call_id": "scene2-butter_1-2028-022B-0-direct-0",
+   "layout_id": "scene2-butter_1-2028-022B",
+   "k": 0,
+   "target": "butter_1",
+   "band": "tight",
+   "logged_grasp_ok": true,
+   "logged_candidate_idx": 0,
+   "logged_success": true,
+   "truth_feasible": null,
+   "as_logged": {
+    "grasp_ok": true,
+    "all_ok": true,
+    "candidate_idx": 0,
+    "wall": 0.015099525451660156
+   },
+   "neighbours_truth": {
+    "grasp_ok": true,
+    "all_ok": true,
+    "candidate_idx": 0,
+    "wall": 0.014179468154907227
+   },
+   "neighbours_debiased": {
+    "grasp_ok": true,
+    "all_ok": true,
+    "candidate_idx": 0,
+    "wall": 0.014305591583251953
+   },
+   "particle_p32": 1.0,
+   "particle_p16": 1.0
+  },
+  {
+   "call_id": "scene2-ketchup_1-2028-005A-2-direct-0",
+   "layout_id": "scene2-ketchup_1-2028-005A",
+   "k": 2,
+   "target": "ketchup_1",
+   "band": "free",
+   "logged_grasp_ok": true,
+   "logged_candidate_idx": 0,
+   "logged_success": true,
+   "truth_feasible": null,
+   "as_logged": {
+    "grasp_ok": true,
+    "all_ok": true,
+    "candidate_idx": 0,
+    "wall": 0.01894998550415039
+   },
+   "neighbours_truth": {
+    "grasp_ok": true,
+    "all_ok": true,
+    "candidate_idx": 0,
+    "wall": 0.018711090087890625
+   },
+   "neighbours_debiased": {
+    "grasp_ok": true,
+    "all_ok": true,
+    "candidate_idx": 0,
+    "wall": 0.019339799880981445
+   },
+   "particle_p32": 1.0,
+   "particle_p16": 1.0
+  },
+  {
+   "call_id": "scene2-orange_juice_1-2028-009A-2-direct-0",
+   "layout_id": "scene2-orange_juice_1-2028-009A",
+   "k": 2,
+   "target": "orange_juice_1",
+   "band": "near",
+   "logged_grasp_ok": true,
+   "logged_candidate_idx": 0,
+   "logged_success": true,
+   "truth_feasible": null,
+   "as_logged": {
+    "grasp_ok": true,
+    "all_ok": true,
+    "candidate_idx": 0,
+    "wall": 0.013074636459350586
+   },
+   "neighbours_truth": {
+    "grasp_ok": true,
+    "all_ok": true,
+    "candidate_idx": 0,
+    "wall": 0.01320028305053711
+   },
+   "neighbours_debiased": {
+    "grasp_ok": true,
+    "all_ok": true,
+    "candidate_idx": 0,
+    "wall": 0.012661933898925781
+   },
+   "particle_p32": 1.0,
+   "particle_p16": 1.0
+  },
+  {
+   "call_id": "scene2-milk_1-2028-014B-2-direct-0",
+   "layout_id": "scene2-milk_1-2028-014B",
+   "k": 2,
+   "target": "milk_1",
+   "band": "free",
+   "logged_grasp_ok": true,
+   "logged_candidate_idx": 0,
+   "logged_success": true,
+   "truth_feasible": null,
+   "as_logged": {
+    "grasp_ok": true,
+    "all_ok": true,
+    "candidate_idx": 0,
+    "wall": 0.015592336654663086
+   },
+   "neighbours_truth": {
+    "grasp_ok": true,
+    "all_ok": true,
+    "candidate_idx": 0,
+    "wall": 0.015351057052612305
+   },
+   "neighbours_debiased": {
+    "grasp_ok": true,
+    "all_ok": true,
+    "candidate_idx": 0,
+    "wall": 0.016320466995239258
+   },
+   "particle_p32": 1.0,
+   "particle_p16": 1.0
+  },
+  {
+   "call_id": "scene2-orange_juice_1-2028-007B-1-direct-0",
+   "layout_id": "scene2-orange_juice_1-2028-007B",
+   "k": 1,
+   "target": "orange_juice_1",
+   "band": "free",
+   "logged_grasp_ok": true,
+   "logged_candidate_idx": 0,
+   "logged_success": true,
+   "truth_feasible": null,
+   "as_logged": {
+    "grasp_ok": true,
+    "all_ok": true,
+    "candidate_idx": 0,
+    "wall": 0.014069557189941406
+   },
+   "neighbours_truth": {
+    "grasp_ok": true,
+    "all_ok": true,
+    "candidate_idx": 0,
+    "wall": 0.013883829116821289
+   },
+   "neighbours_debiased": {
+    "grasp_ok": true,
+    "all_ok": true,
+    "candidate_idx": 0,
+    "wall": 0.013806581497192383
+   },
+   "particle_p32": 1.0,
+   "particle_p16": 1.0
+  },
+  {
+   "call_id": "scene2-orange_juice_1-2028-009B-1-direct-0",
+   "layout_id": "scene2-orange_juice_1-2028-009B",
+   "k": 1,
+   "target": "orange_juice_1",
+   "band": "near",
+   "logged_grasp_ok": true,
+   "logged_candidate_idx": 0,
+   "logged_success": true,
+   "truth_feasible": null,
+   "as_logged": {
+    "grasp_ok": true,
+    "all_ok": true,
+    "candidate_idx": 0,
+    "wall": 0.013133525848388672
+   },
+   "neighbours_truth": {
+    "grasp_ok": true,
+    "all_ok": true,
+    "candidate_idx": 0,
+    "wall": 0.01322174072265625
+   },
+   "neighbours_debiased": {
+    "grasp_ok": true,
+    "all_ok": true,
+    "candidate_idx": 0,
+    "wall": 0.0126953125
+   },
+   "particle_p32": 1.0,
+   "particle_p16": 1.0
+  },
+  {
+   "call_id": "scene2-ketchup_1-2028-002A-2-direct-0",
+   "layout_id": "scene2-ketchup_1-2028-002A",
+   "k": 2,
+   "target": "ketchup_1",
+   "band": "tight",
+   "logged_grasp_ok": true,
+   "logged_candidate_idx": 0,
+   "logged_success": true,
+   "truth_feasible": null,
+   "as_logged": {
+    "grasp_ok": true,
+    "all_ok": true,
+    "candidate_idx": 0,
+    "wall": 0.018128156661987305
+   },
+   "neighbours_truth": {
+    "grasp_ok": true,
+    "all_ok": true,
+    "candidate_idx": 0,
+    "wall": 0.01727890968322754
+   },
+   "neighbours_debiased": {
+    "grasp_ok": true,
+    "all_ok": true,
+    "candidate_idx": 2,
+    "wall": 0.023883342742919922
+   },
+   "particle_p32": 1.0,
+   "particle_p16": 1.0
+  },
+  {
+   "call_id": "scene2-milk_1-2028-012A-1-direct-0",
+   "layout_id": "scene2-milk_1-2028-012A",
+   "k": 1,
+   "target": "milk_1",
+   "band": "blocked",
+   "logged_grasp_ok": true,
+   "logged_candidate_idx": 0,
+   "logged_success": true,
+   "truth_feasible": null,
+   "as_logged": {
+    "grasp_ok": true,
+    "all_ok": true,
+    "candidate_idx": 0,
+    "wall": 0.014571428298950195
+   },
+   "neighbours_truth": {
+    "grasp_ok": true,
+    "all_ok": true,
+    "candidate_idx": 1,
+    "wall": 0.019828081130981445
+   },
+   "neighbours_debiased": {
+    "grasp_ok": true,
+    "all_ok": true,
+    "candidate_idx": 1,
+    "wall": 0.019530773162841797
+   },
+   "particle_p32": 1.0,
+   "particle_p16": 1.0
+  },
+  {
+   "call_id": "scene2-orange_juice_1-2028-006A-2-direct-0",
+   "layout_id": "scene2-orange_juice_1-2028-006A",
+   "k": 2,
+   "target": "orange_juice_1",
+   "band": "blocked",
+   "logged_grasp_ok": true,
+   "logged_candidate_idx": 0,
+   "logged_success": true,
+   "truth_feasible": null,
+   "as_logged": {
+    "grasp_ok": true,
+    "all_ok": true,
+    "candidate_idx": 0,
+    "wall": 0.014049768447875977
+   },
+   "neighbours_truth": {
+    "grasp_ok": true,
+    "all_ok": true,
+    "candidate_idx": 0,
+    "wall": 0.013249874114990234
+   },
+   "neighbours_debiased": {
+    "grasp_ok": true,
+    "all_ok": true,
+    "candidate_idx": 0,
+    "wall": 0.013222694396972656
+   },
+   "particle_p32": 1.0,
+   "particle_p16": 1.0
+  },
+  {
+   "call_id": "scene2-butter_1-2028-022A-0-direct-0",
+   "layout_id": "scene2-butter_1-2028-022A",
+   "k": 0,
+   "target": "butter_1",
+   "band": "near",
+   "logged_grasp_ok": true,
+   "logged_candidate_idx": 0,
+   "logged_success": true,
+   "truth_feasible": null,
+   "as_logged": {
+    "grasp_ok": true,
+    "all_ok": true,
+    "candidate_idx": 0,
+    "wall": 0.016371726989746094
+   },
+   "neighbours_truth": {
+    "grasp_ok": true,
+    "all_ok": true,
+    "candidate_idx": 0,
+    "wall": 0.01572418212890625
+   },
+   "neighbours_debiased": {
+    "grasp_ok": true,
+    "all_ok": true,
+    "candidate_idx": 0,
+    "wall": 0.015676259994506836
+   },
+   "particle_p32": 1.0,
+   "particle_p16": 1.0
+  },
+  {
+   "call_id": "scene2-butter_1-2028-022B-2-direct-0",
+   "layout_id": "scene2-butter_1-2028-022B",
+   "k": 2,
+   "target": "butter_1",
+   "band": "tight",
+   "logged_grasp_ok": true,
+   "logged_candidate_idx": 0,
+   "logged_success": true,
+   "truth_feasible": null,
+   "as_logged": {
+    "grasp_ok": true,
+    "all_ok": true,
+    "candidate_idx": 0,
+    "wall": 0.015207529067993164
+   },
+   "neighbours_truth": {
+    "grasp_ok": true,
+    "all_ok": true,
+    "candidate_idx": 0,
+    "wall": 0.014464139938354492
+   },
+   "neighbours_debiased": {
+    "grasp_ok": true,
+    "all_ok": true,
+    "candidate_idx": 0,
+    "wall": 0.014972448348999023
+   },
+   "particle_p32": 1.0,
+   "particle_p16": 1.0
+  },
+  {
+   "call_id": "scene2-butter_1-2028-019A-1-direct-0",
+   "layout_id": "scene2-butter_1-2028-019A",
+   "k": 1,
+   "target": "butter_1",
+   "band": "tight",
+   "logged_grasp_ok": true,
+   "logged_candidate_idx": 2,
+   "logged_success": true,
+   "truth_feasible": null,
+   "as_logged": {
+    "grasp_ok": true,
+    "all_ok": true,
+    "candidate_idx": 2,
+    "wall": 0.02252650260925293
+   },
+   "neighbours_truth": {
+    "grasp_ok": true,
+    "all_ok": true,
+    "candidate_idx": 2,
+    "wall": 0.021958351135253906
+   },
+   "neighbours_debiased": {
+    "grasp_ok": true,
+    "all_ok": true,
+    "candidate_idx": 2,
+    "wall": 0.02260565757751465
+   },
+   "particle_p32": 1.0,
+   "particle_p16": 1.0
+  },
+  {
+   "call_id": "scene2-ketchup_1-2028-005A-1-direct-0",
+   "layout_id": "scene2-ketchup_1-2028-005A",
+   "k": 1,
+   "target": "ketchup_1",
+   "band": "free",
+   "logged_grasp_ok": true,
+   "logged_candidate_idx": 0,
+   "logged_success": true,
+   "truth_feasible": null,
+   "as_logged": {
+    "grasp_ok": true,
+    "all_ok": true,
+    "candidate_idx": 0,
+    "wall": 0.01802825927734375
+   },
+   "neighbours_truth": {
+    "grasp_ok": true,
+    "all_ok": true,
+    "candidate_idx": 0,
+    "wall": 0.017547607421875
+   },
+   "neighbours_debiased": {
+    "grasp_ok": true,
+    "all_ok": true,
+    "candidate_idx": 0,
+    "wall": 0.01779627799987793
+   },
+   "particle_p32": 1.0,
+   "particle_p16": 1.0
+  },
+  {
+   "call_id": "scene2-milk_1-2028-017A-2-direct-0",
+   "layout_id": "scene2-milk_1-2028-017A",
+   "k": 2,
+   "target": "milk_1",
+   "band": "free",
+   "logged_grasp_ok": true,
+   "logged_candidate_idx": 0,
+   "logged_success": true,
+   "truth_feasible": null,
+   "as_logged": {
+    "grasp_ok": true,
+    "all_ok": true,
+    "candidate_idx": 0,
+    "wall": 0.015825271606445312
+   },
+   "neighbours_truth": {
+    "grasp_ok": true,
+    "all_ok": true,
+    "candidate_idx": 0,
+    "wall": 0.015504598617553711
+   },
+   "neighbours_debiased": {
+    "grasp_ok": true,
+    "all_ok": true,
+    "candidate_idx": 0,
+    "wall": 0.015609025955200195
+   },
+   "particle_p32": 1.0,
+   "particle_p16": 1.0
+  },
+  {
+   "call_id": "scene2-milk_1-2028-012B-2-direct-0",
+   "layout_id": "scene2-milk_1-2028-012B",
+   "k": 2,
+   "target": "milk_1",
+   "band": "near",
+   "logged_grasp_ok": true,
+   "logged_candidate_idx": 0,
+   "logged_success": true,
+   "truth_feasible": null,
+   "as_logged": {
+    "grasp_ok": true,
+    "all_ok": true,
+    "candidate_idx": 0,
+    "wall": 0.01399850845336914
+   },
+   "neighbours_truth": {
+    "grasp_ok": true,
+    "all_ok": true,
+    "candidate_idx": 0,
+    "wall": 0.014001131057739258
+   },
+   "neighbours_debiased": {
+    "grasp_ok": true,
+    "all_ok": true,
+    "candidate_idx": 0,
+    "wall": 0.014122247695922852
+   },
+   "particle_p32": 1.0,
+   "particle_p16": 1.0
+  },
+  {
+   "call_id": "scene2-milk_1-2028-012B-1-direct-0",
+   "layout_id": "scene2-milk_1-2028-012B",
+   "k": 1,
+   "target": "milk_1",
+   "band": "near",
+   "logged_grasp_ok": true,
+   "logged_candidate_idx": 0,
+   "logged_success": true,
+   "truth_feasible": null,
+   "as_logged": {
+    "grasp_ok": true,
+    "all_ok": true,
+    "candidate_idx": 0,
+    "wall": 0.013133049011230469
+   },
+   "neighbours_truth": {
+    "grasp_ok": true,
+    "all_ok": true,
+    "candidate_idx": 0,
+    "wall": 0.012780904769897461
+   },
+   "neighbours_debiased": {
+    "grasp_ok": true,
+    "all_ok": true,
+    "candidate_idx": 0,
+    "wall": 0.012745141983032227
+   },
+   "particle_p32": 1.0,
+   "particle_p16": 1.0
+  },
+  {
+   "call_id": "scene2-ketchup_1-2028-001A-1-direct-0",
+   "layout_id": "scene2-ketchup_1-2028-001A",
+   "k": 1,
+   "target": "ketchup_1",
+   "band": "tight",
+   "logged_grasp_ok": true,
+   "logged_candidate_idx": 0,
+   "logged_success": true,
+   "truth_feasible": null,
+   "as_logged": {
+    "grasp_ok": true,
+    "all_ok": true,
+    "candidate_idx": 0,
+    "wall": 0.01802206039428711
+   },
+   "neighbours_truth": {
+    "grasp_ok": true,
+    "all_ok": true,
+    "candidate_idx": 0,
+    "wall": 0.016626358032226562
+   },
+   "neighbours_debiased": {
+    "grasp_ok": true,
+    "all_ok": true,
+    "candidate_idx": 0,
+    "wall": 0.017073869705200195
+   },
+   "particle_p32": 1.0,
+   "particle_p16": 1.0
+  },
+  {
+   "call_id": "scene2-butter_1-2028-023B-2-direct-0",
+   "layout_id": "scene2-butter_1-2028-023B",
+   "k": 2,
+   "target": "butter_1",
+   "band": "near",
+   "logged_grasp_ok": true,
+   "logged_candidate_idx": 0,
+   "logged_success": true,
+   "truth_feasible": null,
+   "as_logged": {
+    "grasp_ok": true,
+    "all_ok": true,
+    "candidate_idx": 0,
+    "wall": 0.014730215072631836
+   },
+   "neighbours_truth": {
+    "grasp_ok": true,
+    "all_ok": true,
+    "candidate_idx": 0,
+    "wall": 0.014166593551635742
+   },
+   "neighbours_debiased": {
+    "grasp_ok": true,
+    "all_ok": true,
+    "candidate_idx": 0,
+    "wall": 0.013975143432617188
+   },
+   "particle_p32": 1.0,
+   "particle_p16": 1.0
+  },
+  {
+   "call_id": "scene2-orange_juice_1-2028-011B-0-direct-0",
+   "layout_id": "scene2-orange_juice_1-2028-011B",
+   "k": 0,
+   "target": "orange_juice_1",
+   "band": "near",
+   "logged_grasp_ok": true,
+   "logged_candidate_idx": 0,
+   "logged_success": true,
+   "truth_feasible": null,
+   "as_logged": {
+    "grasp_ok": true,
+    "all_ok": true,
+    "candidate_idx": 0,
+    "wall": 0.014916419982910156
+   },
+   "neighbours_truth": {
+    "grasp_ok": true,
+    "all_ok": true,
+    "candidate_idx": 0,
+    "wall": 0.015102863311767578
+   },
+   "neighbours_debiased": {
+    "grasp_ok": true,
+    "all_ok": true,
+    "candidate_idx": 0,
+    "wall": 0.014475345611572266
+   },
+   "particle_p32": 1.0,
+   "particle_p16": 1.0
+  },
+  {
+   "call_id": "scene2-butter_1-2028-018B-2-direct-0",
+   "layout_id": "scene2-butter_1-2028-018B",
+   "k": 2,
+   "target": "butter_1",
+   "band": "tight",
+   "logged_grasp_ok": true,
+   "logged_candidate_idx": 2,
+   "logged_success": true,
+   "truth_feasible": null,
+   "as_logged": {
+    "grasp_ok": true,
+    "all_ok": true,
+    "candidate_idx": 2,
+    "wall": 0.019252777099609375
+   },
+   "neighbours_truth": {
+    "grasp_ok": false,
+    "all_ok": false,
+    "candidate_idx": null,
+    "wall": 0.007628202438354492
+   },
+   "neighbours_debiased": {
+    "grasp_ok": false,
+    "all_ok": false,
+    "candidate_idx": null,
+    "wall": 0.007491111755371094
+   },
+   "particle_p32": 0.0625,
+   "particle_p16": 0.0625
+  },
+  {
+   "call_id": "scene2-butter_1-2028-021A-1-direct-0",
+   "layout_id": "scene2-butter_1-2028-021A",
+   "k": 1,
+   "target": "butter_1",
+   "band": "near",
+   "logged_grasp_ok": true,
+   "logged_candidate_idx": 0,
+   "logged_success": true,
+   "truth_feasible": null,
+   "as_logged": {
+    "grasp_ok": true,
+    "all_ok": true,
+    "candidate_idx": 0,
+    "wall": 0.01783156394958496
+   },
+   "neighbours_truth": {
+    "grasp_ok": true,
+    "all_ok": true,
+    "candidate_idx": 0,
+    "wall": 0.017523527145385742
+   },
+   "neighbours_debiased": {
+    "grasp_ok": true,
+    "all_ok": true,
+    "candidate_idx": 0,
+    "wall": 0.01812291145324707
+   },
+   "particle_p32": 1.0,
+   "particle_p16": 1.0
+  },
+  {
+   "call_id": "scene2-butter_1-2028-020A-1-direct-0",
+   "layout_id": "scene2-butter_1-2028-020A",
+   "k": 1,
+   "target": "butter_1",
+   "band": "tight",
+   "logged_grasp_ok": true,
+   "logged_candidate_idx": 0,
+   "logged_success": true,
+   "truth_feasible": null,
+   "as_logged": {
+    "grasp_ok": true,
+    "all_ok": true,
+    "candidate_idx": 0,
+    "wall": 0.01445913314819336
+   },
+   "neighbours_truth": {
+    "grasp_ok": true,
+    "all_ok": true,
+    "candidate_idx": 0,
+    "wall": 0.014117717742919922
+   },
+   "neighbours_debiased": {
+    "grasp_ok": true,
+    "all_ok": true,
+    "candidate_idx": 2,
+    "wall": 0.024588346481323242
+   },
+   "particle_p32": 0.9375,
+   "particle_p16": 0.9375
+  },
+  {
+   "call_id": "scene2-milk_1-2028-013A-0-direct-0",
+   "layout_id": "scene2-milk_1-2028-013A",
+   "k": 0,
+   "target": "milk_1",
+   "band": "tight",
+   "logged_grasp_ok": true,
+   "logged_candidate_idx": 0,
+   "logged_success": true,
+   "truth_feasible": null,
+   "as_logged": {
+    "grasp_ok": true,
+    "all_ok": true,
+    "candidate_idx": 0,
+    "wall": 0.014459609985351562
+   },
+   "neighbours_truth": {
+    "grasp_ok": true,
+    "all_ok": true,
+    "candidate_idx": 0,
+    "wall": 0.014034748077392578
+   },
+   "neighbours_debiased": {
+    "grasp_ok": true,
+    "all_ok": true,
+    "candidate_idx": 0,
+    "wall": 0.014115571975708008
+   },
+   "particle_p32": 1.0,
+   "particle_p16": 1.0
+  },
+  {
+   "call_id": "scene2-butter_1-2028-020A-0-direct-0",
+   "layout_id": "scene2-butter_1-2028-020A",
+   "k": 0,
+   "target": "butter_1",
+   "band": "tight",
+   "logged_grasp_ok": true,
+   "logged_candidate_idx": 0,
+   "logged_success": true,
+   "truth_feasible": null,
+   "as_logged": {
+    "grasp_ok": true,
+    "all_ok": true,
+    "candidate_idx": 0,
+    "wall": 0.01516866683959961
+   },
+   "neighbours_truth": {
+    "grasp_ok": true,
+    "all_ok": true,
+    "candidate_idx": 0,
+    "wall": 0.014647960662841797
+   },
+   "neighbours_debiased": {
+    "grasp_ok": true,
+    "all_ok": true,
+    "candidate_idx": 0,
+    "wall": 0.014668941497802734
+   },
+   "particle_p32": 1.0,
+   "particle_p16": 1.0
+  },
+  {
+   "call_id": "scene2-orange_juice_1-2028-009B-2-direct-0",
+   "layout_id": "scene2-orange_juice_1-2028-009B",
+   "k": 2,
+   "target": "orange_juice_1",
+   "band": "near",
+   "logged_grasp_ok": true,
+   "logged_candidate_idx": 0,
+   "logged_success": true,
+   "truth_feasible": null,
+   "as_logged": {
+    "grasp_ok": true,
+    "all_ok": true,
+    "candidate_idx": 0,
+    "wall": 0.014456510543823242
+   },
+   "neighbours_truth": {
+    "grasp_ok": true,
+    "all_ok": true,
+    "candidate_idx": 0,
+    "wall": 0.013886213302612305
+   },
+   "neighbours_debiased": {
+    "grasp_ok": true,
+    "all_ok": true,
+    "candidate_idx": 0,
+    "wall": 0.012769699096679688
+   },
+   "particle_p32": 1.0,
+   "particle_p16": 1.0
+  },
+  {
+   "call_id": "scene2-ketchup_1-2028-004B-2-direct-0",
+   "layout_id": "scene2-ketchup_1-2028-004B",
+   "k": 2,
+   "target": "ketchup_1",
+   "band": "near",
+   "logged_grasp_ok": true,
+   "logged_candidate_idx": 0,
+   "logged_success": true,
+   "truth_feasible": null,
+   "as_logged": {
+    "grasp_ok": true,
+    "all_ok": true,
+    "candidate_idx": 0,
+    "wall": 0.01752185821533203
+   },
+   "neighbours_truth": {
+    "grasp_ok": true,
+    "all_ok": true,
+    "candidate_idx": 1,
+    "wall": 0.020849227905273438
+   },
+   "neighbours_debiased": {
+    "grasp_ok": true,
+    "all_ok": true,
+    "candidate_idx": 0,
+    "wall": 0.01727914810180664
+   },
+   "particle_p32": 1.0,
+   "particle_p16": 1.0
+  },
+  {
+   "call_id": "scene2-ketchup_1-2028-005B-0-direct-0",
+   "layout_id": "scene2-ketchup_1-2028-005B",
+   "k": 0,
+   "target": "ketchup_1",
+   "band": "free",
+   "logged_grasp_ok": true,
+   "logged_candidate_idx": 0,
+   "logged_success": true,
+   "truth_feasible": null,
+   "as_logged": {
+    "grasp_ok": true,
+    "all_ok": true,
+    "candidate_idx": 0,
+    "wall": 0.01759195327758789
+   },
+   "neighbours_truth": {
+    "grasp_ok": true,
+    "all_ok": true,
+    "candidate_idx": 0,
+    "wall": 0.01718735694885254
+   },
+   "neighbours_debiased": {
+    "grasp_ok": true,
+    "all_ok": true,
+    "candidate_idx": 0,
+    "wall": 0.017260313034057617
+   },
+   "particle_p32": 1.0,
+   "particle_p16": 1.0
+  },
+  {
+   "call_id": "scene2-milk_1-2028-015B-2-direct-0",
+   "layout_id": "scene2-milk_1-2028-015B",
+   "k": 2,
+   "target": "milk_1",
+   "band": "near",
+   "logged_grasp_ok": true,
+   "logged_candidate_idx": 0,
+   "logged_success": true,
+   "truth_feasible": null,
+   "as_logged": {
+    "grasp_ok": true,
+    "all_ok": true,
+    "candidate_idx": 0,
+    "wall": 0.016660213470458984
+   },
+   "neighbours_truth": {
+    "grasp_ok": true,
+    "all_ok": true,
+    "candidate_idx": 0,
+    "wall": 0.015961170196533203
+   },
+   "neighbours_debiased": {
+    "grasp_ok": true,
+    "all_ok": true,
+    "candidate_idx": 0,
+    "wall": 0.016427278518676758
+   },
+   "particle_p32": 1.0,
+   "particle_p16": 1.0
+  }
+ ]
+}
