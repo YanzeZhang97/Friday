@@ -153,7 +153,7 @@ Retired entries are kept with provenance and never served. Program skills (not i
 6. `PINNED` split into CORE and ADAPTER lists; entry keys carry `event` strings as metadata.
 7. Offline tools: held-out log-loss against the constant, outcome-permutation replay, composition residual.
 
-**Gate X1** (pre-declared): on the v1.1 configuration, B0 and B1 byte-identical to the v1.1 runs after the exclusions, B2 decision-identical through the replay cache; the 41 tests pass. Failing and not fixed in 2 days → the refactor becomes its own sub-project and v1.2 proceeds on the old shape.
+**Gate X1** (pre-declared): on the v1.1 configuration, B0 and B1 byte-identical to the v1.1 runs after the exclusions, B2 decision-identical through the replay cache; the test suite passes (at v1.1: 339 passed, 52 skipped, 122 of them agent tests; "41 tests" in the first draft was a stale count, corrected 2026-10-09 when the implementation plan `docs/superpowers/plans/2026-10-09-agent-v12-commit1.md` was written). Failing and not fixed in 2 days → the refactor becomes its own sub-project and v1.2 proceeds on the old shape.
 
 ### 5.2 Commit 2: behaviour (A; estimate 5 days)
 
