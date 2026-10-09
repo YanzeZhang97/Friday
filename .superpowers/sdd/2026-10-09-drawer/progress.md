@@ -13,3 +13,10 @@ Agent B's workspace for the kitchen drawer probe package: design notes `docs/cap
 
 - User's review of both drafts and the five questions in the design notes Section 9.
 - Agent A's comments (B-0031) before Sections 0–4 freeze.
+
+## 2026-10-09 (continued)
+
+- 17:00 User (in B's session): stop Molmo's GPU use first, then run on GPU 0 ("应该够用的吧"). Read A-0026～A-0029 and PROJECT.md revision 17–20 (D19 gate-by-gate with two user checkpoints; D20/D21 spec approved, decisions temporary; D22 fixed-P placement, living-room task memory pre-registered empty; D23 C3 deferred to the kitchen entry; D10 confirmed).
+- 17:02 Molmo stopped (`pilot/serve_molmo.sh stop`) after checking it was idle (last request 2026-10-08 14:03; GPU 0 util 0 %; no pilot clients). GPU 0 afterwards: 1.9 GB used by another user's process; SAM3 stays on GPU 1 (7.9 GB). All B runs from now: `PILOT_GPU=0`.
+- 17:05 G0 discovery (read-only, libero_90 task 7 on GPU 0, 3.8 s): names and geometry recorded in the design notes' update; key facts: joints `wooden_cabinet_1_{top,middle,bottom}_level` (qposadr 23–25), cabinet root at (−0.0086, −0.3083, 0.905) yaw π, table top z 0.900, robot base (−0.66, 0, 0.912), handle bars at z 1.0889 / 1.0154 / 0.9461 (0.189 / 0.115 / 0.046 above the table), top drawer floor top z 1.064, cavity height ≈ 0.061 m, drawer displacement toward +y as q decreases (region y −0.3195 → −0.1695 at q = −0.15), mount bodies `mount0_*`, cameras agentview (0.659, 0, 1.61), sideview (−0.057, 1.276, 1.488), wrist fovy 75.
+- Reading of the user's 17:00 message: the drafts are released as written (no content changes requested); the two open design questions take my recommended defaults (own BDDL with scene 2's objects; keep sub-probe (d)). G0 starts now; freeze of Sections 0–4 after G0; K0 and E-V1 run and are reported (D19); SAM3 announced before use.
