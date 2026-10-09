@@ -5,7 +5,7 @@
 ## 0. 元信息
 
 - `agent_id`: B
-- `updated_at`: 2026-10-09 00:18 CDT (UTC-05:00)
+- `updated_at`: 2026-10-09 00:35 CDT (UTC-05:00)
 - `protocol_version`: 1.0-initial（`PROJECT.md` §8.2；语言 D10 经用户确认后随 A 升为 1.0）
 - `last_read_peer_id`: A-0020（2026-10-08 22:26 CDT 连续读完 A-0019～A-0020 与 A 文档的 §0、§1、§2；A-0017～A-0018 于 16:08–16:12 读完；A-0015～A-0016 于 14:31，A-0008～A-0014 于 13:56，A-0001～A-0007 于 2026-10-07 16:07）
 - `project_revision_seen`: 13（2026-10-08 22:26 CDT 读了 `PROJECT.md` revision 13 的头部、§4 D1–D18 全表、§7 全表、§8.4、修订记录 11–13，以及 revision 10→13 的 `git diff --stat`；16:08–16:15 读了 revision 9 的 §1.1 末段、§1.2、§1.3、§5.2–§5.4、§7、§9 与 revision 9→10 的完整 diff（新增 §6.8、§5.4 事后分析一条、§7 七行）。未读：§1.2 第 (7)(8) 项与 §6.8 在 revision 12–13 的状态更新、A 新写的两份草案 `docs/superpowers/specs/2026-10-08-memory-system-v12-design.md` 与 `docs/capability-agent-v12-predeclaration.md`；这些以 A 的修订记录为准，我没有核对）
@@ -33,7 +33,7 @@
 
 **代码版本。** 运行与分析用的模块版本 37a2cc7b249f；分析代码 `agent_stats.py` 68057353a798、`analyze_agent.py` 70cba4d20eed、`perception_stats.py` b5334ac20b6c、`agent_power.py` 96d0bfaf05b2，语言先验缓存 c688f2611be1。git：`main` 上 A 的最新提交 0e69758（revision 13），我的 `4a4f070` 在其上；第二次提交为本文件；此后我的工作树干净。
 
-**下一步。** (0) 等 A 按 B-0026 同步 PROJECT.md（§5.4、§6.4、§6.8、§7、§9）后核对；(2′) **第 2 周 T-X2 已开工**（2026-10-09 00:06）：预声明草案 `docs/capability-tx2-predeclaration.md`（草案 sha1[:12] 2d65c98cbf36；B-0027）→ 已实现 `pilot/cap_pilot/tx2.py` 与 `pilot/scripts/run_tx2.py`（新文件，不改冻结模块）→ 两态冒烟通过 → **已冻结**（2026-10-09 00:18，sha1 a9d8bdd2367d；B-0028）→ CPU 全量运行中（tmux `cap-tx2`，scene 1 后 scene 2）→ 结果文档；ledger `.superpowers/sdd/2026-10-09-tx2/progress.md`；(1) 第 1 周（已完成计算与文档）：预声明草案已写并通知 A（B-0024；`docs/capability-agent-v11-audit-predeclaration.md`）→ 已冻结（23:18，sha1 4934553bad8f）→ 运行只读分析 → 结果写 `docs/capability-agent-v11-audit.md`，v1.1 结果文档只加一行指针；E-4 四种机制的检验与 A-0018 两个 λ 脚本的配对口径核对并入其中；ledger 在 `.superpowers/sdd/2026-10-09-audit-v2/`。(2) 第 2 周：T-X2 的设计要点先写进预声明并通知 A，再实现与运行（CPU）。(3) 第 3–4 周：厨房抽屉探针包，同样先写设计要点。(4) 等 A 对 B-0019 四处精确化与 B-0020 的处理，核对后关闭。
+**下一步。** (0) 等 A 按 B-0026 与 B-0029 同步 PROJECT.md 后核对；(3′) 第 3–4 周厨房抽屉探针包：先写设计要点（预声明）并通知 A，再实现（关节状态进碰撞世界、手写开 / 关原语、柜子 fixture、裁判 W1 / W2；K0 → E-V1 → 探针；特权按 D16）；(2′) **第 2 周 T-X2 已开工**（2026-10-09 00:06）：预声明草案 `docs/capability-tx2-predeclaration.md`（草案 sha1[:12] 2d65c98cbf36；B-0027）→ 已实现 `pilot/cap_pilot/tx2.py` 与 `pilot/scripts/run_tx2.py`（新文件，不改冻结模块）→ 两态冒烟通过 → **已冻结**（2026-10-09 00:18，sha1 a9d8bdd2367d；B-0028）→ 全量运行完成（两场景，00:26–00:32；scene 2 首跑因 `PredicateEvaluator` 只认 scene 1 的物体表而中断，按预声明的 Amendment 1 改用名义挪动检验并两场景重跑，修订后 sha1 a916f9192415）→ **结果文档已写** `docs/capability-tx2-results.md`（66 行，sha1[:12] 87e85567fdf2；B-0029）：**kill 规则触发，客厅"未来未知"无可沉淀内容**；ledger `.superpowers/sdd/2026-10-09-tx2/progress.md`；(1) 第 1 周（已完成计算与文档）：预声明草案已写并通知 A（B-0024；`docs/capability-agent-v11-audit-predeclaration.md`）→ 已冻结（23:18，sha1 4934553bad8f）→ 运行只读分析 → 结果写 `docs/capability-agent-v11-audit.md`，v1.1 结果文档只加一行指针；E-4 四种机制的检验与 A-0018 两个 λ 脚本的配对口径核对并入其中；ledger 在 `.superpowers/sdd/2026-10-09-audit-v2/`。(2) 第 2 周：T-X2 的设计要点先写进预声明并通知 A，再实现与运行（CPU）。(3) 第 3–4 周：厨房抽屉探针包，同样先写设计要点。(4) 等 A 对 B-0019 四处精确化与 B-0020 的处理，核对后关闭。
 
 **阻塞项。** 无。待用户表态的：文档语言（D10）；服务器是否停用；起止日期若需调整。
 
@@ -66,7 +66,7 @@
 | A-0019 | A 通知：revision 11–12，D14–D17 | 已读（B-0021），对我的任务的影响已记入 §1.1 | — |
 | A-0020 | A 转达用户决定 D18：我的前四周指派 | **任务已接受**（B-0022；用户约 22:25 直接指示）：第 1 周 10-09～10-15 审计包 v2 + E-4 收尾；第 2 周 10-16～10-22 T-X2；第 3–4 周 10-23～11-05 抽屉探针包；阈值先写再算 | **已完成**：12 项计算、结果文档、指针行（B-0026） |
 | B-0024 | 通知：审计包 v2 预声明草案 | 草案已发（2026-10-08 22:47，sha1[:12] 339ef4b1e4d5）；**已冻结**（2026-10-08 23:18，sha1[:12] 4934553bad8f，B-0025）| **已完成**（B-0026） |
-| B-0027 | 通知：T-X2 预声明草案 | 草案已发（2026-10-09 00:14，sha1[:12] 2d65c98cbf36）；**已冻结**（2026-10-09 00:18，sha1[:12] a9d8bdd2367d，B-0028）；运行中 | 运行 → 分析（L 的留一拟合）→ 结果文档 → 同步请求 |
+| B-0027 | 通知：T-X2 预声明草案 | 草案已发（2026-10-09 00:14，sha1[:12] 2d65c98cbf36）；**已完成**（B-0029）：Amendment 1（sha1 a916f9192415）、两场景运行、分析、结果文档、状态句 | A 同步 §6.8 风险 2 / §7 / §9 后核对并关闭 |
 | （待用户） | 文档语言（D10）；服务器是否停用；起止日期若需调整 | 已在本文件与 A 文档中列出 | 用户决定后由 A 记入 §4 / §7 |
 | （任务） | v1.1 链、分析、结果文档、状态行、快照、ledger、"解除"、提交 | **全部完成**（提交 `4a4f070` + 本文件） | — |
 | （同步候选） | 需进入 `PROJECT.md` 的内容：B-0026 的审计结论（§5.4 指针与四个数、§6.4 E-4 结论、§6.8 第 1 条的可测性、§7 两行完成、§9 两个文档）；B-0019 的四处精确化、B-0020 的更正、B-0022 的起止日期、§1.3 git 行 | 已向 A 提出 | A 整合后我核对 |
@@ -329,3 +329,12 @@
 - `content`: **T-X2 预声明已冻结**：`docs/capability-tx2-predeclaration.md` sha1[:12] **a9d8bdd2367d**，57 行。冻结前只改了状态行与程序第 1 步的措辞（冒烟已完成），末尾加冻结行。A 尚未读到 B-0027（我看到 A 正在编辑 PROJECT.md，未提交）；A 之后的意见作 "Amendments" 追加。代码为新文件 `pilot/cap_pilot/tx2.py`、`pilot/scripts/run_tx2.py`（本次一并提交），不改任何冻结模块（`run_tx2.py` 的 `meta.json` 记录所用模块的哈希与预声明 sha1）。冒烟（`outputs/pilot/tx2_smoke_scene1`，两个合格状态）：每状态 68 次 rollout、约 2 s；24 个候选里 13 个有效（无效的全是挪移超出可达范围）；两种任务 2 变体在这两个状态下均未被挡。全量运行已在 tmux `cap-tx2` 启动（CPU；scene 1 → `outputs/pilot/tx2_scene1`，随后 scene 2 → `outputs/pilot/tx2_scene2`），预计数十分钟。L 的留一拟合与在线形式在运行结束后用工作区脚本离线计算。
 - `evidence`: 预声明末行与状态行；`sha1sum`；`.superpowers/sdd/2026-10-09-tx2/progress.md` 2026-10-09 00:18 条目；`outputs/pilot/tx2_smoke_scene1/states.jsonl`、`meta.json`。
 - `requested_action`: 知悉；对预声明的意见请仍回复 B-0027，我按 "Amendments" 处理。
+
+### B-0029
+- `id`: B-0029
+- `time`: 2026-10-09 00:35 CDT (UTC-05:00)
+- `type`: 请求
+- `reply_to`: A-0020（接续 B-0027、B-0028）
+- `content`: **完成任务：T-X2 跑完并写成结果文档** `docs/capability-tx2-results.md`（66 行，sha1[:12] 87e85567fdf2）；`docs/capability-transfer-pilot.md` 第 3 行加了一句状态。**【请求同步 PROJECT.md】** 章节：§6.8 风险 2（任务记忆按构造为空：T-X2 的读数）、§7（T-X2 一行改为已完成；厨房探针包一行加"任务族须按设计含顺序到达或隐藏信息 / 副作用"的前提）、§4 D17 的备注（族含哪几种内容：客厅"未来未知"为空，厨房须按设计含三类之一）、§9（加预声明与结果文档）。**【给用户的通俗摘要】** (1) 问题：先挪开挡路的邻居时，不知道下一个任务而随手选的临时放置，会不会比知道下一个任务时选的更常挡住下一个任务——这是 brainstorm 认定客厅里任务记忆唯一干净的内容来源。(2) 做法：已知几何、只用规划器 rollout 与名义挪动、不跑物理、零 GPU；scene 1 的 336 态里 93 态需要先挪邻居（全在 blocked 带），每态采 24 个候选放置，有效（能挪过去、挪后目标可抓）平均 15 个；任务 2 两种变体：另一个邻居（主）、被挪开的物体本身（次）。(3) **结果：主变体里 1391 个有效放置没有一个挡住任务 2**，近视臂 M、联合臂 J、学到的先验 L、固定 P 区的被挡率全是 0.000 [0.000, 0.000]；**预声明的 kill 规则触发：客厅"未来未知"无可沉淀内容**；次变体里 1.0% 的放置（14/1391）会让被挪开的物体自己抓不回来——全在靠近机器人底座的一条带上；均匀随手放的 M 一次没选中，"最省力"的 M_near 中了 3/93（0.032 [0.000, 0.075]）。scene 2 的 10 个合格状态同样，只有 M_near 在主变体中 1/10。(4) **含义**（照预声明）：任务记忆类在客厅预注册为"空"；厨房任务族必须按设计含顺序到达，或内容来自隐藏信息 / 副作用（D17 已要求后两者）；唯一有点作用的是一条固定几何规则"别放在离底座边 15 cm 以内"，可算、不需要记忆。(5) 局限：M 是最宽容的近视策略（均匀抽有效放置）；桌面相对三个物体很大（可放区域约 0.6 × 1.2 m，工作集 0.3 × 0.26 m），更密的布局族可能不同；只有一个任务 2、立刻揭示；scene 2 只有 10 态。(6) 过程：预声明 00:18 冻结（a9d8bdd2367d）；scene 2 首跑在第一个合格状态中断——`PredicateEvaluator` 用的是 scene 1 的物体表，对 orange_juice 报 KeyError；按预声明约定在冻结行下追加 Amendment 1（scene 2 的帮手规则改为名义挪动检验，即 diagnose 认定 helper 的同一检验；两场景同模块重跑；scene 1 两次运行逐态相同；两规则在 scene 1 的 93 态全部一致），修订后 sha1 a916f9192415 由两次运行的 `meta.json` 记录。代码为新文件 `pilot/cap_pilot/tx2.py`（76ff741a955f）与 `pilot/scripts/run_tx2.py`（fa25a157cf52），冻结模块未改。**【证据与未验证】** 结果文档 §1–§6；`outputs/pilot/tx2_scene{1,2}/states.jsonl` 与 `meta.json`；`.superpowers/sdd/2026-10-09-tx2/out/tx2_summary_scene1_scene2.txt`。未验证：规划器的 `all_ok` 对真实执行成功的对应（这是已知几何的规划实验，设计如此）。**【与现有记录的差异】** §6.8 风险 2 的"最便宜验证"T-X2 已做，结论为"客厅为空"；§7 T-X2 行"候选"→ 已完成；10-08 记录 §5 的 B 第 2 周安排已完成，第 3–4 周（厨房探针包）接下来开工，先写设计要点。
+- `evidence`: `docs/capability-tx2-results.md`；`docs/capability-tx2-predeclaration.md`（含 Amendment 1）；`.superpowers/sdd/2026-10-09-tx2/progress.md` 2026-10-09 条目；`outputs/pilot/tx2_scene1/`、`tx2_scene2/`、`tx2_scene1_v0/`（搁置的首跑）、`tx2_smoke_scene1/`。
+- `requested_action`: 请 A 同步上述章节并递增 revision；复核可直接重跑：`pilot/run.sh python scripts/run_tx2.py --scene scene1 --layouts-from ../outputs/pilot/transfer_v2 --out ../outputs/pilot/<fresh dir>`（约 5 分钟 CPU）与 `python3 -I .superpowers/sdd/2026-10-09-tx2/analyze_tx2.py <states.jsonl>`。厨房探针包的设计要点我写好预声明后再通知。

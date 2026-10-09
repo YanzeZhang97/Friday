@@ -1,0 +1,73 @@
+== scene1: states 336; invalid 0; direct feasible 237; not eligible, no helper placement 6; ELIGIBLE 93; helper rule {'killer': 85, 'nearer': 8}; diagnose errors 0; helper is among the nominal-edit helpers in 93 of 93 states with a diagnose result
+   candidates per eligible state: 24.0 sampled (draws mean 30), valid mean 15.0 median 15 min 10 max 20; P region valid in 93; rollouts per eligible state mean 76, wall mean 2.3 s
+-- variant (i): X = the other neighbour: attainable task 2 in 93 of 93 eligible states (0 unattainable, left out)
+   candidate rows 1391; share of valid candidates that block task 2: 0.000
+   blocked rate M        0.000 [0.000, 0.000]  (0 of 93)
+   blocked rate J        0.000 [0.000, 0.000]  (0 of 93)
+   blocked rate M_near   0.000 [0.000, 0.000]  (0 of 93)
+   blocked rate M_P      0.000 [0.000, 0.000]  (0 of 93)
+   blocked rate L_lopo   0.000 [0.000, 0.000]  (0 of 93)
+   blocked rate L_online 0.000 [0.000, 0.000]  (0 of 93)
+   paired diff M - J: +0.000 [+0.000, +0.000]
+   paired diff M - L_lopo: +0.000 [+0.000, +0.000]
+   paired diff L_lopo - J: +0.000 [+0.000, +0.000]
+   paired diff M_near - J: +0.000 [+0.000, +0.000]
+   paired diff M_P - J: +0.000 [+0.000, +0.000]
+   paired diff M - L_online: +0.000 [+0.000, +0.000]
+   implied extra executor time per state (dblocked x 16.2 s): +0.00 s; J's task-2 rollouts per state: mean 1.00 (M: 1); extra planner wall per state about 0.00 s
+   KILL RULE (scene 1, variant i): |M - J| = 0.000 < 0.03 and implied time 0.00 s < 1 s -> FIRES: no content to consolidate in the living room
+   L reading: not applicable (the kill rule fires)
+   per band (n, blocked M / J / M_near): blocked: 93, 0.000 / 0.000 / 0.000
+-- variant (ii): X = the relocated object: attainable task 2 in 93 of 93 eligible states (0 unattainable, left out)
+   candidate rows 1391; share of valid candidates that block task 2: 0.010
+   blocked rate M        0.000 [0.000, 0.000]  (0 of 93)
+   blocked rate J        0.000 [0.000, 0.000]  (0 of 93)
+   blocked rate M_near   0.032 [0.000, 0.075]  (3 of 93)
+   blocked rate M_P      0.000 [0.000, 0.000]  (0 of 93)
+   blocked rate L_lopo   0.000 [0.000, 0.000]  (0 of 93)
+   blocked rate L_online 0.000 [0.000, 0.000]  (0 of 93)
+   paired diff M - J: +0.000 [+0.000, +0.000]
+   paired diff M - L_lopo: +0.000 [+0.000, +0.000]
+   paired diff L_lopo - J: +0.000 [+0.000, +0.000]
+   paired diff M_near - J: +0.032 [+0.000, +0.075]
+   paired diff M_P - J: +0.000 [+0.000, +0.000]
+   paired diff M - L_online: +0.000 [+0.000, +0.000]
+   implied extra executor time per state (dblocked x 16.2 s): +0.00 s; J's task-2 rollouts per state: mean 1.00 (M: 1); extra planner wall per state about 0.00 s
+   per band (n, blocked M / J / M_near): blocked: 93, 0.000 / 0.000 / 0.032
+   L (LOPO) mean standardised coefficients: bias -7.36, d_X -1.23, d_basket -0.66, d_T -0.80, d_nearest +0.13, x -2.93
+== scene2: states 144; invalid 0; direct feasible 134; not eligible, no helper placement 0; ELIGIBLE 10; helper rule {'nearer': 2, 'nominal-edit helper': 8}; diagnose errors 10; helper is among the nominal-edit helpers in 0 of 0 states with a diagnose result
+   candidates per eligible state: 24.0 sampled (draws mean 30), valid mean 15.3 median 15 min 10 max 19; P region valid in 10; rollouts per eligible state mean 77, wall mean 2.0 s
+-- variant (i): X = the other neighbour: attainable task 2 in 10 of 10 eligible states (0 unattainable, left out)
+   candidate rows 153; share of valid candidates that block task 2: 0.007
+   blocked rate M        0.000 [0.000, 0.000]  (0 of 10)
+   blocked rate J        0.000 [0.000, 0.000]  (0 of 10)
+   blocked rate M_near   0.100 [0.000, 0.250]  (1 of 10)
+   blocked rate M_P      0.000 [0.000, 0.000]  (0 of 10)
+   blocked rate L_lopo   0.000 [0.000, 0.000]  (0 of 10)
+   blocked rate L_online 0.000 [0.000, 0.000]  (0 of 10)
+   paired diff M - J: +0.000 [+0.000, +0.000]
+   paired diff M - L_lopo: +0.000 [+0.000, +0.000]
+   paired diff L_lopo - J: +0.000 [+0.000, +0.000]
+   paired diff M_near - J: +0.100 [+0.000, +0.250]
+   paired diff M_P - J: +0.000 [+0.000, +0.000]
+   paired diff M - L_online: +0.000 [+0.000, +0.000]
+   implied extra executor time per state (dblocked x 16.15 s): +0.00 s; J's task-2 rollouts per state: mean 1.00 (M: 1); extra planner wall per state about 0.00 s
+   per band (n, blocked M / J / M_near): blocked: 10, 0.000 / 0.000 / 0.100
+   L (LOPO) mean standardised coefficients: bias -5.76, d_X -0.70, d_basket -0.11, d_T -0.45, d_nearest -0.79, x +0.12
+-- variant (ii): X = the relocated object: attainable task 2 in 10 of 10 eligible states (0 unattainable, left out)
+   candidate rows 153; share of valid candidates that block task 2: 0.007
+   blocked rate M        0.000 [0.000, 0.000]  (0 of 10)
+   blocked rate J        0.000 [0.000, 0.000]  (0 of 10)
+   blocked rate M_near   0.000 [0.000, 0.000]  (0 of 10)
+   blocked rate M_P      0.000 [0.000, 0.000]  (0 of 10)
+   blocked rate L_lopo   0.000 [0.000, 0.000]  (0 of 10)
+   blocked rate L_online 0.000 [0.000, 0.000]  (0 of 10)
+   paired diff M - J: +0.000 [+0.000, +0.000]
+   paired diff M - L_lopo: +0.000 [+0.000, +0.000]
+   paired diff L_lopo - J: +0.000 [+0.000, +0.000]
+   paired diff M_near - J: +0.000 [+0.000, +0.000]
+   paired diff M_P - J: +0.000 [+0.000, +0.000]
+   paired diff M - L_online: +0.000 [+0.000, +0.000]
+   implied extra executor time per state (dblocked x 16.15 s): +0.00 s; J's task-2 rollouts per state: mean 1.00 (M: 1); extra planner wall per state about 0.00 s
+   per band (n, blocked M / J / M_near): blocked: 10, 0.000 / 0.000 / 0.000
+   L (LOPO) mean standardised coefficients: bias -5.16, d_X -0.37, d_basket -0.55, d_T -0.39, d_nearest +0.41, x -0.70

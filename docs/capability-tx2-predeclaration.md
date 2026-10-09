@@ -55,3 +55,7 @@
 4. Fit L (leave-one-parent-out; the online form), compute the tables, write the results document, the status sentence and the sync request.
 
 Frozen 2026-10-09 00:18 CDT after the smoke run and before the full run; no edits above this line. Dated amendments, if any, are appended below it, each with the file's new sha1 recorded in the ledger.
+
+## Amendments
+
+- **Amendment 1 (2026-10-09 00:25 CDT, before any figure was read).** The scene-2 run stopped at its first eligible state: `PredicateEvaluator` is written for scene 1's object list (`scene.MOVABLE`) and raises `KeyError: 'orange_juice_1'` in scene 2, so the helper rule of Section 2 cannot call `diagnose` there. Change: in scene 2 the helper is the neighbour whose nominal relocation to the pilot's region P alone makes T's rollout feasible (the same test `diagnose` applies to name its helpers); when both or neither qualify, the nearer neighbour, as before. Scene 1 keeps the `diagnose` rule; the nominal-edit test is run in both scenes and recorded, and the results report how often scene 1's helper is among the nominal-edit helpers. Both scenes are re-run with the amended module so that the two runs carry the same `tx2.py` hash; the first scene-1 run (`outputs/pilot/tx2_scene1_v0`, identical design, 93 eligible states) is kept aside and not used.

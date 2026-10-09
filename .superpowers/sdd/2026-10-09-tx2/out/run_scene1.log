@@ -1,0 +1,148 @@
+[robosuite WARNING] No private macro file found! (__init__.py:7)
+[robosuite WARNING] It is recommended to use a private macro file (__init__.py:8)
+[robosuite WARNING] To setup, run: python /data/home/yanzezhang/Documents/RoboticAgent/ASPIRE/aspire/sim/cap/third_party/libero_dependencies/robosuite/robosuite/scripts/setup_macros.py (__init__.py:9)
+Gym has been unmaintained since 2022 and does not support NumPy 2.0 amongst other critical functionality.
+Please upgrade to Gymnasium, the maintained drop-in replacement of Gym, or contact the authors of your software and request that they upgrade.
+See the migration guide at https://gymnasium.farama.org/introduction/migration_guide/ for additional information.
+[info] Applying task order index 0 (permutation: [0, 1, 2, 3, 4, 5, 6, 7, 8, 9]) for benchmark 'libero_10' (10 tasks).
+[info] Using default task order for benchmark 'libero_90' (90 tasks).
+[info] Applying task order index 0 (permutation: [0, 1, 2, 3, 4, 5, 6, 7, 8, 9]) for benchmark 'libero_object' (10 tasks).
+[info] Applying task order index 0 (permutation: [0, 1, 2, 3, 4, 5, 6, 7, 8, 9]) for benchmark 'libero_spatial' (10 tasks).
+[info] Applying task order index 0 (permutation: [0, 1, 2, 3, 4, 5, 6, 7, 8, 9]) for benchmark 'libero_goal' (10 tasks).
+/data/home/yanzezhang/Documents/RoboticAgent/ASPIRE/aspire/sim/cap/integrations/motion/pyroki_snippets/_solve_ik_vel_cost.py:22: DeprecationWarning: Use Cost.factory instead of Cost.create_factory
+  @Cost.create_factory
+/data/home/yanzezhang/Documents/RoboticAgent/ASPIRE/aspire/sim/.venv-libero/lib/python3.12/site-packages/typing_extensions.py:3004: DeprecationWarning: Cost.create_factory is deprecated, use Cost.factory instead
+  return arg(*args, **kwargs)
+[info] Using default task order for benchmark 'libero_90' (90 tasks).
+[Warning]: datasets path /data/home/yanzezhang/Documents/RoboticAgent/ASPIRE/aspire/sim/cap/third_party/LIBERO-PRO/libero/datasets does not exist!
+/data/home/yanzezhang/Documents/RoboticAgent/ASPIRE/aspire/sim/cap/third_party/LIBERO-PRO/libero/libero/benchmark/__init__.py:273: UserWarning: Environment variable TORCH_FORCE_NO_WEIGHTS_ONLY_LOAD detected, since the`weights_only` argument was not explicitly passed to `torch.load`, forcing weights_only=False.
+  init_states = torch.load(init_states_path)
+/data/home/yanzezhang/Documents/RoboticAgent/Friday/pilot/scripts/run_tx2.py:46: UserWarning: Gimbal lock detected. Setting third angle to zero since it is not possible to uniquely determine all angles.
+  scene = Scene(config=cfg); kin = Kin(scene.base_pos); world = KinematicWorld(scene, kin); planner = Planner(kin, world)
+2026-10-09 00:25:59.972 | INFO     | pyroki.collision._robot_collision:from_urdf:95 - Created RobotCollision with 13 links and 66 active self-collision pairs.
+2026-10-09 00:25:59.995 | INFO     | jaxls._problem:analyze:237 - Building optimization problem with 2 terms and 1 variables: 1 costs, 0 eq_zero, 1 leq_zero, 0 geq_zero
+2026-10-09 00:26:00.013 | INFO     | jaxls._problem:analyze:356 - Vectorizing constraint group with 1 constraints (constraint_leq_zero), 1 variables each: augmented_limit_residual
+2026-10-09 00:26:00.076 | INFO     | jaxls._problem:analyze:364 - Vectorizing group with 1 costs, 1 variables each: _pose_cost_analytical_jac
+2026-10-09 00:26:00.084 | INFO     | jaxls._problem:analyze:451 - Variable elimination: variable IDs are traced; solves will not use elimination
+2026-10-09 00:26:02.125 | INFO     | jaxls._problem:analyze:237 - Building optimization problem with 3 terms and 1 variables: 3 costs, 0 eq_zero, 0 leq_zero, 0 geq_zero
+2026-10-09 00:26:02.136 | INFO     | jaxls._problem:analyze:364 - Vectorizing group with 1 costs, 1 variables each: limit_residual
+2026-10-09 00:26:02.143 | INFO     | jaxls._problem:analyze:364 - Vectorizing group with 1 costs, 1 variables each: limit_velocity_cost
+2026-10-09 00:26:02.165 | INFO     | jaxls._problem:analyze:364 - Vectorizing group with 1 costs, 1 variables each: _pose_cost_analytical_jac
+2026-10-09 00:26:02.172 | INFO     | jaxls._problem:analyze:451 - Variable elimination: variable IDs are traced; solves will not use elimination
+[1/336] 2s eligible so far 1; last: standard-2026-000A k=0 eligible rollouts 70 wall 1.9s
+[2/336] 4s eligible so far 2; last: standard-2026-000A k=1 eligible rollouts 70 wall 2.0s
+[3/336] 6s eligible so far 3; last: standard-2026-000A k=2 eligible rollouts 64 wall 2.0s
+[5/336] 8s eligible so far 4; last: standard-2026-000B k=1 eligible rollouts 76 wall 2.2s
+[6/336] 11s eligible so far 5; last: standard-2026-000B k=2 eligible rollouts 88 wall 2.5s
+[7/336] 14s eligible so far 6; last: standard-2026-001A k=0 eligible rollouts 85 wall 2.7s
+[8/336] 16s eligible so far 7; last: standard-2026-001A k=1 eligible rollouts 70 wall 2.0s
+[9/336] 18s eligible so far 8; last: standard-2026-001A k=2 eligible rollouts 74 wall 2.1s
+[10/336] 18s eligible so far 8; last: standard-2026-001B k=0 direct feasible rollouts 1 wall 0.3s
+[13/336] 21s eligible so far 9; last: standard-2026-002A k=0 eligible rollouts 61 wall 1.8s
+[14/336] 23s eligible so far 10; last: standard-2026-002A k=1 eligible rollouts 67 wall 2.2s
+[15/336] 25s eligible so far 11; last: standard-2026-002A k=2 eligible rollouts 76 wall 2.1s
+[16/336] 27s eligible so far 12; last: standard-2026-002B k=0 eligible rollouts 76 wall 2.4s
+[17/336] 30s eligible so far 13; last: standard-2026-002B k=1 eligible rollouts 70 wall 2.3s
+[18/336] 32s eligible so far 14; last: standard-2026-002B k=2 eligible rollouts 85 wall 2.6s
+[19/336] 34s eligible so far 15; last: standard-2026-003A k=0 eligible rollouts 70 wall 2.0s
+[20/336] 36s eligible so far 16; last: standard-2026-003A k=1 eligible rollouts 73 wall 2.2s
+[21/336] 39s eligible so far 17; last: standard-2026-003A k=2 eligible rollouts 76 wall 2.2s
+[22/336] 41s eligible so far 18; last: standard-2026-003B k=0 eligible rollouts 85 wall 2.5s
+[23/336] 44s eligible so far 19; last: standard-2026-003B k=1 eligible rollouts 85 wall 2.5s
+[24/336] 46s eligible so far 20; last: standard-2026-003B k=2 eligible rollouts 85 wall 2.4s
+[25/336] 48s eligible so far 21; last: standard-2026-004A k=0 eligible rollouts 79 wall 2.3s
+[28/336] 51s eligible so far 22; last: standard-2026-004B k=0 eligible rollouts 82 wall 2.3s
+[30/336] 54s eligible so far 23; last: standard-2026-004B k=2 eligible rollouts 76 wall 2.2s
+[31/336] 56s eligible so far 24; last: standard-2026-005A k=0 eligible rollouts 76 wall 2.2s
+[32/336] 58s eligible so far 25; last: standard-2026-005A k=1 eligible rollouts 85 wall 2.5s
+[33/336] 60s eligible so far 26; last: standard-2026-005A k=2 eligible rollouts 61 wall 1.8s
+[37/336] 63s eligible so far 27; last: standard-2026-006A k=0 eligible rollouts 68 wall 1.9s
+[38/336] 65s eligible so far 28; last: standard-2026-006A k=1 eligible rollouts 85 wall 2.5s
+[39/336] 68s eligible so far 29; last: standard-2026-006A k=2 eligible rollouts 85 wall 2.4s
+[40/336] 70s eligible so far 30; last: standard-2026-006B k=0 eligible rollouts 68 wall 2.0s
+[41/336] 72s eligible so far 31; last: standard-2026-006B k=1 eligible rollouts 67 wall 2.1s
+[42/336] 75s eligible so far 32; last: standard-2026-006B k=2 eligible rollouts 88 wall 2.5s
+[43/336] 77s eligible so far 33; last: standard-2026-007A k=0 eligible rollouts 76 wall 2.3s
+[44/336] 79s eligible so far 34; last: standard-2026-007A k=1 eligible rollouts 70 wall 2.2s
+[45/336] 82s eligible so far 35; last: standard-2026-007A k=2 eligible rollouts 73 wall 2.5s
+[46/336] 84s eligible so far 36; last: standard-2026-007B k=0 eligible rollouts 64 wall 2.0s
+[47/336] 86s eligible so far 37; last: standard-2026-007B k=1 eligible rollouts 76 wall 2.7s
+[48/336] 89s eligible so far 38; last: standard-2026-007B k=2 eligible rollouts 76 wall 2.5s
+[49/336] 91s eligible so far 39; last: standard-2026-008A k=0 eligible rollouts 82 wall 2.4s
+[50/336] 93s eligible so far 40; last: standard-2026-008A k=1 eligible rollouts 70 wall 2.0s
+[51/336] 96s eligible so far 41; last: standard-2026-008A k=2 eligible rollouts 73 wall 2.3s
+[53/336] 98s eligible so far 42; last: standard-2026-008B k=1 eligible rollouts 79 wall 2.4s
+[54/336] 101s eligible so far 43; last: standard-2026-008B k=2 eligible rollouts 88 wall 2.6s
+[60/336] 103s eligible so far 43; last: standard-2026-009B k=2 direct feasible rollouts 1 wall 0.3s
+[68/336] 108s eligible so far 44; last: standard-2026-011A k=1 eligible rollouts 91 wall 2.9s
+[70/336] 109s eligible so far 44; last: standard-2026-011B k=0 direct feasible rollouts 1 wall 0.4s
+[73/336] 112s eligible so far 45; last: standard-2026-012A k=0 eligible rollouts 79 wall 2.6s
+[74/336] 115s eligible so far 46; last: standard-2026-012A k=1 eligible rollouts 88 wall 2.6s
+[75/336] 117s eligible so far 47; last: standard-2026-012A k=2 eligible rollouts 70 wall 2.2s
+[80/336] 119s eligible so far 47; last: standard-2026-013A k=1 direct feasible rollouts 1 wall 0.3s
+[88/336] 123s eligible so far 48; last: standard-2026-014B k=0 eligible rollouts 73 wall 2.2s
+[89/336] 125s eligible so far 49; last: standard-2026-014B k=1 eligible rollouts 73 wall 2.4s
+[90/336] 128s eligible so far 50; last: standard-2026-014B k=2 eligible rollouts 73 wall 2.2s
+[91/336] 130s eligible so far 51; last: standard-2026-015A k=0 eligible rollouts 73 wall 2.2s
+[92/336] 132s eligible so far 52; last: standard-2026-015A k=1 eligible rollouts 70 wall 2.1s
+[93/336] 134s eligible so far 53; last: standard-2026-015A k=2 eligible rollouts 70 wall 2.2s
+[97/336] 138s eligible so far 54; last: standard-2026-016A k=0 eligible rollouts 82 wall 2.3s
+[98/336] 140s eligible so far 55; last: standard-2026-016A k=1 eligible rollouts 79 wall 2.4s
+[99/336] 142s eligible so far 56; last: standard-2026-016A k=2 eligible rollouts 70 wall 2.0s
+[100/336] 142s eligible so far 56; last: standard-2026-016B k=0 direct feasible rollouts 1 wall 0.3s
+[107/336] 151s eligible so far 57; last: standard-2026-017B k=1 eligible rollouts 73 wall 2.4s
+[109/336] 153s eligible so far 58; last: standard-2026-018A k=0 eligible rollouts 73 wall 2.2s
+[110/336] 155s eligible so far 59; last: standard-2026-018A k=1 eligible rollouts 76 wall 2.2s
+[111/336] 158s eligible so far 60; last: standard-2026-018A k=2 eligible rollouts 82 wall 2.5s
+[112/336] 160s eligible so far 61; last: standard-2026-018B k=0 eligible rollouts 82 wall 2.4s
+[113/336] 163s eligible so far 62; last: standard-2026-018B k=1 eligible rollouts 79 wall 2.5s
+[114/336] 165s eligible so far 63; last: standard-2026-018B k=2 eligible rollouts 61 wall 2.0s
+[115/336] 167s eligible so far 64; last: standard-2026-019A k=0 eligible rollouts 76 wall 2.1s
+[116/336] 169s eligible so far 65; last: standard-2026-019A k=1 eligible rollouts 73 wall 2.1s
+[117/336] 171s eligible so far 66; last: standard-2026-019A k=2 eligible rollouts 79 wall 2.1s
+[120/336] 172s eligible so far 66; last: standard-2026-019B k=2 direct feasible rollouts 1 wall 0.3s
+[124/336] 175s eligible so far 67; last: standard-2026-020B k=0 eligible rollouts 70 wall 2.0s
+[125/336] 177s eligible so far 68; last: standard-2026-020B k=1 eligible rollouts 79 wall 2.2s
+[126/336] 179s eligible so far 69; last: standard-2026-020B k=2 eligible rollouts 76 wall 2.2s
+[130/336] 182s eligible so far 70; last: standard-2026-021B k=0 eligible rollouts 88 wall 2.3s
+[131/336] 185s eligible so far 71; last: standard-2026-021B k=1 eligible rollouts 79 wall 2.2s
+[132/336] 186s eligible so far 72; last: standard-2026-021B k=2 eligible rollouts 67 wall 1.8s
+[140/336] 190s eligible so far 72; last: standard-2026-023A k=1 direct feasible rollouts 1 wall 0.3s
+[150/336] 193s eligible so far 72; last: standard-2026-024B k=2 direct feasible rollouts 1 wall 0.3s
+[160/336] 199s eligible so far 73; last: standard-2026-026B k=0 eligible rollouts 91 wall 2.5s
+[161/336] 201s eligible so far 74; last: standard-2026-026B k=1 eligible rollouts 85 wall 2.5s
+[162/336] 203s eligible so far 75; last: standard-2026-026B k=2 eligible rollouts 70 wall 2.0s
+[170/336] 206s eligible so far 75; last: standard-2026-028A k=1 direct feasible rollouts 1 wall 0.3s
+[174/336] 209s eligible so far 76; last: standard-2026-028B k=2 eligible rollouts 67 wall 1.9s
+[178/336] 212s eligible so far 77; last: standard-2026-029B k=0 eligible rollouts 73 wall 2.4s
+[179/336] 214s eligible so far 78; last: standard-2026-029B k=1 eligible rollouts 70 wall 2.4s
+[180/336] 217s eligible so far 79; last: standard-2026-029B k=2 eligible rollouts 88 wall 2.7s
+[190/336] 220s eligible so far 79; last: standard-2026-031B k=0 direct feasible rollouts 1 wall 0.3s
+[200/336] 223s eligible so far 79; last: standard-2026-033A k=1 direct feasible rollouts 1 wall 0.3s
+[202/336] 226s eligible so far 80; last: standard-2026-033B k=0 eligible rollouts 82 wall 2.2s
+[203/336] 228s eligible so far 81; last: standard-2026-033B k=1 eligible rollouts 74 wall 2.2s
+[204/336] 230s eligible so far 82; last: standard-2026-033B k=2 eligible rollouts 74 wall 2.1s
+[210/336] 232s eligible so far 82; last: standard-2026-034B k=2 direct feasible rollouts 1 wall 0.3s
+[214/336] 235s eligible so far 83; last: standard-2026-035B k=0 eligible rollouts 76 wall 2.2s
+[215/336] 237s eligible so far 84; last: standard-2026-035B k=1 eligible rollouts 70 wall 2.0s
+[216/336] 239s eligible so far 85; last: standard-2026-035B k=2 eligible rollouts 83 wall 2.5s
+[220/336] 242s eligible so far 86; last: standard-2026-036B k=0 eligible rollouts 70 wall 2.1s
+[221/336] 245s eligible so far 87; last: standard-2026-036B k=1 eligible rollouts 82 wall 2.4s
+[222/336] 247s eligible so far 88; last: standard-2026-036B k=2 eligible rollouts 73 wall 2.0s
+[230/336] 249s eligible so far 88; last: standard-2026-038A k=1 direct feasible rollouts 1 wall 0.3s
+[232/336] 252s eligible so far 89; last: standard-2026-038B k=0 eligible rollouts 73 wall 2.1s
+[233/336] 254s eligible so far 90; last: standard-2026-038B k=1 eligible rollouts 73 wall 2.5s
+[234/336] 257s eligible so far 91; last: standard-2026-038B k=2 eligible rollouts 77 wall 2.4s
+[240/336] 258s eligible so far 91; last: standard-2026-039B k=2 direct feasible rollouts 1 wall 0.3s
+[250/336] 262s eligible so far 91; last: standard-2026-041B k=0 direct feasible rollouts 1 wall 0.3s
+[260/336] 265s eligible so far 91; last: standard-2026-043A k=1 direct feasible rollouts 1 wall 0.3s
+[268/336] 269s eligible so far 92; last: standard-2026-044B k=0 eligible rollouts 88 wall 2.5s
+[269/336] 271s eligible so far 93; last: standard-2026-044B k=1 eligible rollouts 67 wall 1.9s
+[270/336] 272s eligible so far 93; last: standard-2026-044B k=2 direct feasible rollouts 1 wall 0.3s
+[280/336] 275s eligible so far 93; last: standard-2026-046B k=0 direct feasible rollouts 1 wall 0.3s
+[290/336] 278s eligible so far 93; last: swap-2027-000A k=1 direct feasible rollouts 1 wall 0.3s
+[300/336] 281s eligible so far 93; last: swap-2027-001B k=2 direct feasible rollouts 1 wall 0.3s
+[310/336] 284s eligible so far 93; last: swap-2027-003B k=0 direct feasible rollouts 1 wall 0.3s
+[320/336] 287s eligible so far 93; last: swap-2027-005A k=1 direct feasible rollouts 1 wall 0.3s
+[330/336] 290s eligible so far 93; last: swap-2027-006B k=2 direct feasible rollouts 1 wall 0.3s
+done: 336 states in 292s; eligible 93; invalid 0

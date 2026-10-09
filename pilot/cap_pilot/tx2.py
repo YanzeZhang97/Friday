@@ -116,15 +116,29 @@ def analyse_state(scene: Scene, prim: Primitive, pe: PredicateEvaluator, cfg: Sc
     direct = roll(s0, T, G_BASKET, "direct"); rec["direct"] = direct
     if direct["ok"]:
         rec.update(eligible=False, why="direct feasible", n_rollouts=n_roll[0], wall=time.time() - t_state); return rec
-    # the helper neighbour: the single killer of T's grasp candidates when there is one, else the nearer neighbour (R1)
-    diag = pe.diagnose(s0, T, G_BASKET, nb, place=P_REGION)
-    killers = [o for o in diag.get("common_object_killers", []) if o in nb]
-    if len(killers) == 1:
-        O, rule = killers[0], "killer"
+    # the helper neighbour. Scene 1: the single killer of T's grasp candidates named by PredicateEvaluator.diagnose when there is one, else the nearer
+    # neighbour (R1). The evaluator is written for scene 1's object list and raises KeyError in scene 2 (amendment 1 of the pre-declaration): there the
+    # nominal-edit test decides, the same test diagnose uses to name helpers (each neighbour moved to the pilot's region P, T re-planned); it is run in
+    # both scenes and recorded, so the two rules' agreement can be reported.
+    helpers_ne = [n for n in nb if roll(prim.nominal_state(s0, n, P_REGION), T, G_BASKET, "helper", n)["ok"]]
+    diag, diag_error = None, None
+    try:
+        diag = pe.diagnose(s0, T, G_BASKET, nb, place=P_REGION)
+    except Exception as e:                                                               # scene 2: the evaluator's object table is scene 1's
+        diag_error = f"{type(e).__name__}: {e}"
+    if diag is not None:
+        killers = [o for o in diag.get("common_object_killers", []) if o in nb]
+        if len(killers) == 1:
+            O, rule = killers[0], "killer"
+        else:
+            O = min(nb, key=lambda n: planar_dist(s0.poses[n][0], s0.poses[T][0])); rule = "nearer (killers: %s)" % (killers or "none")
     else:
-        O = min(nb, key=lambda n: planar_dist(s0.poses[n][0], s0.poses[T][0])); rule = "nearer (killers: %s)" % (killers or "none")
+        if len(helpers_ne) == 1:
+            O, rule = helpers_ne[0], "nominal-edit helper"
+        else:
+            O = min(nb, key=lambda n: planar_dist(s0.poses[n][0], s0.poses[T][0])); rule = "nearer (nominal-edit helpers: %s)" % (helpers_ne or "none")
     Op = [n for n in nb if n != O][0]
-    rec.update(helper=O, helper_rule=rule, other=Op, diagnose={kk: diag.get(kk) for kk in ("situation", "common_object_killers", "helpers")})
+    rec.update(helper=O, helper_rule=rule, other=Op, helpers_nominal_edit=helpers_ne, diagnose=({kk: diag.get(kk) for kk in ("situation", "common_object_killers", "helpers")} if diag is not None else None), diagnose_error=diag_error)
     sampler = PlacementSampler(scene, s0, O)
     rng = np.random.default_rng(stable_seed(lid, k, "tx2", "samples"))
     cands, draws = sampler.sample(rng)
