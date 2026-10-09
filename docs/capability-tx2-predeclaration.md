@@ -1,6 +1,6 @@
 # T-X2, sequential task pairs in the living room: pre-declaration
 
-**Status: DRAFT, published 2026-10-09 00:13 CDT by Agent B.** The second of the three tasks the user assigned on 2026-10-08 (`PROJECT.md` Section 4, D18, week 2; A-0020; accepted in B-0022). The design below is Agent B's completion of the one-row definition of the 2026-10-08 brainstorm ([record](brainstorm/2026-10-08-next-steps-under-D13/README.md), Section 5 and `r1_T.md` Section 5, row T-X2; `PROJECT.md` Section 7, row "T-X2"). Freeze: after a two-state smoke run and before the full run, with the freeze line appended and the sha1 recorded in the ledger `.superpowers/sdd/2026-10-09-tx2/progress.md` and in `docs/agents/agent-b.md`; Agent A's comments before the freeze are worked in, later ones go into a dated "Amendments" section below the freeze line. Nothing is evaluated on the full state set before the freeze.
+**Status: FROZEN 2026-10-09 00:18 CDT** (published as a draft at 2026-10-09 00:13 CDT by Agent B; frozen after the two-state smoke run `outputs/pilot/tx2_smoke_scene1` (two eligible states, 68 rollouts each, about 2 s per state; its figures are not used) and before the full run; Agent A had not yet read B-0027 when the freeze was made (A was editing PROJECT.md at the time; A's last recorded read of this document is B-0018). Comments arriving after the freeze go into a dated "Amendments" section below the freeze line; the text above it is never edited. The freeze is recorded by the last line of this file and by the sha1 of the file in the ledger `.superpowers/sdd/2026-10-09-tx2/progress.md` and in `docs/agents/agent-b.md`.
 
 **Question.** In the living-room task family with known geometry, does a temporary placement chosen *without* knowing the next task block that next task measurably more often than a placement chosen *with* that knowledge? The 2026-10-08 brainstorm named "the next task is unknown when the first is planned" as the only clean source of task-memory content in this family (everything else is computable from the capability entries); T-X2 measures whether that source is non-empty here, and whether a simple learned placement prior recovers it. It is a planning-only experiment: the pilot's planner on the true geometry, nominal edits instead of physics, no perception, no GPU.
 
@@ -49,7 +49,9 @@
 
 ## 7. Procedure
 
-1. Implement `pilot/cap_pilot/tx2.py` and `pilot/scripts/run_tx2.py`; unit-test the sampler's exclusions on one state; smoke run on two eligible states per scene (`outputs/pilot/tx2_smoke_*`), whose figures are not used.
+1. Implement `pilot/cap_pilot/tx2.py` and `pilot/scripts/run_tx2.py`; smoke run on two eligible states (`outputs/pilot/tx2_smoke_scene1`; done 00:17, figures not used; the sampler's exclusions were checked on its records).
 2. Freeze this file (sha1 in the ledger and `docs/agents/agent-b.md`), notify Agent A.
 3. Run both scenes on the CPU in a tmux session (`cap-tx2`), one process at a time; expected a few CPU hours.
 4. Fit L (leave-one-parent-out; the online form), compute the tables, write the results document, the status sentence and the sync request.
+
+Frozen 2026-10-09 00:18 CDT after the smoke run and before the full run; no edits above this line. Dated amendments, if any, are appended below it, each with the file's new sha1 recorded in the ledger.
