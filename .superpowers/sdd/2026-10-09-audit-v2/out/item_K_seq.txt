@@ -1,0 +1,12 @@
+== agent11_scene1_B2
+   ObserveView   after_failed n=   9 resolved    0 rate 0.000  mean predicted p_r 0.458
+   ObserveView   after_other  n=   2 resolved    0 rate 0.000  mean predicted p_r 0.415
+   ObserveView   first        n=   1 resolved    0 rate 0.000  mean predicted p_r 0.384
+   VerifyMarked  after_failed n=   7 resolved    3 rate 0.429  mean predicted p_r 0.329
+   VerifyMarked  after_other  n=   3 resolved    2 rate 0.667  mean predicted p_r 0.375
+   VerifyMarked  first        n=  46 resolved   10 rate 0.217  mean predicted p_r 0.375
+== agent11_scene2_B2
+   ObserveView   after_failed n=  37 resolved   14 rate 0.378  mean predicted p_r 0.404
+   ObserveView   first        n=  14 resolved    0 rate 0.000  mean predicted p_r 0.438
+   VerifyMarked  after_failed n=   3 resolved    1 rate 0.333  mean predicted p_r 0.358
+   VerifyMarked  first        n=  18 resolved    7 rate 0.389  mean predicted p_r 0.420

@@ -1,0 +1,31 @@
+scene2 as-is (priors_v1, N0=10)                                                       n= 869 Brier 0.0985 bins>=20 5 failing 1: [(0.5, 26, 0.302)]
+scene2 M3  N0=2, same priors                                                          n= 869 Brier 0.0936 bins>=20 6 failing 2: [(0.2, 23, -0.12), (0.6, 24, 0.106)]
+scene2 M3' N0=1, same priors                                                          n= 869 Brier 0.0936 bins>=20 6 failing 2: [(0.2, 35, -0.113), (0.6, 24, 0.109)]
+scene2 M1  prior = pooled prior-row realised rate (level fixed, pooling kept), N0=10  n= 869 Brier 0.0894 bins>=20 6 failing 0: []
+scene2 M1+M2 prior = each cell realised rate (level and pooling fixed), N0=10         n= 869 Brier 0.0829 bins>=20 5 failing 0: []
+scene2 drop ObserveView.resolves (diagnostic)                                         n= 818 Brier 0.0852 bins>=20 3 failing 0: []
+scene2 Act.success only (diagnostic)                                                  n= 676 Brier 0.0636 bins>=20 2 failing 0: []
+scene2 resolve entries only (diagnostic)                                              n=  72 Brier 0.2945 bins>=20 1 failing 0: []
+scene2 excess (sum of p - y) inside the as-is failing bins by routine: ObserveView.resolves 4.2 over 8 (54%), VerifyMarked.resolves 1.9 over 11 (24%), Act.success 1.7 over 7 (22%)
+scene2 4a prior row ('Act.success', '{}', 0.88) (p ) covers cells [('clearance_bin=blocked,shape_bin=flat', 20, 0.35), ('clearance_bin=blocked,shape_bin=medium', 5, 0.4), ('clearance_bin=blocked,shape_bin=tall', 21, 0.86), ('clearance_bin=free,shape_bin=flat', 45, 0.96), ('clearance_bin=free,shape_bin=medium', 32, 0.94), ('clearance_bin=free,shape_bin=tall', 167, 0.98), ('clearance_bin=near,shape_bin=flat', 54, 0.93), ('clearance_bin=near,shape_bin=medium', 39, 0.85), ('clearance_bin=near,shape_bin=tall', 186, 0.95), ('clearance_bin=tight,shape_bin=flat', 26, 0.92), ('clearance_bin=tight,shape_bin=medium', 8, 1.0), ('clearance_bin=tight,shape_bin=tall', 73, 0.97)]: spread of realised rates 0.65 > 0.20
+scene2 4a prior row ('ObserveView.resolves', '{}', 0.86) (p ) covers cells [('tier=C', 8, 0.0), ('tier=S', 43, 0.33)]: spread of realised rates 0.33 > 0.20
+scene2 4b key consistency (update key vs the action's logged conditions): matched {'Act.success': 676, 'ObserveView.available': 102, 'ObserveView.resolves': 51, 'VerifyMarked.resolves': 21}; MISMATCHED 0; no action to match 0; examples []
+scene1 as-is (priors_v1, N0=10)                                                       n=1733 Brier 0.1328 bins>=20 7 failing 3: [(0.3, 33, 0.119), (0.4, 57, 0.147), (0.5, 76, 0.173)]
+scene1 M3  N0=2, same priors                                                          n=1733 Brier 0.1295 bins>=20 9 failing 0: []
+scene1 M3' N0=1, same priors                                                          n=1733 Brier 0.1297 bins>=20 9 failing 0: []
+scene1 M1  prior = pooled prior-row realised rate (level fixed, pooling kept), N0=10  n=1733 Brier 0.1275 bins>=20 8 failing 2: [(0.3, 29, 0.224), (0.5, 65, 0.107)]
+scene1 M1+M2 prior = each cell realised rate (level and pooling fixed), N0=10         n=1733 Brier 0.1241 bins>=20 9 failing 0: []
+scene1 drop ObserveView.resolves (diagnostic)                                         n=1721 Brier 0.1312 bins>=20 7 failing 3: [(0.3, 33, 0.119), (0.4, 53, 0.125), (0.5, 73, 0.158)]
+scene1 Act.success only (diagnostic)                                                  n=1562 Brier 0.1314 bins>=20 6 failing 1: [(0.5, 58, 0.127)]
+scene1 resolve entries only (diagnostic)                                              n=  68 Brier 0.2705 bins>=20 1 failing 0: []
+scene1 excess (sum of p - y) inside the as-is failing bins by routine: Act.success 14.6 over 110 (58%), VerifyMarked.resolves 7.4 over 49 (29%), ObserveView.resolves 3.4 over 7 (13%)
+scene1 4a prior row ('Act.success', '{}', 0.88) (p ) covers cells [('clearance_bin=blocked,shape_bin=flat', 47, 0.17), ('clearance_bin=blocked,shape_bin=medium', 131, 0.65), ('clearance_bin=free,shape_bin=flat', 317, 0.93), ('clearance_bin=free,shape_bin=medium', 179, 0.93), ('clearance_bin=near,shape_bin=flat', 351, 0.72), ('clearance_bin=near,shape_bin=medium', 324, 0.94), ('clearance_bin=tight,shape_bin=flat', 121, 0.45), ('clearance_bin=tight,shape_bin=medium', 92, 0.9)]: spread of realised rates 0.77 > 0.20
+scene1 4a prior row ('VerifyMarked.resolves', '{}', 0.6) (p ) covers cells [('all_visible=False,n_cands=1', 9, 0.33), ('all_visible=True,n_cands=1', 5, 0.2), ('all_visible=True,n_cands=2', 37, 0.27)]: spread of realised rates 0.13 
+scene1 4b key consistency (update key vs the action's logged conditions): matched {'Act.success': 1559, 'VerifyMarked.resolves': 56, 'ObserveView.available': 90, 'ObserveView.resolves': 12}; MISMATCHED {'Act.success': 3}; no action to match 0; examples [('swap-2027-006A-2-direct-0', 'Act.success|clearance_bin=free,shape_bin=medium', 'blocked'), ('standard-2026-032B-0-prep_o1-0', 'Act.success|clearance_bin=free,shape_bin=medium', 'blocked'), ('standard-2026-016A-1-prep_o2-0', 'Act.success|clearance_bin=tight,shape_bin=medium', 'blocked')]
+
+== reading rule: the single counterfactual that brings every n >= 20 bin within 0.10 in BOTH scenes without raising Brier by more than 0.005 over as-is
+   M3  N0=2, same priors                                                          -> does not qualify: scene2 failing 2 Brier 0.0936 (as-is 0.0985); scene1 failing 0 Brier 0.1295 (as-is 0.1328)
+   M3' N0=1, same priors                                                          -> does not qualify: scene2 failing 2 Brier 0.0936 (as-is 0.0985); scene1 failing 0 Brier 0.1297 (as-is 0.1328)
+   M1  prior = pooled prior-row realised rate (level fixed, pooling kept), N0=10  -> does not qualify: scene2 failing 0 Brier 0.0894 (as-is 0.0985); scene1 failing 2 Brier 0.1275 (as-is 0.1328)
+   M1+M2 prior = each cell realised rate (level and pooling fixed), N0=10         -> QUALIFIES: scene2 failing 0 Brier 0.0829 (as-is 0.0985); scene1 failing 0 Brier 0.1241 (as-is 0.1328)
+   dominant mechanism: M1+M2 prior = each cell realised rate (level and pooling fixed), N0=10

@@ -1,0 +1,115 @@
+{
+ "scene2": {
+  "doubts": 150,
+  "first_routine": {
+   "ObserveView": 11,
+   "VerifyMarked": 18,
+   "AskUser": 121
+  },
+  "proxy_validation": {
+   "match": 150
+  },
+  "flips": 0,
+  "flip_pairs": {},
+  "ambiguous": 67,
+  "flip_share": 0.0,
+  "brier_asis": 0.09847811562786779,
+  "brier_uniform": 0.09842313761885779,
+  "failing_asis": 1,
+  "failing_uniform": 1,
+  "largest_final_differences": [
+   [
+    "ObserveView.right|tier=S",
+    0.8823529411764707,
+    0.8956521739130435
+   ],
+   [
+    "VerifyMarked.right|all_visible=True,n_cands=1",
+    0.7580645161290323,
+    0.7692307692307693
+   ],
+   [
+    "VerifyMarked.right|all_visible=True,n_cands=2",
+    0.9193548387096774,
+    0.9230769230769231
+   ],
+   [
+    "ObserveView.resolves|tier=S",
+    0.42641509433962266,
+    0.42641509433962266
+   ],
+   [
+    "ObserveView.available|tier=C",
+    0.7458333333333332,
+    0.7458333333333332
+   ],
+   [
+    "VerifyMarked.resolves|all_visible=True,n_cands=2",
+    0.7142857142857143,
+    0.7142857142857143
+   ]
+  ],
+  "weights": {
+   "0.8": 19,
+   "1.0": 850
+  },
+  "reading": "C3 not testable at k=1 in the living room at the prediction and decision level (flips < 1 % and |dBrier| < 0.005)"
+ },
+ "scene1": {
+  "doubts": 687,
+  "first_routine": {
+   "VerifyMarked": 44,
+   "ObserveView": 1,
+   "AskUser": 642
+  },
+  "proxy_validation": {
+   "match": 686,
+   "mismatch": 1
+  },
+  "flips": 0,
+  "flip_pairs": {},
+  "ambiguous": 0,
+  "flip_share": 0.0,
+  "brier_asis": 0.13277488216747005,
+  "brier_uniform": 0.13277186592798748,
+  "failing_asis": 3,
+  "failing_uniform": 3,
+  "largest_final_differences": [
+   [
+    "VerifyMarked.right|all_visible=False,n_cands=1",
+    0.6296296296296295,
+    0.6363636363636364
+   ],
+   [
+    "VerifyMarked.right|all_visible=True,n_cands=2",
+    0.9444444444444444,
+    0.95
+   ],
+   [
+    "VerifyMarked.right|all_visible=True,n_cands=3+",
+    0.8148148148148149,
+    0.8181818181818182
+   ],
+   [
+    "ObserveView.resolves|tier=S",
+    0.3909090909090909,
+    0.3909090909090909
+   ],
+   [
+    "VerifyMarked.resolves|all_visible=True,n_cands=3+",
+    0.5833333333333334,
+    0.5833333333333334
+   ],
+   [
+    "Act.success|clearance_bin=tight,shape_bin=flat",
+    0.48702290076335875,
+    0.48702290076335875
+   ]
+  ],
+  "weights": {
+   "0.8": 12,
+   "1.0": 1721
+  },
+  "reading": "C3 not testable at k=1 in the living room at the prediction and decision level (flips < 1 % and |dBrier| < 0.005)"
+ }
+}

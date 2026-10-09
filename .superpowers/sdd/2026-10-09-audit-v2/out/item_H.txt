@@ -1,0 +1,20 @@
+scene2 body  ('near', 'tall')                     B0  18/ 21=0.857 B1  30/ 32=0.938 B2  57/ 61=0.934 [0.843,0.974] -> transfers         stamp keep    -> match
+scene2 gok   True                                 B0 105/114=0.921 B1 127/129=0.984 B2 131/134=0.978 [0.936,0.992] -> does not transfer stamp keep    -> MISMATCH
+scene2 tool  alphabet_soup_1                      B0   7/ 48=0.146 B1  16/ 48=0.333 B2  43/ 48=0.896 [0.778,0.955] -> does not transfer stamp relearn -> match
+scene2 tool  butter_1                             B0  34/110=0.309 B1 117/119=0.983 B2  95/122=0.779 [0.697,0.843] -> does not transfer stamp relearn -> match
+scene2 tool  cream_cheese_1                       B0  24/ 24=1.000 B1  24/ 24=1.000 B2  24/ 24=1.000 [0.862,1.000] -> transfers         stamp relearn -> MISMATCH
+scene2 tool  ketchup_1                            B0 144/151=0.954 B1 147/155=0.948 B2 162/165=0.982 [0.948,0.994] -> transfers         stamp relearn -> MISMATCH
+scene2 tool  milk_1                               B0  89/101=0.881 B1 115/115=1.000 B2 126/126=1.000 [0.970,1.000] -> does not transfer stamp relearn -> match
+scene2 tool  orange_juice_1                       B0 127/130=0.977 B1 140/140=1.000 B2 153/153=1.000 [0.976,1.000] -> transfers         stamp relearn -> MISMATCH
+scene2 tool  tomato_sauce_1                       B0  12/ 48=0.250 B1  22/ 48=0.458 B2  27/ 48=0.562 [0.423,0.693] -> does not transfer stamp relearn -> match
+scene2 stamp score 0.556 over 9 quantities (2 keep, 7 relearn); random-label null mean 0.535, p95 0.778, max 0.778 -> not distinguishable from random labelling on this axis
+scene1 body  ('blocked', 'flat')                  B0  11/ 91=0.121 B1   7/ 62=0.113 B2   5/ 22=0.227 [0.101,0.434] -> transfers         stamp keep    -> match
+scene1 body  ('free', 'flat')                     B0  50/ 57=0.877 B1  49/ 54=0.907 B2  60/ 70=0.857 [0.757,0.921] -> transfers         stamp keep    -> match
+scene1 body  ('near', 'flat')                     B0  65/ 89=0.730 B1  69/ 99=0.697 B2  96/137=0.701 [0.619,0.771] -> transfers         stamp keep    -> match
+scene1 body  ('tight', 'flat')                    B0  16/ 41=0.390 B1  22/ 50=0.440 B2  18/ 55=0.327 [0.218,0.459] -> transfers         stamp keep    -> match
+scene1 gok   False                                B0   0/124=0.000 B1   0/108=0.000 B2   0/100=0.000 [0.000,0.037] -> transfers         stamp keep    -> match
+scene1 gok   True                                 B0 166/178=0.933 B1 175/190=0.921 B2 221/231=0.957 [0.922,0.976] -> does not transfer stamp keep    -> MISMATCH
+scene1 tool  alphabet_soup_1                      B0 186/396=0.470 B1 277/385=0.719 B2 366/404=0.906 [0.874,0.931] -> does not transfer stamp relearn -> match
+scene1 tool  cream_cheese_1                       B0 668/685=0.975 B1 658/696=0.945 B2 819/837=0.978 [0.966,0.986] -> does not transfer stamp relearn -> match
+scene1 tool  tomato_sauce_1                       B0 247/336=0.735 B1 181/336=0.539 B2 286/336=0.851 [0.809,0.885] -> does not transfer stamp relearn -> match
+scene1 stamp score 0.889 over 9 quantities (6 keep, 3 relearn); random-label null mean 0.512, p95 0.667, max 0.889 -> stamps predict transfer on the tool axis (score above the null 95th percentile)

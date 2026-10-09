@@ -1,0 +1,11 @@
+== scene1
+  B0: right-target direct acts n=302  verdict reject rate=0.411 (124)  success|reject=0/124  residual success|pass=166/178=0.933
+       vs truth geometry: false-reject 55/124=0.44   pass but truth-infeasible 28/178=0.157
+  B1: right-target direct acts n=298  verdict reject rate=0.362 (108)  success|reject=0/108  residual success|pass=175/190=0.921
+       vs truth geometry: false-reject 42/108=0.39   pass but truth-infeasible 25/190=0.132
+  B2: right-target direct acts n=331  verdict reject rate=0.302 (100)  success|reject=0/100  residual success|pass=220/231=0.952
+       vs truth geometry: false-reject 27/100=0.27   pass but truth-infeasible 24/231=0.104
+== scene2
+  B0: right-target direct acts n=118  verdict reject rate=0.034 (4)  success|reject=0/4  residual success|pass=105/114=0.921
+  B1: right-target direct acts n=140  verdict reject rate=0.079 (11)  success|reject=0/11  residual success|pass=127/129=0.984
+  B2: right-target direct acts n=144  verdict reject rate=0.069 (10)  success|reject=0/10  residual success|pass=131/134=0.978

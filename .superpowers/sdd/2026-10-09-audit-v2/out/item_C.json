@@ -1,0 +1,454 @@
+{
+ "scene2": {
+  "keys": {
+   "Act.success|clearance_bin=blocked,shape_bin=flat": {
+    "n": 20,
+    "learned": 0.787060850418276,
+    "const": 1.7592408286210799,
+    "prior": 1.4229129785585186,
+    "const_minus_learned": [
+     0.9721799782028032,
+     0.5337945016207848,
+     1.6869375290511344
+    ],
+    "realised": 0.35,
+    "prior_p": 0.88
+   },
+   "Act.success|clearance_bin=blocked,shape_bin=tall": {
+    "n": 21,
+    "learned": 0.4525491928178839,
+    "const": 0.43904629091496133,
+    "prior": 0.4124662521799144,
+    "const_minus_learned": [
+     -0.013502901902922486,
+     -0.05893384778664059,
+     0.1768313258206981
+    ],
+    "realised": 0.8571428571428571,
+    "prior_p": 0.88
+   },
+   "Act.success|clearance_bin=free,shape_bin=flat": {
+    "n": 45,
+    "learned": 0.2276190312383151,
+    "const": 0.1908793440538489,
+    "prior": 0.21638582327389405,
+    "const_minus_learned": [
+     -0.03673968718446627,
+     -0.15783603325881307,
+     0.014053112122741683
+    ],
+    "realised": 0.9555555555555556,
+    "prior_p": 0.88
+   },
+   "Act.success|clearance_bin=free,shape_bin=medium": {
+    "n": 32,
+    "learned": 0.29364372512903203,
+    "const": 0.23999601897566727,
+    "prior": 0.25236025680302276,
+    "const_minus_learned": [
+     -0.05364770615336477,
+     -0.14514821946320955,
+     -0.005828672405355804
+    ],
+    "realised": 0.9375,
+    "prior_p": 0.88
+   },
+   "Act.success|clearance_bin=free,shape_bin=tall": {
+    "n": 167,
+    "learned": 0.11903820934975141,
+    "const": 0.1399293210296387,
+    "prior": 0.17555624970605754,
+    "const_minus_learned": [
+     0.02089111167988726,
+     -0.010716205222865708,
+     0.042124931617615685
+    ],
+    "realised": 0.9760479041916168,
+    "prior_p": 0.88
+   },
+   "Act.success|clearance_bin=near,shape_bin=flat": {
+    "n": 54,
+    "learned": 0.3611188613915799,
+    "const": 0.26583925787864787,
+    "prior": 0.27542079111656687,
+    "const_minus_learned": [
+     -0.09527960351293198,
+     -0.22310339401259632,
+     -0.01575069723487141
+    ],
+    "realised": 0.9259259259259259,
+    "prior_p": 0.88
+   },
+   "Act.success|clearance_bin=near,shape_bin=medium": {
+    "n": 39,
+    "learned": 0.49759731001808305,
+    "const": 0.4744140919099708,
+    "prior": 0.4343610891545319,
+    "const_minus_learned": [
+     -0.023183218108112278,
+     -0.0975315259516994,
+     0.05190818614453127
+    ],
+    "realised": 0.8461538461538461,
+    "prior_p": 0.88
+   },
+   "Act.success|clearance_bin=near,shape_bin=tall": {
+    "n": 186,
+    "learned": 0.21953559845686654,
+    "const": 0.2160706502559555,
+    "prior": 0.23495327283731535,
+    "const_minus_learned": [
+     -0.0034649482009110224,
+     -0.024263338827367496,
+     0.013465773279862344
+    ],
+    "realised": 0.946236559139785,
+    "prior_p": 0.88
+   },
+   "Act.success|clearance_bin=tight,shape_bin=flat": {
+    "n": 26,
+    "learned": 0.309832118846188,
+    "const": 0.2742875714321911,
+    "prior": 0.28109723033220846,
+    "const_minus_learned": [
+     -0.03554454741399687,
+     -0.03968886574437327,
+     -0.027069981031194332
+    ],
+    "realised": 0.9230769230769231,
+    "prior_p": 0.88
+   },
+   "Act.success|clearance_bin=tight,shape_bin=tall": {
+    "n": 73,
+    "learned": 0.13745753361319002,
+    "const": 0.1479811788270014,
+    "prior": 0.1824204993096166,
+    "const_minus_learned": [
+     0.010523645213811371,
+     -0.023394855857248518,
+     0.035465584457933415
+    ],
+    "realised": 0.9726027397260274,
+    "prior_p": 0.88
+   },
+   "ObserveView.available|tier=S": {
+    "n": 88,
+    "learned": 0.6411014886475985,
+    "const": 0.6531641903007576,
+    "prior": 0.5806584089394772,
+    "const_minus_learned": [
+     0.012062701653159081,
+     -0.0088544075019021,
+     0.04569259390308713
+    ],
+    "realised": 0.7727272727272727,
+    "prior_p": 0.88
+   },
+   "ObserveView.resolves|tier=S": {
+    "n": 43,
+    "learned": 0.6669000192049208,
+    "const": 0.6696308517994359,
+    "prior": 1.3750882160720075,
+    "const_minus_learned": [
+     0.0027308325945149784,
+     -0.1425898941865293,
+     0.09431638728527225
+    ],
+    "realised": 0.32558139534883723,
+    "prior_p": 0.86
+   }
+  },
+  "class_T": {
+   "n": 131,
+   "keys": 2,
+   "learned": 0.6495697086015287,
+   "const": 0.6585692776629192,
+   "prior": 0.8414254448684757,
+   "const_minus_learned": [
+    0.0089995690613904,
+    -0.02543549558928696,
+    0.03040100163167964
+   ],
+   "prior_minus_learned": [
+    0.19185573626694685,
+    0.1053607903619845,
+    0.3228238799040445
+   ],
+   "verdict": "no content beyond a constant demonstrated (CI includes 0)"
+  },
+  "class_B": {
+   "n": 663,
+   "keys": 10,
+   "learned": 0.24523975353151473,
+   "const": 0.2639866391438637,
+   "prior": 0.27208170922501296,
+   "const_minus_learned": [
+    0.01874688561234897,
+    -0.014972138943529695,
+    0.057206850267620075
+   ],
+   "prior_minus_learned": [
+    0.02684195569349821,
+    -0.007283263474229808,
+    0.06184059466169325
+   ],
+   "verdict": "no content beyond a constant demonstrated (CI includes 0)"
+  },
+  "cross_T": {
+   "n": 131,
+   "other_table": 0.6506164312035977,
+   "other_const": 1.1877107457906928,
+   "prior": 0.8414254448684757,
+   "keys_unseen_in_other": 0
+  },
+  "cross_B": {
+   "n": 663,
+   "other_table": 0.27642244386192844,
+   "other_const": 0.32330463259102127,
+   "prior": 0.27208170922501296,
+   "keys_unseen_in_other": 447
+  },
+  "permutation": {
+   "prequential Brier": {
+    "asis": 0.09847811562786779,
+    "perm_mean": 0.09803310119476634,
+    "perm_p5": 0.09784965771680923,
+    "perm_p95": 0.09821965727987668,
+    "share_le": 1.0,
+    "share_ge": 0.0,
+    "inside_central_95": false
+   },
+   "drift gap": {
+    "asis": 0.1051015514583673,
+    "perm_mean": 0.03914401059471535,
+    "perm_p5": 0.0012144408480205652,
+    "perm_p95": 0.07374349059100518,
+    "share_le": 1.0,
+    "share_ge": 0.0,
+    "inside_central_95": false
+   },
+   "E-4 failing bins": {
+    "asis": 1,
+    "perm_mean": 2.195,
+    "perm_p5": 1.0,
+    "perm_p95": 3.0,
+    "share_le": 0.18,
+    "share_ge": 0.99,
+    "inside_central_95": true
+   }
+  }
+ },
+ "scene1": {
+  "keys": {
+   "Act.success|clearance_bin=blocked,shape_bin=flat": {
+    "n": 47,
+    "learned": 0.5681984558816964,
+    "const": 1.3858761899934686,
+    "prior": 1.7811264868911192,
+    "const_minus_learned": [
+     0.8176777341117718,
+     0.21773320694124967,
+     1.233435361443752
+    ],
+    "realised": 0.1702127659574468,
+    "prior_p": 0.88
+   },
+   "Act.success|clearance_bin=blocked,shape_bin=medium": {
+    "n": 131,
+    "learned": 0.6617815526798331,
+    "const": 0.7129410094267673,
+    "prior": 0.8274653377369802,
+    "const_minus_learned": [
+     0.05115945674693427,
+     -0.022275270910789763,
+     0.12514052144406082
+    ],
+    "realised": 0.648854961832061,
+    "prior_p": 0.88
+   },
+   "Act.success|clearance_bin=free,shape_bin=flat": {
+    "n": 317,
+    "learned": 0.2607162817951979,
+    "const": 0.3207405871068141,
+    "prior": 0.2661092819931169,
+    "const_minus_learned": [
+     0.06002430531161622,
+     -0.00556106595630314,
+     0.1146189740598718
+    ],
+    "realised": 0.9305993690851735,
+    "prior_p": 0.88
+   },
+   "Act.success|clearance_bin=free,shape_bin=medium": {
+    "n": 179,
+    "learned": 0.2574600872583696,
+    "const": 0.31720991428966344,
+    "prior": 0.2614041088075523,
+    "const_minus_learned": [
+     0.059749827031293806,
+     -0.02284669095810593,
+     0.11999569159992539
+    ],
+    "realised": 0.9329608938547486,
+    "prior_p": 0.88
+   },
+   "Act.success|clearance_bin=near,shape_bin=flat": {
+    "n": 351,
+    "learned": 0.6142864027244574,
+    "const": 0.621684408402781,
+    "prior": 0.6954772930740463,
+    "const_minus_learned": [
+     0.007398005678323642,
+     -0.03771025841713728,
+     0.054463352071799025
+    ],
+    "realised": 0.7150997150997151,
+    "prior_p": 0.88
+   },
+   "Act.success|clearance_bin=near,shape_bin=medium": {
+    "n": 324,
+    "learned": 0.2192031926706462,
+    "const": 0.3008998922323072,
+    "prior": 0.23852393621489637,
+    "const_minus_learned": [
+     0.08169669956166087,
+     0.029529766605035125,
+     0.12157827961633577
+    ],
+    "realised": 0.9444444444444444,
+    "prior_p": 0.88
+   },
+   "Act.success|clearance_bin=tight,shape_bin=flat": {
+    "n": 121,
+    "learned": 0.7244812600439409,
+    "const": 0.9859163719199516,
+    "prior": 1.2146134613409065,
+    "const_minus_learned": [
+     0.26143511187601076,
+     -0.0032285905251912615,
+     0.4931243196956108
+    ],
+    "realised": 0.45454545454545453,
+    "prior_p": 0.88
+   },
+   "Act.success|clearance_bin=tight,shape_bin=medium": {
+    "n": 92,
+    "learned": 0.331054506756956,
+    "const": 0.3586962293643854,
+    "prior": 0.32274501805566586,
+    "const_minus_learned": [
+     0.027641722607429343,
+     -0.03662893039704268,
+     0.07508607672338917
+    ],
+    "realised": 0.9021739130434783,
+    "prior_p": 0.88
+   },
+   "ObserveView.available|tier=S": {
+    "n": 90,
+    "learned": 0.2583566856168894,
+    "const": 0.2610024124519029,
+    "prior": 0.26066204915589863,
+    "const_minus_learned": [
+     0.0026457268350135845,
+     -0.0039060288049868244,
+     0.0118042184843223
+    ],
+    "realised": 0.9333333333333333,
+    "prior_p": 0.88
+   },
+   "VerifyMarked.resolves|all_visible=True,n_cands=2": {
+    "n": 37,
+    "learned": 0.6132796905915849,
+    "const": 0.6065812228587226,
+    "prior": 0.8067055675205973,
+    "const_minus_learned": [
+     -0.006698467732862341,
+     -0.06859342110705731,
+     0.044204217382718194
+    ],
+    "realised": 0.2702702702702703,
+    "prior_p": 0.6
+   }
+  },
+  "class_T": {
+   "n": 127,
+   "keys": 2,
+   "learned": 0.3617594508457377,
+   "const": 0.36168285327908656,
+   "prior": 0.4197455938763227,
+   "const_minus_learned": [
+    -7.659756665105328e-05,
+    -0.016677400561225644,
+    0.017906305551166127
+   ],
+   "prior_minus_learned": [
+    0.05798614303058492,
+    0.0022859698340195376,
+    0.10991936926141016
+   ],
+   "verdict": "no content beyond a constant demonstrated (CI includes 0)"
+  },
+  "class_B": {
+   "n": 1562,
+   "keys": 8,
+   "learned": 0.4141400362639914,
+   "const": 0.5025515495978172,
+   "prior": 0.5258091790536393,
+   "const_minus_learned": [
+    0.08841151333382595,
+    0.05239054605743032,
+    0.12417630820269297
+   ],
+   "prior_minus_learned": [
+    0.11166914278964789,
+    0.06238656545210827,
+    0.1621776469560433
+   ],
+   "verdict": "HAS CONTENT beyond the routine constant (CI excludes 0)"
+  },
+  "cross_T": {
+   "n": 127,
+   "other_table": 0.5263873915981584,
+   "other_const": 0.4371390197709485,
+   "prior": 0.4197455938763227,
+   "keys_unseen_in_other": 0
+  },
+  "cross_B": {
+   "n": 1562,
+   "other_table": 0.509326996454054,
+   "other_const": 0.5789849072974511,
+   "prior": 0.5258091790536393,
+   "keys_unseen_in_other": 0
+  },
+  "permutation": {
+   "prequential Brier": {
+    "asis": 0.13277488216747005,
+    "perm_mean": 0.1326008861060168,
+    "perm_p5": 0.13247472592229415,
+    "perm_p95": 0.1327187692609661,
+    "share_le": 0.985,
+    "share_ge": 0.015,
+    "inside_central_95": false
+   },
+   "drift gap": {
+    "asis": 0.06183774697415201,
+    "perm_mean": 0.04789692565093321,
+    "perm_p5": 0.01964146101877285,
+    "perm_p95": 0.07726927857568837,
+    "share_le": 0.8,
+    "share_ge": 0.2,
+    "inside_central_95": true
+   },
+   "E-4 failing bins": {
+    "asis": 3,
+    "perm_mean": 2.415,
+    "perm_p5": 1.0,
+    "perm_p95": 3.049999999999983,
+    "share_le": 0.95,
+    "share_ge": 0.45,
+    "inside_central_95": true
+   }
+  }
+ }
+}

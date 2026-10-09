@@ -1,0 +1,44 @@
+== scene2: 869 updates in 24 keys; 12 keys with >= 20 updates (794 updates); classes of the big keys: Counter({'B': 10, 'T': 2})
+   leave-one-parent-out log-loss per key (learned = Beta posterior from the other parents under the run's prior and N0 = 10; const = the routine's pooled rate over the other parents; prior = the key's prior)
+   B Act.success|clearance_bin=blocked,shape_bin=flat                   n=  20 realised 0.350 prior 0.88 | logloss learned 0.787 const 1.759 prior 1.423 | const-learned +0.972 [+0.534,+1.687]
+   B Act.success|clearance_bin=blocked,shape_bin=tall                   n=  21 realised 0.857 prior 0.88 | logloss learned 0.453 const 0.439 prior 0.412 | const-learned -0.014 [-0.059,+0.177]
+   B Act.success|clearance_bin=free,shape_bin=flat                      n=  45 realised 0.956 prior 0.88 | logloss learned 0.228 const 0.191 prior 0.216 | const-learned -0.037 [-0.158,+0.014]
+   B Act.success|clearance_bin=free,shape_bin=medium                    n=  32 realised 0.938 prior 0.88 | logloss learned 0.294 const 0.240 prior 0.252 | const-learned -0.054 [-0.145,-0.006]
+   B Act.success|clearance_bin=free,shape_bin=tall                      n= 167 realised 0.976 prior 0.88 | logloss learned 0.119 const 0.140 prior 0.176 | const-learned +0.021 [-0.011,+0.042]
+   B Act.success|clearance_bin=near,shape_bin=flat                      n=  54 realised 0.926 prior 0.88 | logloss learned 0.361 const 0.266 prior 0.275 | const-learned -0.095 [-0.223,-0.016]
+   B Act.success|clearance_bin=near,shape_bin=medium                    n=  39 realised 0.846 prior 0.88 | logloss learned 0.498 const 0.474 prior 0.434 | const-learned -0.023 [-0.098,+0.052]
+   B Act.success|clearance_bin=near,shape_bin=tall                      n= 186 realised 0.946 prior 0.88 | logloss learned 0.220 const 0.216 prior 0.235 | const-learned -0.003 [-0.024,+0.013]
+   B Act.success|clearance_bin=tight,shape_bin=flat                     n=  26 realised 0.923 prior 0.88 | logloss learned 0.310 const 0.274 prior 0.281 | const-learned -0.036 [-0.040,-0.027]
+   B Act.success|clearance_bin=tight,shape_bin=tall                     n=  73 realised 0.973 prior 0.88 | logloss learned 0.137 const 0.148 prior 0.182 | const-learned +0.011 [-0.023,+0.035]
+   T ObserveView.available|tier=S                                       n=  88 realised 0.773 prior 0.88 | logloss learned 0.641 const 0.653 prior 0.581 | const-learned +0.012 [-0.009,+0.046]
+   T ObserveView.resolves|tier=S                                        n=  43 realised 0.326 prior 0.86 | logloss learned 0.667 const 0.670 prior 1.375 | const-learned +0.003 [-0.143,+0.094]
+   CLASS T: n=131 keys=2 logloss learned 0.6496 const 0.6586 prior 0.8414 | const-learned +0.0090 CI[-0.0254,+0.0304] | prior-learned +0.1919 CI[+0.1054,+0.3228] -> no content beyond a constant demonstrated (CI includes 0)
+   CLASS B: n=663 keys=10 logloss learned 0.2452 const 0.2640 prior 0.2721 | const-learned +0.0187 CI[-0.0150,+0.0572] | prior-learned +0.0268 CI[-0.0073,+0.0618] -> no content beyond a constant demonstrated (CI includes 0)
+   cross-scene class T: scene2's big-key updates (n 131) predicted by scene1's final table: logloss 0.6506 | by scene1's routine constant 1.1877 | by the prior 0.8414 | updates whose key scene1 never saw: 0
+   cross-scene class B: scene2's big-key updates (n 663) predicted by scene1's final table: logloss 0.2764 | by scene1's routine constant 0.3233 | by the prior 0.2721 | updates whose key scene1 never saw: 447
+   replay validation: max |replayed - logged p_before| = 0.00e+00
+   as-is: prequential Brier 0.0985; thirds (pred, real) first (0.825, 0.766) last (0.879, 0.926); drift gap +0.1051; E-4 failing bins 1: [(0.5, 26, 0.533, 0.231)]
+   permutation (200, within-key shuffles): prequential Brier: as-is +0.0985; permuted mean +0.0980 [p5 +0.0978, p95 +0.0982]; share <= as-is 1.000, >= as-is 0.000 -> OUTSIDE the central 95 %: the order of outcomes carries information the table does not model
+   permutation (200, within-key shuffles): drift gap: as-is +0.1051; permuted mean +0.0391 [p5 +0.0012, p95 +0.0737]; share <= as-is 1.000, >= as-is 0.000 -> OUTSIDE the central 95 %: the order of outcomes carries information the table does not model
+   permutation (200, within-key shuffles): E-4 failing bins: as-is +1.0000; permuted mean +2.1950 [p5 +1.0000, p95 +3.0000]; share <= as-is 0.180, >= as-is 0.990 -> inside the central 95 %: explained by base rates and N0 alone
+== scene1: 1733 updates in 20 keys; 10 keys with >= 20 updates (1689 updates); classes of the big keys: Counter({'B': 8, 'T': 2})
+   leave-one-parent-out log-loss per key (learned = Beta posterior from the other parents under the run's prior and N0 = 10; const = the routine's pooled rate over the other parents; prior = the key's prior)
+   B Act.success|clearance_bin=blocked,shape_bin=flat                   n=  47 realised 0.170 prior 0.88 | logloss learned 0.568 const 1.386 prior 1.781 | const-learned +0.818 [+0.218,+1.233]
+   B Act.success|clearance_bin=blocked,shape_bin=medium                 n= 131 realised 0.649 prior 0.88 | logloss learned 0.662 const 0.713 prior 0.827 | const-learned +0.051 [-0.022,+0.125]
+   B Act.success|clearance_bin=free,shape_bin=flat                      n= 317 realised 0.931 prior 0.88 | logloss learned 0.261 const 0.321 prior 0.266 | const-learned +0.060 [-0.006,+0.115]
+   B Act.success|clearance_bin=free,shape_bin=medium                    n= 179 realised 0.933 prior 0.88 | logloss learned 0.257 const 0.317 prior 0.261 | const-learned +0.060 [-0.023,+0.120]
+   B Act.success|clearance_bin=near,shape_bin=flat                      n= 351 realised 0.715 prior 0.88 | logloss learned 0.614 const 0.622 prior 0.695 | const-learned +0.007 [-0.038,+0.054]
+   B Act.success|clearance_bin=near,shape_bin=medium                    n= 324 realised 0.944 prior 0.88 | logloss learned 0.219 const 0.301 prior 0.239 | const-learned +0.082 [+0.030,+0.122]
+   B Act.success|clearance_bin=tight,shape_bin=flat                     n= 121 realised 0.455 prior 0.88 | logloss learned 0.724 const 0.986 prior 1.215 | const-learned +0.261 [-0.003,+0.493]
+   B Act.success|clearance_bin=tight,shape_bin=medium                   n=  92 realised 0.902 prior 0.88 | logloss learned 0.331 const 0.359 prior 0.323 | const-learned +0.028 [-0.037,+0.075]
+   T ObserveView.available|tier=S                                       n=  90 realised 0.933 prior 0.88 | logloss learned 0.258 const 0.261 prior 0.261 | const-learned +0.003 [-0.004,+0.012]
+   T VerifyMarked.resolves|all_visible=True,n_cands=2                   n=  37 realised 0.270 prior 0.60 | logloss learned 0.613 const 0.607 prior 0.807 | const-learned -0.007 [-0.069,+0.044]
+   CLASS T: n=127 keys=2 logloss learned 0.3618 const 0.3617 prior 0.4197 | const-learned -0.0001 CI[-0.0167,+0.0179] | prior-learned +0.0580 CI[+0.0023,+0.1099] -> no content beyond a constant demonstrated (CI includes 0)
+   CLASS B: n=1562 keys=8 logloss learned 0.4141 const 0.5026 prior 0.5258 | const-learned +0.0884 CI[+0.0524,+0.1242] | prior-learned +0.1117 CI[+0.0624,+0.1622] -> HAS CONTENT beyond the routine constant (CI excludes 0)
+   cross-scene class T: scene1's big-key updates (n 127) predicted by scene2's final table: logloss 0.5264 | by scene2's routine constant 0.4371 | by the prior 0.4197 | updates whose key scene2 never saw: 0
+   cross-scene class B: scene1's big-key updates (n 1562) predicted by scene2's final table: logloss 0.5093 | by scene2's routine constant 0.5790 | by the prior 0.5258 | updates whose key scene2 never saw: 0
+   replay validation: max |replayed - logged p_before| = 0.00e+00
+   as-is: prequential Brier 0.1328; thirds (pred, real) first (0.794, 0.746) last (0.811, 0.826); drift gap +0.0618; E-4 failing bins 3: [(0.3, 33, 0.361, 0.242), (0.4, 57, 0.463, 0.316), (0.5, 76, 0.541, 0.368)]
+   permutation (200, within-key shuffles): prequential Brier: as-is +0.1328; permuted mean +0.1326 [p5 +0.1325, p95 +0.1327]; share <= as-is 0.985, >= as-is 0.015 -> OUTSIDE the central 95 %: the order of outcomes carries information the table does not model
+   permutation (200, within-key shuffles): drift gap: as-is +0.0618; permuted mean +0.0479 [p5 +0.0196, p95 +0.0773]; share <= as-is 0.800, >= as-is 0.200 -> inside the central 95 %: explained by base rates and N0 alone
+   permutation (200, within-key shuffles): E-4 failing bins: as-is +3.0000; permuted mean +2.4150 [p5 +1.0000, p95 +3.0500]; share <= as-is 0.950, >= as-is 0.450 -> inside the central 95 %: explained by base rates and N0 alone

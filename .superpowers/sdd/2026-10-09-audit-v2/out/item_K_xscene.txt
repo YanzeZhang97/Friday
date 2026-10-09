@@ -1,0 +1,32 @@
+== v1 key
+   clearance_bin=blocked,shape_bin=flat     scene1 0.170 (n=47)       scene2 0.350 (n=20)
+   clearance_bin=blocked,shape_bin=medium   scene1 0.649 (n=131)      scene2 0.400 (n=5)
+   clearance_bin=blocked,shape_bin=tall     scene1 -                  scene2 0.857 (n=21)
+   clearance_bin=free,shape_bin=flat        scene1 0.931 (n=317)      scene2 0.956 (n=45)
+   clearance_bin=free,shape_bin=medium      scene1 0.933 (n=179)      scene2 0.938 (n=32)
+   clearance_bin=free,shape_bin=tall        scene1 -                  scene2 0.976 (n=167)
+   clearance_bin=near,shape_bin=flat        scene1 0.715 (n=351)      scene2 0.926 (n=54)
+   clearance_bin=near,shape_bin=medium      scene1 0.944 (n=324)      scene2 0.846 (n=39)
+   clearance_bin=near,shape_bin=tall        scene1 -                  scene2 0.946 (n=186)
+   clearance_bin=tight,shape_bin=flat       scene1 0.455 (n=121)      scene2 0.923 (n=26)
+   clearance_bin=tight,shape_bin=medium     scene1 0.902 (n=92)       scene2 1.000 (n=8)
+   clearance_bin=tight,shape_bin=tall       scene1 -                  scene2 0.973 (n=73)
+== v1 key | gok=True
+   clearance_bin=blocked,shape_bin=flat     scene1 0.889 (n=9)        scene2 1.000 (n=7)
+   clearance_bin=blocked,shape_bin=medium   scene1 0.876 (n=97)       scene2 0.500 (n=4)
+   clearance_bin=blocked,shape_bin=tall     scene1 -                  scene2 0.947 (n=19)
+   clearance_bin=free,shape_bin=flat        scene1 0.955 (n=309)      scene2 1.000 (n=43)
+   clearance_bin=free,shape_bin=medium      scene1 0.971 (n=172)      scene2 0.938 (n=32)
+   clearance_bin=free,shape_bin=tall        scene1 -                  scene2 0.976 (n=167)
+   clearance_bin=near,shape_bin=flat        scene1 0.977 (n=257)      scene2 1.000 (n=50)
+   clearance_bin=near,shape_bin=medium      scene1 0.947 (n=323)      scene2 0.846 (n=39)
+   clearance_bin=near,shape_bin=tall        scene1 -                  scene2 0.951 (n=185)
+   clearance_bin=tight,shape_bin=flat       scene1 0.965 (n=57)       scene2 1.000 (n=24)
+   clearance_bin=tight,shape_bin=medium     scene1 0.922 (n=90)       scene2 1.000 (n=8)
+   clearance_bin=tight,shape_bin=tall       scene1 -                  scene2 0.973 (n=73)
+== gok
+   False                                    scene1 0.000 (n=248)      scene2 0.000 (n=25)
+   True                                     scene1 0.951 (n=1314)     scene2 0.960 (n=651)
+scene2 prequential Brier, v1 key        : fresh 0.0636  scene1-table-as-prior 0.0679  scene1-prior capped at n=20 0.0617
+scene2 prequential Brier, gok only      : fresh 0.0465  scene1-table-as-prior 0.0370  scene1-prior capped at n=20 0.0363
+scene2 prequential Brier, v1 key + gok  : fresh 0.0568  scene1-table-as-prior 0.0419  scene1-prior capped at n=20 0.0411

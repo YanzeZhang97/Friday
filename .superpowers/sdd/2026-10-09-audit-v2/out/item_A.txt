@@ -1,0 +1,34 @@
+scene2 B2-noask        n=144 pB2=0.861 pArm=0.583 diff=+0.278 CI[+0.173,+0.396] b=45 c=5 disc=0.347 sd=0.521 (pop 0.520) hw95=0.085 MDE80=0.122 | MDE80@k3(432)=0.070 @2000=0.033 | n80 0.02/0.03/0.05=5331/2369/853 | per-state n=48 diff=+0.278 MDE80=0.137 | direct n=48 diff=+0.125 disc=0.167 MDE80=0.159
+scene2 B2-noobserve    n=144 pB2=0.861 pArm=0.833 diff=+0.028 CI[-0.021,+0.083] b=9 c=5 disc=0.097 sd=0.312 (pop 0.311) hw95=0.051 MDE80=0.073 | MDE80@k3(432)=0.042 @2000=0.020 | n80 0.02/0.03/0.05=1904/847/305 | per-state n=48 diff=+0.028 MDE80=0.073 | direct n=48 diff=+0.021 disc=0.021 MDE80=0.058
+scene2 B2-noverify     n=144 pB2=0.861 pArm=0.819 diff=+0.042 CI[-0.014,+0.090] b=10 c=4 disc=0.097 sd=0.310 (pop 0.309) hw95=0.051 MDE80=0.072 | MDE80@k3(432)=0.042 @2000=0.019 | n80 0.02/0.03/0.05=1885/838/302 | per-state n=48 diff=+0.042 MDE80=0.072 | direct n=48 diff=+0.000 disc=0.000 MDE80=0.000
+scene2 B2-fixed        n=144 pB2=0.861 pArm=0.785 diff=+0.076 CI[+0.014,+0.139] b=16 c=5 disc=0.146 sd=0.375 (pop 0.374) hw95=0.061 MDE80=0.088 | MDE80@k3(432)=0.051 @2000=0.024 | n80 0.02/0.03/0.05=2764/1229/443 | per-state n=48 diff=+0.076 MDE80=0.084 | direct n=48 diff=+0.021 disc=0.021 MDE80=0.058
+scene2 B2-frozen       n=144 pB2=0.861 pArm=0.819 diff=+0.042 CI[-0.014,+0.090] b=10 c=4 disc=0.097 sd=0.310 (pop 0.309) hw95=0.051 MDE80=0.072 | MDE80@k3(432)=0.042 @2000=0.019 | n80 0.02/0.03/0.05=1885/838/302 | per-state n=48 diff=+0.042 MDE80=0.072 | direct n=48 diff=+0.000 disc=0.000 MDE80=0.000
+   replication (R/M; diff, disc, sd_pop, hw95, MDE80 with sd_pop): OK; expected {'diff': 0.042, 'disc': 0.097, 'sd': 0.309, 'hw': 0.05, 'mde': 0.072}; got diff +0.042 disc 0.097 sd_pop 0.309 hw 0.050 mde 0.072
+scene2 B2-noproactive  n=144 pB2=0.861 pArm=0.847 diff=+0.014 CI[-0.035,+0.056] b=7 c=5 disc=0.083 sd=0.289 (pop 0.288) hw95=0.047 MDE80=0.068 | MDE80@k3(432)=0.039 @2000=0.018 | n80 0.02/0.03/0.05=1641/730/263 | per-state n=48 diff=+0.014 MDE80=0.068 | direct n=48 diff=+0.000 disc=0.000 MDE80=0.000
+scene1 B2-noask        n=336 pB2=0.673 pArm=0.286 diff=+0.387 CI[+0.336,+0.435] b=132 c=2 disc=0.399 sd=0.500 (pop 0.499) hw95=0.053 MDE80=0.076 | MDE80@k3(1008)=0.044 @2000=0.031 | n80 0.02/0.03/0.05=4898/2177/784 | per-state n=112 diff=+0.387 MDE80=0.069 | direct n=112 diff=+0.143 disc=0.143 MDE80=0.093
+scene1 B2-noobserve    n=336 pB2=0.673 pArm=0.682 diff=-0.009 CI[-0.033,+0.012] b=6 c=9 disc=0.045 sd=0.211 (pop 0.211) hw95=0.023 MDE80=0.032 | MDE80@k3(1008)=0.019 @2000=0.013 | n80 0.02/0.03/0.05=877/390/141 | per-state n=112 diff=-0.009 MDE80=0.032 | direct n=112 diff=-0.009 disc=0.009 MDE80=0.025
+scene1 B2-noverify     n=336 pB2=0.673 pArm=0.673 diff=+0.000 CI[-0.030,+0.027] b=10 c=10 disc=0.060 sd=0.244 (pop 0.244) hw95=0.026 MDE80=0.037 | MDE80@k3(1008)=0.022 @2000=0.015 | n80 0.02/0.03/0.05=1171/521/188 | per-state n=112 diff=+0.000 MDE80=0.037 | direct n=112 diff=+0.000 disc=0.018 MDE80=0.036
+scene1 B2-fixed        n=336 pB2=0.673 pArm=0.637 diff=+0.036 CI[-0.015,+0.086] b=35 c=23 disc=0.173 sd=0.415 (pop 0.414) hw95=0.044 MDE80=0.063 | MDE80@k3(1008)=0.037 @2000=0.026 | n80 0.02/0.03/0.05=3369/1498/539 | per-state n=112 diff=+0.036 MDE80=0.067 | direct n=112 diff=+0.000 disc=0.018 MDE80=0.036
+scene1 B2-frozen       n=336 pB2=0.673 pArm=0.619 diff=+0.054 CI[+0.015,+0.095] b=32 c=14 disc=0.137 sd=0.367 (pop 0.366) hw95=0.039 MDE80=0.056 | MDE80@k3(1008)=0.032 @2000=0.023 | n80 0.02/0.03/0.05=2635/1172/422 | per-state n=112 diff=+0.054 MDE80=0.056 | direct n=112 diff=+0.009 disc=0.027 MDE80=0.043
+   replication (R/M; diff, disc, sd_pop, hw95, MDE80 with sd_pop): OK; expected {'diff': 0.054, 'disc': 0.137, 'sd': 0.366, 'hw': 0.039, 'mde': 0.056}; got diff +0.054 disc 0.137 sd_pop 0.366 hw 0.039 mde 0.056
+scene1 B2-noproactive  n=336 pB2=0.673 pArm=0.676 diff=-0.003 CI[-0.027,+0.027] b=8 c=9 disc=0.051 sd=0.225 (pop 0.225) hw95=0.024 MDE80=0.034 | MDE80@k3(1008)=0.020 @2000=0.014 | n80 0.02/0.03/0.05=995/442/160 | per-state n=112 diff=-0.003 MDE80=0.035 | direct n=112 diff=+0.009 disc=0.009 MDE80=0.025
+
+== E natural metric: questions per step and confirmed-at-start, B2 vs B2-noproactive on common k = 0 steps; sub-population = called object in the confusable pair with different shape bins (ketchup_1 ~ tomato_sauce_1)
+scene2 [all k=0 steps] n_steps=227 targets=['alphabet_soup_1', 'butter_1', 'cream_cheese_1', 'ketchup_1', 'milk_1', 'orange_juice_1', 'tomato_sauce_1'] questions/step B2=0.238 nopro=0.220 diff=+0.018 CI[-0.004,+0.043] sd=0.187 MDE80@n=0.035 | confirmed-at-start B2=0.753 nopro=0.749
+scene2 [pair sub-population] n_steps=70 targets=['ketchup_1', 'tomato_sauce_1'] questions/step B2=0.329 nopro=0.329 diff=+0.000 CI[-0.067,+0.068] sd=0.241 MDE80@n=0.081 | confirmed-at-start B2=0.657 nopro=0.629
+scene1 [all k=0 steps] n_steps=516 targets=['alphabet_soup_1', 'cream_cheese_1', 'tomato_sauce_1'] questions/step B2=0.426 nopro=0.434 diff=-0.008 CI[-0.020,+0.004] sd=0.124 MDE80@n=0.015 | confirmed-at-start B2=0.576 nopro=0.574
+scene1 [pair sub-population] n_steps=112 targets=['tomato_sauce_1'] questions/step B2=0.839 nopro=0.848 diff=-0.009 CI[-0.027,+0.000] sd=0.094 MDE80@n=0.025 | confirmed-at-start B2=0.152 nopro=0.152
+
+== per-class testability (rule of the pre-declaration, Section 1): predicted |effect| >= MDE80 at n(k=1) -> testable at k=1; >= MDE80 at n(k=3) -> at k=3; else not testable
+scene2 T+B (B2 - B2-frozen, success): effect +0.042 -> not testable (MDE80 k1 0.072, k3 0.042)
+scene2 B alone (decision level): 0 by the code (Act.success read by no decision branch) -> not testable as a decision quantity; content judged in item C
+scene2 T alone: the share of the frozen effect attributed to decision divergences by item F (pending)
+scene2 E (B2 - B2-noproactive, success): effect +0.014 -> not testable (MDE80 k1 0.068, k3 0.039)
+scene2 E natural metric (questions/step on the pair sub-population, own n=70, k=3 equivalent 210): effect +0.000 -> not testable (MDE80 at own n 0.081, at 3n 0.047)
+scene2 P: from item K's composition residual (pending)
+scene1 T+B (B2 - B2-frozen, success): effect +0.054 -> testable at k=3 (MDE80 k1 0.056, k3 0.032)
+scene1 B alone (decision level): 0 by the code (Act.success read by no decision branch) -> not testable as a decision quantity; content judged in item C
+scene1 T alone: the share of the frozen effect attributed to decision divergences by item F (pending)
+scene1 E (B2 - B2-noproactive, success): effect -0.003 -> not testable (MDE80 k1 0.034, k3 0.020)
+scene1 E natural metric (questions/step on the pair sub-population, own n=112, k=3 equivalent 336): effect -0.009 -> not testable (MDE80 at own n 0.025, at 3n 0.014)
+scene1 P: from item K's composition residual (pending)

@@ -1,0 +1,348 @@
+{
+ "scene2": {
+  "n_quantities": 9,
+  "n_keep": 2,
+  "score": 0.5555555555555556,
+  "null_mean": 0.5346666666666665,
+  "null_p95": 0.7777777777777778,
+  "null_max": 0.7777777777777778,
+  "reading": "not distinguishable from random labelling on this axis",
+  "quantities": {
+   "('body', ('near', 'tall'))": {
+    "label": "keep",
+    "transfers": true,
+    "rates": {
+     "B0": [
+      18,
+      21
+     ],
+     "B1": [
+      30,
+      32
+     ],
+     "B2": [
+      57,
+      61
+     ]
+    }
+   },
+   "('gok', True)": {
+    "label": "keep",
+    "transfers": false,
+    "rates": {
+     "B0": [
+      105,
+      114
+     ],
+     "B1": [
+      127,
+      129
+     ],
+     "B2": [
+      131,
+      134
+     ]
+    }
+   },
+   "('tool', 'alphabet_soup_1')": {
+    "label": "relearn",
+    "transfers": false,
+    "rates": {
+     "B0": [
+      7,
+      48
+     ],
+     "B1": [
+      16,
+      48
+     ],
+     "B2": [
+      43,
+      48
+     ]
+    }
+   },
+   "('tool', 'butter_1')": {
+    "label": "relearn",
+    "transfers": false,
+    "rates": {
+     "B0": [
+      34,
+      110
+     ],
+     "B1": [
+      117,
+      119
+     ],
+     "B2": [
+      95,
+      122
+     ]
+    }
+   },
+   "('tool', 'cream_cheese_1')": {
+    "label": "relearn",
+    "transfers": true,
+    "rates": {
+     "B0": [
+      24,
+      24
+     ],
+     "B1": [
+      24,
+      24
+     ],
+     "B2": [
+      24,
+      24
+     ]
+    }
+   },
+   "('tool', 'ketchup_1')": {
+    "label": "relearn",
+    "transfers": true,
+    "rates": {
+     "B0": [
+      144,
+      151
+     ],
+     "B1": [
+      147,
+      155
+     ],
+     "B2": [
+      162,
+      165
+     ]
+    }
+   },
+   "('tool', 'milk_1')": {
+    "label": "relearn",
+    "transfers": false,
+    "rates": {
+     "B0": [
+      89,
+      101
+     ],
+     "B1": [
+      115,
+      115
+     ],
+     "B2": [
+      126,
+      126
+     ]
+    }
+   },
+   "('tool', 'orange_juice_1')": {
+    "label": "relearn",
+    "transfers": true,
+    "rates": {
+     "B0": [
+      127,
+      130
+     ],
+     "B1": [
+      140,
+      140
+     ],
+     "B2": [
+      153,
+      153
+     ]
+    }
+   },
+   "('tool', 'tomato_sauce_1')": {
+    "label": "relearn",
+    "transfers": false,
+    "rates": {
+     "B0": [
+      12,
+      48
+     ],
+     "B1": [
+      22,
+      48
+     ],
+     "B2": [
+      27,
+      48
+     ]
+    }
+   }
+  }
+ },
+ "scene1": {
+  "n_quantities": 9,
+  "n_keep": 6,
+  "score": 0.8888888888888888,
+  "null_mean": 0.512,
+  "null_p95": 0.6666666666666666,
+  "null_max": 0.8888888888888888,
+  "reading": "stamps predict transfer on the tool axis (score above the null 95th percentile)",
+  "quantities": {
+   "('body', ('blocked', 'flat'))": {
+    "label": "keep",
+    "transfers": true,
+    "rates": {
+     "B0": [
+      11,
+      91
+     ],
+     "B1": [
+      7,
+      62
+     ],
+     "B2": [
+      5,
+      22
+     ]
+    }
+   },
+   "('body', ('free', 'flat'))": {
+    "label": "keep",
+    "transfers": true,
+    "rates": {
+     "B0": [
+      50,
+      57
+     ],
+     "B1": [
+      49,
+      54
+     ],
+     "B2": [
+      60,
+      70
+     ]
+    }
+   },
+   "('body', ('near', 'flat'))": {
+    "label": "keep",
+    "transfers": true,
+    "rates": {
+     "B0": [
+      65,
+      89
+     ],
+     "B1": [
+      69,
+      99
+     ],
+     "B2": [
+      96,
+      137
+     ]
+    }
+   },
+   "('body', ('tight', 'flat'))": {
+    "label": "keep",
+    "transfers": true,
+    "rates": {
+     "B0": [
+      16,
+      41
+     ],
+     "B1": [
+      22,
+      50
+     ],
+     "B2": [
+      18,
+      55
+     ]
+    }
+   },
+   "('gok', False)": {
+    "label": "keep",
+    "transfers": true,
+    "rates": {
+     "B0": [
+      0,
+      124
+     ],
+     "B1": [
+      0,
+      108
+     ],
+     "B2": [
+      0,
+      100
+     ]
+    }
+   },
+   "('gok', True)": {
+    "label": "keep",
+    "transfers": false,
+    "rates": {
+     "B0": [
+      166,
+      178
+     ],
+     "B1": [
+      175,
+      190
+     ],
+     "B2": [
+      221,
+      231
+     ]
+    }
+   },
+   "('tool', 'alphabet_soup_1')": {
+    "label": "relearn",
+    "transfers": false,
+    "rates": {
+     "B0": [
+      186,
+      396
+     ],
+     "B1": [
+      277,
+      385
+     ],
+     "B2": [
+      366,
+      404
+     ]
+    }
+   },
+   "('tool', 'cream_cheese_1')": {
+    "label": "relearn",
+    "transfers": false,
+    "rates": {
+     "B0": [
+      668,
+      685
+     ],
+     "B1": [
+      658,
+      696
+     ],
+     "B2": [
+      819,
+      837
+     ]
+    }
+   },
+   "('tool', 'tomato_sauce_1')": {
+    "label": "relearn",
+    "transfers": false,
+    "rates": {
+     "B0": [
+      247,
+      336
+     ],
+     "B1": [
+      181,
+      336
+     ],
+     "B2": [
+      286,
+      336
+     ]
+    }
+   }
+  }
+ }
+}

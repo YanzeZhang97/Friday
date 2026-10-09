@@ -1,0 +1,8 @@
+gok=False n=100 errors=27 feats=['mean_idx', 'n_late', 'nn_dist_belief', 'is_free']: LOPO AUC 0.701; Brier 0.1524 vs base-rate 0.1971
+   top-10 by predicted risk: 9 errors
+   top-20 by predicted risk: 13 errors
+   top-30 by predicted risk: 18 errors
+gok=False n=100 errors=27 feats=['max_idx', 'mean_idx', 'n_late', 'tried', 'nn_dist_belief', 'hd', 'elev', 'is_free', 'is_blocked', 'unverified']: LOPO AUC 0.681; Brier 0.1653 vs base-rate 0.1971
+   top-10 by predicted risk: 9 errors
+   top-20 by predicted risk: 14 errors
+   top-30 by predicted risk: 14 errors

@@ -1,0 +1,3 @@
+train B0+B1  -> test B2: AUC 0.798; Brier 0.1372 vs test base-rate 0.1971; train error rate 0.43, test error rate 0.27
+train B2     -> test B1: AUC 0.777; Brier 0.1814 vs test base-rate 0.2414; train error rate 0.27, test error rate 0.41
+train B2     -> test B0: AUC 0.881; Brier 0.1422 vs test base-rate 0.2475; train error rate 0.27, test error rate 0.45

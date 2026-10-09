@@ -1,0 +1,182 @@
+{
+ "scene2/B2/drift": {
+  "n": 144,
+  "first": [
+   0.292,
+   31.3,
+   0.833
+  ],
+  "last": [
+   0.458,
+   37.9,
+   0.938
+  ]
+ },
+ "scene2/B2-frozen/drift": {
+  "n": 144,
+  "first": [
+   0.271,
+   32.3,
+   0.75
+  ],
+  "last": [
+   0.333,
+   35.9,
+   0.854
+  ]
+ },
+ "scene2/B2-noproactive/drift": {
+  "n": 144,
+  "first": [
+   0.292,
+   33.3,
+   0.833
+  ],
+  "last": [
+   0.354,
+   33.8,
+   0.854
+  ]
+ },
+ "scene2/B2-noask/drift": {
+  "n": 144,
+  "first": [
+   0.0,
+   16.8,
+   0.604
+  ],
+  "last": [
+   0.0,
+   14.4,
+   0.562
+  ]
+ },
+ "scene1/B2/drift": {
+  "n": 336,
+  "first": [
+   0.616,
+   40.2,
+   0.679
+  ],
+  "last": [
+   0.768,
+   42.7,
+   0.652
+  ]
+ },
+ "scene1/B2-frozen/drift": {
+  "n": 336,
+  "first": [
+   0.491,
+   39.3,
+   0.589
+  ],
+  "last": [
+   0.562,
+   42.7,
+   0.58
+  ]
+ },
+ "scene1/B2-noproactive/drift": {
+  "n": 336,
+  "first": [
+   0.589,
+   38.7,
+   0.625
+  ],
+  "last": [
+   0.768,
+   44.1,
+   0.67
+  ]
+ },
+ "scene1/B2-noask/drift": {
+  "n": 336,
+  "first": [
+   0.0,
+   9.1,
+   0.286
+  ],
+  "last": [
+   0.0,
+   6.7,
+   0.232
+  ]
+ },
+ "scene2/precision": {
+  "leader_right_by_status": {
+   "confirmed": [
+    518,
+    518
+   ],
+   "absent": [
+    0,
+    18
+   ],
+   "contested": [
+    64,
+    98
+   ],
+   "unverified": [
+    48,
+    52
+   ]
+  },
+  "first_action_question": {
+   "n": 121,
+   "right": 90,
+   "by_status": {
+    "unverified": [
+     40,
+     43
+    ],
+    "contested": [
+     50,
+     78
+    ]
+   }
+  },
+  "any_which_question": {
+   "n": 152,
+   "right": 107
+  }
+ },
+ "scene1/precision": {
+  "leader_right_by_status": {
+   "confirmed": [
+    888,
+    888
+   ],
+   "contested": [
+    445,
+    546
+   ],
+   "unverified": [
+    138,
+    141
+   ],
+   "absent": [
+    0,
+    2
+   ]
+  },
+  "first_action_question": {
+   "n": 642,
+   "right": 544,
+   "by_status": {
+    "contested": [
+     409,
+     504
+    ],
+    "unverified": [
+     135,
+     138
+    ]
+   }
+  },
+  "any_which_question": {
+   "n": 685,
+   "right": 581
+  }
+ }
+}

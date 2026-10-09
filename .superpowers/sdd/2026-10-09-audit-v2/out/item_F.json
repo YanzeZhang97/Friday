@@ -1,0 +1,226 @@
+{
+ "scene2": {
+  "common_steps": 224,
+  "classes": {
+   "i table (first action)": 31,
+   "iv none": 172,
+   "ii start differs": 18,
+   "iii cascade (later action)": 3
+  },
+  "first_divergent_pairs": {
+   "('i', 'AskUser', 'ObserveView')": 28,
+   "('ii', 'AskUser', 'ObserveView')": 16,
+   "('i', 'VerifyMarked', 'ObserveView')": 3,
+   "('iii', 'AskUser', 'ObserveView')": 2,
+   "('ii', 'END', 'ObserveView')": 1,
+   "('iii', 'END', 'Act')": 1,
+   "('ii', 'AskUser', 'Act')": 1
+  },
+  "episodes_success_differs": 14,
+  "with_table_divergence": 3,
+  "with_any_divergence": 10,
+  "share_table": 0.21428571428571427,
+  "reading": "the deficit arises mainly outside the decision rule (< 0.5)",
+  "examples": [
+   [
+    "scene2-butter_1-2028-018A-0-direct-0",
+    "contested",
+    [
+     "AskUser",
+     1.0,
+     0.02333333333333333
+    ],
+    [
+     "ObserveView",
+     0.6536,
+     0.10102857142857143
+    ]
+   ],
+   [
+    "scene2-butter_1-2028-018A-0-prep_o1-1",
+    "contested",
+    [
+     "AskUser",
+     1.0,
+     0.02333333333333333
+    ],
+    [
+     "ObserveView",
+     0.6536,
+     0.10102857142857143
+    ]
+   ],
+   [
+    "scene2-butter_1-2028-018A-0-prep_o2-1",
+    "contested",
+    [
+     "AskUser",
+     1.0,
+     0.02333333333333333
+    ],
+    [
+     "ObserveView",
+     0.6536,
+     0.10102857142857143
+    ]
+   ],
+   [
+    "scene2-butter_1-2028-018B-0-direct-0",
+    "contested",
+    [
+     "AskUser",
+     1.0,
+     0.02333333333333333
+    ],
+    [
+     "ObserveView",
+     0.6536,
+     0.10102857142857143
+    ]
+   ],
+   [
+    "scene2-butter_1-2028-018B-0-prep_o2-1",
+    "contested",
+    [
+     "AskUser",
+     1.0,
+     0.02333333333333333
+    ],
+    [
+     "ObserveView",
+     0.6536,
+     0.10102857142857143
+    ]
+   ],
+   [
+    "scene2-butter_1-2028-019A-0-prep_o1-0",
+    "unverified",
+    [
+     "AskUser",
+     1.0,
+     0.02333333333333333
+    ],
+    [
+     "ObserveView",
+     0.6536,
+     0.10102857142857143
+    ]
+   ]
+  ]
+ },
+ "scene1": {
+  "common_steps": 484,
+  "classes": {
+   "iv none": 264,
+   "i table (first action)": 138,
+   "ii start differs": 69,
+   "iii cascade (later action)": 13
+  },
+  "first_divergent_pairs": {
+   "('i', 'AskUser', 'ObserveView')": 88,
+   "('ii', 'AskUser', 'ObserveView')": 58,
+   "('i', 'AskUser', 'VerifyMarked')": 49,
+   "('iii', 'AskUser', 'ObserveView')": 9,
+   "('ii', 'AskUser', 'VerifyMarked')": 6,
+   "('iii', 'END', 'ObserveView')": 2,
+   "('ii', 'AskUser', 'Act')": 2,
+   "('ii', 'AskUser', 'AskUser')": 1,
+   "('iii', 'END', 'Act')": 1,
+   "('ii', 'VerifyMarked', 'ObserveView')": 1,
+   "('ii', 'END', 'ObserveView')": 1,
+   "('iii', 'Act', 'ObserveView')": 1,
+   "('i', 'VerifyMarked', 'ObserveView')": 1
+  },
+  "episodes_success_differs": 46,
+  "with_table_divergence": 16,
+  "with_any_divergence": 45,
+  "share_table": 0.34782608695652173,
+  "reading": "the deficit arises mainly outside the decision rule (< 0.5)",
+  "examples": [
+   [
+    "standard-2026-000A-0-prep_o2-0",
+    "contested",
+    [
+     "AskUser",
+     1.0,
+     0.02333333333333333
+    ],
+    [
+     "ObserveView",
+     0.6536,
+     0.10102857142857143
+    ]
+   ],
+   [
+    "standard-2026-001A-0-prep_o1-0",
+    "unverified",
+    [
+     "AskUser",
+     1.0,
+     0.02333333333333333
+    ],
+    [
+     "ObserveView",
+     0.6536,
+     0.10102857142857143
+    ]
+   ],
+   [
+    "standard-2026-001B-0-prep_o1-0",
+    "contested",
+    [
+     "AskUser",
+     1.0,
+     0.02333333333333333
+    ],
+    [
+     "VerifyMarked",
+     0.54,
+     0.20000000000000004
+    ]
+   ],
+   [
+    "standard-2026-001B-0-prep_o2-0",
+    "contested",
+    [
+     "AskUser",
+     1.0,
+     0.02333333333333333
+    ],
+    [
+     "ObserveView",
+     0.6536,
+     0.10102857142857143
+    ]
+   ],
+   [
+    "standard-2026-002A-0-prep_o1-0",
+    "unverified",
+    [
+     "AskUser",
+     1.0,
+     0.02333333333333333
+    ],
+    [
+     "ObserveView",
+     0.6536,
+     0.10102857142857143
+    ]
+   ],
+   [
+    "standard-2026-002B-0-prep_o1-0",
+    "contested",
+    [
+     "AskUser",
+     1.0,
+     0.02333333333333333
+    ],
+    [
+     "ObserveView",
+     0.6536,
+     0.10102857142857143
+    ]
+   ]
+  ]
+ }
+}

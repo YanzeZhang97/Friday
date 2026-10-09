@@ -1,0 +1,185 @@
+{
+ "scene2/B2": {
+  "executed_steps": 672,
+  "ambiguous": 3,
+  "ambiguity": 0.004464285714285714,
+  "n_stage_wrist": 302,
+  "agreement": 0.7748344370860927,
+  "p_yes_given_placed": 0.8231046931407943,
+  "p_no_given_not_placed": 0.24,
+  "stage_vs_truth": {
+   "n": 672,
+   "acc": 0.9985119047619048,
+   "table": {
+    "(False, False)": 44,
+    "(True, True)": 627,
+    "(True, False)": 1
+   }
+  },
+  "wrist_vs_truth": {
+   "n": 302,
+   "acc": 0.7715231788079471,
+   "table": {
+    "('yes', False)": 20,
+    "('no', False)": 6,
+    "('yes', True)": 227,
+    "('no', True)": 49
+   }
+  },
+  "verdict_vs_truth": {
+   "n": 672,
+   "acc": 0.9925595238095238,
+   "table": {
+    "('failure', False)": 43,
+    "('success', True)": 624,
+    "('infeasible', False)": 1,
+    "('ambiguous', True)": 3,
+    "('success', False)": 1
+   }
+  },
+  "identity_vs_truth": {
+   "(True, False)": 40,
+   "(True, True)": 624,
+   "(False, False)": 5,
+   "(False, True)": 3
+  },
+  "reading": "shortfall: agreement 0.775 < 0.9, ambiguity 0.004 <= 0.2; the disagreeing witness is the wrist yes/no (false 'no' on placed attempts 0.177)"
+ },
+ "scene2/pooled nine k=1 arms": {
+  "executed_steps": 1909,
+  "ambiguous": 15,
+  "ambiguity": 0.00785751702462022,
+  "n_stage_wrist": 848,
+  "agreement": 0.7641509433962265,
+  "p_yes_given_placed": 0.8322147651006712,
+  "p_no_given_not_placed": 0.27184466019417475,
+  "stage_vs_truth": {
+   "n": 1909,
+   "acc": 0.9963331587218439,
+   "table": {
+    "(True, True)": 1758,
+    "(False, False)": 144,
+    "(True, False)": 7
+   }
+  },
+  "wrist_vs_truth": {
+   "n": 848,
+   "acc": 0.7570754716981132,
+   "table": {
+    "('yes', True)": 614,
+    "('no', False)": 28,
+    "('yes', False)": 81,
+    "('no', True)": 125
+   }
+  },
+  "verdict_vs_truth": {
+   "n": 1909,
+   "acc": 0.9842849659507595,
+   "table": {
+    "('success', True)": 1743,
+    "('failure', False)": 136,
+    "('abstained', False)": 7,
+    "('ambiguous', True)": 15,
+    "('success', False)": 7,
+    "('infeasible', False)": 1
+   }
+  },
+  "identity_vs_truth": {
+   "(True, True)": 1743,
+   "(True, False)": 141,
+   "(False, False)": 10,
+   "(False, True)": 15
+  },
+  "reading": "shortfall: agreement 0.764 < 0.9, ambiguity 0.008 <= 0.2; the disagreeing witness is the wrist yes/no (false 'no' on placed attempts 0.168)"
+ },
+ "scene1/B2": {
+  "executed_steps": 1568,
+  "ambiguous": 20,
+  "ambiguity": 0.012755102040816327,
+  "n_stage_wrist": 1461,
+  "agreement": 0.5797399041752225,
+  "p_yes_given_placed": 0.6911890504704876,
+  "p_no_given_not_placed": 0.13356164383561644,
+  "stage_vs_truth": {
+   "n": 1568,
+   "acc": 1.0,
+   "table": {
+    "(False, False)": 298,
+    "(True, True)": 1270
+   }
+  },
+  "wrist_vs_truth": {
+   "n": 1461,
+   "acc": 0.5797399041752225,
+   "table": {
+    "('yes', False)": 253,
+    "('no', True)": 361,
+    "('yes', True)": 808,
+    "('no', False)": 39
+   }
+  },
+  "verdict_vs_truth": {
+   "n": 1568,
+   "acc": 0.9719387755102041,
+   "table": {
+    "('failure', False)": 274,
+    "('success', True)": 1250,
+    "('infeasible', False)": 7,
+    "('abstained', False)": 17,
+    "('ambiguous', True)": 20
+   }
+  },
+  "identity_vs_truth": {
+   "(True, False)": 270,
+   "(True, True)": 1250,
+   "(False, False)": 28,
+   "(False, True)": 20
+  },
+  "reading": "shortfall: agreement 0.580 < 0.9, ambiguity 0.013 <= 0.2; the disagreeing witness is the wrist yes/no (false 'no' on placed attempts 0.309)"
+ },
+ "scene1/pooled nine k=1 arms": {
+  "executed_steps": 4311,
+  "ambiguous": 70,
+  "ambiguity": 0.016237531895151938,
+  "n_stage_wrist": 3999,
+  "agreement": 0.6004001000250062,
+  "p_yes_given_placed": 0.7110062893081761,
+  "p_no_given_not_placed": 0.17094017094017094,
+  "stage_vs_truth": {
+   "n": 4311,
+   "acc": 1.0,
+   "table": {
+    "(True, True)": 3464,
+    "(False, False)": 847
+   }
+  },
+  "wrist_vs_truth": {
+   "n": 3999,
+   "acc": 0.6004001000250062,
+   "table": {
+    "('yes', True)": 2261,
+    "('yes', False)": 679,
+    "('no', False)": 140,
+    "('no', True)": 919
+   }
+  },
+  "verdict_vs_truth": {
+   "n": 4311,
+   "acc": 0.9751797726745535,
+   "table": {
+    "('success', True)": 3394,
+    "('failure', False)": 810,
+    "('abstained', False)": 30,
+    "('infeasible', False)": 7,
+    "('ambiguous', True)": 70
+   }
+  },
+  "identity_vs_truth": {
+   "(True, True)": 3394,
+   "(True, False)": 762,
+   "(False, False)": 85,
+   "(False, True)": 70
+  },
+  "reading": "shortfall: agreement 0.600 < 0.9, ambiguity 0.016 <= 0.2; the disagreeing witness is the wrist yes/no (false 'no' on placed attempts 0.289)"
+ }
+}

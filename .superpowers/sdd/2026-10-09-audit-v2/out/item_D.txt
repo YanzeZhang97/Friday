@@ -1,0 +1,16 @@
+== scene2 [B2] executed steps 672; ambiguous 3 (0.004)
+   W_stage vs W_wrist (n 302): agreement 0.775; P(yes | placed) 0.823; P(no | not placed) 0.240; table {(False, 'no'): 6, (False, 'yes'): 19, (True, 'no'): 49, (True, 'yes'): 228}
+   vs truth (evaluation-only): stage 0.999 (n 672); wrist 0.772 (n 302); final verdict 0.993 (n 672; table {('ambiguous', True): 3, ('failure', False): 43, ('infeasible', False): 1, ('success', False): 1, ('success', True): 624}); identity confirmed vs truth {(False, False): 5, (False, True): 3, (True, False): 40, (True, True): 624}
+   reading: shortfall: agreement 0.775 < 0.9, ambiguity 0.004 <= 0.2; the disagreeing witness is the wrist yes/no (false 'no' on placed attempts 0.177)
+== scene2 [pooled nine k=1 arms] executed steps 1909; ambiguous 15 (0.008)
+   W_stage vs W_wrist (n 848): agreement 0.764; P(yes | placed) 0.832; P(no | not placed) 0.272; table {(False, 'no'): 28, (False, 'yes'): 75, (True, 'no'): 125, (True, 'yes'): 620}
+   vs truth (evaluation-only): stage 0.996 (n 1909); wrist 0.757 (n 848); final verdict 0.984 (n 1909; table {('abstained', False): 7, ('ambiguous', True): 15, ('failure', False): 136, ('infeasible', False): 1, ('success', False): 7, ('success', True): 1743}); identity confirmed vs truth {(False, False): 10, (False, True): 15, (True, False): 141, (True, True): 1743}
+   reading: shortfall: agreement 0.764 < 0.9, ambiguity 0.008 <= 0.2; the disagreeing witness is the wrist yes/no (false 'no' on placed attempts 0.168)
+== scene1 [B2] executed steps 1568; ambiguous 20 (0.013)
+   W_stage vs W_wrist (n 1461): agreement 0.580; P(yes | placed) 0.691; P(no | not placed) 0.134; table {(False, 'no'): 39, (False, 'yes'): 253, (True, 'no'): 361, (True, 'yes'): 808}
+   vs truth (evaluation-only): stage 1.000 (n 1568); wrist 0.580 (n 1461); final verdict 0.972 (n 1568; table {('abstained', False): 17, ('ambiguous', True): 20, ('failure', False): 274, ('infeasible', False): 7, ('success', True): 1250}); identity confirmed vs truth {(False, False): 28, (False, True): 20, (True, False): 270, (True, True): 1250}
+   reading: shortfall: agreement 0.580 < 0.9, ambiguity 0.013 <= 0.2; the disagreeing witness is the wrist yes/no (false 'no' on placed attempts 0.309)
+== scene1 [pooled nine k=1 arms] executed steps 4311; ambiguous 70 (0.016)
+   W_stage vs W_wrist (n 3999): agreement 0.600; P(yes | placed) 0.711; P(no | not placed) 0.171; table {(False, 'no'): 140, (False, 'yes'): 679, (True, 'no'): 919, (True, 'yes'): 2261}
+   vs truth (evaluation-only): stage 1.000 (n 4311); wrist 0.600 (n 3999); final verdict 0.975 (n 4311; table {('abstained', False): 30, ('ambiguous', True): 70, ('failure', False): 810, ('infeasible', False): 7, ('success', True): 3394}); identity confirmed vs truth {(False, False): 85, (False, True): 70, (True, False): 762, (True, True): 3394}
+   reading: shortfall: agreement 0.600 < 0.9, ambiguity 0.016 <= 0.2; the disagreeing witness is the wrist yes/no (false 'no' on placed attempts 0.289)

@@ -1,0 +1,14 @@
+== agent11_scene1_B2  (call success by role x agent's own pre-execution planner verdict gok)
+   direct             gok=False n= 100 success    0 rate 0.000
+   direct             gok=True  n= 234 success  221 rate 0.944
+   relocation         gok=False n=  50 success    0 rate 0.000
+   relocation         gok=True  n= 616 success  586 rate 0.951
+   target_after_prep  gok=False n=  94 success    0 rate 0.000
+   target_after_prep  gok=True  n= 474 success  463 rate 0.977
+== agent11_scene2_B2  (call success by role x agent's own pre-execution planner verdict gok)
+   direct             gok=False n=  10 success    0 rate 0.000
+   direct             gok=True  n= 134 success  131 rate 0.978
+   relocation         gok=False n=   9 success    0 rate 0.000
+   relocation         gok=True  n= 265 success  256 rate 0.966
+   target_after_prep  gok=False n=   6 success    0 rate 0.000
+   target_after_prep  gok=True  n= 248 success  240 rate 0.968

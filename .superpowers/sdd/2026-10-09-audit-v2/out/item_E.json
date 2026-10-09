@@ -1,0 +1,401 @@
+{
+ "scene2": {
+  "scenarios": {
+   "as-is (priors_v1, N0=10)": {
+    "n": 869,
+    "brier": 0.09847811562786779,
+    "failing": [
+     [
+      0.5,
+      26,
+      0.5330375907431972,
+      0.23076923076923078
+     ]
+    ]
+   },
+   "M3  N0=2, same priors": {
+    "n": 869,
+    "brier": 0.09355713410063259,
+    "failing": [
+     [
+      0.2,
+      23,
+      0.2711769076441266,
+      0.391304347826087
+     ],
+     [
+      0.6,
+      24,
+      0.6480359796387095,
+      0.5416666666666666
+     ]
+    ]
+   },
+   "M3' N0=1, same priors": {
+    "n": 869,
+    "brier": 0.09358676667880392,
+    "failing": [
+     [
+      0.2,
+      35,
+      0.2586051728770755,
+      0.37142857142857144
+     ],
+     [
+      0.6,
+      24,
+      0.6503245932042627,
+      0.5416666666666666
+     ]
+    ]
+   },
+   "M1  prior = pooled prior-row realised rate (level fixed, pooling kept), N0=10": {
+    "n": 869,
+    "brier": 0.08940063529423768,
+    "failing": []
+   },
+   "M1+M2 prior = each cell realised rate (level and pooling fixed), N0=10": {
+    "n": 869,
+    "brier": 0.08291493425193733,
+    "failing": []
+   },
+   "drop ObserveView.resolves (diagnostic)": {
+    "n": 818,
+    "brier": 0.08524853611368736,
+    "failing": []
+   },
+   "Act.success only (diagnostic)": {
+    "n": 676,
+    "brier": 0.0635708753909133,
+    "failing": []
+   },
+   "resolve entries only (diagnostic)": {
+    "n": 72,
+    "brier": 0.29451952897686795,
+    "failing": []
+   }
+  },
+  "excess": {
+   "ObserveView.resolves": [
+    4.241896981014628,
+    8
+   ],
+   "VerifyMarked.resolves": [
+    1.883403606197724,
+    11
+   ],
+   "Act.success": [
+    1.7336767721107753,
+    7
+   ]
+  },
+  "pooling": [
+   [
+    [
+     "Act.success",
+     "{}",
+     0.88
+    ],
+    0.65,
+    [
+     [
+      "clearance_bin=blocked,shape_bin=flat",
+      20,
+      0.35
+     ],
+     [
+      "clearance_bin=blocked,shape_bin=medium",
+      5,
+      0.4
+     ],
+     [
+      "clearance_bin=blocked,shape_bin=tall",
+      21,
+      0.86
+     ],
+     [
+      "clearance_bin=free,shape_bin=flat",
+      45,
+      0.96
+     ],
+     [
+      "clearance_bin=free,shape_bin=medium",
+      32,
+      0.94
+     ],
+     [
+      "clearance_bin=free,shape_bin=tall",
+      167,
+      0.98
+     ],
+     [
+      "clearance_bin=near,shape_bin=flat",
+      54,
+      0.93
+     ],
+     [
+      "clearance_bin=near,shape_bin=medium",
+      39,
+      0.85
+     ],
+     [
+      "clearance_bin=near,shape_bin=tall",
+      186,
+      0.95
+     ],
+     [
+      "clearance_bin=tight,shape_bin=flat",
+      26,
+      0.92
+     ],
+     [
+      "clearance_bin=tight,shape_bin=medium",
+      8,
+      1.0
+     ],
+     [
+      "clearance_bin=tight,shape_bin=tall",
+      73,
+      0.97
+     ]
+    ]
+   ],
+   [
+    [
+     "ObserveView.resolves",
+     "{}",
+     0.86
+    ],
+    0.33,
+    [
+     [
+      "tier=C",
+      8,
+      0.0
+     ],
+     [
+      "tier=S",
+      43,
+      0.33
+     ]
+    ]
+   ]
+  ],
+  "key_consistency": {
+   "matched": {
+    "Act.success": 676,
+    "ObserveView.available": 102,
+    "ObserveView.resolves": 51,
+    "VerifyMarked.resolves": 21
+   },
+   "mismatched": {},
+   "unmatched": {}
+  }
+ },
+ "scene1": {
+  "scenarios": {
+   "as-is (priors_v1, N0=10)": {
+    "n": 1733,
+    "brier": 0.13277488216747005,
+    "failing": [
+     [
+      0.3,
+      33,
+      0.3611043972370496,
+      0.24242424242424243
+     ],
+     [
+      0.4,
+      57,
+      0.463028085572831,
+      0.3157894736842105
+     ],
+     [
+      0.5,
+      76,
+      0.5409824109870971,
+      0.3684210526315789
+     ]
+    ]
+   },
+   "M3  N0=2, same priors": {
+    "n": 1733,
+    "brier": 0.1295327501191358,
+    "failing": []
+   },
+   "M3' N0=1, same priors": {
+    "n": 1733,
+    "brier": 0.12968929492714787,
+    "failing": []
+   },
+   "M1  prior = pooled prior-row realised rate (level fixed, pooling kept), N0=10": {
+    "n": 1733,
+    "brier": 0.12747294789818683,
+    "failing": [
+     [
+      0.3,
+      29,
+      0.32698540196304005,
+      0.10344827586206896
+     ],
+     [
+      0.5,
+      65,
+      0.5377742831450222,
+      0.4307692307692308
+     ]
+    ]
+   },
+   "M1+M2 prior = each cell realised rate (level and pooling fixed), N0=10": {
+    "n": 1733,
+    "brier": 0.12408538564802854,
+    "failing": []
+   },
+   "drop ObserveView.resolves (diagnostic)": {
+    "n": 1721,
+    "brier": 0.13117963330791915,
+    "failing": [
+     [
+      0.3,
+      33,
+      0.3611043972370496,
+      0.24242424242424243
+     ],
+     [
+      0.4,
+      53,
+      0.4645786360641964,
+      0.33962264150943394
+     ],
+     [
+      0.5,
+      73,
+      0.5410677746403406,
+      0.3835616438356164
+     ]
+    ]
+   },
+   "Act.success only (diagnostic)": {
+    "n": 1562,
+    "brier": 0.13136789120194234,
+    "failing": [
+     [
+      0.5,
+      58,
+      0.5409632061011924,
+      0.41379310344827586
+     ]
+    ]
+   },
+   "resolve entries only (diagnostic)": {
+    "n": 68,
+    "brier": 0.2705407842306688,
+    "failing": []
+   }
+  },
+  "excess": {
+   "VerifyMarked.resolves": [
+    7.409840229730584,
+    49
+   ],
+   "ObserveView.resolves": [
+    3.3866488525234657,
+    7
+   ],
+   "Act.success": [
+    14.627220139239327,
+    110
+   ]
+  },
+  "pooling": [
+   [
+    [
+     "Act.success",
+     "{}",
+     0.88
+    ],
+    0.7699999999999999,
+    [
+     [
+      "clearance_bin=blocked,shape_bin=flat",
+      47,
+      0.17
+     ],
+     [
+      "clearance_bin=blocked,shape_bin=medium",
+      131,
+      0.65
+     ],
+     [
+      "clearance_bin=free,shape_bin=flat",
+      317,
+      0.93
+     ],
+     [
+      "clearance_bin=free,shape_bin=medium",
+      179,
+      0.93
+     ],
+     [
+      "clearance_bin=near,shape_bin=flat",
+      351,
+      0.72
+     ],
+     [
+      "clearance_bin=near,shape_bin=medium",
+      324,
+      0.94
+     ],
+     [
+      "clearance_bin=tight,shape_bin=flat",
+      121,
+      0.45
+     ],
+     [
+      "clearance_bin=tight,shape_bin=medium",
+      92,
+      0.9
+     ]
+    ]
+   ],
+   [
+    [
+     "VerifyMarked.resolves",
+     "{}",
+     0.6
+    ],
+    0.13,
+    [
+     [
+      "all_visible=False,n_cands=1",
+      9,
+      0.33
+     ],
+     [
+      "all_visible=True,n_cands=1",
+      5,
+      0.2
+     ],
+     [
+      "all_visible=True,n_cands=2",
+      37,
+      0.27
+     ]
+    ]
+   ]
+  ],
+  "key_consistency": {
+   "matched": {
+    "Act.success": 1559,
+    "VerifyMarked.resolves": 56,
+    "ObserveView.available": 90,
+    "ObserveView.resolves": 12
+   },
+   "mismatched": {
+    "Act.success": 3
+   },
+   "unmatched": {}
+  }
+ },
+ "dominant": "M1+M2 prior = each cell realised rate (level and pooling fixed), N0=10"
+}

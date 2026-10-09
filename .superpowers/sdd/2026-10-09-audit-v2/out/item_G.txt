@@ -1,0 +1,15 @@
+scene2 B2              k=0 n=144 first third (q/ep, time_s, succ_agent)=(0.292, 31.3, 0.833) last third=(0.458, 37.9, 0.938) replication OK
+scene2 B2-frozen       k=0 n=144 first third (q/ep, time_s, succ_agent)=(0.271, 32.3, 0.75) last third=(0.333, 35.9, 0.854) replication OK
+scene2 B2-noproactive  k=0 n=144 first third (q/ep, time_s, succ_agent)=(0.292, 33.3, 0.833) last third=(0.354, 33.8, 0.854)
+scene2 B2-noask        k=0 n=144 first third (q/ep, time_s, succ_agent)=(0.0, 16.8, 0.604) last third=(0.0, 14.4, 0.562)
+scene1 B2              k=0 n=336 first third (q/ep, time_s, succ_agent)=(0.616, 40.2, 0.679) last third=(0.768, 42.7, 0.652) replication OK
+scene1 B2-frozen       k=0 n=336 first third (q/ep, time_s, succ_agent)=(0.491, 39.3, 0.589) last third=(0.562, 42.7, 0.58) replication OK
+scene1 B2-noproactive  k=0 n=336 first third (q/ep, time_s, succ_agent)=(0.589, 38.7, 0.625) last third=(0.768, 44.1, 0.67)
+scene1 B2-noask        k=0 n=336 first third (q/ep, time_s, succ_agent)=(0.0, 9.1, 0.286) last third=(0.0, 6.7, 0.232)
+
+scene2 home leader right by status (all steps): absent 0/18=0.000, confirmed 518/518=1.000, contested 64/98=0.653, unverified 48/52=0.923
+scene2 first-action question about the target: n=121, leader already right 90 (0.744); by status contested 50/78=0.641, unverified 40/43=0.930 | steps with any which-question: 152, already right 107 (0.704)
+   replication of lambda_replay.txt (n, right, P(right|status)): OK; reading: share of confirming questions < 0.8 in scene2
+scene1 home leader right by status (all steps): absent 0/2=0.000, confirmed 888/888=1.000, contested 445/546=0.815, unverified 138/141=0.979
+scene1 first-action question about the target: n=642, leader already right 544 (0.847); by status contested 409/504=0.812, unverified 135/138=0.978 | steps with any which-question: 685, already right 581 (0.848)
+   replication of lambda_replay.txt (n, right, P(right|status)): OK; reading: share of confirming questions >= 0.8 in scene1

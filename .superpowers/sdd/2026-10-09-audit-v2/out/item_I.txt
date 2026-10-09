@@ -1,0 +1,13 @@
+== scene2: update weight distribution {0.8: 19, 1.0: 850}
+   doubts 150; logged first routines {'ObserveView': 11, 'VerifyMarked': 18, 'AskUser': 121}; proxy validation (recomputed as-is top contains the logged routine) {'match': 150}
+   decision flips as-is vs weight-1 (unambiguous) 0 (0.0000 of doubts) {}; ambiguous (depends on the unknown all_visible or n_live) 67
+   prediction level: prequential Brier as-is 0.0985 vs weight-1 0.0984 (delta -0.0001); E-4 failing bins 1 vs 1
+   largest final-table differences (key, as-is p, weight-1 p): [('ObserveView.right|tier=S', 0.882, 0.896), ('VerifyMarked.right|all_visible=True,n_cands=1', 0.758, 0.769), ('VerifyMarked.right|all_visible=True,n_cands=2', 0.919, 0.923), ('ObserveView.resolves|tier=S', 0.426, 0.426), ('ObserveView.available|tier=C', 0.746, 0.746), ('VerifyMarked.resolves|all_visible=True,n_cands=2', 0.714, 0.714)]
+   reading: C3 not testable at k=1 in the living room at the prediction and decision level (flips < 1 % and |dBrier| < 0.005)
+== scene1: update weight distribution {0.8: 12, 1.0: 1721}
+   proxy mismatch example: swap-2027-006A-2-prep_o1-1 status contested n_cands_home 3 nbins ['2', '3+'] logged ObserveView recomputed ['VerifyMarked'] scores {'VerifyMarked': 0.09615384615384619, 'ObserveView': 0.024134453781512608, 'AskUser': 0.02333333333333333} logged p_r 0.3844705882352941 score 0.024134453781512608
+   doubts 687; logged first routines {'VerifyMarked': 44, 'ObserveView': 1, 'AskUser': 642}; proxy validation (recomputed as-is top contains the logged routine) {'match': 686, 'mismatch': 1}
+   decision flips as-is vs weight-1 (unambiguous) 0 (0.0000 of doubts) {}; ambiguous (depends on the unknown all_visible or n_live) 0
+   prediction level: prequential Brier as-is 0.1328 vs weight-1 0.1328 (delta -0.0000); E-4 failing bins 3 vs 3
+   largest final-table differences (key, as-is p, weight-1 p): [('VerifyMarked.right|all_visible=False,n_cands=1', 0.63, 0.636), ('VerifyMarked.right|all_visible=True,n_cands=2', 0.944, 0.95), ('VerifyMarked.right|all_visible=True,n_cands=3+', 0.815, 0.818), ('ObserveView.resolves|tier=S', 0.391, 0.391), ('VerifyMarked.resolves|all_visible=True,n_cands=3+', 0.583, 0.583), ('Act.success|clearance_bin=tight,shape_bin=flat', 0.487, 0.487)]
+   reading: C3 not testable at k=1 in the living room at the prediction and decision level (flips < 1 % and |dBrier| < 0.005)

@@ -1,0 +1,16 @@
+===== agent11_scene1_B2 Act.success updates 1562 base rate 0.800 var 0.160
+  v1 logged p_before          Brier 0.1314
+  pooled (no key)              Brier 0.1605   worst calib gap in bins n>=20 (gap, bin, n): (0.09029816123343148, 0.6, 27)
+  v1 key (clearance,shape)     Brier 0.1314   worst calib gap in bins n>=20 (gap, bin, n): (0.12717010265291656, 0.5, 58)
+  gok only                     Brier 0.0444   worst calib gap in bins n>=20 (gap, bin, n): (0.13749952867042492, 0.1, 44)
+  v1 key + gok                 Brier 0.0631   worst calib gap in bins n>=20 (gap, bin, n): (0.4422188805346702, 0.4, 20)
+  v1 key + gok + dest          Brier 0.0720   worst calib gap in bins n>=20 (gap, bin, n): (0.5514379084967321, 0.5, 21)
+  gok x outcome: {(False, 0.0): 248, (True, 0.0): 64, (True, 1.0): 1250}
+===== agent11_scene2_B2 Act.success updates 676 base rate 0.925 var 0.070
+  v1 logged p_before          Brier 0.0636
+  pooled (no key)              Brier 0.0707   worst calib gap in bins n>=20 (gap, bin, n): (0.062435509395352695, 0.7, 60)
+  v1 key (clearance,shape)     Brier 0.0636   worst calib gap in bins n>=20 (gap, bin, n): (0.031017287070802313, 0.9, 421)
+  gok only                     Brier 0.0465   worst calib gap in bins n>=20 (gap, bin, n): (0.06069349465372442, 0.8, 100)
+  v1 key + gok                 Brier 0.0568   worst calib gap in bins n>=20 (gap, bin, n): (0.048085827549691595, 0.8, 152)
+  v1 key + gok + dest          Brier 0.0600   worst calib gap in bins n>=20 (gap, bin, n): (0.047785151509996404, 0.7, 20)
+  gok x outcome: {(False, 0.0): 25, (True, 0.0): 26, (True, 1.0): 625}

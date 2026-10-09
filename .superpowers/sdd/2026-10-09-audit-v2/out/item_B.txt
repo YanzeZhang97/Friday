@@ -1,0 +1,238 @@
+== scene2 B2 vs B2-noask: 144 pairs (k = 0)
+   success    mean diff +0.278 CI[+0.173,+0.396] (normal [+0.193,+0.363], sd 0.521) | median diff +0.000 | medians B2 1.000 arm 1.000 | means B2 0.861 arm 0.583
+   time       mean diff +18.647 s CI[+13.321,+24.586] (normal [+14.371,+22.922], sd 26.178) | median diff +0.050 s | medians B2 30.175 arm 15.275 | means B2 34.315 arm 15.669
+   agent_time mean diff +11.174 s CI[+7.419,+15.472] (normal [+8.490,+13.859], sd 16.437) | median diff +0.000 s | medians B2 0.300 arm 0.300 | means B2 12.089 arm 0.915
+   questions  mean diff +0.375 CI[+0.257,+0.507] (normal [+0.287,+0.463], sd 0.540) | median diff +0.000 | medians B2 0.000 arm 0.000 | means B2 0.375 arm 0.000
+      report median check B2-noask: report 15.275 got 15.275 OK
+      report median check B2: report 30.175 got 30.175 OK
+      report median check B2_agent: report 0.3 got 0.300 OK
+   appendix V = success - time/60s: mean diff -0.033 CI[-0.095,+0.027]
+   appendix V = success - time/150s: mean diff +0.153 CI[+0.073,+0.241]
+   appendix V = success - time/300s: mean diff +0.216 CI[+0.122,+0.317]
+   appendix V = success - time/1000s: mean diff +0.259 CI[+0.155,+0.371]
+== scene2 B2 vs B2-noobserve: 144 pairs (k = 0)
+   success    mean diff +0.028 CI[-0.021,+0.083] (normal [-0.023,+0.079], sd 0.312) | median diff +0.000 | medians B2 1.000 arm 1.000 | means B2 0.861 arm 0.833
+   time       mean diff +1.066 s CI[-0.482,+2.707] (normal [-0.441,+2.573], sd 9.227) | median diff +0.000 s | medians B2 30.175 arm 30.000 | means B2 34.315 arm 33.249
+   agent_time mean diff +0.218 s CI[-1.034,+1.599] (normal [-0.890,+1.326], sd 6.784) | median diff +0.000 s | medians B2 0.300 arm 0.300 | means B2 12.089 arm 11.871
+   questions  mean diff -0.007 CI[-0.042,+0.035] (normal [-0.043,+0.029], sd 0.221) | median diff +0.000 | medians B2 0.000 arm 0.000 | means B2 0.375 arm 0.382
+      report median check B2-noobserve: report 30.0 got 30.000 OK
+      report median check B2: report 30.175 got 30.175 OK
+      report median check B2_agent: report 0.3 got 0.300 OK
+   appendix V = success - time/60s: mean diff +0.010 CI[-0.041,+0.065]
+   appendix V = success - time/150s: mean diff +0.021 CI[-0.029,+0.074]
+   appendix V = success - time/300s: mean diff +0.024 CI[-0.026,+0.078]
+   appendix V = success - time/1000s: mean diff +0.027 CI[-0.022,+0.082]
+== scene2 B2 vs B2-noverify: 144 pairs (k = 0)
+   success    mean diff +0.042 CI[-0.014,+0.090] (normal [-0.009,+0.092], sd 0.310) | median diff +0.000 | medians B2 1.000 arm 1.000 | means B2 0.861 arm 0.819
+   time       mean diff -0.327 s CI[-1.051,+0.377] (normal [-1.173,+0.518], sd 5.177) | median diff +0.000 s | medians B2 30.175 arm 29.900 | means B2 34.315 arm 34.643
+   agent_time mean diff -0.387 s CI[-1.153,+0.367] (normal [-1.286,+0.511], sd 5.502) | median diff +0.000 s | medians B2 0.300 arm 0.300 | means B2 12.089 arm 12.476
+   questions  mean diff +0.007 CI[-0.014,+0.028] (normal [-0.024,+0.037], sd 0.187) | median diff +0.000 | medians B2 0.000 arm 0.000 | means B2 0.375 arm 0.368
+      report median check B2-noverify: report 29.9 got 29.900 OK
+      report median check B2: report 30.175 got 30.175 OK
+      report median check B2_agent: report 0.3 got 0.300 OK
+   appendix V = success - time/60s: mean diff +0.047 CI[-0.008,+0.101]
+   appendix V = success - time/150s: mean diff +0.044 CI[-0.009,+0.095]
+   appendix V = success - time/300s: mean diff +0.043 CI[-0.012,+0.093]
+   appendix V = success - time/1000s: mean diff +0.042 CI[-0.013,+0.091]
+== scene2 B2 vs B2-fixed: 144 pairs (k = 0)
+   success    mean diff +0.076 CI[+0.014,+0.139] (normal [+0.015,+0.138], sd 0.375) | median diff +0.000 | medians B2 1.000 arm 1.000 | means B2 0.861 arm 0.785
+   time       mean diff -8.265 s CI[-13.190,-3.739] (normal [-11.600,-4.929], sd 20.421) | median diff +0.000 s | medians B2 30.175 arm 29.975 | means B2 34.315 arm 42.580
+   agent_time mean diff -8.265 s CI[-13.201,-3.760] (normal [-11.423,-5.106], sd 19.338) | median diff +0.000 s | medians B2 0.300 arm 0.300 | means B2 12.089 arm 20.353
+   questions  mean diff +0.035 CI[-0.007,+0.076] (normal [-0.014,+0.084], sd 0.299) | median diff +0.000 | medians B2 0.000 arm 0.000 | means B2 0.375 arm 0.340
+      report median check B2-fixed: report 29.975 got 29.975 OK
+      report median check B2: report 30.175 got 30.175 OK
+      report median check B2-fixed_agent: report 0.3 got 0.300 OK
+      report median check B2_agent: report 0.3 got 0.300 OK
+   appendix V = success - time/60s: mean diff +0.214 CI[+0.115,+0.315]
+   appendix V = success - time/150s: mean diff +0.131 CI[+0.063,+0.200]
+   appendix V = success - time/300s: mean diff +0.104 CI[+0.042,+0.167]
+   appendix V = success - time/1000s: mean diff +0.085 CI[+0.024,+0.146]
+   replication of P (lambda_frozen.txt, seed 20261008, same procedure): OK; mean d_time -8.26 s
+== scene2 B2 vs B2-frozen: 144 pairs (k = 0)
+   success    mean diff +0.042 CI[-0.014,+0.090] (normal [-0.009,+0.092], sd 0.310) | median diff +0.000 | medians B2 1.000 arm 1.000 | means B2 0.861 arm 0.819
+      replication of M (lambda_value.txt; point ±0.001, normal CI ±0.01): OK expected (0.042, -0.009, 0.092)
+   time       mean diff -0.477 s CI[-1.822,+0.866] (normal [-1.809,+0.855], sd 8.155) | median diff +0.000 s | medians B2 30.175 arm 29.850 | means B2 34.315 arm 34.793
+      replication of M (lambda_value.txt; point ±0.1, normal CI ±1.0): OK expected (-0.5, -1.8, 0.9)
+   agent_time mean diff -0.576 s CI[-1.695,+0.565] (normal [-1.804,+0.653], sd 7.523) | median diff +0.000 s | medians B2 0.300 arm 0.300 | means B2 12.089 arm 12.665
+   questions  mean diff +0.049 CI[+0.021,+0.083] (normal [+0.008,+0.089], sd 0.246) | median diff +0.000 | medians B2 0.000 arm 0.000 | means B2 0.375 arm 0.326
+      replication of M (lambda_value.txt; point ±0.001, normal CI ±0.01): OK expected (0.049, 0.008, 0.089)
+      report median check B2-frozen: report 29.85 got 29.850 OK
+      report median check B2: report 30.175 got 30.175 OK
+      report median check B2-frozen_agent: report 0.3 got 0.300 OK
+      report median check B2_agent: report 0.3 got 0.300 OK
+   appendix V = success - time/60s: mean diff +0.050 CI[-0.006,+0.097]
+   appendix V = success - time/150s: mean diff +0.045 CI[-0.008,+0.092]
+   appendix V = success - time/300s: mean diff +0.043 CI[-0.010,+0.091]
+   appendix V = success - time/1000s: mean diff +0.042 CI[-0.013,+0.091]
+   replication of P (lambda_frozen.txt, seed 20261008, same procedure): OK; mean d_time -0.48 s
+== scene2 B2 vs B2-noproactive: 144 pairs (k = 0)
+   success    mean diff +0.014 CI[-0.035,+0.056] (normal [-0.033,+0.061], sd 0.289) | median diff +0.000 | medians B2 1.000 arm 1.000 | means B2 0.861 arm 0.847
+      replication of M (lambda_value.txt; point ±0.001, normal CI ±0.01): OK expected (0.014, -0.033, 0.061)
+   time       mean diff -0.047 s CI[-1.251,+1.234] (normal [-1.385,+1.292], sd 8.197) | median diff +0.000 s | medians B2 30.175 arm 30.075 | means B2 34.315 arm 34.362
+      replication of M (lambda_value.txt; point ±0.1, normal CI ±1.0): OK expected (-0.0, -1.4, 1.3)
+   agent_time mean diff +0.008 s CI[-1.079,+1.225] (normal [-1.158,+1.173], sd 7.138) | median diff +0.000 s | medians B2 0.300 arm 0.300 | means B2 12.089 arm 12.081
+   questions  mean diff +0.028 CI[-0.007,+0.069] (normal [-0.011,+0.066], sd 0.235) | median diff +0.000 | medians B2 0.000 arm 0.000 | means B2 0.375 arm 0.347
+      replication of M (lambda_value.txt; point ±0.001, normal CI ±0.01): OK expected (0.028, -0.011, 0.066)
+      report median check B2-noproactive: report 30.075 got 30.075 OK
+      report median check B2: report 30.175 got 30.175 OK
+      report median check B2_agent: report 0.3 got 0.300 OK
+   appendix V = success - time/60s: mean diff +0.015 CI[-0.035,+0.057]
+   appendix V = success - time/150s: mean diff +0.014 CI[-0.035,+0.055]
+   appendix V = success - time/300s: mean diff +0.014 CI[-0.035,+0.056]
+   appendix V = success - time/1000s: mean diff +0.014 CI[-0.035,+0.056]
+   replication of P (lambda_frozen.txt, seed 20261008, same procedure): OK; mean d_time -0.05 s
+== scene2 B2 vs ask3: 144 pairs (k = 0)
+   success    mean diff +0.000 CI[-0.049,+0.042] (normal [-0.039,+0.039], sd 0.237) | median diff +0.000 | medians B2 1.000 arm 1.000 | means B2 0.861 arm 0.861
+   time       mean diff +10.362 s CI[+6.935,+14.112] (normal [+7.954,+12.770], sd 14.744) | median diff +0.000 s | medians B2 30.175 arm 27.875 | means B2 34.315 arm 23.953
+   agent_time mean diff +10.108 s CI[+6.785,+13.859] (normal [+7.704,+12.512], sd 14.718) | median diff +0.000 s | medians B2 0.300 arm 0.300 | means B2 12.089 arm 1.981
+   questions  mean diff -0.021 CI[-0.056,+0.000] (normal [-0.044,+0.003], sd 0.143) | median diff +0.000 | medians B2 0.000 arm 0.000 | means B2 0.375 arm 0.396
+      report median check B2: report 30.175 got 30.175 OK
+      report median check B2_agent: report 0.3 got 0.300 OK
+   appendix V = success - time/60s: mean diff -0.173 CI[-0.242,-0.104]
+   appendix V = success - time/150s: mean diff -0.069 CI[-0.117,-0.023]
+   appendix V = success - time/300s: mean diff -0.035 CI[-0.080,+0.007]
+   appendix V = success - time/1000s: mean diff -0.010 CI[-0.057,+0.030]
+== scene2 B2 vs ask10: 144 pairs (k = 0)
+   success    mean diff -0.028 CI[-0.069,+0.014] (normal [-0.066,+0.011], sd 0.235) | median diff +0.000 | medians B2 1.000 arm 1.000 | means B2 0.861 arm 0.889
+   time       mean diff +6.653 s CI[+3.934,+9.525] (normal [+4.799,+8.507], sd 11.349) | median diff +0.000 s | medians B2 30.175 arm 29.025 | means B2 34.315 arm 27.662
+   agent_time mean diff +7.003 s CI[+4.506,+9.787] (normal [+5.232,+8.774], sd 10.844) | median diff +0.000 s | medians B2 0.300 arm 0.300 | means B2 12.089 arm 5.086
+   questions  mean diff -0.021 CI[-0.042,+0.000] (normal [-0.051,+0.010], sd 0.186) | median diff +0.000 | medians B2 0.000 arm 0.000 | means B2 0.375 arm 0.396
+      report median check B2: report 30.175 got 30.175 OK
+      report median check B2_agent: report 0.3 got 0.300 OK
+   appendix V = success - time/60s: mean diff -0.139 CI[-0.197,-0.082]
+   appendix V = success - time/150s: mean diff -0.072 CI[-0.117,-0.030]
+   appendix V = success - time/300s: mean diff -0.050 CI[-0.093,-0.011]
+   appendix V = success - time/1000s: mean diff -0.034 CI[-0.077,+0.005]
+== scene2 B2 vs ask100: 144 pairs (k = 0)
+   success    mean diff +0.035 CI[-0.021,+0.090] (normal [-0.014,+0.084], sd 0.299) | median diff +0.000 | medians B2 1.000 arm 1.000 | means B2 0.861 arm 0.826
+   time       mean diff -23.848 s CI[-34.600,-15.131] (normal [-30.610,-17.085], sd 41.405) | median diff +0.000 s | medians B2 30.175 arm 29.850 | means B2 34.315 arm 58.163
+   agent_time mean diff -24.315 s CI[-35.064,-15.446] (normal [-31.051,-17.578], sd 41.244) | median diff +0.000 s | medians B2 0.300 arm 0.300 | means B2 12.089 arm 36.403
+   questions  mean diff +0.028 CI[-0.007,+0.069] (normal [-0.011,+0.066], sd 0.235) | median diff +0.000 | medians B2 0.000 arm 0.000 | means B2 0.375 arm 0.347
+      report median check B2: report 30.175 got 30.175 OK
+      report median check B2_agent: report 0.3 got 0.300 OK
+   appendix V = success - time/60s: mean diff +0.432 CI[+0.264,+0.623]
+   appendix V = success - time/150s: mean diff +0.194 CI[+0.105,+0.287]
+   appendix V = success - time/300s: mean diff +0.114 CI[+0.047,+0.180]
+   appendix V = success - time/1000s: mean diff +0.059 CI[-0.000,+0.113]
+== scene1 B2 vs B2-noask: 336 pairs (k = 0)
+   success    mean diff +0.387 CI[+0.336,+0.435] (normal [+0.333,+0.440], sd 0.500) | median diff +0.000 | medians B2 1.000 arm 0.000 | means B2 0.673 arm 0.286
+   time       mean diff +32.087 s CI[+29.679,+34.562] (normal [+29.015,+35.159], sd 28.731) | median diff +31.575 s | medians B2 46.500 arm 1.500 | means B2 40.453 arm 8.366
+   agent_time mean diff +19.742 s CI[+17.840,+21.761] (normal [+17.873,+21.610], sd 17.475) | median diff +29.100 s | medians B2 30.600 arm 1.200 | means B2 20.980 arm 1.238
+   questions  mean diff +0.658 CI[+0.595,+0.723] (normal [+0.598,+0.718], sd 0.562) | median diff +1.000 | medians B2 1.000 arm 0.000 | means B2 0.658 arm 0.000
+      report median check B2-noask: report 1.5 got 1.500 OK
+      report median check B2: report 46.5 got 46.500 OK
+      report median check B2_agent: report 30.6 got 30.600 OK
+   appendix V = success - time/60s: mean diff -0.148 CI[-0.192,-0.106]
+   appendix V = success - time/150s: mean diff +0.173 CI[+0.130,+0.215]
+   appendix V = success - time/300s: mean diff +0.280 CI[+0.233,+0.325]
+   appendix V = success - time/1000s: mean diff +0.355 CI[+0.305,+0.403]
+== scene1 B2 vs B2-noobserve: 336 pairs (k = 0)
+   success    mean diff -0.009 CI[-0.033,+0.012] (normal [-0.032,+0.014], sd 0.211) | median diff +0.000 | medians B2 1.000 arm 1.000 | means B2 0.673 arm 0.682
+   time       mean diff +0.366 s CI[-0.569,+1.233] (normal [-0.580,+1.312], sd 8.848) | median diff +0.000 s | medians B2 46.500 arm 43.850 | means B2 40.453 arm 40.087
+   agent_time mean diff -0.065 s CI[-0.685,+0.508] (normal [-0.677,+0.548], sd 5.727) | median diff +0.000 s | medians B2 30.600 arm 30.300 | means B2 20.980 arm 21.045
+   questions  mean diff -0.012 CI[-0.033,+0.009] (normal [-0.032,+0.008], sd 0.189) | median diff +0.000 | medians B2 1.000 arm 1.000 | means B2 0.658 arm 0.670
+      report median check B2-noobserve: report 43.85 got 43.850 OK
+      report median check B2: report 46.5 got 46.500 OK
+      report median check B2_agent: report 30.6 got 30.600 OK
+   appendix V = success - time/60s: mean diff -0.015 CI[-0.039,+0.010]
+   appendix V = success - time/150s: mean diff -0.011 CI[-0.034,+0.010]
+   appendix V = success - time/300s: mean diff -0.010 CI[-0.033,+0.011]
+   appendix V = success - time/1000s: mean diff -0.009 CI[-0.032,+0.012]
+== scene1 B2 vs B2-noverify: 336 pairs (k = 0)
+   success    mean diff +0.000 CI[-0.030,+0.027] (normal [-0.026,+0.026], sd 0.244) | median diff +0.000 | medians B2 1.000 arm 1.000 | means B2 0.673 arm 0.673
+   time       mean diff -0.202 s CI[-1.026,+0.580] (normal [-0.971,+0.567], sd 7.190) | median diff +0.000 s | medians B2 46.500 arm 46.400 | means B2 40.453 arm 40.655
+   agent_time mean diff +0.054 s CI[-0.608,+0.643] (normal [-0.525,+0.632], sd 5.412) | median diff +0.000 s | medians B2 30.600 arm 30.300 | means B2 20.980 arm 20.926
+   questions  mean diff -0.012 CI[-0.036,+0.009] (normal [-0.030,+0.007], sd 0.172) | median diff +0.000 | medians B2 1.000 arm 1.000 | means B2 0.658 arm 0.670
+      report median check B2-noverify: report 46.4 got 46.400 OK
+      report median check B2: report 46.5 got 46.500 OK
+      report median check B2_agent: report 30.6 got 30.600 OK
+   appendix V = success - time/60s: mean diff +0.003 CI[-0.023,+0.030]
+   appendix V = success - time/150s: mean diff +0.001 CI[-0.026,+0.028]
+   appendix V = success - time/300s: mean diff +0.001 CI[-0.028,+0.028]
+   appendix V = success - time/1000s: mean diff +0.000 CI[-0.029,+0.027]
+== scene1 B2 vs B2-fixed: 336 pairs (k = 0)
+   success    mean diff +0.036 CI[-0.015,+0.086] (normal [-0.009,+0.080], sd 0.415) | median diff +0.000 | medians B2 1.000 arm 1.000 | means B2 0.673 arm 0.637
+   time       mean diff -15.009 s CI[-18.231,-11.984] (normal [-17.890,-12.127], sd 26.952) | median diff -0.425 s | medians B2 46.500 arm 44.150 | means B2 40.453 arm 55.462
+   agent_time mean diff -13.302 s CI[-16.194,-10.551] (normal [-15.919,-10.685], sd 24.474) | median diff +0.000 s | medians B2 30.600 arm 8.900 | means B2 20.980 arm 34.282
+   questions  mean diff +0.131 CI[+0.089,+0.176] (normal [+0.088,+0.174], sd 0.402) | median diff +0.000 | medians B2 1.000 arm 0.000 | means B2 0.658 arm 0.527
+      report median check B2-fixed: report 44.15 got 44.150 OK
+      report median check B2: report 46.5 got 46.500 OK
+      report median check B2-fixed_agent: report 8.9 got 8.900 OK
+      report median check B2_agent: report 30.6 got 30.600 OK
+   appendix V = success - time/60s: mean diff +0.286 CI[+0.215,+0.361]
+   appendix V = success - time/150s: mean diff +0.136 CI[+0.082,+0.191]
+   appendix V = success - time/300s: mean diff +0.086 CI[+0.035,+0.137]
+   appendix V = success - time/1000s: mean diff +0.051 CI[+0.001,+0.100]
+   replication of P (lambda_frozen.txt, seed 20261008, same procedure): OK; mean d_time -15.01 s
+== scene1 B2 vs B2-frozen: 336 pairs (k = 0)
+   success    mean diff +0.054 CI[+0.015,+0.095] (normal [+0.014,+0.093], sd 0.367) | median diff +0.000 | medians B2 1.000 arm 1.000 | means B2 0.673 arm 0.619
+      replication of M (lambda_value.txt; point ±0.001, normal CI ±0.01): OK expected (0.054, 0.014, 0.093)
+   time       mean diff -0.910 s CI[-2.346,+0.477] (normal [-2.520,+0.701], sd 15.064) | median diff -0.050 s | medians B2 46.500 arm 37.725 | means B2 40.453 arm 41.363
+      replication of M (lambda_value.txt; point ±0.1, normal CI ±1.0): OK expected (-0.9, -2.5, 0.7)
+   agent_time mean diff +0.306 s CI[-0.994,+1.528] (normal [-0.974,+1.587], sd 11.973) | median diff +0.000 s | medians B2 30.600 arm 10.650 | means B2 20.980 arm 20.674
+   questions  mean diff +0.128 CI[+0.089,+0.167] (normal [+0.087,+0.169], sd 0.384) | median diff +0.000 | medians B2 1.000 arm 0.000 | means B2 0.658 arm 0.530
+      replication of M (lambda_value.txt; point ±0.001, normal CI ±0.01): OK expected (0.128, 0.087, 0.169)
+      report median check B2-frozen: report 37.725 got 37.725 OK
+      report median check B2: report 46.5 got 46.500 OK
+      report median check B2-frozen_agent: report 10.65 got 10.650 OK
+      report median check B2_agent: report 30.6 got 30.600 OK
+   appendix V = success - time/60s: mean diff +0.069 CI[+0.022,+0.121]
+   appendix V = success - time/150s: mean diff +0.060 CI[+0.019,+0.104]
+   appendix V = success - time/300s: mean diff +0.057 CI[+0.017,+0.099]
+   appendix V = success - time/1000s: mean diff +0.054 CI[+0.015,+0.096]
+   replication of P (lambda_frozen.txt, seed 20261008, same procedure): OK; mean d_time -0.91 s
+== scene1 B2 vs B2-noproactive: 336 pairs (k = 0)
+   success    mean diff -0.003 CI[-0.027,+0.027] (normal [-0.027,+0.021], sd 0.225) | median diff +0.000 | medians B2 1.000 arm 1.000 | means B2 0.673 arm 0.676
+      replication of M (lambda_value.txt; point ±0.001, normal CI ±0.01): OK expected (-0.003, -0.027, 0.021)
+   time       mean diff -0.805 s CI[-1.547,-0.139] (normal [-1.592,-0.018], sd 7.363) | median diff +0.000 s | medians B2 46.500 arm 46.450 | means B2 40.453 arm 41.258
+      replication of M (lambda_value.txt; point ±0.1, normal CI ±1.0): OK expected (-0.8, -1.6, -0.0)
+   agent_time mean diff -0.573 s CI[-1.128,-0.078] (normal [-1.124,-0.022], sd 5.151) | median diff +0.000 s | medians B2 30.600 arm 30.600 | means B2 20.980 arm 21.553
+   questions  mean diff -0.012 CI[-0.030,+0.006] (normal [-0.030,+0.007], sd 0.172) | median diff +0.000 | medians B2 1.000 arm 1.000 | means B2 0.658 arm 0.670
+      replication of M (lambda_value.txt; point ±0.001, normal CI ±0.01): OK expected (-0.012, -0.03, 0.007)
+      report median check B2-noproactive: report 46.45 got 46.450 OK
+      report median check B2: report 46.5 got 46.500 OK
+      report median check B2_agent: report 30.6 got 30.600 OK
+   appendix V = success - time/60s: mean diff +0.010 CI[-0.012,+0.038]
+   appendix V = success - time/150s: mean diff +0.002 CI[-0.021,+0.030]
+   appendix V = success - time/300s: mean diff -0.000 CI[-0.024,+0.028]
+   appendix V = success - time/1000s: mean diff -0.002 CI[-0.026,+0.027]
+   replication of P (lambda_frozen.txt, seed 20261008, same procedure): OK; mean d_time -0.80 s
+== scene1 B2 vs ask3: 336 pairs (k = 0)
+   success    mean diff -0.030 CI[-0.062,+0.000] (normal [-0.057,-0.003], sd 0.255) | median diff +0.000 | medians B2 1.000 arm 1.000 | means B2 0.673 arm 0.702
+   time       mean diff +16.866 s CI[+15.336,+18.473] (normal [+15.204,+18.528], sd 15.542) | median diff +26.475 s | medians B2 46.500 arm 28.650 | means B2 40.453 arm 23.587
+   agent_time mean diff +17.427 s CI[+15.829,+19.112] (normal [+15.814,+19.040], sd 15.084) | median diff +27.000 s | medians B2 30.600 arm 3.600 | means B2 20.980 arm 3.553
+   questions  mean diff -0.018 CI[-0.039,-0.003] (normal [-0.034,-0.001], sd 0.153) | median diff +0.000 | medians B2 1.000 arm 1.000 | means B2 0.658 arm 0.676
+      report median check B2: report 46.5 got 46.500 OK
+      report median check B2_agent: report 30.6 got 30.600 OK
+   appendix V = success - time/60s: mean diff -0.311 CI[-0.354,-0.270]
+   appendix V = success - time/150s: mean diff -0.142 CI[-0.176,-0.110]
+   appendix V = success - time/300s: mean diff -0.086 CI[-0.118,-0.056]
+   appendix V = success - time/1000s: mean diff -0.047 CI[-0.079,-0.017]
+== scene1 B2 vs ask10: 336 pairs (k = 0)
+   success    mean diff +0.000 CI[-0.039,+0.042] (normal [-0.031,+0.031], sd 0.289) | median diff +0.000 | medians B2 1.000 arm 1.000 | means B2 0.673 arm 0.673
+   time       mean diff +12.249 s CI[+11.104,+13.449] (normal [+10.963,+13.534], sd 12.023) | median diff +19.700 s | medians B2 46.500 arm 29.650 | means B2 40.453 arm 28.204
+   agent_time mean diff +12.686 s CI[+11.491,+13.930] (normal [+11.481,+13.891], sd 11.271) | median diff +20.000 s | medians B2 30.600 arm 10.600 | means B2 20.980 arm 8.294
+   questions  mean diff -0.012 CI[-0.033,+0.006] (normal [-0.028,+0.005], sd 0.154) | median diff +0.000 | medians B2 1.000 arm 1.000 | means B2 0.658 arm 0.670
+      report median check B2: report 46.5 got 46.500 OK
+      report median check B2_agent: report 30.6 got 30.600 OK
+   appendix V = success - time/60s: mean diff -0.204 CI[-0.247,-0.158]
+   appendix V = success - time/150s: mean diff -0.082 CI[-0.120,-0.040]
+   appendix V = success - time/300s: mean diff -0.041 CI[-0.079,+0.001]
+   appendix V = success - time/1000s: mean diff -0.012 CI[-0.050,+0.030]
+== scene1 B2 vs ask100: 336 pairs (k = 0)
+   success    mean diff +0.003 CI[-0.018,+0.027] (normal [-0.018,+0.024], sd 0.197) | median diff +0.000 | medians B2 1.000 arm 1.000 | means B2 0.673 arm 0.670
+   time       mean diff -46.779 s CI[-52.352,-41.650] (normal [-51.371,-42.187], sd 42.947) | median diff -69.950 s | medians B2 46.500 arm 116.325 | means B2 40.453 arm 87.232
+   agent_time mean diff -46.578 s CI[-52.101,-41.479] (normal [-51.132,-42.024], sd 42.592) | median diff -70.000 s | medians B2 30.600 arm 100.600 | means B2 20.980 arm 67.558
+   questions  mean diff -0.003 CI[-0.027,+0.021] (normal [-0.022,+0.016], sd 0.181) | median diff +0.000 | medians B2 1.000 arm 1.000 | means B2 0.658 arm 0.661
+      report median check B2: report 46.5 got 46.500 OK
+      report median check B2_agent: report 30.6 got 30.600 OK
+   appendix V = success - time/60s: mean diff +0.783 CI[+0.699,+0.874]
+   appendix V = success - time/150s: mean diff +0.315 CI[+0.279,+0.353]
+   appendix V = success - time/300s: mean diff +0.159 CI[+0.135,+0.184]
+   appendix V = success - time/1000s: mean diff +0.050 CI[+0.029,+0.073]
+
+== reading (pre-declared): mean vs median total-time difference B2 - B2-frozen and B2 - B2-fixed
+scene2 B2-frozen: mean -0.48 s CI[-1.82,+0.87]; medians B2 30.175 vs arm 29.850 (difference of medians +0.325); median of the paired differences +0.000 -> confirmed: mean CI includes 0 or lies below it while the difference of medians is positive
+scene2 B2-fixed: mean -8.26 s CI[-13.19,-3.74]; medians B2 30.175 vs arm 29.975 (difference of medians +0.200); median of the paired differences +0.000 -> confirmed: mean CI includes 0 or lies below it while the difference of medians is positive
+scene1 B2-frozen: mean -0.91 s CI[-2.35,+0.48]; medians B2 46.500 vs arm 37.725 (difference of medians +8.775); median of the paired differences -0.050 -> confirmed: mean CI includes 0 or lies below it while the difference of medians is positive
+scene1 B2-fixed: mean -15.01 s CI[-18.23,-11.98]; medians B2 46.500 vs arm 44.150 (difference of medians +2.350); median of the paired differences -0.425 -> confirmed: mean CI includes 0 or lies below it while the difference of medians is positive

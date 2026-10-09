@@ -1,0 +1,48 @@
+===== agent11_scene1_B2: 1008 episodes
+classes: {'physical': 269, 'success': 683, 'stopped_no_act': 33, 'wrong_target': 5, 'stopped_ambiguous': 17, 'side_effect_only': 1}
+physical by (stage, which call): {('grasp_plan', 'target'): 194, ('grasp_plan', 'neighbour'): 50, ('transport_plan', 'neighbour'): 25}
+band      n_ep   succ   rate | wrong  stop  amb side gp_tgt gp_nb oth_ph
+blocked    459    217  0.473 |     3    25    9    1    183     7     14
+tight      198    167  0.843 |     1     4    3    0      3    14      6
+near       234    195  0.833 |     0     4    2    0      7    22      4
+free       117    104  0.889 |     1     0    3    0      1     7      1
+success by band x plan:
+  blocked  direct 45/153=0.294 | prep_o1 79/153=0.516 | prep_o2 93/153=0.608
+  tight    direct 64/66=0.970 | prep_o1 47/66=0.712 | prep_o2 56/66=0.848
+  near     direct 73/78=0.936 | prep_o1 57/78=0.731 | prep_o2 65/78=0.833
+  free     direct 38/39=0.974 | prep_o1 33/39=0.846 | prep_o2 33/39=0.846
+grasp_plan(target) failures by band x plan:
+  blocked  {'direct': 95, 'prep_o1': 50, 'prep_o2': 38}
+  tight    {'direct': 2, 'prep_o1': 1, 'prep_o2': 0}
+  near     {'direct': 3, 'prep_o1': 3, 'prep_o2': 1}
+  free     {'direct': 0, 'prep_o1': 1, 'prep_o2': 0}
+per-state upper bounds (states):
+  blocked  states 153 direct 0.294 any-plan 0.902 mean-over-plans 0.473 | rescued-by-prep 93 nothing-works 15 (direct gp-fail & prep ok 89) | direct ok but prep_o1 fails 11, prep_o2 fails 9
+  tight    states  66 direct 0.970 any-plan 1.000 mean-over-plans 0.843 | rescued-by-prep 2 nothing-works 0 (direct gp-fail & prep ok 2) | direct ok but prep_o1 fails 19, prep_o2 fails 10
+  near     states  78 direct 0.936 any-plan 0.949 mean-over-plans 0.833 | rescued-by-prep 1 nothing-works 4 (direct gp-fail & prep ok 1) | direct ok but prep_o1 fails 16, prep_o2 fails 9
+  free     states  39 direct 0.974 any-plan 0.974 mean-over-plans 0.889 | rescued-by-prep 0 nothing-works 1 (direct gp-fail & prep ok 0) | direct ok but prep_o1 fails 5, prep_o2 fails 5
+  all      states 336 direct 0.655 any-plan 0.940 mean-over-plans 0.678 | rescued-by-prep 96 nothing-works 20 (direct gp-fail & prep ok 92) | direct ok but prep_o1 fails 51, prep_o2 fails 33
+===== agent11_scene2_B2: 432 episodes
+classes: {'physical': 43, 'success': 370, 'stopped_no_act': 15, 'stopped_ambiguous': 3, 'wrong_target': 1}
+physical by (stage, which call): {('grasp_plan', 'target'): 16, ('lift', 'neighbour'): 3, ('lift', 'target'): 1, ('transport_plan', 'neighbour'): 4, ('release', 'target'): 10, ('grasp_plan', 'neighbour'): 8, ('return', 'neighbour'): 1}
+band      n_ep   succ   rate | wrong  stop  amb side gp_tgt gp_nb oth_ph
+blocked     54     33  0.611 |     0     1    0    0     16     1      3
+tight      126    116  0.921 |     0     1    0    0      0     3      6
+near       162    142  0.877 |     1    10    1    0      0     0      8
+free        90     79  0.878 |     0     3    2    0      0     4      2
+success by band x plan:
+  blocked  direct 8/18=0.444 | prep_o1 11/18=0.611 | prep_o2 14/18=0.778
+  tight    direct 41/42=0.976 | prep_o1 35/42=0.833 | prep_o2 40/42=0.952
+  near     direct 53/54=0.981 | prep_o1 49/54=0.907 | prep_o2 40/54=0.741
+  free     direct 29/30=0.967 | prep_o1 26/30=0.867 | prep_o2 24/30=0.800
+grasp_plan(target) failures by band x plan:
+  blocked  {'direct': 10, 'prep_o1': 4, 'prep_o2': 2}
+  tight    {'direct': 0, 'prep_o1': 0, 'prep_o2': 0}
+  near     {'direct': 0, 'prep_o1': 0, 'prep_o2': 0}
+  free     {'direct': 0, 'prep_o1': 0, 'prep_o2': 0}
+per-state upper bounds (states):
+  blocked  states  18 direct 0.444 any-plan 0.889 mean-over-plans 0.611 | rescued-by-prep 8 nothing-works 2 (direct gp-fail & prep ok 8) | direct ok but prep_o1 fails 1, prep_o2 fails 1
+  tight    states  42 direct 0.976 any-plan 1.000 mean-over-plans 0.921 | rescued-by-prep 1 nothing-works 0 (direct gp-fail & prep ok 0) | direct ok but prep_o1 fails 6, prep_o2 fails 2
+  near     states  54 direct 0.981 any-plan 1.000 mean-over-plans 0.877 | rescued-by-prep 1 nothing-works 0 (direct gp-fail & prep ok 0) | direct ok but prep_o1 fails 5, prep_o2 fails 13
+  free     states  30 direct 0.967 any-plan 1.000 mean-over-plans 0.878 | rescued-by-prep 1 nothing-works 0 (direct gp-fail & prep ok 0) | direct ok but prep_o1 fails 3, prep_o2 fails 6
+  all      states 144 direct 0.910 any-plan 0.986 mean-over-plans 0.856 | rescued-by-prep 11 nothing-works 2 (direct gp-fail & prep ok 8) | direct ok but prep_o1 fails 15, prep_o2 fails 22
