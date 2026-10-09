@@ -6,7 +6,7 @@ Gate-by-gate results (D19) of the kitchen drawer probe package pre-declared in [
 
 - **G0 (2026-10-09 17:44): passed.** The infrastructure works; **only the top drawer is in the family** (middle and bottom handles are unreachable for this gripper). Nothing in G0 is a result; its figures are not used.
 - **K0 (2026-10-09 18:00): passed.** Agreement of the non-ambiguous verdicts with LIBERO's criterion 74 / 74 (open) and 100 / 100 (close); ambiguous 0.187 / 0.000; W2 within 1 mm (exact depth); W1 biased by 5 mm.
-- **E-V1 (2026-10-09 18:18, frozen chain): gate as pre-declared fails on open (0.722, the hidden object riding in the drawer counted as a side effect; 0.917 without that) and on place_in (0.564: 53 blocked-grasp refusals, 19 drops onto the hidden object); close 1.000.** Every executed open, close and empty-drawer placement succeeded. **Findings: the sweep side effect does not exist on the top drawer (no object is tall enough); the hidden-contents effect is total (0 / 19 placements rest when H is present).** The amended chain E-V1b is pending.
+- **E-V1 (2026-10-09 18:18, frozen chain): gate as pre-declared fails on open (0.722, the hidden object riding in the drawer counted as a side effect; 0.917 without that) and on place_in (0.564: 53 blocked-grasp refusals, 19 drops onto the hidden object); close 1.000.** Every executed open, close and empty-drawer placement succeeded. **Findings: the sweep side effect does not exist on the top drawer (no object is tall enough); the hidden-contents effect is total (0 / 19 placements rest when H is present).** The amended chain (E-V1b, Section 3b; a different draw of layouts, see Amendment 2) removes the blocked-grasp refusals (53 → 6); every executed placement into an empty drawer succeeded in both runs (192 / 192) and every blind drop onto a hidden object failed (0 / 74).
 - **Probe:** pending.
 
 ## 1. G0, the infrastructure gate (2026-10-09 17:41–17:44 CDT; `outputs/pilot/drawer_g0_smoke/`)
@@ -71,9 +71,21 @@ The executor's own verdict and the truth never disagreed (0 cases of "executor o
 
 **Reading.** The hand-written skills work on known geometry when they are allowed to run: every executed open and close succeeded (165 / 165, 93 / 93) and every executed placement into an empty drawer succeeded (93 / 93). The gate as frozen fails on two counts that are not executor failures: the literal side-effect clause counts the drawer's own contents, and the chain has no preparation step for X's blocked grasp. The amended chain (E-V1b) is reported below. The drop-in placement onto a hidden object fails every time — the hidden-contents effect is the strongest content in the family; the sweep side effect is absent.
 
-### 3b. E-V1b, the amended chain (Amendment 1: the reactive neighbour rule)
+### 3b. E-V1b, the amended chain (Amendment 1: the reactive neighbour rule; run 2026-10-09 18:20–18:44 CDT; `outputs/pilot/drawer_ev1b_top/`, 180 states, 1428 s) **[B report]**
 
-Pending (run started 2026-10-09 18:20:25 CDT).
+**Caveat first (Amendment 2):** E-V1b ran on a different draw of 60 layouts from the same generator, not on the frozen run's layouts (the generator's per-parent seed used Python's process-salted string hash; 0 of 60 layouts are identical, and 22 of its 60 layouts carry a hidden object against 12 in the frozen run). The two runs are two samples of the family under two chains, compared as such; the generator is fixed and the probe will reuse the frozen run's `layouts.json`.
+
+| skill | attempted | executor's own success | truth success, literal clause | truth success, contents excluded | gate |
+|---|---|---|---|---|---|
+| open(top, −0.15) | 180 | 160 (0.889) | 105 (0.583) [0.508, 0.656] | 154 (0.856) [0.796, 0.903] | ≥ 0.8 |
+| place_in(X, top) | 160 | 99 (0.619) | 99 (0.619) [0.539, 0.694] | 99 (0.619) | ≥ 0.8 |
+| close(top) | 99 | 99 (1.000) | 99 (1.000) [0.963, 1.000] | 99 (1.000) | ≥ 0.9 |
+| relocate (31 corridor, 25 neighbour, 6 sweep) | 62 | 62 (1.000) | — | — | reported |
+| task | 180 | — | 99 (0.550) [0.474, 0.624] | same | reported |
+
+**What changed with the rule.** The grasp refusals of place_in fell from 53 of 165 to 6 of 160: in 25 states the planner found no grasp for X, the nearest neighbour was relocated (25 of 25 relocations succeeded) and the placement then went through. Every executed placement into an empty drawer again succeeded (99 of 99). The remaining failures of place_in are all the hidden object: **0 of 55 executed placements rest on the floor when H is present** (the box lands on H), the same total effect as in the frozen run (0 of 19). With the pre-declared resting criterion the gate still fails (0.619); if "inside the drawer's region, on top of whatever is there" counted as placed, place_in would be 154 of 160 = 0.963 — reported as a sensitivity, not as the gate. The 20 open refusals are corridor and arm-path blockers as before (31 corridor relocations, 6 of them freeing the approach); the sweep rule fired in 6 states (a ketchup bottle within the 2 cm margin under the drawer's path, 1 cm of real clearance) and the relocations succeeded. Side effects on the counter: none in either run; the literal clause's 49 "violations" are the hidden object riding in the drawer.
+
+**Reading of E-V1 as a whole.** On known geometry the drawer skills themselves do not fail: 325 of 325 executed opens and 192 of 192 executed closes across the two runs, and 192 of 192 placements into an empty drawer. The gate as frozen fails on open because its side-effect clause counts the drawer's contents, and on place_in because the family's hidden object defeats a blind drop-in every time; both are properties of the pre-declared clauses and of the family, not of the executor. The kill line (open < 0.6) is not reached on either reading. The two sources of task-memory content the family was designed to carry are now measured on known geometry: **hidden information is total** (0 of 74 blind placements onto a hidden object rest; 192 of 192 without one), **the sweep side effect is empty** (no object is tall enough to be in the top drawer's way), and sequential arrival (sub-probe (d)) is not yet measured. The probe can measure the hand's side effects and the planner's residuals under noise and perception; it cannot measure the drawer's sweep on this fixture.
 
 ## 4. Probe
 
