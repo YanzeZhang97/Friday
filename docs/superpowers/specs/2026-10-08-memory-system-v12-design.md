@@ -75,6 +75,8 @@ Borrowed from NSI (`arXiv 2605.01293`) **[user: D17, "for reference"]**: typed l
 
 A fragment: `{roles, steps: [(skill, role bindings)], guards: [capability query ≥ threshold | failure signature], residual entry, stamps, status}`. Control flow (loops, checks) is the task layer's rolling re-planning, not stored in fragments.
 
+**Terminology, added 2026-10-09 after the user's remark on NSI (a check node may itself be a skill).** Two things are both called "check" above and are kept distinct: (a) an *executed check* is a skill that gathers information and changes nothing else (observe view, verify marked, ask; in the kitchen, "open and look inside"); it has its own T entry (how often it resolves the doubt) and phase costs, and it can be a step of a fragment like any other skill; (b) a *guard* is a computed capability query on the memory (predicted success at or above a threshold); no action is executed. The user's reading holds: (a) needs no special node type, the fragment grammar treats an executed check as an ordinary step. What the first instance does not store is the branch on the check's outcome (apples present or not); rolling re-planning takes the next step from the observed state. If the kitchen traces show that the same prefix needs different continuations depending on the check's result, the fragment grammar gets an NSI-style branch node, as a dated amendment to this section, not a v1.2 change.
+
 ## 2. Consolidation: how traces update each kind
 
 ### 2.1 The common record
