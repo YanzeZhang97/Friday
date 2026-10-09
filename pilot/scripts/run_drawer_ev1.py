@@ -65,6 +65,7 @@ def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("--out", required=True); ap.add_argument("--level", default="top"); ap.add_argument("--n-parents", type=int, default=30); ap.add_argument("--k", type=int, default=3)
     ap.add_argument("--seed", type=int, default=20261011); ap.add_argument("--limit", type=int, default=0); ap.add_argument("--hidden-p", type=float, default=0.3); ap.add_argument("--sweep-p", type=float, default=0.5)
+    ap.add_argument("--neighbor-rule", action="store_true", help="amendment 1: when place_in's grasp plan is infeasible, relocate X's nearest neighbour once and retry (the living room's reactive rule)")
     a = ap.parse_args()
     out = os.path.abspath(a.out)
     if os.path.exists(out) and (not os.path.isdir(out) or os.listdir(out)):
@@ -84,7 +85,7 @@ def main():
     far = cfg.parking[-1]
     pre = os.path.join(HERE, "..", "..", "docs", "capability-drawer-probe-predeclaration.md")
     meta = {"gate": "E-V1", "level": lv, "n_layouts": len(lays), "n_parents": a.n_parents, "k": a.k, "n_states": len(jobs), "seed": a.seed, "hidden_p": a.hidden_p, "sweep_p": a.sweep_p,
-            "q_target": Q_TARGET, "sweep_margin": SWEEP_MARGIN, "max_reloc": MAX_RELOC, "zones": {k2: v for k2, v in zones.__dict__.items() if k2 != "sweep_rect"},
+            "q_target": Q_TARGET, "sweep_margin": SWEEP_MARGIN, "max_reloc": MAX_RELOC, "neighbor_rule": bool(a.neighbor_rule), "zones": {k2: v for k2, v in zones.__dict__.items() if k2 != "sweep_rect"},
             "started": time.strftime("%Y-%m-%d %H:%M:%S"), "code": {f: _hash(os.path.join(HERE, "..", "cap_pilot", f)) for f in PINNED}, "scripts/run_drawer_ev1.py": _hash(os.path.abspath(__file__)),
             "predeclaration_sha1": _hash(pre) if os.path.exists(pre) else None, "drawer_params": prim.dp.__dict__, "primitive_params": prim.p.__dict__, "gpu": os.environ.get("PILOT_GPU"),
             "cabinet_pos": cab.pos.tolist(), "table_top": s.table_top}
@@ -156,6 +157,24 @@ def main():
                     ok = False; stop = "open"
             if ok:
                 w.set_joints(s.drawer_state()); ps = plan_poses(s, lay.hidden, far)
+                if a.neighbor_rule:
+                    # amendment 1 (the living room's reactive rule): if X's grasp cannot be planned, relocate X's nearest other object once and retry
+                    gp = prim.plan_grasp(ps, lay.target, s.robot_q(), stable_seed(rec["state_id"], "gcheck"))
+                    if gp is None and len(moved) < MAX_RELOC + 1:
+                        px = ps.poses[lay.target][0]
+                        others = [(n, float(np.linalg.norm(p[0][:2] - px[:2]))) for n, p in ps.poses.items() if n not in (lay.target, lay.hidden) and n not in moved and n in lay.neighbors]
+                        rec["chain"].append({"step": "grasp_plan_failed", "neighbors_by_distance": sorted(others, key=lambda t: t[1])})
+                        if others:
+                            obj = min(others, key=lambda t: t[1])[0]
+                            cands = LK.temporary_placements(np.random.default_rng(stable_seed(lay.layout_id, kk, "tmpn", obj)), zones, obj, {n: (p[0][0], p[0][1], 0.0) for n, p in ps.poses.items()}, 24)
+                            chosen = next((c for c in cands if prim.rollout(ps, obj, Dest("region", "T", c, 0.02), stable_seed(lay.layout_id, kk, "Rn", obj, c)).all_ok), None)
+                            if chosen is not None:
+                                r2 = prim.execute(obj, Dest("region", "T", chosen, 0.02), f"{rec['state_id']}-relocn", rng, plan_state=ps); moved.add(obj)
+                                rec["calls"].append({"skill": "relocate", "obj": obj, "dest": list(chosen), "neighbor": True, "record": r2.d()})
+                                rec["chain"].append({"step": "relocate_neighbor", "obj": obj, "success": r2.success, "stage": r2.failure_stage})
+                                w.set_joints(s.drawer_state()); ps = plan_poses(s, lay.hidden, far)
+                            else:
+                                rec["chain"].append({"step": "relocate_neighbor", "obj": obj, "valid_found": False})
                 r = prim.execute(lay.target, drawer_dest(lv), f"{rec['state_id']}-place", rng, plan_state=ps)
                 moved.add(lay.target)
                 pos = s.object_pose(lay.target)[0]

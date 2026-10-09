@@ -6,7 +6,7 @@ Gate-by-gate results (D19) of the kitchen drawer probe package pre-declared in [
 
 - **G0 (2026-10-09 17:44): passed.** The infrastructure works; **only the top drawer is in the family** (middle and bottom handles are unreachable for this gripper). Nothing in G0 is a result; its figures are not used.
 - **K0 (2026-10-09 18:00): passed.** Agreement of the non-ambiguous verdicts with LIBERO's criterion 74 / 74 (open) and 100 / 100 (close); ambiguous 0.187 / 0.000; W2 within 1 mm (exact depth); W1 biased by 5 mm.
-- **E-V1:** pending.
+- **E-V1 (2026-10-09 18:18, frozen chain): gate as pre-declared fails on open (0.722, the hidden object riding in the drawer counted as a side effect; 0.917 without that) and on place_in (0.564: 53 blocked-grasp refusals, 19 drops onto the hidden object); close 1.000.** Every executed open, close and empty-drawer placement succeeded. **Findings: the sweep side effect does not exist on the top drawer (no object is tall enough); the hidden-contents effect is total (0 / 19 placements rest when H is present).** The amended chain E-V1b is pending.
 - **Probe:** pending.
 
 ## 1. G0, the infrastructure gate (2026-10-09 17:41–17:44 CDT; `outputs/pilot/drawer_g0_smoke/`)
@@ -46,9 +46,34 @@ Confusion of the non-ambiguous open verdicts: 41 open / truly open, 33 not-open 
 
 **Reading.** The label-free post-condition "drawer open / closed" can be judged by the two witnesses with no error on the non-ambiguous verdicts and 19 % ambiguity concentrated at the threshold by construction; W2 carries the precision, W1 adds an independent sign check with a 5 mm bias. P6 (visual verification ≤ 1 cm) is met with a large margin — on exact simulator depth, which is the privilege the probe's SAM3 part will test. The W2 failure mode with an open drawer seen from above is noted for the probe's perception-in-loop part (a candidate amendment: exclude points below the panel's bottom edge plus 1 cm, or weight the wrist camera).
 
-## 3. E-V1, known geometry
+## 3. E-V1, known geometry (frozen chain run 2026-10-09 18:00–18:18 CDT; `outputs/pilot/drawer_ev1_top/`, 180 states, 1051 s on the CPU, EGL on GPU 0) **[B report]**
 
-Pending.
+**Gate reading as pre-declared (the frozen chain, the literal side-effect clause): open 130 / 180 = 0.722 FAIL (threshold 0.8), close 93 / 93 = 1.000 PASS (0.9), place_in 93 / 165 = 0.564 FAIL (0.8).** Read with the drawer's contents excluded from the side-effect clause (the hidden object rides with the drawer, which the literal clause counts as a displacement): open 165 / 180 = 0.917 PASS; the other two unchanged. Open is above the 0.6 kill line on either reading, so the probe is not killed by E-V1; what the failures are made of decides what the probe can measure.
+
+| skill | attempted | executor's own success | truth success, literal clause | truth success, contents excluded | gate |
+|---|---|---|---|---|---|
+| open(top, −0.15) | 180 | 165 (0.917) | 130 (0.722) [0.651, 0.786] | 165 (0.917) [0.866, 0.953] | ≥ 0.8 |
+| place_in(X, top) | 165 | 93 (0.564) | 93 (0.564) [0.484, 0.641] | 93 (0.564) | ≥ 0.8 |
+| close(top) | 93 | 93 (1.000) | 93 (1.000) [0.961, 1.000] | 93 (1.000) | ≥ 0.9 |
+| relocate (corridor rule) | 20 | 18 (0.900) | — | — | reported |
+| task (X in the drawer, closed, no side effect) | 180 | — | 93 (0.517) [0.441, 0.592] | same (the driver's task clause already excluded the contents) | reported |
+
+The executor's own verdict and the truth never disagreed (0 cases of "executor ok, truth fails" and 0 of the reverse, for every skill). Chains: 90 states ran open → place_in → close straight through, 69 stopped at place_in, 15 at open; 20 states invoked the corridor rule (18 relocations succeeded, the retried open then succeeded in 6 and failed again in 14). Wall time 5.8 s per state; 24.8 simulated seconds per state (open 8.4 s, close 15.3 s).
+
+**What the failures are.**
+- **Open (15 failures, all plan refusals):** no collision-free approach to the handle because objects stand in the hand's corridor or on the arm's path; the corridor rule moved the nearest corridor object in 20 states and that freed the approach in 6. No executed open failed; no stall or slip. The 35 "side effects" of the literal clause are all the hidden object (the only object inside the drawer) travelling 15 cm with the drawer; no object on the counter moved.
+- **place_in (72 failures): 53 plan refusals and 19 drops onto the hidden object.** The refusals are X's own grasp blocked by a neighbour (44 of 52 blocked-band states, 5 of 49 near, 3 of 39 free, 1 of 25 tight) — the preparation the living-room agent performs and the frozen chain does not contain (Amendment 1, E-V1b below). The 19 drops are every executed place in a state with a hidden object: **with H present, 0 of 19 executed placements rest on the drawer floor (the box lands on H, 1.8 cm higher, outside the pre-declared resting tolerance of 1.5 cm); without H, 93 of 93 executed placements succeeded.** The hidden-contents effect designed into the family is therefore total on known geometry: P(place fails | H) = 35 / 35 (counting refusals) or 19 / 19 (executed), against 37 / 130 (all refusals) or 0 / 93 (executed) without H.
+- **Close:** 93 / 93, all in states without a hidden object (the chain never reached close with H present).
+
+**The sweep side effect does not exist on the top drawer.** The sweep rule never fired: the smallest three-dimensional clearance between the opening drawer and any object over the 180 states was 2.3 cm (the drawer's underside is at z 1.056 and the tallest object, the ketchup bottle, tops out at 1.046; the wine bottle of other LIBERO kitchen tasks at 1.057 would graze it), so the 54 states whose O1 lies in the planar sweep zone, 18 of them in the "blocked" band, have no drawer–object collision. The design's second content source (A-0025 (4), D17 "副作用") is empty for the top drawer with these objects: an object in front of the top drawer is in the way of the hand, not of the drawer. The only side effects a kitchen probe can measure here are the hand's, under perception noise.
+
+**Witnesses, for the record (not gated here):** W2 after an open within 0.6 mm (median) / 0.6 mm (p90) of the truth, after a close 0.6 / 0.6 mm, available in every state before and after each skill; W1 biased by −5.4 / +2.5 mm as in K0. 70 of the 180 open verdicts were ambiguous: 15 plan refusals stored as undefined W1 (the pre-declared definition gives 0 and the verdict "not open"), and 55 because W2 read the opening inside the pre-declared ±1 cm band around the −0.14 criterion — the chain commands −0.15, only 1 cm beyond the criterion, and the executor stops between −0.148 and −0.151. K0's full opens were commanded to −0.155 and had no ambiguous verdict; a probe that wants unambiguous verdicts should command −0.155 (a candidate amendment for Section 6).
+
+**Reading.** The hand-written skills work on known geometry when they are allowed to run: every executed open and close succeeded (165 / 165, 93 / 93) and every executed placement into an empty drawer succeeded (93 / 93). The gate as frozen fails on two counts that are not executor failures: the literal side-effect clause counts the drawer's own contents, and the chain has no preparation step for X's blocked grasp. The amended chain (E-V1b) is reported below. The drop-in placement onto a hidden object fails every time — the hidden-contents effect is the strongest content in the family; the sweep side effect is absent.
+
+### 3b. E-V1b, the amended chain (Amendment 1: the reactive neighbour rule)
+
+Pending (run started 2026-10-09 18:20:25 CDT).
 
 ## 4. Probe
 

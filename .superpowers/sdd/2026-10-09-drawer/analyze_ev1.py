@@ -41,11 +41,17 @@ def main():
     valid = [r for r in rows if not r.get("invalid")]
     res = {"n_states": len(rows), "invalid": len(rows) - len(valid), "layouts": len({r["layout"]["layout_id"] for r in rows}), "parents": len({r["layout"]["parent_id"] for r in rows})}
     # per skill, counted when attempted (its precondition held when it started: the chain only runs a skill after the previous succeeded)
+    def viol(c, r, exclude_contents):
+        """Side-effect violation of a call. Literal pre-declared reading: every object other than the ones the chain moved on purpose. Contents
+        reading: the drawer's contents (the hidden object H and the placed X) ride with the drawer and are not side effects."""
+        skip = {r["layout"]["hidden"], r["layout"]["target"]} if exclude_contents else set()
+        return any(v["disp"] > 0.05 or v["tilt"] > 45 or v["off_table"] for n, v in c["eval"]["side_effects"].items() if n not in skip)
     for skill, truth_key in (("open", "is_open"), ("close", "is_close"), ("place_in", "in_region")):
         calls = [(r, c) for r in valid for c in r["calls"] if c["skill"] == skill]
-        ok_truth = sum(bool(c["eval"][truth_key]) and not any(v["disp"] > 0.05 or v["tilt"] > 45 or v["off_table"] for v in c["eval"]["side_effects"].values()) for _, c in calls)
+        ok_truth = sum(bool(c["eval"][truth_key]) and not viol(c, r, False) for r, c in calls)
+        ok_truth_contents = sum(bool(c["eval"][truth_key]) and not viol(c, r, True) for r, c in calls)
         ok_exec = sum(bool(c["record"]["success"]) for _, c in calls)
-        res[skill] = {"attempted": len(calls), "truth_success": rate(ok_truth, len(calls)), "executor_success": rate(ok_exec, len(calls)),
+        res[skill] = {"attempted": len(calls), "truth_success": rate(ok_truth, len(calls)), "truth_success_contents_excluded": rate(ok_truth_contents, len(calls)), "executor_success": rate(ok_exec, len(calls)),
                       "truth_only": rate(sum(bool(c["eval"][truth_key]) for _, c in calls), len(calls)),
                       "failure_stages": {}, "exec_says_ok_truth_fails": sum(bool(c["record"]["success"]) and not bool(c["eval"][truth_key]) for _, c in calls),
                       "exec_says_fail_truth_ok": sum((not c["record"]["success"]) and bool(c["eval"][truth_key]) for _, c in calls)}
@@ -86,9 +92,10 @@ def main():
     res["sim_seconds_mean"] = float(np.mean([r["sim_seconds"] for r in valid])) if valid else None
     print(json.dumps(res, indent=1, default=float))
     for skill, thr in (("open", 0.8), ("close", 0.9), ("place_in", 0.8)):
-        o = res[skill]["truth_success"]
-        if o["n"]:
-            print(f"GATE E-V1 {skill}: {o['k']}/{o['n']} = {o['rate']:.3f} CI {tuple(round(x, 3) for x in o['ci95'])} threshold {thr} -> {'PASS' if o['rate'] >= thr else 'FAIL'} (n {'>= 50 ok' if o['n'] >= 50 else '< 50 too few'})")
+        for key, label in (("truth_success", "literal (every other object)"), ("truth_success_contents_excluded", "drawer contents excluded")):
+            o = res[skill][key]
+            if o["n"]:
+                print(f"GATE E-V1 {skill} [{label}]: {o['k']}/{o['n']} = {o['rate']:.3f} CI {tuple(round(x, 3) for x in o['ci95'])} threshold {thr} -> {'PASS' if o['rate'] >= thr else 'FAIL'} (n {'>= 50 ok' if o['n'] >= 50 else '< 50 too few'})")
 
 
 if __name__ == "__main__":
