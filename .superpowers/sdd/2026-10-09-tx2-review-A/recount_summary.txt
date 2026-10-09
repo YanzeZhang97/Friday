@@ -1,0 +1,38 @@
+== scene1: states 336 eligible 93 invalid 0 direct-feasible 237 no-helper 6
+ bands of eligible: Counter({'blocked': 93})  bands of all: Counter({'blocked': 153, 'near': 78, 'tight': 66, 'free': 39})
+ clearance of eligible: min -0.0529 med -0.0218 max -0.0064
+ helper rules: Counter({'killer': 85, 'nearer': 8})
+ helper == unique nominal-edit helper: 85 / 93  nominal-edit helper counts: Counter({1: 85, 2: 8})
+ n_valid: mean 14.96 min 10 max 20; total valid 1391; n_candidates<24: 0
+ valid placements 1391; blocked other 0, self 14
+ d_X (centre dist to O'): min 0.085 q05 0.154 q25 0.298 med 0.424; frac<0.08 0.000 frac<0.10 0.003 frac<0.12 0.015
+ d_nearest: min 0.072 q05 0.112 med 0.267; frac<0.08 0.004
+ d_T: min 0.094 q05 0.154 med 0.418
+ among d_X<0.10 (n=4): blocked other 0
+ among d_nearest<0.10 (n=29): blocked other 0 self 0
+ blocked-self placements x range: (-0.3526167996742799, -0.23268568313903631)  dX range (0.12694287520019654, 0.44072439517030193)
+ variant other: attainable 93/93; blocked {'M': '0/93', 'J': '0/93', 'M_near': '0/93', 'M_P': '0/93'}  P valid in 93 states
+ variant self: attainable 93/93; blocked {'M': '0/93', 'J': '0/93', 'M_near': '3/93', 'M_P': '0/93'}  P valid in 93 states
+ invalid candidates: {'reloc infeasible': 834, 'task1 infeasible after': 7}
+ parents among eligible: 27
+ sampler extent (first eligible): {'x_lo': -0.36, 'x_hi': 0.275, 'y_lo': -0.758, 'y_hi': 0.837}
+ valid x: min -0.360 med -0.134 max 0.274; y: min -0.754 med -0.175 max 0.771
+== scene2: states 144 eligible 10 invalid 0 direct-feasible 134 no-helper 0
+ bands of eligible: Counter({'blocked': 10})  bands of all: Counter({'near': 54, 'tight': 42, 'free': 30, 'blocked': 18})
+ clearance of eligible: min -0.0390 med -0.0326 max -0.0072
+ helper rules: Counter({'nominal-edit helper': 8, 'nearer': 2})
+ helper == unique nominal-edit helper: 8 / 10  nominal-edit helper counts: Counter({1: 8, 2: 2})
+ n_valid: mean 15.30 min 10 max 19; total valid 153; n_candidates<24: 0
+ valid placements 153; blocked other 1, self 1
+ d_X (centre dist to O'): min 0.094 q05 0.138 q25 0.242 med 0.377; frac<0.08 0.000 frac<0.10 0.007 frac<0.12 0.026
+ d_nearest: min 0.084 q05 0.108 med 0.216; frac<0.08 0.000
+ d_T: min 0.119 q05 0.185 med 0.396
+ among d_X<0.10 (n=1): blocked other 1
+ among d_nearest<0.10 (n=5): blocked other 1 self 0
+ blocked-self placements x range: (-0.2458348385854943, -0.2458348385854943)  dX range (0.23937020901039685, 0.23937020901039685)
+ variant other: attainable 10/10; blocked {'M': '0/10', 'J': '0/10', 'M_near': '1/10', 'M_P': '0/10'}  P valid in 10 states
+ variant self: attainable 10/10; blocked {'M': '0/10', 'J': '0/10', 'M_near': '0/10', 'M_P': '0/10'}  P valid in 10 states
+ invalid candidates: {'reloc infeasible': 87}
+ parents among eligible: 4
+ sampler extent (first eligible): {'x_lo': -0.36, 'x_hi': 0.281, 'y_lo': -0.764, 'y_hi': 0.843}
+ valid x: min -0.353 med -0.124 max 0.279; y: min -0.756 med -0.132 max 0.736

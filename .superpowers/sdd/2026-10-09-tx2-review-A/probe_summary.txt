@@ -1,0 +1,24 @@
+== scene1: eligible states 93
+  layout distances T-O: min 0.064 med 0.093 max 0.137 | T-O': min 0.092 med 0.127 | O-O': min 0.091 med 0.166
+  probes 1116; admissible 952; tightest admissible d_X: min 0.083 med 0.100 max 0.298
+  reloc feasible 926; valid (reloc + task 1) 828; task-1 infeasible after reloc 98
+  among VALID tight placements: task 2 (other) blocked 0 / 828 = 0.000; task 2 (self) blocked 17 / 828 = 0.021
+  among ALL admissible tight placements (validity ignored): task 2 (other) blocked 0 / 952
+  states with >=1 valid tight placement: 93; states where >=1 valid tight placement blocks O': 0; parents: 0
+  mean per-state share of valid tight placements that block O': 0.000 (a uniform draw among tight valid placements)
+  failure details of blocked (other): []
+  failure details of blocked (self): [('cyl_ang0.00:no_pregrasp;cyl_ang0.79:no_pregrasp;cyl_ang1.57:', 9), ('cyl_ang0.00:cartesian_ik_fail@5/14;cyl_ang0.79:cartesian_ik_', 4), ('cyl_ang0.00:cartesian_ik_fail@4/14;cyl_ang0.79:cartesian_ik_', 1), ('cyl_ang0.00:cartesian_ik_fail@6/14;cyl_ang0.79:no_pregrasp;c', 1), ('cyl_ang0.00:cartesian_ik_fail@1/14;cyl_ang0.79:no_pregrasp;c', 1)]
+  blocking (other) by angle index: []
+  blocking (other) x range: None
+== scene2: eligible states 10
+  layout distances T-O: min 0.046 med 0.072 max 0.085 | T-O': min 0.085 med 0.093 | O-O': min 0.079 med 0.087
+  probes 120; admissible 108; tightest admissible d_X: min 0.073 med 0.090 max 0.238
+  reloc feasible 105; valid (reloc + task 1) 91; task-1 infeasible after reloc 14
+  among VALID tight placements: task 2 (other) blocked 23 / 91 = 0.253; task 2 (self) blocked 0 / 91 = 0.000
+  among ALL admissible tight placements (validity ignored): task 2 (other) blocked 23 / 108
+  states with >=1 valid tight placement: 10; states where >=1 valid tight placement blocks O': 6; parents: 2
+  mean per-state share of valid tight placements that block O': 0.236 (a uniform draw among tight valid placements)
+  failure details of blocked (other): [('box_off+0.00:no_pregrasp;box_off+0.02:no_pregrasp;box_off-0.', 12), ('box_off+0.00:cartesian_collision@4/12;box_off+0.02:cartesian', 2), ('box_off+0.00:cartesian_collision@2/12;box_off+0.02:cartesian', 2), ('box_off+0.00:cartesian_collision@2/12;box_off+0.02:no_pregra', 2), ('box_off+0.00:cartesian_collision@1/12;box_off+0.02:cartesian', 2)]
+  failure details of blocked (self): []
+  blocking (other) by angle index: [(0, 3), (4, 2), (5, 6), (10, 6), (11, 6)]
+  blocking (other) x range: (-0.155, 0.008)
