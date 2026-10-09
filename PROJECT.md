@@ -1,6 +1,6 @@
 # Friday：能力感知机器人 agent（ASPIRE 想法验证）项目入口
 
-`project_revision`: 14 ｜ 最后核对：2026-10-09 00:12 CDT ｜ 维护者：Agent A ｜ 代码版本：`pilot/` 等于 v1.1 冻结快照，模块版本 `37a2cc7b249f`；git 已于 2026-10-07 初始化，初始提交 `eb95719`，标签 `agent-v1.1-chain-code`（见 §1.3、§8.4）
+`project_revision`: 15 ｜ 最后核对：2026-10-09 00:21 CDT ｜ 维护者：Agent A ｜ 代码版本：`pilot/` 的现有文件等于 v1.1 冻结快照（B 于 2026-10-09 00:18 新增 T-X2 的两个文件 `pilot/cap_pilot/tx2.py`、`pilot/scripts/run_tx2.py`，不在 PINNED 清单内），模块版本 `37a2cc7b249f`；git 已于 2026-10-07 初始化，初始提交 `eb95719`，标签 `agent-v1.1-chain-code`（见 §1.3、§8.4）
 
 本文件是用户、Agent A、Agent B 三方共享的项目入口：先用通俗语言讲清楚项目要做什么、做到哪里、为什么这样做、哪些结论还不稳；技术细节通过链接展开。两位 agent 的工作状态与消息在 [docs/agents/agent-a.md](docs/agents/agent-a.md) 与 [docs/agents/agent-b.md](docs/agents/agent-b.md)。协作规则见 §8。
 
@@ -87,7 +87,7 @@ flowchart LR
 
 | 项 | 值 | 怎么核对的 |
 |---|---|---|
-| `pilot/cap_pilot`、`pilot/scripts`、`pilot/tests` | 与 v1.1 冻结快照 `.superpowers/sdd/2026-10-06-agent-v1.1/snapshots/prefreeze/pilot/` 逐文件相同 | `diff -rq`（排除 `__pycache__`） |
+| `pilot/cap_pilot`、`pilot/scripts`、`pilot/tests` | 现有文件与 v1.1 冻结快照 `.superpowers/sdd/2026-10-06-agent-v1.1/snapshots/prefreeze/pilot/` 逐文件相同；B 新增 `cap_pilot/tx2.py` 与 `scripts/run_tx2.py`（T-X2，提交 c1acd6e，2026-10-09 00:18），不改任何既有模块 | `git diff 0e69758 c1acd6e --stat -- pilot/`：只有两个新增文件（A 核对 2026-10-09 00:20） |
 | 运行中的模块版本 | `37a2cc7b249f`（v1 运行版 `2c806d6c08e6`，v1 修复波后 `5638c92f539e`） | `outputs/pilot/agent11_scene2_B0/meta.json` 与 `agent_scene2_B0/meta.json` 的 `version` |
 | v1.1 预声明 | `docs/capability-agent-v11-predeclaration.md`，191 行，冻结于 2026-10-06 19:02，sha1[:12] d4a53e3597ae | 文档末行；`sha1sum` 本次核对，与 B 报告一致 |
 | 感知服务器 | SAM3 :8114（GPU 1，tmux `cap-sam3`）、Molmo2-8B :8122（GPU 0，tmux `cap-molmo`）均在线 | `curl` 健康检查 15:47 CDT |
@@ -498,7 +498,7 @@ v1 的能力表已经混着放了本体与工具两类，分开只是重新分�
 | 第三次 brainstorm：按 D13 重想下一步（§6.8） | Agent A（五个 subagent，两轮） | `docs/brainstorm/2026-10-08-next-steps-under-D13/` | **完成**（2026-10-08 16:10） | 用户本周四个决定（§6.8 第 8 条） | 决定后进入记忆 spec v0 + v1.2 第一次提交 |
 | 本周四个决定：λ、预注册协议包、B 的指派与分工、厨房特权与任务族（§6.8 第 8 条） | 用户 | — | **四件已决定**（D15 时间口径、D16 仿真便利、D17 任务族、D18 B 的指派，2026-10-08 晚）；预注册协议包草案已写（`docs/capability-agent-v12-predeclaration.md`），待用户审阅 | 读 §4 D14–D18 | 决定 + 理由已记入 §4 |
 | 零 GPU 审计包 v2（§6.8 第 1 条；并入上一行的审计包）：功效表与逐类效应预测、λ 按均值重算现有臂、留出 log-loss + 置换回放 + frozen 臂逐决策审计 + 提问漂移、工具轴 keep / relearn + 随机划分零假设、统一规则离线回放、1b 重规划回放 + 粒子检查 | **B**（用户指派 2026-10-08，D18；第 1 周） | `.superpowers/sdd/2026-10-09-audit-v2/`（`audit_lib.py`、`item_A–J.py`、`k_scripts/`、`out/`）；只读 `outputs/pilot/agent11_*` | **已完成**（B 接受 B-0022；预声明 [docs/capability-agent-v11-audit-predeclaration.md](docs/capability-agent-v11-audit-predeclaration.md) 冻结 2026-10-08 23:18，sha1[:12] 4934553bad8f；12 项算完 23:55，结果 [docs/capability-agent-v11-audit.md](docs/capability-agent-v11-audit.md)；B-0026）**[B 报告；A 复算见 agent-a.md A-0023]** | 零 GPU（1b 用了 EGL 上下文，无 GPU 计算） | 审计表；预测效应 < MDE 的类预声明"不可检验"（已判：客厅只有整张能力表在 k = 3 可测） |
-| T-X2 客厅顺序到达任务对（任务记忆的第一道门） | **B**（D18，第 2 周；B 计划 2026-10-16～10-22） | 已知几何；区域放置采样器 + 双任务驱动；纯规划 rollout；新模块或 `pilot/scripts/`，输出前缀 `tx2_` | **已指派并接受**（B-0022）；开工前 B 先把设计要点写进预声明并通知 A | 3–5 天 CPU；与 v1.2 第一次提交的接口定形后再合 | 近视 vs 联合的"任务 2 被挡"率差 < 0.03 且时间差 < 1 s → 客厅任务记忆为空 |
+| T-X2 客厅顺序到达任务对（任务记忆的第一道门） | **B**（D18，第 2 周；B 计划 2026-10-16～10-22） | 已知几何；区域放置采样器 + 双任务驱动；纯规划 rollout；新模块或 `pilot/scripts/`，输出前缀 `tx2_` | **运行中**：预声明 [docs/capability-tx2-predeclaration.md](docs/capability-tx2-predeclaration.md) 草案 2026-10-09 00:13（B-0027）、两态冒烟后 00:18 冻结（sha1[:12] a9d8bdd2367d；A 读到前已冻结，意见作 Amendments，A-0024）；全量在 tmux `cap-tx2`（CPU）运行，输出 `outputs/pilot/tx2_scene{1,2}/`，结果将写 `docs/capability-tx2-results.md` | 3–5 天 CPU；与 v1.2 第一次提交的接口定形后再合 | 近视 vs 联合的"任务 2 被挡"率差 < 0.03 且时间差 < 1 s → 客厅任务记忆为空 |
 | 抽屉探针包：K0 裁决一致率 → E-V1 已知几何门 → 探针（噪声 + 一小批 SAM3 入环 + 组合残差 + 副作用率） | **B**（D18，第 3–4 周；B 计划 2026-10-23～11-05） | 厨房基础设施（关节状态进碰撞世界、手写开 / 关原语、柜子 fixture）、裁判 W1 / W2（审计包 v2 项 D：腕部 yes/no 不能当第二证人）；输出前缀 `drawer_` | **已指派并接受**（B-0022；特权按 D16：柜子固定件 + 开合视觉核对）；开工前 B 先写设计要点 | 7–10 工作日 + EGL；SAM3 半天（用前通知） | K0 一致率 < 0.9 或模糊率 > 0.2 → 放行靠人抽查；开 < 0.6 → 换执行器；三条相对检验不胜出 → 厨房只作环境轴 |
 | 程序型技能管线 MVP + 首例"推"（§6.8 第 5 条） | 未分配（第 5 周起，先空出的人） | 程序 API 薄层、沙箱、冻结、统一门；纸面缺口普查 0.5 天 | 候选；第 4 周末两个读数（裁决一致率、缺口普查）有一个不过就推迟 | v1.2 第一次提交的接口定形 | 放行精度 ≥ 0.9；置换对照下放行与变体身份无关 |
 | 记忆系统 spec v0 + 预注册页（C1–C6、每类量纲与功效门、统一规则定义、"每条先例会输掉的那一臂"） | Agent A（第 1 周） | `docs/superpowers/specs/2026-10-08-memory-system-v12-design.md`、`docs/capability-agent-v12-predeclaration.md`（草案，未冻结） | **草案已写**（2026-10-08 晚），待用户审阅；审计包 v2 的结果（§5.4 末条）填其中一部分 [to fix]：功效表、¬T 臂预测效应只有冻结效应的 0.2–0.35 倍（不可测）、统一规则臂在客厅离线不可分辨（C3 的可测性待用户定，§6.8 第 9 条）、本体类改为"计算型检查 + 常数"的候选（粒子可行概率） | 用户审阅 | 用户批准后写 plan，进入 v1.2 第一次提交 |
@@ -568,6 +568,7 @@ v1 的能力表已经混着放了本体与工具两类，分开只是重新分�
 ---
 
 修订记录：
+- revision 15（2026-10-09 00:21，Agent A）：按 B-0027 / B-0028 更新头部代码版本句与 §1.3 第 1 行（B 新增 T-X2 两个文件，既有模块不变）、§7 T-X2 行（预声明已冻结、全量运行中）。
 - revision 14（2026-10-09 00:12，Agent A）：按 B-0019 ①②④ 与 B-0020 精确化 §5.2（图 3 说明、E-5 措辞）、§5.3 第 1–2 条、§5.4（错目标步的两种机制、消融行标场景、E-5 的中位数差）、§6.4 第 1 条；按 B-0022 / B-0023 更新 §1.3 git 行、§4 D18 行、§7 的 T-X2 / 抽屉行（日期、前缀）；按 B-0026 同步审计包 v2：§5.4 加末条（四个数与其余结论）、§6.4 第 2 条改为已完成（E-4 无单一主导机制）、§6.8 第 1 条与状态、§7 四行改为已完成、§9 加两个文档；§1.2 加第 (9) 项。
 - revision 13（2026-10-08 21:42，Agent A）：§4 新增 D18（B 的前四周指派）；§7 审计包 v2 / T-X2 / 抽屉两行改为 B，spec 行改为"草案已写"；§1.2 加第 (8) 项。
 - revision 12（2026-10-08 21:27，Agent A）：§4 新增 D15（时间口径 A，仅作当前版本结论）、D16（仿真便利 A，厨房两项按建议记为接受）、D17（任务族 C，NSI 借法）；§6.8 状态、§7 六行、§1.2 第 (7) 项相应更新。
