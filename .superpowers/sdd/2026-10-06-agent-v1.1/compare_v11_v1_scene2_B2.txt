@@ -1,0 +1,29 @@
+{
+ "a": "/data/home/yanzezhang/Documents/RoboticAgent/Friday/outputs/pilot/agent11_scene2_B2",
+ "b": "/data/home/yanzezhang/Documents/RoboticAgent/Friday/outputs/pilot/agent_scene2_B2",
+ "success_a": {
+  "point": 0.856,
+  "ci": [
+   0.799,
+   0.905
+  ],
+  "n": 432
+ },
+ "success_b": {
+  "point": 0.833,
+  "ci": [
+   0.762,
+   0.894
+  ],
+  "n": 432
+ },
+ "a_minus_b": {
+  "point": 0.023,
+  "ci": [
+   -0.007,
+   0.069
+  ],
+  "n": 432,
+  "n_pairs": 432
+ }
+}

@@ -1,0 +1,43 @@
+===== scene1: cases 333 (steps 1577, non-success steps 333)
+ outcome: {'failure': 264, 'infeasible': 27, 'abstained': 19, 'ambiguous': 23}
+ verdict.reason: {'not placed: grasp_plan': 248, 'closed_on_nothing': 27, 'placed; raised threshold not met': 23, None: 20, 'not placed: transport_plan': 13, 'not placed: lift': 2}
+ physical evidence present: 313 of 333
+ agent-visible failure_stage: {'grasp_plan': 248, 'grasp_exec': 27, 'transport_plan': 13, 'lift': 2, None: 43}
+ closed_on_nothing true: 27
+ refuted non-empty: 74 ; human answer present: 51
+ (agent outcome, agent-visible stage, closed_on_nothing, TRUTH identity) [eval-only join]:
+    ('failure', 'grasp_plan', False, 'right_target') 242
+    ('ambiguous', None, False, 'right_target') 23
+    ('infeasible', None, False, 'no_act') 18
+    ('abstained', 'grasp_exec', True, 'right_target') 17
+    ('failure', 'transport_plan', False, 'right_target') 13
+    ('infeasible', 'grasp_exec', True, 'right_target') 9
+    ('failure', 'grasp_plan', False, 'wrong_target') 6
+    ('failure', 'lift', False, 'wrong_target') 2
+    ('abstained', None, False, 'no_act') 2
+    ('failure', 'grasp_exec', True, 'wrong_target') 1
+ Act result keys in cases: {'acted': 325, 'blocked': 325, 'status_before_act': 325, 'grasp_candidate': 325, 'grasp_ok_leaders': 325, 'unperceived': 325, 'retry': 38}
+ agent-visible step records mentioning the planner reason (cartesian_collision / ik): 0
+ eval-only calls.eval grasp_plan detail kinds: {('cartesian_collision',): 242, ('cartesian_collision', 'cartesian_jump'): 6}
+===== scene2: cases 76 (steps 683, non-success steps 76)
+ outcome: {'failure': 52, 'ambiguous': 10, 'abstained': 10, 'infeasible': 4}
+ verdict.reason: {'not placed: grasp_plan': 31, None: 12, 'placed; raised threshold not met': 10, 'not placed: release': 8, 'not placed: lift': 7, 'not placed: transport_plan': 5, 'not placed: transport_exec': 2, 'closed_on_nothing': 1}
+ physical evidence present: 64 of 76
+ agent-visible failure_stage: {'grasp_plan': 31, 'lift': 7, 'transport_plan': 5, None: 22, 'release': 8, 'transport_exec': 2, 'grasp_exec': 1}
+ closed_on_nothing true: 1
+ refuted non-empty: 11 ; human answer present: 17
+ (agent outcome, agent-visible stage, closed_on_nothing, TRUTH identity) [eval-only join]:
+    ('failure', 'grasp_plan', False, 'right_target') 23
+    ('ambiguous', None, False, 'right_target') 10
+    ('abstained', None, False, 'no_act') 10
+    ('failure', 'release', False, 'right_target') 8
+    ('failure', 'grasp_plan', False, 'wrong_target') 8
+    ('failure', 'transport_plan', False, 'right_target') 5
+    ('failure', 'lift', False, 'wrong_target') 4
+    ('failure', 'lift', False, 'right_target') 3
+    ('infeasible', None, False, 'no_act') 2
+    ('infeasible', 'transport_exec', False, 'right_target') 2
+    ('failure', 'grasp_exec', True, 'wrong_target') 1
+ Act result keys in cases: {'acted': 75, 'blocked': 75, 'status_before_act': 75, 'grasp_candidate': 75, 'grasp_ok_leaders': 75, 'unperceived': 75, 'retry': 13}
+ agent-visible step records mentioning the planner reason (cartesian_collision / ik): 0
+ eval-only calls.eval grasp_plan detail kinds: {('cartesian_collision', 'no_pregrasp'): 9, ('cartesian_collision',): 14, ('cartesian_collision', 'cartesian_jump'): 3, ('no_pregrasp',): 5}

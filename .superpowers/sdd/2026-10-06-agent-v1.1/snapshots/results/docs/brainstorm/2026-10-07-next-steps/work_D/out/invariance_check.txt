@@ -1,0 +1,9 @@
+scene1 P(success | act not refused by the planner): {'neighbour': '569/599=0.950', 'target': '675/699=0.966'}
+scene2 P(success | act not refused by the planner): {'neighbour': '251/266=0.944', 'target': '356/375=0.949'}
+Act.success cell realised rate, scene1 vs scene2 (cells with n>=20 in both):
+  clearance_bin=blocked,shape_bin=flat scene1 8/46=0.17   scene2 8/21=0.38
+  clearance_bin=free,shape_bin=flat    scene1 296/318=0.93   scene2 37/53=0.70
+  clearance_bin=free,shape_bin=medium  scene1 168/181=0.93   scene2 28/32=0.88
+  clearance_bin=near,shape_bin=flat    scene1 248/351=0.71   scene2 47/50=0.94
+  clearance_bin=near,shape_bin=medium  scene1 305/313=0.97   scene2 34/38=0.89
+  clearance_bin=tight,shape_bin=flat   scene1 54/121=0.45   scene2 22/24=0.92

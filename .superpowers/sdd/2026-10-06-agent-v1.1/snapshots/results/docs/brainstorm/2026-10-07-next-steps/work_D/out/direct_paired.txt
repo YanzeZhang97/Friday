@@ -1,0 +1,6 @@
+scene1 direct-only B2-B1: +0.125 [+0.024, +0.217] (336 states, 56 parents)
+scene1 direct-only B2-B0: +0.161 [+0.057, +0.268] (336 states, 56 parents)
+scene1 direct-only B1-B0: +0.036 [-0.021, +0.092] (336 states, 56 parents)
+scene2 direct-only B2-B1: -0.014 [-0.056, +0.028] (144 states, 24 parents)
+scene2 direct-only B2-B0: +0.139 [+0.042, +0.264] (144 states, 24 parents)
+scene2 direct-only B1-B0: +0.153 [+0.056, +0.278] (144 states, 24 parents)

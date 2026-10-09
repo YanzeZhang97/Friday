@@ -1,0 +1,14 @@
+===== scene1 direct acts: rows = true band, cols = agent clearance_bin; n (agent-success rate)
+               blocked         tight          near          free
+blocked    19 (0.11)     43 (0.16)     76 (0.46)     14 (0.14)  
+tight       3 (0.67)     16 (0.94)     28 (1.00)     19 (1.00)  
+near        8 (0.75)      4 (0.50)     47 (1.00)     18 (1.00)  
+free        3 (0.67)      0 (0.00)     15 (1.00)     21 (1.00)  
+exact agreement 103 / 334
+===== scene2 direct acts: rows = true band, cols = agent clearance_bin; n (agent-success rate)
+               blocked         tight          near          free
+blocked     6 (0.17)      4 (0.75)      5 (0.60)      3 (0.00)  
+tight       4 (1.00)     21 (1.00)     15 (0.87)      2 (0.00)  
+near        1 (1.00)      3 (0.67)     44 (0.93)      6 (1.00)  
+free        3 (1.00)      1 (1.00)     12 (0.92)     14 (1.00)  
+exact agreement 85 / 144

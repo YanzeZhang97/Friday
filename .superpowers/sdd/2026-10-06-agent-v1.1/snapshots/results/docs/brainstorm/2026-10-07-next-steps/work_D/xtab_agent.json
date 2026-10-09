@@ -1,0 +1,241 @@
+{
+ "scene1": {
+  "classes": {
+   "physical": 256,
+   "success": 678,
+   "stopped_no_act": 46,
+   "wrong_target": 9,
+   "stopped_ambiguous": 18,
+   "side_effect_only": 1
+  },
+  "physical": {
+   "grasp_plan|target": 196,
+   "grasp_plan|neighbour": 46,
+   "transport_plan|neighbour": 13,
+   "return|target": 1
+  },
+  "class_by_band": {
+   "blocked": {
+    "n": 459,
+    "succ": 213,
+    "wrong": 2,
+    "stop": 34,
+    "amb": 6,
+    "side": 1,
+    "gp_target": 186,
+    "gp_neighbour": 7,
+    "other_phys": 10
+   },
+   "tight": {
+    "n": 198,
+    "succ": 166,
+    "wrong": 3,
+    "stop": 7,
+    "amb": 3,
+    "side": 0,
+    "gp_target": 3,
+    "gp_neighbour": 14,
+    "other_phys": 2
+   },
+   "near": {
+    "n": 234,
+    "succ": 195,
+    "wrong": 1,
+    "stop": 4,
+    "amb": 7,
+    "side": 0,
+    "gp_target": 6,
+    "gp_neighbour": 20,
+    "other_phys": 1
+   },
+   "free": {
+    "n": 117,
+    "succ": 104,
+    "wrong": 3,
+    "stop": 1,
+    "amb": 2,
+    "side": 0,
+    "gp_target": 1,
+    "gp_neighbour": 5,
+    "other_phys": 1
+   }
+  },
+  "per_state": {
+   "blocked": {
+    "states": 153,
+    "direct": 0.29411764705882354,
+    "any_plan": 0.9019607843137255,
+    "mean_over_plans": 0.46405228758169936,
+    "rescued_by_prep": 93,
+    "none_works": 15,
+    "gp_direct_then_prep_ok": 89,
+    "direct_ok_prep1_fails": 11,
+    "direct_ok_prep2_fails": 12
+   },
+   "tight": {
+    "states": 66,
+    "direct": 0.9696969696969697,
+    "any_plan": 1.0,
+    "mean_over_plans": 0.8383838383838383,
+    "rescued_by_prep": 2,
+    "none_works": 0,
+    "gp_direct_then_prep_ok": 2,
+    "direct_ok_prep1_fails": 20,
+    "direct_ok_prep2_fails": 10
+   },
+   "near": {
+    "states": 78,
+    "direct": 0.9358974358974359,
+    "any_plan": 0.9487179487179487,
+    "mean_over_plans": 0.8333333333333334,
+    "rescued_by_prep": 1,
+    "none_works": 4,
+    "gp_direct_then_prep_ok": 1,
+    "direct_ok_prep1_fails": 16,
+    "direct_ok_prep2_fails": 9
+   },
+   "free": {
+    "states": 39,
+    "direct": 0.9743589743589743,
+    "any_plan": 0.9743589743589743,
+    "mean_over_plans": 0.8888888888888888,
+    "rescued_by_prep": 0,
+    "none_works": 1,
+    "gp_direct_then_prep_ok": 0,
+    "direct_ok_prep1_fails": 5,
+    "direct_ok_prep2_fails": 5
+   },
+   "all": {
+    "states": 336,
+    "direct": 0.6547619047619048,
+    "any_plan": 0.9404761904761905,
+    "mean_over_plans": 0.6726190476190477,
+    "rescued_by_prep": 96,
+    "none_works": 20,
+    "gp_direct_then_prep_ok": 92,
+    "direct_ok_prep1_fails": 52,
+    "direct_ok_prep2_fails": 36
+   }
+  }
+ },
+ "scene2": {
+  "classes": {
+   "physical": 39,
+   "success": 360,
+   "wrong_target": 13,
+   "stopped_ambiguous": 6,
+   "stopped_no_act": 14
+  },
+  "physical": {
+   "grasp_plan|target": 15,
+   "lift|neighbour": 2,
+   "lift|target": 1,
+   "transport_plan|neighbour": 5,
+   "grasp_plan|neighbour": 8,
+   "release|target": 8
+  },
+  "class_by_band": {
+   "blocked": {
+    "n": 54,
+    "succ": 30,
+    "wrong": 6,
+    "stop": 1,
+    "amb": 0,
+    "side": 0,
+    "gp_target": 15,
+    "gp_neighbour": 1,
+    "other_phys": 1
+   },
+   "tight": {
+    "n": 126,
+    "succ": 111,
+    "wrong": 4,
+    "stop": 1,
+    "amb": 1,
+    "side": 0,
+    "gp_target": 0,
+    "gp_neighbour": 3,
+    "other_phys": 6
+   },
+   "near": {
+    "n": 162,
+    "succ": 141,
+    "wrong": 2,
+    "stop": 9,
+    "amb": 4,
+    "side": 0,
+    "gp_target": 0,
+    "gp_neighbour": 0,
+    "other_phys": 6
+   },
+   "free": {
+    "n": 90,
+    "succ": 78,
+    "wrong": 1,
+    "stop": 3,
+    "amb": 1,
+    "side": 0,
+    "gp_target": 0,
+    "gp_neighbour": 4,
+    "other_phys": 3
+   }
+  },
+  "per_state": {
+   "blocked": {
+    "states": 18,
+    "direct": 0.3888888888888889,
+    "any_plan": 0.8333333333333334,
+    "mean_over_plans": 0.5555555555555556,
+    "rescued_by_prep": 8,
+    "none_works": 3,
+    "gp_direct_then_prep_ok": 6,
+    "direct_ok_prep1_fails": 0,
+    "direct_ok_prep2_fails": 1
+   },
+   "tight": {
+    "states": 42,
+    "direct": 0.9285714285714286,
+    "any_plan": 1.0,
+    "mean_over_plans": 0.8809523809523809,
+    "rescued_by_prep": 3,
+    "none_works": 0,
+    "gp_direct_then_prep_ok": 0,
+    "direct_ok_prep1_fails": 6,
+    "direct_ok_prep2_fails": 3
+   },
+   "near": {
+    "states": 54,
+    "direct": 0.9259259259259259,
+    "any_plan": 1.0,
+    "mean_over_plans": 0.8703703703703703,
+    "rescued_by_prep": 4,
+    "none_works": 0,
+    "gp_direct_then_prep_ok": 0,
+    "direct_ok_prep1_fails": 4,
+    "direct_ok_prep2_fails": 11
+   },
+   "free": {
+    "states": 30,
+    "direct": 0.9666666666666667,
+    "any_plan": 1.0,
+    "mean_over_plans": 0.8666666666666667,
+    "rescued_by_prep": 1,
+    "none_works": 0,
+    "gp_direct_then_prep_ok": 0,
+    "direct_ok_prep1_fails": 4,
+    "direct_ok_prep2_fails": 6
+   },
+   "all": {
+    "states": 144,
+    "direct": 0.8680555555555556,
+    "any_plan": 0.9791666666666666,
+    "mean_over_plans": 0.8333333333333334,
+    "rescued_by_prep": 16,
+    "none_works": 3,
+    "gp_direct_then_prep_ok": 6,
+    "direct_ok_prep1_fails": 14,
+    "direct_ok_prep2_fails": 21
+   }
+  }
+ }
+}

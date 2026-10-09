@@ -1,0 +1,6 @@
+--- restricted to the reactive case (T's 82): direct failed at zero-motion grasp planning on the target, and the prep branches differ
+  nearest by near_belief: n 83, right 71, wrong 11, undefined 1
+  nearest by near_truth: n 83, right 73, wrong 10, undefined 0
+  nearest WRONG: n 11; ratio near/far median 0.75; box targets 10; helpful neighbour more aligned with the closing axis than the other: 10/10 (median |cos| 0.99 vs 0.54); truth nominal edit: names helpful 6, other 0, tie 5; how the nearest prep failed: {'grasp_plan@neighbour': 1, 'grasp_plan@target': 9, 'stopped_no_act': 1}
+  nearest right: n 71; ratio near/far median 0.71; box targets 71; helpful more aligned with closing axis: 65/71; truth nominal edit names helpful 56, other 0, tie 15
+  rule "most aligned with the closing axis" on box targets: right 76/82; nearest (belief): right 71/82

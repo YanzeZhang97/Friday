@@ -1,0 +1,10 @@
+('planner_no', 'truth_no', 'physical') 73
+('planner_no', 'truth_ok', 'physical') 27
+('planner_yes_or_other', 'truth_no', 'side_effect_only') 1
+('planner_yes_or_other', 'truth_no', 'stopped_no_act') 10
+('planner_yes_or_other', 'truth_no', 'success') 15
+('planner_yes_or_other', 'truth_ok', 'stopped_no_act') 4
+('planner_yes_or_other', 'truth_ok', 'success') 205
+('planner_yes_or_other', 'truth_ok', 'wrong_target') 1
+belief planner says no (grasp_plan on target): 100; truth-geometry direct would succeed: 27 (0.27)
+not a planning refusal: 236 {'stopped_no_act': 14, 'wrong_target': 1, 'success': 220, 'side_effect_only': 1}

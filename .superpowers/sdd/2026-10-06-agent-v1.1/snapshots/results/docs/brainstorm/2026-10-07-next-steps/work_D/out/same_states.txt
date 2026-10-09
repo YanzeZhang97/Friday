@@ -1,0 +1,1 @@
+paired states 334 (of 334 with a first direct call); object poses compared 1670; max planar difference 3.47e-18 m

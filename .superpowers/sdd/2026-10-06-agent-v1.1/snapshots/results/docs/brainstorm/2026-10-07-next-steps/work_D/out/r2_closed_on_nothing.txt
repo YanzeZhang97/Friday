@@ -1,0 +1,14 @@
+agent_scene1_B2: states 336; closed-on-nothing steps 29 (0.086 per state)
+     ('not refuted', 'leader elsewhere', 'failure') 1
+     ('refuted', 'leader on target', 'abstained') 17
+     ('refuted', 'leader on target', 'failure') 1
+     ('refuted', 'leader on target', 'infeasible') 9
+     ('refuted', 'leader on target', 'success') 1
+agent_scene2_B2: states 144; closed-on-nothing steps 1 (0.007 per state)
+     ('refuted', 'leader on target', 'failure') 1
+agent11_scene1_B2: states 274; closed-on-nothing steps 26 (0.095 per state)
+     ('refuted', 'leader on target', 'abstained') 14
+     ('refuted', 'leader on target', 'failure') 4
+     ('refuted', 'leader on target', 'infeasible') 7
+     ('refuted', 'leader on target', 'success') 1
+agent11_scene2_B2: states 144; closed-on-nothing steps 0 (0.000 per state)

@@ -1,0 +1,232 @@
+
+======== J. byte identity against v1 (steps.jsonl / plans.eval.jsonl / steps.eval.jsonl / order.json) ========
+scene2 B0 steps= plans= steps= plans= order=
+scene2 B1 steps= plans= steps= plans= order=
+scene2 B2 steps!= plans!= steps!= plans!= order=
+scene2 B2rep steps!= plans!= steps!= plans!= order=
+scene2 B2-noask steps!= plans= steps!= plans!= order=
+scene2 B2-noobserve steps!= plans!= steps!= plans!= order=
+scene2 B2-noverify steps!= plans!= steps!= plans!= order=
+scene2 B2-fixed steps!= plans!= steps!= plans!= order=
+scene2 B2-frozen steps!= plans!= steps!= plans!= order=
+scene2 B2-noproactive steps!= plans!= steps!= plans!= order=
+scene2 ask3 steps!= plans!= steps!= plans!= order=
+scene2 ask10 steps!= plans!= steps!= plans!= order=
+scene2 ask100 steps!= plans!= steps!= plans!= order=
+scene1 B0 steps= plans= steps= plans= order=
+scene1 B1 steps= plans= steps= plans= order=
+scene1 B2 steps!= plans!= steps!= plans!= order=
+scene1 B2rep steps!= plans!= steps!= plans!= order=
+scene1 B2-noask steps!= plans!= steps!= plans!= order=
+scene1 B2-noobserve steps!= plans!= steps!= plans!= order=
+scene1 B2-noverify steps!= plans!= steps!= plans!= order=
+scene1 B2-fixed steps!= plans!= steps!= plans!= order=
+scene1 B2-frozen steps!= plans!= steps!= plans!= order=
+scene1 B2-noproactive steps!= plans!= steps!= plans!= order=
+scene1 ask3 steps!= plans!= steps!= plans!= order=
+scene1 ask10 steps!= plans!= steps!= plans!= order=
+scene1 ask100 steps!= plans!= steps!= plans!= order=
+
+======== scene2: B. failure classes per plan (B0, B1, B2) ========
+B0 success 230 {'physical failure, right target': 30, 'wrong target': 172} stages {'lift': 7, 'grasp_exec': 6, 'transport_plan': 6, 'release': 5, 'grasp_plan': 5, 'transport_exec': 1}
+B1 success 321 {'physical failure, right target': 47, 'wrong target': 64} stages {'grasp_plan': 26, 'release': 6, 'transport_plan': 5, 'lift': 3, 'return': 3, 'transport_exec': 2, 'grasp_exec': 2}
+B2 success 370 {'physical failure, right target': 43, 'stopped without acting': 15, 'stopped ambiguous': 3, 'wrong target': 1} stages {'grasp_plan': 24, 'release': 10, 'lift': 4, 'transport_plan': 4, 'return': 1}
+
+======== scene2: C. doubts and first actions (B2) ========
+status at start: {'confirmed': 518, 'absent': 18, 'contested': 98, 'unverified': 52} steps 686
+  first action, status absent : {'ObserveView (search)': 18} total 18
+  first action, status contested : {'ObserveView': 10, 'VerifyMarked': 10, 'AskUser': 78} total 98
+  first action, status unverified : {'AskUser': 43, 'VerifyMarked': 8, 'ObserveView': 1} total 52
+  thirds first {'ObserveView': 11, 'VerifyMarked': 16, 'AskUser': 27} total 54
+  thirds middle {'AskUser': 51, 'ObserveView': 7} total 58
+  thirds last {'AskUser': 43, 'ObserveView': 11, 'VerifyMarked': 2} total 56
+  per doubt: resolution actions mean 1.52, questions mean 0.95, agent time median 30.3 mean 30.6 (n 168)
+
+======== scene2: D. routines (B2) ========
+VerifyMarked: 23 confirmed (status_after confirmed): 8 resolves flag: 8 asked nothing (no answers): 0 cost of those: 0
+ObserveView: 102 | on doubts: 77 available 51 confirmed 14 resolves flag 14 | search: 25 available 25 views: {'S180': 25}
+  unavailable: 26 ik failed: 26 blocked by hypothesis: 0
+  status after a doubt view: {'unverified': 26, 'contested': 37, 'confirmed': 14} | after a search view: {'unverified': 10, 'absent': 13, 'contested': 2}
+AskUser: 162 kinds {'which': 152, 'on_table': 10} answers {'which:letter': 126, 'which:none': 26, 'on_table:yes': 10}
+Act/ActRaised actions: 679 retries: {'re-perceived': 8} | steps with a 2nd attempt: 7 | blocked first act: 0 | steps with grasp_attempts 1: 8
+  parked (unperceived non-empty) act actions: 73
+  step outcomes: {'failure': 43, 'success': 625, 'abstained': 10, 'infeasible': 5, 'ambiguous': 3}
+  geometry.home_only over acted steps: {(True, True): 633, (True, False): 39}
+
+======== scene2: E. questions, proactive (B2) ========
+in-loop questions: 162 episodes with >= 1: 150 of 432
+  proactive scene2:butter~cream cheese box in scene2-butter_1-2028-019B-2-direct-0 answers {'butter': 'B', 'cream cheese box': 'A'} bound {"butter": "flat", "cream cheese box": "flat"}
+  proactive scene2:ketchup~tomato sauce in scene2-butter_1-2028-019B-2-direct-0 answers {'ketchup': 'A', 'tomato sauce': 'B'} bound {"ketchup": "tall", "tomato sauce": "medium"}
+  proactive scene2:milk~orange juice in scene2-butter_1-2028-019B-2-direct-0 answers {'milk': 'A', 'orange juice': 'D'} bound {"milk": "tall", "orange juice": "tall"}
+  proactive scene2:butter~cream cheese box in scene2-butter_1-2028-019B-2-prep_o1-0 answers {'butter': 'B', 'cream cheese box': 'A'} bound {"butter": "flat", "cream cheese box": "flat"}
+  proactive scene2:ketchup~tomato sauce in scene2-butter_1-2028-019B-2-prep_o1-0 answers {'ketchup': 'A', 'tomato sauce': 'B'} bound {"ketchup": "tall", "tomato sauce": "medium"}
+  proactive scene2:milk~orange juice in scene2-butter_1-2028-019B-2-prep_o1-0 answers {'milk': 'A', 'orange juice': 'D'} bound {"milk": "tall", "orange juice": "tall"}
+  proactive scene2:butter~cream cheese box in scene2-butter_1-2028-019B-2-prep_o2-0 answers {'butter': 'B', 'cream cheese box': 'A'} bound {"butter": "flat", "cream cheese box": "flat"}
+  proactive scene2:ketchup~tomato sauce in scene2-butter_1-2028-019B-2-prep_o2-0 answers {'ketchup': 'A', 'tomato sauce': 'B'} bound {"ketchup": "tall", "tomato sauce": "medium"}
+  proactive scene2:milk~orange juice in scene2-butter_1-2028-019B-2-prep_o2-0 answers {'milk': 'A', 'orange juice': 'D'} bound {"milk": "tall", "orange juice": "tall"}
+  proactive scene2:butter~cream cheese box in scene2-butter_1-2028-019B-2-prep_o2-1 answers {'butter': 'B', 'cream cheese box': 'A'} bound {"butter": "flat", "cream cheese box": "flat"}
+  proactive scene2:ketchup~tomato sauce in scene2-butter_1-2028-019B-2-prep_o2-1 answers {'ketchup': 'A', 'tomato sauce': 'B'} bound {"ketchup": "tall", "tomato sauce": "medium"}
+  proactive scene2:milk~orange juice in scene2-butter_1-2028-019B-2-prep_o2-1 answers {'milk': 'A', 'orange juice': 'D'} bound {"milk": "tall", "orange juice": "tall"}
+   B2-noask proactive: [('scene2-ketchup_1-2028-002A-0-direct-0', 'scene2:butter~cream cheese box', {'butter': 'none', 'cream cheese box': 'B'}), ('scene2-ketchup_1-2028-002A-0-direct-0', 'scene2:ketchup~tomato sauce', {'ketchup': 'B', 'tomato sauce': 'C'}), ('scene2-ketchup_1-2028-002A-0-direct-0', 'scene2:milk~orange juice', {'milk': 'A', 'orange juice': 'B'}), ('scene2-ketchup_1-2028-002A-0-prep_o1-0', 'scene2:butter~cream cheese box', {'butter': 'none', 'cream cheese box': 'B'})]
+   ask3 proactive: [('scene2-ketchup_1-2028-002A-0-direct-0', 'scene2:butter~cream cheese box', {'butter': 'none', 'cream cheese box': 'B'}), ('scene2-ketchup_1-2028-002A-0-direct-0', 'scene2:ketchup~tomato sauce', {'ketchup': 'B', 'tomato sauce': 'C'}), ('scene2-ketchup_1-2028-002A-0-direct-0', 'scene2:milk~orange juice', {'milk': 'A', 'orange juice': 'B'}), ('scene2-ketchup_1-2028-002A-0-prep_o1-0', 'scene2:butter~cream cheese box', {'butter': 'none', 'cream cheese box': 'B'})]
+
+======== scene2: F. time per episode (B2, B1) ========
+B2 agent time per episode: median 0.30 mean 12.26; share <= 6 s 0.650; total median 30.200 mean 34.56 (n 432)
+B1 total time per episode: median 16.500 mean 19.13
+
+======== scene2: G. sweep first actions (ask3/ask10/ask100, B2 on k = 0) ========
+ask3 doubts' first action {'AskUser': 51, 'ObserveView': 6} total 57 | agent time per episode median 0.3 mean 2.0
+ask10 doubts' first action {'ObserveView': 14, 'AskUser': 40, 'VerifyMarked': 3} total 57 | agent time per episode median 0.3 mean 5.1
+ask100 doubts' first action {'ObserveView': 19, 'VerifyMarked': 19, 'AskUser': 19} total 57 | agent time per episode median 0.3 mean 36.4
+B2 doubts' first action {'AskUser': 44, 'VerifyMarked': 5, 'ObserveView': 7} total 56 | agent time per episode median 0.3 mean 12.1
+
+======== scene2: H. calibration by entry (B2 updates), table and knowledge after the run ========
+  bin 0.4-0.5: n 40 predicted 0.450 realised 0.450 | {'ObserveView.resolves': 33, 'Act.success': 5, 'VerifyMarked.resolves': 2}
+  bin 0.5-0.6: n 26 predicted 0.533 realised 0.231 | {'VerifyMarked.resolves': 11, 'ObserveView.resolves': 8, 'Act.success': 7}
+  bin 0.6-0.7: n 17 predicted 0.630 realised 0.294 | {'VerifyMarked.resolves': 8, 'Act.success': 5, 'ObserveView.resolves': 4}
+  bin 0.7-0.8: n 106 predicted 0.759 realised 0.774 | {'ObserveView.available': 78, 'Act.success': 18, 'ObserveView.resolves': 4, 'ObserveView.right': 3, 'VerifyMarked.right': 3}
+  bin 0.8-0.9: n 250 predicted 0.864 realised 0.868 | {'Act.success': 220, 'ObserveView.available': 18, 'ObserveView.right': 10, 'ObserveView.resolves': 2}
+  bin 0.9-1.0: n 430 predicted 0.938 realised 0.963 | {'Act.success': 421, 'ObserveView.available': 6, 'VerifyMarked.right': 3}
+  Act.success bins: {'0.4': (5, 0.488, 0.8), '0.5': (7, 0.533, 0.286), '0.6': (5, 0.634, 0.2), '0.7': (18, 0.756, 0.833), '0.8': (220, 0.867, 0.886), '0.9': (421, 0.938, 0.969)}
+  Act.success below 0.7: n 17 predicted 0.550 realised 0.412
+  resolve entries: n 72, below 0.7: 66
+  routines updated: {'Act.success': 676, 'ObserveView.available': 102, 'ObserveView.resolves': 51, 'VerifyMarked.resolves': 21, 'ObserveView.right': 13, 'VerifyMarked.right': 6}
+  table entries: 24 n0 10.0
+    Act.success|clearance_bin=blocked,shape_bin=flat: p 0.527, n 30.0, updates 20.0
+    Act.success|clearance_bin=blocked,shape_bin=medium: p 0.720, n 15.0, updates 5.0
+    Act.success|clearance_bin=blocked,shape_bin=tall: p 0.865, n 31.0, updates 21.0
+    Act.success|clearance_bin=free,shape_bin=flat: p 0.942, n 55.0, updates 45.0
+    Act.success|clearance_bin=free,shape_bin=medium: p 0.924, n 42.0, updates 32.0
+    Act.success|clearance_bin=free,shape_bin=tall: p 0.971, n 177.0, updates 167.0
+    Act.success|clearance_bin=near,shape_bin=flat: p 0.919, n 64.0, updates 54.0
+    Act.success|clearance_bin=near,shape_bin=medium: p 0.853, n 49.0, updates 39.0
+    Act.success|clearance_bin=near,shape_bin=tall: p 0.943, n 196.0, updates 186.0
+    Act.success|clearance_bin=tight,shape_bin=flat: p 0.911, n 36.0, updates 26.0
+    Act.success|clearance_bin=tight,shape_bin=medium: p 0.933, n 18.0, updates 8.0
+    Act.success|clearance_bin=tight,shape_bin=tall: p 0.961, n 83.0, updates 73.0
+    ObserveView.available|tier=C: p 0.746, n 24.0, updates 14.0
+    ObserveView.available|tier=S: p 0.784, n 98.0, updates 88.0
+    ObserveView.resolves|tier=C: p 0.478, n 18.0, updates 8.0
+    ObserveView.resolves|tier=S: p 0.426, n 53.0, updates 43.0
+    ObserveView.right|tier=S: p 0.882, n 20.4, updates 10.4
+    VerifyMarked.resolves|all_visible=False,n_cands=1: p 0.500, n 12.0, updates 2.0
+    VerifyMarked.resolves|all_visible=False,n_cands=2: p 0.545, n 11.0, updates 1.0
+    VerifyMarked.resolves|all_visible=False,n_cands=3+: p 0.538, n 13.0, updates 3.0
+    VerifyMarked.resolves|all_visible=True,n_cands=1: p 0.429, n 21.0, updates 11.0
+    VerifyMarked.resolves|all_visible=True,n_cands=2: p 0.714, n 14.0, updates 4.0
+    VerifyMarked.right|all_visible=True,n_cands=1: p 0.758, n 12.4, updates 2.4
+    VerifyMarked.right|all_visible=True,n_cands=2: p 0.919, n 12.4, updates 2.4
+  knowledge: bindings {'butter': 'flat', 'cream cheese box': 'flat', 'ketchup': 'tall', 'tomato sauce': 'medium', 'milk': 'tall', 'orange juice': 'tall', 'alphabet soup': 'medium'} facts {'butter|cream cheese box': 'different', 'ketchup|tomato sauce': 'different', 'milk|orange juice': 'different'} extents {'tall': 428, 'flat': 124, 'medium': 73} clarified ['butter|cream cheese box', 'ketchup|tomato sauce', 'milk|orange juice']
+
+======== scene2: I. yes/no table, raised steps, refutations, side effects, E-5 spread (B2 and k = 1 arms) ========
+B2 wrist yes/no in final verdict: 302 of 686 {'right:no': 55, 'right:yes': 247}
+pooled nine k = 1 arms: {'right:no': 153, 'right:yes': 695}
+raised steps: 8 outcomes {'failure': 5, 'ambiguous': 3} | ActRaised actions 8
+closed-on-nothing refutations: 0 leader right: 0 outcomes {}
+wrong-target steps: [('scene2-orange_juice_1-2028-011B-1-prep_o2-0', 'failure')]
+side-effect plans B0: 3, of which every call succeeded: 0
+side-effect plans B1: 3, of which every call succeeded: 0
+side-effect plans B2: 1, of which every call succeeded: 0
+E-5 spread B2 (k=0): n 144 median 30.175 q1 15.70 q3 49.04 IQR 33.3
+E-5 spread B2-fixed: n 144 median 29.975 q1 15.65 q3 71.27 IQR 55.6
+  B2-fixed: doubt views 440 available 389 confirmed 18; marked checks 0 confirmed 0
+  B2-frozen: doubt views 122 available 93 confirmed 13; marked checks 4 confirmed 2
+  ask3: marked checks 0, asked nothing 0
+  ask10: marked checks 4, asked nothing 0
+
+======== scene1: B. failure classes per plan (B0, B1, B2) ========
+B0 success 437 {'physical failure, right target': 258, 'wrong target': 311, 'side effect only': 2} stages {'grasp_plan': 221, 'grasp_exec': 35, 'lift': 1, 'transport_plan': 1}
+B1 success 507 {'physical failure, right target': 212, 'wrong target': 289} stages {'grasp_plan': 175, 'grasp_exec': 29, 'lift': 5, 'transport_plan': 2, 'transport_exec': 1}
+B2 success 683 {'physical failure, right target': 269, 'stopped without acting': 33, 'wrong target': 5, 'stopped ambiguous': 17, 'side effect only': 1} stages {'grasp_plan': 244, 'transport_plan': 25}
+
+======== scene1: C. doubts and first actions (B2) ========
+status at start: {'confirmed': 888, 'contested': 546, 'unverified': 141, 'absent': 2} steps 1577
+  first action, status contested : {'VerifyMarked': 41, 'ObserveView': 1, 'AskUser': 504} total 546
+  first action, status unverified : {'VerifyMarked': 3, 'AskUser': 138} total 141
+  first action, status absent : {'ObserveView (search)': 2} total 2
+  thirds first {'VerifyMarked': 43, 'ObserveView': 2, 'AskUser': 176} total 221
+  thirds middle {'AskUser': 221, 'ObserveView': 1} total 222
+  thirds last {'AskUser': 245, 'VerifyMarked': 1} total 246
+  per doubt: resolution actions mean 1.16, questions mean 0.99, agent time median 30.3 mean 30.7 (n 689)
+
+======== scene1: D. routines (B2) ========
+VerifyMarked: 56 confirmed (status_after confirmed): 15 resolves flag: 15 asked nothing (no answers): 0 cost of those: 0
+ObserveView: 90 | on doubts: 13 available 12 confirmed 0 resolves flag 0 | search: 77 available 72 views: {'S180': 77}
+  unavailable: 6 ik failed: 6 blocked by hypothesis: 0
+  status after a doubt view: {'contested': 11, 'unverified': 2} | after a search view: {'absent': 32, 'contested': 7, 'unverified': 38}
+AskUser: 704 kinds {'which': 685, 'on_table': 19} answers {'which:letter': 634, 'which:none': 51, 'on_table:yes': 19}
+Act/ActRaised actions: 1586 retries: {'re-perceived': 9, 'leader refuted': 29, "re-decided after the neighbours' check": 4} | steps with a 2nd attempt: 14 | blocked first act: 3 | steps with grasp_attempts 1: 38
+  parked (unperceived non-empty) act actions: 4
+  step outcomes: {'failure': 274, 'success': 1250, 'infeasible': 14, 'abstained': 19, 'ambiguous': 20}
+  geometry.home_only over acted steps: {(True, True): 1515, (True, False): 53}
+
+======== scene1: E. questions, proactive (B2) ========
+in-loop questions: 704 episodes with >= 1: 641 of 1008
+  proactive scene1:ketchup~tomato sauce in standard-2026-044B-2-direct-0 answers {'ketchup': 'B', 'tomato sauce': 'A'} bound {"ketchup": "tall", "tomato sauce": "medium"}
+  proactive scene1:ketchup~tomato sauce in standard-2026-044B-2-prep_o1-0 answers {'ketchup': 'B', 'tomato sauce': 'A'} bound {"ketchup": "tall", "tomato sauce": "medium"}
+  proactive scene1:ketchup~tomato sauce in standard-2026-044B-2-prep_o1-1 answers {'ketchup': 'B', 'tomato sauce': 'A'} bound {"ketchup": "tall", "tomato sauce": "medium"}
+  proactive scene1:ketchup~tomato sauce in standard-2026-044B-2-prep_o2-0 answers {'ketchup': 'B', 'tomato sauce': 'A'} bound {"ketchup": "tall", "tomato sauce": "medium"}
+   B2-noask proactive: [('standard-2026-033A-0-direct-0', 'scene1:ketchup~tomato sauce', {'ketchup': 'A', 'tomato sauce': 'C'}), ('standard-2026-033A-0-prep_o1-0', 'scene1:ketchup~tomato sauce', {'ketchup': 'A', 'tomato sauce': 'C'}), ('standard-2026-033A-0-prep_o2-0', 'scene1:ketchup~tomato sauce', {'ketchup': 'A', 'tomato sauce': 'C'}), ('standard-2026-033A-0-prep_o2-1', 'scene1:ketchup~tomato sauce', {'ketchup': 'A', 'tomato sauce': 'C'})]
+   ask3 proactive: [('standard-2026-033A-0-direct-0', 'scene1:ketchup~tomato sauce', {'ketchup': 'A', 'tomato sauce': 'C'}), ('standard-2026-033A-0-prep_o1-0', 'scene1:ketchup~tomato sauce', {'ketchup': 'A', 'tomato sauce': 'C'}), ('standard-2026-033A-0-prep_o2-0', 'scene1:ketchup~tomato sauce', {'ketchup': 'A', 'tomato sauce': 'C'}), ('standard-2026-033A-0-prep_o2-1', 'scene1:ketchup~tomato sauce', {'ketchup': 'A', 'tomato sauce': 'C'})]
+
+======== scene1: F. time per episode (B2, B1) ========
+B2 agent time per episode: median 30.60 mean 22.26; share <= 6 s 0.364; total median 47.775 mean 42.06 (n 1008)
+B1 total time per episode: median 13.775 mean 15.32
+
+======== scene1: G. sweep first actions (ask3/ask10/ask100, B2 on k = 0) ========
+ask3 doubts' first action {'AskUser': 222} total 222 | agent time per episode median 3.6 mean 3.6
+ask10 doubts' first action {'VerifyMarked': 7, 'ObserveView': 1, 'AskUser': 211} total 219 | agent time per episode median 10.6 mean 8.3
+ask100 doubts' first action {'VerifyMarked': 16, 'ObserveView': 8, 'AskUser': 196} total 220 | agent time per episode median 100.6 mean 67.6
+B2 doubts' first action {'AskUser': 204, 'VerifyMarked': 17} total 221 | agent time per episode median 30.6 mean 21.0
+
+======== scene1: H. calibration by entry (B2 updates), table and knowledge after the run ========
+  bin 0.2-0.3: n 14 predicted 0.271 realised 0.286 | {'Act.success': 14}
+  bin 0.3-0.4: n 33 predicted 0.361 realised 0.242 | {'VerifyMarked.resolves': 20, 'Act.success': 13}
+  bin 0.4-0.5: n 57 predicted 0.463 realised 0.316 | {'Act.success': 39, 'VerifyMarked.resolves': 14, 'ObserveView.resolves': 4}
+  bin 0.5-0.6: n 76 predicted 0.541 realised 0.368 | {'Act.success': 58, 'VerifyMarked.resolves': 15, 'ObserveView.resolves': 3}
+  bin 0.6-0.7: n 157 predicted 0.652 realised 0.618 | {'Act.success': 147, 'VerifyMarked.resolves': 7, 'ObserveView.resolves': 2, 'VerifyMarked.right': 1}
+  bin 0.7-0.8: n 339 predicted 0.737 realised 0.696 | {'Act.success': 336, 'ObserveView.resolves': 2, 'VerifyMarked.right': 1}
+  bin 0.8-0.9: n 268 predicted 0.858 realised 0.854 | {'Act.success': 264, 'ObserveView.available': 2, 'ObserveView.resolves': 1, 'VerifyMarked.right': 1}
+  bin 0.9-1.0: n 789 predicted 0.930 realised 0.939 | {'Act.success': 691, 'ObserveView.available': 88, 'VerifyMarked.right': 10}
+  Act.success bins: {'0.2': (14, 0.271, 0.286), '0.3': (13, 0.341, 0.077), '0.4': (39, 0.483, 0.385), '0.5': (58, 0.541, 0.414), '0.6': (147, 0.655, 0.646), '0.7': (336, 0.737, 0.702), '0.8': (264, 0.858, 0.856), '0.9': (691, 0.93, 0.939)}
+  Act.success below 0.7: n 271 predicted 0.571 realised 0.513
+  resolve entries: n 68, below 0.7: 65
+  routines updated: {'Act.success': 1562, 'VerifyMarked.resolves': 56, 'ObserveView.available': 90, 'ObserveView.resolves': 12, 'VerifyMarked.right': 13}
+  table entries: 20 n0 10.0
+    Act.success|clearance_bin=blocked,shape_bin=flat: p 0.295, n 57.0, updates 47.0
+    Act.success|clearance_bin=blocked,shape_bin=medium: p 0.665, n 141.0, updates 131.0
+    Act.success|clearance_bin=free,shape_bin=flat: p 0.929, n 327.0, updates 317.0
+    Act.success|clearance_bin=free,shape_bin=medium: p 0.930, n 189.0, updates 179.0
+    Act.success|clearance_bin=near,shape_bin=flat: p 0.720, n 361.0, updates 351.0
+    Act.success|clearance_bin=near,shape_bin=medium: p 0.943, n 334.0, updates 324.0
+    Act.success|clearance_bin=tight,shape_bin=flat: p 0.487, n 131.0, updates 121.0
+    Act.success|clearance_bin=tight,shape_bin=medium: p 0.900, n 102.0, updates 92.0
+    ObserveView.available|tier=S: p 0.928, n 100.0, updates 90.0
+    ObserveView.resolves|tier=S: p 0.391, n 22.0, updates 12.0
+    VerifyMarked.resolves|all_visible=False,n_cands=1: p 0.474, n 19.0, updates 9.0
+    VerifyMarked.resolves|all_visible=False,n_cands=2: p 0.500, n 12.0, updates 2.0
+    VerifyMarked.resolves|all_visible=False,n_cands=3+: p 0.545, n 11.0, updates 1.0
+    VerifyMarked.resolves|all_visible=True,n_cands=1: p 0.467, n 15.0, updates 5.0
+    VerifyMarked.resolves|all_visible=True,n_cands=2: p 0.340, n 47.0, updates 37.0
+    VerifyMarked.resolves|all_visible=True,n_cands=3+: p 0.583, n 12.0, updates 2.0
+    VerifyMarked.right|all_visible=False,n_cands=1: p 0.630, n 10.8, updates 0.8
+    VerifyMarked.right|all_visible=True,n_cands=1: p 0.636, n 11.0, updates 1.0
+    VerifyMarked.right|all_visible=True,n_cands=2: p 0.944, n 18.0, updates 8.0
+    VerifyMarked.right|all_visible=True,n_cands=3+: p 0.815, n 10.8, updates 0.8
+  knowledge: bindings {'ketchup': 'tall', 'tomato sauce': 'medium', 'alphabet soup': 'medium', 'cream cheese box': 'flat'} facts {'ketchup|tomato sauce': 'different'} extents {'medium': 641, 'flat': 609} clarified ['ketchup|tomato sauce']
+
+======== scene1: I. yes/no table, raised steps, refutations, side effects, E-5 spread (B2 and k = 1 arms) ========
+B2 wrist yes/no in final verdict: 1461 of 1577 {'right:no': 396, 'right:yes': 1061, 'wrong:no': 4}
+pooled nine k = 1 arms: {'right:no': 1043, 'right:yes': 2934, 'wrong:no': 16, 'wrong:yes': 6}
+raised steps: 48 outcomes {'failure': 28, 'ambiguous': 20} | ActRaised actions 49
+closed-on-nothing refutations: 29 leader right: 29 outcomes {'infeasible': 7, 'failure': 4, 'abstained': 17, 'success': 1}
+wrong-target steps: [('swap-2027-006A-2-direct-0', 'failure'), ('standard-2026-032B-0-prep_o1-0', 'failure'), ('standard-2026-007B-0-direct-0', 'failure'), ('standard-2026-016A-1-prep_o2-0', 'failure'), ('standard-2026-007B-1-direct-0', 'failure')]
+side-effect plans B0: 13, of which every call succeeded: 2
+side-effect plans B1: 8, of which every call succeeded: 0
+side-effect plans B2: 2, of which every call succeeded: 1
+E-5 spread B2 (k=0): n 336 median 46.500 q1 15.97 q3 59.91 IQR 43.9
+E-5 spread B2-fixed: n 336 median 44.150 q1 15.97 q3 93.03 IQR 77.1
+  B2-fixed: doubt views 1791 available 1652 confirmed 55; marked checks 0 confirmed 0
+  B2-frozen: doubt views 375 available 320 confirmed 41; marked checks 80 confirmed 16
+  ask3: marked checks 5, asked nothing 0
+  ask10: marked checks 16, asked nothing 0

@@ -1,0 +1,6 @@
+scene1 B0: states 336  per-plan 0.434  direct-only 0.494  any-branch 0.726
+scene1 B1: states 336  per-plan 0.503  direct-only 0.530  any-branch 0.786
+scene1 B2: states 336  per-plan 0.673  direct-only 0.655  any-branch 0.940
+scene2 B0: states 144  per-plan 0.532  direct-only 0.729  any-branch 0.806
+scene2 B1: states 144  per-plan 0.743  direct-only 0.882  any-branch 0.979
+scene2 B2: states 144  per-plan 0.833  direct-only 0.868  any-branch 0.979

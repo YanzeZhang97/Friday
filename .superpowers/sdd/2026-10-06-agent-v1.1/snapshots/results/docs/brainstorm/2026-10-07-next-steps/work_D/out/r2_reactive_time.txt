@@ -1,0 +1,4 @@
+scene1: Clear-attributable states 92; median direct (failed) episode 0.9 s; median prep episode 59.6 s; median target-call agent time inside the prep episode 0.3 s (share with > 25 s, i.e. a question: 4/92)
+   composed reactive episode: upper bound (T) median 60.8 s, mean 56.4 s; lower bound median 60.4 s, mean 54.8 s; for reference, successful direct episodes median 14.7 s
+scene2: Clear-attributable states 6; median direct (failed) episode 15.2 s; median prep episode 29.5 s; median target-call agent time inside the prep episode 0.3 s (share with > 25 s, i.e. a question: 1/6)
+   composed reactive episode: upper bound (T) median 44.9 s, mean 49.4 s; lower bound median 44.2 s, mean 44.1 s; for reference, successful direct episodes median 15.2 s

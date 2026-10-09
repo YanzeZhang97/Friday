@@ -1,0 +1,203 @@
+{
+ "b2": "/data/home/yanzezhang/Documents/RoboticAgent/Friday/outputs/pilot/agent11_scene1_B2",
+ "refs": {
+  "b0": "/data/home/yanzezhang/Documents/RoboticAgent/Friday/outputs/pilot/agent11_scene1_B0",
+  "b1": "/data/home/yanzezhang/Documents/RoboticAgent/Friday/outputs/pilot/agent11_scene1_B1",
+  "b2rep": "/data/home/yanzezhang/Documents/RoboticAgent/Friday/outputs/pilot/agent11_scene1_B2rep"
+ },
+ "as_run": {
+  "success": {
+   "point": 0.678,
+   "ci": [
+    0.617,
+    0.738
+   ],
+   "n": 1008
+  },
+  "b2_minus_b0": {
+   "point": 0.244,
+   "ci": [
+    0.171,
+    0.311
+   ],
+   "n": 1008,
+   "n_pairs": 1008
+  },
+  "b2_minus_b1": {
+   "point": 0.175,
+   "ci": [
+    0.103,
+    0.243
+   ],
+   "n": 1008,
+   "n_pairs": 1008
+  },
+  "delta": 0.0
+ },
+ "weights": {
+  "0.0": {
+   "steps_rescored": 1544,
+   "left_out": {
+    "no_verdict": 9,
+    "outcome_not_verdict": 24
+   },
+   "mismatches_with_logged": 0,
+   "readings": {
+    "a": {
+     "counts": {
+      "steps_turned_ambiguous": 0,
+      "turned_preparation": 0,
+      "turned_last_call": 0,
+      "plans_with_a_turned_step": 0,
+      "plans_losing_success": 0
+     },
+     "success": {
+      "point": 0.678,
+      "ci": [
+       0.617,
+       0.738
+      ],
+      "n": 1008
+     },
+     "b2_minus_b0": {
+      "point": 0.244,
+      "ci": [
+       0.171,
+       0.311
+      ],
+      "n": 1008,
+      "n_pairs": 1008
+     },
+     "b2_minus_b1": {
+      "point": 0.175,
+      "ci": [
+       0.103,
+       0.243
+      ],
+      "n": 1008,
+      "n_pairs": 1008
+     },
+     "delta": 0.0
+    },
+    "b": {
+     "counts": {
+      "steps_turned_ambiguous": 0,
+      "turned_preparation": 0,
+      "turned_last_call": 0,
+      "plans_with_a_turned_step": 0,
+      "plans_losing_success": 0
+     },
+     "success": {
+      "point": 0.678,
+      "ci": [
+       0.617,
+       0.738
+      ],
+      "n": 1008
+     },
+     "b2_minus_b0": {
+      "point": 0.244,
+      "ci": [
+       0.171,
+       0.311
+      ],
+      "n": 1008,
+      "n_pairs": 1008
+     },
+     "b2_minus_b1": {
+      "point": 0.175,
+      "ci": [
+       0.103,
+       0.243
+      ],
+      "n": 1008,
+      "n_pairs": 1008
+     },
+     "delta": 0.0
+    }
+   }
+  },
+  "0.5": {
+   "steps_rescored": 1544,
+   "left_out": {
+    "no_verdict": 9,
+    "outcome_not_verdict": 24
+   },
+   "mismatches_with_logged": 347,
+   "readings": {
+    "a": {
+     "counts": {
+      "steps_turned_ambiguous": 347,
+      "turned_preparation": 252,
+      "turned_last_call": 95,
+      "plans_with_a_turned_step": 338,
+      "plans_losing_success": 290
+     },
+     "success": {
+      "point": 0.39,
+      "ci": [
+       0.327,
+       0.453
+      ],
+      "n": 1008
+     },
+     "b2_minus_b0": {
+      "point": -0.044,
+      "ci": [
+       -0.109,
+       0.024
+      ],
+      "n": 1008,
+      "n_pairs": 1008
+     },
+     "b2_minus_b1": {
+      "point": -0.113,
+      "ci": [
+       -0.182,
+       -0.04
+      ],
+      "n": 1008,
+      "n_pairs": 1008
+     },
+     "delta": 0.0
+    },
+    "b": {
+     "counts": {
+      "steps_turned_ambiguous": 347,
+      "turned_preparation": 252,
+      "turned_last_call": 95,
+      "plans_with_a_turned_step": 338,
+      "plans_losing_success": 204
+     },
+     "success": {
+      "point": 0.475,
+      "ci": [
+       0.419,
+       0.53
+      ],
+      "n": 1008
+     },
+     "b2_minus_b0": {
+      "point": 0.042,
+      "ci": [
+       -0.038,
+       0.119
+      ],
+      "n": 1008,
+      "n_pairs": 1008
+     },
+     "b2_minus_b1": {
+      "point": -0.028,
+      "ci": [
+       -0.099,
+       0.045
+      ],
+      "n": 1008,
+      "n_pairs": 1008
+     },
+     "delta": 0.0
+    }
+   }
+  }
+ }
+}

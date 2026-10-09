@@ -1,0 +1,6 @@
+===== agent11_scene2_B2, per state
+  blocked  states  18: direct 0.444  R1 0.889  R2 0.889  oracle 0.889   (clears triggered 10)
+  tight    states  42: direct 0.976  R1 0.976  R2 0.976  oracle 1.000   (clears triggered 0)
+  near     states  54: direct 0.981  R1 0.981  R2 0.981  oracle 1.000   (clears triggered 0)
+  free     states  30: direct 0.967  R1 0.967  R2 0.967  oracle 1.000   (clears triggered 0)
+  all      states 144: direct 0.910  R1 0.965  R2 0.965  oracle 0.986   (clears triggered 10)
