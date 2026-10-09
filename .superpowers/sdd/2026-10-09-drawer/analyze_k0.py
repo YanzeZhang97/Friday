@@ -31,11 +31,54 @@ def cp_interval(k, n, alpha=0.05):
     return (lower(k, alpha / 2), upper(k, alpha / 2))
 
 
+def apply_w1_definition(rows):
+    """The pre-declared W1 is W2(before) + the hand's displacement while engaged; when the skill failed before any motion the displacement is 0,
+    but the driver stored None (and hence 'ambiguous'). Recompute q1 and the verdict for those rows under the pre-declared definition; keep
+    the recorded verdict beside it."""
+    from importlib import util
+    n_fixed = 0
+    for r in rows:
+        if "record" not in r:
+            continue
+        r["verdict_recorded"] = r["verdict"]
+        if r["w1_q"] is None and not r["record"].get("monitor"):
+            q2b = r["w2_before"]["q_hat"]
+            if q2b is not None:
+                r["w1_q"] = float(q2b); r["eval"]["w1_err"] = float(q2b - r["eval"]["q_truth_after"])
+                q2a = r["w2_after"]["q_hat"]
+                if r["skill"] == "open":
+                    r["verdict"] = verdict_open(r["w1_q"], q2a)
+                else:
+                    r["verdict"] = verdict_closed(r["w1_q"], q2a)
+                n_fixed += 1
+    return n_fixed
+
+
+OPEN_T, CLOSE_T, OPEN_BAND, CLOSE_BAND = -0.14, -0.005, 0.010, 0.005
+
+
+def verdict_open(q1, q2, thresh=OPEN_T, band=OPEN_BAND):
+    if q1 is None or q2 is None or abs(q2 - thresh) < band:
+        return "ambiguous"
+    o1, o2 = q1 < thresh, q2 < thresh
+    return "open" if (o1 and o2) else ("not_open" if (not o1 and not o2) else "ambiguous")
+
+
+def verdict_closed(q1, q2, thresh=CLOSE_T, band=CLOSE_BAND):
+    if q1 is None or q2 is None or abs(q2 - thresh) < band:
+        return "ambiguous"
+    c1, c2 = q1 > thresh, q2 > thresh
+    return "closed" if (c1 and c2) else ("not_closed" if (not c1 and not c2) else "ambiguous")
+
+
 def summarize(rows, skill):
     rows = [r for r in rows if r.get("skill") == skill and "record" in r]
     out = {"skill": skill, "n": len(rows)}
     if not rows:
         return out
+    out["verdicts_recorded"] = {}
+    for r in rows:
+        out["verdicts_recorded"][r.get("verdict_recorded", r["verdict"])] = out["verdicts_recorded"].get(r.get("verdict_recorded", r["verdict"]), 0) + 1
     truth_key = "is_open" if skill == "open" else "is_close"
     good = "open" if skill == "open" else "closed"; bad = "not_open" if skill == "open" else "not_closed"
     verdicts = [r["verdict"] for r in rows]
@@ -100,7 +143,7 @@ def main():
     rows = []
     for p in sys.argv[1:]:
         rows += [json.loads(l) for l in open(p)]
-    res = {"n_rows": len(rows), "invalid": sum("invalid" in r for r in rows)}
+    res = {"n_rows": len(rows), "invalid": sum("invalid" in r for r in rows), "w1_no_motion_rows_recomputed": apply_w1_definition(rows)}
     for skill in ("open", "close"):
         res[skill] = summarize(rows, skill)
     print(json.dumps(res, indent=1, default=float))
