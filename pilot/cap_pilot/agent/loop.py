@@ -62,8 +62,8 @@ def apply_memory_switches(scfg: StepConfig, table, corrector, ctx) -> dict:
     table.off_routines = set().union(*(DEFAULT.routines_of_kind(k) for k in off)) if off else set()
     if scfg.memory_freeze:
         scfg.learn = False
-    if corrector is not None and (scfg.memory_freeze or "T" in off):
-        corrector.frozen = True
+    if corrector is not None:                                                    # the switches own the flag: a corrector saved frozen by an ablation run does not stay frozen silently
+        corrector.frozen = bool(scfg.memory_freeze or "T" in off)
     ctx.use_bindings = "E" not in off
     ctx.learn_knowledge = not (scfg.memory_freeze or "E" in off)
     return {"off": sorted(off), "freeze": bool(scfg.memory_freeze), "table_off_routines": sorted(table.off_routines), "learn": bool(scfg.learn)}
@@ -383,7 +383,7 @@ class AgentStep:
                                        "runs": [r.to_dict() for r in self.run_records],
                                        "planner": {"blocked": blocked_log, "grasp_ok_leaders": info.get("grasp_ok_leaders"), "grasp_candidate": info.get("grasp_candidate"),
                                                    "unperceived": (info.get("plan_state_info") or {}).get("unperceived", [])},
-                                       "success_step": (len(actions) - 1 if acted else None),
+                                       "success_step": (len(actions) - 1 if (acted and outcome == "success") else None),      # the index of the act that succeeded; None otherwise
                                        "bindings": {n: {"name_class": o.name_class, "excluded": list(o.excluded)} for n, o in belief.objects.items()},
                                        "recoveries": [a["result"]["retry"] for a in actions if isinstance(a.get("result"), dict) and a["result"].get("retry")],
                                        "updates": updates, "verdict": (None if verdict is None else verdict.to_dict()), "outcome_agent": outcome, "time_s": float(time_s),

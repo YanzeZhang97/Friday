@@ -97,3 +97,14 @@ def test_chat_payload_is_the_v11_marked_payload():
     p = marked.chat_payload("m", np.zeros((2, 2, 3), np.uint8), "hello", 16)
     assert list(p) == ["model", "messages", "max_tokens", "temperature", "stop"] and p["stop"] == ["<|endoftext|>"] and p["temperature"] == 0.0
     assert p["messages"][0]["content"][0] == {"type": "text", "text": "hello"} and p["messages"][0]["content"][1]["image_url"]["url"].startswith("data:image/png;base64,")
+
+
+def test_language_priors_offline_raise_on_a_miss_and_never_post(tmp_path, monkeypatch):
+    from cap_pilot.agent import priors as PR
+    monkeypatch.setattr(PR.requests, "post", lambda *a, **k: pytest.fail("an offline run must not ask the language model"))
+    json.dump({"a|b": {"vocab": ["a", "b"], "pairs": [["a", "b"]], "shapes": {"a": "can"}}}, open(tmp_path / "lp.json", "w"))
+    lp = PR.LanguagePriors("http://127.0.0.1:8122/v1", str(tmp_path / "lp.json"), offline=True)
+    assert lp.pairs(["b", "a"]) == {("a", "b")} and lp.shape_bin("a", ["a", "b"]) == "medium"              # cached: served
+    with pytest.raises(RuntimeError, match="offline"):
+        lp.pairs(["a", "c"])                                                                           # not cached: no server call
+    assert not os.path.exists(tmp_path / "missing.json") and PR.LanguagePriors("http://h", str(tmp_path / "missing.json"), offline=True).cache == {}

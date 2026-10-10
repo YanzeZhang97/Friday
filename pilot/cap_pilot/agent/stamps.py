@@ -6,15 +6,28 @@ STAMP_KEYS = ("body", "tool", "env", "family", "privileges")
 OWN_STAMP = {"B": "body", "T": "tool", "E": "env"}      # the kind's own stamp: when it differs the entry is not read (spec §1.2)
 
 
-def current_stamps(core_version: str, executor_version: str, perception_version: str, tool_tag: str | None, environment_id: str, family: str, privileges: tuple) -> dict:
-    """body = the executor-side code and the core; tool = the models' tag and the perception-side code; env = the environment id; family; the privilege set."""
-    return {"body": f"{executor_version}|{core_version}", "tool": f"{tool_tag or 'live'}|{perception_version}", "env": environment_id, "family": family,
-            "privileges": sorted(privileges)}
+def current_stamps(executor_version: str, perception_version: str, tool_tag: str | None, environment_id: str, family: str, privileges: tuple,
+                   lp_hash: str | None = None) -> dict:
+    """body = the executor-side code (spec §1.1: arm, gripper, controller, executor, planner and collision model; the decision loop's version is the
+    whole-store lock, not a body invalidator); tool = the models' tag, the perception-side code and the language-prior cache's hash; env = the
+    environment id; family; the privilege set."""
+    return {"body": executor_version, "tool": f"{tool_tag or 'live'}|{perception_version}" + (f"|lp={lp_hash}" if lp_hash else ""), "env": environment_id,
+            "family": family, "privileges": sorted(privileges)}
 
 
-def entry_stamps(entries: dict, registry, current: dict) -> dict:
-    return {key: {"kind": registry.kind_of_entry(key), "event": registry.event_of(key), "n": float(e["n"]), "status": "tentative", "decisions_changed": 0,
-                  "stamps": dict(current)} for key, e in entries.items()}
+def entry_stamps(entries: dict, registry, current: dict, previous: dict | None = None) -> dict:
+    """The sidecar's entries for a table about to be saved. An entry whose `n` is unchanged since `previous` (the sidecar loaded at start) keeps the
+    stamps, status and decision count it was learned under; an entry updated in this run takes the current stamps (its status is kept)."""
+    prev = (previous or {}).get("entries") or {}
+    out = {}
+    for key, e in entries.items():
+        n = float(e["n"]); old = prev.get(key)
+        if old is not None and float(old.get("n", -1.0)) == n:
+            out[key] = {**old, "n": n}
+        else:
+            out[key] = {"kind": registry.kind_of_entry(key), "event": registry.event_of(key), "n": n,
+                        "status": (old or {}).get("status", "tentative"), "decisions_changed": (old or {}).get("decisions_changed", 0), "stamps": dict(current)}
+    return out
 
 
 def read_rule(entry: dict, current: dict) -> str:

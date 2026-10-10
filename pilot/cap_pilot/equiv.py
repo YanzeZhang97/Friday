@@ -123,26 +123,46 @@ def _md5dir(d: str) -> dict:
     return out
 
 
+def _knowledge_files(d: str) -> set:
+    s = os.path.join(d, "store")
+    return {f for f in os.listdir(s) if f.startswith("knowledge_")} if os.path.isdir(s) else set()
+
+
+def _belongs(name: str, tags: set, plans: tuple) -> bool:
+    """Whether an image file belongs to one of the states `tags` ({layout_id}-{k}): run_agent names images `[{plan}_]{tag}_<rest>.png`."""
+    for p in sorted(plans, key=len, reverse=True):
+        if name.startswith(p + "_"):
+            name = name[len(p) + 1:]; break
+    return any(name.startswith(t + "_") for t in tags)
+
+
 def compare_runs(a: str, b: str, cross_version: bool = False, prefix: bool = False, images: bool = True) -> Report:
     rep = Report()
-    knowledge = sorted(f for f in os.listdir(os.path.join(a, "store")) if f.startswith("knowledge_")) if os.path.isdir(os.path.join(a, "store")) else []
+    knowledge = sorted(_knowledge_files(a) | _knowledge_files(b))                        # a file present on one side only counts as a difference
     json_files = ["meta.json"] + ([] if prefix else list(STORE_JSON) + [f"store/{f}" for f in knowledge])
-    jobs = None
+    jobs, tags, plans = None, None, ()
     if prefix:
         ja, jb = jobs_of(os.path.join(a, "order.json")), jobs_of(os.path.join(b, "order.json"))
         c = Counter()
         if jb[:len(ja)] != ja:
             c["order prefix differs or a state is missing on the reference side"] += 1
-        rep.files["order.json"] = dict(c); jobs = set(ja)
+        rep.files["order.json"] = dict(c); jobs = set(ja); tags = {f"{l}-{k}" for l, k in ja}
         rep.notes.append(f"prefix mode: {len(ja)} states of {os.path.basename(a)}; store files not compared")
-    else:
-        json_files.append("order.json")
     for rel in json_files:
         fa, fb = os.path.join(a, rel), os.path.join(b, rel)
         if not (os.path.exists(fa) and os.path.exists(fb)):
             rep.files[rel] = {"(missing on a side)": 1}; continue
         pats = patterns_for(rel, cross_version)
-        rep.files[rel] = dict(diff(strip(json.load(open(fa)), pats), strip(json.load(open(fb)), pats), allowed_new=ALLOWED_NEW_KEYS.get(rel, ())))
+        da, db = json.load(open(fa)), json.load(open(fb)); extra = Counter()
+        if prefix and rel == "meta.json":                                               # a --limit run records its own state count: it must be the prefix's, and it differs from the full run's by construction
+            if da.get("n_states") != len(jobs):
+                extra["n_states != the prefix's own state count"] += 1
+            da = {k: v for k, v in da.items() if k != "n_states"}; db = {k: v for k, v in db.items() if k != "n_states"}
+            plans = tuple(db.get("plans") or da.get("plans") or ())
+        rep.files[rel] = dict(diff(strip(da, pats), strip(db, pats), allowed_new=ALLOWED_NEW_KEYS.get(rel, ())) + extra)
+    if not prefix:
+        rel = "order.json"; fa, fb = os.path.join(a, rel), os.path.join(b, rel)
+        rep.files[rel] = {"(missing on a side)": 1} if not (os.path.exists(fa) and os.path.exists(fb)) else dict(diff(json.load(open(fa)), json.load(open(fb))))
     for rel in JSONL:
         fa, fb = os.path.join(a, rel), os.path.join(b, rel)
         if not (os.path.exists(fa) and os.path.exists(fb)):
@@ -158,8 +178,8 @@ def compare_runs(a: str, b: str, cross_version: bool = False, prefix: bool = Fal
             diff(strip(x, pats), strip(y, pats), "", c)
         rep.files[rel] = dict(c)
     if images:
-        ia, ib = _md5dir(os.path.join(a, "images")), _md5dir(os.path.join(b, "images"))
-        names = set(ia) if prefix else set(ia) | set(ib)
+        ia, ib = _md5dir(os.path.join(a, "images")), _md5dir(os.path.join(b, "images"))   # a missing directory is an empty set: every image of the other side then counts
+        names = (set(ia) | {n for n in ib if _belongs(n, tags, plans)}) if prefix else set(ia) | set(ib)
         c = Counter()
         for n in sorted(names):
             if n not in ia or n not in ib:

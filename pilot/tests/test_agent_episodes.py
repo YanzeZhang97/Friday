@@ -10,7 +10,7 @@ from tests.test_grounding import _FakeMolmo
 from tests.test_agent_loop import _Rec, BASE, SOUP
 
 
-def _confirmed_step(monkeypatch, tmp_path, store=None):
+def _confirmed_step(monkeypatch, tmp_path, store=None, ok=True):
     """test_agent_loop.py's contested-target setup: a marked check confirms the target, then the act runs (two decisions, one run)."""
     import os
     import numpy as np
@@ -31,7 +31,12 @@ def _confirmed_step(monkeypatch, tmp_path, store=None):
     monkeypatch.setattr(R, "visible", visible_everywhere)
     monkeypatch.setattr(R, "verify_marked", lambda ctx_, ob_, **kw: (ob_.vote("s0:agentview", right.id, ob_.witnesses["s0:agentview"]), ob_.update_status(),
                                                                 {"n_cands": "2", "all_visible": True, "answers": [], "status_before": "contested", "status_after": ob_.status, "resolves": True, "images": []})[-1])
-    monkeypatch.setattr(R, "act", lambda ctx_, b, t, d, cid, rng, **kw: (_Rec(True), {"blocked": [], "plan_state_info": {"unperceived": []}, "geometry": None, "grasp_ok_leaders": True, "grasp_candidate": 0}))
+    def fake_act(ctx_, b, t, d, cid, rng, **kw):
+        r = _Rec(ok)
+        if not ok:
+            r.failure_stage = "release"                                                 # a failure without a retry path (no re-perception, not closed on nothing)
+        return r, {"blocked": [], "plan_state_info": {"unperceived": []}, "geometry": None, "grasp_ok_leaders": True, "grasp_candidate": 0}
+    monkeypatch.setattr(R, "act", fake_act)
     monkeypatch.setattr(R, "yes_no_check", lambda ctx_, ob_, cam: None)
     rec = step.run(belief, "tomato_sauce_1", "G", "l-0-direct-0", "direct", 0, np.random.default_rng(0))
     wa.close(); we.close()
@@ -66,3 +71,9 @@ def test_episode_log_leaves_step_record_unchanged(monkeypatch, tmp_path):
     assert {c["routine"] for c in e["decisions"][0]["candidates"]} >= {"VerifyMarked"} and e["decisions"][1]["candidates"][0]["reason"] == "confirmed"
     assert e["belief_home"]["objects"]["tomato_sauce_1"]["status"] == "contested" and e["belief_final"]["objects"]["tomato_sauce_1"]["status"] == "confirmed" and e["bindings"]["tomato_sauce_1"]["name_class"] == "confusable_unbound"   # tomato sauce is in the fakes' confusable pair
     assert e["recoveries"] == [] and e["memory"] == {"learn": True, "off": [], "freeze": False}
+
+
+def test_success_step_is_none_when_the_act_failed(monkeypatch, tmp_path):
+    rec, _ = _confirmed_step(monkeypatch, tmp_path, store=Store(str(tmp_path / "store"), "v", "scene1"), ok=False)
+    e = [json.loads(l) for l in open(tmp_path / "store" / "episodes.jsonl")][0]
+    assert rec["acted"] is True and e["outcome_agent"] == "failure" and e["success_step"] is None and len(e["runs"]) >= 1

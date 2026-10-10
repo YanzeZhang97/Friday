@@ -76,3 +76,12 @@ def test_bindings_not_applied_or_written_when_E_is_off(monkeypatch):
     assert ctx.knowledge.to_dict() == stored
     R.clarify_pair(ctx, belief, "ketchup", "tomato sauce")
     assert ctx.knowledge.to_dict() == stored and ctx.knowledge.clarified == []
+
+
+def test_switches_own_the_corrector_frozen_flag():
+    """A corrector saved by a --memory-freeze run reloads with frozen=True (amodal.py); a later run without the switch must not stay frozen silently."""
+    ctx = fake_ctx(_FakeMolmo(SOUP)); corr = SimpleNamespace(frozen=True)
+    L.apply_memory_switches(L.step_config("B2", 30.0), ctx.table, corr, ctx)
+    assert corr.frozen is False
+    L.apply_memory_switches(L.step_config("B2", 30.0, memory_off=("T",)), ctx.table, corr, ctx)
+    assert corr.frozen is True

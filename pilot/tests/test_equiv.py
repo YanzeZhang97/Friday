@@ -12,7 +12,8 @@ def _write_jsonl(p, rows):
 def _run_dir(root, name, states, started="2026-10-07 07:48:56", version="v", latency=0.1, wall=0.2, updated="t1", extra_meta=None):
     """A synthetic run: one step, one plan, one call and one case per state; states = [(layout_id, k), ...]."""
     d = os.path.join(root, name); os.makedirs(os.path.join(d, "store")); os.makedirs(os.path.join(d, "images"))
-    meta = {"scene": "scene1", "arm": "B2", "started": started, "version": version, "code": {"agent/loop.py": version}, "ask_cost": 30.0}
+    meta = {"scene": "scene1", "arm": "B2", "started": started, "version": version, "code": {"agent/loop.py": version}, "ask_cost": 30.0, "n_states": len(states),
+            "plans": ["direct", "prep_o1", "prep_o2"]}
     meta.update(extra_meta or {})
     json.dump(meta, open(os.path.join(d, "meta.json"), "w"))
     json.dump([{"state_index": i, "layout_id": l, "k": k} for i, (l, k) in enumerate(states)], open(os.path.join(d, "order.json"), "w"))
@@ -103,3 +104,33 @@ def test_images_compared_by_hash(tmp_path):
     open(os.path.join(b, "images", "l1-0_t_agentview_verify.png"), "wb").write(b"other")
     rep = E.compare_runs(a, b); assert not rep.identical and rep.files["images"]["differ"] == 1
     assert E.compare_runs(a, b, images=False).identical
+
+
+def test_prefix_run_with_a_wrong_state_count_is_different(tmp_path):
+    full = _run_dir(tmp_path, "full", STATES); pre = _run_dir(tmp_path, "pre", STATES[:2])
+    meta = json.load(open(os.path.join(pre, "meta.json"))); meta["n_states"] = 3; json.dump(meta, open(os.path.join(pre, "meta.json"), "w"))   # claims more states than it ran
+    rep = E.compare_runs(pre, full, prefix=True)
+    assert not rep.identical and any("n_states" in k for k in rep.files["meta.json"])
+
+
+def test_prefix_fails_closed_on_images(tmp_path):
+    full = _run_dir(tmp_path, "full", STATES); pre = _run_dir(tmp_path, "pre", STATES[:2])
+    os.remove(os.path.join(pre, "images", "l1-0_t_agentview_verify.png"))                      # one image of a prefix state missing on the prefix side
+    rep = E.compare_runs(pre, full, prefix=True)
+    assert not rep.identical and rep.files["images"].get("only one side") == 1
+    import shutil
+    shutil.rmtree(os.path.join(pre, "images"))                                                 # no images directory at all
+    assert not E.compare_runs(pre, full, prefix=True).identical
+    pre2 = _run_dir(tmp_path, "pre2", STATES[:2])
+    open(os.path.join(full, "images", "prep_o1_l1-2_t_agentview_verify.png"), "wb").write(b"later state")   # a later state's branch image on the reference only
+    assert E.compare_runs(pre2, full, prefix=True).identical
+    open(os.path.join(full, "images", "prep_o1_l2-1_t_agentview_verify.png"), "wb").write(b"prefix state")  # a prefix state's branch image the prefix run lacks
+    assert not E.compare_runs(pre2, full, prefix=True).identical
+
+
+def test_missing_knowledge_file_on_either_side_is_different(tmp_path):
+    a = _run_dir(tmp_path, "a", STATES); b = _run_dir(tmp_path, "b", STATES)
+    os.remove(os.path.join(a, "store", "knowledge_scene1.json"))
+    rep = E.compare_runs(a, b)
+    assert not rep.identical and rep.files["store/knowledge_scene1.json"] == {"(missing on a side)": 1}
+    assert not E.compare_runs(b, a).identical

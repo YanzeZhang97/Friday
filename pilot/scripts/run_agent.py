@@ -107,13 +107,14 @@ def main():
         store = Store(os.path.join(out, "store"), version, a.scene)
         priors = load_priors(os.path.join(HERE, "..", "cap_pilot", "agent", "priors_v1.json"))
         table = store.load_table(priors); knowledge = store.load_knowledge()
-        current = current_stamps(versions["core"], versions["executor"], versions["perception"], a.tool_tag, a.scene, FAMILY, PRIVILEGES)
-        stamps_report = read_rule_report(store.load_stamps(), current)              # informative in commit 1: what the read rule would do with this store
+        current = current_stamps(versions["executor"], versions["perception"], a.tool_tag, a.scene, FAMILY, PRIVILEGES,
+                                 lp_hash=(_hash(lp.cache_path) if os.path.exists(lp.cache_path) else None))
+        sidecar0 = store.load_stamps(); stamps_report = read_rule_report(sidecar0, current)   # informative in commit 1: what the read rule would do with this store
         table.priors["costs_s"]["AskUser"] = float(a.ask_cost)                             # one ask cost per run, also over a --store-init table: the policy's and the table's agree
         if table.read_only:                                                                 # spec 5: another module version's table predicts, learns nothing, is not saved over
             print(f"[warn] the store's table was written by module version {table.version} (this run: {version}): read-only, learning off", flush=True)
         corrector = store.load_corrector(lambda: AmodalCorrector("binned", "contact", seed=a.order_seed))
-        lp = LanguagePriors(a.molmo_url, os.path.join(HERE, "..", "..", "outputs", "pilot", "agent_language_priors.json"))
+        lp = LanguagePriors(a.molmo_url, os.path.join(HERE, "..", "..", "outputs", "pilot", "agent_language_priors.json"), offline=(a.cache_mode == "replay"))   # a replay run never asks a live server (B-0016 rule 2)
         vocab_list = sorted(set(cfg.prompts.values())); pairs = lp.pairs(vocab_list); vocab = ", ".join(vocab_list)
         scfg = step_config(a.arm, a.ask_cost, memory_off=[k for k in a.memory_off.split(",") if k], memory_freeze=a.memory_freeze)
         if table.read_only:
@@ -202,7 +203,7 @@ def main():
                 wpe.write({**base, **eval_base, "plan": plan, **plan_truth(call_recs, attempts, len(calls), prim.p.side_effect_tol),
                            "native_success": (call_recs[-1].native_success if call_recs else None), "n_calls_attempted": len(outcomes), "outcomes_agent": outcomes})
             if not table.read_only:
-                store.save_table(table); store.save_stamps(entry_stamps(table.entries, REGISTRY, current), current)
+                store.save_table(table); store.save_stamps(entry_stamps(table.entries, REGISTRY, current, previous=sidecar0), current)
             store.save_knowledge(knowledge); store.save_corrector(corrector)
             print(f"[{time.time()-t0:7.1f}s total, {time.time()-t_state:5.1f}s this state; {i+1}/{len(jobs)}] {l.layout_id} k={k} arm={a.arm} "
                   f"proactive={len(prep.get('proactive', []))} calls={memo.n_calls}", flush=True)

@@ -48,13 +48,15 @@ def parse_shapes(text: str, vocab: list) -> dict:
 
 
 class LanguagePriors:
-    def __init__(self, url: str, cache_path: str):
-        self.url, self.cache_path = url, cache_path
+    def __init__(self, url: str, cache_path: str, offline: bool = False):
+        self.url, self.cache_path, self.offline = url, cache_path, bool(offline)     # offline: a vocabulary not in the file cache raises instead of asking the server (--cache-mode replay)
         self.cache = json.load(open(cache_path)) if os.path.exists(cache_path) else {}
 
     def _entry(self, vocab: list) -> dict:
         vocab = sorted(set(vocab)); key = "|".join(vocab)
         if key not in self.cache:
+            if self.offline:
+                raise RuntimeError(f"language prior for vocabulary {key!r} is not cached in {self.cache_path} and the run is offline (--cache-mode replay)")
             names = ", ".join(vocab)
             pairs_raw = ask_text(self.url, PRIOR_QUESTION.format(names=names)); shapes_raw = ask_text(self.url, SHAPE_QUESTION.format(names=names))
             self.cache[key] = {"vocab": vocab, "pairs_raw": pairs_raw, "pairs": parse_pairs(pairs_raw, vocab), "shapes_raw": shapes_raw,

@@ -112,3 +112,11 @@ def test_append_case_refuses_truth_fields(tmp_path):
     s = Store(str(tmp_path), "v", "e")
     with pytest.raises(ValueError):
         s.append_case({"true_xy": [0, 0]})
+
+
+def test_persist_imports_without_the_simulator_stack():
+    """persist.py is CORE (the memory module of commit 2 builds on it): importing it must not pull in harness / scene / MuJoCo."""
+    import subprocess, sys
+    code = "import sys, cap_pilot.agent.persist, cap_pilot.agent.records; bad = [m for m in sys.modules if m in ('cap_pilot.harness', 'cap_pilot.scene', 'mujoco', 'robosuite')]; print(bad); sys.exit(1 if bad else 0)"
+    r = subprocess.run([sys.executable, "-c", code], capture_output=True, text=True)
+    assert r.returncode == 0, r.stdout + r.stderr

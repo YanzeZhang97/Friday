@@ -3,14 +3,23 @@ stamped with the module version and the environment id; a table from another ver
 fresh one starts and `corrector_reset` is recorded in the store's meta.json). Every case written here passes the truth-name guard."""
 from __future__ import annotations
 import hashlib, json, os
+import numpy as np
 from cap_pilot.amodal import _guard_names, AmodalCorrector
 from cap_pilot.agent.capability import CapabilityTable
 from cap_pilot.agent.knowledge import Knowledge
-from cap_pilot.harness import _json_default
 
 
 class StoreVersionMismatch(RuntimeError):
     pass
+
+
+def _json_default(o):
+    """harness._json_default's rule for numpy values, kept here so the store (CORE) imports without the simulator stack."""
+    if isinstance(o, np.ndarray):
+        return o.tolist()
+    if isinstance(o, (np.floating, np.integer, np.bool_)):
+        return o.item()
+    raise TypeError(str(type(o)))
 
 
 def module_version(paths: list) -> str:
