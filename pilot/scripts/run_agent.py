@@ -32,10 +32,18 @@ from cap_pilot.agent.persist import Store, module_version, guard_record  # noqa:
 from cap_pilot.agent.priors import LanguagePriors  # noqa: E402
 
 HERE = os.path.dirname(os.path.abspath(__file__))
-PINNED = ("observe.py", "observe_measure.py", "grounding.py", "grounding_measure.py", "perception.py", "scene.py", "kinematics.py", "collision.py", "planner.py", "harness.py", "primitive.py",
-          "release.py", "amodal.py", "scenecfg.py", "layouts.py", "geometry2d.py",
-          "agent/belief.py", "agent/capability.py", "agent/priors_v1.json", "agent/knowledge.py", "agent/persist.py", "agent/marked.py", "agent/priors.py", "agent/verify.py", "agent/oracle_user.py",
-          "agent/routines.py", "agent/decide.py", "agent/loop.py")
+# The pinned modules in three groups (spec §5.1 item 6): CORE is the decision loop and its memory structures; EXECUTOR the simulator-side skills;
+# PERCEPTION the perception tools. The store's `version` is the hash of all of them (the whole-store lock of commit 1); the three group hashes are the
+# body / tool stamps of store/stamps.json (Task 6). Order matters for the hash: append new files at the end of their group.
+PINNED_CORE = ("agent/belief.py", "agent/capability.py", "agent/decide.py", "agent/verify.py", "agent/persist.py", "agent/knowledge.py", "agent/loop.py",
+               "agent/registry.py", "agent/records.py", "agent/priors_v1.json")
+PINNED_EXECUTOR = ("scene.py", "kinematics.py", "collision.py", "planner.py", "harness.py", "primitive.py", "release.py", "scenecfg.py", "layouts.py", "geometry2d.py",
+                   "agent/routines.py", "agent/oracle_user.py")
+PINNED_PERCEPTION = ("observe.py", "observe_measure.py", "grounding.py", "grounding_measure.py", "perception.py", "amodal.py", "replay.py", "agent/marked.py", "agent/priors.py")
+PINNED_ADAPTER = PINNED_EXECUTOR + PINNED_PERCEPTION
+PINNED = PINNED_CORE + PINNED_ADAPTER
+FAMILY = "living-room pick-and-place"
+PRIVILEGES = ("P1", "P2", "P3", "P4")            # spec §0: true heights for planning, stage-check success, instant correct task giver, known shapes
 
 
 def _hash(path):
@@ -89,6 +97,7 @@ def main():
         canonical = {n: o.canonical_quat for n, o in scene.objects.items()}
         memo = Memo(sam3, molmo); est = PoseEstimator(scene, memo); hybrid = HybridGrounder(memo, memo, scale=2)
         version = module_version([os.path.join(HERE, "..", "cap_pilot", f) for f in PINNED])
+        versions = {g: module_version([os.path.join(HERE, "..", "cap_pilot", f) for f in files]) for g, files in (("core", PINNED_CORE), ("executor", PINNED_EXECUTOR), ("perception", PINNED_PERCEPTION))}
         if a.store_init:
             shutil.copytree(a.store_init, os.path.join(out, "store"))
         store = Store(os.path.join(out, "store"), version, a.scene)
@@ -111,7 +120,9 @@ def main():
         meta = {"scene": a.scene, "arm": a.arm, "layouts_from": os.path.abspath(a.layouts_from), "n_states": len(jobs), "perturbations": a.perturbations, "order_seed": a.order_seed,
                    "ask_cost": a.ask_cost, "plans": [p[0] for p in plans], "contact_close": a.contact_close, "yesno_weight": a.yesno_weight, "store_init": a.store_init, "store_status": store.status,
                    "corrector_reset": store.meta["corrector_reset"], "table_read_only": bool(table.read_only), "pairs": sorted(list(p) for p in pairs), "vocab": vocab_list, "prompts": cfg.prompts, "sam3": a.sam3_url,
-                   "molmo": a.molmo_url, "molmo_model": molmo.model, "perception_cache": {"mode": a.cache_mode, "dir": (None if transport is None else os.path.abspath(a.perception_cache)), "tag": a.tool_tag}, "version": version, "started": time.strftime("%Y-%m-%d %H:%M:%S"),
+                   "molmo": a.molmo_url, "molmo_model": molmo.model, "perception_cache": {"mode": a.cache_mode, "dir": (None if transport is None else os.path.abspath(a.perception_cache)), "tag": a.tool_tag},
+                   "core_version": versions["core"], "executor_version": versions["executor"], "perception_version": versions["perception"],
+                   "pinned_core": list(PINNED_CORE), "pinned_executor": list(PINNED_EXECUTOR), "pinned_perception": list(PINNED_PERCEPTION), "family": FAMILY, "privileges": list(PRIVILEGES), "version": version, "started": time.strftime("%Y-%m-%d %H:%M:%S"),
                    "code": {**{f: _hash(os.path.join(HERE, "..", "cap_pilot", f)) for f in PINNED}, "scripts/run_agent.py": _hash(os.path.abspath(__file__))}}
         guard_record(meta, "meta.json"); json.dump(meta, open(os.path.join(out, "meta.json"), "w"), indent=1)       # agent-visible: passes the truth-name guard (R-60)
         wa, we = Writer(os.path.join(out, "steps.jsonl")), Writer(os.path.join(out, "steps.eval.jsonl")); writers += [wa, we]
