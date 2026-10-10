@@ -14,6 +14,7 @@ from cap_pilot.agent import routines as R
 from cap_pilot.agent.belief import SceneBelief, ObjectBelief, Witness, ordered_extent
 from cap_pilot.agent.decide import Budget, Counters, Options, choose_next, fixed_order_policy
 from cap_pilot.agent.persist import guard_record
+from cap_pilot.agent.registry import DEFAULT as DEFAULT_REGISTRY
 from cap_pilot.agent.records import run_record_from_call
 from cap_pilot.agent.verify import Evidence, verdict_from
 
@@ -90,9 +91,10 @@ class AgentStep:
     """The steps of one state. `truth_xy` is read at each landing (the driver refreshes the dict in place after every call); `base` goes into both records,
     `eval_base` (the layout's labels: band, clearance) into the eval record only. The proactive log holds the clarifications asked in this state."""
 
-    def __init__(self, ctx: R.Context, cfg: StepConfig, writer_agent, writer_eval, truth_xy: dict, base: dict, store=None, eval_base: dict | None = None):
+    def __init__(self, ctx: R.Context, cfg: StepConfig, writer_agent, writer_eval, truth_xy: dict, base: dict, store=None, eval_base: dict | None = None, registry=None):
         self.ctx, self.cfg, self.wa, self.we, self.truth, self.base, self.store = ctx, cfg, writer_agent, writer_eval, truth_xy, dict(base), store
         self.eval_base = dict(eval_base or {})
+        self.skills = registry or DEFAULT_REGISTRY                                   # the nine skills are called through the registry (late-bound to routines.py)
         self.proactive_log = []
         self._target, self._views, self._eval_views = None, None, []
 
@@ -113,9 +115,9 @@ class AgentStep:
                         n = next(n for n, pr in ctx.cfg.prompts.items() if pr == p)
                         if n not in names:
                             names.append(n)
-        rec = {"grounding": R.ground_home(ctx, belief, names, target), "proactive": []}
+        rec = {"grounding": self.skills.call("ground_home", ctx, belief, names, target), "proactive": []}
         for a, b in pairs_here:
-            rec["proactive"].append(R.clarify_pair(ctx, belief, a, b))
+            rec["proactive"].append(self.skills.call("clarify_pair", ctx, belief, a, b))
         self.proactive_log.extend(rec["proactive"])
         return rec
 
@@ -151,7 +153,7 @@ class AgentStep:
         ob = belief.objects[target]
         ob.human = None                                              # a pick names a position that no longer holds; the identity knowledge survives in the binding (R-35)
         ob.votes.clear(); ob.witnesses.clear(); ob.update_status()
-        R.ground_home(ctx, belief, [target], target)
+        self.skills.call("ground_home", ctx, belief, [target], target)
         self._views = None
 
     def _observe(self, belief: SceneBelief, ob: ObjectBelief, params: dict, taken=()) -> dict:
@@ -168,8 +170,8 @@ class AgentStep:
         if view is None:
             return {"view": None, "available": False, "resolves": False, "tier": None}
         hyps, capped = R.hypotheses(belief, ob.name, R.HYPOTHESES_CAP)
-        plan_ctxs = [CheckContext(poses=R.plan_state(self.ctx, belief)[0].poses)] + [CheckContext(poses=R.plan_state(self.ctx, belief, hypothesis=h)[0].poses) for h in hyps]
-        rec, ev = R.observe_view(self.ctx, ob, view, plan_ctxs, CheckContext(poses=self.ctx.scene.world_state().poses), grasp_target=True, hypotheses_capped=capped, belief=belief)
+        plan_ctxs = [CheckContext(poses=self.skills.call("plan_state", self.ctx, belief)[0].poses)] + [CheckContext(poses=self.skills.call("plan_state", self.ctx, belief, hypothesis=h)[0].poses) for h in hyps]
+        rec, ev = self.skills.call("observe_view", self.ctx, ob, view, plan_ctxs, CheckContext(poses=self.ctx.scene.world_state().poses), grasp_target=True, hypotheses_capped=capped, belief=belief)
         self._eval_views.append(ev)
         return rec
 
@@ -223,7 +225,7 @@ class AgentStep:
                 infeasible = action.routine == "Infeasible" and not missing; abstained = not infeasible
                 a_rec["result"] = {"reason": "on the table but not found"} if missing else "stop"; break
             if action.routine == "VerifyMarked":
-                res = R.verify_marked(ctx, ob, belief=belief); counters.verified = True
+                res = self.skills.call("verify_marked", ctx, ob, belief=belief); counters.verified = True
                 if res.get("skipped"):                                                   # nothing to mark: no cost, no resolution action, no update
                     a_rec["result"] = res; continue
                 if res["answers"] and all(x.get("skipped") for x in res["answers"]):     # no camera could ask: unavailable as above, and not offered again on these images (fixed after the runs)
@@ -256,7 +258,7 @@ class AgentStep:
                     resolution_landings.append({"routine": f"ObserveView:{res['view']}", "landing_after": self._landing(ob.leader()[0])})
                 a_rec["result"] = res; continue
             if action.routine == "AskUser":
-                res = R.ask_user(ctx, ob, action.params.get("kind", "which"), belief=belief)
+                res = self.skills.call("ask_user", ctx, ob, action.params.get("kind", "which"), belief=belief)
                 a_rec["result"] = res
                 if res.get("skipped"):                                                   # nothing visible to mark: no question asked, no time, no question spent (R-42)
                     ask_blocked = True; continue                                         # and none offered again in this step (R-43)
@@ -270,7 +272,7 @@ class AgentStep:
             # Act or ActRaised
             raised = action.routine == "ActRaised"
             a_rec["pre_checks"] = []                                                    # the wrist yes/no and the blocked neighbours' VerifyMarked runs (R-37)
-            pre = None if cfg.oneshot else R.yes_no_check(ctx, ob, "robot0_eye_in_hand")
+            pre = None if cfg.oneshot else self.skills.call("yes_no_check", ctx, ob, "robot0_eye_in_hand")
             if pre is not None:
                 evidence.append(pre); charge(a_rec, table.cost("YesNoCheck")); a_rec["pre_checks"].append({"routine": "YesNoCheck", "cost_s": table.cost("YesNoCheck")})
             status_before_act = ob.status
@@ -278,18 +280,18 @@ class AgentStep:
             attempt_id = call_id if counters.grasp_attempts == 0 else f"{call_id}-a{counters.grasp_attempts + 1}"   # a grasp retry is its own executor call (R-33)
             attempt = {"attempt_id": attempt_id, "leader_landing": self._landing(ob.leader()[0]),          # eval only: the scene this act meets (R-34, R-36)
                        "candidate_landings": {c.id: self._landing(c) for c in ob.candidates}}
-            rec_call, info = R.act(ctx, belief, target, DESTS[dest], attempt_id, rng, refit=not cfg.oneshot)
+            rec_call, info = self.skills.call("act", ctx, belief, target, DESTS[dest], attempt_id, rng, refit=not cfg.oneshot)
             redecide = False
             if rec_call is None and info.get("blocked"):
                 blocked_log.append(info["blocked"])
                 for n in info["blocked"]:
                     if cfg.verify_allowed:
-                        R.verify_marked(ctx, belief.objects[n], belief=belief); charge(a_rec, table.cost("VerifyMarked"))
+                        self.skills.call("verify_marked", ctx, belief.objects[n], belief=belief); charge(a_rec, table.cost("VerifyMarked"))
                         a_rec["pre_checks"].append({"routine": "VerifyMarked", "target": n, "cost_s": table.cost("VerifyMarked")})
                 redecide = not cfg.oneshot and status_before_act == "confirmed" and ob.status != "confirmed"   # the check moved the target's status: never act on a stale one (fixed after the runs)
                 if not redecide:
                     attempt["attempt_id"] = attempt_id + "-r"
-                    rec_call, info = R.act(ctx, belief, target, DESTS[dest], attempt_id + "-r", rng, hypotheses_cap=0, refit=not cfg.oneshot)
+                    rec_call, info = self.skills.call("act", ctx, belief, target, DESTS[dest], attempt_id + "-r", rng, hypotheses_cap=0, refit=not cfg.oneshot)
             acted = rec_call is not None
             if acted:
                 attempts.append(attempt); self.call_records.append(rec_call); self.run_records.append(run_record_from_call(rec_call)); self._refresh_truth()     # attempts[i] describes call_records[i]
@@ -312,7 +314,7 @@ class AgentStep:
                     if verdict.outcome == "success" and lead is not None and lead.extent:
                         ctx.knowledge.record_extent(lead.shape_bin, lead.extent)
                 geo = getattr(ctx, "_last_geometry", None)
-                learn = R.learn_from_contact(ctx, rec_call, geo, target)
+                learn = self.skills.call("learn_from_contact", ctx, rec_call, geo, target)
                 if learn is not None:
                     a_rec["contact_learning"] = {k: v for k, v in learn.items() if k != "key"} | {"key": list(learn.get("key") or [])}
             a_rec["result"] = {"acted": acted, "blocked": info.get("blocked", []), "status_before_act": status_before_act, "grasp_candidate": info.get("grasp_candidate"),

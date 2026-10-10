@@ -1,0 +1,63 @@
+"""The skill registry (spec §5.1 item 2): the declarations of the agent's nine skills (kind, memory kind, the capability entries each reads or updates with
+the sentence naming the success event, the cost key) and late-bound dispatch to the routines module, so that `monkeypatch.setattr(R, name, ...)` in the
+tests and any later executor swap reach every call. Nothing here changes a decision: the default registry wraps the v1.1 routines one to one."""
+from __future__ import annotations
+from dataclasses import dataclass, field
+from cap_pilot.agent import routines as R
+
+
+@dataclass(frozen=True)
+class SkillSpec:
+    name: str                       # registry name = attribute of the routines module
+    kind: str                       # perception | check | ask | plan | act | learn
+    memory_kind: str | None         # B (body), T (tool), E (environment) or None: the kind of memory its entries belong to
+    entries: tuple = ()             # capability entries it reads or updates
+    events: dict = field(default_factory=dict)   # entry -> the event that counts as its success, as the closed loop records it (spec §1.2)
+    cost_key: str | None = None     # priors_v1.json costs_s key
+
+
+SKILLS = (
+    SkillSpec("ground_home", "perception", "T", ("GroundHome.right",),
+              {"GroundHome.right": "the home leader lands on the target's own body (read as a prior at decision time; never updated in v1.1)"}, "GroundHome"),
+    SkillSpec("verify_marked", "check", "T", ("VerifyMarked.resolves", "VerifyMarked.right"),
+              {"VerifyMarked.resolves": "the status becomes confirmed after the marked check",
+               "VerifyMarked.right": "the leader confirmed by the check was placed (updated with the verdict's identity weight)"}, "VerifyMarked"),
+    SkillSpec("observe_view", "check", "T", ("ObserveView.available", "ObserveView.resolves", "ObserveView.right"),
+              {"ObserveView.available": "the view's IK solution is free with the leaders and under every alternative",
+               "ObserveView.resolves": "the status becomes confirmed after the view",
+               "ObserveView.right": "the leader confirmed by the view was placed (updated with the verdict's identity weight)"}, "ObserveView"),
+    SkillSpec("ask_user", "ask", "T", ("AskUser.right",), {"AskUser.right": "the task giver's pick names the target (p = 1 by declaration; read, never updated)"}, "AskUser"),
+    SkillSpec("clarify_pair", "ask", "E", (), {}, None),
+    SkillSpec("yes_no_check", "check", "T", ("YesNoCheck.detect",), {"YesNoCheck.detect": "the wrist yes/no says no when the leader is wrong (weight 0.0 in v1.1; never updated)"}, "YesNoCheck"),
+    SkillSpec("plan_state", "plan", None, (), {}, None),
+    SkillSpec("act", "act", "B", ("Act.success",), {"Act.success": "the verdict is success: placed by the executor's own stage checks and not ambiguous"}, "Act"),
+    SkillSpec("learn_from_contact", "learn", "B", (), {}, None),
+)
+
+
+class Registry:
+    def __init__(self, specs: tuple = SKILLS, module=R):
+        self.specs = {s.name: s for s in specs}
+        self.module = module
+        self._kind_by_routine = {e.split(".")[0]: s.memory_kind for s in specs for e in s.entries}
+        self._event_by_entry = {e: s.events[e] for s in specs for e in s.entries}
+
+    def spec(self, name: str) -> SkillSpec:
+        return self.specs[name]
+
+    def call(self, name: str, *args, **kw):
+        if name not in self.specs:
+            raise KeyError(f"{name} is not a registered skill")
+        return getattr(self.module, name)(*args, **kw)          # resolved now, not at import: the tests' monkeypatch sites keep working
+
+    def kind_of_entry(self, entry: str) -> str | None:
+        return self._kind_by_routine.get(entry.split("|")[0].split(".")[0])
+
+    def routines_of_kind(self, kind: str) -> set:
+        return {r for r, k in self._kind_by_routine.items() if k == kind}
+
+    def event_of(self, entry: str) -> str | None:
+        return self._event_by_entry.get(entry.split("|")[0])
+
+
+DEFAULT = Registry()
