@@ -1,0 +1,47 @@
+== E-V1c: 180 states
+A. executed-open side effects (disp > 5 cm, tilt > 45 deg or off the table), by object class: {'hidden H': 39} | non-content cases: []
+   toppled lists anywhere in the chain: [] n 0
+B. place_in: 176 attempts; rest height (median z of successful empty-drawer placements) 1.0031, y centre -0.133
+   outcomes (H, stage): {('noH', None): 106, ('noH', 'grasp_plan'): 12, ('noH', 'release'): 14, ('H', None): 10, ('H', 'release'): 20, ('noH', 'transport_plan'): 5, ('H', 'transport_plan'): 3, ('H', 'grasp_plan'): 6}
+   release failures noH: n 14; dz above rest: min 0.028 median 0.029 max 0.031; dy: [0.018, 0.018, 0.02, 0.02, 0.021, 0.021, 0.023, 0.024, 0.024, 0.024, 0.025, 0.025, 0.025, 0.026]; flags Counter({'asc': 14}); in_region Counter({False: 14})
+   release failures H:butter_1: n 9; dz above rest: min 0.015 median 0.016 max 0.040; dy: [-0.004, -0.001, 0.001, 0.001, 0.005, 0.008, 0.012, 0.017, 0.019]; flags Counter({'asc': 9}); in_region Counter({False: 9})
+   release failures H:cream_cheese_1: n 11; dz above rest: min 0.015 median 0.016 max 0.018; dy: [-0.003, 0.002, 0.003, 0.004, 0.004, 0.005, 0.005, 0.007, 0.008, 0.01, 0.011]; flags Counter({'asc': 11}); in_region Counter({False: 11})
+   successful placements with H: dz above rest [0.014, 0.014, 0.014, 0.014, 0.015, 0.015, 0.015, 0.015, 0.015, 0.015] | H objects in place states: Counter({'butter_1': 21, 'cream_cheese_1': 18})
+   with H, by hidden object: {'butter_1': {'ok': 6, 'release': 9, 'grasp_plan': 6}, 'cream_cheese_1': {'release': 11, 'ok': 4, 'transport_plan': 3}}
+   grasp_plan failures: n 18; nearest-object distance median 0.10300000000000001; nearest relocated 8; neighbour rule fired 18
+       ('00A-1', 0.123, 'alphabet_soup_1', 'reloc', 'nbr-rule', 'box_off+0.00:cartesian_collision@8/12;box_off+0.02:cartesian')
+       ('03A-1', 0.118, 'milk_1', 'reloc', 'nbr-rule', 'box_off+0.00:cartesian_collision@3/12;box_off+0.02:cartesian')
+       ('09B-0', 0.11, 'ketchup_1', 'orig', 'nbr-rule', 'box_off+0.00:no_pregrasp;box_off+0.02:no_pregrasp;box_off-0.')
+       ('15A-1', 0.08, 'tomato_sauce_1', 'reloc', 'nbr-rule', 'box_off+0.00:cartesian_collision@4/12;box_off+0.02:cartesian')
+       ('20B-0', 0.06, 'butter_1', 'orig', 'nbr-rule', 'box_off+0.00:cartesian_collision@10/12;box_off+0.02:cartesia')
+       ('20B-1', 0.062, 'butter_1', 'orig', 'nbr-rule', 'box_off+0.00:cartesian_collision@10/12;box_off+0.02:cartesia')
+   transport_plan failures: n 8; nearest-object distance median 0.1105; nearest relocated 0; neighbour rule fired 2
+       ('09B-1', 0.111, 'ketchup_1', 'orig', 'nbr-rule', 'rot+0.00:lowering:cartesian_collision@8/11;rot+3.14:lowering')
+       ('09B-2', 0.11, 'ketchup_1', 'orig', 'nbr-rule', 'rot+0.00:lowering:cartesian_collision@8/11;rot+3.14:lowering')
+       ('13A-2', 0.074, 'milk_1', 'orig', '', 'rot+0.00:lowering:cartesian_collision@8/11;rot+3.14:no_ik;ro')
+       ('17A-0', 0.109, 'tomato_sauce_1', 'orig', '', 'rot+0.00:lowering:cartesian_collision@9/11;rot+3.14:lowering')
+       ('17A-2', 0.101, 'tomato_sauce_1', 'orig', '', 'rot+0.00:lowering:cartesian_collision@9/11;rot+3.14:lowering')
+       ('27A-1', 0.157, 'milk_1', 'orig', '', 'rot+0.00:lowering:cartesian_collision@10/11;rot+3.14:lowerin')
+C. close refusals:
+    01A-0 H named [('orange_juice_1', [-0.197, 0.194], 'orig', 'in-corridor')] | p0.00f+1:no_prepush;p0.00f-1:no_prepush;p0.35f+1:push_collision@18/19;p0.35f-1:push_collis
+    01A-1 H named [('orange_juice_1', [-0.194, 0.194], 'orig', 'in-corridor')] | p0.00f+1:no_prepush;p0.00f-1:no_prepush;p0.35f+1:push_collision@18/19;p0.35f-1:push_collis
+    01A-2 H named [('orange_juice_1', [-0.199, 0.193], 'orig', 'in-corridor')] | p0.00f+1:no_prepush;p0.00f-1:no_prepush;p0.35f+1:push_collision@18/19;p0.35f-1:push_collis
+    01B-0 H named [('tomato_sauce_1', [-0.095, 0.222], 'orig', 'in-corridor'), ('orange_juice_1', [-0.191, 0.19], 'orig', 'in-corridor')] | p0.00f+1:no_prepush;p0.00f-1:no_prepush;p0.35f+1:push_collision@18/19;p0.35f-1:push_collis
+    01B-2 H named [('tomato_sauce_1', [-0.094, 0.219], 'orig', 'in-corridor'), ('orange_juice_1', [-0.199, 0.194], 'orig', 'in-corridor')] | p0.00f+1:no_prepush;p0.00f-1:no_prepush;p0.35f+1:push_collision@17/18;p0.35f-1:push_collis
+    11A-0  named [('orange_juice_1', [-0.062, 0.256], 'orig', 'in-corridor')] | p0.00f+1:no_prepush;p0.00f-1:no_prepush;p0.35f+1:push_collision@17/18;p0.35f-1:push_collis
+    11A-1  named [('orange_juice_1', [-0.066, 0.256], 'orig', 'in-corridor')] | p0.00f+1:no_prepush;p0.00f-1:no_prepush;p0.35f+1:push_collision@18/19;p0.35f-1:push_collis
+    20A-2  named [('milk_1', [-0.05, 0.26], 'orig', 'in-corridor')] | p0.00f+1:no_prepush;p0.00f-1:no_prepush;p0.35f+1:push_collision@18/19;p0.35f-1:push_collis
+    27A-0 H named [('milk_1', [-0.136, 0.266], 'orig', 'in-corridor')] | p0.00f+1:no_prepush;p0.00f-1:no_prepush;p0.35f+1:push_collision@18/19;p0.35f-1:push_collis
+D. relocation execution failures:
+    06B-2 corridor orange_juice_1 release pos=[-0.324, 0.084, 0.97] speed=0.000 sidestep=True ascended=True touching=[True, False] | chain stop: open
+    09B-2 neighbor milk_1 release pos=[-0.324, 0.15, 0.97] speed=0.000 sidestep=True ascended=True touching=[True, False] | chain stop: place_in
+    16A-1 sweep orange_juice_1 release pos=[-0.341, 0.173, 0.97] speed=0.000 sidestep=True ascended=True touching=[False, True] | chain stop: relocate
+    16A-2 sweep orange_juice_1 release pos=[-0.278, 0.101, 0.97] speed=0.000 sidestep=True ascended=True touching=[False, True] | chain stop: relocate
+    16B-1 sweep orange_juice_1 release pos=[-0.309, 0.025, 1.143] speed=0.001 sidestep=True ascended=True touching=[False, True] | chain stop: relocate
+E. executed opens n 176: truth opening min -0.1562 median -0.1513 max -0.1463; verdict x band: {('open', 'beyond band'): 114, ('ambiguous', 'beyond band'): 23, ('ambiguous', 'in band'): 39}
+F. open refusals: corridor-box objects per refusal {1: 13, 2: 70, 3: 51, 4: 14} | planner-named objects per refusal {1: 145, 2: 3} | {'chosen in corridor box': 148}
+G. relocation destinations: {('sweep', 'in R_out'): 42, ('neighbor', 'in R_out'): 34, ('corridor', 'in R_out'): 148} | objects relocated twice in one state: 0
+H. states with side_effect_violation: 0 | wall per state mean 13.3 s; total 2401 s; sim s mean 48.8
+
+== E-V1b middle place_in outcomes (H, stage): {('noH', None): 47, ('noH', 'release'): 5, ('H', None): 7, ('H', 'release'): 1, ('noH', 'grasp_plan'): 4, ('noH', 'transport_plan'): 4, ('H', 'grasp_plan'): 4, ('H', 'transport_plan'): 3}
+   close refusals named? (E-V1b has no bookkeeping): 15
