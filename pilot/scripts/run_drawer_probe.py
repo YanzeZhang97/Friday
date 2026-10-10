@@ -43,7 +43,8 @@ Q_OTHER_OPEN = -0.16                # the other drawer's opening when the state 
 MAX_RELOC = 2                       # the sweep rule's cap, as frozen
 R_OUT = {"middle": (-0.40, -0.20, -0.12, 0.30), "top": (-0.40, -0.17, -0.12, 0.30)}   # R minus the level's corridor box (Amendment 6)
 OTHER = {"middle": "top", "top": "middle"}
-SIGMA = {"a0": 0.0, "a5": 0.005, "a10": 0.010, "b": 0.0}
+SIGMA = {"a0": 0.0, "a5": 0.005, "a10": 0.010, "b": 0.0, "be": 0.0, "bea": 0.0}
+ASK_DISAGREE = 0.05                 # arm bea: a name is "contested" when it lost its best instance in some camera, its estimate failed, or its two cameras disagree by more than this (m)
 YAW_SIGMA_DEG = 2.0
 TRUTH_KEYS = ("truth_eval", "side_effects", "toppled", "off_table", "post_poses", "pre_poses", "contact")
 
@@ -91,6 +92,61 @@ class Belief:
         self.prev_est = {}
         self.canonical = {n: o.canonical_quat for n, o in scene.objects.items()}
 
+    def estimate_distinct(self, names, ask: bool, truth) -> tuple:
+        """v1.1-style environment knowledge in the grounding (Amendment 8): the working names are distinct objects, so per camera no SAM3
+        instance serves two names — the (name, instance) pairs are taken greedily by score, a name whose best instance is taken gets its next
+        free instance (overlap IoU > 0.5 counts as the same instance), none left = no mask for that camera. With `ask`, a name is contested when
+        it did not get its best instance in some camera, its estimate failed, or its agentview and wrist estimates disagree by more than
+        ASK_DISAGREE (the smoke of 14:49 showed SAM3's score gaps are small for every name, so a gap rule asks about everything); one question per contested name per planning call,
+        answered by the task giver (P3) with the true pose (applied by the caller). Returns (estimates, info)."""
+        from cap_pilot.perception import VIEWS, mask_iou
+        frames = self.est.capture_views(seg=False)
+        per_cam = {}
+        for cam, fr in frames.items():
+            results = {n: sorted(self.est.client.segment(fr.rgb, self.est.prompts[n], cam=cam), key=lambda r: -float(r["score"])) for n in names}
+            taken = []; chosen = {}
+            pairs = sorted(((float(r["score"]), n, i) for n, rs in results.items() for i, r in enumerate(rs)), reverse=True)
+            for score, n, i in pairs:
+                if n in chosen:
+                    continue
+                m = results[n][i]["mask"]
+                if any(mask_iou(m, t) > 0.5 for t in taken):
+                    continue
+                chosen[n] = (i, score); taken.append(m)
+            per_cam[cam] = {"results": results, "chosen": chosen}
+        ests = {}; contested = {}; lost = {}; disagree = {}
+        for n in names:
+            masks = {}
+            for cam, fr in frames.items():
+                rs = per_cam[cam]["results"][n]; ch = per_cam[cam]["chosen"].get(n)
+                if ch is None or not rs:
+                    masks[cam] = (None, 0.0, 0.0, 0.0); continue
+                i, score = ch
+                gap = score - (float(rs[i + 1]["score"]) if i + 1 < len(rs) else 0.0)
+                masks[cam] = (rs[i]["mask"], score, gap, 0.0)
+                if i > 0:
+                    lost[n] = lost.get(n, 0) + 1; contested[n] = True
+            e = None
+            for v in ["multiview"] + [vv for vv in VIEWS if vv != "multiview"]:
+                e = self.est.estimate_from_masks(frames, n, masks, v)
+                if not e.failed:
+                    break
+            ests[n] = e
+            ea = self.est.estimate_from_masks(frames, n, masks, "agentview"); ew = self.est.estimate_from_masks(frames, n, masks, "wrist")
+            if not ea.failed and not ew.failed and ea.center is not None and ew.center is not None:
+                d = float(np.linalg.norm(np.asarray(ea.center[:2]) - np.asarray(ew.center[:2])))
+                disagree[n] = d
+                if d > ASK_DISAGREE:
+                    contested[n] = True
+        answers = {}
+        if ask:
+            for n in names:
+                if contested.get(n) or (ests[n] is not None and ests[n].failed):
+                    answers[n] = [float(truth.poses[n][0][0]), float(truth.poses[n][0][1])]
+        info = {"lost_best_instance": lost, "camera_disagreement_m": {k: round(v, 3) for k, v in disagree.items()}, "contested": sorted(contested), "answers": answers, "n_questions": len(answers),
+                "chosen_scores": {cam: {n: round(v[1], 3) for n, v in d["chosen"].items()} for cam, d in per_cam.items()}}
+        return ests, info
+
     def read_drawers(self, levels=("top", "middle")) -> dict:
         """W2 v2 for the levels the family actuates; the bottom drawer is believed closed (never actuated). Falls back to the bookkeeping value."""
         out = {}
@@ -129,12 +185,21 @@ class Belief:
                 dq = rot_to_quat_wxyz(Rot.from_euler("z", np.radians(rng.normal(0.0, YAW_SIGMA_DEG))) * quat_wxyz_to_rot(q))
                 poses[n] = (np.asarray(p, float) + dp, dq)
             return WorldState(poses, st.robot_q.copy()), {"source": "noise", "sigma": self.sigma, "yaw_sigma_deg": YAW_SIGMA_DEG}
-        # arm b: perception before the planning call
+        # arms b / be / bea: perception before the planning call
         from cap_pilot.perception import estimate_to_state
         names = [n for n in self.working if n != self.hidden]
         t0 = time.time()
-        ests = self.est.estimate_with_fallback(names)
+        assign_info = None
+        if self.arm == "b":
+            ests = self.est.estimate_with_fallback(names)
+        else:
+            ests, assign_info = self.estimate_distinct(names, ask=(self.arm == "bea"), truth=st)
         pstate, info = estimate_to_state(st, ests, self.canonical, fallback=self.prev_est, box_like=self.cfg.box_like)
+        if assign_info is not None:
+            for n, p in assign_info.get("answers", {}).items():        # the task giver's answer (P3): the asked name takes the true planar pose and yaw
+                pstate.poses[n] = (np.asarray(st.poses[n][0], float).copy(), np.asarray(st.poses[n][1], float).copy())
+                info["source"][n] = "asked"
+            info["assignment"] = assign_info
         err = {}
         for n in names:
             e = ests[n]
@@ -179,7 +244,7 @@ def dest_clearance(scene, poses: dict, obj: str, xy) -> dict:
 def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("--out", required=True); ap.add_argument("--level", default="middle", choices=("top", "middle")); ap.add_argument("--layouts-from", required=True)
-    ap.add_argument("--arm", required=True, choices=("a0", "a5", "a10", "b"))
+    ap.add_argument("--arm", required=True, choices=("a0", "a5", "a10", "b", "be", "bea"))
     ap.add_argument("--k", type=int, default=3); ap.add_argument("--limit", type=int, default=None); ap.add_argument("--start", type=int, default=0)
     ap.add_argument("--other-p", type=float, default=0.3); ap.add_argument("--max-corridor", type=int, default=4); ap.add_argument("--max-close-reloc", type=int, default=2)
     ap.add_argument("--sam3-url", default="http://127.0.0.1:8114"); ap.add_argument("--cache-mode", default="off", choices=("off", "record", "replay"))
@@ -197,7 +262,7 @@ def main():
     zones_tmp = dataclasses.replace(zones, r_tmp_box=R_OUT[lv])
     region_xy = cab.region_center(lv, 0.0)[:2]
     est = None; transport = None; client = None
-    if a.arm == "b":
+    if a.arm in ("b", "be", "bea"):
         from cap_pilot.perception import Sam3Client, PoseEstimator, PerceptionUnavailable
         if a.cache_mode != "off":
             from cap_pilot.replay import RecordingTransport, ReplayTransport
@@ -219,7 +284,7 @@ def main():
             "n_layouts": len(lays), "k": a.k, "n_states": len(jobs), "start": a.start, "layouts_from": a.layouts_from, "r_out": R_OUT[lv], "max_corridor": a.max_corridor, "max_close_reloc": a.max_close_reloc,
             "q_target": Q_TARGET, "q_other_open": Q_OTHER_OPEN, "sweep_margin": SWEEP_MARGIN, "max_reloc": MAX_RELOC, "place_criterion": "closable", "w2": "v2", "p6": "W2 for top and middle; bottom believed closed",
             "zones": {k2: v for k2, v in zones.__dict__.items() if k2 != "sweep_rect"}, "zones_tmp_r_tmp_box": list(zones_tmp.r_tmp_box),
-            "perception": (None if a.arm != "b" else {"sam3_url": a.sam3_url, "cache_mode": a.cache_mode, "cache_dir": (None if a.cache_dir is None else os.path.abspath(a.cache_dir)), "tool_tag": a.tool_tag, "prompts": cfg.prompts, "box_like": sorted(cfg.box_like)}),
+            "perception": (None if a.arm not in ("b", "be", "bea") else {"sam3_url": a.sam3_url, "cache_mode": a.cache_mode, "cache_dir": (None if a.cache_dir is None else os.path.abspath(a.cache_dir)), "tool_tag": a.tool_tag, "prompts": cfg.prompts, "box_like": sorted(cfg.box_like)}),
             "started": time.strftime("%Y-%m-%d %H:%M:%S"), "code": {f: _hash(os.path.join(HERE, "..", "cap_pilot", f)) for f in PINNED}, "scripts/run_drawer_probe.py": _hash(os.path.abspath(__file__)),
             "predeclaration_sha1": _hash(pre) if os.path.exists(pre) else None, "drawer_params": prim.dp.__dict__, "primitive_params": prim.p.__dict__, "gpu": os.environ.get("PILOT_GPU"),
             "cabinet_pos": cab.pos.tolist(), "table_top": s.table_top}
