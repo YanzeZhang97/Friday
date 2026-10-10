@@ -8,7 +8,8 @@
   "Act": 0.0,
   "YesNoCheck": 0.3,
   "Reliability": 0.0,
-  "Handler": 0.0
+  "Handler": 0.0,
+  "ExemplarMatch": 0.0
  },
  "entries": [
   {
@@ -266,6 +267,12 @@
    "condition": {},
    "p": 0.5,
    "source": "commit 2 Task 5: declared, uninformative; keyed by the failure signature (signal, conclusion, shape_bin) as it learns"
+  },
+  {
+   "routine": "ExemplarMatch.right",
+   "condition": {},
+   "p": 0.8,
+   "source": "commit 2 Task 6: declared (an appearance match in one home; learned from the verdicts on the matched candidates)"
   }
  ]
 }

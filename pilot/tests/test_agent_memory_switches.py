@@ -45,7 +45,7 @@ def test_off_kinds():
     assert info["off"] == ["B", "E"] and info["table_off_routines"] == ["Act", "Handler"]
     ctx2 = fake_ctx(_FakeMolmo(SOUP)); corr2 = SimpleNamespace(frozen=False)
     L.apply_memory_switches(L.step_config("B2", 30.0, memory_off=("T",)), ctx2.table, corr2, ctx2)
-    assert ctx2.table.off_routines == {"GroundHome", "VerifyMarked", "ObserveView", "AskUser", "YesNoCheck", "Reliability"} and corr2.frozen is True and ctx2.use_bindings is True
+    assert ctx2.table.off_routines == {"GroundHome", "VerifyMarked", "ObserveView", "AskUser", "YesNoCheck", "Reliability", "ExemplarMatch"} and corr2.frozen is True and ctx2.use_bindings is True
 
 
 def test_memory_off_rejects_unknown_kind():

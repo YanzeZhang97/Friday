@@ -17,8 +17,9 @@ class SkillSpec:
 
 
 SKILLS = (
-    SkillSpec("ground_home", "perception", "T", ("GroundHome.right",),
-              {"GroundHome.right": "the home leader lands on the target's own body (read as a prior at decision time; never updated in v1.1)"}, "GroundHome"),
+    SkillSpec("ground_home", "perception", "T", ("GroundHome.right", "ExemplarMatch.right"),
+              {"GroundHome.right": "the home leader lands on the target's own body (commit 2: learned from the question answers and the verdicts)",
+               "ExemplarMatch.right": "the candidate an exemplar matched was the named object by the later verdict (commit 2 Task 6)"}, "GroundHome"),
     SkillSpec("verify_marked", "check", "T", ("VerifyMarked.resolves", "VerifyMarked.right"),
               {"VerifyMarked.resolves": "the status becomes confirmed after the marked check",
                "VerifyMarked.right": "the leader confirmed by the check was placed (updated with the verdict's identity weight)"}, "VerifyMarked"),

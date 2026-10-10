@@ -18,6 +18,7 @@ from cap_pilot.agent.knowledge import apply_bindings, Knowledge
 from cap_pilot.agent.marked import shuffled_letters, visible, draw_markers, ask_vocab, ask_yesno, LETTERS
 from cap_pilot.agent.verify import Evidence
 from cap_pilot.agent.records import run_record_from_call, evidence_from_run
+from cap_pilot.agent import exemplar as EX
 
 HYPOTHESES_CAP = 8      # alternative neighbour hypotheses checked by `act` and by a view's availability; more than this: the leaders only, recorded as capped
 SEARCH_AHEAD_M = 0.5    # an absent object and nothing else seen: the search view looks at the table this far in front of the robot base
@@ -36,6 +37,7 @@ class Context:
     nonhome_images: set = field(default_factory=set)  # image ids of a camera away from its home pose (a re-perception's wrist image): never home-only (R-38)
     use_bindings: bool = True                      # False: the home's bindings are not applied, as if the environment memory were empty (--memory-off E)
     learn_knowledge: bool = True                   # False: no binding, fact, clarification or extent is written (--memory-freeze, --memory-off E)
+    exemplar_matches: dict = field(default_factory=dict)   # commit 2 Task 6: name -> the exemplar match cast in this state (for the verdict's bookkeeping)
 
 
 def shape_and_correction(corrector, points, center, cam_xyz, cam_name: str, table_top: float) -> tuple:
@@ -125,12 +127,45 @@ def ground_home(ctx: Context, belief: SceneBelief, names: list, target: str) -> 
                     cand.flags[k] = bool(cand.flags.get(k)) or bool(v)
                 rec["flags"][cand.id] = dict(cand.flags)
         apply_bindings(ob, (ctx.knowledge if ctx.use_bindings else Knowledge(ctx.knowledge.environment_id)), ctx.pairs)     # off(E): bindings as if empty, name class from the pairs alone
+        rec["exemplar"] = exemplar_match(ctx, belief, name)                                                              # commit 2 Task 6: a solid appearance match votes
         rec["status"] = ob.update_status()
         out[name] = rec
     belief.apply_duplicate_claims(ctx.knowledge.distinct_pairs())
     for name in names:
         out[name]["status"] = belief.objects[name].status
     return out
+
+
+def exemplar_match(ctx: Context, belief: SceneBelief, name: str) -> dict | None:
+    """Commit 2 Task 6 (spec v1.2 2.4): the name's active exemplars against its live candidates' crops in the home frames; a match (EX.MATCH_MIN similarity,
+    EX.MATCH_MARGIN over the runner-up) casts one vote for that candidate as the witness "ExemplarMatch" — evidence, not a rule: the status rule and the
+    duplicate-claim check still apply, and the match's reliability is the T entry ExemplarMatch.right. Nothing happens with the environment memory off."""
+    ob = belief.objects[name]
+    exemplars = ctx.knowledge.active_exemplars(ob.prompt, EX.EXTRACTOR) if ctx.use_bindings else []
+    if not any(not e.get("retired") for e in exemplars) or not ob.cands_for_marking():
+        return None
+    feats, cams = {}, {}
+    for cand in ob.cands_for_marking():
+        best = None
+        for cam in HOME_CAMS:
+            v = visible(ctx.frames_hi[cam], cand.center)
+            if not v["visible"]:
+                continue
+            f = EX.features(ctx.frames_hi[cam].rgb, v["uv"])
+            if f is None:
+                continue
+            i, s = EX.best_match(f, exemplars)
+            if i is not None and (best is None or s > best[0]):
+                best = (s, f, cam)
+        if best is not None:
+            feats[cand.id], cams[cand.id] = best[1], best[2]
+    m = EX.choose(feats, exemplars)
+    if m is None:
+        return {"matched": None, "candidates_scored": len(feats)}
+    iid = f"{ctx.tag}:exemplar"
+    ob.vote(iid, m["candidate"], Witness(iid, "ExemplarMatch", cams[m["candidate"]]))
+    ctx.exemplar_matches[name] = {**m, "image_id": iid, "prompt": ob.prompt}
+    return {"matched": m["candidate"], "exemplar": m["exemplar"], "sim": m["sim"], "margin": m["margin"], "camera": cams[m["candidate"]], "candidates_scored": len(feats)}
 
 
 def _marks_for(ctx: Context, ob: ObjectBelief, seed_tag: str):
@@ -283,6 +318,9 @@ def ask_user(ctx: Context, ob: ObjectBelief, kind: str = "which", belief=None) -
         kept = ctx.knowledge.bindings.get(ob.prompt, {}).get("excludes", [])          # an earlier pair clarification's exclusion stays
         if ctx.learn_knowledge:
             ctx.knowledge.bind(ob.prompt, bound, kept, {"kind": "which", "answer": a, "tag": ctx.tag, "image": img_path})
+            f = EX.features(ctx.frames_hi[cam].rgb, vis[a]["uv"]) if vis[a]["visible"] else None            # commit 2 Task 6: the confirmed candidate's appearance
+            if f is not None:
+                ctx.knowledge.add_exemplar(ob.prompt, f, EX.EXTRACTOR, {"kind": "which", "answer": a, "tag": ctx.tag, "camera": cam, "image": img_path})
     elif a == "none":
         ob.refuted.extend(c.id for L, c in zip(letters, cands) if vis[L]["visible"] and c.id not in ob.refuted)      # the drawn candidates only
     _recheck_duplicates(ctx, belief)
@@ -329,6 +367,11 @@ def clarify_pair(ctx: Context, belief: SceneBelief, prompt_a: str, prompt_b: str
             other = prompt_b if ob.prompt == prompt_a else prompt_a
             c = chosen.get(ob.prompt)
             ctx.knowledge.bind(ob.prompt, (None if c is None else c.shape_bin), [other], {"answers": answers, "tag": ctx.tag, "image": img_path})
+            L = answers.get(ob.prompt)
+            if c is not None and L in vis and vis[L]["visible"]:                                             # commit 2 Task 6: an exemplar per confirmed name
+                f = EX.features(ctx.frames_hi[cam].rgb, vis[L]["uv"])
+                if f is not None:
+                    ctx.knowledge.add_exemplar(ob.prompt, f, EX.EXTRACTOR, {"kind": "clarify", "answer": L, "tag": ctx.tag, "camera": cam, "image": img_path})
         ctx.knowledge.declare_different(prompt_a, prompt_b)
         key = ctx.knowledge.pair_key(prompt_a, prompt_b)
         if key not in ctx.knowledge.clarified:

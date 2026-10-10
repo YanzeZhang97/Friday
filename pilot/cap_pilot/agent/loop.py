@@ -370,6 +370,11 @@ class AgentStep:
                                 upd("Reliability.weight", {"source": e.kind, "direction": ans}, (ans == "yes") == label, 1.0)
                         if ob.human is None and lead is not None and lead_home is not None and lead.id == lead_home.id:          # the home leader was acted on: GroundHome.right learns from the verdict
                             upd("GroundHome.right", {"status": status_home, "name_class": ob.name_class}, label, 1.0)
+                        m = ctx.exemplar_matches.get(target)                                                                    # commit 2 Task 6: the exemplar's match judged by the verdict
+                        if m is not None and lead is not None and m.get("candidate") == lead.id:
+                            upd("ExemplarMatch.right", {}, label, 1.0)
+                            if ctx.learn_knowledge and m.get("prompt") in ctx.knowledge.exemplars:
+                                a_rec["exemplar_match"] = ctx.knowledge.note_match(m["prompt"], m["exemplar"], label)
                     if verdict.outcome == "success" and lead is not None and lead.extent and ctx.learn_knowledge:
                         ctx.knowledge.record_extent(lead.shape_bin, lead.extent)
                 geo = getattr(ctx, "_last_geometry", None)
@@ -429,6 +434,7 @@ class AgentStep:
                                        "bindings": {n: {"name_class": o.name_class, "excluded": list(o.excluded)} for n, o in belief.objects.items()},
                                        "recoveries": [a["result"]["retry"] for a in actions if isinstance(a.get("result"), dict) and a["result"].get("retry")],
                                        "handlers": [a["handler"] for a in actions if a.get("handler")], "recovery": cfg.recovery,
+                                       "exemplar_match": ctx.exemplar_matches.get(target),
                                        "updates": updates, "verdict": (None if verdict is None else verdict.to_dict()), "outcome_agent": outcome, "time_s": float(time_s),
                                        "questions": counters.questions, "memory": {"learn": cfg.learn, "off": sorted(cfg.memory_off), "freeze": cfg.memory_freeze}})
         eval_rec = {**self.base, **self.eval_base, "plan": plan, "call_index": call_index, "call_id": call_id, "target": target, "arm": cfg.arm,

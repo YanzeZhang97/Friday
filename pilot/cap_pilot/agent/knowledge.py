@@ -17,6 +17,7 @@ class Knowledge:
     facts: dict = field(default_factory=dict)
     extents: dict = field(default_factory=dict)
     clarified: list = field(default_factory=list)
+    exemplars: dict = field(default_factory=dict)      # commit 2 Task 6: name -> [{"features", "extractor", "created", "question_record", "uses", "wrong_matches", "retired"}]
 
     @staticmethod
     def pair_key(a: str, b: str) -> str:
@@ -61,12 +62,34 @@ class Knowledge:
         v = self.extents.get(shape_bin or "", [])
         return float(np.percentile(v, 90)) if len(v) >= MIN_EXTENT_RECORDS else ENV_P90_INITIAL_M
 
+    # ---- exemplars (commit 2 Task 6, spec v1.2 2.4)
+    def add_exemplar(self, name: str, features, extractor: str, question_record: dict) -> int:
+        """A new exemplar from a confirmed candidate's crop (an answer creates one; the earlier ones stay, retired or not). Returns its index."""
+        self.exemplars.setdefault(name, []).append({"features": [float(v) for v in features], "extractor": extractor, "created": time.strftime("%Y-%m-%d %H:%M:%S"),
+                                                   "question_record": dict(question_record), "uses": 0, "wrong_matches": 0, "retired": False})
+        return len(self.exemplars[name]) - 1
+
+    def active_exemplars(self, name: str, extractor: str | None = None) -> list:
+        """The name's exemplars that are not retired (and of this extractor, when given); the list keeps the indices of `self.exemplars[name]` by position."""
+        return [e if (not e.get("retired") and (extractor is None or e.get("extractor") == extractor)) else {**e, "retired": True} for e in self.exemplars.get(name, [])]
+
+    def note_match(self, name: str, index: int, right: bool) -> dict:
+        """The verdict on an acted candidate the exemplar had matched: a use, and a wrong match when the leader was wrong; two wrong matches retire it."""
+        e = self.exemplars[name][index]
+        e["uses"] = int(e.get("uses", 0)) + 1
+        if not right:
+            e["wrong_matches"] = int(e.get("wrong_matches", 0)) + 1
+            if e["wrong_matches"] >= 2:
+                e["retired"] = True
+        return {"name": name, "index": index, "uses": e["uses"], "wrong_matches": e["wrong_matches"], "retired": e["retired"]}
+
     def to_dict(self) -> dict:
-        return {"environment_id": self.environment_id, "bindings": self.bindings, "facts": self.facts, "extents": self.extents, "clarified": self.clarified}
+        return {"environment_id": self.environment_id, "bindings": self.bindings, "facts": self.facts, "extents": self.extents, "clarified": self.clarified, "exemplars": self.exemplars}
 
     @classmethod
     def from_dict(cls, d: dict) -> "Knowledge":
-        return cls(d["environment_id"], dict(d.get("bindings", {})), dict(d.get("facts", {})), {k: list(v) for k, v in d.get("extents", {}).items()}, list(d.get("clarified", [])))
+        return cls(d["environment_id"], dict(d.get("bindings", {})), dict(d.get("facts", {})), {k: list(v) for k, v in d.get("extents", {}).items()}, list(d.get("clarified", [])),
+                   {k: [dict(e) for e in v] for k, v in d.get("exemplars", {}).items()})
 
 
 def apply_bindings(ob: ObjectBelief, know: Knowledge, confusable_pairs: set) -> list:
