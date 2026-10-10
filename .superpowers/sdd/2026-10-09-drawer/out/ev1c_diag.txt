@@ -1,0 +1,11 @@
+== E-V1c: 180 states, invalid 0
+states with a first open refusal: 126 | corridor relocations per state: {0: 51, 1: 104, 2: 22} | opens freed after k relocations: {1: 103, 2: 22}
+relocation rule used: {'planner': 148} | objects named by the planner (states): {'ketchup_1': 51, 'milk_1': 39, 'alphabet_soup_1': 24, 'orange_juice_1': 13, 'butter_1': 12, 'tomato_sauce_1': 12}
+final open failures: {'refused: a corridor relocation failed in execution': 1}
+temporary-placement candidates per relocation: mean 23.9 min 19
+W2 after executed opens (n 176): v2 median 0.68 mm p90 0.68 mm wrong(>5cm) 0 | v1 (alt) median 0.68 mm p90 0.68 mm wrong 0
+close refusals by the blockers the planner named: {'orange_juice_1': 5, 'orange_juice_1+tomato_sauce_1': 2, 'milk_1': 2}
+place_in: {('noH', 'ok'): 106, ('noH', 'fail:grasp_plan'): 12, ('noH', 'fail:release'): 14, ('H', 'ok'): 10, ('H', 'fail:release'): 20, ('noH', 'fail:transport_plan'): 5, ('H', 'fail:transport_plan'): 3, ('H', 'fail:grasp_plan'): 6}
+== K0 v2 re-run vs the frozen K0 middle: paired valid states 194; identical truth q_after 194; identical W1 displacement 194; identical slip flag 194
+   W2 after: v2 median 0.74 mm p90 0.74 mm max 0.74 mm (n 194) | v1 recomputed in the same run: p90 0.75 mm max 166.11 mm
+   open verdicts with v2: {'open': 35, 'not_open': 38, 'ambiguous': 21}; ambiguous causes: {'W2 inside the band': 21}
