@@ -227,28 +227,37 @@ def capture(scene, cam: str, W: int = 800, H: int = 512, seg: bool = True) -> Ca
 class Sam3Client:
     """ASPIRE's SAM3 FastAPI protocol (PNG in, uint8 masks out), with fast failure."""
 
-    def __init__(self, url: str = "http://127.0.0.1:8114", timeout=(5.0, 120.0)):
-        self.url, self.timeout = url.rstrip("/"), timeout
+    def __init__(self, url: str = "http://127.0.0.1:8114", timeout=(5.0, 120.0), transport=None):
+        self.url, self.timeout, self.transport = url.rstrip("/"), timeout, transport      # transport: cap_pilot.replay (record / replay); None = live
 
     def alive(self) -> bool:
+        if self.transport is not None:
+            return self.transport.get_ok(self.url + "/health", 3.0)
         try:
             requests.get(self.url + "/health", timeout=3.0)      # 404 when alive (no such route), connection error when down
             return True
         except requests.RequestException:
             return False
 
+    def _post(self, path: str, payload: dict) -> tuple:
+        """(status code, JSON body or None); the live path is v1.1's request, the transport records or replays it."""
+        if self.transport is not None:
+            return self.transport.post(self.url + path, payload, self.timeout)
+        r = requests.post(self.url + path, json=payload, timeout=self.timeout)
+        return r.status_code, (r.json() if r.status_code == 200 else None)
+
     def segment(self, rgb: np.ndarray, prompt: str, cam: str | None = None) -> list:
         buf = io.BytesIO()
         Image.fromarray(np.asarray(rgb, dtype=np.uint8)).convert("RGB").save(buf, format="PNG")
         payload = {"image_base64": base64.b64encode(buf.getvalue()).decode("utf-8"), "text_prompt": prompt}
         try:
-            r = requests.post(self.url + "/segment", json=payload, timeout=self.timeout)
+            status, body = self._post("/segment", payload)
         except requests.RequestException as e:
             raise PerceptionUnavailable(f"SAM3 at {self.url}: {e}") from e
-        if r.status_code != 200:
+        if status != 200:
             return []                                               # inference error: ASPIRE returns no result
         out = []
-        for item in r.json()["results"]:
+        for item in body["results"]:
             mask = np.frombuffer(base64.b64decode(item["mask_base64"]), dtype=np.uint8).reshape(tuple(item["shape"])).astype(bool)
             out.append({"mask": mask, "box": item["box"], "score": float(item["score"]), "label": item["label"]})
         return out
@@ -259,12 +268,11 @@ class Sam3Client:
         Image.fromarray(np.asarray(rgb, dtype=np.uint8)).convert("RGB").save(buf, format="PNG")
         payload = {"image_base64": base64.b64encode(buf.getvalue()).decode("utf-8"), "point_coords": [float(xy[0]), float(xy[1])]}
         try:
-            r = requests.post(self.url + "/segment_point", json=payload, timeout=self.timeout)
+            status, d = self._post("/segment_point", payload)
         except requests.RequestException as e:
             raise PerceptionUnavailable(f"SAM3 at {self.url}: {e}") from e
-        if r.status_code != 200:
+        if status != 200:
             return []
-        d = r.json()
         shape = tuple(int(v) for v in (d.get("masks_shape") or (0, 0, 0)))
         if not d.get("masks_base64") or len(shape) != 3 or shape[0] == 0:
             return []

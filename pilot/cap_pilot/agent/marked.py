@@ -67,17 +67,27 @@ def draw_markers(rgb: np.ndarray, marks: list, font=None) -> np.ndarray:
     return np.asarray(img)
 
 
-def ask(molmo, rgb: np.ndarray, text: str, max_tokens: int = 16) -> tuple:
+def chat_payload(model: str, rgb: np.ndarray, text: str, max_tokens: int = 16) -> dict:
+    """The marked checks' and the yes/no form's request on the vLLM OpenAI endpoint (v1.1's `ask` payload, unchanged): the text first, then the PNG, greedy."""
     img = Image.fromarray(np.asarray(rgb, dtype=np.uint8)).convert("RGB"); buf = io.BytesIO(); img.save(buf, format="PNG")
-    payload = {"model": molmo.model, "messages": [{"role": "user", "content": [{"type": "text", "text": text},
-               {"type": "image_url", "image_url": {"url": "data:image/png;base64," + base64.b64encode(buf.getvalue()).decode("utf-8")}}]}],
-               "max_tokens": max_tokens, "temperature": 0.0, "stop": ["<|endoftext|>"]}
+    return {"model": model, "messages": [{"role": "user", "content": [{"type": "text", "text": text},
+            {"type": "image_url", "image_url": {"url": "data:image/png;base64," + base64.b64encode(buf.getvalue()).decode("utf-8")}}]}],
+            "max_tokens": max_tokens, "temperature": 0.0, "stop": ["<|endoftext|>"]}
+
+
+def ask(molmo, rgb: np.ndarray, text: str, max_tokens: int = 16) -> tuple:
+    payload = chat_payload(molmo.model, rgb, text, max_tokens)
     t0 = time.time()
+    transport = getattr(molmo, "transport", None)                          # cap_pilot.replay when the run records or replays; None = live (v1.1's path)
     try:
-        r = requests.post(molmo.url + "/chat/completions", json=payload, timeout=molmo.timeout)
+        if transport is not None:
+            status, body = transport.post(molmo.url + "/chat/completions", payload, molmo.timeout)
+        else:
+            r = requests.post(molmo.url + "/chat/completions", json=payload, timeout=molmo.timeout)
+            status, body = r.status_code, (r.json() if r.status_code == 200 else None)
     except requests.RequestException as e:
         raise PerceptionUnavailable(f"Molmo at {molmo.url}: {e}") from e
-    out = ((r.json().get("choices") or [{}])[0].get("message") or {}).get("content") or "" if r.status_code == 200 else ""
+    out = ((body.get("choices") or [{}])[0].get("message") or {}).get("content") or "" if status == 200 else ""
     return out, time.time() - t0
 
 

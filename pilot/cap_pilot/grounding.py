@@ -82,14 +82,22 @@ class PointAnswer:
 class MolmoClient:
     """ASPIRE's Molmo pointing call on the vLLM OpenAI endpoint: "Point at {prompt}", greedy, first point."""
 
-    def __init__(self, url: str = MOLMO_URL, model: str = MOLMO_MODEL, timeout=(5.0, 120.0)):
-        self.url, self.model, self.timeout = url.rstrip("/"), model, timeout
+    def __init__(self, url: str = MOLMO_URL, model: str = MOLMO_MODEL, timeout=(5.0, 120.0), transport=None):
+        self.url, self.model, self.timeout, self.transport = url.rstrip("/"), model, timeout, transport
 
     def alive(self) -> bool:
+        if self.transport is not None:
+            return self.transport.get_ok(self.url + "/models", 3.0, want=200)
         try:
             return requests.get(self.url + "/models", timeout=3.0).status_code == 200
         except requests.RequestException:
             return False
+
+    def _post(self, path: str, payload: dict) -> tuple:
+        if self.transport is not None:
+            return self.transport.post(self.url + path, payload, self.timeout)
+        r = requests.post(self.url + path, json=payload, timeout=self.timeout)
+        return r.status_code, (r.json() if r.status_code == 200 else None)
 
     def point(self, rgb, prompt: str) -> PointAnswer:
         img = Image.fromarray(np.asarray(rgb, dtype=np.uint8)).convert("RGB"); W, H = img.size
@@ -100,13 +108,13 @@ class MolmoClient:
                    "max_tokens": 1024, "temperature": 0.0, "stop": ["<|endoftext|>"]}
         t0 = time.time()
         try:
-            r = requests.post(self.url + "/chat/completions", json=payload, timeout=self.timeout)
+            status, body = self._post("/chat/completions", payload)
         except requests.RequestException as e:
             raise PerceptionUnavailable(f"Molmo at {self.url}: {e}") from e
         dt = time.time() - t0                                       # the call alone: parse_point's first-use ASPIRE import is not latency
         text = ""
-        if r.status_code == 200:
-            text = ((r.json().get("choices") or [{}])[0].get("message") or {}).get("content") or ""
+        if status == 200:
+            text = ((body.get("choices") or [{}])[0].get("message") or {}).get("content") or ""
         return PointAnswer(parse_point(text, W, H), text, dt)
 
 

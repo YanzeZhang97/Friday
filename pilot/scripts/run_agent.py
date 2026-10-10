@@ -16,6 +16,7 @@ from cap_pilot.harness import Writer, perturb_layout, PLANS  # noqa: E402
 from cap_pilot.perception import PoseEstimator, Sam3Client, PerceptionUnavailable  # noqa: E402
 from cap_pilot.grounding import MolmoClient, MOLMO_URL, HybridGrounder  # noqa: E402
 from cap_pilot.grounding_measure import Memo  # noqa: E402
+from cap_pilot.replay import RecordingTransport, ReplayTransport  # noqa: E402
 from cap_pilot.kinematics import Kin  # noqa: E402
 from cap_pilot.collision import KinematicWorld  # noqa: E402
 from cap_pilot.planner import Planner  # noqa: E402
@@ -61,6 +62,9 @@ def main():
     ap.add_argument("--plans", default="direct,prep_o1,prep_o2"); ap.add_argument("--contact-close", type=int, default=60)
     ap.add_argument("--sam3-url", default="http://127.0.0.1:8114"); ap.add_argument("--molmo-url", default=MOLMO_URL)
     ap.add_argument("--yesno-weight", type=float, default=V.WEIGHTS["vlm_yesno_wrist"])
+    ap.add_argument("--perception-cache", default=None, help="record-replay cache directory for the perception servers (cap_pilot.replay)")
+    ap.add_argument("--cache-mode", default="off", choices=("off", "record", "replay"))
+    ap.add_argument("--tool-tag", default=None, help="models and servers behind the cache keys, e.g. 'sam3=<ckpt>;molmo=allenai/Molmo2-8B'; required with record / replay")
     a = ap.parse_args()
     out = os.path.abspath(a.out)
     if os.path.exists(out) and (not os.path.isdir(out) or os.listdir(out)):
@@ -68,7 +72,12 @@ def main():
     V.WEIGHTS["vlm_yesno_wrist"] = a.yesno_weight
     scene, writers = None, []
     try:
-        sam3, molmo = Sam3Client(a.sam3_url), MolmoClient(a.molmo_url)
+        transport = None
+        if a.cache_mode != "off":
+            if not a.perception_cache or not a.tool_tag:
+                raise SystemExit("--cache-mode record/replay needs --perception-cache and --tool-tag")
+            transport = (RecordingTransport if a.cache_mode == "record" else ReplayTransport)(os.path.abspath(a.perception_cache), a.tool_tag)
+        sam3, molmo = Sam3Client(a.sam3_url, transport=transport), MolmoClient(a.molmo_url, transport=transport)
         if not sam3.alive():
             raise PerceptionUnavailable(f"SAM3 not reachable at {a.sam3_url}; pilot/serve_sam3.sh start")
         if not molmo.alive():
@@ -102,7 +111,7 @@ def main():
         meta = {"scene": a.scene, "arm": a.arm, "layouts_from": os.path.abspath(a.layouts_from), "n_states": len(jobs), "perturbations": a.perturbations, "order_seed": a.order_seed,
                    "ask_cost": a.ask_cost, "plans": [p[0] for p in plans], "contact_close": a.contact_close, "yesno_weight": a.yesno_weight, "store_init": a.store_init, "store_status": store.status,
                    "corrector_reset": store.meta["corrector_reset"], "table_read_only": bool(table.read_only), "pairs": sorted(list(p) for p in pairs), "vocab": vocab_list, "prompts": cfg.prompts, "sam3": a.sam3_url,
-                   "molmo": a.molmo_url, "molmo_model": molmo.model, "version": version, "started": time.strftime("%Y-%m-%d %H:%M:%S"),
+                   "molmo": a.molmo_url, "molmo_model": molmo.model, "perception_cache": {"mode": a.cache_mode, "dir": (None if transport is None else os.path.abspath(a.perception_cache)), "tag": a.tool_tag}, "version": version, "started": time.strftime("%Y-%m-%d %H:%M:%S"),
                    "code": {**{f: _hash(os.path.join(HERE, "..", "cap_pilot", f)) for f in PINNED}, "scripts/run_agent.py": _hash(os.path.abspath(__file__))}}
         guard_record(meta, "meta.json"); json.dump(meta, open(os.path.join(out, "meta.json"), "w"), indent=1)       # agent-visible: passes the truth-name guard (R-60)
         wa, we = Writer(os.path.join(out, "steps.jsonl")), Writer(os.path.join(out, "steps.eval.jsonl")); writers += [wa, we]
@@ -179,6 +188,8 @@ def main():
             print(f"[{time.time()-t0:7.1f}s total, {time.time()-t_state:5.1f}s this state; {i+1}/{len(jobs)}] {l.layout_id} k={k} arm={a.arm} "
                   f"proactive={len(prep.get('proactive', []))} calls={memo.n_calls}", flush=True)
         print("done", out, "invalid states", n_invalid)
+        if transport is not None:
+            print("perception cache", a.cache_mode, transport.counts)
     finally:
         for w in writers:
             w.close()
