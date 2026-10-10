@@ -113,3 +113,16 @@ def test_language_priors_offline_raise_on_a_miss_and_never_post(tmp_path, monkey
     with pytest.raises(RuntimeError, match="offline"):
         lp.pairs(["a", "c"])                                                                           # not cached: no server call
     assert not os.path.exists(tmp_path / "missing.json") and PR.LanguagePriors("http://h", str(tmp_path / "missing.json"), offline=True).cache == {}
+
+
+def test_recording_compares_the_answer_content_not_the_response_envelope(tmp_path, monkeypatch):
+    """vLLM's chat responses carry a fresh id, timestamp and usage block on every call: a repeat with the same choices is a repeat, not a mismatch."""
+    answers = iter([_Resp(200, {"id": "chatcmpl-1", "created": 1, "choices": [{"message": {"content": "<points coords=\"1 1 3 3\">ketchup</points>"}}], "usage": {"total_tokens": 5}}),
+                    _Resp(200, {"id": "chatcmpl-2", "created": 2, "choices": [{"message": {"content": "<points coords=\"1 1 3 3\">ketchup</points>"}}], "usage": {"total_tokens": 6}}),
+                    _Resp(200, {"id": "chatcmpl-3", "created": 3, "choices": [{"message": {"content": "<points coords=\"1 1 4 4\">ketchup</points>"}}], "usage": {"total_tokens": 6}})])
+    monkeypatch.setattr(RP.requests, "post", lambda *a, **k: next(answers))
+    rec = RP.RecordingTransport(str(tmp_path / "cache"), "t")
+    first = rec.post("http://h/v1/chat/completions", _payload(), (5, 120))
+    assert rec.post("http://h/v1/chat/completions", _payload(), (5, 120)) == first and rec.counts == {"stored": 1, "repeated": 1, "mismatched": 0}
+    assert rec.post("http://h/v1/chat/completions", _payload(), (5, 120)) == first and rec.counts == {"stored": 1, "repeated": 1, "mismatched": 1}
+    assert RP.answer_content({"id": "x", "choices": [{"message": {"content": "a"}}]}) == ["a"] and RP.answer_content({"results": [1]}) == {"results": [1]} and RP.answer_content(None) is None

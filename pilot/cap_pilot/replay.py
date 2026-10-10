@@ -30,6 +30,14 @@ def cache_key(path: str, payload: dict, tag: str) -> str:
     return hashlib.sha1(canon.encode("utf-8")).hexdigest()
 
 
+def answer_content(body):
+    """What an answer says, without the response envelope: for an OpenAI-style chat response the choices' message contents (vLLM gives every call a fresh
+    `id`, `created` and `usage`); any other body as it is. The determinism check of record mode compares this, not the whole body."""
+    if isinstance(body, dict) and isinstance(body.get("choices"), list):
+        return [((c.get("message") or {}).get("content") if isinstance(c, dict) else c) for c in body["choices"]]
+    return body
+
+
 class LiveTransport:
     def post(self, url: str, payload: dict, timeout) -> tuple:
         r = requests.post(url, json=payload, timeout=timeout)
@@ -90,7 +98,7 @@ class RecordingTransport(LiveTransport):
         if old is None:
             self.store.save(key, rec); self.counts["stored"] += 1
             return status, body
-        if old == rec:
+        if old["status"] == status and answer_content(old["json"]) == answer_content(body):
             self.counts["repeated"] += 1
         else:
             self.counts["mismatched"] += 1
