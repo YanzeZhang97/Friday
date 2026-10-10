@@ -27,6 +27,7 @@ PHASE = {"open_plan": "pre", "approach": "pre", "engage": "engage", "actuate": "
 @dataclass
 class DrawerParams:
     standoff: float = 0.06                   # pregrasp distance from the handle bar along the approach direction (m)
+    approach_opening: float = 0.05           # finger opening during the approach to the bar (m); 0.08 = fully open (the K0 / E-V1 runs), 0.05 lets the fingers pass between the neighbouring bars
     pitches: tuple = (0.0, 0.35, 0.7)        # approach pitch below horizontal (rad); 0 = horizontal, the pads close vertically on the bar
     close_steps: int = 20                    # gripper closing steps on the bar
     extra_close_steps: int = 20              # more closing steps while the opening is still wide
@@ -165,7 +166,7 @@ class DrawerPrimitive(Primitive):
     def plan_open(self, level: str, q0: float, q_target: float, q_start, seed: int, poses: dict) -> OpenPlan | None:
         t0 = time.time()
         bar = self.cab.bar_pos(level, q0)
-        ctx = CheckContext(poses=poses)
+        ctx = CheckContext(poses=poses, finger_opening=self.dp.approach_opening)
         tried = []
         for pitch in self.dp.pitches:
             a, c = self.approach_axes(pitch)
@@ -309,6 +310,14 @@ class DrawerPrimitive(Primitive):
         return {"steps": used, "waypoints_reached": i, "n_waypoints": len(dense), "stalled": stalled, "slipped": slipped, "hold_steps": hold_steps, "touch_steps": touch_steps,
                 "w1_dq": w1, "w1_dq_integrated": dq, "w1_dq_gross": gross, "tcp_start": tcp_start.tolist(), "tcp_end": self._tcp_now().tolist()}
 
+    def _set_opening(self, opening: float, steps: int = 15) -> int:
+        """Set the gripper's ramp so that the fingers settle at `opening` (0.08 fully open); robosuite's ramp is linear in the opening."""
+        a = float(np.clip(2.0 * opening / 0.08 - 1.0, -1.0, 1.0))
+        self.s.set_grip_ramp(a)
+        for _ in range(steps):
+            self.s.step(np.zeros(7), 0.0)
+        return steps
+
     def _close_on_bar(self) -> int:
         steps = self._gripper(True, self.dp.close_steps)
         extra = 0
@@ -350,6 +359,8 @@ class DrawerPrimitive(Primitive):
         t0 = time.time()
         if pushing:
             steps += self._gripper(True, p.close_steps)
+        else:
+            steps += self._set_opening(dp.approach_opening)
         u, _ = self._exec_path(plan.path_to_pre, rng, p.max_control_steps - steps); steps += u
         u, _ = self._exec_path(plan.approach, rng, p.max_control_steps - steps); steps += u
         tcp_err = float(np.linalg.norm(self._tcp_now() - plan.tcp_bar))
