@@ -19,7 +19,7 @@ def _confirmed_step(monkeypatch, tmp_path, store=None, ok=True):
     molmo = _FakeMolmo({"tomato sauce": ((30, 30), "<points coords=\"1 1 30 30\">tomato sauce</points>"), "ketchup": (None, "There are none.")})
     ctx = fake_ctx(molmo, truth)
     wa, we = Writer(str(tmp_path / "steps.jsonl")), Writer(str(tmp_path / "steps.eval.jsonl"))
-    step = L.AgentStep(ctx, L.step_config("B2-noproactive", 30.0), wa, we, truth, BASE, store=store)
+    step = L.AgentStep(ctx, L.step_config("B2-noproactive", 30.0, policy="ev-v11"), wa, we, truth, BASE, store=store)
     belief = L.SceneBelief("scene1", "s0"); step.prepare_state(belief, ["tomato_sauce_1"], "tomato_sauce_1")
     ob = belief.objects["tomato_sauce_1"]
     ob.candidates[0].center = [0.3, 0.3, 0.45]

@@ -77,6 +77,7 @@ def main():
     ap.add_argument("--tool-tag", default=None, help="models and servers behind the cache keys, e.g. 'sam3=<ckpt>;molmo=allenai/Molmo2-8B'; required with record / replay")
     ap.add_argument("--memory-off", default="", help="memory kinds switched off, comma-separated subset of B,T,E (spec §5.1 item 5)")
     ap.add_argument("--memory-freeze", action="store_true", help="no memory of any kind is updated")
+    ap.add_argument("--policy", default="d15", choices=("d15", "ev-v11"), help="the decision rule: d15 (commit 2, spec v1.2 §3) or the v1.1 expected-value score (ablation); B2-fixed keeps its order")
     a = ap.parse_args()
     out = os.path.abspath(a.out)
     if os.path.exists(out) and (not os.path.isdir(out) or os.listdir(out)):
@@ -117,7 +118,7 @@ def main():
                                  lp_hash=(_hash(lp.cache_path) if os.path.exists(lp.cache_path) else None))
         sidecar0 = store.load_stamps(); stamps_report = read_rule_report(sidecar0, current)   # what the read rule finds in this store
         stamps_applied = apply_read_rule(table, sidecar0, current) if (sidecar0 is not None and not table.read_only) else None   # commit 2: applied (ignored entries dropped, weak priors truncated)
-        scfg = step_config(a.arm, a.ask_cost, memory_off=[k for k in a.memory_off.split(",") if k], memory_freeze=a.memory_freeze)
+        scfg = step_config(a.arm, a.ask_cost, memory_off=[k for k in a.memory_off.split(",") if k], memory_freeze=a.memory_freeze, policy=a.policy)
         if table.read_only:
             scfg.learn = False
         memory_meta = {"off": sorted(scfg.memory_off), "freeze": bool(scfg.memory_freeze), "learn": bool(scfg.learn and not scfg.memory_freeze)}
@@ -131,7 +132,7 @@ def main():
                    "corrector_reset": store.meta["corrector_reset"], "table_read_only": bool(table.read_only), "pairs": sorted(list(p) for p in pairs), "vocab": vocab_list, "prompts": cfg.prompts, "sam3": a.sam3_url,
                    "molmo": a.molmo_url, "molmo_model": molmo.model, "perception_cache": {"mode": a.cache_mode, "dir": (None if transport is None else os.path.abspath(a.perception_cache)), "tag": a.tool_tag},
                    "core_version": versions["core"], "executor_version": versions["executor"], "perception_version": versions["perception"],
-                   "pinned_core": list(PINNED_CORE), "pinned_executor": list(PINNED_EXECUTOR), "pinned_perception": list(PINNED_PERCEPTION), "family": FAMILY, "privileges": list(PRIVILEGES), "memory": memory_meta, "stamps": current, "stamps_read_rule_applied": stamps_applied, "stamps_read_rule": stamps_report, "version": version, "started": time.strftime("%Y-%m-%d %H:%M:%S"),
+                   "pinned_core": list(PINNED_CORE), "pinned_executor": list(PINNED_EXECUTOR), "pinned_perception": list(PINNED_PERCEPTION), "family": FAMILY, "privileges": list(PRIVILEGES), "memory": memory_meta, "policy": scfg.policy, "decision_rule": ("D15 lexicographic (eps 0.02, eps_q 0.05, n_min 5)" if scfg.policy == "d15" else scfg.policy), "stamps": current, "stamps_read_rule_applied": stamps_applied, "stamps_read_rule": stamps_report, "version": version, "started": time.strftime("%Y-%m-%d %H:%M:%S"),
                    "code": {**{f: _hash(os.path.join(HERE, "..", "cap_pilot", f)) for f in PINNED}, "scripts/run_agent.py": _hash(os.path.abspath(__file__))}}
         guard_record(meta, "meta.json"); json.dump(meta, open(os.path.join(out, "meta.json"), "w"), indent=1)       # agent-visible: passes the truth-name guard (R-60)
         wa, we = Writer(os.path.join(out, "steps.jsonl")), Writer(os.path.join(out, "steps.eval.jsonl")); writers += [wa, we]

@@ -12,7 +12,7 @@ from cap_pilot.observe_measure import HOME_CAMS
 from cap_pilot.primitive import G_BASKET, P_REGION
 from cap_pilot.agent import routines as R
 from cap_pilot.agent.belief import SceneBelief, ObjectBelief, Witness, ordered_extent
-from cap_pilot.agent.decide import Budget, Counters, Options, choose_next, fixed_order_policy
+from cap_pilot.agent.decide import Budget, Counters, Options, POLICIES
 from cap_pilot.agent.persist import guard_record
 from cap_pilot.agent.registry import DEFAULT as DEFAULT_REGISTRY
 from cap_pilot.agent.records import run_record_from_call
@@ -42,12 +42,15 @@ class StepConfig:
     memory_freeze: bool = False              # --memory-freeze: nothing is written to any memory
 
 
-def step_config(arm: str, ask_cost: float, memory_off=(), memory_freeze: bool = False) -> StepConfig:
+def step_config(arm: str, ask_cost: float, memory_off=(), memory_freeze: bool = False, policy: str | None = None) -> StepConfig:
+    """`policy`: "d15" (commit 2 default, spec v1.2 §3), "ev-v11" (the v1.1 expected-value rule, an ablation) or None (d15; B2-fixed keeps its fixed order)."""
     if arm not in ARMS:
         raise ValueError(f"unknown arm {arm}; one of {ARMS}")
     if not set(memory_off) <= {"B", "T", "E"}:
         raise ValueError(f"unknown memory kind in {tuple(memory_off)}; B, T or E")
-    c = StepConfig(arm, oneshot=arm in ("B0", "B1"), grounding=("text" if arm == "B0" else "hybrid"), policy=("fixed" if arm == "B2-fixed" else "ev"),
+    if policy is not None and policy not in POLICIES:
+        raise ValueError(f"unknown policy {policy}; one of {tuple(POLICIES)}")
+    c = StepConfig(arm, oneshot=arm in ("B0", "B1"), grounding=("text" if arm == "B0" else "hybrid"), policy=("fixed" if arm == "B2-fixed" else (policy or "d15")),
                    ask_allowed=arm != "B2-noask", observe_allowed=arm != "B2-noobserve", verify_allowed=arm != "B2-noverify", proactive=arm not in ("B0", "B1", "B2-noproactive"),
                    learn=arm != "B2-frozen", abstain_without_ask=arm == "B2-noask", ask_cost=ask_cost, budget=Budget(),
                    memory_off=frozenset(memory_off), memory_freeze=bool(memory_freeze))
@@ -224,7 +227,7 @@ class AgentStep:
         belief_home, decisions = belief.to_dict(), []                     # the episode row's home snapshot and decision trace (store/episodes.jsonl)
         on_table_yes = False                                               # the task giver said the absent target is on the table (R-41)
         ask_blocked = False                                                # a question was skipped: no further question in this step (R-43)
-        policy = choose_next if cfg.policy == "ev" else fixed_order_policy
+        policy = POLICIES[cfg.policy]
 
         def upd(routine, cond, success, weight):
             if cfg.learn and weight > 0 and not table.read_only:                 # a table from another module version predicts but is never updated (spec 5)
@@ -331,7 +334,8 @@ class AgentStep:
                     verdict = verdict_from(evidence + [], "placed"); verdict.outcome = "ambiguous"; verdict.reason += "; raised threshold not met"
                 if verdict.outcome != "ambiguous":
                     lead = ob.leader()[0]
-                    upd("Act.success", {"shape_bin": (lead.shape_bin if lead else None), "clearance_bin": cbin}, verdict.outcome == "success", verdict.weight)
+                    conclusion = "ok" if not info.get("blocked") else ("blocked1" if len(info["blocked"]) == 1 else "blocked2+")      # the planner's conclusion the act ran under (spec v1.2 2.2 key; the clearance bin is logged, not a key)
+                    upd("Act.success", {"conclusion": conclusion, "shape_bin": (lead.shape_bin if lead else None)}, verdict.outcome == "success", verdict.weight)
                     if verdict.outcome == "success":                                            # identity claims are confirmed only as far as an identity witness goes
                         for routine, cond in pending:
                             upd(routine, cond, True, verdict.identity_weight)

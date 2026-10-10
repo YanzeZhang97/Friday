@@ -26,7 +26,7 @@ class _Rec:
 
 def _step(ctx, arm, tmp_path, truth, eval_base=None):
     wa, we = Writer(str(tmp_path / "steps.jsonl")), Writer(str(tmp_path / "steps.eval.jsonl"))
-    return L.AgentStep(ctx, L.step_config(arm, 30.0), wa, we, truth, BASE, eval_base=eval_base), wa, we
+    return L.AgentStep(ctx, L.step_config(arm, 30.0, policy="ev-v11"), wa, we, truth, BASE, eval_base=eval_base), wa, we
 
 
 def _eval(tmp_path):
@@ -62,7 +62,7 @@ def test_loop_confirmed_target_acts_and_updates(tmp_path, monkeypatch):
     rec = step.run(belief, "alphabet_soup_1", "G", "l-0-direct-0", "direct", 0, np.random.default_rng(0))
     wa.close(); we.close()
     assert rec["acted"] is True and rec["outcome_agent"] == "success" and rec["verdict"]["outcome"] == "success" and seen == {"refit": True}
-    assert any(u["routine"] == "Act.success" and u["key"].endswith("clearance_bin=None,shape_bin=" + ob.leader()[0].shape_bin) for u in rec["updates"])
+    assert any(u["routine"] == "Act.success" and u["key"] == "Act.success|conclusion=ok,shape_bin=" + ob.leader()[0].shape_bin for u in rec["updates"])
     assert ctx.knowledge.extents and "call" not in rec and "band" not in rec and "clearance" not in rec         # CallRecord fields and layout labels: eval only
     guard_record(rec, "step")
     ev = _eval(tmp_path)
@@ -677,3 +677,30 @@ def test_a_step_with_an_executed_attempt_and_a_later_re_decided_act_is_recorded_
     ev = _eval(tmp_path)
     assert [x["attempt_id"] for x in ev["attempts"]] == ["l-0-direct-0"] and ev["acted_on_wrong"] is False
     assert ev["call_success"] is False and ev["failure_stage"] == "lift" and ev["call"]["sim_seconds"] == 12.0   # labelled by the last executed attempt
+
+
+def test_d15_contested_target_asks_then_acts_and_keys_the_act_by_conclusion(tmp_path, monkeypatch):
+    """Commit 2 (spec v1.2 §3, D15): under the default policy a contested target with a question left is asked about first (success first: the task
+    giver's identity 1.0 beats every check), then acted on; the Act.success update is keyed by the planner's conclusion and the shape bin, the
+    clearance bin is logged only."""
+    from cap_pilot.agent.belief import Witness
+    truth = {"tomato_sauce_1": (0.0, 0.0, 0.45)}
+    ctx = fake_ctx(_FakeMolmo({}), truth, pairs=set())
+    wa, we = Writer(str(tmp_path / "steps.jsonl")), Writer(str(tmp_path / "steps.eval.jsonl"))
+    step = L.AgentStep(ctx, L.step_config("B2-noproactive", 30.0), wa, we, truth, BASE, eval_base={"band": "near", "clearance": 0.03})      # policy d15 by default
+    assert step.cfg.policy == "d15"
+    belief = SceneBelief("scene1", "s0"); ob = ObjectBelief("tomato_sauce_1", "tomato sauce"); belief.objects[ob.name] = ob
+    for xy, img in (([0.0, 0.0], "s0:agentview"), ([0.3, 0.0], "s0:robot0_eye_in_hand")):
+        c = ob.add_candidate(xy + [0.45], [0.07, 0.07, 0.1], None, 1.3, "agentview"); ob.vote(img, c.id, Witness(img, "GroundHome", img.split(":")[1]))
+    ob.update_status(); assert ob.status == "contested"
+    monkeypatch.setattr(R, "visible", visible_everywhere)
+    monkeypatch.setattr(R, "view_plan", lambda ctx_, ob_, fallback_xy=None: [])
+    monkeypatch.setattr(R, "yes_no_check", lambda ctx_, ob_, cam: None)
+    monkeypatch.setattr(R, "act", lambda ctx_, b, t, d, cid, rng, **kw: (_Rec(True), {"blocked": [], "plan_state_info": {}, "geometry": None}))
+    rec = step.run(belief, "tomato_sauce_1", "G", "l-0-direct-0", "direct", 0, np.random.default_rng(0))
+    wa.close(); we.close()
+    assert [x["routine"] for x in rec["actions"]] == ["AskUser", "Act"] and rec["outcome_agent"] == "success" and rec["questions"] == 1
+    a0 = rec["actions"][0]
+    assert a0["q_exp"] == 1.0 and a0["score"] == pytest.approx(TABLE.predict("Act.success", {"conclusion": "ok", "shape_bin": "medium"})["p"])
+    assert any(u["key"] == "Act.success|conclusion=ok,shape_bin=medium" for u in rec["updates"]) and rec["clearance_bin"] is None
+    assert step.ctx.table.cost("Act") == pytest.approx(12.0)                                            # the measured cost of the act was booked (Task 1)
