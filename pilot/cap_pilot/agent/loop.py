@@ -407,7 +407,10 @@ class AgentStep:
                                        "actions": [{"routine": a["routine"], "params": a.get("params"), "cost_s": a["cost_s"], "resolution": a["resolution"]} for a in actions],
                                        "runs": [r.to_dict() for r in self.run_records],
                                        "planner": {"blocked": blocked_log, "grasp_ok_leaders": info.get("grasp_ok_leaders"), "grasp_candidate": info.get("grasp_candidate"),
-                                                   "unperceived": (info.get("plan_state_info") or {}).get("unperceived", [])},
+                                                   "unperceived": (info.get("plan_state_info") or {}).get("unperceived", []),
+                                                   "planning_poses": (info.get("plan_state_info") or {}).get("poses"), "corrections": (info.get("plan_state_info") or {}).get("corrections"),
+                                                   "collisions": info.get("collisions"),
+                                                   "transport_ok": next((p.ok for rr in self.run_records[-1:] for p in rr.phases if p.name == "transport_exec"), None)},   # commit 2 Task 4
                                        "success_step": (len(actions) - 1 if (acted and outcome == "success") else None),      # the index of the act that succeeded; None otherwise
                                        "bindings": {n: {"name_class": o.name_class, "excluded": list(o.excluded)} for n, o in belief.objects.items()},
                                        "recoveries": [a["result"]["retry"] for a in actions if isinstance(a.get("result"), dict) and a["result"].get("retry")],

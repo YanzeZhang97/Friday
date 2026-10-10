@@ -1,7 +1,7 @@
 # pilot/tests/test_agent_routines.py
 import os, numpy as np, pytest
 from cap_pilot.agent import routines as R
-from cap_pilot.agent.belief import SceneBelief, ObjectBelief
+from cap_pilot.agent.belief import SceneBelief, ObjectBelief, Witness
 from cap_pilot.agent.verify import Evidence
 from cap_pilot.observe import FAMILY
 from cap_pilot.scenecfg import SCENES
@@ -338,3 +338,61 @@ def test_observe_view_and_act_on_a_scene2_state():
         assert info["geometry"] is None or (ob.pose["candidate"] == lead.id and info["geometry"]["home_only"] is (rec.get("candidate") != lead.id))
     finally:
         scene.close()
+
+
+def test_plan_state_corrects_every_object_with_a_home_cloud():
+    """Commit 2, Task 4 (spec v1.2 5.2 item 3): the amodal corrector shifts the planning centre of every object whose candidate has a home-camera cloud,
+    not only the target's; a fitted pose (already corrected by act) is left alone; without a corrector nothing moves and the record says so."""
+    from cap_pilot.amodal import AmodalCorrector
+    from cap_pilot.scene import WorldState
+    q = np.array([1.0, 0.0, 0.0, 0.0])
+    ctx = fake_ctx(_FakeMolmo({}), scene=FakeScene(plannable=True))
+    ctx.scene.world_state = lambda: WorldState({"tomato_sauce_1": (np.array([0.9, 0.9, 0.45]), q), "ketchup_1": (np.array([0.1, 0.2, 0.45]), q)}, np.zeros(7))
+    cloud = np.column_stack([np.linspace(-0.03, 0.03, 40), np.zeros(40), np.linspace(0.40, 0.50, 40)])
+    sb = SceneBelief("scene1", "s0")
+    for name, prompt, cx in (("tomato_sauce_1", "tomato sauce", 0.0), ("ketchup_1", "ketchup", 0.3)):
+        ob = ObjectBelief(name, prompt); sb.objects[name] = ob
+        ob.add_candidate([cx, 0.0, 0.45], [0.06, 0.06, 0.1], None, 1.3, "agentview", points=cloud + np.array([cx, 0.0, 0.0]), image_id="s0:agentview"); ob.update_status()
+    st0, info0 = R.plan_state(ctx, sb)
+    assert info0["corrections"] == {} and all(v["source"] == "candidate" for v in info0["poses"].values())
+    ctx.corrector = AmodalCorrector("global", "contact"); ctx.corrector.obs[("all",)] = [(0.5, 1.0)]            # k = 0.5 for every shape
+    st, info = R.plan_state(ctx, sb)
+    assert set(info["corrections"]) == {"tomato_sauce_1", "ketchup_1"} and all(v["k"] == 0.5 for v in info["corrections"].values())
+    for name in ("tomato_sauce_1", "ketchup_1"):
+        assert not np.allclose(st.poses[name][0][:2], st0.poses[name][0][:2]) and np.allclose(st.poses[name][0][:2], info["corrections"][name]["corrected"]) and info["poses"][name]["source"] == "candidate_corrected"
+    sb.objects["ketchup_1"].pose = {"center": [0.31, 0.01, 0.45], "yaw": 0.0, "candidate": sb.objects["ketchup_1"].leader()[0].id}      # a fitted pose: already corrected, left alone
+    st2, info2 = R.plan_state(ctx, sb)
+    assert np.allclose(st2.poses["ketchup_1"][0][:2], [0.31, 0.01]) and "ketchup_1" not in info2["corrections"] and info2["poses"]["ketchup_1"]["source"] == "fitted_pose"
+    ctx.nonhome_images.add("s0:agentview")                                                                       # a non-home image's cloud is not corrected (R-38)
+    assert "tomato_sauce_1" not in R.plan_state(ctx, sb)[1]["corrections"]
+
+
+def test_act_records_the_planners_conclusion_in_full():
+    """Commit 2, Task 4 (spec v1.2 5.2 item 6): act's info carries the planning poses, the leaders' rollout detail and every blocking hypothesis."""
+    from types import SimpleNamespace
+    from cap_pilot.scene import WorldState
+    q = np.array([1.0, 0.0, 0.0, 0.0])
+
+    class Prim:
+        def rollout(self, st, obj, dest, seed):
+            if np.allclose(st.poses["ketchup_1"][0][:2], [0.3, 0.0]):
+                return SimpleNamespace(grasp_ok=True, candidate_idx=0, detail="leaders ok")
+            return SimpleNamespace(grasp_ok=False, candidate_idx=None, detail="ketchup collides")
+
+        def execute(self, obj, dest, call_id, rng, plan_state=None):
+            raise AssertionError("blocked: nothing executes")
+    ctx = fake_ctx(_FakeMolmo({}), scene=FakeScene(plannable=True)); ctx.prim = Prim()
+    ctx.scene.world_state = lambda: WorldState({"tomato_sauce_1": (np.array([0.9, 0.9, 0.45]), q), "ketchup_1": (np.array([0.1, 0.2, 0.45]), q)}, np.zeros(7))
+    belief = SceneBelief("scene1", "s0")
+    tgt = ObjectBelief("tomato_sauce_1", "tomato sauce"); belief.objects[tgt.name] = tgt
+    c = tgt.add_candidate([0.0, 0.0, 0.45], None, None, 1.3, "agentview", points=np.zeros((20, 3)))
+    tgt.vote("s0:agentview", c.id, Witness("s0:agentview", "GroundHome", "agentview")); tgt.vote("s0:robot0_eye_in_hand", c.id, Witness("s0:robot0_eye_in_hand", "GroundHome", "robot0_eye_in_hand")); tgt.update_status()
+    nb = ObjectBelief("ketchup_1", "ketchup"); belief.objects[nb.name] = nb
+    k0 = nb.add_candidate([0.3, 0.0, 0.45], None, None, 1.3, "agentview"); k1 = nb.add_candidate([0.1, 0.0, 0.45], None, None, 1.3, "robot0_eye_in_hand")
+    nb.vote("s0:agentview", k0.id, Witness("s0:agentview", "GroundHome", "agentview")); nb.vote("s0:robot0_eye_in_hand", k1.id, Witness("s0:robot0_eye_in_hand", "GroundHome", "robot0_eye_in_hand")); nb.update_status()
+    assert nb.status == "contested" and nb.leader()[0] is k0
+    rec, info = R.act(ctx, belief, "tomato_sauce_1", None, "c-0", np.random.default_rng(0))
+    assert rec is None and info["blocked"] == ["ketchup_1"]
+    assert info["collisions"]["leaders_rollout"] == "leaders ok" and info["collisions"]["blocked_by"] == ["ketchup_1"]
+    assert info["collisions"]["failed_hypotheses"] == [{"hypothesis": {"ketchup_1": k1.id}, "grasp_ok": False, "candidate_idx": None, "detail": "ketchup collides"}]
+    assert info["plan_state_info"]["poses"]["ketchup_1"]["xy"] == [0.3, 0.0] and info["plan_state_info"]["poses"]["tomato_sauce_1"]["source"] == "candidate"

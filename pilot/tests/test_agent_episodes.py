@@ -66,7 +66,8 @@ def test_episode_log_leaves_step_record_unchanged(monkeypatch, tmp_path):
     assert e["call_id"] == "l-0-direct-0" and e["version"] == "v" and e["environment_id"] == "scene1" and e["roles"] == {"target": "tomato_sauce_1", "dest": "G", "neighbours": []}
     assert [a["routine"] for a in e["actions"]] == [a["routine"] for a in rec_b["actions"]] and e["updates"] == rec_b["updates"] and e["outcome_agent"] == "success"
     assert len(e["runs"]) == 1 and e["runs"][0]["skill"] == "act" and e["runs"][0]["first_failed"] is None
-    assert e["planner"] == {"blocked": [], "grasp_ok_leaders": True, "grasp_candidate": 0, "unperceived": []} and e["success_step"] == len(e["actions"]) - 1
+    assert {k: e["planner"][k] for k in ("blocked", "grasp_ok_leaders", "grasp_candidate", "unperceived")} == {"blocked": [], "grasp_ok_leaders": True, "grasp_candidate": 0, "unperceived": []} and e["success_step"] == len(e["actions"]) - 1
+    assert {"planning_poses", "corrections", "collisions", "transport_ok"} <= set(e["planner"])          # commit 2 Task 4: the planner's conclusion in full (None with the fakes)
     assert len(e["decisions"]) == len(e["actions"]) == 2 and [d["chosen"]["routine"] for d in e["decisions"]] == [a["routine"] for a in e["actions"]] == ["VerifyMarked", "Act"]
     assert {c["routine"] for c in e["decisions"][0]["candidates"]} >= {"VerifyMarked"} and e["decisions"][1]["candidates"][0]["reason"] == "confirmed"
     assert e["belief_home"]["objects"]["tomato_sauce_1"]["status"] == "contested" and e["belief_final"]["objects"]["tomato_sauce_1"]["status"] == "confirmed" and e["bindings"]["tomato_sauce_1"]["name_class"] == "confusable_unbound"   # tomato sauce is in the fakes' confusable pair

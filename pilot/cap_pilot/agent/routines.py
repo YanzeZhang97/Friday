@@ -356,20 +356,28 @@ def plan_state(ctx: Context, belief: SceneBelief, hypothesis: dict | None = None
     """The planning state from the belief: every object with a leader at its pose (or the hypothesised candidate); a pose fitted for another candidate is
     not used, the candidate's own centre and yaw are (R-21). A working object without a leader is parked PARK_BEHIND_M behind the robot base, never at
     its true pose, and listed in info["unperceived"] (R-24). As in the pilot, z, tilt and the cans' yaw come from the true state through
-    `estimate_to_state` (spec Section 11)."""
-    ests, unperceived = {}, []
+    `estimate_to_state` (spec Section 11). Commit 2, Task 4 (spec v1.2 §5.2 item 3): a candidate's own centre is corrected by the amodal corrector when its
+    cloud comes from a home camera image (every object, not only the target; the +9.6 mm neighbour bias of the audit); a fitted pose is already
+    corrected and is left alone. info["poses"] records what the planner was given, info["corrections"] the shifts."""
+    ests, unperceived, poses_info, corrections = {}, [], {}, {}
     park = np.asarray([float(ctx.scene.base_pos[0]) - PARK_BEHIND_M, float(ctx.scene.base_pos[1]), float(ctx.scene.table_top)], float)
     for name, ob in belief.objects.items():
         cand = hypothesis[name] if hypothesis and name in hypothesis else ob.leader()[0]
         if cand is None:                                                                 # nothing perceived: parked far behind the base, not at its true pose (R-24)
             e = ObjectEstimate(name=name, view="agentview"); e.center = park.copy(); e.yaw = 0.0; e.failed = False
-            ests[name] = e; unperceived.append(name); continue
+            ests[name] = e; unperceived.append(name); poses_info[name] = {"xy": [float(park[0]), float(park[1])], "yaw": 0.0, "source": "parked"}; continue
         own = ob.pose if ob.pose and ob.pose.get("candidate") == cand.id else None       # a pose fitted for another candidate is stale (R-21)
-        pose = own if (not hypothesis or name not in hypothesis) and own else {"center": cand.center, "yaw": cand.yaw}
-        e = ObjectEstimate(name=name, view="agentview"); e.center = np.asarray(pose["center"], float); e.yaw = pose["yaw"]; e.failed = False
-        ests[name] = e
+        use_own = bool((not hypothesis or name not in hypothesis) and own)
+        center = np.asarray((own if use_own else {"center": cand.center})["center"], float); yaw = own["yaw"] if use_own else cand.yaw
+        source = "fitted_pose" if use_own else "candidate"
+        if not use_own and ctx.corrector is not None and cand.points is not None and cand.camera in HOME_CAMS and cand.image_id not in ctx.nonhome_images and cand.camera in ctx.frames:
+            f, cxy, cinfo = shape_and_correction(ctx.corrector, cand.points, center, ctx.frames[cand.camera].t, cand.camera, ctx.scene.table_top)
+            corrections[name] = {"raw": [float(center[0]), float(center[1])], "corrected": [float(cxy[0]), float(cxy[1])], "k": cinfo.get("k"), "camera": cand.camera}
+            center = np.array([float(cxy[0]), float(cxy[1]), float(center[2])]); source = "candidate_corrected"
+        e = ObjectEstimate(name=name, view="agentview"); e.center = center; e.yaw = yaw; e.failed = False
+        ests[name] = e; poses_info[name] = {"xy": [float(center[0]), float(center[1])], "yaw": (None if yaw is None else float(yaw)), "source": source}
     st, info = estimate_to_state(ctx.scene.world_state(), ests, ctx.canonical, fallback=None, box_like=ctx.cfg.box_like)
-    return st, {**info, "unperceived": unperceived}
+    return st, {**info, "unperceived": unperceived, "poses": poses_info, "corrections": corrections}
 
 
 def hypotheses(belief: SceneBelief, target: str, cap: int = HYPOTHESES_CAP) -> tuple:
@@ -422,16 +430,18 @@ def act(ctx: Context, belief: SceneBelief, target: str, dest, call_id: str, rng,
     st, info = plan_state(ctx, belief)
     r0 = ctx.prim.rollout(st, target, dest, stable_seed(call_id, "hyp", "leaders"))     # the grasp the executor will take (first feasible candidate under the leaders)
     hyps, capped = hypotheses(belief, target, hypotheses_cap)
-    blocked = set()
+    blocked = set(); failed_hyps = []
     for hyp in hyps:
         st_h, _ = plan_state(ctx, belief, hypothesis=hyp)
         r = ctx.prim.rollout(st_h, target, dest, stable_seed(call_id, "hyp", *[c.id for c in hyp.values()]))
         if not r.grasp_ok or (r0.grasp_ok and r.candidate_idx != r0.candidate_idx):     # R-26: that same grasp must be the one every alternative allows
             blocked.update(n for n, c in hyp.items() if c is not belief.objects[n].leader()[0])
+            failed_hyps.append({"hypothesis": {n: c.id for n, c in hyp.items()}, "grasp_ok": bool(r.grasp_ok), "candidate_idx": (None if r.candidate_idx is None else int(r.candidate_idx)), "detail": getattr(r, "detail", None)})
     geo_rec = None if geo is None else {"center": geo["center"], "center_raw": geo["center_raw"], "yaw": geo["yaw"], "shape": geo["shape"].to_dict(),
                                         "corr_info": geo["corr_info"], "fitted": fitted, "home_only": geo.get("home_only", True)}
     out = {"blocked": sorted(blocked), "plan_state_info": info, "geometry": geo_rec, "hypotheses": len(hyps), "hypotheses_capped": capped,
-           "grasp_candidate": (None if r0.candidate_idx is None else int(r0.candidate_idx)), "grasp_ok_leaders": bool(r0.grasp_ok)}
+           "grasp_candidate": (None if r0.candidate_idx is None else int(r0.candidate_idx)), "grasp_ok_leaders": bool(r0.grasp_ok),
+           "collisions": {"blocked_by": sorted(blocked), "leaders_rollout": getattr(r0, "detail", None), "failed_hypotheses": failed_hyps}}     # commit 2 Task 4: the planner's conclusion in full (spec v1.2 5.2 item 6)
     ctx.prim.last_record = None                       # the executor's record, read by the driver for calls.eval.jsonl and the truth plan success
     if blocked:
         return None, out
