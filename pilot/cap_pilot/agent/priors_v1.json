@@ -6,7 +6,8 @@
   "ObserveView": 3.5,
   "AskUser": 30.0,
   "Act": 0.0,
-  "YesNoCheck": 0.3
+  "YesNoCheck": 0.3,
+  "Reliability": 0.0
  },
  "entries": [
   {
@@ -202,6 +203,56 @@
    "condition": {},
    "p": 1.0,
    "source": "commit 2 Task 1: declared (the post phase is the verifier's; learned from verdicts)"
+  },
+  {
+   "routine": "YesNoCheck.no_given_right",
+   "condition": {},
+   "p": 0.23,
+   "source": "commit 2 Task 3 (spec v1.2 2.3): P(no | the leader is right); declared from v1's false-no rates 0.199 / 0.265 (D4)"
+  },
+  {
+   "routine": "YesNoCheck.yes_given_wrong",
+   "condition": {},
+   "p": 0.7,
+   "source": "commit 2 Task 3: P(yes | the leader is wrong) = 1 - YesNoCheck.detect pooled"
+  },
+  {
+   "routine": "YesNoCheck.yes_given_wrong",
+   "condition": {
+    "camera": "wrist"
+   },
+   "p": 0.45,
+   "source": "commit 2 Task 3: 1 - detect (wrist 0.55)"
+  },
+  {
+   "routine": "YesNoCheck.yes_given_wrong",
+   "condition": {
+    "camera": "agent"
+   },
+   "p": 0.92,
+   "source": "commit 2 Task 3: 1 - detect (agent camera 0.08)"
+  },
+  {
+   "routine": "Reliability.weight",
+   "condition": {},
+   "p": 0.5,
+   "source": "commit 2 Task 3: a learned source's declared weight (verify.WEIGHTS) as the prior"
+  },
+  {
+   "routine": "Reliability.weight",
+   "condition": {
+    "source": "vlm_yesno_wrist"
+   },
+   "p": 0.5,
+   "source": "commit 2 Task 3: WEIGHTS['vlm_yesno_wrist']"
+  },
+  {
+   "routine": "Reliability.weight",
+   "condition": {
+    "source": "vlm_yesno_agent"
+   },
+   "p": 0.0,
+   "source": "commit 2 Task 3: WEIGHTS['vlm_yesno_agent'] (D4 / R-68: 0.0)"
   }
  ]
 }

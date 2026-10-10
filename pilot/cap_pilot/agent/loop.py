@@ -16,7 +16,7 @@ from cap_pilot.agent.decide import Budget, Counters, Options, POLICIES
 from cap_pilot.agent.persist import guard_record
 from cap_pilot.agent.registry import DEFAULT as DEFAULT_REGISTRY
 from cap_pilot.agent.records import run_record_from_call
-from cap_pilot.agent.verify import Evidence, verdict_from
+from cap_pilot.agent.verify import Evidence, verdict_from, Reliabilities, WEIGHTS
 
 ARMS = ("B0", "B1", "B2", "B2-noask", "B2-noobserve", "B2-noverify", "B2-fixed", "B2-frozen", "B2-noproactive")
 MAX_ACTIONS = 16                                                   # 11 views + VerifyMarked + AskUser + Act + a grasp retry (the fixed-order ablation needs them all)
@@ -228,6 +228,8 @@ class AgentStep:
         on_table_yes = False                                               # the task giver said the absent target is on the table (R-41)
         ask_blocked = False                                                # a question was skipped: no further question in this step (R-43)
         policy = POLICIES[cfg.policy]
+        rel = Reliabilities(None if "T" in cfg.memory_off else table)                      # learned verdict weights (commit 2); the declared constants when T is off
+        lead_home = home_leader
 
         def upd(routine, cond, success, weight):
             if cfg.learn and weight > 0 and not table.read_only:                 # a table from another module version predicts but is never updated (spec 5)
@@ -287,8 +289,11 @@ class AgentStep:
                     resolution_landings.append({"routine": f"ObserveView:{res['view']}", "landing_after": self._landing(ob.leader()[0])})
                 a_rec["result"] = res; continue
             if action.routine == "AskUser":
+                lead_before, status_before_ask, nc_before = ob.leader()[0], ob.status, ob.name_class
                 res = self.skills.call("ask_user", ctx, ob, action.params.get("kind", "which"), belief=belief)
                 a_rec["result"] = res
+                if res.get("kind") == "which" and not res.get("skipped") and ob.human is not None and res.get("answer") not in ("none", "cannot tell"):
+                    upd("GroundHome.right", {"status": status_before_ask, "name_class": nc_before}, lead_before is not None and ob.human == lead_before.id, 1.0)   # commit 2: the question entries learn (spec v1.2 2.3)
                 if res.get("skipped"):                                                   # nothing visible to mark: no question asked, no time, no question spent (R-42)
                     ask_blocked = True; continue                                         # and none offered again in this step (R-43)
                 counters.questions += 1; charge(a_rec, cfg.ask_cost)
@@ -329,9 +334,9 @@ class AgentStep:
                     table.observe_cost("Act", float(rec_call.sim_seconds))                 # commit 2: the measured cost of the act (spec v1.2 2.2); None when B is off
                 evidence.append(R.physical_evidence(rec_call))
                 evidence.append(Evidence("agreement", {"status": status_before_act}))      # the status rule's state before acting is the identity witness (spec 3.8)
-                verdict = verdict_from(evidence, "placed")
+                verdict = verdict_from(evidence, "placed", rel=rel)
                 if raised and verdict.outcome == "success" and verdict.identity_weight < action.params.get("min_verdict_weight", 0.9):
-                    verdict = verdict_from(evidence + [], "placed"); verdict.outcome = "ambiguous"; verdict.reason += "; raised threshold not met"
+                    verdict = verdict_from(evidence + [], "placed", rel=rel); verdict.outcome = "ambiguous"; verdict.reason += "; raised threshold not met"
                 if verdict.outcome != "ambiguous":
                     lead = ob.leader()[0]
                     conclusion = "ok" if not info.get("blocked") else ("blocked1" if len(info["blocked"]) == 1 else "blocked2+")      # the planner's conclusion the act ran under (spec v1.2 2.2 key; the clearance bin is logged, not a key)
@@ -343,6 +348,20 @@ class AgentStep:
                         for routine, cond in pending:
                             upd(routine, cond, False, verdict.weight)
                     pending = []
+                    # commit 2 (spec v1.2 2.3): the yes/no sources learn from (answer, verdict) pairs; the verdict labels the leader right (placed with an
+                    # identity witness) or wrong (closed on nothing); other failures say nothing about identity
+                    label = True if (verdict.outcome == "success" and verdict.identity_weight >= WEIGHTS["agreement"]) else (False if verdict.reason == "closed_on_nothing" else None)
+                    if label is not None:
+                        for e in evidence:
+                            if e.kind.startswith("vlm_yesno") and e.payload.get("answer") in ("yes", "no"):
+                                cam = "wrist" if e.kind.endswith("wrist") else "agent"; ans = e.payload["answer"]
+                                if label:
+                                    upd("YesNoCheck.no_given_right", {"camera": cam}, ans == "no", 1.0)
+                                else:
+                                    upd("YesNoCheck.yes_given_wrong", {"camera": cam}, ans == "yes", 1.0)
+                                upd("Reliability.weight", {"source": e.kind, "direction": ans}, (ans == "yes") == label, 1.0)
+                        if ob.human is None and lead is not None and lead_home is not None and lead.id == lead_home.id:          # the home leader was acted on: GroundHome.right learns from the verdict
+                            upd("GroundHome.right", {"status": status_home, "name_class": ob.name_class}, label, 1.0)
                     if verdict.outcome == "success" and lead is not None and lead.extent and ctx.learn_knowledge:
                         ctx.knowledge.record_extent(lead.shape_bin, lead.extent)
                 geo = getattr(ctx, "_last_geometry", None)

@@ -695,11 +695,15 @@ def test_d15_contested_target_asks_then_acts_and_keys_the_act_by_conclusion(tmp_
     ob.update_status(); assert ob.status == "contested"
     monkeypatch.setattr(R, "visible", visible_everywhere)
     monkeypatch.setattr(R, "view_plan", lambda ctx_, ob_, fallback_xy=None: [])
-    monkeypatch.setattr(R, "yes_no_check", lambda ctx_, ob_, cam: None)
+    monkeypatch.setattr(R, "yes_no_check", lambda ctx_, ob_, cam: Evidence("vlm_yesno_wrist", {"answer": "yes", "camera": cam}))
     monkeypatch.setattr(R, "act", lambda ctx_, b, t, d, cid, rng, **kw: (_Rec(True), {"blocked": [], "plan_state_info": {}, "geometry": None}))
     rec = step.run(belief, "tomato_sauce_1", "G", "l-0-direct-0", "direct", 0, np.random.default_rng(0))
     wa.close(); we.close()
     assert [x["routine"] for x in rec["actions"]] == ["AskUser", "Act"] and rec["outcome_agent"] == "success" and rec["questions"] == 1
+    keys = {u["key"]: u for u in rec["updates"]}
+    assert keys["GroundHome.right|name_class=plain,status=contested"]["success"] is True            # Task 3: the task giver picked the leader -> the grounding was right
+    assert keys["YesNoCheck.no_given_right|camera=wrist"]["success"] is False and keys["Reliability.weight|direction=yes,source=vlm_yesno_wrist"]["success"] is True
+    assert "YesNoCheck.yes_given_wrong|camera=wrist" not in keys
     a0 = rec["actions"][0]
     assert a0["q_exp"] == 1.0 and a0["score"] == pytest.approx(TABLE.predict("Act.success", {"conclusion": "ok", "shape_bin": "medium"})["p"])
     assert any(u["key"] == "Act.success|conclusion=ok,shape_bin=medium" for u in rec["updates"]) and rec["clearance_bin"] is None

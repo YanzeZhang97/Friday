@@ -1,6 +1,6 @@
 # pilot/tests/test_agent_verify.py
 import pytest
-from cap_pilot.agent.verify import Evidence, Verdict, verdict_from, identity_weight, WEIGHTS
+from cap_pilot.agent.verify import Evidence, Verdict, verdict_from, identity_weight, WEIGHTS, Reliabilities
 
 
 def _phys(placed, closed_on_nothing=False, held=True, stage=None):
@@ -66,3 +66,24 @@ def test_verdict_to_dict_is_json_safe_and_guarded():
     back = json.loads(json.dumps(d))
     assert back == d and set(back) == {"outcome", "evidence", "weight", "reason", "identity_weight"} and [e["kind"] for e in back["evidence"]] == ["physical", "vlm_yesno_agent"]
     assert set(back["evidence"][0]) == {"kind", "payload", "reliability"} and back["evidence"][1]["reliability"] == 0.0 and back["outcome"] == "success"
+
+
+def test_learned_reliabilities_default_to_declared_and_learn():
+    """Commit 2 (spec v1.2 2.3): without a table the declared weights apply; over a table the yes/no sources' weights are Beta means with the declared
+    values as priors and move with (statement, verdict) pairs; human, physical and agreement stay declared."""
+    import os
+    from cap_pilot.agent.capability import CapabilityTable, load_priors
+    HERE = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+    t = CapabilityTable(load_priors(os.path.join(HERE, "cap_pilot", "agent", "priors_v1.json")), "t"); rel = Reliabilities(t)
+    assert rel.weight("vlm_yesno_wrist", "no") == pytest.approx(0.5) and rel.weight("vlm_yesno_agent", "yes") == pytest.approx(0.0) and rel.weight("human", "yes") == 1.0 and rel.weight("agreement") == 0.8
+    assert Reliabilities(None).weight("vlm_yesno_wrist", "no") == 0.5
+    for _ in range(50):
+        rel.observe("vlm_yesno_wrist", "no", True)                 # the wrist's "no" kept agreeing with the verdict: (5 + 50) / 60
+    assert rel.weight("vlm_yesno_wrist", "no") == pytest.approx(55 / 60) and rel.weight("vlm_yesno_wrist", "yes") == pytest.approx(0.5)
+    v = verdict_from([_phys(True), Evidence("vlm_yesno_wrist", {"answer": "no"})], "placed", rel=rel)
+    assert v.outcome == "ambiguous" and v.weight == pytest.approx(55 / 60)
+    assert verdict_from([_phys(True), Evidence("vlm_yesno_wrist", {"answer": "no"})], "placed").weight == 0.5          # no table: the declared weight
+    for _ in range(50):
+        rel.observe("vlm_yesno_wrist", "yes", True)
+    assert identity_weight([Evidence("vlm_yesno_wrist", {"answer": "yes"})], rel) == pytest.approx(55 / 60) and identity_weight([Evidence("vlm_yesno_wrist", {"answer": "yes"})]) == 0.5
+    assert rel.observe("human", "yes", True) is None
