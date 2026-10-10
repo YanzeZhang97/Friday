@@ -14,6 +14,7 @@ from cap_pilot.agent import routines as R
 from cap_pilot.agent.belief import SceneBelief, ObjectBelief, Witness, ordered_extent
 from cap_pilot.agent.decide import Budget, Counters, Options, choose_next, fixed_order_policy
 from cap_pilot.agent.persist import guard_record
+from cap_pilot.agent.records import run_record_from_call
 from cap_pilot.agent.verify import Evidence, verdict_from
 
 ARMS = ("B0", "B1", "B2", "B2-noask", "B2-noobserve", "B2-noverify", "B2-fixed", "B2-frozen", "B2-noproactive")
@@ -185,7 +186,7 @@ class AgentStep:
     def run(self, belief: SceneBelief, target: str, dest: str, call_id: str, plan: str, call_index: int, rng) -> dict:
         ctx, cfg, table = self.ctx, self.cfg, self.ctx.table
         self._target, self._views, self._eval_views = target, None, []
-        self.call_records = []                                                     # every executed attempt of this step, for the driver's calls.eval.jsonl (R-33)
+        self.call_records, self.run_records = [], []                               # every executed attempt of this step, for the driver's calls.eval.jsonl (R-33); its RunRecord beside it
         ob = belief.objects[target]
         counters = Counters()
         if not cfg.verify_allowed:
@@ -291,7 +292,7 @@ class AgentStep:
                     rec_call, info = R.act(ctx, belief, target, DESTS[dest], attempt_id + "-r", rng, hypotheses_cap=0, refit=not cfg.oneshot)
             acted = rec_call is not None
             if acted:
-                attempts.append(attempt); self.call_records.append(rec_call); self._refresh_truth()     # attempts[i] describes call_records[i]
+                attempts.append(attempt); self.call_records.append(rec_call); self.run_records.append(run_record_from_call(rec_call)); self._refresh_truth()     # attempts[i] describes call_records[i]
                 charge(a_rec, float(rec_call.sim_seconds))
                 evidence.append(R.physical_evidence(rec_call))
                 evidence.append(Evidence("agreement", {"status": status_before_act}))      # the status rule's state before acting is the identity witness (spec 3.8)

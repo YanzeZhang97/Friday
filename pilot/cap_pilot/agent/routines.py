@@ -17,6 +17,7 @@ from cap_pilot.agent.decide import n_cands_bin
 from cap_pilot.agent.knowledge import apply_bindings
 from cap_pilot.agent.marked import shuffled_letters, visible, draw_markers, ask_vocab, ask_yesno, LETTERS
 from cap_pilot.agent.verify import Evidence
+from cap_pilot.agent.records import run_record_from_call, evidence_from_run
 
 HYPOTHESES_CAP = 8      # alternative neighbour hypotheses checked by `act` and by a view's availability; more than this: the leaders only, recorded as capped
 SEARCH_AHEAD_M = 0.5    # an absent object and nothing else seen: the search view looks at the table this far in front of the robot base
@@ -449,10 +450,5 @@ def learn_from_contact(ctx: Context, rec, geometry: dict | None, target: str):
 
 
 def physical_evidence(rec) -> Evidence:
-    """Physical outcome of a call, agent-visible fields only: placed = the executor's own dest check (release stage ok), closed on nothing = gap below 4 mm."""
-    stages = {s["name"]: s for s in getattr(rec, "stages", [])}
-    contact = rec.contact or {}
-    gap = contact.get("gap_final")
-    closed_on_nothing = bool(rec.failure_stage == "grasp_exec" and (gap is not None and gap < 0.004))
-    placed = bool(rec.success) or bool(stages.get("release", {}).get("ok")) and rec.failure_stage in (None, "return")
-    return Evidence("physical", {"placed": placed, "closed_on_nothing": closed_on_nothing, "held_after_lift": contact.get("held_after_lift"), "failure_stage": rec.failure_stage})
+    """Physical outcome of a call from its agent-visible RunRecord (records.py): placed = the executor's own dest check, closed on nothing = gap below 4 mm."""
+    return evidence_from_run(run_record_from_call(rec))
