@@ -17,6 +17,9 @@ SEP = 0.005                      # minimal footprint separation
 # R: the bounded temporary-placement zone [to fix at G0 from the reach grid]; defaults are the design proposal
 R_DEFAULT = (-0.40, 0.08, -0.12, 0.30)      # x_lo, x_hi, y_lo, y_hi (world); fixed at G0 from the reach grid (graspable points in front of the cabinet)
 R_TMP_DEFAULT = (-0.26, 0.08, -0.12, 0.06)  # the bounded temporary-placement zone (a sub-zone of R beside the sweep zone, fixed at G0 so that placements are tight)
+# the hand's and arm's approach corridor per level, measured at G0-8 (Amendment 4): the counter positions where a single 14.6 cm bottle makes
+# the open plan infeasible, on a 5 cm grid, grown by the bottle's half width; the arm swings lower for the middle drawer, hence its wider box
+CORRIDOR_BY_LEVEL = {"top": (-0.17, 0.03, -0.23, 0.22), "middle": (-0.20, 0.07, -0.23, 0.27), "bottom": (-0.20, 0.07, -0.23, 0.27)}
 
 
 @dataclass
@@ -74,7 +77,7 @@ def zones_from_scene(scene, level: str, q_target: float = -0.15, r_box=R_DEFAULT
     # cabinet footprint along y: from the back of the base geoms to the closed face
     ys = [a for g in cab.base_geoms for a in (scene._geom_world_aabb(g)[0][1], scene._geom_world_aabb(g)[1][1])]
     cab_box = (x_c - hw - CAB_MARGIN, x_c + hw + CAB_MARGIN, min(ys) - CAB_MARGIN, max(max(ys), face0) + CAB_MARGIN)
-    corridor = (x_c - hw - 0.02, x_c + hw + 0.02, *sorted([face0 - sgn * 0.01, face0 + sgn * corridor_len]))
+    corridor = CORRIDOR_BY_LEVEL.get(level) or (x_c - hw - 0.02, x_c + hw + 0.02, *sorted([face0 - sgn * 0.01, face0 + sgn * corridor_len]))
     return Zones(level, tuple(float(v) for v in r_box), tuple(float(v) for v in s_box), tuple(float(v) for v in cab_box), sweep_rect, tuple(float(v) for v in corridor),
                  tuple(float(v) for v in r_tmp_box))
 
