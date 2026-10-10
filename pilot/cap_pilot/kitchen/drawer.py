@@ -9,6 +9,7 @@ classes of the memory spec (pre | engage | actuate | release | post) in their `p
 from __future__ import annotations
 import time
 from contextlib import contextmanager
+from collections import Counter
 from dataclasses import dataclass, asdict, field
 import numpy as np
 from scipy.spatial.transform import Rotation as Rot
@@ -43,7 +44,7 @@ class DrawerParams:
     release_clearance_above_floor: float = 0.075   # object bottom above the drawer floor at release: above the walls, a drop-in
     release_outward: float = 0.025           # release point shifted outward from the region centre (m): clears the bar above with the hand turned across the drawer, keeps a long box inside the cavity (the top-level K0 / E-V1 runs used 0)
     q_open_target: float = -0.15
-    version: str = "D-v1"
+    version: str = "D-v1.1"      # D-v1.1 (2026-10-09 22:20): blocker bookkeeping added to the open / close planners; motions unchanged
 
 
 def hand_quat_facing(approach, closing) -> np.ndarray:
@@ -135,6 +136,37 @@ class DrawerPrimitive(Primitive):
                 out.append(n)
         return out
 
+    def _note_blockers(self, pairs) -> None:
+        """Bookkeeping for the preparation rules (Amendment 6): which movable objects a colliding configuration touches, by geom / body name
+        prefix. Never changes a planning decision."""
+        if not hasattr(self, "_blockers"):
+            self._blockers = Counter()
+        for n1, n2, _ in pairs:
+            for name in self.s.movable:
+                if n1.startswith(name) or n2.startswith(name):
+                    self._blockers[name] += 1
+
+    def _blockers_tag(self) -> str:
+        bl = getattr(self, "_blockers", None)
+        return (";blockers=" + ",".join(f"{n}:{c}" for n, c in bl.most_common())) if bl else ""
+
+    def _name_cartesian_blockers(self, p_from, p_to, hq, q_init, ctx, method: str) -> None:
+        """After the planner's straight segment failed at step k of n, re-check the steps up to k to name the colliding objects (bookkeeping
+        only; called inside the drawer's posed context)."""
+        try:
+            k, n = (int(v) for v in method.split("@")[1].split("/"))
+        except (IndexError, ValueError):
+            return
+        q = np.asarray(q_init, float); p_from = np.asarray(p_from, float); p_to = np.asarray(p_to, float)
+        for i in range(1, min(k, n - 1) + 1):
+            r = self._ik(p_from + (p_to - p_from) * (i / (n - 1)), hq, init=q)
+            if not r.ok:
+                return
+            res = self.w.check(r.q, ctx)
+            if not res.free:
+                self._note_blockers(res.pairs); return
+            q = r.q
+
     def _straight_motion(self, level: str, q_cfg, hq, tcp_from, direction, length: float, q_from: float, q_to: float, poses: dict, finger_opening: float):
         """Straight TCP line of `length` along `direction`; the drawer opening moves linearly from q_from to q_to with the hand, and so do the
         objects inside it; each waypoint checked with the gripper exempt from contacts with this drawer. Returns (configurations, drawer
@@ -159,6 +191,8 @@ class DrawerPrimitive(Primitive):
             ctx = CheckContext(poses=moved, finger_opening=finger_opening)
             with self._posed(level, qd, True):
                 free = self.pl._free(r.q, ctx)
+                if not free:
+                    self._note_blockers(self.w.check(r.q, ctx).pairs)
             if not free:
                 return None, None, f"collision@{i}/{n}"
             path.append(r.q); qs.append(qd); q = r.q
@@ -169,6 +203,7 @@ class DrawerPrimitive(Primitive):
         bar = self.cab.bar_pos(level, q0)
         ctx = CheckContext(poses=poses, finger_opening=self.dp.approach_opening)
         tried = []
+        self._blockers = Counter()
         for pitch in self.dp.pitches:
             a, c = self.approach_axes(pitch)
             for flip in (1.0, -1.0):
@@ -178,13 +213,18 @@ class DrawerPrimitive(Primitive):
                 with self._posed(level, q0, False):
                     for init in [None] + self.k.SEEDS:
                         r = self._ik(pre, hq, init=init)
-                        if r.ok and self.w.check(r.q, ctx).free:
-                            best = r; break
+                        if r.ok:
+                            res = self.w.check(r.q, ctx)
+                            if res.free:
+                                best = r; break
+                            self._note_blockers(res.pairs)
                 tag = f"p{pitch:.2f}f{flip:+.0f}"
                 if best is None:
                     tried.append(f"{tag}:no_pregrasp"); continue
                 with self._posed(level, q0, True):
                     desc = self.pl.cartesian_path(pre, bar, hq, best.q, ctx, step=0.005)
+                    if desc.path is None:
+                        self._name_cartesian_blockers(pre, bar, hq, best.q, ctx, desc.method)
                 if desc.path is None:
                     tried.append(f"{tag}:{desc.method}"); continue
                 length = q0 - q_target
@@ -195,9 +235,11 @@ class DrawerPrimitive(Primitive):
                     app = self.pl.plan(q_start, best.q, ctx, lift_z=self.s.table_top + self.p.transport_z_above_table, budget_s=self.p.grasp_plan_budget_s, seed=seed)
                 if app.path is None:
                     tried.append(f"{tag}:{app.method}"); continue
+                self.last_open_blockers = dict(self._blockers)
                 return OpenPlan(level, q0, q_target, pitch, flip, hq, bar, pre, best.q, app.path, desc.path, pull, qs,
                                 StageLog("open_plan", True, time.time() - t0, f"{tag};approach={app.method};tried={tried}"))
-        self._last_fail = StageLog("open_plan", False, time.time() - t0, ";".join(tried) or "no_candidates")
+        self.last_open_blockers = dict(self._blockers)
+        self._last_fail = StageLog("open_plan", False, time.time() - t0, (";".join(tried) or "no_candidates") + self._blockers_tag())
         return None
 
     def plan_close(self, level: str, q0: float, q_start, seed: int, poses: dict) -> OpenPlan | None:
@@ -206,6 +248,7 @@ class DrawerPrimitive(Primitive):
         bar = self.cab.bar_pos(level, q0)
         ctx = CheckContext(poses=poses, finger_opening=0.0)
         tried = []
+        self._blockers = Counter()
         lo, hi = self.cab.drawers[level].range
         for pitch in self.dp.pitches:
             a, c = self.approach_axes(pitch)
@@ -217,13 +260,18 @@ class DrawerPrimitive(Primitive):
                 with self._posed(level, q0, False):
                     for init in [None] + self.k.SEEDS:
                         r = self._ik(pre, hq, init=init)
-                        if r.ok and self.w.check(r.q, ctx).free:
-                            best = r; break
+                        if r.ok:
+                            res = self.w.check(r.q, ctx)
+                            if res.free:
+                                best = r; break
+                            self._note_blockers(res.pairs)
                 tag = f"p{pitch:.2f}f{flip:+.0f}"
                 if best is None:
                     tried.append(f"{tag}:no_prepush"); continue
                 with self._posed(level, q0, True):
                     desc = self.pl.cartesian_path(pre, contact, hq, best.q, ctx, step=0.005)
+                    if desc.path is None:
+                        self._name_cartesian_blockers(pre, contact, hq, best.q, ctx, desc.method)
                 if desc.path is None:
                     tried.append(f"{tag}:{desc.method}"); continue
                 length = (hi - q0) + self.dp.push_overshoot          # to the stop and a little beyond (the stop ends the motion)
@@ -234,9 +282,11 @@ class DrawerPrimitive(Primitive):
                     app = self.pl.plan(q_start, best.q, ctx, lift_z=self.s.table_top + self.p.transport_z_above_table, budget_s=self.p.grasp_plan_budget_s, seed=seed)
                 if app.path is None:
                     tried.append(f"{tag}:{app.method}"); continue
+                self.last_close_blockers = dict(self._blockers)
                 return OpenPlan(level, q0, hi, pitch, flip, hq, contact, pre, best.q, app.path, desc.path, push, qs,
                                 StageLog("close_plan", True, time.time() - t0, f"{tag};approach={app.method};tried={tried}"))
-        self._last_fail = StageLog("close_plan", False, time.time() - t0, ";".join(tried) or "no_candidates")
+        self.last_close_blockers = dict(self._blockers)
+        self._last_fail = StageLog("close_plan", False, time.time() - t0, (";".join(tried) or "no_candidates") + self._blockers_tag())
         return None
 
     # ------------------------------------------------------------------ execution helpers

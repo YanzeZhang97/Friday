@@ -47,3 +47,16 @@ def test_zone_geometry_and_sampler_without_simulator():
     assert valid_poses(lay.poses, z, allow_in_s=(lay.neighbors[0],), hidden=lay.hidden)
     lay2 = sample_parent(rng, z, KITCHEN_B, DEFAULT_GRIPPER, "top", None, hidden_p=0.0)
     assert lay2 is not None and not lay2.o1_in_sweep and lay2.hidden is None
+
+
+def test_outer_mode_offset_picks_the_outermost_surface():
+    """W2 v2: a big peak behind the closed face (the open tray's back wall), a plateau (the tray floor) and the panel's smaller peak far out:
+    the global mode picks the wall, the outermost mode the panel; a thin scatter further out (< 30 points per bin) is ignored."""
+    from cap_pilot.kitchen.judges import mode_offset, outer_mode_offset
+    rng = np.random.default_rng(0)
+    wall = rng.normal(-0.007, 0.0004, 12000); floor = rng.uniform(0.0, 0.12, 3000); panel = rng.normal(0.160, 0.0004, 2800); scatter = rng.uniform(0.17, 0.20, 200)
+    s_vals = np.concatenate([wall, floor, panel, scatter])
+    g, _ = mode_offset(s_vals, -0.012, 0.20)
+    o, n = outer_mode_offset(s_vals, -0.012, 0.20)
+    assert abs(g - (-0.007)) < 0.002 and abs(o - 0.160) < 0.002 and n > 1000
+    assert outer_mode_offset(np.array([]), -0.012, 0.20) == (None, 0)

@@ -52,6 +52,7 @@ def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("--out", required=True); ap.add_argument("--level", default="top"); ap.add_argument("--n-open", type=int, default=100); ap.add_argument("--n-close", type=int, default=100)
     ap.add_argument("--seed", type=int, default=20261010); ap.add_argument("--r-box", default=None, help="x_lo,x_hi,y_lo,y_hi of R (defaults to layouts_kitchen.R_DEFAULT)")
+    ap.add_argument("--w2", default="v1", choices=("v1", "v2"), help="W2 rule: v1 = the frozen global mode (Section 4); v2 = the outermost mode with the handle bar excluded (Amendments 5 (i) / 6); the other rule's median is recorded as q_hat_alt")
     a = ap.parse_args()
     out = os.path.abspath(a.out)
     if os.path.exists(out) and (not os.path.isdir(out) or os.listdir(out)):
@@ -60,11 +61,11 @@ def main():
     cfg = KITCHEN_B; load_specs(cfg)
     s = KitchenScene(config=cfg); k = Kin(s.base_pos); w = ArticulatedWorld(s, k); pl = Planner(k, w)
     prim = DrawerPrimitive(s, k, w, pl, PrimitiveParams(contact_close_steps=0), DrawerParams())
-    vis = VisualOpening(s, cfg.cameras); cab = s.cabinet; lv = a.level
+    vis = VisualOpening(s, cfg.cameras, rule=("outermost" if a.w2 == "v2" else "global"), exclude_bar=(a.w2 == "v2")); cab = s.cabinet; lv = a.level
     r_box = tuple(float(v) for v in a.r_box.split(",")) if a.r_box else LK.R_DEFAULT
     zones = LK.zones_from_scene(s, lv, r_box=r_box)
     pre = os.path.join(HERE, "..", "..", "docs", "capability-drawer-probe-predeclaration.md")
-    meta = {"gate": "K0", "level": lv, "n_open": a.n_open, "n_close": a.n_close, "seed": a.seed, "r_box": list(r_box), "zones": {k2: v for k2, v in zones.__dict__.items() if k2 != "sweep_rect"},
+    meta = {"gate": "K0", "level": lv, "n_open": a.n_open, "n_close": a.n_close, "seed": a.seed, "r_box": list(r_box), "w2": a.w2, "zones": {k2: v for k2, v in zones.__dict__.items() if k2 != "sweep_rect"},
             "started": time.strftime("%Y-%m-%d %H:%M:%S"), "code": {f: _hash(os.path.join(HERE, "..", "cap_pilot", f)) for f in PINNED}, "scripts/run_drawer_k0.py": _hash(os.path.abspath(__file__)),
             "predeclaration_sha1": _hash(pre) if os.path.exists(pre) else None, "drawer_params": prim.dp.__dict__, "primitive_params": prim.p.__dict__, "gpu": os.environ.get("PILOT_GPU"),
             "cabinet_pos": cab.pos.tolist(), "table_top": s.table_top}
@@ -106,7 +107,8 @@ def main():
             rec.update({"record": r.d(), "w2_before": w2b.__dict__, "w2_after": w2a.__dict__, "w1_q": q1, "verdict": verdict, "wall": time.time() - t0,
                         "eval": {"q_truth_after": q_truth, "is_open": bool(q_truth < -0.14), "is_close": bool(q_truth > 0.0), "closed_band": bool(q_truth > -0.005),
                                  "w2_err": None if w2a.q_hat is None else float(w2a.q_hat - q_truth), "w1_err": None if q1 is None else float(q1 - q_truth),
-                                 "w2_before_err": None if w2b.q_hat is None else float(w2b.q_hat - q0)}})
+                                 "w2_before_err": None if w2b.q_hat is None else float(w2b.q_hat - q0),
+                                 "w2_alt_err": None if w2a.q_hat_alt is None else float(w2a.q_hat_alt - q_truth), "w2_before_alt_err": None if w2b.q_hat_alt is None else float(w2b.q_hat_alt - q0)}})
             f.write(json.dumps(rec, default=_default) + "\n"); f.flush(); n_done += 1
             if n_done % 10 == 0 or not r.success:
                 print(f"[{n_done}/{len(jobs)}] {time.time()-t_start:.0f}s {rec['state_id']} {cls} q0 {q0:+.3f} cmd {q_cmd:+.3f} -> truth {q_truth:+.4f} W1 {q1} W2 {w2a.q_hat} verdict {verdict} success {r.success} stage {r.failure_stage} monitor {({k2: r.monitor[k2] for k2 in ('steps', 'stalled', 'slipped', 'hold_steps', 'touch_steps')} if r.monitor else {})}", flush=True)
