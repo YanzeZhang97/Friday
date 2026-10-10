@@ -1,0 +1,16 @@
+== outputs/pilot/drawer_probe_d_top/states.jsonl: states 180, eligible 18 (not eligible: {'no strip relocation': 160, 'no valid placement': 2}); helper rule: {'sweep': 0, 'planner': 12, 'box': 6}; valid placements per eligible state: mean 22.9 of 24.0; frozen-zone valid 13.8
+   variant other (X-prime into the drawer): eligible 4, task 2 attainable by some placement 4
+      blocked (k, n, rate, exact 95%): {'M': (0, 4, 0.0, (0.0, 0.602)), 'J': (0, 4, 0.0, (0.0, 0.602)), 'M_near': (0, 4, 0.0, (0.0, 0.602)), 'M_P': (0, 4, 0.0, (0.0, 0.602))}
+      M - J blocked difference 0.000 (paired n 4, parent bootstrap 95% (0.0, 0.0)); J planning time median 0.10 s, p90 0.10 s, tried median 1 candidates; KILL RULE FIRES (|M - J| < 0.03 and time < 1 s)
+   variant self (O back to its spot): eligible 18, task 2 attainable by some placement 18
+      blocked (k, n, rate, exact 95%): {'M': (0, 18, 0.0, (0.0, 0.185)), 'J': (0, 18, 0.0, (0.0, 0.185)), 'M_near': (0, 18, 0.0, (0.0, 0.185)), 'M_P': (1, 18, 0.056, (0.001, 0.273))}
+      M - J blocked difference 0.000 (paired n 18, parent bootstrap 95% (0.0, 0.0)); J planning time median 0.10 s, p90 0.16 s, tried median 1 candidates; KILL RULE FIRES (|M - J| < 0.03 and time < 1 s)
+   rollouts per state mean 126.0 ; wall per eligible state mean 4.9 s
+== outputs/pilot/drawer_probe_d_middle/states.jsonl: states 180, eligible 80 (not eligible: {'no valid placement': 72, 'no strip relocation': 28}); helper rule: {'sweep': 9, 'planner': 71, 'box': 0}; valid placements per eligible state: mean 21.9 of 23.9; frozen-zone valid 12.4
+   variant other (X-prime into the drawer): eligible 34, task 2 attainable by some placement 28
+      blocked (k, n, rate, exact 95%): {'M': (7, 34, 0.206, (0.087, 0.379)), 'J': (0, 28, 0.0, (0.0, 0.123)), 'M_near': (8, 34, 0.235, (0.107, 0.412)), 'M_P': (7, 31, 0.226, (0.096, 0.411))}
+      M - J blocked difference 0.036 (paired n 28, parent bootstrap 95% (0.0, 0.097)); J planning time median 0.18 s, p90 3.20 s, tried median 1 candidates; KILL RULE does not fire (|M - J| < 0.03 and time < 1 s)
+   variant self (O back to its spot): eligible 80, task 2 attainable by some placement 64
+      blocked (k, n, rate, exact 95%): {'M': (18, 80, 0.225, (0.139, 0.332)), 'J': (0, 64, 0.0, (0.0, 0.056)), 'M_near': (17, 80, 0.212, (0.129, 0.318)), 'M_P': (15, 74, 0.203, (0.118, 0.312))}
+      M - J blocked difference 0.031 (paired n 64, parent bootstrap 95% (0.0, 0.109)); J planning time median 0.15 s, p90 3.73 s, tried median 1 candidates; KILL RULE does not fire (|M - J| < 0.03 and time < 1 s)
+   rollouts per state mean 127.4 ; wall per eligible state mean 5.6 s
