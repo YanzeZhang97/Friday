@@ -41,8 +41,8 @@ def test_off_kinds():
     ctx = fake_ctx(_FakeMolmo(SOUP)); corr = SimpleNamespace(frozen=False)
     scfg = L.step_config("B2", 30.0, memory_off=("B", "E"))
     info = L.apply_memory_switches(scfg, ctx.table, corr, ctx)
-    assert ctx.table.off_routines == {"Act"} and ctx.use_bindings is False and ctx.learn_knowledge is False and corr.frozen is False and scfg.learn is True
-    assert info["off"] == ["B", "E"] and info["table_off_routines"] == ["Act"]
+    assert ctx.table.off_routines == {"Act", "Handler"} and ctx.use_bindings is False and ctx.learn_knowledge is False and corr.frozen is False and scfg.learn is True
+    assert info["off"] == ["B", "E"] and info["table_off_routines"] == ["Act", "Handler"]
     ctx2 = fake_ctx(_FakeMolmo(SOUP)); corr2 = SimpleNamespace(frozen=False)
     L.apply_memory_switches(L.step_config("B2", 30.0, memory_off=("T",)), ctx2.table, corr2, ctx2)
     assert ctx2.table.off_routines == {"GroundHome", "VerifyMarked", "ObserveView", "AskUser", "YesNoCheck", "Reliability"} and corr2.frozen is True and ctx2.use_bindings is True

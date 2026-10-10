@@ -7,7 +7,8 @@
   "AskUser": 30.0,
   "Act": 0.0,
   "YesNoCheck": 0.3,
-  "Reliability": 0.0
+  "Reliability": 0.0,
+  "Handler": 0.0
  },
  "entries": [
   {
@@ -253,6 +254,18 @@
    },
    "p": 0.0,
    "source": "commit 2 Task 3: WEIGHTS['vlm_yesno_agent'] (D4 / R-68: 0.0)"
+  },
+  {
+   "routine": "Handler.reperceive_then_grasp.success",
+   "condition": {},
+   "p": 0.5,
+   "source": "commit 2 Task 5: declared, uninformative; keyed by the failure signature (signal, conclusion, shape_bin) as it learns"
+  },
+  {
+   "routine": "Handler.clear_nearest_blocker.success",
+   "condition": {},
+   "p": 0.5,
+   "source": "commit 2 Task 5: declared, uninformative; keyed by the failure signature (signal, conclusion, shape_bin) as it learns"
   }
  ]
 }

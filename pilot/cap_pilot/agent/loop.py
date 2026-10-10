@@ -40,9 +40,10 @@ class StepConfig:
     budget: Budget
     memory_off: frozenset = frozenset()      # memory kinds switched off (--memory-off): subset of B, T, E
     memory_freeze: bool = False              # --memory-freeze: nothing is written to any memory
+    recovery: bool = True                    # commit 2 Task 5: the recovery handlers (reperceive_then_grasp, clear_nearest_blocker); False = the v1.1 retry paths (arm A0, the continuity run)
 
 
-def step_config(arm: str, ask_cost: float, memory_off=(), memory_freeze: bool = False, policy: str | None = None) -> StepConfig:
+def step_config(arm: str, ask_cost: float, memory_off=(), memory_freeze: bool = False, policy: str | None = None, recovery: bool = True) -> StepConfig:
     """`policy`: "d15" (commit 2 default, spec v1.2 §3), "ev-v11" (the v1.1 expected-value rule, an ablation) or None (d15; B2-fixed keeps its fixed order)."""
     if arm not in ARMS:
         raise ValueError(f"unknown arm {arm}; one of {ARMS}")
@@ -53,7 +54,7 @@ def step_config(arm: str, ask_cost: float, memory_off=(), memory_freeze: bool = 
     c = StepConfig(arm, oneshot=arm in ("B0", "B1"), grounding=("text" if arm == "B0" else "hybrid"), policy=("fixed" if arm == "B2-fixed" else (policy or "d15")),
                    ask_allowed=arm != "B2-noask", observe_allowed=arm != "B2-noobserve", verify_allowed=arm != "B2-noverify", proactive=arm not in ("B0", "B1", "B2-noproactive"),
                    learn=arm != "B2-frozen", abstain_without_ask=arm == "B2-noask", ask_cost=ask_cost, budget=Budget(),
-                   memory_off=frozenset(memory_off), memory_freeze=bool(memory_freeze))
+                   memory_off=frozenset(memory_off), memory_freeze=bool(memory_freeze), recovery=bool(recovery))
     return c
 
 
@@ -162,22 +163,12 @@ class AgentStep:
         vis = [R.visible(self.ctx.frames_hi[c], cand.center)["visible"] for c in HOME_CAMS for cand in ob.cands_for_marking()]
         return Options(views=views, all_visible=bool(vis) and all(vis), ask_allowed=self.cfg.ask_allowed and not ask_blocked, ask_visible=any(vis))   # R-43
 
-    def _reperceive(self, belief: SceneBelief, target: str) -> None:
-        """After a dropped object: fresh home frames and one more grounding of the target. The old images no longer describe the scene, so their votes and
-        witnesses for the target are dropped (its candidates stay, unsupported) and the new image ids vote afresh (R-30); the old frames are kept alive in
-        ctx.keep because the perception cache keys on the frame array's identity (R-31). The wrist camera is captured where the failed call left the arm,
-        not at its home pose, so its image is filed in ctx.nonhome_images: act neither applies the home-learned corrector to its cloud nor feeds contact
-        learning from it; the agentview is a fixed camera and stays a home image (R-38). The views are planned again around the new leader (R-40)."""
-        ctx = self.ctx
-        ctx.keep.extend([ctx.frames, ctx.frames_hi])
-        ctx.frames, ctx.frames_hi = ctx.est.capture_views(seg=False), ctx.est.capture_views(seg=False, scale=2)
-        ctx.tag = ctx.tag + "+r"
-        ctx.nonhome_images.add(f"{ctx.tag}:robot0_eye_in_hand")
-        ob = belief.objects[target]
-        ob.human = None                                              # a pick names a position that no longer holds; the identity knowledge survives in the binding (R-35)
-        ob.votes.clear(); ob.witnesses.clear(); ob.update_status()
-        self.skills.call("ground_home", ctx, belief, [target], target)
+    def _reperceive(self, belief: SceneBelief, target: str) -> dict:
+        """After a dropped object: fresh home frames and one more grounding of the target (the skill `reperceive_then_grasp`, commit 2; R-30, R-31, R-35,
+        R-38 as before). The views are planned again around the new leader (R-40)."""
+        out = self.skills.call("reperceive_then_grasp", self.ctx, belief, target)
         self._views = None
+        return out
 
     def _observe(self, belief: SceneBelief, ob: ObjectBelief, params: dict, taken=()) -> dict:
         """One view (spec 3.5): available only if the IK solution is free with the leaders and under every alternative of the contested neighbours. A search
@@ -227,6 +218,7 @@ class AgentStep:
         belief_home, decisions = belief.to_dict(), []                     # the episode row's home snapshot and decision trace (store/episodes.jsonl)
         on_table_yes = False                                               # the task giver said the absent target is on the table (R-41)
         ask_blocked = False                                                # a question was skipped: no further question in this step (R-43)
+        handler = None                                                     # (name, signature) of the recovery handler whose act is pending (commit 2 Task 5)
         policy = POLICIES[cfg.policy]
         rel = Reliabilities(None if "T" in cfg.memory_off else table)                      # learned verdict weights (commit 2); the declared constants when T is off
         lead_home = home_leader
@@ -318,6 +310,20 @@ class AgentStep:
             redecide = False
             if rec_call is None and info.get("blocked"):
                 blocked_log.append(info["blocked"])
+                lead0 = ob.leader()[0]
+                if cfg.recovery and not cfg.oneshot and handler is None:
+                    # commit 2 Task 5: the handler for `blocked` relocates the nearest blocker to P, then the scene is re-perceived and the act retried once
+                    sigma = {"signal": "blocked", "conclusion": ("blocked1" if len(info["blocked"]) == 1 else "blocked2+"), "shape_bin": (lead0.shape_bin if lead0 else None)}
+                    h_rec, h_info = self.skills.call("clear_nearest_blocker", ctx, belief, target, info["blocked"], attempt_id + "-h", rng)
+                    a_rec["handler"] = {k: v for k, v in h_info.items() if k != "plan_state_info"}
+                    if h_rec is not None:
+                        self.call_records.append(h_rec); self.run_records.append(run_record_from_call(h_rec, skill="clear_nearest_blocker")); self._refresh_truth()
+                        attempts.append({"attempt_id": attempt_id + "-h", "leader_landing": self._landing(ob.leader()[0]), "candidate_landings": {}, "handler": "clear_nearest_blocker", "moved": h_info.get("moved")})
+                        charge(a_rec, float(h_rec.sim_seconds))
+                        self._reperceive(belief, target)
+                        handler = ("clear_nearest_blocker", sigma); counters.grasp_attempts += 1
+                        a_rec["result"] = {"acted": False, "blocked": info["blocked"], "status_before_act": status_before_act, "retry": "blocker cleared and re-perceived", "handler": "clear_nearest_blocker", "moved": h_info.get("moved")}
+                        evidence = []; continue
                 for n in info["blocked"]:
                     if cfg.verify_allowed:
                         self.skills.call("verify_marked", ctx, belief.objects[n], belief=belief); charge(a_rec, table.cost("VerifyMarked"))
@@ -327,6 +333,8 @@ class AgentStep:
                     attempt["attempt_id"] = attempt_id + "-r"
                     rec_call, info = self.skills.call("act", ctx, belief, target, DESTS[dest], attempt_id + "-r", rng, hypotheses_cap=0, refit=not cfg.oneshot)
             acted = rec_call is not None
+            if acted and handler is not None:                                            # the handler's own entry learns from the act it prepared (label-free: the executor's outcome)
+                upd(f"Handler.{handler[0]}.success", handler[1], bool(rec_call.success), 1.0); a_rec["after_handler"] = handler[0]; handler = None
             if acted:
                 attempts.append(attempt); self.call_records.append(rec_call); self.run_records.append(run_record_from_call(rec_call)); self._refresh_truth()     # attempts[i] describes call_records[i]
                 charge(a_rec, float(rec_call.sim_seconds))
@@ -377,12 +385,18 @@ class AgentStep:
                 if phys.get("closed_on_nothing") and lead is not None:                   # grasp_attempts counts a retry that runs (fixed after the runs)
                     counters.grasp_attempts += 1
                     ob.refuted.append(lead.id); ob.update_status(); belief.apply_duplicate_claims(ctx.knowledge.distinct_pairs()); evidence = []; a_rec["result"]["retry"] = "leader refuted"
+                    if cfg.recovery:                                                     # commit 2 Task 5: no_hold -> reperceive_then_grasp (the refuted leader stays refuted)
+                        self._reperceive(belief, target); counters.verified = not cfg.verify_allowed; a_rec["result"]["retry"] = "leader refuted, re-perceived"
+                        handler = ("reperceive_then_grasp", {"signal": "no_hold", "conclusion": "ok", "shape_bin": lead.shape_bin})
                     if not ob.cands_for_marking():
                         self._views = None                                               # nothing live left: the search is planned around the fallback centre (ruling E9)
                     continue
                 if rec_call.failure_stage in ("lift", "transport_exec"):
                     counters.grasp_attempts += 1
-                    self._reperceive(belief, target); counters.verified = not cfg.verify_allowed; evidence = []; a_rec["result"]["retry"] = "re-perceived"; continue   # new image set: VerifyMarked may run once more (where the arm allows it)
+                    self._reperceive(belief, target); counters.verified = not cfg.verify_allowed; evidence = []; a_rec["result"]["retry"] = "re-perceived"   # new image set: VerifyMarked may run once more (where the arm allows it)
+                    if cfg.recovery:
+                        handler = ("reperceive_then_grasp", {"signal": rec_call.failure_stage, "conclusion": "ok", "shape_bin": (lead.shape_bin if lead else None)})
+                    continue
             break
 
         acted = bool(self.call_records)                                            # the attempts that ran, not the last act tried: a re-decided blocked act ran nothing (parked v1 ruling, fixed before the v1.1 re-run)
@@ -414,6 +428,7 @@ class AgentStep:
                                        "success_step": (len(actions) - 1 if (acted and outcome == "success") else None),      # the index of the act that succeeded; None otherwise
                                        "bindings": {n: {"name_class": o.name_class, "excluded": list(o.excluded)} for n, o in belief.objects.items()},
                                        "recoveries": [a["result"]["retry"] for a in actions if isinstance(a.get("result"), dict) and a["result"].get("retry")],
+                                       "handlers": [a["handler"] for a in actions if a.get("handler")], "recovery": cfg.recovery,
                                        "updates": updates, "verdict": (None if verdict is None else verdict.to_dict()), "outcome_agent": outcome, "time_s": float(time_s),
                                        "questions": counters.questions, "memory": {"learn": cfg.learn, "off": sorted(cfg.memory_off), "freeze": cfg.memory_freeze}})
         eval_rec = {**self.base, **self.eval_base, "plan": plan, "call_index": call_index, "call_id": call_id, "target": target, "arm": cfg.arm,

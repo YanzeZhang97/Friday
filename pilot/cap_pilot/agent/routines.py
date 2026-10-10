@@ -11,7 +11,7 @@ from cap_pilot.perception import fit_obb, yaw_from_obb, estimate_to_state, Objec
 from cap_pilot.amodal import shape_features, observation_from_contact
 from cap_pilot.observe import AGREE_M, TIER, FAMILY, camera_pose, candidate_views, horizontal_dir, reachability, PosedWristCapture
 from cap_pilot.observe_measure import single_view_estimate, HOME_CAMS
-from cap_pilot.primitive import stable_seed
+from cap_pilot.primitive import stable_seed, P_REGION
 from cap_pilot.agent.belief import SceneBelief, ObjectBelief, Candidate, Witness, extent_flags, ordered_extent
 from cap_pilot.agent.decide import n_cands_bin
 from cap_pilot.agent.knowledge import apply_bindings, Knowledge
@@ -466,3 +466,33 @@ def learn_from_contact(ctx: Context, rec, geometry: dict | None, target: str):
 def physical_evidence(rec) -> Evidence:
     """Physical outcome of a call from its agent-visible RunRecord (records.py): placed = the executor's own dest check, closed on nothing = gap below 4 mm."""
     return evidence_from_run(run_record_from_call(rec))
+
+
+# ---------------------------------------------------------------------- commit 2, Task 5: recovery handlers as skills (spec v1.2 2.2)
+def reperceive_then_grasp(ctx: Context, belief: SceneBelief, target: str) -> dict:
+    """The handler after `no_hold` (closed on nothing) or a lost hold (lift / transport failed): fresh home frames, the target's old votes and witnesses
+    dropped (the images no longer describe the scene, R-30), the old frames kept alive for the cache (R-31), the wrist image filed as non-home (R-38),
+    one more grounding of the target; the grasp that follows is the loop's next act. Returns what it did (agent-visible)."""
+    ctx.keep.extend([ctx.frames, ctx.frames_hi])
+    ctx.frames, ctx.frames_hi = ctx.est.capture_views(seg=False), ctx.est.capture_views(seg=False, scale=2)
+    ctx.tag = ctx.tag + "+r"
+    ctx.nonhome_images.add(f"{ctx.tag}:robot0_eye_in_hand")
+    ob = belief.objects[target]
+    ob.human = None
+    ob.votes.clear(); ob.witnesses.clear(); ob.update_status()
+    ground_home(ctx, belief, [target], target)
+    return {"handler": "reperceive_then_grasp", "tag": ctx.tag, "status_after": ob.status, "leader": (None if ob.leader()[0] is None else ob.leader()[0].id)}
+
+
+def clear_nearest_blocker(ctx: Context, belief: SceneBelief, target: str, blocked: list, call_id: str, rng) -> tuple:
+    """The handler after `blocked` (an alternative of a contested neighbour would take another grasp or none, R-26): the blocking neighbour whose leader
+    stands nearest to the target's leader is relocated to the fixed region P (D22) by the executor on the belief's planning state; the act follows as the
+    loop's next attempt. Returns (the executor's CallRecord or None, info)."""
+    tgt = belief.objects[target].leader()[0]
+    cands = [(float(np.linalg.norm(belief.objects[n].leader()[0].xy - tgt.xy)), n) for n in blocked if belief.objects[n].leader()[0] is not None] if tgt is not None else []
+    if not cands:
+        return None, {"handler": "clear_nearest_blocker", "skipped": "no blocker with a leader", "blocked": list(blocked)}
+    _, mover = min(cands)
+    st, info = plan_state(ctx, belief)
+    rec = ctx.prim.execute(mover, P_REGION, call_id, rng, plan_state=st)
+    return rec, {"handler": "clear_nearest_blocker", "moved": mover, "dest": "P", "blocked": list(blocked), "plan_state_info": {k: info.get(k) for k in ("unperceived", "poses")}}

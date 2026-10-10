@@ -26,7 +26,7 @@ class _Rec:
 
 def _step(ctx, arm, tmp_path, truth, eval_base=None):
     wa, we = Writer(str(tmp_path / "steps.jsonl")), Writer(str(tmp_path / "steps.eval.jsonl"))
-    return L.AgentStep(ctx, L.step_config(arm, 30.0, policy="ev-v11"), wa, we, truth, BASE, eval_base=eval_base), wa, we
+    return L.AgentStep(ctx, L.step_config(arm, 30.0, policy="ev-v11", recovery=False), wa, we, truth, BASE, eval_base=eval_base), wa, we
 
 
 def _eval(tmp_path):

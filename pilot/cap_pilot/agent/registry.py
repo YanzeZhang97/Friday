@@ -41,6 +41,10 @@ SKILLS = (
                "Act.release": "the object was placed (the release phase ok by the executor's dest check)",
                "Act.post": "the verifier's verdict was success (the post phase; learned from non-ambiguous verdicts)"}, "Act"),
     SkillSpec("learn_from_contact", "learn", "B", (), {}, None),
+    SkillSpec("reperceive_then_grasp", "act", "B", ("Handler.reperceive_then_grasp.success",),
+              {"Handler.reperceive_then_grasp.success": "after a closed-on-nothing or a lost hold, the re-perceived target was grasped and placed at the next act (commit 2 Task 5)"}, "Handler"),
+    SkillSpec("clear_nearest_blocker", "act", "B", ("Handler.clear_nearest_blocker.success",),
+              {"Handler.clear_nearest_blocker.success": "after a blocked act, the nearest blocker was relocated to P and the next act placed the target (commit 2 Task 5)"}, "Handler"),
 )
 
 

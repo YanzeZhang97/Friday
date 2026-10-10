@@ -5,7 +5,7 @@ from cap_pilot.agent import routines as R
 
 HERE = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 PRIORS = json.load(open(os.path.join(HERE, "cap_pilot", "agent", "priors_v1.json")))
-SKILL_NAMES = ("ground_home", "verify_marked", "observe_view", "ask_user", "clarify_pair", "yes_no_check", "plan_state", "act", "learn_from_contact")
+SKILL_NAMES = ("ground_home", "verify_marked", "observe_view", "ask_user", "clarify_pair", "yes_no_check", "plan_state", "act", "learn_from_contact", "reperceive_then_grasp", "clear_nearest_blocker")
 
 
 def test_every_skill_is_a_routine_and_resolves_at_call_time(monkeypatch):
@@ -32,7 +32,7 @@ def test_kinds():
     assert reg.kind_of_entry("Act.success|clearance_bin=near,shape_bin=flat") == "B" and reg.kind_of_entry("VerifyMarked.right") == "T" and reg.kind_of_entry("GroundHome") == "T"
     assert reg.kind_of_entry("Nothing.here") is None
     assert reg.kind_of_entry("cost:Act") == "B" and reg.kind_of_entry("cost:VerifyMarked|phase=all") == "T" and reg.kind_of_entry("Act.engage|conclusion=ok,shape_bin=flat") == "B"
-    assert reg.routines_of_kind("B") == {"Act"} and reg.routines_of_kind("T") == {"GroundHome", "VerifyMarked", "ObserveView", "AskUser", "YesNoCheck", "Reliability"} and reg.routines_of_kind("E") == set()
+    assert reg.routines_of_kind("B") == {"Act", "Handler"} and reg.routines_of_kind("T") == {"GroundHome", "VerifyMarked", "ObserveView", "AskUser", "YesNoCheck", "Reliability"} and reg.routines_of_kind("E") == set()
     assert reg.spec("clarify_pair").memory_kind == "E" and reg.event_of("ObserveView.resolves").startswith("the status becomes confirmed")
 
 
