@@ -134,3 +134,12 @@ def test_missing_knowledge_file_on_either_side_is_different(tmp_path):
     rep = E.compare_runs(a, b)
     assert not rep.identical and rep.files["store/knowledge_scene1.json"] == {"(missing on a side)": 1}
     assert not E.compare_runs(b, a).identical
+
+
+def test_record_replay_mode_ignores_only_the_cache_mode_field(tmp_path):
+    a = _run_dir(tmp_path, "a", STATES, extra_meta={"perception_cache": {"mode": "replay", "dir": "/c", "tag": "t"}})
+    b = _run_dir(tmp_path, "b", STATES, extra_meta={"perception_cache": {"mode": "record", "dir": "/c", "tag": "t"}})
+    assert not E.compare_runs(a, b, cross_version=True).identical
+    assert E.compare_runs(a, b, cross_version=True, record_replay=True).identical
+    c = _run_dir(tmp_path, "c", STATES, extra_meta={"perception_cache": {"mode": "record", "dir": "/other", "tag": "t"}})
+    assert not E.compare_runs(a, c, cross_version=True, record_replay=True).identical          # another cache: still a difference

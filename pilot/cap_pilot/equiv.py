@@ -15,6 +15,8 @@ EXCLUDE = {"calls.eval.jsonl": ("plan_wall", "rollout.wall", "stages[].wall"),
 # Across code versions the module hashes differ by construction (B-0016 ②).
 EXCLUDE_CROSS_VERSION = {"meta.json": ("version", "code.*"), "store/capability.json": ("version",), "store/corrector.json": ("version",),
                          "store/meta.json": ("version",), "store/knowledge_*.json": ("version",), "store/cases.jsonl": ("version",)}
+# A replay run against its own recording differs in the cache mode by construction (same cache directory and tag).
+EXCLUDE_RECORD_REPLAY = {"meta.json": ("perception_cache.mode",)}
 # Keys the v1.2 code adds to meta.json: allowed on one side only.
 ALLOWED_NEW_KEYS = {"meta.json": ("core_version", "executor_version", "perception_version", "adapter_version", "pinned_core", "pinned_executor", "pinned_perception",
                                   "tool_tag", "perception_cache", "memory", "stamps", "stamps_read_rule", "family", "privileges")}
@@ -75,9 +77,9 @@ def diff(a, b, path: str = "", out: Counter | None = None, allowed_new: tuple = 
     return out
 
 
-def patterns_for(rel: str, cross_version: bool) -> tuple:
+def patterns_for(rel: str, cross_version: bool, record_replay: bool = False) -> tuple:
     pats = ()
-    for table in ((EXCLUDE, EXCLUDE_CROSS_VERSION) if cross_version else (EXCLUDE,)):
+    for table in (EXCLUDE,) + ((EXCLUDE_CROSS_VERSION,) if cross_version else ()) + ((EXCLUDE_RECORD_REPLAY,) if record_replay else ()):
         for glob, p in table.items():
             if fnmatch.fnmatch(rel, glob):
                 pats += tuple(p)
@@ -136,7 +138,7 @@ def _belongs(name: str, tags: set, plans: tuple) -> bool:
     return any(name.startswith(t + "_") for t in tags)
 
 
-def compare_runs(a: str, b: str, cross_version: bool = False, prefix: bool = False, images: bool = True) -> Report:
+def compare_runs(a: str, b: str, cross_version: bool = False, prefix: bool = False, images: bool = True, record_replay: bool = False) -> Report:
     rep = Report()
     knowledge = sorted(_knowledge_files(a) | _knowledge_files(b))                        # a file present on one side only counts as a difference
     json_files = ["meta.json"] + ([] if prefix else list(STORE_JSON) + [f"store/{f}" for f in knowledge])
@@ -152,7 +154,7 @@ def compare_runs(a: str, b: str, cross_version: bool = False, prefix: bool = Fal
         fa, fb = os.path.join(a, rel), os.path.join(b, rel)
         if not (os.path.exists(fa) and os.path.exists(fb)):
             rep.files[rel] = {"(missing on a side)": 1}; continue
-        pats = patterns_for(rel, cross_version)
+        pats = patterns_for(rel, cross_version, record_replay)
         da, db = json.load(open(fa)), json.load(open(fb)); extra = Counter()
         if prefix and rel == "meta.json":                                               # a --limit run records its own state count: it must be the prefix's, and it differs from the full run's by construction
             if da.get("n_states") != len(jobs):
@@ -167,7 +169,7 @@ def compare_runs(a: str, b: str, cross_version: bool = False, prefix: bool = Fal
         fa, fb = os.path.join(a, rel), os.path.join(b, rel)
         if not (os.path.exists(fa) and os.path.exists(fb)):
             rep.files[rel] = {"(missing on a side)": 1}; continue
-        pats = patterns_for(rel, cross_version)
+        pats = patterns_for(rel, cross_version, record_replay)
         ra, rb = _load_jsonl(fa), _load_jsonl(fb)
         if jobs is not None:
             ra, rb = select_rows(ra, jobs, rel), select_rows(rb, jobs, rel)
