@@ -38,15 +38,35 @@ class StepConfig:
     abstain_without_ask: bool
     ask_cost: float
     budget: Budget
+    memory_off: frozenset = frozenset()      # memory kinds switched off (--memory-off): subset of B, T, E
+    memory_freeze: bool = False              # --memory-freeze: nothing is written to any memory
 
 
-def step_config(arm: str, ask_cost: float) -> StepConfig:
+def step_config(arm: str, ask_cost: float, memory_off=(), memory_freeze: bool = False) -> StepConfig:
     if arm not in ARMS:
         raise ValueError(f"unknown arm {arm}; one of {ARMS}")
+    if not set(memory_off) <= {"B", "T", "E"}:
+        raise ValueError(f"unknown memory kind in {tuple(memory_off)}; B, T or E")
     c = StepConfig(arm, oneshot=arm in ("B0", "B1"), grounding=("text" if arm == "B0" else "hybrid"), policy=("fixed" if arm == "B2-fixed" else "ev"),
                    ask_allowed=arm != "B2-noask", observe_allowed=arm != "B2-noobserve", verify_allowed=arm != "B2-noverify", proactive=arm not in ("B0", "B1", "B2-noproactive"),
-                   learn=arm != "B2-frozen", abstain_without_ask=arm == "B2-noask", ask_cost=ask_cost, budget=Budget())
+                   learn=arm != "B2-frozen", abstain_without_ask=arm == "B2-noask", ask_cost=ask_cost, budget=Budget(),
+                   memory_off=frozenset(memory_off), memory_freeze=bool(memory_freeze))
     return c
+
+
+def apply_memory_switches(scfg: StepConfig, table, corrector, ctx) -> dict:
+    """--memory-freeze: nothing is written (table, corrector, knowledge); --memory-off K: kind K is neither read nor written (B / T entries answer with their
+    declared priors; E bindings are not applied; the corrector, T with a B stamp, is frozen under T). Defaults leave everything as v1.1."""
+    from cap_pilot.agent.registry import DEFAULT
+    off = set(scfg.memory_off)
+    table.off_routines = set().union(*(DEFAULT.routines_of_kind(k) for k in off)) if off else set()
+    if scfg.memory_freeze:
+        scfg.learn = False
+    if corrector is not None and (scfg.memory_freeze or "T" in off):
+        corrector.frozen = True
+    ctx.use_bindings = "E" not in off
+    ctx.learn_knowledge = not (scfg.memory_freeze or "E" in off)
+    return {"off": sorted(off), "freeze": bool(scfg.memory_freeze), "table_off_routines": sorted(table.off_routines), "learn": bool(scfg.learn)}
 
 
 class TextAsHybrid:
@@ -208,7 +228,9 @@ class AgentStep:
 
         def upd(routine, cond, success, weight):
             if cfg.learn and weight > 0 and not table.read_only:                 # a table from another module version predicts but is never updated (spec 5)
-                u = table.update(routine, cond, bool(success), float(weight)); u["routine"] = routine; u["success"] = bool(success); updates.append(u)
+                u = table.update(routine, cond, bool(success), float(weight))
+                if u is not None:                                                # None: the entry's kind is switched off (--memory-off)
+                    u["routine"] = routine; u["success"] = bool(success); updates.append(u)
 
         def charge(rec_, seconds):                                          # an action's cost_s is exactly what it added to time_s (R-37)
             nonlocal time_s
@@ -315,7 +337,7 @@ class AgentStep:
                         for routine, cond in pending:
                             upd(routine, cond, False, verdict.weight)
                     pending = []
-                    if verdict.outcome == "success" and lead is not None and lead.extent:
+                    if verdict.outcome == "success" and lead is not None and lead.extent and ctx.learn_knowledge:
                         ctx.knowledge.record_extent(lead.shape_bin, lead.extent)
                 geo = getattr(ctx, "_last_geometry", None)
                 learn = self.skills.call("learn_from_contact", ctx, rec_call, geo, target)
@@ -365,7 +387,7 @@ class AgentStep:
                                        "bindings": {n: {"name_class": o.name_class, "excluded": list(o.excluded)} for n, o in belief.objects.items()},
                                        "recoveries": [a["result"]["retry"] for a in actions if isinstance(a.get("result"), dict) and a["result"].get("retry")],
                                        "updates": updates, "verdict": (None if verdict is None else verdict.to_dict()), "outcome_agent": outcome, "time_s": float(time_s),
-                                       "questions": counters.questions, "memory": {"learn": cfg.learn}})
+                                       "questions": counters.questions, "memory": {"learn": cfg.learn, "off": sorted(cfg.memory_off), "freeze": cfg.memory_freeze}})
         eval_rec = {**self.base, **self.eval_base, "plan": plan, "call_index": call_index, "call_id": call_id, "target": target, "arm": cfg.arm,
                     "home_leader_landing": home_landing, "target_right_before_act": (all(x["leader_landing"] == target for x in attempts) if attempts else None),
                     "acted_on_wrong": any(x["leader_landing"] != target for x in attempts), "attempts": attempts,      # every executed attempt counts (R-36)

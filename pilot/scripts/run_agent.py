@@ -26,7 +26,7 @@ from cap_pilot.agent import routines as R  # noqa: E402
 from cap_pilot.agent import verify as V  # noqa: E402
 from cap_pilot.agent.belief import SceneBelief  # noqa: E402
 from cap_pilot.agent.capability import load_priors  # noqa: E402
-from cap_pilot.agent.loop import AgentStep, ARMS, step_config  # noqa: E402
+from cap_pilot.agent.loop import AgentStep, ARMS, step_config, apply_memory_switches  # noqa: E402
 from cap_pilot.agent.oracle_user import OracleTaskGiver  # noqa: E402
 from cap_pilot.agent.persist import Store, module_version, guard_record  # noqa: E402
 from cap_pilot.agent.priors import LanguagePriors  # noqa: E402
@@ -75,6 +75,8 @@ def main():
     ap.add_argument("--perception-cache", default=None, help="record-replay cache directory for the perception servers (cap_pilot.replay)")
     ap.add_argument("--cache-mode", default="off", choices=("off", "record", "replay"))
     ap.add_argument("--tool-tag", default=None, help="models and servers behind the cache keys, e.g. 'sam3=<ckpt>;molmo=allenai/Molmo2-8B'; required with record / replay")
+    ap.add_argument("--memory-off", default="", help="memory kinds switched off, comma-separated subset of B,T,E (spec §5.1 item 5)")
+    ap.add_argument("--memory-freeze", action="store_true", help="no memory of any kind is updated")
     a = ap.parse_args()
     out = os.path.abspath(a.out)
     if os.path.exists(out) and (not os.path.isdir(out) or os.listdir(out)):
@@ -113,9 +115,10 @@ def main():
         corrector = store.load_corrector(lambda: AmodalCorrector("binned", "contact", seed=a.order_seed))
         lp = LanguagePriors(a.molmo_url, os.path.join(HERE, "..", "..", "outputs", "pilot", "agent_language_priors.json"))
         vocab_list = sorted(set(cfg.prompts.values())); pairs = lp.pairs(vocab_list); vocab = ", ".join(vocab_list)
-        scfg = step_config(a.arm, a.ask_cost)
+        scfg = step_config(a.arm, a.ask_cost, memory_off=[k for k in a.memory_off.split(",") if k], memory_freeze=a.memory_freeze)
         if table.read_only:
             scfg.learn = False
+        memory_meta = {"off": sorted(scfg.memory_off), "freeze": bool(scfg.memory_freeze), "learn": bool(scfg.learn and not scfg.memory_freeze)}
         lays = load(os.path.join(a.layouts_from, "layouts.json"))
         jobs = [(l, k) for l in lays for k in range(a.perturbations)]
         jobs = [jobs[i] for i in np.random.default_rng(a.order_seed).permutation(len(jobs))][: (a.limit or None)]
@@ -126,7 +129,7 @@ def main():
                    "corrector_reset": store.meta["corrector_reset"], "table_read_only": bool(table.read_only), "pairs": sorted(list(p) for p in pairs), "vocab": vocab_list, "prompts": cfg.prompts, "sam3": a.sam3_url,
                    "molmo": a.molmo_url, "molmo_model": molmo.model, "perception_cache": {"mode": a.cache_mode, "dir": (None if transport is None else os.path.abspath(a.perception_cache)), "tag": a.tool_tag},
                    "core_version": versions["core"], "executor_version": versions["executor"], "perception_version": versions["perception"],
-                   "pinned_core": list(PINNED_CORE), "pinned_executor": list(PINNED_EXECUTOR), "pinned_perception": list(PINNED_PERCEPTION), "family": FAMILY, "privileges": list(PRIVILEGES), "stamps": current, "stamps_read_rule": stamps_report, "version": version, "started": time.strftime("%Y-%m-%d %H:%M:%S"),
+                   "pinned_core": list(PINNED_CORE), "pinned_executor": list(PINNED_EXECUTOR), "pinned_perception": list(PINNED_PERCEPTION), "family": FAMILY, "privileges": list(PRIVILEGES), "memory": memory_meta, "stamps": current, "stamps_read_rule": stamps_report, "version": version, "started": time.strftime("%Y-%m-%d %H:%M:%S"),
                    "code": {**{f: _hash(os.path.join(HERE, "..", "cap_pilot", f)) for f in PINNED}, "scripts/run_agent.py": _hash(os.path.abspath(__file__))}}
         guard_record(meta, "meta.json"); json.dump(meta, open(os.path.join(out, "meta.json"), "w"), indent=1)       # agent-visible: passes the truth-name guard (R-60)
         wa, we = Writer(os.path.join(out, "steps.jsonl")), Writer(os.path.join(out, "steps.eval.jsonl")); writers += [wa, we]
@@ -161,6 +164,7 @@ def main():
                             oracle=OracleTaskGiver(lambda: truth), geometry=R.CorrectedOBB(corrector, scene.table_top), corrector=corrector, pairs=pairs, vocab=vocab,
                             frames=frames0, frames_hi=frames_hi0, tag=tag0, keep=[], clouds={}, save_image=save_image,
                             shape_prior={pr: lp.shape_bin(pr, vocab_list) for pr in vocab_list})
+            apply_memory_switches(scfg, table, corrector, ctx)                                  # identity by default; the same table / corrector every state
             step = AgentStep(ctx, scfg, wa, we, truth, base, store=store, eval_base=eval_base)
             belief0 = SceneBelief(a.scene, tag0)
             branch["plan"] = None

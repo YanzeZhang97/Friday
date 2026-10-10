@@ -14,7 +14,7 @@ from cap_pilot.observe_measure import single_view_estimate, HOME_CAMS
 from cap_pilot.primitive import stable_seed
 from cap_pilot.agent.belief import SceneBelief, ObjectBelief, Candidate, Witness, extent_flags, ordered_extent
 from cap_pilot.agent.decide import n_cands_bin
-from cap_pilot.agent.knowledge import apply_bindings
+from cap_pilot.agent.knowledge import apply_bindings, Knowledge
 from cap_pilot.agent.marked import shuffled_letters, visible, draw_markers, ask_vocab, ask_yesno, LETTERS
 from cap_pilot.agent.verify import Evidence
 from cap_pilot.agent.records import run_record_from_call, evidence_from_run
@@ -34,6 +34,8 @@ class Context:
     save_image: object = None                      # callable(name, rgb) -> path, or None
     shape_prior: dict = field(default_factory=dict)  # prompt -> expected shape bin from the language prior (logged only in v1, spec 3.3)
     nonhome_images: set = field(default_factory=set)  # image ids of a camera away from its home pose (a re-perception's wrist image): never home-only (R-38)
+    use_bindings: bool = True                      # False: the home's bindings are not applied, as if the environment memory were empty (--memory-off E)
+    learn_knowledge: bool = True                   # False: no binding, fact, clarification or extent is written (--memory-freeze, --memory-off E)
 
 
 def shape_and_correction(corrector, points, center, cam_xyz, cam_name: str, table_top: float) -> tuple:
@@ -122,7 +124,7 @@ def ground_home(ctx: Context, belief: SceneBelief, names: list, target: str) -> 
                 for k, v in flags.items():
                     cand.flags[k] = bool(cand.flags.get(k)) or bool(v)
                 rec["flags"][cand.id] = dict(cand.flags)
-        apply_bindings(ob, ctx.knowledge, ctx.pairs)
+        apply_bindings(ob, (ctx.knowledge if ctx.use_bindings else Knowledge(ctx.knowledge.environment_id)), ctx.pairs)     # off(E): bindings as if empty, name class from the pairs alone
         rec["status"] = ob.update_status()
         out[name] = rec
     belief.apply_duplicate_claims(ctx.knowledge.distinct_pairs())
@@ -279,7 +281,8 @@ def ask_user(ctx: Context, ob: ObjectBelief, kind: str = "which", belief=None) -
     if a in by:
         ob.human, bound = by[a].id, by[a].shape_bin
         kept = ctx.knowledge.bindings.get(ob.prompt, {}).get("excludes", [])          # an earlier pair clarification's exclusion stays
-        ctx.knowledge.bind(ob.prompt, bound, kept, {"kind": "which", "answer": a, "tag": ctx.tag, "image": img_path})
+        if ctx.learn_knowledge:
+            ctx.knowledge.bind(ob.prompt, bound, kept, {"kind": "which", "answer": a, "tag": ctx.tag, "image": img_path})
     elif a == "none":
         ob.refuted.extend(c.id for L, c in zip(letters, cands) if vis[L]["visible"] and c.id not in ob.refuted)      # the drawn candidates only
     _recheck_duplicates(ctx, belief)
@@ -321,16 +324,17 @@ def clarify_pair(ctx: Context, belief: SceneBelief, prompt_a: str, prompt_b: str
             ob.human = own.id; chosen[ob.prompt] = own
         ob.update_status()
     _recheck_duplicates(ctx, belief)                                      # the picks moved two leaders: D is recomputed for every object
+    if ctx.learn_knowledge:                                               # frozen / off(E): the answers act on this state's belief only
+        for ob in obs:
+            other = prompt_b if ob.prompt == prompt_a else prompt_a
+            c = chosen.get(ob.prompt)
+            ctx.knowledge.bind(ob.prompt, (None if c is None else c.shape_bin), [other], {"answers": answers, "tag": ctx.tag, "image": img_path})
+        ctx.knowledge.declare_different(prompt_a, prompt_b)
+        key = ctx.knowledge.pair_key(prompt_a, prompt_b)
+        if key not in ctx.knowledge.clarified:
+            ctx.knowledge.clarified.append(key)
     for ob in obs:
-        other = prompt_b if ob.prompt == prompt_a else prompt_a
-        c = chosen.get(ob.prompt)
-        ctx.knowledge.bind(ob.prompt, (None if c is None else c.shape_bin), [other], {"answers": answers, "tag": ctx.tag, "image": img_path})
-    ctx.knowledge.declare_different(prompt_a, prompt_b)
-    key = ctx.knowledge.pair_key(prompt_a, prompt_b)
-    if key not in ctx.knowledge.clarified:
-        ctx.knowledge.clarified.append(key)
-    for ob in obs:
-        apply_bindings(ob, ctx.knowledge, ctx.pairs)
+        apply_bindings(ob, (ctx.knowledge if ctx.use_bindings else Knowledge(ctx.knowledge.environment_id)), ctx.pairs)     # off(E): bindings as if empty, name class from the pairs alone
     return {"id": f"{belief.environment_id}:{pa}~{pb}", "tag": ctx.tag, "pair": [prompt_a, prompt_b], "camera": cam, "answers": answers, "letters": letters,
             "image": img_path, "bound": {p: (c.shape_bin if c else None) for p, c in chosen.items()}, "skipped": None}
 

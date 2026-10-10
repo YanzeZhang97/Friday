@@ -31,6 +31,7 @@ class CapabilityTable:
         self.version = version
         self.entries: dict = {}            # key -> {"alpha", "beta", "n", "updated"}
         self.read_only = False
+        self.off_routines: set = set()     # routine prefixes of a memory kind switched off (--memory-off): read as priors, never updated
 
     @staticmethod
     def key(routine: str, cond: dict) -> str:
@@ -62,6 +63,9 @@ class CapabilityTable:
         return e
 
     def predict(self, routine: str, cond: dict) -> dict:
+        if routine.split(".")[0] in self.off_routines:                       # the kind is switched off: the declared prior, never the entry
+            p = self.prior_for(routine, cond)
+            return {"p": p, "p10": _p10(p * N0, (1.0 - p) * N0), "n": float(N0), "cost_s": self.cost(routine), "known": False}
         e = self._entry(routine, cond, create=False)
         if e is None:
             p = self.prior_for(routine, cond)
@@ -73,6 +77,8 @@ class CapabilityTable:
     def update(self, routine: str, cond: dict, success: bool, weight: float) -> dict:
         if self.read_only:
             raise CapabilityReadOnly(f"table version {self.version} is read-only")
+        if routine.split(".")[0] in self.off_routines:                       # the kind is switched off: nothing is written, the caller records no update
+            return None
         e = self._entry(routine, cond, create=True)
         p_before = e["alpha"] / (e["alpha"] + e["beta"])
         w = float(weight)

@@ -65,4 +65,4 @@ def test_episode_log_leaves_step_record_unchanged(monkeypatch, tmp_path):
     assert len(e["decisions"]) == len(e["actions"]) == 2 and [d["chosen"]["routine"] for d in e["decisions"]] == [a["routine"] for a in e["actions"]] == ["VerifyMarked", "Act"]
     assert {c["routine"] for c in e["decisions"][0]["candidates"]} >= {"VerifyMarked"} and e["decisions"][1]["candidates"][0]["reason"] == "confirmed"
     assert e["belief_home"]["objects"]["tomato_sauce_1"]["status"] == "contested" and e["belief_final"]["objects"]["tomato_sauce_1"]["status"] == "confirmed" and e["bindings"]["tomato_sauce_1"]["name_class"] == "confusable_unbound"   # tomato sauce is in the fakes' confusable pair
-    assert e["recoveries"] == [] and e["memory"] == {"learn": True}
+    assert e["recoveries"] == [] and e["memory"] == {"learn": True, "off": [], "freeze": False}
