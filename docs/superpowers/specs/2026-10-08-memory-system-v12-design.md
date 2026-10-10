@@ -155,6 +155,8 @@ Retired entries are kept with provenance and never served. Program skills (not i
 
 **Gate X1** (pre-declared): on the v1.1 configuration, B0 and B1 byte-identical to the v1.1 runs after the exclusions, B2 decision-identical through the replay cache; the test suite passes (at v1.1: 339 passed, 52 skipped, 122 of them agent tests; "41 tests" in the first draft was a stale count, corrected 2026-10-09 when the implementation plan `docs/superpowers/plans/2026-10-09-agent-v12-commit1.md` was written). Failing and not fixed in 2 days → the refactor becomes its own sub-project and v1.2 proceeds on the old shape.
 
+**Outcome 2026-10-10 (Agent A).** Commit 1 implemented (plan `docs/superpowers/plans/2026-10-09-agent-v12-commit1.md`, tasks 1–9 plus a fresh-context review and its fix pass), gate run on 112 / 48-state prefixes (report `docs/capability-agent-v12-commit1-gate.md`): replay on the new code identical to the old-code recording on every pair, every file, store included; B0 identical to v1.1 end to end; B1/B2 differ from the October runs because today's Molmo server answers differently, not because of the refactor (behaviour statistically the same). Tests: 402 fast / 455 full. The reading of X1's B1 clause awaits the user's decision; the refactor itself is verified.
+
 ### 5.2 Commit 2: behaviour (A; estimate 5 days)
 
 1. The decision rule of §3 replaces the `(p_after − p_now) / cost` score of `choose_next` and the plan choice.
