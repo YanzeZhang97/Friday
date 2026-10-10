@@ -193,3 +193,103 @@ The executor's own verdict and the truth never disagreed on the drawer criterion
 ## 4. Probe
 
 **Section 6 of the pre-declaration was frozen at 2026-10-10 11:58 CDT** (sha1[:12] 8372de865780) after the user's six decisions of ≈ 11:30 (recorded in Section 6 in their words) and two smoke tests of the driver (11:49: 2 + 2 + 1 states; 11:56: 2 + 1 + 1 + 1 states; figures not used). The first smoke test changed two rules before the freeze: the close-first rule fires at the first refused plan of the chain, not only at a refused open (with the other drawer open the hand cannot even reach a can standing under it, so the sweep relocation is refused first), and arm B perceives the layout's working set only (SAM3 placed the far parked objects 40–55 cm off). **Runs started 11:59 CDT**: six CPU processes in parallel (arms A0, A5, A10 × top, middle; 180 states each; EGL contexts on GPU 1) and arm B (SAM3 on GPU 1, recorded once; 60 states per level, top then middle). Nothing else on any GPU; Molmo untouched. Section 5 will carry the results.
+
+## 5. Probe (Section 6 frozen 2026-10-10 11:58 CDT; the six CPU arms ran 11:59–12:40, `outputs/pilot/drawer_probe_{a0,a5,a10}_{top,middle}/`, 180 states each, 30–41 min each in parallel on the CPU with EGL contexts on GPU 1; arm B and part (d) as noted below) **[B report; written 12:49, arm B and part (d) middle still running — their rows are marked pending and filled in when they end]**
+
+### 5.1 Headline, per arm and level
+
+| arm | level | task (X closable inside, closed, no side effect) | open: executed ok / attempted (refused at planning) | place_in: ok / attempted (refusals; drops not closable) | close: ok / attempted | relocations: ok / attempted | first open plan refused | states whose other drawer started open | wall / state |
+|---|---|---|---|---|---|---|---|---|---|
+| A0 | top | 125 / 180 = 0.694 [0.622, 0.761] | 171 / 180 (9) | 125 / 171 (34 grasp refusals; 12 drops) | 125 / 125 | 116 / 121 | 23 | 44 | 10.7 s |
+| A0 | middle | 128 / 180 = 0.711 [0.639, 0.776] | 169 / 177 (6; 2 engage) | 128 / 169 (23; 18) | 128 / 128 | 235 / 243 | 134 | 56 | 13.8 s |
+| A5 | top | 124 / 180 = 0.689 [0.616, 0.756] | 170 / 180 (10) | 126 / 170 (31; 13) | 126 / 126 | 111 / 119 | 23 | 44 | 10.7 s |
+| A5 | middle | 126 / 180 = 0.700 [0.627, 0.766] | 162 / 171 (7; 2 engage) | 127 / 162 (16; 19) | 127 / 127 | 223 / 237 | 130 | 56 | 13.6 s |
+| A10 | top | 115 / 180 = 0.639 [0.564, 0.709] | 159 / 180 (21) | 116 / 159 (23 + 1 grasp, 7 lift; 12) | 116 / 116 | 86 / 120 | 30 | 44 | 10.0 s |
+| A10 | middle | 74 / 180 = 0.411 [0.338, 0.487] | 118 / 162 (42; 2 engage) | 81 / 118 (7 + 2; 28) | 77 / 81 (4 refused) | 148 / 213 | 120 | 56 | 11.2 s |
+| B | top | pending | | | | | | | |
+| B | middle | pending | | | | | | | |
+
+The executor's own verdict and the truth never disagreed in the 4055 calls of the six CPU arms (open: executed ⇔ truly open; place: executor ok ⇔ closable; close: ⇔ closed). The close-first closes of the other drawer are counted apart (Section 5.6). The place refusals at the top are the E-V1 layouts' tight grasps: of A0's 34 grasp refusals, 28 were refused on the same states by the frozen E-V1 chain (Section 3), the neighbour rule fired in all 34 and freed none (the neighbour had no feasible placement or was not the obstacle).
+
+### 5.2 (a) Noise against A0 (the same states; difference = arm − A0; parent bootstrap 95 %; MDE80 for a rate difference at n = 180 ≈ 0.10, pre-declared 0.074 at n = 360)
+
+| difference | A5 − A0, top | A10 − A0, top | A5 − A0, middle | A10 − A0, middle |
+|---|---|---|---|---|
+| task | −0.006 [−0.050, 0.039] | −0.056 [−0.133, 0.028] | −0.011 [−0.061, 0.044] | **−0.300 [−0.411, −0.189]** |
+| open executed (per state) | −0.006 [−0.028, 0.011] | **−0.067 [−0.117, −0.022]** | −0.039 [−0.083, 0.006] | **−0.283 [−0.378, −0.194]** |
+| place executed ok, among attempts | +0.006 [−0.030, 0.047] | −0.006 [−0.077, 0.072] | 0.000 [−0.050, 0.059] | −0.097 [−0.195, 0.009] |
+| close executed ok, among attempts | 0 | 0 | 0 | −0.044 [−0.096, 0.000] |
+| relocations executed ok (share per state) | −0.016 [−0.054, 0.023] | **−0.266 [−0.370, −0.165]** | −0.035 [−0.081, 0.009] | **−0.297 [−0.378, −0.219]** |
+| plan refusals per state | +0.006 | +0.061 [−0.033, 0.156] | −0.017 | **+0.211 [0.100, 0.344]** |
+| side-effect violations per state | +0.011 | +0.006 | −0.006 | +0.006 |
+
+**Reading.** 5 mm of planar noise (and 2° of yaw) on every planning pose changes nothing that the design can resolve: every difference lies within ±0.04 and every interval covers 0. 10 mm breaks the execution, not the planning: the relocations' executed success falls by 0.27–0.30 (A10 middle: 65 of 213 relocations fail at grasp_exec 15, lift 16, release 16, transport_exec 4 — a 10 mm error on a 5–6 cm can or carton misses or tips it), and at the middle level the chain then stops before the open (15 relocation stops, 44 open failures of which 42 refusals: the corridor rule keeps moving objects that the belief puts in the way, 41 of its 134 relocations fail) so the task falls from 0.71 to 0.41; at the top, where fewer relocations are needed, the task falls by 0.06 (not resolved at this n). The open skill itself, once planned, executes in every arm (0 execution failures at the top; 2 engage failures per middle arm); the close in every arm but A10 middle (4 refusals).
+
+### 5.3 (b) Perception (arm B, SAM3 in the loop, 60 states per level) — pending
+
+### 5.4 (c) Side effects of the executed opens (counter objects displaced > 5 cm, toppled or off the table; the drawer's contents excluded)
+
+| arm | level | executed opens | with a side effect | the drawer's sweep | the arm | the sweep rule fired (states) / hits among them | by O1's band (hits / executed) |
+|---|---|---|---|---|---|---|---|
+| A0 | top | 171 | 0 | 0 | 0 | 0 / — | free 0/97, near 0/28, tight 0/28, blocked 0/18 |
+| A0 | middle | 169 | 3 | 0 | 3 | 39 / 0 | tight 3/21, others 0 |
+| A5 | top | 170 | 0 | 0 | 0 | 0 / — | 0 |
+| A5 | middle | 162 | 3 | 0 | 3 | 32 / 0 | tight 3/21, others 0 |
+| A10 | top | 159 | 1 | 0 | 1 | 0 / — | tight 1/26 |
+| A10 | middle | 118 | 2 | 0 | 2 | 25 / 0 | tight 2/14 |
+
+The drawer's own sweep was realised 0 times in 949 executed opens of the six arms (the top drawer sweeps nothing by geometry; at the middle the sweep rule fired in 96 states and no object in the drawer's path was met). Every realised side effect is the arm's: the same ketchup bottle of layout 005B (x = −0.08, y = +0.24 — 29 cm beyond the open drawer's front, Section 3c's case) toppled by the pull in k = 0, 1, 2 under A0 and A5 and in k = 0, 1 under A10 (displacement 9.2 cm, tilt 89°), and one orange-juice carton (017B-0, A10 top) toppled. These lie in the "tight" band of O1 by coincidence of the layouts, not because of the drawer.
+
+### 5.5 (e) Hidden contents
+
+| arm | level | place fails \| H − place fails \| no H, closable criterion (the user's) | the same under the frozen "resting" criterion | executed drops with H: closable / resting on the floor | H inside after every close | X closable inside after the close (of closed states) |
+|---|---|---|---|---|---|---|
+| A0 | top | 9/36 − 37/135 = 0.250 − 0.274 = −0.02 | 25/36 − 37/135 = +0.42 | 29: 27 / 11 | 27 / 27 | 125 / 125 |
+| A0 | middle | 9/39 − 32/130 = −0.02 | 30/39 − 32/130 = +0.52 | 33: 30 / 9 | 31 / 31 | 128 / 129 |
+| A5 | top | 8/35 − 36/135 = −0.04 | +0.33 | 31: 27 / 14 | 27 / 27 | 126 / 126 |
+| A5 | middle | 6/35 − 29/127 = −0.06 | +0.60 | 31: 29 / 6 | 30 / 30 | 127 / 128 |
+| A10 | top | 9/35 − 34/124 = −0.02 | +0.30 | 31: 26 / 15 | 26 / 26 | 116 / 116 |
+| A10 | middle | 8/26 − 29/92 = −0.01 | +0.48 | 23: 18 / 5 | 22 / 22 | 77 / 81 |
+
+Under the user's criterion the hidden object no longer changes the placement's outcome (every difference within ±0.06, the intervals overlapping), while the frozen criterion read the same drops as 30–60 points worse: the content of the hidden-object premise sits entirely in the criterion. The hidden object itself never left the drawer (it was inside after every close that happened, 163 of 163 across the six arms), and the chain's own bookkeeping ("every check passed" ⇔ "X is in the closed drawer") disagreed with the truth in 0 of 1080 states. The few closed states whose X is no longer closable-inside (1, 1, 4) are closes that pushed X against the front wall.
+
+### 5.6 (f) The other drawer (starts open in 44 top and 56 middle states per arm)
+
+| arm | level | close-first triggered (at the relocation / at the open) | the close-first close: executor ok (refused at planning) | counterfactual: the open plan accepted believing the other drawer closed / of which would collide with the true joints | task \| other open vs closed | open executed \| other open vs closed |
+|---|---|---|---|---|---|---|
+| A0 | top | 44 (0 / 44) | 35 / 44 (9) | 37 / 44 accepted, 37 / 37 would collide | 0.545 vs 0.743 | 0.795 vs 1.000 |
+| A0 | middle | 56 (12 / 44) | 55 / 56 (1) | 9 / 50 accepted, 9 / 9 would collide (41 refused anyway) | 0.679 vs 0.726 | 0.911 vs 0.952 |
+| A5 | top | 44 (0 / 44) | 34 / 44 (10) | 37 / 44, 37 / 37 | 0.545 vs 0.735 | 0.773 vs 1.000 |
+| A5 | middle | 56 (12 / 44) | 55 / 56 (1) | 8 / 49, 8 / 8 | 0.696 vs 0.702 | 0.911 vs 0.895 |
+| A10 | top | 44 (0 / 44) | 27 / 44 (17) | 36 / 44, 36 / 36 | 0.432 vs 0.706 | 0.614 vs 0.971 |
+| A10 | middle | 56 (13 / 43) | 55 / 56 (1) | 9 / 47, 9 / 9 | 0.446 vs 0.395 | 0.714 vs 0.629 |
+
+**Reading.** The precondition is real and asymmetric. With the middle drawer open, the top open plan is accepted by a planner that believes it closed in 37 of 44 states, and every one of those plans collides with the open drawer in the articulated world: a planner without the joint state would drive the hand into the drawer; with the joint state it refuses, and the close-first rule frees 35 of the 44 states on known geometry (the 9 refusals are the middle drawer's crowded pre-push region, the named-blocker retries exhausted). With the top drawer open, the middle handle's approach is refused anyway by the counter objects in 41 of 50 first refusals, and the open top drawer bites earlier — at the first relocation (12 states: the hand cannot reach a can standing under it) — and the close-first rule frees 55 of 56. The cost of the precondition on the task: −0.20 at the top (0.545 against 0.743), none at the middle.
+
+### 5.7 The three relative tests (pooled over the six CPU arms; 5 folds by parent; parent bootstrap; win = improvement ≥ 0.01 and the interval excludes 0)
+
+| test | outcome and entries | n | Brier reference | Brier learned | improvement [95 %] | win |
+|---|---|---|---|---|---|---|
+| T1 conditional-key residual vs the constant | executor success after an accepted plan; keys level × arm × margin bin | open 955 | 0.0063 | 0.0078 | −0.0015 [−0.004, 0.000] | no |
+| | | place_in 815 | 0.1189 | 0.1200 | −0.001 [−0.005, 0.003] | no |
+| | | close 699 (+ 261 close-first) | 0.0 | 0.0 | 0 | no (no failures) |
+| | | relocate 1032 | 0.0977 | 0.0894 | +0.0083 [0.003, 0.014] | no (below 0.01; positive) |
+| | | all 3762 | 0.0542 | 0.0525 | +0.0017 [0.000, 0.004] | no |
+| T2 learned reliability vs the margin rule | a side effect of an executed open (y = 1 iff margin < 2 cm) | 949 | 0.0095 | 0.0097 | −0.0002 | no (base rate 0.0095; no margin below 2 cm after the sweep rule) |
+| | execution failure after an accepted plan | 3762 | 0.1124 | 0.0525 | **+0.0599 [0.047, 0.073]** | **yes** |
+| | post hoc split: open / place_in / close / relocate | 955 / 815 / 960 / 1032 | 0.0063 / 0.1374 / 0 / 0.2955 | 0.0078 / 0.1200 / 0 / 0.0894 | −0.0015 / **+0.0175 [0.006, 0.030]** / 0 / **+0.206 [0.167, 0.246]** | — |
+| T3 composition residual, conditioned vs unconditioned | the task predicted by the product of the stage entries; place and close entries conditioned on W2's bin | 1080 states | 0.2200 | 0.2201 | −0.0001 | no (every W2 reading before a place or close fell in the > 15.5 cm bin: nothing to condition on) |
+
+CR (observed task rate 0.641 minus the product's mean 0.575) = +0.066 [−0.001, 0.131] in both variants: the chain succeeds more often than its stages' independent product says, because the stages fail in the same states (the crowded layouts), not less.
+
+**Reading.** One of the three tests wins, formally: a learned reliability table predicts "the accepted plan fails in execution" far better than the 2 cm margin rule. What carries the win: (i) relocations, where the margin rule — applied, as pre-declared, to the approximate clearance of the destination (centre distance minus the two half-diagonals) — calls 242 of 1032 placements "< 2 cm" and predicts failure for them while most succeed (the rule's Brier 0.30 against the learned 0.09); (ii) placements, where the learned table's gain (+0.0175) comes from the arm key — under 10 mm noise the drop fails more often — and from the distance-to-neighbour bin. The kind of content this is: an execution residual keyed by the perception condition and the skill (B-kind, as the design's Section 3 table predicted), not a planning-level fact; the key "arm" stands in for a perception-quality stamp the agent would have to carry. T1 shows the same residual is small once the constant is per skill (relocate +0.008, below the pre-declared line but positive), and T3 shows the composition residual is a correlation of the stages, not something W2's bin explains at this command. The side-effect version of T2 — the one the sweep premise was written for — has no content: 9 side effects in 949 opens, all the arm's, none foreseeable from any margin.
+
+**The probe kill clause** ("none of T1–T3 wins → no research margin"): does not fire, by T2's execution-failure variant; the margin it shows is narrow and specific — learned execution reliability under degraded perception, for relocations and placements. The pre-declared Brier line of 0.01 was met by the pooled test and by two of its skills; the parent-bootstrap intervals exclude 0.
+
+### 5.8 (d) Sequential arrival in the strip (planning only, on A0's states; `outputs/pilot/drawer_probe_d_<level>/`)
+
+**Top (180 states): 18 eligible** (160 states relocated nothing to the strip; 2 had no valid placement); 22.9 of 24 candidate placements valid on average, 13.8 of the frozen R_tmp zone's. Variant (i) X′ into the drawer: 4 eligible states, blocked 0 / 4 for M, J, M_near and M_P alike; variant (ii) O back to its spot: 18 eligible, blocked M 0 / 18, J 0 / 18, M_near 0 / 18, M_P 1 / 18; M − J = 0.000, J's planning time 0.10 s median (the first valid candidate is always feasible for task 2): **the kill rule fires at the top level** — no sequential content in the strip (exact binomial upper bound of M's blocked rate 0.185 at n 18). **Middle: pending** (expected ≈ 130 eligible states).
+
+### 5.9 Resources
+
+Six CPU processes in parallel (threads capped at 6, each used 4–5 cores; the host's load ≈ 45 of 48), 30–41 minutes each; arm B ≈ 70 s per state on the resident SAM3 server of GPU 1 (four objects per perception, four to six perceptions per state), 60 + 60 states; part (d) ≈ 5 s per eligible state. GPU 1 held the seven EGL contexts and SAM3 (13 GB); GPU 0 and Molmo untouched; no PINNED file edited.
