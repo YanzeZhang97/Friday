@@ -44,7 +44,12 @@ class DrawerParams:
     release_clearance_above_floor: float = 0.075   # object bottom above the drawer floor at release: above the walls, a drop-in
     release_outward: float = 0.025           # release point shifted outward from the region centre (m): clears the bar above with the hand turned across the drawer, keeps a long box inside the cavity (the top-level K0 / E-V1 runs used 0)
     q_open_target: float = -0.15
-    version: str = "D-v1.1"      # D-v1.1 (2026-10-09 22:20): blocker bookkeeping added to the open / close planners; motions unchanged
+    version: str = "D-v1.2"      # D-v1.1 (2026-10-09 22:20): blocker bookkeeping added to the open / close planners; motions unchanged. D-v1.2 (2026-10-10): the place criterion option below; the truth block renamed truth_eval; no planning or motion change
+    place_criterion: str = "resting"      # "resting": the frozen E-V1 check (on the floor within the release tolerance); "closable": D-b of 2026-10-10 (inside, not in the way of closing)
+    cavity_height: float = 0.060          # the drawer cavity's inner height (design Section 1: about 6 cm)
+    closable_margin_top: float = 0.005    # the highest corner must stay this far below the cavity ceiling
+    closable_margin_xy: float = 0.010     # the interior footprint = the region box widened by this
+    closable_floor_tol: float = 0.010     # no corner more than this below the floor top
 
 
 def hand_quat_facing(approach, closing) -> np.ndarray:
@@ -89,7 +94,7 @@ class SkillRecord:
     monitor: dict                # the monitored motion: steps, stalled, slipped, w1_dq (hand displacement along the axis while engaged)
     side_effects: dict           # truth: displacement of every other object (m); kept apart in eval by the writer
     toppled: list
-    eval: dict                   # truth block: q before / after, LIBERO criteria
+    truth_eval: dict             # truth block: q before / after, LIBERO criteria (renamed from `eval` 2026-10-10, A-0030 / A-0031: truth kept apart)
     version: str
 
     def d(self):
@@ -496,10 +501,32 @@ class DrawerPrimitive(Primitive):
         if dest.kind != "drawer":
             return super().dest_check(obj, dest, pos)
         pos = np.asarray(pos, float)
-        c, half = self.s.region_box(dest.name)
-        dr = self.cab.drawers[dest.name]
+        if self.dp.place_criterion == "closable":
+            return self.closable_inside(obj, dest.name, pos, self.s.object_pose(obj)[1])
+        return self.resting_inside(obj, dest.name, pos)
+
+    def resting_inside(self, obj: str, level: str, pos) -> bool:
+        """The frozen E-V1 criterion (pre-declaration Section 5): inside the region box and resting on the drawer floor within the release tolerance."""
+        pos = np.asarray(pos, float)
+        c, half = self.s.region_box(level)
+        dr = self.cab.drawers[level]
         inside = bool(np.all(np.abs(pos[:2] - c[:2]) < half[:2]) and pos[2] < c[2] + half[2] + 0.02 and pos[2] > dr.floor_top_z - 0.01)
         return inside and resting_on_table(float(pos[2]), dr.floor_top_z, self.s.objects[obj].height)
+
+    def closable_inside(self, obj: str, level: str, pos, quat) -> bool:
+        """D-b (the user, 2026-10-10: a placement counts when it does not get in the way of closing): every corner of X's box (measured half
+        extents and height, the given pose) lies within the drawer's interior footprint (the region box widened by closable_margin_xy) at the
+        current opening, no corner more than closable_floor_tol below the floor top, and the highest corner at least closable_margin_top below the
+        cavity ceiling (floor top + cavity_height). What X rests on (floor, hidden object, wall) does not matter."""
+        info = self.s.objects[obj]
+        c, half = self.s.region_box(level)
+        dr = self.cab.drawers[level]
+        R = quat_wxyz_to_rot(np.asarray(quat, float)).as_matrix()
+        hx, hy, hz = float(info.half_xy[0]), float(info.half_xy[1]), float(info.height) / 2
+        corners = np.array([[sx * hx, sy * hy, sz * hz] for sx in (-1, 1) for sy in (-1, 1) for sz in (-1, 1)]) @ R.T + np.asarray(pos, float)
+        fp_ok = bool(np.all(np.abs(corners[:, 0] - c[0]) < half[0] + self.dp.closable_margin_xy) and np.all(np.abs(corners[:, 1] - c[1]) < half[1] + self.dp.closable_margin_xy))
+        z_ok = bool(corners[:, 2].min() > dr.floor_top_z - self.dp.closable_floor_tol and corners[:, 2].max() < dr.floor_top_z + self.dp.cavity_height - self.dp.closable_margin_top)
+        return fp_ok and z_ok
 
 
 def drawer_dest(level: str) -> Dest:
