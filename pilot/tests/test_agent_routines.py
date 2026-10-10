@@ -381,11 +381,12 @@ def test_act_records_the_planners_conclusion_in_full():
 
         def execute(self, obj, dest, call_id, rng, plan_state=None):
             raise AssertionError("blocked: nothing executes")
-    ctx = fake_ctx(_FakeMolmo({}), scene=FakeScene(plannable=True)); ctx.prim = Prim()
+    ctx = fake_ctx(_FakeMolmo({}), scene=FakeScene(plannable=True)); ctx.prim = Prim(); ctx.geometry = R.CorrectedOBB(None, FakeScene.table_top)
     ctx.scene.world_state = lambda: WorldState({"tomato_sauce_1": (np.array([0.9, 0.9, 0.45]), q), "ketchup_1": (np.array([0.1, 0.2, 0.45]), q)}, np.zeros(7))
     belief = SceneBelief("scene1", "s0")
     tgt = ObjectBelief("tomato_sauce_1", "tomato sauce"); belief.objects[tgt.name] = tgt
-    c = tgt.add_candidate([0.0, 0.0, 0.45], None, None, 1.3, "agentview", points=np.zeros((20, 3)))
+    cloud = np.column_stack([np.linspace(-0.03, 0.03, 40), np.linspace(-0.02, 0.02, 40), np.linspace(0.40, 0.50, 40)])
+    c = tgt.add_candidate([0.0, 0.0, 0.45], None, None, 1.3, "agentview", points=cloud)
     tgt.vote("s0:agentview", c.id, Witness("s0:agentview", "GroundHome", "agentview")); tgt.vote("s0:robot0_eye_in_hand", c.id, Witness("s0:robot0_eye_in_hand", "GroundHome", "robot0_eye_in_hand")); tgt.update_status()
     nb = ObjectBelief("ketchup_1", "ketchup"); belief.objects[nb.name] = nb
     k0 = nb.add_candidate([0.3, 0.0, 0.45], None, None, 1.3, "agentview"); k1 = nb.add_candidate([0.1, 0.0, 0.45], None, None, 1.3, "robot0_eye_in_hand")
