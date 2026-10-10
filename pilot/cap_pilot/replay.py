@@ -2,7 +2,7 @@
 endpoint path, every payload field, the image bytes) plus the tool tag naming the models and servers; a replay miss fails and never falls back to a live
 server; record mode always asks the server and fails when an answer does not repeat. Answers are stored gzip-compressed under <root>/<key[:2]>/<key>.json.gz."""
 from __future__ import annotations
-import gzip, hashlib, json, os
+import gzip, hashlib, json, os, time
 from urllib.parse import urlsplit
 import requests
 
@@ -73,9 +73,14 @@ class _Store:
 
 
 class RecordingTransport(LiveTransport):
+    """Asks the server every time and stores the first answer per request; a repeated request is checked against the store (the determinism check) and
+    answered from the store, so the cache holds exactly what the recorded run used even when the server drifts (Molmo was seen to change its answer to
+    an identical request within one session during gate G-0, 2026-10-09); every mismatch is counted and appended to <root>/mismatches.jsonl."""
+
     def __init__(self, root: str, tag: str):
         self.store, self.tag = _Store(root, tag, create=True), tag
-        self.counts = {"stored": 0, "repeated": 0}
+        self.counts = {"stored": 0, "repeated": 0, "mismatched": 0}
+        self.mismatches = []
 
     def post(self, url: str, payload: dict, timeout) -> tuple:
         key = cache_key(path_of(url), payload, self.tag)
@@ -84,11 +89,16 @@ class RecordingTransport(LiveTransport):
         old = self.store.load(key)
         if old is None:
             self.store.save(key, rec); self.counts["stored"] += 1
-        elif old == rec:
+            return status, body
+        if old == rec:
             self.counts["repeated"] += 1
         else:
-            raise RuntimeError(f"server answer for {path_of(url)} key {key[:12]} is not deterministic")
-        return status, body
+            self.counts["mismatched"] += 1
+            m = {"key": key, "path": path_of(url), "status_stored": old["status"], "stored": old["json"], "status_live": status, "live": body, "time": time.strftime("%Y-%m-%d %H:%M:%S")}
+            self.mismatches.append(m)
+            with open(os.path.join(self.store.root, "mismatches.jsonl"), "a") as f:
+                f.write(json.dumps(m) + "\n")
+        return old["status"], old["json"]                                   # the recorded run uses the first answer: replay reproduces it exactly
 
 
 class ReplayTransport:

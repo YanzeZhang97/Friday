@@ -36,7 +36,7 @@ def test_recording_stores_answer_and_replay_returns_it(tmp_path, monkeypatch):
     status, body = rec.post("http://127.0.0.1:8114/segment", _payload(), (5, 120))
     assert status == 200 and body["results"][0]["label"] == "ketchup" and len(calls) == 1
     status2, body2 = rec.post("http://127.0.0.1:8114/segment", _payload(), (5, 120))                 # record mode always asks the server and checks the answer repeats
-    assert (status2, body2) == (status, body) and len(calls) == 2 and rec.counts == {"stored": 1, "repeated": 1}
+    assert (status2, body2) == (status, body) and len(calls) == 2 and rec.counts == {"stored": 1, "repeated": 1, "mismatched": 0}
     monkeypatch.setattr(RP.requests, "post", lambda *a, **k: pytest.fail("replay must not post"))
     rep = RP.ReplayTransport(str(tmp_path / "cache"), "sam3=a;molmo=b")
     assert rep.post("http://other-host:1/segment", _payload(), (5, 120)) == (200, body) and rep.counts == {"hits": 1}
@@ -52,13 +52,18 @@ def test_replay_miss_raises_and_never_posts(tmp_path, monkeypatch):
         rep.post("http://127.0.0.1:8114/segment", _payload(), (5, 120))
 
 
-def test_replay_refuses_another_tag_and_recording_detects_nondeterminism(tmp_path, monkeypatch):
-    answers = iter([_Resp(200, {"a": 1}), _Resp(200, {"a": 2})])
+def test_replay_refuses_another_tag_and_recording_keeps_the_first_answer_on_a_differing_repeat(tmp_path, monkeypatch):
+    """The cache must hold exactly what the recorded run used: a repeated request still asks the server (the determinism check of B-0016), but when the
+    answer differs the stored one is returned and the mismatch counted, so the recording stays reproducible by its own cache (Molmo was seen to drift
+    within one server session during gate G-0, 2026-10-09)."""
+    answers = iter([_Resp(200, {"a": 1}), _Resp(200, {"a": 2}), _Resp(200, {"a": 1})])
     monkeypatch.setattr(RP.requests, "post", lambda *a, **k: next(answers))
     rec = RP.RecordingTransport(str(tmp_path / "cache"), "t")
-    rec.post("http://h/segment", _payload(), (5, 120))
-    with pytest.raises(RuntimeError, match="not deterministic"):
-        rec.post("http://h/segment", _payload(), (5, 120))
+    assert rec.post("http://h/segment", _payload(), (5, 120)) == (200, {"a": 1})
+    assert rec.post("http://h/segment", _payload(), (5, 120)) == (200, {"a": 1}) and rec.counts == {"stored": 1, "repeated": 0, "mismatched": 1}
+    assert rec.post("http://h/segment", _payload(), (5, 120)) == (200, {"a": 1}) and rec.counts == {"stored": 1, "repeated": 1, "mismatched": 1}
+    assert rec.mismatches[0]["key"] == RP.cache_key("/segment", _payload(), "t") and rec.mismatches[0]["live"] == {"a": 2}
+    assert RP.ReplayTransport(str(tmp_path / "cache"), "t").post("http://h/segment", _payload(), (5, 120)) == (200, {"a": 1})
     with pytest.raises(RuntimeError, match="tag"):
         RP.ReplayTransport(str(tmp_path / "cache"), "other")
 
