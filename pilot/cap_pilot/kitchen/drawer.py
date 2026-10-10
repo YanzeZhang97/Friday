@@ -41,6 +41,7 @@ class DrawerParams:
     pull_step: float = 0.01                  # waypoint spacing along the pull / push (m)
     motion_carrot_step: float = 0.015        # joint-space carrot spacing for the pull / push (rad per control step; the parent uses 0.04)
     release_clearance_above_floor: float = 0.075   # object bottom above the drawer floor at release: above the walls, a drop-in
+    release_outward: float = 0.025           # release point shifted outward from the region centre (m): clears the bar above with the hand turned across the drawer, keeps a long box inside the cavity (the top-level K0 / E-V1 runs used 0)
     q_open_target: float = -0.15
     version: str = "D-v1"
 
@@ -425,7 +426,7 @@ class DrawerPrimitive(Primitive):
         if dest.kind != "drawer":
             return super().dest_geometry(obj, dest, tcp_grasp_z)
         dr = self.cab.drawers[dest.name]
-        c = self.cab.region_center(dest.name, self.w.joints[dest.name])
+        c = self.cab.region_center(dest.name, self.w.joints[dest.name]) + self.outward() * self.dp.release_outward
         bottom_to_tcp = tcp_grasp_z - self.s.table_top
         release_z = dr.floor_top_z + self.dp.release_clearance_above_floor + bottom_to_tcp
         above = np.array([c[0], c[1], self.s.table_top + self.p.transport_z_above_table])
@@ -437,7 +438,7 @@ class DrawerPrimitive(Primitive):
         poses = dict(state.poses)
         info = self.s.objects[obj]
         dr = self.cab.drawers[dest.name]
-        c = self.cab.region_center(dest.name, self.w.joints[dest.name])
+        c = self.cab.region_center(dest.name, self.w.joints[dest.name]) + self.outward() * self.dp.release_outward
         poses[obj] = (np.array([c[0], c[1], dr.floor_top_z + self.s.object_rest_offset(obj)]), info.canonical_quat.copy())
         return WorldState(poses, self.s.home_q.copy())
 
