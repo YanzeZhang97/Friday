@@ -34,7 +34,7 @@ class Store:
         self.root, self.version, self.environment_id = root, version, environment_id
         os.makedirs(root, exist_ok=True)
         self.paths = {k: os.path.join(root, f) for k, f in (("table", "capability.json"), ("corrector", "corrector.json"), ("knowledge", f"knowledge_{environment_id}.json"),
-                                                               ("cases", "cases.jsonl"), ("meta", "meta.json"))}
+                                                               ("cases", "cases.jsonl"), ("meta", "meta.json"), ("stamps", "stamps.json"))}
         self.status = {}
         self.meta = {"version": version, "environment_id": environment_id, "corrector_reset": False}
 
@@ -60,6 +60,18 @@ class Store:
         rec = {**table.to_dict(), "environment_id": self.environment_id}
         guard_record(rec, "table")
         json.dump(rec, open(self.paths["table"], "w"), indent=1)
+
+    def save_stamps(self, entries_meta: dict, current: dict) -> None:
+        """The per-entry stamps sidecar (spec §1.2); capability.json is never touched by this."""
+        rec = {"version": self.version, "environment_id": self.environment_id, "current": dict(current), "entries": entries_meta}
+        guard_record({k: v for k, v in rec.items() if k != "entries"}, "stamps")
+        for e in entries_meta.values():                                       # the map's keys are capability.json's entry keys (condition bins such as all_visible=True); their values are guarded
+            guard_record(e, "stamps")
+        json.dump(rec, open(self.paths["stamps"], "w"), indent=1)
+
+    def load_stamps(self) -> dict | None:
+        p = self.paths["stamps"]
+        return json.load(open(p)) if os.path.exists(p) else None
 
     def load_knowledge(self) -> Knowledge:
         p = self.paths["knowledge"]                                          # one file per environment: another environment's knowledge is never overwritten (spec 7)

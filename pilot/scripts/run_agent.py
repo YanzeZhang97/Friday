@@ -30,13 +30,15 @@ from cap_pilot.agent.loop import AgentStep, ARMS, step_config  # noqa: E402
 from cap_pilot.agent.oracle_user import OracleTaskGiver  # noqa: E402
 from cap_pilot.agent.persist import Store, module_version, guard_record  # noqa: E402
 from cap_pilot.agent.priors import LanguagePriors  # noqa: E402
+from cap_pilot.agent.stamps import current_stamps, entry_stamps, read_rule_report  # noqa: E402
+from cap_pilot.agent.registry import DEFAULT as REGISTRY  # noqa: E402
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 # The pinned modules in three groups (spec §5.1 item 6): CORE is the decision loop and its memory structures; EXECUTOR the simulator-side skills;
 # PERCEPTION the perception tools. The store's `version` is the hash of all of them (the whole-store lock of commit 1); the three group hashes are the
 # body / tool stamps of store/stamps.json (Task 6). Order matters for the hash: append new files at the end of their group.
 PINNED_CORE = ("agent/belief.py", "agent/capability.py", "agent/decide.py", "agent/verify.py", "agent/persist.py", "agent/knowledge.py", "agent/loop.py",
-               "agent/registry.py", "agent/records.py", "agent/priors_v1.json")
+               "agent/registry.py", "agent/records.py", "agent/priors_v1.json", "agent/stamps.py")
 PINNED_EXECUTOR = ("scene.py", "kinematics.py", "collision.py", "planner.py", "harness.py", "primitive.py", "release.py", "scenecfg.py", "layouts.py", "geometry2d.py",
                    "agent/routines.py", "agent/oracle_user.py")
 PINNED_PERCEPTION = ("observe.py", "observe_measure.py", "grounding.py", "grounding_measure.py", "perception.py", "amodal.py", "replay.py", "agent/marked.py", "agent/priors.py")
@@ -103,6 +105,8 @@ def main():
         store = Store(os.path.join(out, "store"), version, a.scene)
         priors = load_priors(os.path.join(HERE, "..", "cap_pilot", "agent", "priors_v1.json"))
         table = store.load_table(priors); knowledge = store.load_knowledge()
+        current = current_stamps(versions["core"], versions["executor"], versions["perception"], a.tool_tag, a.scene, FAMILY, PRIVILEGES)
+        stamps_report = read_rule_report(store.load_stamps(), current)              # informative in commit 1: what the read rule would do with this store
         table.priors["costs_s"]["AskUser"] = float(a.ask_cost)                             # one ask cost per run, also over a --store-init table: the policy's and the table's agree
         if table.read_only:                                                                 # spec 5: another module version's table predicts, learns nothing, is not saved over
             print(f"[warn] the store's table was written by module version {table.version} (this run: {version}): read-only, learning off", flush=True)
@@ -122,7 +126,7 @@ def main():
                    "corrector_reset": store.meta["corrector_reset"], "table_read_only": bool(table.read_only), "pairs": sorted(list(p) for p in pairs), "vocab": vocab_list, "prompts": cfg.prompts, "sam3": a.sam3_url,
                    "molmo": a.molmo_url, "molmo_model": molmo.model, "perception_cache": {"mode": a.cache_mode, "dir": (None if transport is None else os.path.abspath(a.perception_cache)), "tag": a.tool_tag},
                    "core_version": versions["core"], "executor_version": versions["executor"], "perception_version": versions["perception"],
-                   "pinned_core": list(PINNED_CORE), "pinned_executor": list(PINNED_EXECUTOR), "pinned_perception": list(PINNED_PERCEPTION), "family": FAMILY, "privileges": list(PRIVILEGES), "version": version, "started": time.strftime("%Y-%m-%d %H:%M:%S"),
+                   "pinned_core": list(PINNED_CORE), "pinned_executor": list(PINNED_EXECUTOR), "pinned_perception": list(PINNED_PERCEPTION), "family": FAMILY, "privileges": list(PRIVILEGES), "stamps": current, "stamps_read_rule": stamps_report, "version": version, "started": time.strftime("%Y-%m-%d %H:%M:%S"),
                    "code": {**{f: _hash(os.path.join(HERE, "..", "cap_pilot", f)) for f in PINNED}, "scripts/run_agent.py": _hash(os.path.abspath(__file__))}}
         guard_record(meta, "meta.json"); json.dump(meta, open(os.path.join(out, "meta.json"), "w"), indent=1)       # agent-visible: passes the truth-name guard (R-60)
         wa, we = Writer(os.path.join(out, "steps.jsonl")), Writer(os.path.join(out, "steps.eval.jsonl")); writers += [wa, we]
@@ -194,7 +198,7 @@ def main():
                 wpe.write({**base, **eval_base, "plan": plan, **plan_truth(call_recs, attempts, len(calls), prim.p.side_effect_tol),
                            "native_success": (call_recs[-1].native_success if call_recs else None), "n_calls_attempted": len(outcomes), "outcomes_agent": outcomes})
             if not table.read_only:
-                store.save_table(table)
+                store.save_table(table); store.save_stamps(entry_stamps(table.entries, REGISTRY, current), current)
             store.save_knowledge(knowledge); store.save_corrector(corrector)
             print(f"[{time.time()-t0:7.1f}s total, {time.time()-t_state:5.1f}s this state; {i+1}/{len(jobs)}] {l.layout_id} k={k} arm={a.arm} "
                   f"proactive={len(prep.get('proactive', []))} calls={memo.n_calls}", flush=True)
