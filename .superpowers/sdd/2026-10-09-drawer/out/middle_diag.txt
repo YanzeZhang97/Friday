@@ -1,0 +1,199 @@
+== K0 middle: rows 200 valid 194
+-- open: n 94
+   w2_before: readings >5 cm off 0/94
+   w2_after: readings >5 cm off 22/94 (q_hat of the wrong ones: +0.0064..+0.0107, median +0.0102; truth there -0.1599..-0.1556)
+      with the drawer truly open (n 62): per camera >5 cm off: robot0_eye_in_hand 30/62; sideview 3/62; agentview 22/62;
+      wrong medians by number of wrong cameras: {2: 19, 3: 3}
+      counterfactual on the recorded per-camera values, rule "sideview": within 1 cm in 91/94
+      counterfactual on the recorded per-camera values, rule "robot0_eye_in_hand": within 1 cm in 64/94
+      counterfactual on the recorded per-camera values, rule "agentview": within 1 cm in 72/94
+      counterfactual on the recorded per-camera values, rule "most_open_camera": within 1 cm in 91/94
+    ('full', 'no slip', 'W2 ok', 'open', 'truly open') 13
+    ('full', 'no slip', 'W2 wrong', 'ambiguous', 'truly open') 22
+    ('full', 'slipped', 'W2 ok', 'not_open', 'truly not open') 13
+    ('near_threshold', 'no slip', 'W2 ok', 'ambiguous', 'truly not open') 9
+    ('near_threshold', 'no slip', 'W2 ok', 'ambiguous', 'truly open') 12
+    ('near_threshold', 'slipped', 'W2 ok', 'not_open', 'truly not open') 3
+    ('partial', 'no slip', 'W2 ok', 'not_open', 'truly not open') 22
+   slipped 16: q0 +0.0029..+0.0049; largest q0 without slip +0.0050; W1 of slipped -0.034..-0.026; truth after +0.0029..+0.0049; verdicts {'not_open': 16}
+   W1 |err| without slips: median 0.0050 p90 0.0062 max 0.0346; bias +0.0027
+   ambiguous 43: W2 wrong 22; W2 inside the ±1 cm band 21; other 0
+   near-threshold class: n 24, ambiguous 21, slipped 3; share of valid rows 0.255
+   side effects > 5 cm 0, toppled 0, stalled 0, sim s mean 9.49
+-- close: n 100
+   w2_before: readings >5 cm off 10/100 (q_hat of the wrong ones: +0.0068..+0.0101, median +0.0075; truth there -0.1595..-0.1563)
+      with the drawer truly open (n 100): per camera >5 cm off: robot0_eye_in_hand 10/100; sideview 1/100; agentview 10/100;
+      wrong medians by number of wrong cameras: {2: 9, 3: 1}
+      counterfactual on the recorded per-camera values, rule "sideview": within 1 cm in 99/100
+      counterfactual on the recorded per-camera values, rule "robot0_eye_in_hand": within 1 cm in 90/100
+      counterfactual on the recorded per-camera values, rule "agentview": within 1 cm in 90/100
+      counterfactual on the recorded per-camera values, rule "most_open_camera": within 1 cm in 99/100
+   w2_after: readings >5 cm off 0/100
+   verdicts {'closed': 100}; slipped 0; stalled 0; sim s mean 14.99
+   W1 |err| > 5 cm in 10 rows; all of them have a wrong W2-before reading: True; their verdicts {'closed': 10}
+
+== drawer_ev1_middle: 180 states, invalid 0, with hidden object 42
+chain steps: {'relocate': 42, 'open': 178, 'place_in': 75, 'close': 48, 'open_plan_failed': 129, 'relocate_corridor': 123} | sweep rule fired in 42 states | task success 38
+relocations (kind, outcome): {('sweep', 'ok'): 40, ('corridor', 'ok'): 117, ('corridor', 'fail'): 6, ('sweep', 'fail'): 1}
+relocation destinations vs the level corridor: {('sweep', 'inside corridor'): 20, ('sweep', 'outside corridor'): 21, ('corridor', 'inside corridor'): 85, ('corridor', 'outside corridor'): 38}
+first open refusals 129; objects in the corridor box at that moment: {1: 12, 2: 44, 3: 49, 4: 24}
+final open plan failures 103:
+     67  the relocated blocker landed inside the corridor again
+     24  blocker moved out, but 2 or more objects stood in the corridor
+      6  corridor object present, no relocation possible (no valid placement or plan)
+      6  the corridor relocation itself failed
+refusal reasons over the pitch/side combinations at the final attempt: {'cartesian_collision': 306, 'no_pregrasp': 233, 'pull_collision': 79}
+executed opens 75: executor ok 75; truly open with no counter side effect 74
+executed opens with a counter side effect (state, band, moved, toppled, planar clearance, 3-D sweep clearance, sweep blockers):
+    ('kitchen_b-middle-20261011-005B-0', 'tight', ['ketchup_1'], ['ketchup_1'], 0.014, 0.08, [])
+place_in:
+      1  ('H present', 'executed', 'fail')
+      7  ('H present', 'executed', 'ok')
+      4  ('H present', 'refused at grasp_plan', 'fail')
+      3  ('H present', 'refused at transport_plan', 'fail')
+      5  ('no H', 'executed', 'fail')
+     41  ('no H', 'executed', 'ok')
+     11  ('no H', 'refused at grasp_plan', 'fail')
+      3  ('no H', 'refused at transport_plan', 'fail')
+executed place_in rows (H present, success, X final z, H displacement, release detail):
+    (True, False, 1.0195, 0.0, 'pos=[-0.004, -0.125, 1.02] speed=0.000 sidestep=False ascended=True')
+    (True, True, 1.0167, 0.0, 'pos=[-0.005, -0.127, 1.017] speed=0.000 sidestep=False ascended=False')
+    (True, True, 1.0179, 0.0, 'pos=[-0.006, -0.128, 1.018] speed=0.000 sidestep=False ascended=False')
+    (True, True, 1.0184, 0.0, 'pos=[-0.003, -0.13, 1.018] speed=0.000 sidestep=False ascended=False')
+    (True, True, 1.0169, 0.0, 'pos=[-0.003, -0.127, 1.017] speed=0.000 sidestep=False ascended=False')
+    (True, True, 1.0178, 0.0, 'pos=[-0.004, -0.129, 1.018] speed=0.000 sidestep=False ascended=False')
+    (True, True, 1.0175, 0.0, 'pos=[-0.003, -0.127, 1.018] speed=0.000 sidestep=False ascended=False')
+    (True, True, 1.018, 0.0, 'pos=[-0.005, -0.125, 1.018] speed=0.000 sidestep=False ascended=False')
+    (False, False, 1.0342, None, 'pos=[-0.009, -0.112, 1.034] speed=0.000 sidestep=False ascended=True')
+    (False, False, 1.0338, None, 'pos=[-0.012, -0.112, 1.034] speed=0.000 sidestep=False ascended=True')
+    (False, False, 1.0346, None, 'pos=[-0.012, -0.109, 1.035] speed=0.000 sidestep=False ascended=True')
+    (False, False, 1.0339, None, 'pos=[0.003, -0.109, 1.034] speed=0.000 sidestep=False ascended=True')
+    (False, False, 1.03, None, 'pos=[-0.005, -0.113, 1.03] speed=0.001 sidestep=False ascended=True')
+    (False, True, 1.0034, None, 'pos=[-0.003, -0.137, 1.003] speed=0.000 sidestep=False ascended=False')
+    (False, True, 1.0034, None, 'pos=[-0.003, -0.132, 1.003] speed=0.000 sidestep=False ascended=False')
+    (False, True, 1.0034, None, 'pos=[-0.004, -0.136, 1.003] speed=0.000 sidestep=False ascended=False')
+    (False, True, 1.0034, None, 'pos=[-0.004, -0.136, 1.003] speed=0.000 sidestep=False ascended=False')
+    (False, True, 1.0034, None, 'pos=[-0.005, -0.13, 1.003] speed=0.000 sidestep=False ascended=False')
+    (False, True, 1.0034, None, 'pos=[-0.005, -0.137, 1.003] speed=0.000 sidestep=False ascended=False')
+    (False, True, 1.0034, None, 'pos=[-0.002, -0.133, 1.003] speed=0.000 sidestep=False ascended=False')
+    (False, True, 1.0034, None, 'pos=[-0.004, -0.132, 1.003] speed=0.000 sidestep=False ascended=False')
+    (False, True, 1.0034, None, 'pos=[-0.003, -0.133, 1.003] speed=0.000 sidestep=False ascended=False')
+    (False, True, 1.0031, None, 'pos=[-0.004, -0.131, 1.003] speed=0.000 sidestep=False ascended=False')
+    (False, True, 1.0031, None, 'pos=[-0.005, -0.134, 1.003] speed=0.000 sidestep=False ascended=False')
+    (False, True, 1.0034, None, 'pos=[-0.004, -0.133, 1.003] speed=0.000 sidestep=False ascended=False')
+    (False, True, 1.0034, None, 'pos=[-0.004, -0.13, 1.003] speed=0.000 sidestep=False ascended=False')
+    (False, True, 1.0034, None, 'pos=[-0.005, -0.133, 1.003] speed=0.000 sidestep=False ascended=False')
+    (False, True, 1.0031, None, 'pos=[-0.005, -0.135, 1.003] speed=0.000 sidestep=False ascended=False')
+    (False, True, 1.0031, None, 'pos=[-0.002, -0.128, 1.003] speed=0.000 sidestep=False ascended=False')
+    (False, True, 1.0031, None, 'pos=[-0.009, -0.14, 1.003] speed=0.000 sidestep=False ascended=False')
+    (False, True, 1.0031, None, 'pos=[-0.003, -0.137, 1.003] speed=0.000 sidestep=False ascended=False')
+    (False, True, 1.0031, None, 'pos=[-0.004, -0.136, 1.003] speed=0.000 sidestep=False ascended=False')
+    (False, True, 1.0034, None, 'pos=[-0.004, -0.141, 1.003] speed=0.000 sidestep=False ascended=False')
+    (False, True, 1.0034, None, 'pos=[-0.004, -0.137, 1.003] speed=0.000 sidestep=False ascended=False')
+    (False, True, 1.0031, None, 'pos=[-0.005, -0.134, 1.003] speed=0.000 sidestep=False ascended=False')
+    (False, True, 1.0031, None, 'pos=[-0.005, -0.13, 1.003] speed=0.000 sidestep=False ascended=False')
+    (False, True, 1.0031, None, 'pos=[-0.016, -0.143, 1.003] speed=0.000 sidestep=False ascended=False')
+    (False, True, 1.0031, None, 'pos=[-0.005, -0.135, 1.003] speed=0.000 sidestep=False ascended=False')
+    (False, True, 1.0031, None, 'pos=[-0.004, -0.143, 1.003] speed=0.000 sidestep=False ascended=False')
+    (False, True, 1.0031, None, 'pos=[-0.007, -0.127, 1.003] speed=0.000 sidestep=False ascended=False')
+    (False, True, 1.0034, None, 'pos=[-0.007, -0.135, 1.003] speed=0.000 sidestep=False ascended=False')
+    (False, True, 1.0034, None, 'pos=[-0.002, -0.135, 1.003] speed=0.000 sidestep=False ascended=False')
+    (False, True, 1.0034, None, 'pos=[-0.005, -0.134, 1.003] speed=0.000 sidestep=False ascended=False')
+    (False, True, 1.0031, None, 'pos=[-0.007, -0.135, 1.003] speed=0.000 sidestep=False ascended=False')
+    (False, True, 1.0031, None, 'pos=[-0.004, -0.134, 1.003] speed=0.000 sidestep=False ascended=False')
+    (False, True, 1.0031, None, 'pos=[-0.004, -0.131, 1.003] speed=0.000 sidestep=False ascended=False')
+    (False, True, 1.0031, None, 'pos=[-0.004, -0.133, 1.003] speed=0.000 sidestep=False ascended=False')
+    (False, True, 1.0031, None, 'pos=[-0.005, -0.136, 1.003] speed=0.000 sidestep=False ascended=False')
+    (False, True, 1.0031, None, 'pos=[-0.006, -0.135, 1.003] speed=0.000 sidestep=False ascended=False')
+    (False, True, 1.0031, None, 'pos=[-0.006, -0.142, 1.003] speed=0.000 sidestep=False ascended=False')
+    (False, True, 1.0031, None, 'pos=[-0.003, -0.136, 1.003] speed=0.000 sidestep=False ascended=False')
+    (False, True, 1.0031, None, 'pos=[-0.006, -0.135, 1.003] speed=0.000 sidestep=False ascended=False')
+    (False, True, 1.0031, None, 'pos=[-0.003, -0.131, 1.003] speed=0.000 sidestep=False ascended=False')
+    (False, True, 1.0031, None, 'pos=[-0.005, -0.133, 1.003] speed=0.000 sidestep=False ascended=False')
+close refusals by first reason: {'no_prepush': 9, 'cartesian_collision': 1}
+
+== drawer_ev1b_middle: 180 states, invalid 0, with hidden object 42
+chain steps: {'relocate': 42, 'open': 178, 'place_in': 75, 'close': 54, 'open_plan_failed': 129, 'relocate_corridor': 123, 'grasp_plan_failed': 15, 'relocate_neighbor': 15} | sweep rule fired in 42 states | task success 39
+relocations (kind, outcome): {('sweep', 'ok'): 40, ('corridor', 'ok'): 117, ('corridor', 'fail'): 6, ('neighbour', 'ok'): 14, ('sweep', 'fail'): 1}
+relocation destinations vs the level corridor: {('sweep', 'inside corridor'): 20, ('sweep', 'outside corridor'): 21, ('corridor', 'inside corridor'): 85, ('corridor', 'outside corridor'): 38, ('neighbour', 'outside corridor'): 1, ('neighbour', 'inside corridor'): 13}
+first open refusals 129; objects in the corridor box at that moment: {1: 12, 2: 44, 3: 49, 4: 24}
+final open plan failures 103:
+     67  the relocated blocker landed inside the corridor again
+     24  blocker moved out, but 2 or more objects stood in the corridor
+      6  corridor object present, no relocation possible (no valid placement or plan)
+      6  the corridor relocation itself failed
+refusal reasons over the pitch/side combinations at the final attempt: {'cartesian_collision': 306, 'no_pregrasp': 233, 'pull_collision': 79}
+executed opens 75: executor ok 75; truly open with no counter side effect 74
+executed opens with a counter side effect (state, band, moved, toppled, planar clearance, 3-D sweep clearance, sweep blockers):
+    ('kitchen_b-middle-20261011-005B-0', 'tight', ['ketchup_1'], ['ketchup_1'], 0.014, 0.08, [])
+place_in:
+      1  ('H present', 'executed', 'fail')
+      7  ('H present', 'executed', 'ok')
+      4  ('H present', 'refused at grasp_plan', 'fail')
+      3  ('H present', 'refused at transport_plan', 'fail')
+      5  ('no H', 'executed', 'fail')
+     47  ('no H', 'executed', 'ok')
+      4  ('no H', 'refused at grasp_plan', 'fail')
+      4  ('no H', 'refused at transport_plan', 'fail')
+executed place_in rows (H present, success, X final z, H displacement, release detail):
+    (True, False, 1.0195, 0.0, 'pos=[-0.004, -0.125, 1.02] speed=0.000 sidestep=False ascended=True')
+    (True, True, 1.0167, 0.0, 'pos=[-0.005, -0.127, 1.017] speed=0.000 sidestep=False ascended=False')
+    (True, True, 1.0179, 0.0, 'pos=[-0.006, -0.128, 1.018] speed=0.000 sidestep=False ascended=False')
+    (True, True, 1.0184, 0.0, 'pos=[-0.003, -0.13, 1.018] speed=0.000 sidestep=False ascended=False')
+    (True, True, 1.0169, 0.0, 'pos=[-0.003, -0.127, 1.017] speed=0.000 sidestep=False ascended=False')
+    (True, True, 1.0178, 0.0, 'pos=[-0.004, -0.129, 1.018] speed=0.000 sidestep=False ascended=False')
+    (True, True, 1.0175, 0.0, 'pos=[-0.003, -0.127, 1.018] speed=0.000 sidestep=False ascended=False')
+    (True, True, 1.018, 0.0, 'pos=[-0.005, -0.125, 1.018] speed=0.000 sidestep=False ascended=False')
+    (False, False, 1.0342, None, 'pos=[-0.009, -0.112, 1.034] speed=0.000 sidestep=False ascended=True')
+    (False, False, 1.0338, None, 'pos=[-0.012, -0.112, 1.034] speed=0.000 sidestep=False ascended=True')
+    (False, False, 1.0346, None, 'pos=[-0.012, -0.109, 1.035] speed=0.000 sidestep=False ascended=True')
+    (False, False, 1.0339, None, 'pos=[0.003, -0.109, 1.034] speed=0.000 sidestep=False ascended=True')
+    (False, False, 1.03, None, 'pos=[-0.005, -0.113, 1.03] speed=0.001 sidestep=False ascended=True')
+    (False, True, 1.0034, None, 'pos=[-0.003, -0.137, 1.003] speed=0.000 sidestep=False ascended=False')
+    (False, True, 1.0034, None, 'pos=[-0.003, -0.132, 1.003] speed=0.000 sidestep=False ascended=False')
+    (False, True, 1.0034, None, 'pos=[-0.004, -0.136, 1.003] speed=0.000 sidestep=False ascended=False')
+    (False, True, 1.0034, None, 'pos=[-0.004, -0.136, 1.003] speed=0.000 sidestep=False ascended=False')
+    (False, True, 1.0034, None, 'pos=[-0.005, -0.13, 1.003] speed=0.000 sidestep=False ascended=False')
+    (False, True, 1.0034, None, 'pos=[-0.005, -0.137, 1.003] speed=0.000 sidestep=False ascended=False')
+    (False, True, 1.0034, None, 'pos=[-0.002, -0.133, 1.003] speed=0.000 sidestep=False ascended=False')
+    (False, True, 1.0034, None, 'pos=[-0.004, -0.132, 1.003] speed=0.000 sidestep=False ascended=False')
+    (False, True, 1.0034, None, 'pos=[-0.003, -0.133, 1.003] speed=0.000 sidestep=False ascended=False')
+    (False, True, 1.0031, None, 'pos=[-0.004, -0.131, 1.003] speed=0.000 sidestep=False ascended=False')
+    (False, True, 1.0031, None, 'pos=[-0.005, -0.134, 1.003] speed=0.000 sidestep=False ascended=False')
+    (False, True, 1.0034, None, 'pos=[-0.004, -0.133, 1.003] speed=0.000 sidestep=False ascended=False')
+    (False, True, 1.0034, None, 'pos=[-0.004, -0.13, 1.003] speed=0.000 sidestep=False ascended=False')
+    (False, True, 1.0034, None, 'pos=[-0.005, -0.133, 1.003] speed=0.000 sidestep=False ascended=False')
+    (False, True, 1.0034, None, 'pos=[-0.003, -0.131, 1.003] speed=0.000 sidestep=False ascended=False')
+    (False, True, 1.0031, None, 'pos=[-0.005, -0.135, 1.003] speed=0.000 sidestep=False ascended=False')
+    (False, True, 1.0031, None, 'pos=[-0.002, -0.128, 1.003] speed=0.000 sidestep=False ascended=False')
+    (False, True, 1.0031, None, 'pos=[-0.009, -0.14, 1.003] speed=0.000 sidestep=False ascended=False')
+    (False, True, 1.0031, None, 'pos=[-0.003, -0.137, 1.003] speed=0.000 sidestep=False ascended=False')
+    (False, True, 1.0031, None, 'pos=[-0.004, -0.136, 1.003] speed=0.000 sidestep=False ascended=False')
+    (False, True, 1.0034, None, 'pos=[-0.004, -0.141, 1.003] speed=0.000 sidestep=False ascended=False')
+    (False, True, 1.0034, None, 'pos=[-0.004, -0.137, 1.003] speed=0.000 sidestep=False ascended=False')
+    (False, True, 1.0031, None, 'pos=[-0.005, -0.134, 1.003] speed=0.000 sidestep=False ascended=False')
+    (False, True, 1.0031, None, 'pos=[-0.005, -0.13, 1.003] speed=0.000 sidestep=False ascended=False')
+    (False, True, 1.0031, None, 'pos=[-0.004, -0.132, 1.003] speed=0.000 sidestep=False ascended=False')
+    (False, True, 1.0031, None, 'pos=[-0.016, -0.143, 1.003] speed=0.000 sidestep=False ascended=False')
+    (False, True, 1.0031, None, 'pos=[-0.004, -0.131, 1.003] speed=0.000 sidestep=False ascended=False')
+    (False, True, 1.0031, None, 'pos=[-0.006, -0.137, 1.003] speed=0.000 sidestep=False ascended=False')
+    (False, True, 1.0031, None, 'pos=[-0.005, -0.135, 1.003] speed=0.000 sidestep=False ascended=False')
+    (False, True, 1.0031, None, 'pos=[-0.005, -0.135, 1.003] speed=0.000 sidestep=False ascended=False')
+    (False, True, 1.0031, None, 'pos=[-0.004, -0.143, 1.003] speed=0.000 sidestep=False ascended=False')
+    (False, True, 1.0031, None, 'pos=[-0.007, -0.127, 1.003] speed=0.000 sidestep=False ascended=False')
+    (False, True, 1.0034, None, 'pos=[-0.007, -0.135, 1.003] speed=0.000 sidestep=False ascended=False')
+    (False, True, 1.0034, None, 'pos=[-0.004, -0.132, 1.003] speed=0.000 sidestep=False ascended=False')
+    (False, True, 1.0034, None, 'pos=[-0.002, -0.135, 1.003] speed=0.000 sidestep=False ascended=False')
+    (False, True, 1.0034, None, 'pos=[-0.005, -0.134, 1.003] speed=0.000 sidestep=False ascended=False')
+    (False, True, 1.0031, None, 'pos=[-0.007, -0.135, 1.003] speed=0.000 sidestep=False ascended=False')
+    (False, True, 1.0031, None, 'pos=[-0.004, -0.134, 1.003] speed=0.000 sidestep=False ascended=False')
+    (False, True, 1.0031, None, 'pos=[-0.004, -0.131, 1.003] speed=0.000 sidestep=False ascended=False')
+    (False, True, 1.0031, None, 'pos=[-0.004, -0.133, 1.003] speed=0.000 sidestep=False ascended=False')
+    (False, True, 1.0031, None, 'pos=[-0.005, -0.136, 1.003] speed=0.000 sidestep=False ascended=False')
+    (False, True, 1.0031, None, 'pos=[-0.006, -0.135, 1.003] speed=0.000 sidestep=False ascended=False')
+    (False, True, 1.0031, None, 'pos=[-0.006, -0.142, 1.003] speed=0.000 sidestep=False ascended=False')
+    (False, True, 1.0031, None, 'pos=[-0.003, -0.136, 1.003] speed=0.000 sidestep=False ascended=False')
+    (False, True, 1.0031, None, 'pos=[-0.006, -0.135, 1.003] speed=0.000 sidestep=False ascended=False')
+    (False, True, 1.0031, None, 'pos=[-0.003, -0.131, 1.003] speed=0.000 sidestep=False ascended=False')
+    (False, True, 1.0031, None, 'pos=[-0.005, -0.133, 1.003] speed=0.000 sidestep=False ascended=False')
+close refusals by first reason: {'no_prepush': 10, 'cartesian_collision': 5}

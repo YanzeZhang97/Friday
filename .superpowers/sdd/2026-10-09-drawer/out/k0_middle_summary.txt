@@ -1,0 +1,172 @@
+{
+ "n_rows": 200,
+ "invalid": 6,
+ "w1_no_motion_rows_recomputed": 0,
+ "open": {
+  "skill": "open",
+  "n": 94,
+  "verdicts_recorded": {
+   "ambiguous": 43,
+   "not_open": 38,
+   "open": 13
+  },
+  "ambiguous": 43,
+  "ambiguous_rate": 0.4574468085106383,
+  "ambiguous_ci": [
+   0.35423642253290694,
+   0.5634119036068818
+  ],
+  "agreement": 1.0,
+  "agreement_n": 51,
+  "agreement_ci": [
+   0.9302229692504324,
+   1.0
+  ],
+  "confusion": {
+   "verdict_good_truth_true": 13,
+   "verdict_good_truth_false": 0,
+   "verdict_bad_truth_true": 0,
+   "verdict_bad_truth_false": 38
+  },
+  "w2_after_abs_err_median": 0.0006557840932664061,
+  "w2_after_abs_err_p90": 0.1663331405189555,
+  "w2_after_abs_err_max": 0.1671444120822555,
+  "w2_after_bias": 0.039441058017826595,
+  "w2_after_n": 94,
+  "w1_abs_err_median": 0.00516651318393381,
+  "w1_abs_err_p90": 0.033119690083145324,
+  "w1_abs_err_max": 0.03681424903710135,
+  "w1_bias": -0.003518260373138875,
+  "w1_n": 94,
+  "w2_before_abs_err_median": 0.0006654203041790998,
+  "w2_before_abs_err_p90": 0.0006950284511541724,
+  "w2_before_abs_err_max": 0.0012182469206660788,
+  "w2_before_bias": 0.0006455200617454393,
+  "w2_before_n": 94,
+  "w1_alone_agreement": 0.9680851063829787,
+  "w1_alone_n": 94,
+  "w2_alone_agreement": 0.7659574468085106,
+  "w2_alone_n": 94,
+  "executor_success": 0.8297872340425532,
+  "stalled": 0,
+  "slipped": 16,
+  "failure_stages": {
+   "actuate": 16
+  },
+  "by_class": {
+   "full": {
+    "n": 48,
+    "ambiguous": 22,
+    "agreement": 1.0,
+    "truth_true": 35
+   },
+   "near_threshold": {
+    "n": 24,
+    "ambiguous": 21,
+    "agreement": 1.0,
+    "truth_true": 12
+   },
+   "partial": {
+    "n": 22,
+    "ambiguous": 0,
+    "agreement": 1.0,
+    "truth_true": 0
+   }
+  },
+  "w2_per_cam_abs_err_median_p90_n": {
+   "robot0_eye_in_hand": [
+    0.00023220275705178317,
+    0.16632304255019315,
+    94
+   ],
+   "sideview": [
+    0.0007621596612546883,
+    0.0008228462259598237,
+    94
+   ],
+   "agentview": [
+    0.0006385082126608155,
+    0.16699856620336362,
+    94
+   ]
+  },
+  "side_effects": 0
+ },
+ "close": {
+  "skill": "close",
+  "n": 100,
+  "verdicts_recorded": {
+   "closed": 100
+  },
+  "ambiguous": 0,
+  "ambiguous_rate": 0.0,
+  "ambiguous_ci": [
+   0.0,
+   0.036216692645176414
+  ],
+  "agreement": 1.0,
+  "agreement_n": 100,
+  "agreement_ci": [
+   0.9637833073548128,
+   1.0
+  ],
+  "confusion": {
+   "verdict_good_truth_true": 100,
+   "verdict_good_truth_false": 0,
+   "verdict_bad_truth_true": 0,
+   "verdict_bad_truth_false": 0
+  },
+  "agreement_with_band_criterion(q>-0.005)": 1.0,
+  "w2_after_abs_err_median": 0.0006934107672983619,
+  "w2_after_abs_err_p90": 0.0006934222479361352,
+  "w2_after_abs_err_max": 0.0006934426089552075,
+  "w2_after_bias": 0.0006934120366816303,
+  "w2_after_n": 100,
+  "w1_abs_err_median": 0.0025598748492030236,
+  "w1_abs_err_p90": 0.019178176506437182,
+  "w1_abs_err_max": 0.1690992617697299,
+  "w1_bias": 0.019132056926363418,
+  "w1_n": 100,
+  "w2_before_abs_err_median": 0.0006033673337571474,
+  "w2_before_abs_err_p90": 0.01721583465291147,
+  "w2_before_abs_err_max": 0.16714120795101012,
+  "w2_before_bias": 0.017174756026178087,
+  "w2_before_n": 100,
+  "w1_alone_agreement": 1.0,
+  "w1_alone_n": 100,
+  "w2_alone_agreement": 1.0,
+  "w2_alone_n": 100,
+  "executor_success": 1.0,
+  "stalled": 0,
+  "slipped": 0,
+  "failure_stages": {},
+  "by_class": {
+   "to_stop": {
+    "n": 100,
+    "ambiguous": 0,
+    "agreement": 1.0,
+    "truth_true": 100
+   }
+  },
+  "w2_per_cam_abs_err_median_p90_n": {
+   "robot0_eye_in_hand": [
+    0.00022103148329090654,
+    0.00022310297382832384,
+    100
+   ],
+   "sideview": [
+    0.0008267373827029451,
+    0.0008267488633407184,
+    100
+   ],
+   "agentview": [
+    0.0006934107672983619,
+    0.0006934222479361352,
+    100
+   ]
+  },
+  "side_effects": 0
+ }
+}
+GATE K0 open: agreement 1.000 (n 51, CI (0.9302229692504324, 1.0)) >= 0.9 PASS; ambiguous 0.457 > 0.2 FAIL; W2 |err| median 0.0007 <= 0.005 PASS, p90 0.1663 FAIL
+GATE K0 close: agreement 1.000 (n 100, CI (0.9637833073548128, 1.0)) >= 0.9 PASS; ambiguous 0.000 <= 0.2 PASS; W2 |err| median 0.0007 <= 0.005 PASS, p90 0.0007 <= 0.01 PASS
