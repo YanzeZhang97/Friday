@@ -201,6 +201,7 @@ class AgentStep:
         home_leader = ob.leader()[0]
         status_home = ob.status
         home_landing, attempts = self._landing(home_leader), []             # eval only: landings are taken before an executed call moves the scene (R-34, R-36)
+        belief_home, decisions = belief.to_dict(), []                     # the episode row's home snapshot and decision trace (store/episodes.jsonl)
         on_table_yes = False                                               # the task giver said the absent target is on the table (R-41)
         ask_blocked = False                                                # a question was skipped: no further question in this step (R-43)
         policy = choose_next if cfg.policy == "ev" else fixed_order_policy
@@ -216,8 +217,11 @@ class AgentStep:
         for _ in range(MAX_ACTIONS):                                   # the budgets stop the ev policy long before this; the fixed order may take every view
             if cfg.oneshot:
                 action = type("A", (), {"routine": "Act" if ob.leader()[0] is not None else "Infeasible", "to_dict": lambda s: {"routine": s.routine, "target": target}})()
+                decisions.append({"candidates": [], "chosen": {"routine": action.routine, "params": {}}})
             else:
-                action = policy(ob, table, counters, self._options(belief, ob, counters, ask_blocked), cfg.budget, cfg.ask_cost, confusable)
+                trace = []
+                action = policy(ob, table, counters, self._options(belief, ob, counters, ask_blocked), cfg.budget, cfg.ask_cost, confusable, trace=trace)
+                decisions.append({"candidates": trace, "chosen": {"routine": action.routine, "params": dict(action.params)}})
             a_rec = action.to_dict(); actions.append(a_rec)
             a_rec["cost_s"], a_rec["resolution"] = 0.0, False                # charged seconds and whether a resolution action was spent, set below (R-37)
             if action.routine == "Infeasible" or (action.routine == "ActRaised" and cfg.abstain_without_ask):
@@ -349,6 +353,19 @@ class AgentStep:
         self.wa.write(agent_rec)
         if outcome != "success" and self.store is not None:
             self.store.append_case({"call_id": call_id, "target": target, "arm": cfg.arm, "outcome": outcome, "belief": ob.to_dict(), "actions": actions, "verdict": (None if verdict is None else verdict.to_dict())})
+        if self.store is not None:
+            self.store.append_episode({**self.base, "plan": plan, "call_index": call_index, "call_id": call_id, "target": target, "dest": dest, "arm": cfg.arm,
+                                       "roles": {"target": target, "dest": dest, "neighbours": [n for n in belief.objects if n != target]},
+                                       "belief_home": belief_home, "belief_final": belief.to_dict(), "decisions": decisions,
+                                       "actions": [{"routine": a["routine"], "params": a.get("params"), "cost_s": a["cost_s"], "resolution": a["resolution"]} for a in actions],
+                                       "runs": [r.to_dict() for r in self.run_records],
+                                       "planner": {"blocked": blocked_log, "grasp_ok_leaders": info.get("grasp_ok_leaders"), "grasp_candidate": info.get("grasp_candidate"),
+                                                   "unperceived": (info.get("plan_state_info") or {}).get("unperceived", [])},
+                                       "success_step": (len(actions) - 1 if acted else None),
+                                       "bindings": {n: {"name_class": o.name_class, "excluded": list(o.excluded)} for n, o in belief.objects.items()},
+                                       "recoveries": [a["result"]["retry"] for a in actions if isinstance(a.get("result"), dict) and a["result"].get("retry")],
+                                       "updates": updates, "verdict": (None if verdict is None else verdict.to_dict()), "outcome_agent": outcome, "time_s": float(time_s),
+                                       "questions": counters.questions, "memory": {"learn": cfg.learn}})
         eval_rec = {**self.base, **self.eval_base, "plan": plan, "call_index": call_index, "call_id": call_id, "target": target, "arm": cfg.arm,
                     "home_leader_landing": home_landing, "target_right_before_act": (all(x["leader_landing"] == target for x in attempts) if attempts else None),
                     "acted_on_wrong": any(x["leader_landing"] != target for x in attempts), "attempts": attempts,      # every executed attempt counts (R-36)

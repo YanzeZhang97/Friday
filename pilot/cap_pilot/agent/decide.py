@@ -71,15 +71,22 @@ def _ask_action(ob, table, counters, options, budget, ask_cost, p0, reason) -> A
     return None
 
 
-def choose_next(ob: ObjectBelief, table: CapabilityTable, counters: Counters, options: Options, budget: Budget, ask_cost: float, confusable: bool) -> Action:
+def _traced(trace, action):
+    """The episode log's decision trace (store/episodes.jsonl): every candidate the policy weighed, the chosen one included; `trace=None` records nothing."""
+    if trace is not None and action is not None:
+        trace.append({"routine": action.routine, "params": dict(action.params), "score": action.score, "p_now": action.p_now, "p_r": action.p_r, "cost_s": action.cost_s, "reason": action.reason})
+    return action
+
+
+def choose_next(ob: ObjectBelief, table: CapabilityTable, counters: Counters, options: Options, budget: Budget, ask_cost: float, confusable: bool, trace=None) -> Action:
     if ob.status == "absent":
         if not counters.searched and options.views:
-            return Action("ObserveView", ob.name, {"search": True}, None, None, None, table.cost("ObserveView"), "absent: one view to bring the region into frame")
+            return _traced(trace, Action("ObserveView", ob.name, {"search": True}, None, None, None, table.cost("ObserveView"), "absent: one view to bring the region into frame"))
         if options.ask_allowed and counters.questions < budget.questions_per_target:
-            return Action("AskUser", ob.name, {"kind": "on_table"}, None, None, None, ask_cost, "absent after a search")
-        return Action("Infeasible", ob.name, {}, None, None, None, None, "absent: no view, no question left")
+            return _traced(trace, Action("AskUser", ob.name, {"kind": "on_table"}, None, None, None, ask_cost, "absent after a search"))
+        return _traced(trace, Action("Infeasible", ob.name, {}, None, None, None, None, "absent: no view, no question left"))
     if ob.status == "confirmed":
-        return Action("Act", ob.name, {}, None, p_now(ob, table), None, None, "confirmed")
+        return _traced(trace, Action("Act", ob.name, {}, None, p_now(ob, table), None, None, "confirmed"))
     p0 = p_now(ob, table)
     n_live = len(ob.cands_for_marking())
     scored = []
@@ -99,21 +106,23 @@ def choose_next(ob: ObjectBelief, table: CapabilityTable, counters: Counters, op
     if ask_ok:
         p_r = table.predict("AskUser.right", {})["p"]
         scored.append(Action("AskUser", ob.name, {"kind": "which"}, (p_r - p0) / ask_cost, p0, p_r, ask_cost, "the task giver settles it"))
+    for a in scored:
+        _traced(trace, a)
     positive = [a for a in scored if a.score is not None and a.score > 0]
     if positive:
-        return max(positive, key=lambda a: a.score)
+        return max(positive, key=lambda a: a.score)                                   # traced above with the rest of `scored`
     ask = _ask_action(ob, table, counters, options, budget, ask_cost, p0, "budget exhausted") if (confusable or p0 < 0.5) else None
     if ask is not None:
-        return ask
-    return Action("ActRaised", ob.name, {"min_verdict_weight": 0.9}, None, p0, None, None, "budget exhausted, no question allowed: act on the leader, verification raised")
+        return _traced(trace, ask)
+    return _traced(trace, Action("ActRaised", ob.name, {"min_verdict_weight": 0.9}, None, p0, None, None, "budget exhausted, no question allowed: act on the leader, verification raised"))
 
 
-def fixed_order_policy(ob: ObjectBelief, table: CapabilityTable, counters: Counters, options: Options, budget: Budget, ask_cost: float, confusable: bool) -> Action:
+def fixed_order_policy(ob: ObjectBelief, table: CapabilityTable, counters: Counters, options: Options, budget: Budget, ask_cost: float, confusable: bool, trace=None) -> Action:
     """Stage 1's rule for the ablation: views in family order until confirmed, then the task giver, then act."""
     if ob.status in ("confirmed", "absent"):
-        return choose_next(ob, table, counters, options, budget, ask_cost, confusable)
+        return choose_next(ob, table, counters, options, budget, ask_cost, confusable, trace=trace)
     vname, tier = _next_view(options, counters)
     if vname is not None:
-        return Action("ObserveView", ob.name, {"view": vname, "tier": tier}, None, p_now(ob, table), None, table.cost("ObserveView"), "fixed order")
+        return _traced(trace, Action("ObserveView", ob.name, {"view": vname, "tier": tier}, None, p_now(ob, table), None, table.cost("ObserveView"), "fixed order"))
     ask = _ask_action(ob, table, counters, options, budget, ask_cost, p_now(ob, table), "fixed order: views exhausted")
-    return ask if ask is not None else Action("ActRaised", ob.name, {"min_verdict_weight": 0.9}, None, p_now(ob, table), None, None, "fixed order: nothing left")
+    return _traced(trace, ask if ask is not None else Action("ActRaised", ob.name, {"min_verdict_weight": 0.9}, None, p_now(ob, table), None, None, "fixed order: nothing left"))

@@ -6,6 +6,7 @@ import hashlib, json, os
 from cap_pilot.amodal import _guard_names, AmodalCorrector
 from cap_pilot.agent.capability import CapabilityTable
 from cap_pilot.agent.knowledge import Knowledge
+from cap_pilot.harness import _json_default
 
 
 class StoreVersionMismatch(RuntimeError):
@@ -34,7 +35,7 @@ class Store:
         self.root, self.version, self.environment_id = root, version, environment_id
         os.makedirs(root, exist_ok=True)
         self.paths = {k: os.path.join(root, f) for k, f in (("table", "capability.json"), ("corrector", "corrector.json"), ("knowledge", f"knowledge_{environment_id}.json"),
-                                                               ("cases", "cases.jsonl"), ("meta", "meta.json"), ("stamps", "stamps.json"))}
+                                                               ("cases", "cases.jsonl"), ("meta", "meta.json"), ("stamps", "stamps.json"), ("episodes", "episodes.jsonl"))}
         self.status = {}
         self.meta = {"version": version, "environment_id": environment_id, "corrector_reset": False}
 
@@ -72,6 +73,13 @@ class Store:
     def load_stamps(self) -> dict | None:
         p = self.paths["stamps"]
         return json.load(open(p)) if os.path.exists(p) else None
+
+    def append_episode(self, rec: dict) -> None:
+        """One row per step with the fields the ablations and the offline audits need (spec §2.1); agent-visible, guarded."""
+        row = {**rec, "version": self.version, "environment_id": self.environment_id}
+        guard_record(row, "episode")
+        with open(self.paths["episodes"], "a") as f:
+            f.write(json.dumps(row, default=_json_default) + "\n")
 
     def load_knowledge(self) -> Knowledge:
         p = self.paths["knowledge"]                                          # one file per environment: another environment's knowledge is never overwritten (spec 7)
