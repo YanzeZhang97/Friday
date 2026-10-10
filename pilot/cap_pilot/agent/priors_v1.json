@@ -1,29 +1,207 @@
 {
- "note": "Spec Section 5 (amended at pre-flight 2026-10-03). Pseudo-count N0 = 10 per entry: alpha = p * N0, beta = (1 - p) * N0. Costs are the measured medians in seconds. 'source' is the measurement the number comes from. No two rows of one routine with the same number of keys can both match one condition.",
- "costs_s": {"GroundHome": 2.0, "VerifyMarked": 1.2, "ObserveView": 3.5, "AskUser": 30.0, "Act": 0.0, "YesNoCheck": 0.3},
+ "note": "Spec Section 5 (amended at pre-flight 2026-10-03). Pseudo-count N0 = 10 per entry: alpha = p * N0, beta = (1 - p) * N0. Costs are the measured medians in seconds. 'source' is the measurement the number comes from. No two rows of one routine with the same number of keys can both match one condition. Commit 2 (2026-10-10, B): rows Act.engage / Act.actuate / Act.release / Act.post appended (phase classes of spec v1.2 2.2); existing rows untouched.",
+ "costs_s": {
+  "GroundHome": 2.0,
+  "VerifyMarked": 1.2,
+  "ObserveView": 3.5,
+  "AskUser": 30.0,
+  "Act": 0.0,
+  "YesNoCheck": 0.3
+ },
  "entries": [
-  {"routine": "GroundHome.right", "condition": {}, "p": 0.75, "source": "hybrid own-body share 0.723 / 0.847, stage 1"},
-  {"routine": "GroundHome.right", "condition": {"status": "confirmed"}, "p": 0.94, "source": "two views agree -> wrong 5-6 %"},
-  {"routine": "GroundHome.right", "condition": {"status": "contested"}, "p": 0.30, "source": "disagree -> wrong 61-78 %"},
-  {"routine": "GroundHome.right", "condition": {"status": "unverified"}, "p": 0.30, "source": "spec 5: contested or unverified 0.30"},
-  {"routine": "GroundHome.right", "condition": {"status": "confirmed", "name_class": "confusable_unbound"}, "p": 0.60, "source": "scene 1 tomato sauce 135 of 336 wrong although the cameras agree"},
-  {"routine": "VerifyMarked.resolves", "condition": {}, "p": 0.60, "source": "agree-rule coverage 0.505-0.73 on different-object candidates (check 3)"},
-  {"routine": "VerifyMarked.right", "condition": {}, "p": 0.80, "source": "check 3, pooled"},
-  {"routine": "VerifyMarked.right", "condition": {"n_cands": "2", "all_visible": true}, "p": 0.90, "source": "agreement precision 0.84-1.00 on different-object candidates"},
-  {"routine": "VerifyMarked.right", "condition": {"n_cands": "3+", "all_visible": true}, "p": 0.80, "source": "nowhere rows with 3-4 candidates"},
-  {"routine": "VerifyMarked.right", "condition": {"n_cands": "1", "all_visible": true}, "p": 0.70, "source": "yes/no on one candidate: yes given right 0.88-0.92, assumption for the combined rule"},
-  {"routine": "VerifyMarked.right", "condition": {"all_visible": false}, "p": 0.60, "source": "the 'visible' rule's precision 0.68-0.93"},
-  {"routine": "ObserveView.resolves", "condition": {}, "p": 0.86, "source": "first-view share 0.855 / 0.864 (stage 1)"},
-  {"routine": "ObserveView.right", "condition": {}, "p": 0.76, "source": "adoption precision 0.768 / 0.745 (stage 1, look-alike or nowhere)"},
-  {"routine": "ObserveView.right", "condition": {"tier": "S"}, "p": 0.76, "source": "stage 1 (tier not separated)"},
-  {"routine": "ObserveView.right", "condition": {"tier": "C"}, "p": 0.76, "source": "stage 1 (tier not separated)"},
-  {"routine": "ObserveView.available", "condition": {}, "p": 0.90, "source": "stage 1"},
-  {"routine": "ObserveView.available", "condition": {"tier": "S"}, "p": 0.88, "source": "S tier available and free 0.895 / 0.863"},
-  {"routine": "ObserveView.available", "condition": {"tier": "C"}, "p": 0.99, "source": "C tier 0.98-1.00"},
-  {"routine": "AskUser.right", "condition": {}, "p": 1.0, "source": "oracle by construction (visible candidates)"},
-  {"routine": "Act.success", "condition": {}, "p": 0.88, "source": "mean of the deterministic ceilings 0.84 (scene 1) / 0.92 (scene 2); the environment is not a condition key"},
-  {"routine": "YesNoCheck.detect", "condition": {}, "p": 0.30, "source": "check 3 pooled: no given wrong 0.28 / 0.55"},
-  {"routine": "YesNoCheck.detect", "condition": {"camera": "wrist"}, "p": 0.55, "source": "no given wrong 0.435 / 0.768 (wrist)"},
-  {"routine": "YesNoCheck.detect", "condition": {"camera": "agent"}, "p": 0.08, "source": "no given wrong 0.074 / 0.079 (agent camera)"}
+  {
+   "routine": "GroundHome.right",
+   "condition": {},
+   "p": 0.75,
+   "source": "hybrid own-body share 0.723 / 0.847, stage 1"
+  },
+  {
+   "routine": "GroundHome.right",
+   "condition": {
+    "status": "confirmed"
+   },
+   "p": 0.94,
+   "source": "two views agree -> wrong 5-6 %"
+  },
+  {
+   "routine": "GroundHome.right",
+   "condition": {
+    "status": "contested"
+   },
+   "p": 0.3,
+   "source": "disagree -> wrong 61-78 %"
+  },
+  {
+   "routine": "GroundHome.right",
+   "condition": {
+    "status": "unverified"
+   },
+   "p": 0.3,
+   "source": "spec 5: contested or unverified 0.30"
+  },
+  {
+   "routine": "GroundHome.right",
+   "condition": {
+    "status": "confirmed",
+    "name_class": "confusable_unbound"
+   },
+   "p": 0.6,
+   "source": "scene 1 tomato sauce 135 of 336 wrong although the cameras agree"
+  },
+  {
+   "routine": "VerifyMarked.resolves",
+   "condition": {},
+   "p": 0.6,
+   "source": "agree-rule coverage 0.505-0.73 on different-object candidates (check 3)"
+  },
+  {
+   "routine": "VerifyMarked.right",
+   "condition": {},
+   "p": 0.8,
+   "source": "check 3, pooled"
+  },
+  {
+   "routine": "VerifyMarked.right",
+   "condition": {
+    "n_cands": "2",
+    "all_visible": true
+   },
+   "p": 0.9,
+   "source": "agreement precision 0.84-1.00 on different-object candidates"
+  },
+  {
+   "routine": "VerifyMarked.right",
+   "condition": {
+    "n_cands": "3+",
+    "all_visible": true
+   },
+   "p": 0.8,
+   "source": "nowhere rows with 3-4 candidates"
+  },
+  {
+   "routine": "VerifyMarked.right",
+   "condition": {
+    "n_cands": "1",
+    "all_visible": true
+   },
+   "p": 0.7,
+   "source": "yes/no on one candidate: yes given right 0.88-0.92, assumption for the combined rule"
+  },
+  {
+   "routine": "VerifyMarked.right",
+   "condition": {
+    "all_visible": false
+   },
+   "p": 0.6,
+   "source": "the 'visible' rule's precision 0.68-0.93"
+  },
+  {
+   "routine": "ObserveView.resolves",
+   "condition": {},
+   "p": 0.86,
+   "source": "first-view share 0.855 / 0.864 (stage 1)"
+  },
+  {
+   "routine": "ObserveView.right",
+   "condition": {},
+   "p": 0.76,
+   "source": "adoption precision 0.768 / 0.745 (stage 1, look-alike or nowhere)"
+  },
+  {
+   "routine": "ObserveView.right",
+   "condition": {
+    "tier": "S"
+   },
+   "p": 0.76,
+   "source": "stage 1 (tier not separated)"
+  },
+  {
+   "routine": "ObserveView.right",
+   "condition": {
+    "tier": "C"
+   },
+   "p": 0.76,
+   "source": "stage 1 (tier not separated)"
+  },
+  {
+   "routine": "ObserveView.available",
+   "condition": {},
+   "p": 0.9,
+   "source": "stage 1"
+  },
+  {
+   "routine": "ObserveView.available",
+   "condition": {
+    "tier": "S"
+   },
+   "p": 0.88,
+   "source": "S tier available and free 0.895 / 0.863"
+  },
+  {
+   "routine": "ObserveView.available",
+   "condition": {
+    "tier": "C"
+   },
+   "p": 0.99,
+   "source": "C tier 0.98-1.00"
+  },
+  {
+   "routine": "AskUser.right",
+   "condition": {},
+   "p": 1.0,
+   "source": "oracle by construction (visible candidates)"
+  },
+  {
+   "routine": "Act.success",
+   "condition": {},
+   "p": 0.88,
+   "source": "mean of the deterministic ceilings 0.84 (scene 1) / 0.92 (scene 2); the environment is not a condition key"
+  },
+  {
+   "routine": "YesNoCheck.detect",
+   "condition": {},
+   "p": 0.3,
+   "source": "check 3 pooled: no given wrong 0.28 / 0.55"
+  },
+  {
+   "routine": "YesNoCheck.detect",
+   "condition": {
+    "camera": "wrist"
+   },
+   "p": 0.55,
+   "source": "no given wrong 0.435 / 0.768 (wrist)"
+  },
+  {
+   "routine": "YesNoCheck.detect",
+   "condition": {
+    "camera": "agent"
+   },
+   "p": 0.08,
+   "source": "no given wrong 0.074 / 0.079 (agent camera)"
+  },
+  {
+   "routine": "Act.engage",
+   "condition": {},
+   "p": 0.88,
+   "source": "commit 2 Task 1 (spec v1.2 2.2): declared at the Act.success level; keys conclusion / shape_bin learn the cells"
+  },
+  {
+   "routine": "Act.actuate",
+   "condition": {},
+   "p": 0.97,
+   "source": "commit 2 Task 1: declared (transport after a hold rarely fails on known geometry)"
+  },
+  {
+   "routine": "Act.release",
+   "condition": {},
+   "p": 0.88,
+   "source": "commit 2 Task 1: declared at the Act.success level"
+  },
+  {
+   "routine": "Act.post",
+   "condition": {},
+   "p": 1.0,
+   "source": "commit 2 Task 1: declared (the post phase is the verifier's; learned from verdicts)"
+  }
  ]
 }

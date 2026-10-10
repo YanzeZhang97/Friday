@@ -68,3 +68,21 @@ def test_entry_stamps_keep_the_provenance_of_unchanged_entries():
     assert es[k_t]["stamps"] == CUR and es[k_t]["n"] == 12.0
     assert ST.entry_stamps(t.entries, DEFAULT, CUR, previous=None) == ST.entry_stamps(t.entries, DEFAULT, CUR)
     assert ST.read_rule_report({"entries": es}, CUR) == {"use": 1, "weak_prior": 1, "ignore": 0, "no_sidecar": False}      # the B entry: body matches, tool and env differ
+
+
+def test_apply_read_rule_ignores_and_weakens():
+    """Commit 2, Task 1 (spec 1.2, stamps.read_rule applied at load): an entry whose own stamp differs is dropped; one whose other stamps differ keeps its
+    mean with n truncated to 2; a matching one is unchanged; a cost entry follows its routine's kind."""
+    t = _table(); t.observe_cost("Act", 12.0)
+    k_b, k_t = "Act.success|clearance_bin=near,shape_bin=flat", "VerifyMarked.resolves|all_visible=True,n_cands=2"
+    entries = ST.entry_stamps(ST.stampable_entries(t), DEFAULT, CUR)
+    entries[k_t]["stamps"] = {**CUR, "tool": "other"}                      # T entry, own stamp differs -> ignore
+    entries[k_b]["stamps"] = {**CUR, "env": "scene2"}                       # B entry, another stamp differs -> weak prior
+    entries["cost:Act"]["stamps"] = {**CUR, "body": "other"}               # the cost of a B routine, own stamp differs -> ignore
+    p_before = t.predict("Act.success", {"shape_bin": "flat", "clearance_bin": "near"})["p"]
+    counts = ST.apply_read_rule(t, {"entries": entries}, CUR)
+    assert counts == {"use": 0, "weak_prior": 1, "ignore": 2}
+    assert k_t not in t.entries and "cost:Act" not in t.costs and t.cost("Act") == 0.0
+    r = t.predict("Act.success", {"shape_bin": "flat", "clearance_bin": "near"})
+    assert r["p"] == pytest.approx(p_before) and r["n"] == pytest.approx(2.0)
+    assert ST.apply_read_rule(t, None, CUR) == {"use": len(t.entries) + len(t.costs), "weak_prior": 0, "ignore": 0}      # no sidecar: everything used

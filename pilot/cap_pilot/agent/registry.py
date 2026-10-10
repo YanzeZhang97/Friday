@@ -30,7 +30,12 @@ SKILLS = (
     SkillSpec("clarify_pair", "ask", "E", (), {}, None),
     SkillSpec("yes_no_check", "check", "T", ("YesNoCheck.detect",), {"YesNoCheck.detect": "the wrist yes/no says no when the leader is wrong (weight 0.0 in v1.1; never updated)"}, "YesNoCheck"),
     SkillSpec("plan_state", "plan", None, (), {}, None),
-    SkillSpec("act", "act", "B", ("Act.success",), {"Act.success": "the verdict is success: placed by the executor's own stage checks and not ambiguous"}, "Act"),
+    SkillSpec("act", "act", "B", ("Act.success", "Act.engage", "Act.actuate", "Act.release", "Act.post"),
+              {"Act.success": "the verdict is success: placed by the executor's own stage checks and not ambiguous",
+               "Act.engage": "the hold was acquired (the engage phase ok; 'closed on nothing' is its failure)",
+               "Act.actuate": "the object was transported (lift and transport phases ok)",
+               "Act.release": "the object was placed (the release phase ok by the executor's dest check)",
+               "Act.post": "the verifier's verdict was success (the post phase; learned from non-ambiguous verdicts)"}, "Act"),
     SkillSpec("learn_from_contact", "learn", "B", (), {}, None),
 )
 
@@ -51,7 +56,10 @@ class Registry:
         return getattr(self.module, name)(*args, **kw)          # resolved now, not at import: the tests' monkeypatch sites keep working
 
     def kind_of_entry(self, entry: str) -> str | None:
-        return self._kind_by_routine.get(entry.split("|")[0].split(".")[0])
+        head = entry.split("|")[0]
+        if head.startswith("cost:"):                                   # a cost entry (commit 2) follows its routine's kind
+            head = head[len("cost:"):]
+        return self._kind_by_routine.get(head.split(".")[0])
 
     def routines_of_kind(self, kind: str) -> set:
         return {r for r, k in self._kind_by_routine.items() if k == kind}

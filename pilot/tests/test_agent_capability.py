@@ -95,3 +95,28 @@ def test_to_dict_entries_are_records_that_pass_the_truth_guard():
                 yield from keys(v)
     _guard_names(list(keys(d)), "table keys")                      # the key string lives in a value, so the guard passes
     assert CapabilityTable.from_dict(json.loads(json.dumps(d))).entries == t.entries
+
+
+def test_learned_cost_runs_a_mean_and_falls_back_to_declared():
+    """Commit 2, Task 1 (spec 2.2): the cost of a routine is the running mean of the seconds the loop measured for it, with the declared charge as the
+    fallback; costs follow the memory switches (a routine of a kind switched off learns no cost) and the read-only rule."""
+    t = _table()
+    assert t.cost("Act") == 0.0 and t.cost("VerifyMarked") == 1.2
+    assert t.observe_cost("Act", 10.0)["n"] == 1 and t.observe_cost("Act", 14.0)["mean"] == pytest.approx(12.0)
+    assert t.cost("Act") == pytest.approx(12.0) and t.cost("Act.release") == pytest.approx(12.0) and t.cost("VerifyMarked") == 1.2
+    d = json.loads(json.dumps(t.to_dict()))
+    assert "costs" in d and CapabilityTable.from_dict(d).cost("Act") == pytest.approx(12.0)
+    t.off_routines = {"Act"}
+    assert t.observe_cost("Act", 99.0) is None and t.cost("Act") == 0.0                       # switched off: the declared charge, nothing written
+    t.off_routines = set(); t.read_only = True
+    with pytest.raises(CapabilityReadOnly):
+        t.observe_cost("Act", 1.0)
+
+
+def test_phase_entries_have_declared_priors():
+    """Commit 2, Task 1: the body entries per phase class (spec 2.2) exist with declared levels and the planner-conclusion / shape-bin keys."""
+    t = _table()
+    for phase, p in (("engage", 0.88), ("actuate", 0.97), ("release", 0.88), ("post", 1.0)):
+        r = t.predict(f"Act.{phase}", {"conclusion": "ok", "shape_bin": "flat"})
+        assert r["p"] == pytest.approx(p) and r["known"] is False
+    assert t.predict("Act.engage", {"conclusion": "blocked1", "shape_bin": "tall"})["p"] == pytest.approx(0.88)

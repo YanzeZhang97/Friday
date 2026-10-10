@@ -322,6 +322,8 @@ class AgentStep:
             if acted:
                 attempts.append(attempt); self.call_records.append(rec_call); self.run_records.append(run_record_from_call(rec_call)); self._refresh_truth()     # attempts[i] describes call_records[i]
                 charge(a_rec, float(rec_call.sim_seconds))
+                if cfg.learn and not table.read_only:
+                    table.observe_cost("Act", float(rec_call.sim_seconds))                 # commit 2: the measured cost of the act (spec v1.2 2.2); None when B is off
                 evidence.append(R.physical_evidence(rec_call))
                 evidence.append(Evidence("agreement", {"status": status_before_act}))      # the status rule's state before acting is the identity witness (spec 3.8)
                 verdict = verdict_from(evidence, "placed")

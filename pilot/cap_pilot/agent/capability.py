@@ -1,5 +1,7 @@
 """The capability table (spec Section 5): Beta posteriors per (routine, condition key), priors with pseudo-count N0 from priors_v1.json, weighted updates,
-costs, versioning. Pure logic. Keys are strings 'routine|k=v,k=v' with the condition items sorted."""
+costs, versioning. Pure logic. Keys are strings 'routine|k=v,k=v' with the condition items sorted.
+Commit 2 (Task 1, spec v1.2 §2.2): a routine's cost is the running mean of the seconds the loop measured for it (`observe_cost`), the declared charge of
+`costs_s` being the fallback; cost entries live under keys 'cost:<Routine>' beside the Beta entries and follow the same switches and read-only rule."""
 from __future__ import annotations
 import json, time
 from scipy.stats import beta as _beta
@@ -30,6 +32,7 @@ class CapabilityTable:
         self.priors = priors
         self.version = version
         self.entries: dict = {}            # key -> {"alpha", "beta", "n", "updated"}
+        self.costs: dict = {}              # 'cost:<Routine>' -> {"mean", "n", "updated"}: measured seconds (commit 2); the declared charge is the fallback
         self.read_only = False
         self.off_routines: set = set()     # routine prefixes of a memory kind switched off (--memory-off): read as priors, never updated
 
@@ -38,7 +41,20 @@ class CapabilityTable:
         return routine + "|" + ",".join(f"{k}={v}" for k, v in sorted(cond.items(), key=lambda kv: kv[0]))
 
     def cost(self, routine: str) -> float:
-        return float(self.priors["costs_s"][routine.split(".")[0]])
+        base = routine.split(".")[0]
+        e = None if base in self.off_routines else self.costs.get(f"cost:{base}")
+        return float(e["mean"]) if e is not None else float(self.priors["costs_s"][base])
+
+    def observe_cost(self, routine: str, seconds: float) -> dict | None:
+        """A measured duration of `routine` (seconds): the running mean under 'cost:<Routine>'. None when the routine's kind is switched off."""
+        if self.read_only:
+            raise CapabilityReadOnly(f"table version {self.version} is read-only")
+        base = routine.split(".")[0]
+        if base in self.off_routines:
+            return None
+        e = self.costs.setdefault(f"cost:{base}", {"mean": 0.0, "n": 0, "updated": None})
+        e["n"] += 1; e["mean"] += (float(seconds) - e["mean"]) / e["n"]; e["updated"] = time.strftime("%Y-%m-%d %H:%M:%S")
+        return {"key": f"cost:{base}", "mean": e["mean"], "n": e["n"]}
 
     def prior_for(self, routine: str, cond: dict) -> float:
         """The most specific prior whose condition is a subset of `cond`; the routine's default ({}) if nothing more specific matches. Rows of equal
@@ -89,9 +105,10 @@ class CapabilityTable:
     def to_dict(self) -> dict:
         """JSON form. `entries` is a list of records with the key as a value, never as a dict key: the truth guard's substring rule would reject a
         key such as 'VerifyMarked.right|all_visible=True,n_cands=2', and the store guards every file it writes."""
-        return {"version": self.version, "n0": N0, "entries": [{"key": k, **v} for k, v in self.entries.items()], "priors": self.priors}
+        return {"version": self.version, "n0": N0, "entries": [{"key": k, **v} for k, v in self.entries.items()], "costs": [{"key": k, **v} for k, v in self.costs.items()], "priors": self.priors}
 
     @classmethod
     def from_dict(cls, d: dict) -> "CapabilityTable":
         t = cls(d["priors"], d["version"]); t.entries = {e["key"]: {k: v for k, v in e.items() if k != "key"} for e in d["entries"]}
+        t.costs = {e["key"]: {k: v for k, v in e.items() if k != "key"} for e in d.get("costs", [])}       # a commit-1 table has no costs: declared charges only
         return t

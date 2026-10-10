@@ -41,6 +41,31 @@ def read_rule(entry: dict, current: dict) -> str:
     return "weak_prior"
 
 
+def stampable_entries(table) -> dict:
+    """The table's Beta entries and its cost entries (commit 2) under one map, for the sidecar."""
+    return {**table.entries, **table.costs}
+
+
+def apply_read_rule(table, sidecar: dict | None, current: dict) -> dict:
+    """Commit 2, Task 1: the read rule applied to a loaded table. 'ignore' drops the entry (its own stamp changed); 'weak_prior' keeps the mean with n
+    truncated to 2 (spec §1.2); 'use' leaves it; an entry the sidecar does not know, or no sidecar at all, counts as 'use'. Returns the counts."""
+    out = {"use": 0, "weak_prior": 0, "ignore": 0}
+    known = (sidecar or {}).get("entries") or {}
+    for key in list(table.entries) + list(table.costs):
+        se = known.get(key)
+        rule = read_rule(se, current) if se is not None else "use"
+        out[rule] += 1
+        if rule == "ignore":
+            table.entries.pop(key, None); table.costs.pop(key, None)
+        elif rule == "weak_prior":
+            if key in table.entries:
+                e = table.entries[key]; p = e["alpha"] / (e["alpha"] + e["beta"])
+                e["alpha"], e["beta"], e["n"] = 2.0 * p, 2.0 * (1.0 - p), 2.0
+            else:
+                table.costs[key]["n"] = min(int(table.costs[key]["n"]), 2)
+    return out
+
+
 def read_rule_report(sidecar: dict | None, current: dict) -> dict:
     out = {"use": 0, "weak_prior": 0, "ignore": 0, "no_sidecar": sidecar is None}
     for e in (sidecar or {}).get("entries", {}).values():
