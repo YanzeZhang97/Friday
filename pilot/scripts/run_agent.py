@@ -107,15 +107,15 @@ def main():
         store = Store(os.path.join(out, "store"), version, a.scene)
         priors = load_priors(os.path.join(HERE, "..", "cap_pilot", "agent", "priors_v1.json"))
         table = store.load_table(priors); knowledge = store.load_knowledge()
-        current = current_stamps(versions["executor"], versions["perception"], a.tool_tag, a.scene, FAMILY, PRIVILEGES,
-                                 lp_hash=(_hash(lp.cache_path) if os.path.exists(lp.cache_path) else None))
-        sidecar0 = store.load_stamps(); stamps_report = read_rule_report(sidecar0, current)   # informative in commit 1: what the read rule would do with this store
         table.priors["costs_s"]["AskUser"] = float(a.ask_cost)                             # one ask cost per run, also over a --store-init table: the policy's and the table's agree
         if table.read_only:                                                                 # spec 5: another module version's table predicts, learns nothing, is not saved over
             print(f"[warn] the store's table was written by module version {table.version} (this run: {version}): read-only, learning off", flush=True)
         corrector = store.load_corrector(lambda: AmodalCorrector("binned", "contact", seed=a.order_seed))
         lp = LanguagePriors(a.molmo_url, os.path.join(HERE, "..", "..", "outputs", "pilot", "agent_language_priors.json"), offline=(a.cache_mode == "replay"))   # a replay run never asks a live server (B-0016 rule 2)
         vocab_list = sorted(set(cfg.prompts.values())); pairs = lp.pairs(vocab_list); vocab = ", ".join(vocab_list)
+        current = current_stamps(versions["executor"], versions["perception"], a.tool_tag, a.scene, FAMILY, PRIVILEGES,
+                                 lp_hash=(_hash(lp.cache_path) if os.path.exists(lp.cache_path) else None))
+        sidecar0 = store.load_stamps(); stamps_report = read_rule_report(sidecar0, current)   # informative in commit 1: what the read rule would do with this store
         scfg = step_config(a.arm, a.ask_cost, memory_off=[k for k in a.memory_off.split(",") if k], memory_freeze=a.memory_freeze)
         if table.read_only:
             scfg.learn = False
