@@ -1,0 +1,30 @@
+# SDD ledger — plan: docs/superpowers/plans/2026-10-09-agent-v12-commit1.md
+# Ledger: agent v1.2 commit 1 (zero-behaviour seam refactor + gate G-0)
+Plan: docs/superpowers/plans/2026-10-09-agent-v12-commit1.md. Spec: docs/superpowers/specs/2026-10-08-memory-system-v12-design.md §5.1.
+Execution method: Native (user, 2026-10-09 evening: "Native way, please"), skill superpowers:executing-plans, Agent A in the shared checkout on `main`.
+Baseline (v1.1 tree, module version 37a2cc7b249f): fast suite 339 passed, 52 skipped. Baseline on the tree at 77de4d9 (B's kitchen tests added): see the first row below.
+
+Setup rulings (2026-10-09 ~19:05 CDT):
+- Ruling: workspace/ledger directory is `.superpowers/sdd/2026-10-09-agent-v12-commit1/` (the skill's `sdd-workspace` path), not the plan's `.superpowers/sdd/2026-10-09-agent-v12-c1/` — one directory per plan, and `task-done` appends here; the gate scripts of Task 10 go here too — cost if wrong: path references in the gate report / PROJECT.md, one rename.
+- Ruling: no feature branch, no worktree for implementation; commits go on `main` in the shared checkout (plan Global Constraints "Shared working tree", reviewed by the user; standing project rule: no branch switching while B works in the same tree). The gate recording alone uses a detached worktree at RECORD_SHA as the plan prescribes — cost if wrong: none beyond the usual (every task commit is tested before it lands).
+- Ruling: `.superpowers/sdd/.gitignore` ignores everything; project practice (v1 ledger, B's drawer ledger) is to force-add ledgers. This ledger is committed with `git add -f` alongside task commits and is NOT deleted at the end (Global Constraints: "the project's SDD practice"); only briefs and test logs stay untracked — cost if wrong: a few KB in git.
+- Ruling: Task 1 Step 1 (create the ledger at the `-c1` path with the table header) is satisfied by this file; the table below carries the per-task rows the plan asked for.
+- No todo tool in this harness: the task rows below are the live view.
+
+Pre-flight (shared interfaces between tasks):
+| producer → consumer | what | finding |
+|---|---|---|
+| T3 → T7 | `RunRecord.to_dict()`, `AgentStep.run_records` | names match |
+| T4 → T6, T8, T9 | `registry.DEFAULT.kind_of_entry / event_of / routines_of_kind` | names match |
+| T5 → T6 | `core_version / executor_version / perception_version`, `FAMILY`, `PRIVILEGES`; T6 adds `agent/stamps.py` to `PINNED_CORE` | consistent; check at T6 |
+| T2 → T6 | `a.tool_tag` (driver flag `--tool-tag`) | consistent |
+| T1, T2 → T10 | CLI `compare_equiv.py` flags; driver flags `--perception-cache --cache-mode --tool-tag`; `RECORD_SHA` from this ledger | consistent |
+| T7 → T8 | episode row `memory` = `{learn}` extended to `{learn, off, freeze}` | consistent |
+| T7 → T9 | T7 says T9 reads `runs` from episodes; T9's Consumes lists only steps/steps.eval/priors | no conflict: T9 does not read episodes; nothing to change |
+| T6, T7 → persist.py | `save_stamps/load_stamps` and `append_episode` both edit `Store` | disjoint methods |
+Pre-flight: no conflicts found.
+
+| when (CDT) | task | what | tests | commit |
+|---|---|---|---|---|
+| 19:03 | setup | baseline fast suite on 77de4d9 (B's 4 kitchen tests included) | `pilot/run.sh pytest tests -q` → 343 passed, 52 skipped (log: baseline-tests.log) | — |
+| 19:05 | task 1 | `cap_pilot/equiv.py`, `scripts/compare_equiv.py`, `tests/test_equiv.py`; RED: ImportError (equiv missing) → GREEN 9 passed; real pairs: agent11_scene2_B2 vs B2rep IDENTICAL, agent11_scene1_B2 vs B2rep IDENTICAL, agent_scene2_B0 vs agent11_scene2_B0 --cross-version IDENTICAL (B-0016 ① ② confirmed) | `pilot/run.sh pytest tests -q` → 352 passed, 52 skipped (= 343 baseline + 9) | (below) |
