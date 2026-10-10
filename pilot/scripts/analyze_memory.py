@@ -22,6 +22,8 @@ def main():
         steps = _load(os.path.join(d, "steps.jsonl")); evals = _load(os.path.join(d, "steps.eval.jsonl")); meta = json.load(open(os.path.join(d, "meta.json")))
         stream = MS.update_stream(steps); n_states = int(meta["n_states"])
         r = {"lopo": MS.lopo_logloss(stream, priors), "permutation": MS.permutation_replay(stream, priors, 10.0, n_states, n_perm=a.n_perm), "composition": MS.composition_residual(steps, evals)}
+        if os.path.exists(os.path.join(d, "plans.jsonl")) and os.path.exists(os.path.join(d, "plans.eval.jsonl")):
+            r["lambda_appendix"] = MS.lambda_rescore(_load(os.path.join(d, "plans.jsonl")), _load(os.path.join(d, "plans.eval.jsonl")))      # D15: the appendix re-scoring (commit 2 Task 7)
         r["composition"]["cells"] = {f"{k[0]}|gok={k[1]}": v for k, v in r["composition"]["cells"].items()}
         res[os.path.basename(d)] = r
         lines.append(f"== {os.path.basename(d)}: {len(stream)} updates, {n_states} states")
@@ -33,6 +35,8 @@ def main():
                 lines.append(f"   permutation {name}: as-is {v['asis']:+.4f} perm [{v['perm_p5']:+.4f}, {v['perm_p95']:+.4f}] inside95={v['inside_central_95']}")
         for cell, v in r["composition"]["cells"].items():
             lines.append(f"   composition {cell}: n={v['n']} rate {v['rate']:.3f}")
+        for lam, v in r.get("lambda_appendix", {}).items():
+            lines.append(f"   lambda {lam} s/success: mean V {v['mean_v']:+.4f} (n {v['n']}, success {v['success_rate']:.3f}, time {v['mean_time_s']:.1f} s)")
     json.dump(res, open(a.out + ".json", "w"), indent=1); open(a.out + ".txt", "w").write("\n".join(lines) + "\n"); print("\n".join(lines))
 
 

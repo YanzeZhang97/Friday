@@ -196,3 +196,32 @@ def composition_residual(steps_rows: list, steps_eval_rows: list, n_boot: int = 
         residual = {"estimate": float(np.mean([y for _, y in after]) - np.mean([y for _, y in direct])), "ci": (float(np.nanpercentile(d, 2.5)), float(np.nanpercentile(d, 97.5))),
                     "n_after_prep": len(after), "n_direct": len(direct), "n_boot": int(n_boot), "draws_without_a_cell": int(np.isnan(d).sum())}
     return {"cells": cells, "residual": residual}
+
+
+LAMBDAS = (60.0, 150.0, 300.0, 1000.0)       # seconds per success (D15: the appendix re-scoring; no role in any decision)
+
+
+def lambda_rescore(plans_rows: list, plans_eval_rows: list, lambdas=LAMBDAS) -> dict:
+    """Commit 2 Task 7 (D15 appendix): per state the value V = success - time / lambda of the plan the agent ran (its truth success from plans.eval, its agent
+    time from plans), averaged over the states, for each lambda in seconds per success. With several plan rows per state (the forced branches) the
+    agent's chosen plan is the one flagged in `plan_candidates`, else the direct plan. Returns {lambda: {"mean_v", "n", "success_rate", "mean_time_s"}}."""
+    ev = {(r["layout_id"], r["k"], r["plan"]): r for r in plans_eval_rows if not r.get("invalid")}
+    chosen = {}
+    for r in plans_rows:
+        if r.get("invalid"):
+            continue
+        key = (r["layout_id"], r["k"])
+        flagged = any(c.get("chosen") and c.get("plan") == r["plan"] for c in (r.get("plan_candidates") or []))
+        if flagged or key not in chosen or (chosen[key]["plan"] != "direct" and r["plan"] == "direct" and not any(c.get("chosen") for c in (chosen[key].get("plan_candidates") or []))):
+            chosen[key] = r
+    out = {}
+    for lam in lambdas:
+        vs, ss, ts = [], [], []
+        for key, r in chosen.items():
+            e = ev.get((key[0], key[1], r["plan"]))
+            if e is None:
+                continue
+            s = 1.0 if e.get("success") else 0.0; t = float(r.get("time_s", 0.0))
+            vs.append(s - t / float(lam)); ss.append(s); ts.append(t)
+        out[str(int(lam))] = {"mean_v": (float(np.mean(vs)) if vs else float("nan")), "n": len(vs), "success_rate": (float(np.mean(ss)) if ss else float("nan")), "mean_time_s": (float(np.mean(ts)) if ts else float("nan"))}
+    return out

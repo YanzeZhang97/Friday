@@ -16,7 +16,7 @@ def test_pinned_groups_are_disjoint_complete_and_exist():
     assert ns["PINNED"] == core + ex + pc and ns["PINNED_ADAPTER"] == ex + pc
     for f in ns["PINNED"]:
         assert os.path.exists(os.path.join(HERE, "cap_pilot", f)), f
-    assert {"agent/loop.py", "agent/decide.py", "agent/capability.py", "agent/registry.py", "agent/records.py", "agent/priors_v1.json"} <= set(core)
+    assert {"agent/loop.py", "agent/decide.py", "agent/capability.py", "agent/registry.py", "agent/records.py", "agent/priors_v1.json", "agent/plan_choice.py", "agent/exemplar.py"} <= set(core)     # commit 2
     assert {"primitive.py", "planner.py", "collision.py", "scene.py"} <= set(ex) and {"perception.py", "grounding.py", "replay.py", "agent/marked.py"} <= set(pc)
     assert "agent/routines.py" in ex + pc
     paths = [os.path.join(HERE, "cap_pilot", f) for f in ns["PINNED"]]

@@ -9,7 +9,8 @@ from cap_pilot.agent.verify import Evidence
 
 PHASE_CLASSES = ("pre", "engage", "actuate", "release", "post")
 SOURCES = ("executor", "monitor", "verifier")
-STAGE_CLASS = {"rollout": "pre", "grasp_plan": "pre", "transport_plan": "pre", "grasp_exec": "engage", "lift": "actuate", "transport_exec": "actuate", "release": "release", "return": "post"}
+STAGE_CLASS = {"rollout": "pre", "grasp_plan": "pre", "transport_plan": "pre", "grasp_exec": "engage", "lift": "actuate", "transport_exec": "actuate", "release": "release", "return": "post",
+               "open_plan": "pre", "close_plan": "pre", "approach": "pre", "engage": "engage", "actuate": "actuate", "push": "actuate"}     # the drawer skills' stages (B-0037 (4); commit 2 Task 7)
 VISIBLE_ROLLOUT = ("grasp_ok", "transport_ok", "return_ok", "all_ok", "candidate_idx", "n_checks", "detail")          # not its wall
 SELF_REPORT = ("success", "failure_stage", "candidate_idx", "control_steps", "path_length_rad", "n_ik", "n_checks", "version")
 CONTACT_SELF_REPORT = ("gap_final", "held_after_lift")

@@ -57,3 +57,18 @@ def test_composition_residual_cells():
     out = MS.composition_residual(steps, evals)
     assert out["cells"][("direct", True)] == {"n": 1, "success": 1, "rate": 1.0} and out["cells"][("relocation", True)]["n"] == 1 and out["cells"][("target_after_prep", False)]["rate"] == 0.0
     assert math.isnan(out["residual"]["estimate"]) or isinstance(out["residual"]["estimate"], float)
+
+
+def test_lambda_rescore_uses_the_chosen_plan_and_the_truth_success():
+    """Commit 2 Task 7 (D15 appendix): V = success - time / lambda per state over the plan the agent ran; forced runs take the direct plan unless a
+    candidate list flags another."""
+    from cap_pilot import memory_stats as MS
+    plans = [{"layout_id": "a", "k": 0, "plan": "direct", "time_s": 30.0, "plan_candidates": [{"plan": "direct", "chosen": False}, {"plan": "prep_o1", "chosen": True}]},
+             {"layout_id": "a", "k": 0, "plan": "prep_o1", "time_s": 60.0, "plan_candidates": [{"plan": "direct", "chosen": False}, {"plan": "prep_o1", "chosen": True}]},
+             {"layout_id": "b", "k": 0, "plan": "direct", "time_s": 10.0}, {"layout_id": "b", "k": 0, "plan": "prep_o1", "time_s": 50.0},
+             {"layout_id": "c", "k": 0, "invalid": True}]
+    evals = [{"layout_id": "a", "k": 0, "plan": "direct", "success": False}, {"layout_id": "a", "k": 0, "plan": "prep_o1", "success": True},
+             {"layout_id": "b", "k": 0, "plan": "direct", "success": True}, {"layout_id": "b", "k": 0, "plan": "prep_o1", "success": False}]
+    out = MS.lambda_rescore(plans, evals, lambdas=(60.0, 300.0))
+    assert out["60"]["n"] == 2 and out["60"]["success_rate"] == 1.0 and out["60"]["mean_time_s"] == 35.0 and out["60"]["mean_v"] == pytest.approx(1.0 - 35.0 / 60.0)
+    assert out["300"]["mean_v"] == pytest.approx(1.0 - 35.0 / 300.0)

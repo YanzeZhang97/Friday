@@ -20,7 +20,7 @@ from cap_pilot.replay import RecordingTransport, ReplayTransport  # noqa: E402
 from cap_pilot.kinematics import Kin  # noqa: E402
 from cap_pilot.collision import KinematicWorld  # noqa: E402
 from cap_pilot.planner import Planner  # noqa: E402
-from cap_pilot.primitive import Primitive, PrimitiveParams  # noqa: E402
+from cap_pilot.primitive import Primitive, PrimitiveParams, G_BASKET, P_REGION, stable_seed  # noqa: E402
 from cap_pilot.amodal import AmodalCorrector  # noqa: E402
 from cap_pilot.agent import routines as R  # noqa: E402
 from cap_pilot.agent import verify as V  # noqa: E402
@@ -32,13 +32,15 @@ from cap_pilot.agent.persist import Store, module_version, guard_record  # noqa:
 from cap_pilot.agent.priors import LanguagePriors  # noqa: E402
 from cap_pilot.agent.stamps import current_stamps, entry_stamps, read_rule_report, apply_read_rule, stampable_entries  # noqa: E402
 from cap_pilot.agent.registry import DEFAULT as REGISTRY  # noqa: E402
+from cap_pilot.agent.plan_choice import choose_plan  # noqa: E402
+from cap_pilot.agent import exemplar as EX  # noqa: E402
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 # The pinned modules in three groups (spec §5.1 item 6): CORE is the decision loop and its memory structures; EXECUTOR the simulator-side skills;
 # PERCEPTION the perception tools. The store's `version` is the hash of all of them (the whole-store lock of commit 1); the three group hashes are the
 # body / tool stamps of store/stamps.json (Task 6). Order matters for the hash: append new files at the end of their group.
 PINNED_CORE = ("agent/belief.py", "agent/capability.py", "agent/decide.py", "agent/verify.py", "agent/persist.py", "agent/knowledge.py", "agent/loop.py",
-               "agent/registry.py", "agent/records.py", "agent/priors_v1.json", "agent/stamps.py")
+               "agent/registry.py", "agent/records.py", "agent/priors_v1.json", "agent/stamps.py", "agent/plan_choice.py", "agent/exemplar.py")     # commit 2: appended at the end
 PINNED_EXECUTOR = ("scene.py", "kinematics.py", "collision.py", "planner.py", "harness.py", "primitive.py", "release.py", "scenecfg.py", "layouts.py", "geometry2d.py",
                    "agent/routines.py", "agent/oracle_user.py")
 PINNED_PERCEPTION = ("observe.py", "observe_measure.py", "grounding.py", "grounding_measure.py", "perception.py", "amodal.py", "replay.py", "agent/marked.py", "agent/priors.py")
@@ -77,6 +79,7 @@ def main():
     ap.add_argument("--tool-tag", default=None, help="models and servers behind the cache keys, e.g. 'sam3=<ckpt>;molmo=allenai/Molmo2-8B'; required with record / replay")
     ap.add_argument("--memory-off", default="", help="memory kinds switched off, comma-separated subset of B,T,E (spec §5.1 item 5)")
     ap.add_argument("--memory-freeze", action="store_true", help="no memory of any kind is updated")
+    ap.add_argument("--plan-choice", default="agent", choices=("agent", "forced"), help="agent: one plan branch per state, chosen by the D15 rule from the memory (commit 2 Task 7); forced: the three branches as v1.1 (the continuity run)")
     ap.add_argument("--recovery", default="on", choices=("on", "off"), help="the recovery handlers (commit 2 Task 5); off = the v1.1 retry paths (arm A0, the continuity run)")
     ap.add_argument("--policy", default="d15", choices=("d15", "ev-v11"), help="the decision rule: d15 (commit 2, spec v1.2 §3) or the v1.1 expected-value score (ablation); B2-fixed keeps its order")
     a = ap.parse_args()
@@ -133,7 +136,7 @@ def main():
                    "corrector_reset": store.meta["corrector_reset"], "table_read_only": bool(table.read_only), "pairs": sorted(list(p) for p in pairs), "vocab": vocab_list, "prompts": cfg.prompts, "sam3": a.sam3_url,
                    "molmo": a.molmo_url, "molmo_model": molmo.model, "perception_cache": {"mode": a.cache_mode, "dir": (None if transport is None else os.path.abspath(a.perception_cache)), "tag": a.tool_tag},
                    "core_version": versions["core"], "executor_version": versions["executor"], "perception_version": versions["perception"],
-                   "pinned_core": list(PINNED_CORE), "pinned_executor": list(PINNED_EXECUTOR), "pinned_perception": list(PINNED_PERCEPTION), "family": FAMILY, "privileges": list(PRIVILEGES), "memory": memory_meta, "policy": scfg.policy, "recovery": scfg.recovery, "decision_rule": ("D15 lexicographic (eps 0.02, eps_q 0.05, n_min 5)" if scfg.policy == "d15" else scfg.policy), "stamps": current, "stamps_read_rule_applied": stamps_applied, "stamps_read_rule": stamps_report, "version": version, "started": time.strftime("%Y-%m-%d %H:%M:%S"),
+                   "pinned_core": list(PINNED_CORE), "pinned_executor": list(PINNED_EXECUTOR), "pinned_perception": list(PINNED_PERCEPTION), "family": FAMILY, "privileges": list(PRIVILEGES), "memory": memory_meta, "policy": scfg.policy, "recovery": scfg.recovery, "plan_choice": a.plan_choice, "exemplar_extractor": EX.EXTRACTOR, "decision_rule": ("D15 lexicographic (eps 0.02, eps_q 0.05, n_min 5)" if scfg.policy == "d15" else scfg.policy), "stamps": current, "stamps_read_rule_applied": stamps_applied, "stamps_read_rule": stamps_report, "version": version, "started": time.strftime("%Y-%m-%d %H:%M:%S"),
                    "code": {**{f: _hash(os.path.join(HERE, "..", "cap_pilot", f)) for f in PINNED}, "scripts/run_agent.py": _hash(os.path.abspath(__file__))}}
         guard_record(meta, "meta.json"); json.dump(meta, open(os.path.join(out, "meta.json"), "w"), indent=1)       # agent-visible: passes the truth-name guard (R-60)
         wa, we = Writer(os.path.join(out, "steps.jsonl")), Writer(os.path.join(out, "steps.eval.jsonl")); writers += [wa, we]
@@ -174,7 +177,28 @@ def main():
             branch["plan"] = None
             prep = step.prepare_state(belief0, working, l.target)
             clouds0 = dict(ctx.clouds)
-            for plan, prep_idx in plans:
+            plan_row_extra = {"plan_choice": a.plan_choice}
+            plans_to_run = plans
+            if a.plan_choice == "agent" and not scfg.oneshot:
+                # commit 2 Task 7 (spec v1.2 §3): the agent chooses one plan branch from the memory; the planner's conclusions on the belief are the keys
+                st0, _ = R.plan_state(ctx, belief0); conc = {}
+                plan_calls = []
+                for plan, prep_idx in plans:
+                    calls_p = [(l.neighbors[j], "P") for j in prep_idx] + [(l.target, "G")]; plan_calls.append((plan, calls_p))
+                    st_p = st0
+                    for ci, (obj, dn) in enumerate(calls_p):
+                        try:
+                            rr = prim.rollout(st_p, obj, (G_BASKET if dn == "G" else P_REGION), stable_seed(tag0, plan, ci, "choice"))
+                            conc[(plan, ci)] = "ok" if rr.grasp_ok else "infeasible"
+                            if dn == "P" and rr.grasp_ok:
+                                st_p = prim.nominal_state(st_p, obj, P_REGION)
+                        except Exception as e:                                                   # a belief the planner cannot pose (no leader): the declared prior applies
+                            conc[(plan, ci)] = "infeasible"; plan_row_extra.setdefault("choice_errors", []).append(f"{plan}/{ci}: {type(e).__name__}")
+                chosen_plan, cands = choose_plan(plan_calls, belief0.objects, table, a.ask_cost, ask_allowed=scfg.ask_allowed, conclusions=conc)
+                plans_to_run = [p for p in plans if p[0] == chosen_plan]
+                plan_row_extra.update({"plan_candidates": [c.to_dict() for c in cands], "chosen_plan": chosen_plan})
+                guard_record(plan_row_extra, "plan choice")
+            for plan, prep_idx in plans_to_run:
                 branch["plan"] = plan
                 scene.restore(snap); memo.clear(); refresh_truth()                              # every branch starts from the state's home captures
                 ctx.frames, ctx.frames_hi, ctx.tag, ctx.clouds = frames0, frames_hi0, tag0, dict(clouds0)
@@ -201,7 +225,7 @@ def main():
                         call_recs.append(step.call_records[-1])                   # the last attempt decides the call
                     if rec["outcome_agent"] != "success":
                         break
-                prow = {**base, "plan": plan, "outcomes_agent": outcomes, "success_agent": all(o == "success" for o in outcomes) and len(outcomes) == len(calls), "time_s": times, "questions": questions, "n_calls": len(outcomes)}
+                prow = {**base, "plan": plan, "outcomes_agent": outcomes, "success_agent": all(o == "success" for o in outcomes) and len(outcomes) == len(calls), "time_s": times, "questions": questions, "n_calls": len(outcomes), **plan_row_extra}
                 guard_record(prow, "plans.jsonl row"); wp.write(prow)                                                   # agent-visible: passes the truth-name guard (R-60)
                 wpe.write({**base, **eval_base, "plan": plan, **plan_truth(call_recs, attempts, len(calls), prim.p.side_effect_tol),
                            "native_success": (call_recs[-1].native_success if call_recs else None), "n_calls_attempted": len(outcomes), "outcomes_agent": outcomes})

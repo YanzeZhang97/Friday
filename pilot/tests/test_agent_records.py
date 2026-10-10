@@ -72,3 +72,10 @@ def test_physical_evidence_routine_uses_the_record():
     from cap_pilot.agent import routines as R
     rec = _call(success=False, failure_stage="grasp_exec", gap=0.001, held=False)
     assert R.physical_evidence(rec).payload == _old_physical_evidence(rec) and R.physical_evidence(rec).payload["closed_on_nothing"] is True
+
+
+def test_stage_class_covers_the_drawer_stages():
+    """Commit 2 Task 7 (B-0037 (4)): the drawer skills' stage names map to the five phase classes."""
+    from cap_pilot.agent.records import STAGE_CLASS
+    assert {STAGE_CLASS[k] for k in ("open_plan", "close_plan", "approach")} == {"pre"} and STAGE_CLASS["engage"] == "engage" and STAGE_CLASS["actuate"] == "actuate" and STAGE_CLASS["push"] == "actuate"
+    assert STAGE_CLASS["release"] == "release" and STAGE_CLASS["return"] == "post"
