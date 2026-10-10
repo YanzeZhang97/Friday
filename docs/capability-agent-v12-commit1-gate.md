@@ -1,6 +1,6 @@
 # Agent v1.2 commit 1: gate G-0 (zero-behaviour-change equivalence) report
 
-Status: **recording done (2026-10-09 20:19 to 2026-10-10 03:05 CDT), replay in progress** (03:06 CDT start); the sections marked [to fill] are completed when the replay ends.
+Status: **recording done (2026-10-09 20:19 to 2026-10-10 03:05 CDT), replay in progress** (03:10 CDT start on 1227796); the sections marked [to fill] are completed when the replay ends.
 
 ## 1. What the gate asks
 
@@ -15,7 +15,7 @@ Pre-declaration G-0 (`docs/capability-agent-v12-predeclaration.md`, Gates table,
 | recording | `.superpowers/sdd/2026-10-09-agent-v12-commit1/record_prefixes.sh`, tmux `cap-c1record`, 2026-10-09 20:19 CDT start; outputs `outputs/pilot/c1gate_record_<scene>_<arm>/` (git-ignored); log `outputs/pilot/c1gate_record.log` |
 | perception cache | `outputs/pilot/perception_cache_v11/` (gzip JSON per content hash); tool tag `sam3=aspire.sim.cap.serving.launch_sam3_server;molmo=allenai/Molmo2-8B` |
 | servers during the recording | SAM3 :8114 (GPU 1, tmux `cap-sam3`, up since 2026-09-30); Molmo :8122 restarted by Agent A at the user's instruction ("Run Molmo and continue on your side", 2026-10-09 ~20:16 CDT) with `MOLMO_GPU_UTIL=0.69` because other users' processes held 8.5 GB of GPU 0 (v1.1 ran it at 0.85; greedy decoding, so the KV-cache budget is not expected to change answers; the record-vs-v1.1 comparison below is the check) |
-| replay code | `REPLAY_SHA` = bd3b92b (HEAD at 03:06 CDT: Agent A's last code commit 91b43d4 plus Agent B's kitchen-only commits; no pinned file modified in the tree) |
+| replay code | `REPLAY_SHA` = 1227796 (2026-10-10 03:10 CDT: the finished tree after the review fix pass 57f2582, the recorder fixes 91b43d4 and the driver fix 1227796, with Agent B's kitchen-only commits in between; no pinned file modified in the tree) |
 | replay | `replay_prefixes.sh`, tmux `cap-c1replay`; no server (EGL context only); outputs `outputs/pilot/c1gate_replay_<scene>_<arm>/` |
 | comparison tool | `pilot/scripts/compare_equiv.py --prefix --cross-version` (`cap_pilot/equiv.py`, Task 1 + the review fix pass); `compare_all.sh record|replay` |
 | fast suite at the replay commit | [to fill] |
@@ -26,6 +26,8 @@ Pre-declaration G-0 (`docs/capability-agent-v12-predeclaration.md`, Gates table,
 
 1. **The recorder's determinism check first compared the whole response body.** vLLM stamps every chat answer with a fresh `id` and `created`, so every repeated Molmo request looked "not deterministic" and the scene 2 B2 run aborted at its first state (21:35 CDT). Comparing the answer content instead (`replay.answer_content`: the chat choices' message contents) shows **0 content differences in 148 repeated Molmo requests** of that run and 0 in 1,438 + 678 + 61 repeats of the scene 1 runs: both servers are deterministic within a session. The run was restarted on a recorder that keeps the first answer and counts mismatches; the check was then corrected (commits e321917, 91b43d4 on main; e2db55a, 98a80b7 on the worktree).
 2. **Today's Molmo does not answer every request as the October server did.** The SAM3-only arm B0 is byte-identical to v1.1 in both scenes; every arm that uses Molmo diverges from v1.1 at some state (scene 2 B1 at state 9, scene 2 B2 at state 4, scene 1 B1 and B2 at state 58) and the divergence propagates through the learned corrector and the capability table. The behaviour is statistically the same (table below). The cause is outside the refactor: the server was restarted with a smaller memory share (0.69 vs 0.85; weights and decoding unchanged) and may differ in software from October; it cannot be separated further without October's raw answers. Consequence for the gate: the October runs are a valid reference for B0 only; for B1 and B2 the reference is each arm's own recording, compared through the cache (amendment proposed to the user on 2026-10-09 22:00 CDT, decision pending).
+
+3. **The first replay attempt (03:06 CDT, tree bd3b92b) died at start in every run**: the review fix pass had moved the stamp computation (which now hashes the language-prior cache) above the line that creates the language-prior client, an `UnboundLocalError` on every driver run. No test executed the driver's pre-loop code (the fast suite only imports `run_agent.py`), and the replay-mode smoke I had run by hand predated the fix pass. Fixed in 1227796 with a slow driver smoke test (`tests/test_run_agent_pinned.py::test_driver_replay_mode_reaches_the_first_perception_call`, `PILOT_SLOW=1`, about 15 s, no server) that fails on the bug and passes after it; the replay was relaunched at 03:10 on that tree.
 
 ### 3.1 Recording vs v1.1 (gate step 2: the transport layer changes nothing; the servers still answer as in October 2026)
 
