@@ -18,3 +18,11 @@ def test_working_set_keeps_the_scene_order():
     # the estimation order fixes the RNG draws of the estimator: it must follow the scene's object order, not target-first
     assert SCENE1.ordered(("alphabet_soup_1", "cream_cheese_1", "tomato_sauce_1")) == ("cream_cheese_1", "alphabet_soup_1", "tomato_sauce_1")
     assert SCENE2.ordered(("milk_1", "alphabet_soup_1", "butter_1")) == ("alphabet_soup_1", "milk_1", "butter_1")
+
+
+def test_scene_config_carries_the_libero_suite_with_libero_90_as_default():
+    # bench plan Task 1 (user's decision 2026-10-11): the suite the task_id indexes is part of the config; the pilot's scenes stay in libero_90
+    from cap_pilot.scenecfg import SCENE1, SCENE2, SceneConfig
+    assert SCENE1.suite == "libero_90" and SCENE2.suite == "libero_90"
+    other = SceneConfig("obj", 0, SCENE2.movable, SCENE2.fixtures, SCENE2.prompts, SCENE2.box_like, (), None, suite="libero_object")
+    assert other.suite == "libero_object" and other.graspable == SCENE2.graspable

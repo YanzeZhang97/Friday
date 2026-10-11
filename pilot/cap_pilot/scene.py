@@ -69,7 +69,7 @@ class Scene:
         if gpu is not None:
             bootstrap.setup(gpu)
         self.config, self.movable = config, list(config.movable)
-        suite = benchmark.get_benchmark_dict(help=False)[TASK_SUITE]()
+        suite = benchmark.get_benchmark_dict(help=False)[config.suite]()      # bench plan Task 1: the config names the suite (default libero_90)
         task = suite.get_task(config.task_id)
         bddl = os.path.join(get_libero_path("bddl_files"), task.problem_folder, task.bddl_file)
         self.env = OffScreenRenderEnv(bddl_file_name=bddl, camera_heights=camera_size, camera_widths=camera_size,

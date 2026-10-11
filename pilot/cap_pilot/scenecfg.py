@@ -17,6 +17,7 @@ class SceneConfig:
     box_like: frozenset     # box grasp family (closing across the short side at the box's yaw)
     parking: tuple          # (x, y) spots for graspable objects outside a layout's working set, assigned in name order
     specs_json: str | None  # measured dimensions (None: layouts.SPECS defaults)
+    suite: str = "libero_90"  # the LIBERO benchmark suite task_id indexes (bench plan Task 1, user's decision 2026-10-11); the pilot's scenes are libero_90
 
     @property
     def graspable(self) -> tuple:
