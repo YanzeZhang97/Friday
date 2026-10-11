@@ -166,3 +166,40 @@ def test_initial_states_apply_and_swap_moves_the_target(cat):
             s.close()
     soup_base, butter_base, soup_swap = out["base"]["alphabet_soup_1"], out["base"]["butter_1"], out["swap"]["alphabet_soup_1"]
     assert np.linalg.norm(soup_swap - butter_base) < np.linalg.norm(soup_swap - soup_base)
+
+
+# ----------------------------------------------------------------------------- Task 5 (driver, no simulator)
+def test_driver_seed_parsing_and_job_construction(cat):
+    import importlib
+    drv = importlib.import_module("scripts.run_bench_libero")
+    assert drv.parse_seeds("1-50") == list(range(1, 51)) and drv.parse_seeds("1-3,7,9-10") == [1, 2, 3, 7, 9, 10]
+    with pytest.raises(ValueError):
+        drv.parse_seeds("0-3")
+    suites = ("libero_object", "libero_object_swap", "libero_object_task")
+    jobs = drv.build_jobs(cat, suites, "L", [1, 2, 3])
+    assert len(jobs) == 90 and jobs[0]["suite"] == "libero_object" and jobs[3]["suite"] == "libero_object_swap"        # task, then variant, then seed
+    assert [j["init_index"] for j in jobs[:3]] == [0, 1, 2] and all(j["init_index"] == j["seed"] - 1 for j in jobs)
+    jobs_f = drv.build_jobs(cat, suites, "F", [1, 2, 3])
+    assert all(j["init_index"] == 0 for j in jobs_f) and len(jobs_f) == 90
+    r1 = drv.build_jobs(cat, suites, "L", [1, 2], order="random", order_seed=3); r2 = drv.build_jobs(cat, suites, "L", [1, 2], order="random", order_seed=3)
+    assert r1 == r2 and r1 != drv.build_jobs(cat, suites, "L", [1, 2])
+    assert set(drv.BENCH_ARMS) == {"full-noask", "full-ask", "frozen-noask", "frozen-ask"} and drv.BENCH_ARMS["full-noask"] == ("B2", False)
+
+
+def test_layout_neighbours_are_ordered_by_distance_to_the_target():
+    import numpy as np
+    from cap_pilot.bench import libero_pro as LP
+    # a fake scene with three objects on a line: the nearest neighbour comes first
+    class FakeInfo:
+        canonical_quat = np.array([1.0, 0.0, 0.0, 0.0])
+    class FakeScene:
+        objects = {n: FakeInfo() for n in ("alphabet_soup_1", "cream_cheese_1", "tomato_sauce_1", "basket_1")}
+        _poses = {"alphabet_soup_1": (0.0, 0.0), "cream_cheese_1": (0.3, 0.0), "tomato_sauce_1": (0.1, 0.0), "basket_1": (0.0, 0.3)}
+        def object_pose(self, n):
+            x, y = self._poses[n]; return np.array([x, y, 0.04]), np.array([1.0, 0.0, 0.0, 0.0])
+    from cap_pilot.scenecfg import SceneConfig
+    cfg = SceneConfig("fake", 0, ("alphabet_soup_1", "cream_cheese_1", "tomato_sauce_1", "basket_1"), ("basket_1",),
+                      {"alphabet_soup_1": "alphabet soup", "cream_cheese_1": "cream cheese box", "tomato_sauce_1": "tomato sauce"}, frozenset({"cream_cheese_1"}), (), None)
+    task = LP.BenchTask("libero_object", "base", "fake", "", None, cfg.movable, "Pick the alphabet soup and place it in the basket", "alphabet_soup_1", "", 0)
+    lay = LP.layout_from_state(FakeScene(), task, seed=1, init_index=0, config=cfg)
+    assert lay.neighbors == ("tomato_sauce_1", "cream_cheese_1") and lay.target == "alphabet_soup_1" and set(lay.poses) == {"alphabet_soup_1", "cream_cheese_1", "tomato_sauce_1"}
