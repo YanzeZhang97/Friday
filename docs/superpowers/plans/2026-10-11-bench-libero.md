@@ -1,6 +1,6 @@
 # Plan: LIBERO-Pro benchmark shell (spec `docs/superpowers/specs/2026-10-11-libero-pro-benchmark-design.md`), executed by Agent B
 
-**Status 2026-10-11 17:26 CDT: Tasks 1–2 done** (c14f52d, Task 2 commit); Task 3 needs the simulator (GPU) and the user's go; Tasks 4–5 next (ledger `.superpowers/sdd/2026-10-11-bench-libero/progress.md`).
+**Status 2026-10-11 17:49 CDT: Tasks 1–4 done** (c14f52d, 4a91f67, 40875a8, b36842e); Task 5 (driver) next; Task 6 smoke needs SAM3 + Molmo and a separate GPU go (ledger `.superpowers/sdd/2026-10-11-bench-libero/progress.md`).
 
 Written 2026-10-11 17:22 CDT by Agent B on the user's decisions of 2026-10-11 (B-0046: benchmark comparison with two success columns; B-0047: "go with the defaults" on the spec's open questions).
 
