@@ -1,5 +1,7 @@
 # Plan: agent v1.2 commit 2 — behaviour (spec §5.2), executed by Agent B
 
+**Status 2026-10-10 19:24 CDT: Tasks 1–8 done** (ledger `.superpowers/sdd/2026-10-10-agent-v12-commit2/progress.md`; hand-off notes there and in B-0044). The fast suite: 427 passed / 53 skipped at the last task; the smoke on scene 2 ran both configurations end to end.
+
 Written 2026-10-10 15:40 CDT by Agent B on the user's decision of the same afternoon ("有没有什么需要我做的决定，没有的话你就做一下这第二步"; recorded in `docs/agents/agent-b.md` B-0043). Spec: `docs/superpowers/specs/2026-10-08-memory-system-v12-design.md` §2 (consolidation), §3 (decision rule, D15), §4 (lifecycle), §5.2 (the six items). Pre-registration draft: `docs/capability-agent-v12-predeclaration.md` (arms Full, Full-forced, Frozen-all, Commission-once, ¬T, ¬E, A0; Uniform-rule deferred by D23). Baseline: Agent A's commit 1 (tasks 1–9, gate G-0 passed; fast suite 402 passed). Ledger: `.superpowers/sdd/2026-10-10-agent-v12-commit2/progress.md`.
 
 ## Global constraints
