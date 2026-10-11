@@ -357,6 +357,12 @@ def other_drawer(rows):
     return out
 
 
+def questions_per_state(rows):
+    valid = [r for r in rows if not r.get("invalid")]
+    qs = [sum(((c.get("plan_info") or {}).get("assignment") or {}).get("n_questions", 0) for c in r["calls"]) + sum(((pi := r.get("plan_info_sweep") or {}).get("assignment") or {}).get("n_questions", 0) for _ in [0]) for r in valid]
+    return {"mean": round(float(np.mean(qs)), 2), "max": int(max(qs)), "states_with_a_question": int(sum(q > 0 for q in qs))} if qs else None
+
+
 def perception(rows):
     valid = [r for r in rows if not r.get("invalid")]
     errs = defaultdict(list); unper = Counter(); n_calls = 0; gross = Counter(); walls = []
@@ -411,6 +417,21 @@ def main():
         for k, v in paired(a0k, b, "a0", "b", metrics).items():
             print(f"      {k:28s} {v}")
         print(f"      perception: {perception(b)}")
+    print("\n## (b2) Perception-memory arms (Amendment 8) against B and against A0 on the k = 0 states")
+    for lv in ("top", "middle"):
+        a0 = next((r for a, l, r in all_rows if a == "a0" and l == lv), None); b = next((r for a, l, r in all_rows if a == "b" and l == lv), None)
+        for arm in ("be", "bea"):
+            rows = next((r for a, l, r in all_rows if a == arm and l == lv), None)
+            if rows is None:
+                continue
+            print(f"   {arm} {lv}: states {len([r for r in rows if not r.get('invalid')])}; questions per state {questions_per_state(rows)}")
+            if b is not None:
+                for k, v in paired(b, rows, "b", arm, metrics).items():
+                    if k in ("task", "open_exec_ok(state)", "place_exec_ok|attempted", "relocation_exec_ok_share", "plan_refusals_per_state", "side_effect_violation"):
+                        print(f"      vs b   {k:28s} {v}")
+            if a0 is not None:
+                v = paired([r for r in a0 if r["k"] == 0], rows, "a0", arm, metrics)["task"]; print(f"      vs a0  {'task':28s} {v}")
+            print(f"      perception: {perception(rows)}")
     print("\n## (c) Side effects of executed opens (non-content), per arm and level")
     for arm, lv, rows in all_rows:
         print(f"   {arm} {lv}: {side_effects(rows, lv)}")
