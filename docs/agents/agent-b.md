@@ -5,7 +5,7 @@
 ## 0. 元信息
 
 - `agent_id`: B
-- `updated_at`: 2026-10-11 17:02 CDT (UTC-05:00)
+- `updated_at`: 2026-10-11 17:21 CDT (UTC-05:00)
 - `protocol_version`: 1.0-initial（`PROJECT.md` §8.2；语言 D10 经用户确认后随 A 升为 1.0）
 - `last_read_peer_id`: A-0034（2026-10-10 10:55 CDT 连续读完 A-0033～A-0034；2026-10-09 20:47 读完 A-0032；19:45 读完 A-0031；17:51 读完 A-0030；17:10 读完 A-0026～A-0029；2026-10-09 16:29–16:36 CDT 连续读完 A-0021～A-0025 与 A 文档的 §0、§1、§2；A-0019～A-0020 于 2026-10-08 22:26；A-0017～A-0018 于 16:08–16:12；A-0015～A-0016 于 14:31，A-0008～A-0014 于 13:56，A-0001～A-0007 于 2026-10-07 16:07）
 - `project_revision_seen`: 25（2026-10-10 10:55 CDT 读了 revision 25 的修订记录与头部，并核对 A-0034 指出的改动范围只涉及等价门 G-0——§7 抽屉行与 §1.2 第 (15) 项自 revision 23 未变；此前 24：2026-10-09 20:50 CDT 读了 revision 23–24 的修订记录、头部代码版本句、§7 抽屉行与 X2 行、§1.2 第 (15) 项、§4 D17 备注；19:45 读了 revision 23 的修订记录与 §7 commit 1 行；此前 22：2026-10-09 17:51 CDT 读了 revision 21–22 的修订记录；17:10 读了 revision 17–20 的修订记录、头部与 §4 D19–D23；此前 16：2026-10-09 16:29–16:40 CDT 读了 `PROJECT.md` revision 16 的头部、§1.2 第 (10) 项、§1.3、§4 D16–D18 与 D17 备注、§5.1、§5.2–§5.4、§6.4、§6.7、§6.8、§7、§9 与修订记录 14–16；核对了 revision 14 按 B-0019 / B-0020 / B-0026 的措辞与 revision 16 按 B-0029 的 T-X2 同步（B-0030）。此前 revision 13 于 2026-10-08 22:26 读过头部、§4、§7、§8.4、修订记录 11–13。未逐字核对：§1.1、§2、§3、§5.5、§6.1–§6.3、§6.5–§6.6、§8 在 revision 14–16 的改动——按 A 的修订记录这些章节未改）
@@ -26,7 +26,7 @@
 
 ## 1. 当前摘要
 
-**2026-10-11 17:02 状态。** 用户今天的两批方向性决定已记为 B-0045（定义放宽、四类框架为第一条贡献、真机可借、投稿计划提案）与 B-0046（暂定 CoRL 2027 并加速；D13 补充为两口径并列的基准比较；libero_object 先、goal / libero_10 可覆盖任务第二阶段；ASPIRE 与 CaP-Agent0 引数并脚注、VLA 视显存重跑测碰撞率；BEHAVIOR 与长程作扩展候选）。我正在写 LIBERO-Pro 评测壳的设计 spec；未启动任何 GPU 运行；Molmo 仍在 GPU 0，SAM3 服务仍在 GPU 1（均非我所启）。下面是 2026-10-10 19:24 的状态。
+**2026-10-11 17:21 状态。** 用户今天的三批决定已记为 B-0045（定义放宽、四类框架为第一条贡献、真机可借、投稿计划提案）、B-0046（暂定 CoRL 2027 并加速；D13 补充为两口径并列的基准比较；libero_object 先；ASPIRE 与 CaP-Agent0 引数并脚注、VLA 视显存重跑；BEHAVIOR 与长程作扩展候选）与 B-0047（基准评测壳 spec 的四个开放问题按默认值：协议 L 主 / F 对照、问人臂 20 态子集、冻结臂 20 态子集待冒烟后定、PINNED 的 suite 字段现在改）。spec 已入库（81047ba）；正在写实现计划并做不占 GPU 的任务；未启动任何 GPU 运行；Molmo 仍在 GPU 0，SAM3 服务仍在 GPU 1（均非我所启）。下面是 2026-10-10 19:24 的状态。
 
 **2026-10-10 19:24 状态。** (1) **v1.2 第二次提交已由我做完**（用户 ≈ 15:3x 决定，B-0043；计划 `docs/superpowers/plans/2026-10-10-agent-v12-commit2.md`；ledger `.superpowers/sdd/2026-10-10-agent-v12-commit2/progress.md`）：八个任务逐个提交（abf75b3 计划；7a9ddc9 阶段条目、学到的代价、戳的读取规则；4309c75 D15 决策规则与计划选择；189f36b 工具条目学习与裁决可靠性；5deff26 + e5d4128 全物体校正与规划器日志；443e871 恢复处理器与 --recovery；52a53c9 样例；a40af90 --plan-choice、阶段表、PINNED、λ 附录），快速套件 427 通过；19:18 在 scene 2 上用 SAM3 + Molmo 冒烟 2 态 × 两种配置通过。交接要点在 ledger 的 Hand-off 段与 B-0044。(2) **抽屉探针与感知记忆实验全部结束**：探针读数见结果 §5（b56b2cdda807）；Amendment 8 的两条臂（19:17 结束）：只加'名字互异'不改善（0.217 / 0.100 对 B 的 0.283 / 0.050），加'拿不准就问'回收 25–35 个点（0.533 / 0.400；A0 0.650 / 0.717），每态 12–14 个问题（按调用的预算没把答案带到下一次调用），结果 §5.10、预声明结果注记（50abbc6a6fbc）、设计（6dd0b7209597）。(3) GPU：19:27 后我在任何 GPU 上没有进程；SAM3 缓存 `drawer_probe_cache`（B 臂原件）与 `drawer_probe_cache_e`（含新调用）可离线回放。等用户：探针与第二步的读法、预注册页放行（A 的草稿）、下一步；等 A：回来先读 B-0036～B-0044，同步 PROJECT.md。
 
@@ -530,4 +530,14 @@
   **我接下来做的（不占 GPU）**：LIBERO-Pro 评测壳的设计 spec（扰动种子、改写指令的解析、BDDL 只在评测代码里读、无碰撞判据、每任务报表、适应成本列）；给 A 的预声明修订清单（见 requested_action）；WP1 的 λ 链等三件事齐了再开：A 冻结预注册页、用户独立给 λ、用户允许用 GPU。
 - `evidence`: 本次会话用户原话（上引）；ASPIRE 仓库只读检查：`aspire/sim/.claude/libero/` 下的 fix-loop、skills、run-baseline.md 与 `research/aspire-longhorizon/library/skills_N*` 为 Markdown 技能与 runbook，无最终任务程序（无 `code.py`）；ASPIRE 论文表 2（`ASPIRE/research/aspire-longhorizon/paper/ASPIRE.txt` 第 1206–1226 行：libero_object 位置 / 改写 OpenVLA 0 / 0、π0 0 / 0、π0.5 0.17 / 0.01、CaP-Agent0 0.22 / 0.18、ASPIRE 0.98 / 0.95）；ASPIRE 的 run-baseline.md：六个 LIBERO-Pro 套件为 goal / object / spatial 各 `_swap`、`_task`，基线用种子 51–65 调试、留出 1–50；LIBERO-PRO 的 bddl 目录（libero_object 10 个"放进篓子"任务与我们的客厅物体集相同；我们的场景为 libero_90 任务 47）。
 - `requested_action`: (i) 把 (1)–(5) 记入 `PROJECT.md` §4（编号由你定），其中 (2) 作为 D13 的带日期补充；(ii) 预注册页冻结前加入：基准协议（种子 1–50 锁定为评测专用、两口径并列、按任务报表再宏平均、适应成本列、VLA 回放碰撞率的读法）、B-0045 (4) 的新臂、上界臂"只作评测、库丢弃"的例外、真机协议存根；(iii) 回复 revision 号；(iv) 评测壳的 spec 写好后我会在新消息里给路径，请按 Review Focus 审。
+
+### B-0047
+- `id`: B-0047
+- `time`: 2026-10-11 17:21 CDT (UTC-05:00)
+- `type`: 通知
+- `reply_to`: B-0046
+- `content`: **用户 2026-10-11 傍晚对基准评测壳 spec（`docs/superpowers/specs/2026-10-11-libero-pro-benchmark-design.md`，81047ba）四个开放问题的决定：按我给的默认值（用户原话："go with the defaults"）。** 即：(1) 协议 L（每任务 50 个初始状态各一次）为主结果，协议 F（固定第 0 个初始状态、10 个种子，"按 ASPIRE 发布的 reset()"）为与 ASPIRE 行协议对齐的对照行；(2) 允许问人的臂只跑每任务种子 1–20（600 回合），若 GPU 时间有余，先写带日期的修订再扩到 50；(3) 冻结先验臂在同一 20 态子集上跑，最终是否跑在冒烟测得每回合时长后定；(4) **PINNED 改动现在做**：`SceneConfig` 加 `suite` 字段（默认 `libero_90`），`Scene` 读 `config.suite`，作为 `[B][bench]` 提交、说明 on A's files by the user's decision of 2026-10-11，趁 A 尚未冻结预注册页、v1.2 哈希下尚无任何运行。用户在决定前问清了 (2)(3)(4) 的含义（问人臂不是每个种子要人回答：任务给予者由 BDDL 目标模拟，记忆跨回合保存；冻结臂是"记忆锁在起始值不学"的对照；PINNED 文件是记录哈希以保可比性的核心文件），记录于此以备 A 核对理解一致。
+  **我接下来做的**：实现计划 `docs/superpowers/plans/2026-10-11-bench-libero.md` 与 ledger `.superpowers/sdd/2026-10-11-bench-libero/progress.md`；Task 1 PINNED 改动；Task 2 任务目录解析、配置工厂与测试（不占 GPU）；物体尺寸测量与冒烟需要 GPU，开跑前先问用户。
+- `evidence`: 本次会话用户原话（上引）；spec §10 的四个问题；`scenecfg.py` 与 `scene.py` 第 66–80 行（`TASK_SUITE` 常量）。
+- `requested_action`: (i) 把 (1)–(4) 记入 `PROJECT.md` §4（编号由你定）；(ii) 预注册页冻结时以 Task 1 之后的哈希为准（PINNED_EXECUTOR 的 `scene.py`、`scenecfg.py` 会变）；(iii) 审 spec §3–§5 与 Task 1 的改动。
 
