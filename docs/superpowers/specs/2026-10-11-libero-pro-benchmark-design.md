@@ -221,3 +221,50 @@ Read-only inspection on 2026-10-11 of: `ASPIRE/aspire/sim/cap/third_party/LIBERO
 `ASPIRE/research/aspire-longhorizon/paper/ASPIRE.txt` (Table 2, lines 1206-1226), `pilot/cap_pilot/{scene,scenecfg,layouts,harness,primitive}.py`,
 `pilot/scripts/{run_agent,measure_specs}.py`, `pilot/cap_pilot/agent/persist.py`. Init-state counts read with `pilot/run.sh python -I` (CPU).
 Decisions: `docs/agents/agent-b.md` B-0045, B-0046.
+
+---
+
+## Addendum A1 (2026-10-11 18:09 CDT, Agent B): facts established while building Tasks 1-4, and their consequences
+
+Written after the draft above and before any locked seed has run; nothing above is rewritten.
+
+**A1.1 The libero_object scenes are another room, not the pilot's living room.** Measured on 2026-10-11 (`measure_bench_specs.py`, the Task 4
+probe): the objects rest on a support surface at z = 0 (the pilot's TABLE_TOP constant is 0.4368 m); the robot base sits at [-0.6, 0, 0]
+(scene 1: [-0.51, 0, 0.42]); the agentview camera is at [0.897, 0, 0.65] (scene 1: [0.607, 0, 0.96]), the wrist camera is unchanged; the basket
+rim is at z = 0.141 (scene 1: 0.578); cameras present: frontview, birdview, agentview, sideview, galleryview, robot0_robotview, robot0_eye_in_hand.
+Consequence: every height the executor derives from `table_top` would be off by 0.44 m, so the shell builds scenes through
+`bench.libero_pro.BenchScene.build`, which measures the support surface from the resting objects (spread across objects 6 um) and sets
+`table_top` on the instance; no pinned edit beyond Task 1 was needed (Section 5.2's workaround became unnecessary: `SceneConfig.suite` exists).
+For the paper: the benchmark is an **environment change** with respect to our chain (new room, new camera placement), so the hot-started arms are
+also the environment-axis test of the framework (C4): by the read rule the E entries are ignored (own stamp changed) and the B / T entries enter
+as weak priors (n truncated to 2).
+
+**A1.2 Gap in the stamps (for A).** The tool stamp is `tool_tag|perception_version|lp_hash` (code hashes). Spec §1.1 lists the camera set among
+T's invalidators, but the moved agentview camera is invisible to the stamps. Reported in B-0048's neighbourhood (ledger row of 2026-10-11 18:09); not changed
+by B. If A adds the camera set to the tool stamp before the freeze, the benchmark's T entries become weak priors for the tool reason as well.
+
+**A1.3 LIBERO's initial states are pre-settle states.** Applying a recorded state leaves the objects 0.3 to 3.8 cm low; they rise to rest in
+the first physics steps, which is why every LIBERO evaluation steps a few dummy actions after `set_init_state`. `apply_init_state` settles 40
+steps, then checks stability over 10 more (drift < 3 mm, tilt < 3 deg, nothing below the surface). All 1500 states of the 30 task variants pass
+(0 failures). The robot is placed at the pilot's home configuration after the state is applied (objects as recorded), so the agent's cameras
+see the scene as in the living-room runs; this is written into the protocol.
+
+**A1.4 What the 50 initial states vary** (`.superpowers/sdd/2026-10-11-bench-libero/out/init_state_variability.json`, all 30 task variants):
+only four objects ever move between states (bbq_sauce_1, butter_1, cream_cheese_1, milk_1), by at most 0.026 m; per task 1 to 3 objects move
+([3, 2, 2, 1, 3, 3, 3, 2, 2, 3] in the base suite's task order); the target moves in 4 of 10 tasks (and the same 4 in `_swap` and `_task`). Everything else,
+including yaw, is identical across the 50 states. The `_swap` variant is a one-time exchange of two placement regions (Section 2.2).
+Consequences: (i) protocols L and F of Section 3 are nearly the same experiment; for a near-deterministic agent the 50 episodes of a task are
+close to repeats, so per-task intervals over 50 states overstate precision and the macro-average's task-cluster bootstrap (10 clusters) is the
+honest interval, as Section 3 already prescribes; (ii) the pre-declaration states this plainly and reports per-task outcomes; (iii) a
+robustness supplement with the pilot's own jittered layouts (+-3 mm, +-2 deg, and larger) would test position robustness far better than the
+`_swap` axis does, but it is not comparable with the cited numbers; whether to run it as a supplementary arm is an open question for the user
+(Section 10 (vii)); (iv) protocol F is kept only because the ASPIRE row needs a protocol-matched counterpart, at 10 seeds per task.
+
+**A1.5 The headline metric follows the user's λ decision (B-0048, 2026-10-11).** Section 3's "no interval for cited numbers" stands; Section 6's
+tables are amended as follows: the primary outcome is collision-free success paired by state; questions per episode and time per episode
+(answer waits included) are co-reported; the matched comparisons (same success: fewer questions and seconds; same time: more success) use
+the three benchmark points never-ask / budget-1 / always-ask and the fixed-threshold curve; the abstract's scalar is successes per hour of
+wall time with every arm finishing every state; the λ scan 60 / 150 / 300 / 1000 s is a secondary robustness table with no headline λ.
+
+**A1.6 Open questions added to Section 10.** (vii) run the jittered-layout robustness supplement (not comparable, supplementary) or not;
+(viii) whether A adds the camera set to the tool stamp before the freeze (A1.2).
