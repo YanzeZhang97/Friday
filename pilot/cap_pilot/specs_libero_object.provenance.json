@@ -1,0 +1,60 @@
+{
+ "written": "2026-10-11T17:37",
+ "catalogue_hash": "8b35c66b058ceed095c4a7960f23495803ef6db5",
+ "measured_in": {
+  "alphabet_soup_1": "pick_up_the_alphabet_soup_and_place_it_in_the_basket",
+  "salad_dressing_1": "pick_up_the_alphabet_soup_and_place_it_in_the_basket",
+  "cream_cheese_1": "pick_up_the_alphabet_soup_and_place_it_in_the_basket",
+  "milk_1": "pick_up_the_alphabet_soup_and_place_it_in_the_basket",
+  "tomato_sauce_1": "pick_up_the_alphabet_soup_and_place_it_in_the_basket",
+  "butter_1": "pick_up_the_alphabet_soup_and_place_it_in_the_basket",
+  "basket_1": "pick_up_the_alphabet_soup_and_place_it_in_the_basket",
+  "bbq_sauce_1": "pick_up_the_bbq_sauce_and_place_it_in_the_basket",
+  "chocolate_pudding_1": "pick_up_the_bbq_sauce_and_place_it_in_the_basket",
+  "ketchup_1": "pick_up_the_bbq_sauce_and_place_it_in_the_basket",
+  "orange_juice_1": "pick_up_the_butter_and_place_it_in_the_basket"
+ },
+ "table_top_constant": 0.4368,
+ "object_bottom_z": {
+  "alphabet_soup_1": [
+   -2.0918335901662366e-05,
+   -2.0918335901662366e-05
+  ],
+  "bbq_sauce_1": [
+   -1.4522581391909761e-05,
+   -1.4522581391909761e-05
+  ],
+  "butter_1": [
+   -1.4522581391892414e-05,
+   -1.452258139189068e-05
+  ],
+  "chocolate_pudding_1": [
+   -1.4522581391892414e-05,
+   -1.452258139189068e-05
+  ],
+  "cream_cheese_1": [
+   -1.452258139189068e-05,
+   -1.452258139189068e-05
+  ],
+  "ketchup_1": [
+   -1.4547155843577797e-05,
+   -1.4547155843577797e-05
+  ],
+  "milk_1": [
+   -1.4531966469576163e-05,
+   -1.4531966469576163e-05
+  ],
+  "orange_juice_1": [
+   -1.4531966469569224e-05,
+   -1.4531966469569224e-05
+  ],
+  "salad_dressing_1": [
+   -1.4960920796505944e-05,
+   -1.4960920796494234e-05
+  ],
+  "tomato_sauce_1": [
+   -2.052135994109333e-05,
+   -2.0521359941079453e-05
+  ]
+ }
+}
