@@ -103,3 +103,66 @@ def test_measured_specs_cover_all_eleven_bodies_once_task_3_has_run():
         pytest.skip("specs not measured yet (bench plan Task 3, needs the simulator)")
     keys = set(json.load(open(LP.SPECS_JSON)))
     assert keys >= BODIES | {"basket_1"}
+
+
+# ----------------------------------------------------------------------------- Task 4
+def test_bench_guard_rejects_truth_keys_in_agent_rows():
+    from cap_pilot.bench import libero_pro as LP
+    LP.guard_bench_record({"layout_id": "x", "calls": [{"name": "alphabet_soup_1", "conclusion": "ok"}]}, "agent row")
+    for key in ("bddl_success", "cf_success", "band", "clearance", "side_effect_violation"):
+        with pytest.raises(ValueError):
+            LP.guard_bench_record({"layout_id": "x", "nested": [{key: 1}]}, "agent row")
+
+
+def test_yaw_from_quat_inverts_the_layout_rotation():
+    import numpy as np
+    from scipy.spatial.transform import Rotation as Rot
+    from cap_pilot.bench import libero_pro as LP
+    from cap_pilot.scene import rot_to_quat_wxyz
+    canonical = rot_to_quat_wxyz(Rot.from_euler("x", np.pi / 2))                # a can standing up, as LIBERO's cans do
+    for yaw in (-2.0, -0.3, 0.0, 0.7, 2.9):
+        q = rot_to_quat_wxyz(Rot.from_euler("z", yaw) * Rot.from_quat([canonical[1], canonical[2], canonical[3], canonical[0]]))
+        assert abs(LP.yaw_from_quat(q, canonical) - yaw) < 1e-6
+
+
+def test_load_init_states_gives_fifty_distinct_rows(cat):
+    import numpy as np
+    from cap_pilot.bench import libero_pro as LP
+    t = cat.by(suite="libero_object")[0]
+    a = LP.load_init_states(t)
+    assert a.shape[0] == 50 and len({a[i].tobytes() for i in range(50)}) == 50 and np.isfinite(a).all()
+
+
+@pytest.mark.slow
+def test_initial_states_apply_and_swap_moves_the_target(cat):
+    """Base and swap scenes of the alphabet-soup task: the states apply without drift, 50 states give 50 target poses, and in the swap
+    variant the target sits where butter sat in the base variant (the two exchanged regions)."""
+    import numpy as np
+    from cap_pilot import bootstrap; bootstrap.setup()
+    from cap_pilot.bench import libero_pro as LP
+    base = next(t for t in cat.by(suite="libero_object") if t.target == "alphabet_soup_1")
+    swap = next(t for t in cat.by(suite="libero_object_swap") if t.task_name == base.task_name)
+    out = {}
+    for t in (base, swap):
+        cfg = LP.scene_config_for(t, require_specs=os.path.exists(LP.SPECS_JSON))
+        s = LP.BenchScene.build(cfg)
+        try:
+            assert abs(s.table_top) < 0.005 and s.bench_surface_measured["bottoms_spread"] < 0.005, s.bench_surface_measured   # the floor scene
+            assert {"agentview", "robot0_eye_in_hand"} <= set(LP.BenchScene.camera_names(s))
+            states = LP.load_init_states(t)
+            layouts = []
+            for i in (0, 1, 2):
+                chk = LP.apply_init_state(s, states[i])
+                assert chk.ok, (t.suite, i, chk.message)
+                layouts.append(LP.layout_from_state(s, t, seed=i + 1, init_index=i, config=cfg))
+            # LIBERO's 50 states move only some objects (in this task the target is fixed and three distractors jitter by about a centimetre),
+            # so distinctness is asserted over the whole layout, not the target
+            def layout_dist(a, b):
+                return max(np.linalg.norm(np.subtract(a.poses[n][:2], b.poses[n][:2])) for n in a.poses)
+            assert all(layout_dist(layouts[i], layouts[j]) > 1e-3 for i in range(3) for j in range(i))
+            assert layouts[0].target == t.target and len(layouts[0].neighbors) == 5 and layouts[0].band in {"blocked", "tight", "near", "free"}
+            out[t.variant] = {n: np.array(p[:2]) for n, p in layouts[0].poses.items()}
+        finally:
+            s.close()
+    soup_base, butter_base, soup_swap = out["base"]["alphabet_soup_1"], out["base"]["butter_1"], out["swap"]["alphabet_soup_1"]
+    assert np.linalg.norm(soup_swap - butter_base) < np.linalg.norm(soup_swap - soup_base)

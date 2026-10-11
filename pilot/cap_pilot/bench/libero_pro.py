@@ -10,7 +10,10 @@ import json
 import os
 import re
 from dataclasses import dataclass, asdict
+import numpy as np
 from cap_pilot.scenecfg import SceneConfig
+from cap_pilot import layouts as L
+from cap_pilot.agent import persist
 
 CAP_PILOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 SPECS_JSON = os.path.join(CAP_PILOT, "specs_libero_object.json")
@@ -172,3 +175,119 @@ def scene_config_for(task: BenchTask, specs_json: str | None = SPECS_JSON, requi
             raise MissingSpecs(f"{specs_json}: no measured specs for {missing} (run bench plan Task 3)")
     return SceneConfig(f"{task.suite}/{task.task_name}", task.task_index, movable, (BASKET,), {o: PROMPT[o] for o in graspable},
                        BOX_LIKE & set(graspable), (), specs_json, suite=task.suite)
+
+
+# ----------------------------------------------------------------------------- Task 4: initial states -> Layout; the bench truth guard
+BENCH_TRUTH_KEYS = frozenset({"bddl_success", "cf_success", "band", "clearance", "side_effect_violation"})
+
+
+def guard_bench_record(rec, what: str) -> None:
+    """persist.guard_record plus the benchmark's own truth keys: none of them may appear in an agent-visible row."""
+    persist.guard_record(rec, what)
+    def walk(o):
+        if isinstance(o, dict):
+            bad = BENCH_TRUTH_KEYS & set(o.keys())
+            if bad:
+                raise ValueError(f"{what}: benchmark truth keys in an agent-visible record: {sorted(bad)}")
+            for v in o.values():
+                walk(v)
+        elif isinstance(o, (list, tuple)):
+            for v in o:
+                walk(v)
+    walk(rec)
+
+
+def load_init_states(task: BenchTask) -> np.ndarray:
+    """LIBERO's recorded initial states of the task (50 x state dim), read from its `.pruned_init` file."""
+    import torch
+    if not task.init_path:
+        raise FileNotFoundError(f"{task.suite}/{task.task_name}: no init file")
+    return np.asarray(torch.load(task.init_path, weights_only=False))
+
+
+def yaw_from_quat(q_wxyz, canonical_wxyz) -> float:
+    """The layout yaw of an object: the z-rotation that takes its canonical orientation to the current one (inverse of Scene.set_layout)."""
+    from cap_pilot.scene import quat_wxyz_to_rot
+    r = quat_wxyz_to_rot(np.asarray(q_wxyz, float)) * quat_wxyz_to_rot(np.asarray(canonical_wxyz, float)).inv()
+    m = r.as_matrix()
+    return float(np.arctan2(m[1, 0], m[0, 0]))
+
+
+@dataclass(frozen=True)
+class StateCheck:
+    ok: bool
+    drift: float
+    tilt: float
+    fell: bool
+    message: str
+
+
+class BenchScene:
+    """The pilot's Scene on a benchmark task, with the support surface measured from the scene instead of the living-room constant:
+    libero_object scenes rest their objects on z = 0 (the robot stands at floor level, the agentview camera sits elsewhere), so every height the
+    executor derives from `table_top` must come from the scene itself. Built as a factory so Scene (a pinned file) stays untouched."""
+
+    @staticmethod
+    def build(config: SceneConfig, **kw):
+        from cap_pilot.scene import Scene
+        s = Scene(config=config, **kw)
+        graspable = [n for n in config.movable if n not in config.fixtures]
+        bottoms = [float(s._aabb(n)[0][2]) for n in graspable]
+        s.table_top = float(np.median(bottoms))                     # the objects rest on the support surface after Scene's own settle
+        s.bench_surface_measured = {"table_top": s.table_top, "bottoms_spread": float(max(bottoms) - min(bottoms))}
+        return s
+
+    @staticmethod
+    def camera_names(scene) -> list:
+        import mujoco
+        m = scene.model
+        return [mujoco.mj_id2name(m, mujoco.mjtObj.mjOBJ_CAMERA, i) for i in range(m.ncam)]
+
+
+def apply_init_state(scene, state, robot_home: bool = True, settle_steps: int = 40, stability_steps: int = 10) -> StateCheck:
+    """Put the simulator into one of LIBERO's initial states, then settle it as every LIBERO evaluation does (the recorded states are
+    pre-settle: objects rise a few centimetres to rest during the first steps), and check the objects are then stable. With `robot_home`
+    the arm is placed at the pilot's home configuration so the agent's cameras see the scene as in the living-room runs."""
+    import mujoco
+    scene.env.set_init_state(np.asarray(state))
+    d = scene.data
+    if robot_home:
+        d.qpos[scene.jadr] = scene.home_q
+    d.qpos[scene.finger_adr] = [0.04, -0.04]
+    d.qvel[:] = 0.0
+    d.qacc_warmstart[:] = 0.0
+    mujoco.mj_forward(scene.model, d)
+    scene.robot.controller.goal_qpos = None
+    scene.robot.gripper.current_action = np.array([1.0, -1.0])
+    scene.grip_cmd = -1.0
+    scene.env.env._update_observables(force=True)
+    names = [n for n in scene.movable if n != BASKET]
+    for _ in range(settle_steps):
+        scene.step(np.zeros(7), -1.0)
+    mid = {n: scene.object_pose(n)[0].copy() for n in names}
+    for _ in range(stability_steps):
+        scene.step(np.zeros(7), -1.0)
+    drift = max(float(np.linalg.norm(scene.object_pose(n)[0] - mid[n])) for n in names)
+    tilt = max(scene.tilt_deg(n) for n in names)
+    fell = any(scene.object_pose(n)[0][2] < scene.table_top - 0.05 for n in names)
+    ok = drift < 0.003 and tilt < 3.0 and not fell
+    return StateCheck(ok, drift, float(tilt), bool(fell), f"drift={drift:.4f} tilt={tilt:.1f} fell={fell}")
+
+
+def layout_from_state(scene, task: BenchTask, seed: int, init_index: int, config: SceneConfig, gripper=None) -> L.Layout:
+    """The pilot's Layout for the simulator's current state: (x, y, yaw) of every graspable object, the instruction's target, the other
+    objects as neighbours, and the clearance band as an evaluation label. `L.load_specs(config)` is called so the new objects have specs."""
+    L.load_specs(config)
+    graspable = [n for n in config.movable if n not in config.fixtures]
+    poses = {}
+    for n in graspable:
+        pos, quat = scene.object_pose(n)
+        poses[n] = (float(pos[0]), float(pos[1]), yaw_from_quat(quat, scene.objects[n].canonical_quat))
+    with_fixtures = dict(poses)
+    for f in config.fixtures:
+        pos, quat = scene.object_pose(f)
+        with_fixtures[f] = (float(pos[0]), float(pos[1]), yaw_from_quat(quat, scene.objects[f].canonical_quat))
+    clr, _per = L.clearance_proxy(task.target, with_fixtures, gripper or L.DEFAULT_GRIPPER, config)
+    return L.Layout(layout_id=f"{task.suite}/{task.task_name}/s{seed:02d}", parent_id=f"{task.suite}/{task.task_name}", variant=task.variant,
+                    role_set="bench", target=task.target, neighbors=tuple(n for n in graspable if n != task.target), poses=poses,
+                    band=L.band_of(clr), clearance=float(clr), seed=int(seed))
