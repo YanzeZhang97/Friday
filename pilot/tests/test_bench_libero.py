@@ -1,0 +1,105 @@
+"""Bench plan Task 2: the LIBERO-Pro task catalogue, the instruction lexicon and the scene-config factory (spec 2026-10-11 §5.1, §8)."""
+import json, os, pytest
+
+SUITES = ("libero_object", "libero_object_swap", "libero_object_task")
+BODIES = {"alphabet_soup_1", "bbq_sauce_1", "butter_1", "chocolate_pudding_1", "cream_cheese_1", "ketchup_1", "milk_1", "orange_juice_1",
+          "salad_dressing_1", "tomato_sauce_1"}
+
+
+@pytest.fixture(scope="module")
+def cat():
+    from cap_pilot.bench import libero_pro as LP
+    return LP.Catalogue.load(SUITES)
+
+
+def test_lexicon_is_the_ten_libero_grocery_names():
+    from cap_pilot.bench import libero_pro as LP
+    assert len(LP.LEXICON) == 10 and {body for body, _prompt in LP.LEXICON.values()} == BODIES
+    assert LP.LEXICON["cream cheese"] == ("cream_cheese_1", "cream cheese box")        # SCENE1 / SCENE2 prompts are kept where they exist
+    assert LP.BOX_LIKE == frozenset({"cream_cheese_1", "butter_1", "chocolate_pudding_1"})
+
+
+def test_parse_instruction_accepts_both_phrasings_and_rejects_the_rest():
+    from cap_pilot.bench import libero_pro as LP
+    assert LP.parse_instruction("Pick the cream cheese and place it in the basket") == "cream_cheese_1"
+    assert LP.parse_instruction("pick up the bbq sauce and place it in the basket") == "bbq_sauce_1"
+    for bad in ("Pick the apple and place it in the basket", "push the plate to the front of the stove", "Pick the milk and place it on the plate"):
+        with pytest.raises(LP.InstructionError):
+            LP.parse_instruction(bad)
+
+
+def test_bddl_parser_reads_objects_language_and_a_nested_goal():
+    from cap_pilot.bench import libero_pro as LP
+    text = """(define (problem x) (:domain robosuite)
+      (:language Pick the milk and place it in the basket)
+      (:regions (a (:target floor)))
+      (:objects
+        milk_1 - milk
+        basket_1 - basket
+      )
+      (:init (On milk_1 floor_r) (On basket_1 floor_b))
+      (:goal (And (In milk_1 basket_1_contain_region)))
+    )"""
+    d = LP.parse_bddl(text)
+    assert d["objects"] == (("milk_1", "milk"), ("basket_1", "basket")) and d["language"] == "Pick the milk and place it in the basket"
+    assert d["goal"] == "(And (In milk_1 basket_1_contain_region))"
+
+
+def test_catalogue_parses_thirty_tasks_with_init_files_and_targets(cat):
+    assert len(cat.tasks) == 30 and all(len(cat.by(suite=s)) == 10 for s in SUITES)
+    for t in cat.tasks:
+        assert os.path.exists(t.bddl_path) and t.init_path and os.path.exists(t.init_path), t.task_name
+        assert t.target in t.objects and "basket_1" in t.objects and len(t.objects) == 7, t.task_name
+        assert t.variant == {"libero_object": "base", "libero_object_swap": "swap", "libero_object_task": "task"}[t.suite]
+        assert set(t.objects) - {"basket_1"} <= BODIES
+
+
+def test_swap_keeps_objects_and_target_while_task_changes_the_target(cat):
+    base = {t.task_name: t for t in cat.by(suite="libero_object")}
+    for t in cat.by(suite="libero_object_swap"):
+        assert set(t.objects) == set(base[t.task_name].objects) and t.target == base[t.task_name].target
+    for t in cat.by(suite="libero_object_task"):
+        assert set(t.objects) == set(base[t.task_name].objects) and t.target != base[t.task_name].target and t.target in t.objects
+
+
+def test_task_index_is_a_permutation_of_the_suite_positions(cat):
+    for s in SUITES:
+        idx = [t.task_index for t in cat.by(suite=s)]
+        assert sorted(idx) == list(range(10)), (s, idx)
+
+
+def test_catalogue_hash_is_stable_and_serialisable(cat):
+    from cap_pilot.bench import libero_pro as LP
+    h = cat.hash()
+    assert len(h) == 40 and h == LP.Catalogue.load(SUITES).hash()
+    assert json.loads(cat.to_json())[0]["suite"] == "libero_object"
+
+
+def test_scene_config_factory_shapes(cat):
+    from cap_pilot.bench import libero_pro as LP
+    t = next(x for x in cat.by(suite="libero_object") if x.target == "alphabet_soup_1")
+    cfg = LP.scene_config_for(t, require_specs=False)
+    assert cfg.suite == "libero_object" and cfg.task_id == t.task_index and cfg.movable[-1] == "basket_1" and cfg.fixtures == ("basket_1",)
+    assert len(cfg.graspable) == 6 and set(cfg.prompts) == set(cfg.graspable) and cfg.box_like <= set(cfg.graspable) and cfg.parking == ()
+    assert cfg.graspable == tuple(o for o in t.objects if o != "basket_1")          # the BDDL order fixes the estimation order
+    assert cfg.specs_json == LP.SPECS_JSON and cfg.prompts["cream_cheese_1"] == "cream cheese box"
+
+
+def test_factory_demands_measured_specs(cat, tmp_path):
+    from cap_pilot.bench import libero_pro as LP
+    t = cat.by(suite="libero_object")[0]
+    with pytest.raises(LP.MissingSpecs):
+        LP.scene_config_for(t, specs_json=str(tmp_path / "absent.json"))
+    partial = tmp_path / "partial.json"
+    partial.write_text(json.dumps({"basket_1": {"half_xy": [0.08, 0.085], "height": 0.14}}))
+    with pytest.raises(LP.MissingSpecs) as e:
+        LP.scene_config_for(t, specs_json=str(partial))
+    assert t.target in str(e.value)
+
+
+def test_measured_specs_cover_all_eleven_bodies_once_task_3_has_run():
+    from cap_pilot.bench import libero_pro as LP
+    if not os.path.exists(LP.SPECS_JSON):
+        pytest.skip("specs not measured yet (bench plan Task 3, needs the simulator)")
+    keys = set(json.load(open(LP.SPECS_JSON)))
+    assert keys >= BODIES | {"basket_1"}
