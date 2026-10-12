@@ -184,3 +184,41 @@ def test_d15_confirmed_and_absent_paths_unchanged():
     assert choose_next(_confirmed(), TABLE, Counters(), Options(VIEWS, True), Budget(), 30.0, False).routine == "Act"
     ob = ObjectBelief("milk_1", "milk"); ob.update_status()
     assert choose_next(ob, TABLE, Counters(), Options(VIEWS, True), Budget(), 30.0, False).params.get("search") is True
+
+
+# ----------------------------------------------------------------------------- commit 3 Task 3: the baseline policies (pre-declaration amendment, B-0048)
+def test_always_ask_policy_asks_any_unconfirmed_target_then_acts_raised():
+    from cap_pilot.agent.decide import always_ask_policy, POLICIES, RAISED_BAR
+    assert POLICIES["always-ask"] is always_ask_policy
+    for ob in (_contested(2), _contested(1)):
+        a = always_ask_policy(ob, TABLE, Counters(), Options(VIEWS, True), Budget(), 30.0, False)
+        assert a.routine == "AskUser" and a.q_exp == 1.0 and a.params == {"kind": "which"}
+        assert always_ask_policy(ob, TABLE, Counters(questions=1), Options(VIEWS, True), Budget(), 30.0, False).params == {"min_verdict_weight": RAISED_BAR}
+        assert always_ask_policy(ob, TABLE, Counters(), Options(VIEWS, True, ask_allowed=False), Budget(), 30.0, False).routine == "ActRaised"
+        assert always_ask_policy(ob, TABLE, Counters(), Options(VIEWS, True, ask_visible=False), Budget(), 30.0, False).routine == "ActRaised"
+    assert always_ask_policy(_confirmed(), TABLE, Counters(), Options(VIEWS, True), Budget(), 30.0, False).routine == "Act"       # the confirmed path is v1.1's
+    trace = []
+    always_ask_policy(_contested(2), TABLE, Counters(), Options(VIEWS, True), Budget(), 30.0, False, trace=trace)
+    assert [t["routine"] if isinstance(t, dict) else t.routine for t in trace] == ["AskUser"]                                     # never a check or a view
+
+
+def test_ask_if_contested_policy_asks_only_when_the_set_has_two_candidates():
+    from cap_pilot.agent.decide import ask_if_contested_policy, POLICIES
+    assert POLICIES["ask-if-contested"] is ask_if_contested_policy
+    two, one = _contested(2), _contested(1)
+    assert two.status == "contested" and one.status == "unverified"
+    assert ask_if_contested_policy(two, TABLE, Counters(), Options(VIEWS, True), Budget(), 30.0, False).routine == "AskUser"
+    assert ask_if_contested_policy(one, TABLE, Counters(), Options(VIEWS, True), Budget(), 30.0, False).routine == "ActRaised"
+    assert ask_if_contested_policy(two, TABLE, Counters(questions=1), Options(VIEWS, True), Budget(), 30.0, False).routine == "ActRaised"
+    assert ask_if_contested_policy(_confirmed(), TABLE, Counters(), Options(VIEWS, True), Budget(), 30.0, False).routine == "Act"
+    absent = ObjectBelief("tomato_sauce_1", "tomato sauce"); absent.update_status(); assert absent.status == "absent"
+    assert ask_if_contested_policy(absent, TABLE, Counters(), Options(VIEWS, True), Budget(), 30.0, False).routine == \
+        choose_next_v11(absent, TABLE, Counters(), Options(VIEWS, True), Budget(), 30.0, False).routine                              # the absent path is v1.1's
+
+
+def test_step_config_accepts_the_baseline_policies_and_keeps_d15_default():
+    from cap_pilot.agent.loop import step_config
+    assert step_config("B2", 30.0).policy == "d15"
+    assert step_config("B2", 30.0, policy="always-ask").policy == "always-ask" and step_config("B2", 30.0, policy="ask-if-contested").policy == "ask-if-contested"
+    oracle = step_config("B2-frozen", 0.0, policy="always-ask")                                                                        # the identity-oracle arm: frozen memory, free questions
+    assert oracle.learn is False and oracle.ask_cost == 0.0 and oracle.ask_allowed is True

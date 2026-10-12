@@ -196,4 +196,30 @@ def fixed_order_policy(ob: ObjectBelief, table: CapabilityTable, counters: Count
     return _traced(trace, ask if ask is not None else Action("ActRaised", ob.name, {"min_verdict_weight": 0.9}, None, p_now(ob, table), None, None, "fixed order: nothing left"))
 
 
-POLICIES = {"d15": choose_next, "ev-v11": choose_next_v11, "fixed": fixed_order_policy}
+def always_ask_policy(ob: ObjectBelief, table: CapabilityTable, counters: Counters, options: Options, budget: Budget, ask_cost: float, confusable: bool, trace=None) -> Action:
+    """Baseline (commit 3 Task 3; pre-declaration amendment, B-0048): every target that is not confirmed is asked about while a question is allowed,
+    some candidate is visible and the per-target budget remains; otherwise the agent acts on its leader with verification raised. No check, no view.
+    The absent and confirmed paths are v1.1's, as in D15. With `--ask-cost 0` and a frozen memory this is the identity-oracle arm."""
+    if ob.status in ("absent", "confirmed"):
+        return choose_next_v11(ob, table, counters, options, budget, ask_cost, confusable, trace=trace)
+    p0 = p_now(ob, table); pa = p_act(ob, table); t_act = table.cost("YesNoCheck") + table.cost("Act")
+    if options.ask_allowed and options.ask_visible and counters.questions < budget.questions_per_target:
+        p_r = table.predict("AskUser.right", {})["p"]
+        return _traced(trace, Action("AskUser", ob.name, {"kind": "which"}, p_r * pa, p0, p_r, ask_cost, "always ask (baseline)", q_exp=1.0, t_exp=ask_cost + t_act))
+    return _traced(trace, Action("ActRaised", ob.name, {"min_verdict_weight": RAISED_BAR}, p0 * pa, p0, p0, table.cost("Act"), "no question left: act on the leader, verification raised", q_exp=0.0, t_exp=t_act))
+
+
+def ask_if_contested_policy(ob: ObjectBelief, table: CapabilityTable, counters: Counters, options: Options, budget: Budget, ask_cost: float, confusable: bool, trace=None) -> Action:
+    """Baseline (commit 3 Task 3): KnowNo's rule on our belief. When the prediction set holds more than one live candidate (status contested) the task
+    giver is asked, while allowed, visible and within budget; a single unverified candidate is acted on with verification raised. No check, no view;
+    nothing learned about when to ask. The absent and confirmed paths are v1.1's."""
+    if ob.status in ("absent", "confirmed"):
+        return choose_next_v11(ob, table, counters, options, budget, ask_cost, confusable, trace=trace)
+    p0 = p_now(ob, table); pa = p_act(ob, table); t_act = table.cost("YesNoCheck") + table.cost("Act")
+    if ob.status == "contested" and options.ask_allowed and options.ask_visible and counters.questions < budget.questions_per_target:
+        p_r = table.predict("AskUser.right", {})["p"]
+        return _traced(trace, Action("AskUser", ob.name, {"kind": "which"}, p_r * pa, p0, p_r, ask_cost, "the set has more than one candidate: ask (baseline)", q_exp=1.0, t_exp=ask_cost + t_act))
+    return _traced(trace, Action("ActRaised", ob.name, {"min_verdict_weight": RAISED_BAR}, p0 * pa, p0, p0, table.cost("Act"), "one candidate, or no question left: act on the leader, verification raised", q_exp=0.0, t_exp=t_act))
+
+
+POLICIES = {"d15": choose_next, "ev-v11": choose_next_v11, "fixed": fixed_order_policy, "always-ask": always_ask_policy, "ask-if-contested": ask_if_contested_policy}

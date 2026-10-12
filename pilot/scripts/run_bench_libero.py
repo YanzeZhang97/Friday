@@ -108,7 +108,7 @@ def main():
     ap.add_argument("--perception-cache", default=None); ap.add_argument("--cache-mode", default="off", choices=("off", "record", "replay")); ap.add_argument("--tool-tag", default=None)
     ap.add_argument("--memory-off", default=""); ap.add_argument("--memory-freeze", action="store_true")
     ap.add_argument("--plan-choice", default="agent", choices=("agent", "forced")); ap.add_argument("--recovery", default="on", choices=("on", "off"))
-    ap.add_argument("--policy", default="d15", choices=("d15", "ev-v11"))
+    ap.add_argument("--policy", default="d15", choices=("d15", "ev-v11", "always-ask", "ask-if-contested"))
     a = ap.parse_args()
     out = os.path.abspath(a.out)
     if os.path.exists(out) and (not os.path.isdir(out) or os.listdir(out)):

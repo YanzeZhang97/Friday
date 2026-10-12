@@ -82,7 +82,7 @@ def main():
     ap.add_argument("--memory-freeze", action="store_true", help="no memory of any kind is updated")
     ap.add_argument("--plan-choice", default="agent", choices=("agent", "forced"), help="agent: one plan branch per state, chosen by the D15 rule from the memory (commit 2 Task 7); forced: the three branches as v1.1 (the continuity run)")
     ap.add_argument("--recovery", default="on", choices=("on", "off"), help="the recovery handlers (commit 2 Task 5); off = the v1.1 retry paths (arm A0, the continuity run)")
-    ap.add_argument("--policy", default="d15", choices=("d15", "ev-v11"), help="the decision rule: d15 (commit 2, spec v1.2 §3) or the v1.1 expected-value score (ablation); B2-fixed keeps its order")
+    ap.add_argument("--policy", default="d15", choices=("d15", "ev-v11", "always-ask", "ask-if-contested"), help="the decision rule: d15 (commit 2, spec v1.2 §3) or the v1.1 expected-value score (ablation); B2-fixed keeps its order")
     a = ap.parse_args()
     out = os.path.abspath(a.out)
     if os.path.exists(out) and (not os.path.isdir(out) or os.listdir(out)):
