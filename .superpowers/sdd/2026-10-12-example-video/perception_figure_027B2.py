@@ -10,7 +10,8 @@ from cap_pilot.scene import Scene
 from cap_pilot.scenecfg import SCENES
 from cap_pilot.layouts import load, load_specs
 from cap_pilot.harness import perturb_layout
-from cap_pilot.bench.video import camera_geometry, project_world
+from cap_pilot.bench.video import project_world
+from cap_pilot.perception import intrinsics, OPENCV_FROM_MUJOCO
 import matplotlib
 matplotlib.use("Agg")
 import matplotlib.pyplot as plt
@@ -18,7 +19,8 @@ import matplotlib.pyplot as plt
 ROOT = "/data/home/yanzezhang/Documents/RoboticAgent/Friday"
 RUN = f"{ROOT}/outputs/pilot/agent12_scene1_Full"
 OUT = f"{ROOT}/outputs/pilot/example_027B2_video"
-LAYOUT, K, SIZE = "standard-2026-027B", 2, 1024
+LAYOUT, K = "standard-2026-027B", 2
+W, H = 1600, 1024        # the agent's hi-res capture (perception.capture 800x512 at scale 2), the resolution of its marked images
 CAMS = ("agentview", "robot0_eye_in_hand")
 CAM_LABEL = {"agentview": "home camera", "robot0_eye_in_hand": "wrist camera (home pose)"}
 PROMPTS = ("cream cheese box", "alphabet soup", "tomato sauce")
@@ -33,21 +35,30 @@ def obb_corners(center, extent, yaw):
     return (R @ pts.T).T + c
 
 
+def render_geom(scene, cam):
+    import mujoco
+    cid = mujoco.mj_name2id(scene.model, mujoco.mjtObj.mjOBJ_CAMERA, cam)
+    rgb = np.ascontiguousarray(scene.sim.render(camera_name=cam, width=W, height=H)[::-1])
+    Kc = intrinsics(float(scene.model.cam_fovy[cid]), W, H); R_cv = scene.data.cam_xmat[cid].reshape(3, 3) @ OPENCV_FROM_MUJOCO
+    return rgb, (Kc, R_cv, scene.data.cam_xpos[cid].copy())
+
+
 def main():
     ep = next(json.loads(l) for l in open(f"{RUN}/store/episodes.jsonl") if '"standard-2026-027B"' in l and json.loads(l)["k"] == K)
     objs = ep["belief_home"]["objects"]; step = ep["belief_home"]["step"]
+    os.makedirs(OUT, exist_ok=True)
     cfg = SCENES["scene1"]; load_specs(cfg); scene = Scene(config=cfg)
     l = [x for x in load(f"{ROOT}/outputs/pilot/transfer_v2/layouts.json") if x.layout_id == LAYOUT][0]
     poses, robot_q, _ = perturb_layout(l, K, scene.home_q, cfg); assert scene.set_layout(poses, robot_q=robot_q).ok
     imgs, geom, crops = {}, {}, {}
     for cam in CAMS:
-        imgs[cam] = scene.render(cam, SIZE); geom[cam] = camera_geometry(scene, cam, SIZE)
+        imgs[cam], geom[cam] = render_geom(scene, cam)
         allc = []
         for ob in objs.values():
             for c in ob["candidates"]:
                 uv, ok = project_world(obb_corners(c["center"], c["extent"], c.get("yaw") or 0.0), *geom[cam]); allc.append(uv[ok])
-        allc = np.concatenate(allc); allc = allc[(allc[:, 0] > -200) & (allc[:, 0] < SIZE + 200) & (allc[:, 1] > -200) & (allc[:, 1] < SIZE + 200)]
-        x0, y0 = np.clip(allc.min(0) - 70, 0, SIZE); x1, y1 = np.clip(allc.max(0) + 70, 0, SIZE)
+        allc = np.concatenate(allc); allc = allc[(allc[:, 0] > -200) & (allc[:, 0] < W + 200) & (allc[:, 1] > -200) & (allc[:, 1] < H + 200)]
+        x0, y0 = np.clip(allc.min(0) - 100, 0, [W, H]); x1, y1 = np.clip(allc.max(0) + 100, 0, [W, H])
         crops[cam] = (float(x0), float(x1), float(y0), float(y1))
     fig, axes = plt.subplots(2, 3, figsize=(18, 11), dpi=100)
     for r, cam in enumerate(CAMS):
