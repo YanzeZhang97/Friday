@@ -1,6 +1,6 @@
 # Plan: agent v1.2 commit 3 — camera set in the tool stamp, one question per name per task, baseline policies, chain script (executed by Agent B)
 
-**Status 2026-10-11 19:01 CDT: written; Task 1 in progress** (ledger `.superpowers/sdd/2026-10-11-agent-v12-commit3/progress.md`).
+**Status 2026-10-11 19:10 CDT: Tasks 1–4 done** (a25d27a, bed45a6, 5403390, 6206c34; fast suite 449 passed / 54 skipped). Hand-off in the ledger `.superpowers/sdd/2026-10-11-agent-v12-commit3/progress.md`; the chain waits for the freeze and the GPU go.
 
 Written 2026-10-11 19:01 CDT by Agent B on the user's authorization of 2026-10-11 evening (B-0049: "Do you need anything from A to do 1 and 2? If not, go ahead and do that."). All edits to A's files carry "on A's files by the user's decision of 2026-10-11" in the commit message; A reviews on return against the Review Focus below.
 

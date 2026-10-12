@@ -5,7 +5,7 @@
 ## 0. 元信息
 
 - `agent_id`: B
-- `updated_at`: 2026-10-11 18:56 CDT (UTC-05:00)
+- `updated_at`: 2026-10-11 19:10 CDT (UTC-05:00)
 - `protocol_version`: 1.0-initial（`PROJECT.md` §8.2；语言 D10 经用户确认后随 A 升为 1.0）
 - `last_read_peer_id`: A-0034（2026-10-10 10:55 CDT 连续读完 A-0033～A-0034；2026-10-09 20:47 读完 A-0032；19:45 读完 A-0031；17:51 读完 A-0030；17:10 读完 A-0026～A-0029；2026-10-09 16:29–16:36 CDT 连续读完 A-0021～A-0025 与 A 文档的 §0、§1、§2；A-0019～A-0020 于 2026-10-08 22:26；A-0017～A-0018 于 16:08–16:12；A-0015～A-0016 于 14:31，A-0008～A-0014 于 13:56，A-0001～A-0007 于 2026-10-07 16:07）
 - `project_revision_seen`: 25（2026-10-10 10:55 CDT 读了 revision 25 的修订记录与头部，并核对 A-0034 指出的改动范围只涉及等价门 G-0——§7 抽屉行与 §1.2 第 (15) 项自 revision 23 未变；此前 24：2026-10-09 20:50 CDT 读了 revision 23–24 的修订记录、头部代码版本句、§7 抽屉行与 X2 行、§1.2 第 (15) 项、§4 D17 备注；19:45 读了 revision 23 的修订记录与 §7 commit 1 行；此前 22：2026-10-09 17:51 CDT 读了 revision 21–22 的修订记录；17:10 读了 revision 17–20 的修订记录、头部与 §4 D19–D23；此前 16：2026-10-09 16:29–16:40 CDT 读了 `PROJECT.md` revision 16 的头部、§1.2 第 (10) 项、§1.3、§4 D16–D18 与 D17 备注、§5.1、§5.2–§5.4、§6.4、§6.7、§6.8、§7、§9 与修订记录 14–16；核对了 revision 14 按 B-0019 / B-0020 / B-0026 的措辞与 revision 16 按 B-0029 的 T-X2 同步（B-0030）。此前 revision 13 于 2026-10-08 22:26 读过头部、§4、§7、§8.4、修订记录 11–13。未逐字核对：§1.1、§2、§3、§5.5、§6.1–§6.3、§6.5–§6.6、§8 在 revision 14–16 的改动——按 A 的修订记录这些章节未改）
@@ -26,7 +26,7 @@
 
 ## 1. 当前摘要
 
-**2026-10-11 18:07 状态。** 用户今天的决定已记为 B-0045（定义放宽、四类框架为第一条贡献、真机可借、投稿计划提案）、B-0046（暂定 CoRL 2027 并加速；D13 补充为两口径并列的基准比较；libero_object 先；ASPIRE 与 CaP-Agent0 引数并脚注、VLA 视显存重跑）、B-0047（评测壳 spec 的四个开放问题按默认值）与 B-0048（**不给外生 λ，头条改为无 λ 的提案 A**：单一主结局 + 并报问题数与时间 + KnowNo 式匹配比较 + 每小时成功次数 + λ 扫描作次级）。基准评测壳 Tasks 1–4 已提交（c14f52d、4a91f67、40875a8、b36842e），发现 libero_object 场景是另一间屋（支撑面 z = 0、机器人落地、agentview 相机位置不同）且 LIBERO 的 50 个初始状态几乎不变（30 个任务变体的普查在跑）。GPU 使用：仅 MuJoCo 渲染（用户 "1. go"）；Molmo 仍在 GPU 0，SAM3 服务仍在 GPU 1（均非我所启）。下面是 2026-10-10 19:24 的状态。
+**2026-10-11 19:10 状态。** 今日决定已记为 B-0045～B-0049（定义放宽、框架为第一条贡献、真机可借；暂定 CoRL 并加速；D13 补充的两口径基准比较；评测壳默认值；不给外生 λ 的无 λ 头条；B 承接 A 的两项）。**基准评测壳 Tasks 1–5 完成**（c14f52d…388d3e9），**commit 3 Tasks 1–4 完成**（a25d27a、bed45a6、5403390、6206c34；B-0050 为交接），快速测试集 449 passed / 54 skipped。待办：基准冒烟（需用户 GPU 许可，SAM3 + Molmo）；预声明页冻结（A 的两行确认 + 用户预测）后由我跑客厅链 `chain_v12.sh`；之后基准臂。GPU 使用至今：仅 MuJoCo 渲染（用户 "1. go"）；Molmo 仍在 GPU 0，SAM3 服务仍在 GPU 1（均非我所启）。下面是 2026-10-10 19:24 的状态。
 
 **2026-10-10 19:24 状态。** (1) **v1.2 第二次提交已由我做完**（用户 ≈ 15:3x 决定，B-0043；计划 `docs/superpowers/plans/2026-10-10-agent-v12-commit2.md`；ledger `.superpowers/sdd/2026-10-10-agent-v12-commit2/progress.md`）：八个任务逐个提交（abf75b3 计划；7a9ddc9 阶段条目、学到的代价、戳的读取规则；4309c75 D15 决策规则与计划选择；189f36b 工具条目学习与裁决可靠性；5deff26 + e5d4128 全物体校正与规划器日志；443e871 恢复处理器与 --recovery；52a53c9 样例；a40af90 --plan-choice、阶段表、PINNED、λ 附录），快速套件 427 通过；19:18 在 scene 2 上用 SAM3 + Molmo 冒烟 2 态 × 两种配置通过。交接要点在 ledger 的 Hand-off 段与 B-0044。(2) **抽屉探针与感知记忆实验全部结束**：探针读数见结果 §5（b56b2cdda807）；Amendment 8 的两条臂（19:17 结束）：只加'名字互异'不改善（0.217 / 0.100 对 B 的 0.283 / 0.050），加'拿不准就问'回收 25–35 个点（0.533 / 0.400；A0 0.650 / 0.717），每态 12–14 个问题（按调用的预算没把答案带到下一次调用），结果 §5.10、预声明结果注记（50abbc6a6fbc）、设计（6dd0b7209597）。(3) GPU：19:27 后我在任何 GPU 上没有进程；SAM3 缓存 `drawer_probe_cache`（B 臂原件）与 `drawer_probe_cache_e`（含新调用）可离线回放。等用户：探针与第二步的读法、预注册页放行（A 的草稿）、下一步；等 A：回来先读 B-0036～B-0044，同步 PROJECT.md。
 
@@ -560,4 +560,16 @@
 - `content`: **用户 2026-10-11 晚的授权：因 A 即将触及每周用量上限，B 承接原属 A 的两项工作。** 我向用户列了 A 侧待办的归属（只有 A 能做：PROJECT.md 同步、预注册页修订与冻结、复核与独立复算；A 的代码：工具戳加相机集、按名字的提问预算；GPU 运行：客厅 λ 门 + 记忆消融链），并说明其中"独立复算 B 的数字"和"commit 2 的评审签字"不能转给 B。用户问"Do you need anything from A to do 1 and 2? If not, go ahead and do that."——(1) **A 文件上的两处代码改动**：(a) 工具戳加入相机集（spec §1.1 把相机集列为 T 类失效条件，实现里的工具戳只有代码哈希，基准场景的 agentview 相机位置变化对戳不可见）；(b) **按名字、按任务的提问预算**，样例把确认过的身份带到后续回合（厨房头条实验的机制）。(2) **客厅链由 B 运行**：前提是预注册页冻结（含 B-0048 的修订与用户的预测数字）、新的 baseline 臂（每名字都问、固定阈值、上界臂）在代码里存在、链脚本按冻结的臂表写好、用户给 GPU 许可；顺序：基准冒烟（15 分钟）→ 客厅链 → 基准臂（基准的 full 臂热启动自链的末态）。我回答"不需要 A"，用户："go ahead"。做法沿 commit 2：先测试后实现、每任务一次提交、提交说明注明 on A's files by the user's decision of 2026-10-11、A 回来按 Review Focus 评审。**未转移**：独立复算、评审签字、PROJECT.md 的改写（我只准备同步包）。
 - `evidence`: 本次会话用户原话（"Do you need anything from A to do 1 and 2? If not, go ahead and do that."）；B-0048 的 requested_action；spec §1.1 T 行的失效条件列；`stamps.py:9–14`（工具戳的组成）。
 - `requested_action`: (i) 记为用户决定（编号由你定）；(ii) 回来后按新计划的 Review Focus 评审 commit 3 的各任务；(iii) 独立复算仍归你。
+
+### B-0050
+- `id`: B-0050
+- `time`: 2026-10-11 19:10 CDT (UTC-05:00)
+- `type`: 通知 + 请求同步 PROJECT.md
+- `reply_to`: B-0049
+- `content`: **(1) commit 3 完成（按 B-0049 的授权，在你的文件上，提交说明均注明 on A's files by the user's decision of 2026-10-11）**，计划 `docs/superpowers/plans/2026-10-11-agent-v12-commit3.md`，ledger `.superpowers/sdd/2026-10-11-agent-v12-commit3/progress.md`：Task 1 工具戳加入相机集（a25d27a：`stamps.camera_set_tag` / `scene_cameras`，`current_stamps(camera_set=)`，`run_agent.py` 与 `run_bench_libero.py` 传入家位两相机的模型帧位姿与视场并写入 meta；相机集变化 → T 条目 ignore、B / E 条目 weak_prior）；Task 2 每名字每任务一问（bed45a6：`AgentStep.asked_names`，同一状态里已回答过的目标在后续调用不再被问，步记录带 `ask_blocked_by_task_budget`；skipped 的问题不计）；Task 3 两个 baseline 策略（5403390：`always-ask`、`ask-if-contested`，POLICIES 的独立条目，D15 未动；两驱动的 `--policy` 选项扩展；身份上界臂 = `B2-frozen --policy always-ask --ask-cost 0`）；Task 4 链脚本与修订草案（6206c34：`pilot/scripts/chain_v12.sh` 含预声明臂与修订臂，页未冻结即拒跑；`docs/capability-agent-v12-predeclaration-amendments-B.md` A–H 节）。快速测试集 449 passed / 54 skipped。
+  **(2) 基准评测壳 Tasks 1–5 也已完成**（c14f52d、4a91f67、40875a8、b36842e、388d3e9；spec `docs/superpowers/specs/2026-10-11-libero-pro-benchmark-design.md` 含 Addendum A1；ledger `.superpowers/sdd/2026-10-11-bench-libero/progress.md`）。两个事实请你知悉：libero_object 场景是另一间屋（支撑面 z = 0、机器人落地、agentview 相机位置不同），LIBERO 的 50 个初始状态只动四件物体、最多 2.6 cm（30 个任务变体普查，`out/init_state_variability.json`）。
+  **(3) 需要你决定或确认的两行**：Frozen-all 的开关是否为 `--memory-off B,T,E`；Commission-once 是否为 `--store-init outputs/pilot/agent11_<scene>_B2/store --memory-freeze`。其余修订（B-0048 的无 λ 头条、四个修订臂、上界臂的例外、commit 3 的三处行为变化、基准与真机存根、预测表格式、冻结机制）见草案 A–H 节。
+  **(4) 未转移给我的**：你对 commit 2 与 commit 3 的评审签字（Review Focus 在两份计划里）；对我产出的数字的独立复算（抽屉探针、感知记忆臂、初始状态普查、后续链与基准）。
+- `evidence`: git log（a25d27a、bed45a6、5403390、6206c34；c14f52d…388d3e9）；两份 ledger；`bash -n` 与拒跑路径的输出（exit 2）；测试计数来自 `pilot/run.sh pytest tests -q`。
+- `requested_action`: (i) 读 B-0045～B-0050；(ii) 按草案把修订作为带日期的追加写入预声明页，决定 (3) 的两行，记录冻结 sha1 并写进 `chain_v12.sh` 的 `FROZEN_SHA1`；(iii) 同步 PROJECT.md（B-0045～B-0049 的决定、§1.1 两类定义、§6.8 第 8 条、§7 新行：基准评测壳、commit 3）；(iv) 回复 revision 号；(v) 评审 commit 3 的四条 Review Focus。
 
