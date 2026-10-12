@@ -121,6 +121,7 @@ class AgentStep:
         self.skills = registry or DEFAULT_REGISTRY                                   # the nine skills are called through the registry (late-bound to routines.py)
         self.proactive_log = []
         self._target, self._views, self._eval_views = None, None, []
+        self.asked_names = set()                                                     # commit 3 Task 2 (spec §3): targets whose question was answered in this state; one question per name per task
 
     # ----------------------------------------------------------------- perception
     def prepare_state(self, belief: SceneBelief, working: list, target: str) -> dict:
@@ -217,7 +218,8 @@ class AgentStep:
         home_landing, attempts = self._landing(home_leader), []             # eval only: landings are taken before an executed call moves the scene (R-34, R-36)
         belief_home, decisions = belief.to_dict(), []                     # the episode row's home snapshot and decision trace (store/episodes.jsonl)
         on_table_yes = False                                               # the task giver said the absent target is on the table (R-41)
-        ask_blocked = False                                                # a question was skipped: no further question in this step (R-43)
+        task_budget_blocked = target in self.asked_names                   # commit 3 Task 2: a question about this target was already answered in an earlier call of this state
+        ask_blocked = task_budget_blocked                                  # a question was skipped: no further question in this step (R-43); or the name's task budget is spent
         handler = None                                                     # (name, signature) of the recovery handler whose act is pending (commit 2 Task 5)
         policy = POLICIES[cfg.policy]
         rel = Reliabilities(None if "T" in cfg.memory_off else table)                      # learned verdict weights (commit 2); the declared constants when T is off
@@ -288,7 +290,7 @@ class AgentStep:
                     upd("GroundHome.right", {"status": status_before_ask, "name_class": nc_before}, lead_before is not None and ob.human == lead_before.id, 1.0)   # commit 2: the question entries learn (spec v1.2 2.3)
                 if res.get("skipped"):                                                   # nothing visible to mark: no question asked, no time, no question spent (R-42)
                     ask_blocked = True; continue                                         # and none offered again in this step (R-43)
-                counters.questions += 1; charge(a_rec, cfg.ask_cost)
+                counters.questions += 1; charge(a_rec, cfg.ask_cost); self.asked_names.add(target)    # an answered question spends the name's task budget (commit 3 Task 2)
                 if res["kind"] == "on_table" and res["answer"] != "yes":
                     infeasible = True; break
                 on_table_yes = on_table_yes or res["kind"] == "on_table"                 # a yes: the target exists (R-41)
@@ -411,7 +413,7 @@ class AgentStep:
         agent_rec = {**self.base, "plan": plan, "call_index": call_index, "call_id": call_id, "target": target, "dest": dest, "arm": cfg.arm,
                      "status_home": status_home,
                      "n_cands_home": len(ob.candidates), "actions": actions, "proactive": self.proactive_log, "acted": acted, "raised": raised, "abstained": abstained,
-                     "verdict": (None if verdict is None else verdict.to_dict()), "outcome_agent": outcome, "time_s": float(time_s), "questions": counters.questions,
+                     "verdict": (None if verdict is None else verdict.to_dict()), "outcome_agent": outcome, "time_s": float(time_s), "questions": counters.questions, "ask_blocked_by_task_budget": task_budget_blocked,
                      "updates": updates, "blocked": blocked_log, "geometry": info.get("geometry"), "clearance_bin": cbin,
                      "status_final": ob.status, "grasp_attempts": counters.grasp_attempts,
                      "shape_prior": {"expected": ctx.shape_prior.get(ob.prompt), "leader": (ob.leader()[0].shape_bin if ob.leader()[0] else None)}}

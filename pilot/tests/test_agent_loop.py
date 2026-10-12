@@ -708,3 +708,35 @@ def test_d15_contested_target_asks_then_acts_and_keys_the_act_by_conclusion(tmp_
     assert a0["q_exp"] == 1.0 and a0["score"] == pytest.approx(TABLE.predict("Act.success", {"conclusion": "ok", "shape_bin": "medium"})["p"])
     assert any(u["key"] == "Act.success|conclusion=ok,shape_bin=medium" for u in rec["updates"]) and rec["clearance_bin"] is None
     assert step.ctx.table.cost("Act") == pytest.approx(12.0)                                            # the measured cost of the act was booked (Task 1)
+
+
+def test_one_question_per_name_per_task_across_the_calls_of_a_state(tmp_path, monkeypatch):
+    """Commit 3 Task 2 (spec §3: asking is allowed while "the question budget of the step remains (as v1: one per name per task)"): a target whose
+    "which" question was answered in an earlier call of the same state is not asked about again in a later call of that state; the agent checks
+    or acts on its best belief instead. A fresh AgentStep (the next state) starts with an empty set."""
+    from cap_pilot.agent.belief import Witness
+    truth = {"tomato_sauce_1": (0.0, 0.0, 0.45)}
+    ctx = fake_ctx(_FakeMolmo({}), truth, pairs=set())
+    wa, we = Writer(str(tmp_path / "steps.jsonl")), Writer(str(tmp_path / "steps.eval.jsonl"))
+    step = L.AgentStep(ctx, L.step_config("B2-noproactive", 30.0), wa, we, truth, BASE, eval_base={"band": "near", "clearance": 0.03})
+
+    def contested_belief(tag):
+        belief = SceneBelief("scene1", tag); ob = ObjectBelief("tomato_sauce_1", "tomato sauce"); belief.objects[ob.name] = ob
+        for xy, img in (([0.0, 0.0], f"{tag}:agentview"), ([0.3, 0.0], f"{tag}:robot0_eye_in_hand")):
+            c = ob.add_candidate(xy + [0.45], [0.07, 0.07, 0.1], None, 1.3, "agentview"); ob.vote(img, c.id, Witness(img, "GroundHome", img.split(":")[1]))
+        ob.update_status(); assert ob.status == "contested"
+        return belief
+    monkeypatch.setattr(R, "visible", visible_everywhere)
+    monkeypatch.setattr(R, "view_plan", lambda ctx_, ob_, fallback_xy=None: [])
+    monkeypatch.setattr(R, "yes_no_check", lambda ctx_, ob_, cam: Evidence("vlm_yesno_wrist", {"answer": "yes", "camera": cam}))
+    monkeypatch.setattr(R, "act", lambda ctx_, b, t, d, cid, rng, **kw: (_Rec(True), {"blocked": [], "plan_state_info": {}, "geometry": None}))
+    monkeypatch.setattr(R, "verify_marked", lambda ctx_, ob_, **kw: {"n_cands": "2", "all_visible": True, "answers": [], "status_before": ob_.status,
+                                                                     "status_after": ob_.status, "resolves": False, "images": []})
+    rec1 = step.run(contested_belief("s0"), "tomato_sauce_1", "G", "l-0-direct-0", "direct", 0, np.random.default_rng(0))
+    rec2 = step.run(contested_belief("s0"), "tomato_sauce_1", "G", "l-0-direct-1", "direct", 1, np.random.default_rng(1))
+    wa.close(); we.close()
+    assert rec1["actions"][0]["routine"] == "AskUser" and rec1["questions"] == 1 and rec1["ask_blocked_by_task_budget"] is False
+    assert "AskUser" not in [x["routine"] for x in rec2["actions"]] and rec2["questions"] == 0 and rec2["ask_blocked_by_task_budget"] is True
+    assert rec2["actions"][-1]["routine"] in ("Act", "ActRaised") and step.asked_names == {"tomato_sauce_1"}
+    fresh = L.AgentStep(ctx, L.step_config("B2-noproactive", 30.0), wa, we, truth, BASE, eval_base={})
+    assert fresh.asked_names == set()
