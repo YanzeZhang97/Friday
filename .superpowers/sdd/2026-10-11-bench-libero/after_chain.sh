@@ -18,6 +18,17 @@ for d in $V/video/*/; do
   pilot/run.sh python scripts/compose_pipeline_video.py "../$d" "../$V/pipeline_${n##*__}.mp4" >> $V.log 2>&1
   log "composed $n exit $?"
 done
+# (1b) Commission-once re-runs (amendment 1 of 2026-10-11 23:08 CDT: chain_v12.sh passed a store path relative to pilot/, so the arm crashed before its first
+#      state in scene 2 and will in scene 1; no state ran, so the same arm name is kept; the failed directories are moved aside)
+for S in scene2 scene1; do
+  L=../outputs/pilot/transfer_scene2; [ $S = scene1 ] && L=../outputs/pilot/transfer_v2
+  D=outputs/pilot/agent12_${S}_Commission
+  if [ -d $D ] && [ ! -f $D/plans.eval.jsonl ]; then mv $D ${D}_FAILED_storepath; mv $D.log ${D}_FAILED_storepath.log 2>/dev/null; fi
+  if [ ! -f $D/plans.eval.jsonl ]; then
+    pilot/run.sh python scripts/run_agent.py --scene $S --layouts-from $L --out ../$D --perturbations 1 --arm B2 --store-init ../outputs/pilot/agent11_${S}_B2/store --memory-freeze > $D.log 2>&1
+    rc=$?; log "Commission $S re-run exit $rc (rows $(wc -l < $D/plans.eval.jsonl 2>/dev/null || echo 0))"
+  fi
+done
 # (2) the benchmark chain (hot start = the chain's scene 1 Full store)
 if grep -q "scene1 Full exit 0" $CHAIN; then
   log "launching chain_bench.sh"

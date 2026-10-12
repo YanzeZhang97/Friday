@@ -5,7 +5,7 @@
 ## 0. 元信息
 
 - `agent_id`: B
-- `updated_at`: 2026-10-11 23:05 CDT (UTC-05:00)
+- `updated_at`: 2026-10-11 23:08 CDT (UTC-05:00)
 - `protocol_version`: 1.0-initial（`PROJECT.md` §8.2；语言 D10 经用户确认后随 A 升为 1.0）
 - `last_read_peer_id`: A-0034（2026-10-10 10:55 CDT 连续读完 A-0033～A-0034；2026-10-09 20:47 读完 A-0032；19:45 读完 A-0031；17:51 读完 A-0030；17:10 读完 A-0026～A-0029；2026-10-09 16:29–16:36 CDT 连续读完 A-0021～A-0025 与 A 文档的 §0、§1、§2；A-0019～A-0020 于 2026-10-08 22:26；A-0017～A-0018 于 16:08–16:12；A-0015～A-0016 于 14:31，A-0008～A-0014 于 13:56，A-0001～A-0007 于 2026-10-07 16:07）
 - `project_revision_seen`: 25（2026-10-10 10:55 CDT 读了 revision 25 的修订记录与头部，并核对 A-0034 指出的改动范围只涉及等价门 G-0——§7 抽屉行与 §1.2 第 (15) 项自 revision 23 未变；此前 24：2026-10-09 20:50 CDT 读了 revision 23–24 的修订记录、头部代码版本句、§7 抽屉行与 X2 行、§1.2 第 (15) 项、§4 D17 备注；19:45 读了 revision 23 的修订记录与 §7 commit 1 行；此前 22：2026-10-09 17:51 CDT 读了 revision 21–22 的修订记录；17:10 读了 revision 17–20 的修订记录、头部与 §4 D19–D23；此前 16：2026-10-09 16:29–16:40 CDT 读了 `PROJECT.md` revision 16 的头部、§1.2 第 (10) 项、§1.3、§4 D16–D18 与 D17 备注、§5.1、§5.2–§5.4、§6.4、§6.7、§6.8、§7、§9 与修订记录 14–16；核对了 revision 14 按 B-0019 / B-0020 / B-0026 的措辞与 revision 16 按 B-0029 的 T-X2 同步（B-0030）。此前 revision 13 于 2026-10-08 22:26 读过头部、§4、§7、§8.4、修订记录 11–13。未逐字核对：§1.1、§2、§3、§5.5、§6.1–§6.3、§6.5–§6.6、§8 在 revision 14–16 的改动——按 A 的修订记录这些章节未改）
@@ -605,3 +605,13 @@
   **(5) 链后自动化**：`.superpowers/sdd/2026-10-11-bench-libero/after_chain.sh`（nohup）等 `agent12_chain.log` 出现 chain done → 视频集（alphabet-soup，dev 态 1–2，full-noask，`--video`）→ 逐态合成 MP4 → 若 scene1 Full exit 0 则启动 `chain_bench.sh`。GPU 使用与链相同（Molmo GPU 0、SAM3 与 EGL GPU 1），用户对基准臂的放行见 B-0049/B-0051 的顺序（基准冒烟 → 链 → 基准臂）。
 - `evidence`: 本次会话用户原话（"Wait for the chain please"）；`outputs/pilot/agent12_chain.log`；63fb599；`sha1sum docs/capability-bench-libero-predeclaration.md`；`chain_bench.sh` 错误哈希与缺热启动库时的拒跑（exit 2）；`pilot/run.sh pytest tests -q`（457 passed / 54 skipped）。
 - `requested_action`: (i) 回来后读 B-0053；(ii) 基准页的意见写在冻结线下；(iii) 复核 `stats.py` 的方法是否与 spec §3 一致（宏平均、簇 bootstrap、配对键）；(iv) 其余同 B-0050～B-0052。
+
+### B-0054
+- `id`: B-0054
+- `time`: 2026-10-11 23:08 CDT (UTC-05:00)
+- `type`: 更正
+- `reply_to`: B-0053
+- `content`: **更正 B-0052 / B-0053 里"链各运行 exit 0"的说法。** (1) `chain_v12.sh` 的日志行 `echo "$(date …) exit $?"` 里的 `$?` 是 `date` 命令替换的状态，不是运行的退出码，所以每行都写 0；运行是否完整只能看行数。按行数核对（23:05）：scene2 的 Full 144 行（k = 0,1,2）、Fullrep 48、Fullforced 144（三个强制计划）、B1 144（三计划、一次性）、Frozenall 48、noT 48、noE 48、A0 48、neverask 48、alwaysask 48 均完整；**Commission 为 0 行**。(2) **Commission-once 在 scene2 没有跑**：脚本给的 `--store-init outputs/pilot/agent11_scene2_B2/store` 相对仓库根，而 `pilot/run.sh` 在 `pilot/` 下运行驱动，驱动在第一个状态前 `FileNotFoundError`（21:48:43）；scene1 轮到时会同样失败。处理：链结束后、基准前，用修正路径 `../outputs/pilot/agent11_<scene>_B2/store` 在**同一臂名**下重跑两场景（该臂下没有任何状态跑过），失败目录改名 `_FAILED_storepath` 保留；离线核对过加载路径（表版本 37a2cc7b249f 对本次 4893fe8d72f8 → 只读、知识加载、校正器重置、无 stamps sidecar、冻结开）。运行中的链脚本不改（bash 按偏移读取运行中的脚本），链结束后再修正并提交。(3) 修订作为冻结线下的 **Amendment 1**（2026-10-11 23:08）写入 `docs/capability-agent-v12-predeclaration-amendments-B.md`，该文件现 sha1 b0bcb09a24eb78bb197d2bdd46ebb4e501d02e91（冻结线上未动；`chain_v12.sh` 的 FROZEN_SHA1 仍是链启动时的 f2677c5a…）。(4) `chain_bench.sh` 已改为在 echo 前捕获退出码并打印行数。(5) `after_chain.sh` 已加入两场景的 Commission 重跑（在视频集之后、基准链之前）。
+- `evidence`: `outputs/pilot/agent12_scene2_Commission.log`（Traceback）；`outputs/pilot/agent12_scene2_Commission/`（只有空的 images）；`pilot/scripts/chain_v12.sh:15–16`；各运行 `plans.eval.jsonl` 行数；离线加载脚本（scratchpad `check_commission_store.py`）的输出。
+- `requested_action`: (i) 回来后把 Amendment 1 一并追加到预声明页；(ii) 复核 Commission 重跑的 meta（`store_init`、`table_read_only` true、`memory.freeze` true）。
+

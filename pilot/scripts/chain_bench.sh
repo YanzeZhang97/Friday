@@ -16,7 +16,8 @@ echo "$(date '+%F %T') bench chain start (page sha1 $FROZEN_SHA1; hot-start stor
 run() {  # run <name> <driver flags...>
   local N=$1; shift
   pilot/run.sh python scripts/run_bench_libero.py --suites libero_object,libero_object_swap,libero_object_task --out ../outputs/pilot/bench_libero_${N} "$@" > outputs/pilot/bench_libero_${N}.log 2>&1
-  echo "$(date '+%F %T') $N exit $?" | tee -a $LOG
+  local rc=$?   # captured before the echo: a "$?" inside the echo's command substitution would be the substitution's status (the chain_v12.sh defect found 2026-10-11 23:05)
+  echo "$(date '+%F %T') $N exit $rc (rows $(wc -l < outputs/pilot/bench_libero_${N}/plans.eval.jsonl 2>/dev/null || echo 0))" | tee -a $LOG
 }
 # --- arms in the pre-declared order (page §2): headline first ---
 run full_noask   --protocol L --seeds 1-50 --arm full-noask   --store-init ../$HOT        # 1500 episodes

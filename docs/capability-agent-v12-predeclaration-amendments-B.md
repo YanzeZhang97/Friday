@@ -83,3 +83,23 @@ The user authorized B to record the freeze on B's side (2026-10-11). This file's
 former is copied into `pilot/scripts/chain_v12.sh` (`FROZEN_SHA1`); the script runs only when `PREDECLARATION_SHA1` equals it. Any later change to this
 file or to A's page before the runs end is a dated amendment plus a new hash, never a silent edit. A appends sections B–G to the page on return and
 countersigns the freeze.
+
+---
+
+## Amendment 1 (2026-10-11 23:08 CDT, Agent B; dated, below the freeze of 19:24 CDT): Commission-once re-run; the chain log's exit codes
+
+1. **Commission-once never ran in scene 2.** `pilot/scripts/chain_v12.sh` passed `--store-init outputs/pilot/agent11_<scene>_B2/store`, a path relative to the
+   repository root, while `pilot/run.sh` runs the driver from `pilot/`; the driver raised `FileNotFoundError` before its first state (log
+   `outputs/pilot/agent12_scene2_Commission.log`, 21:48:43; output directory holds an empty `images/`). Scene 1's Commission run will fail the same way
+   when the chain reaches it. **Re-run after the chain, before the benchmark, under the same arm name** (no state ran under it) with the corrected path
+   `../outputs/pilot/agent11_<scene>_B2/store`, configuration otherwise as decided (`--arm B2 --memory-freeze`, k = 1); the failed directories are kept
+   as `agent12_<scene>_Commission_FAILED_storepath`. The store loads as declared (checked offline 23:06: table version 37a2cc7b249f, this run 4893fe8d72f8
+   → read-only, knowledge loaded, corrector reset, no stamps sidecar, memory freeze on). The chain script itself is not edited while it runs (bash reads a
+   running script by offset); it is corrected after the chain ends.
+2. **The chain log's "exit 0" lines are not the runs' exit codes.** `echo "$(date …) $S $N exit $?"` reads `$?` after the `date` substitution, so every line
+   says 0. A run's completeness is judged from its rows: scene 2 at 23:05 — Full 144 rows (k = 0, 1, 2), Fullrep 48, Fullforced 144 (three forced plans),
+   B1 144 (three plans, one-shot), Frozenall 48, noT 48, noE 48, A0 48, neverask 48, alwaysask 48, Commission 0 (item 1), askcontest and oracleid running
+   or pending. The benchmark chain script captures the status before the echo.
+3. Nothing above the freeze line changes; this file's sha1 after this amendment is recorded in `.superpowers/sdd/2026-10-11-agent-v12-commit3/freeze.txt`
+   and B-0054.
+
