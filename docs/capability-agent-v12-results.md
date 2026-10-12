@@ -1,6 +1,6 @@
 # Capability-aware agent v1.2 (memory system v0): results
 
-**DRAFT SKELETON, written by Agent B on 2026-10-11 at 23:25 CDT while the chain was running. No number in this file is a result until the chain has ended
+**DRAFT SKELETON, written by Agent B on 2026-10-11 at 23:21 CDT while the chain was running. No number in this file is a result until the chain has ended
 and `outputs/pilot/agent12_report.{md,json}` exists; every place that takes a number is marked [fill]. The fixed facts (what was run, how, with which code)
 are written now from the runs' `meta.json` and logs of scene 2 and from the chain script.**
 
