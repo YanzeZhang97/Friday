@@ -253,9 +253,7 @@ def main():
                     for ci, (obj, dn) in enumerate(calls_p):
                         try:
                             rr = prim.rollout(st_p, obj, (G_BASKET if dn == "G" else P_REGION), stable_seed(tag0, plan, ci, "choice"))
-                            conc[(plan, ci)] = "ok" if rr.grasp_ok else "infeasible"
-                            if rr.grasp_ok and rr.poses_after is not None:
-                                st_p = rr.poses_after
+                            conc[(plan, ci)] = "ok" if rr.grasp_ok else "infeasible"                 # as run_agent.py: the plan state is not advanced between the calls of a plan
                         except Exception as e:
                             conc[(plan, ci)] = "infeasible"; plan_row_extra.setdefault("choice_fallbacks", []).append(f"{plan}/{ci}: {type(e).__name__}")   # a belief the planner cannot pose: the declared prior applies (the key must pass the truth-name guard: no "error")
                 chosen_plan, cands = choose_plan(plan_calls, belief0.objects, table, a.ask_cost, ask_allowed=scfg.ask_allowed, conclusions=conc)
