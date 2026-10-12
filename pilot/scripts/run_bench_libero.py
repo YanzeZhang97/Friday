@@ -162,12 +162,14 @@ def main():
         stamps_applied = apply_read_rule(table, sidecar0, current) if (sidecar0 is not None and not table.read_only) else None
         scfg = step_config(base_arm, a.ask_cost, memory_off=[k for k in a.memory_off.split(",") if k], memory_freeze=a.memory_freeze, policy=a.policy, recovery=(a.recovery == "on"))
         scfg.ask_allowed = bool(ask_allowed)                                                # the no-ask arms act on their best belief (no abstention: the benchmark has no one to ask)
+        if not ask_allowed:
+            scfg.proactive = False                                                          # and they ask no proactive clarification either: no question of any kind (spec §4, the strictly comparable row)
         if table.read_only:
             scfg.learn = False
         plans = [p for p in PLANS if p[0] in a.plans.split(",")]
         json.dump(jobs, open(os.path.join(out, "order.json"), "w"))
         meta = {"bench": "libero_pro", "env_id": ENV_ID, "suites": suites, "protocol": a.protocol, "seeds": seeds, "order": a.order, "order_seed": a.order_seed, "n_states": len(jobs),
-                "arm": a.arm, "base_arm": base_arm, "ask_allowed": bool(ask_allowed), "dev": bool(a.dev), "dev_jitter": list(DEV_JITTER) if a.dev else None,
+                "arm": a.arm, "base_arm": base_arm, "ask_allowed": bool(ask_allowed), "proactive": bool(scfg.proactive), "dev": bool(a.dev), "dev_jitter": list(DEV_JITTER) if a.dev else None,
                 "catalogue_hash": cat.hash(), "init_files": {f"{t.suite}/{t.task_name}": _sha1(t.init_path) for t in cat.tasks if t.init_path},
                 "specs_json": _sha1(LP.SPECS_JSON), "ask_cost": a.ask_cost, "plans": [p[0] for p in plans], "plan_choice": a.plan_choice, "contact_close": a.contact_close,
                 "yesno_weight": a.yesno_weight, "store_init": a.store_init, "store_status": store.status, "corrector_reset": store.meta["corrector_reset"], "table_read_only": bool(table.read_only),
@@ -187,7 +189,7 @@ def main():
         branch = {"plan": None}
 
         def save_image(name, rgb):
-            name = name if branch["plan"] is None else f"{branch['plan']}_{name}"
+            name = (name if branch["plan"] is None else f"{branch['plan']}_{name}").replace("/", "__")
             p = os.path.join(out, "images", name + ".png"); Image.fromarray(np.asarray(rgb, np.uint8)).save(p); return os.path.relpath(p, out)
 
         t0 = time.time(); n_invalid = 0; key = None; states_cache = {}

@@ -288,7 +288,7 @@ def layout_from_state(scene, task: BenchTask, seed: int, init_index: int, config
         pos, quat = scene.object_pose(f)
         with_fixtures[f] = (float(pos[0]), float(pos[1]), yaw_from_quat(quat, scene.objects[f].canonical_quat))
     clr, _per = L.clearance_proxy(task.target, with_fixtures, gripper or L.DEFAULT_GRIPPER, config)
-    return L.Layout(layout_id=f"{task.suite}/{task.task_name}/s{seed:02d}", parent_id=f"{task.suite}/{task.task_name}", variant=task.variant,
+    return L.Layout(layout_id=f"{task.suite}__{task.task_name}__s{seed:02d}", parent_id=f"{task.suite}__{task.task_name}", variant=task.variant,     # slash-free: ids name files
                     role_set="bench", target=task.target,
                     neighbors=tuple(sorted((n for n in graspable if n != task.target), key=lambda n: float(np.hypot(poses[n][0] - poses[task.target][0], poses[n][1] - poses[task.target][1])))),
                     poses=poses,

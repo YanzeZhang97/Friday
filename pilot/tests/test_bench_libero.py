@@ -203,3 +203,4 @@ def test_layout_neighbours_are_ordered_by_distance_to_the_target():
     task = LP.BenchTask("libero_object", "base", "fake", "", None, cfg.movable, "Pick the alphabet soup and place it in the basket", "alphabet_soup_1", "", 0)
     lay = LP.layout_from_state(FakeScene(), task, seed=1, init_index=0, config=cfg)
     assert lay.neighbors == ("tomato_sauce_1", "cream_cheese_1") and lay.target == "alphabet_soup_1" and set(lay.poses) == {"alphabet_soup_1", "cream_cheese_1", "tomato_sauce_1"}
+    assert "/" not in lay.layout_id and "/" not in lay.parent_id and lay.layout_id.endswith("__s01")                 # ids name files and image tags
