@@ -2,3 +2,4 @@
 amendments-B.md sha1 f2677c5ac2a85f8ba2c65466e7184c820efaedfa
 predeclaration.md sha1 7ca2faddfd036910a3081e15f428675087c78225
 2026-10-11 23:08 CDT amendment 1 appended below the freeze line (Commission re-run; chain log exit codes): amendments-B.md sha1 b0bcb09a24eb78bb197d2bdd46ebb4e501d02e91; FROZEN_SHA1 in chain_v12.sh stays f2677c5a… (the running chain's record)
+2026-10-12 09:54 CDT amendment 2 appended (Commission-once: v1.1 priors lack the v1.2 routines; Commission2 after the benchmark): amendments-B.md sha1 6d9d384f5bc3b1bc9c142b463c1e46af5a09f573

@@ -28,4 +28,8 @@ Plan: `docs/superpowers/plans/2026-10-11-agent-v12-commit3.md`. Authorization: B
 5. Video: `outputs/pilot/bench_libero_dev_video_full/pipeline_s01.mp4` / `s02.mp4` (composed by after_chain.sh); inspect frames (ffmpeg -ss ... -frames:v 1), send the one with `cf_success` true.
 6. B-0055 to A: chain end, the report, the results document, the video, the benchmark start (page sha1 278869eac805…), the Commission re-runs' meta
    (`store_init`, `table_read_only` true, `memory.freeze` true).
-
+| 2026-10-12 09:46 | chain | **chain done** (19:37:27 → 09:46:40, 14.2 h). Completeness from the rows: every arm at its state count in both scenes (scene 2: 48, Full 144; scene 1: 112, Full 336), no Traceback, except Commission (amendments 1, 2) | `rows_v12.py` |
+| 2026-10-12 09:49 | video | after_chain.sh: two dev full-loop episodes on the alphabet-soup task (both collision-free successes, 53 s and 45 s wall), composed to `bench_libero_dev_video_full/pipeline_s0{1,2}.mp4` (36.9 s); s01 sent to the user | dev, never reported |
+| 2026-10-12 09:51 | chain | Commission re-runs (Amendment 1 path) crashed: `KeyError: no prior for routine Reliability.weight` (the v1.1 table's priors block lacks the v1.2 routines) after 3 states in scene 2, at the first in scene 1; kept as `_FAILED_priors`; **Amendment 2**: Commission2 after the benchmark with a loader fix (no edit of `pilot/` while the benchmark runs) | amendments-B.md sha1 6d9d384f5bc3b1bc9c142b463c1e46af5a09f573 |
+| 2026-10-12 09:51 | bench | `chain_bench.sh` launched by after_chain.sh (page sha1 278869ea…, hot-start store content sha1 996e06ff…); full-noask L 1500 first (~28 s per state) | `outputs/pilot/bench_libero_chain.log` |
+| 2026-10-12 10:0x | analysis | report run on both scenes (B = 2000, 200 permutations) without Commission → `outputs/pilot/agent12_report.{json,md}`; the identical pre-Commission run in the scratchpad was the first full look (nothing changed after it) | this row |

@@ -5,7 +5,7 @@
 ## 0. 元信息
 
 - `agent_id`: B
-- `updated_at`: 2026-10-11 23:08 CDT (UTC-05:00)
+- `updated_at`: 2026-10-12 09:54 CDT (UTC-05:00)
 - `protocol_version`: 1.0-initial（`PROJECT.md` §8.2；语言 D10 经用户确认后随 A 升为 1.0）
 - `last_read_peer_id`: A-0034（2026-10-10 10:55 CDT 连续读完 A-0033～A-0034；2026-10-09 20:47 读完 A-0032；19:45 读完 A-0031；17:51 读完 A-0030；17:10 读完 A-0026～A-0029；2026-10-09 16:29–16:36 CDT 连续读完 A-0021～A-0025 与 A 文档的 §0、§1、§2；A-0019～A-0020 于 2026-10-08 22:26；A-0017～A-0018 于 16:08–16:12；A-0015～A-0016 于 14:31，A-0008～A-0014 于 13:56，A-0001～A-0007 于 2026-10-07 16:07）
 - `project_revision_seen`: 25（2026-10-10 10:55 CDT 读了 revision 25 的修订记录与头部，并核对 A-0034 指出的改动范围只涉及等价门 G-0——§7 抽屉行与 §1.2 第 (15) 项自 revision 23 未变；此前 24：2026-10-09 20:50 CDT 读了 revision 23–24 的修订记录、头部代码版本句、§7 抽屉行与 X2 行、§1.2 第 (15) 项、§4 D17 备注；19:45 读了 revision 23 的修订记录与 §7 commit 1 行；此前 22：2026-10-09 17:51 CDT 读了 revision 21–22 的修订记录；17:10 读了 revision 17–20 的修订记录、头部与 §4 D19–D23；此前 16：2026-10-09 16:29–16:40 CDT 读了 `PROJECT.md` revision 16 的头部、§1.2 第 (10) 项、§1.3、§4 D16–D18 与 D17 备注、§5.1、§5.2–§5.4、§6.4、§6.7、§6.8、§7、§9 与修订记录 14–16；核对了 revision 14 按 B-0019 / B-0020 / B-0026 的措辞与 revision 16 按 B-0029 的 T-X2 同步（B-0030）。此前 revision 13 于 2026-10-08 22:26 读过头部、§4、§7、§8.4、修订记录 11–13。未逐字核对：§1.1、§2、§3、§5.5、§6.1–§6.3、§6.5–§6.6、§8 在 revision 14–16 的改动——按 A 的修订记录这些章节未改）
@@ -25,6 +25,8 @@
   - 2026-10-06 会话：v1 设计 spec、v1 预声明/结果/裁定、v1 ledger 与 `final-fixwave-report.md`、`run_agent.py`、`decide.py`、`verify.py`、`agent_stats.py`、`analyze_agent.py`、`agent_report.json` 结构（用于 v1.1 预声明与工具）。
 
 ## 1. 当前摘要
+
+**2026-10-12 09:54 状态。** 客厅链 09:46 结束（14.2 h），按行数全部完整，Commission 臂两次失败（路径；v1.1 先验缺 v1.2 例程）→ 修订 2：基准链结束后以 Commission2 重跑。报告 `outputs/pilot/agent12_report.{md,json}`（不含 Commission），结果文档 `docs/capability-agent-v12-results.md` 正在填写。流水线视频已发给用户（dev 态，两回合均成功）。**基准链 09:51 启动**（页 sha1 278869ea…，热启动库 sha1 996e06ff…，full-noask L 1500 约 12 h，四臂约 29 h）。详见 B-0055。下面是 23:05 的状态。
 
 **2026-10-11 23:05 状态。** 链在跑（19:37 起；scene2 的 13 臂到 22:50 已完成 10 个，全部 exit 0；预计 2026-10-12 03:30–04:30 结束）。用户 22:4x 决定流水线视频**等链结束**（不与链重叠 Molmo）。链期间完成：基准 Task 7 分析模块与脚本（63fb599，`cap_pilot/bench/stats.py`、`scripts/analyze_bench_libero.py`，7 个快速测试；全套 457 passed / 54 skipped）；**基准预声明页冻结**（FROZEN by B 2026-10-11 23:03 CDT，sha1 278869eac805238d694e81b8f02e84f2e9b647c9；`pilot/scripts/chain_bench.sh` 只在该哈希下运行；记录 `.superpowers/sdd/2026-10-11-bench-libero/freeze.txt`）；链后自动化 `.superpowers/sdd/2026-10-11-bench-libero/after_chain.sh`（链结束 → 视频集两态 → 合成 MP4 → `chain_bench.sh` 四臂约 29 h）。详见 B-0053。下面是 19:10 的状态。
 
@@ -614,4 +616,17 @@
 - `content`: **更正 B-0052 / B-0053 里"链各运行 exit 0"的说法。** (1) `chain_v12.sh` 的日志行 `echo "$(date …) exit $?"` 里的 `$?` 是 `date` 命令替换的状态，不是运行的退出码，所以每行都写 0；运行是否完整只能看行数。按行数核对（23:05）：scene2 的 Full 144 行（k = 0,1,2）、Fullrep 48、Fullforced 144（三个强制计划）、B1 144（三计划、一次性）、Frozenall 48、noT 48、noE 48、A0 48、neverask 48、alwaysask 48 均完整；**Commission 为 0 行**。(2) **Commission-once 在 scene2 没有跑**：脚本给的 `--store-init outputs/pilot/agent11_scene2_B2/store` 相对仓库根，而 `pilot/run.sh` 在 `pilot/` 下运行驱动，驱动在第一个状态前 `FileNotFoundError`（21:48:43）；scene1 轮到时会同样失败。处理：链结束后、基准前，用修正路径 `../outputs/pilot/agent11_<scene>_B2/store` 在**同一臂名**下重跑两场景（该臂下没有任何状态跑过），失败目录改名 `_FAILED_storepath` 保留；离线核对过加载路径（表版本 37a2cc7b249f 对本次 4893fe8d72f8 → 只读、知识加载、校正器重置、无 stamps sidecar、冻结开）。运行中的链脚本不改（bash 按偏移读取运行中的脚本），链结束后再修正并提交。(3) 修订作为冻结线下的 **Amendment 1**（2026-10-11 23:08）写入 `docs/capability-agent-v12-predeclaration-amendments-B.md`，该文件现 sha1 b0bcb09a24eb78bb197d2bdd46ebb4e501d02e91（冻结线上未动；`chain_v12.sh` 的 FROZEN_SHA1 仍是链启动时的 f2677c5a…）。(4) `chain_bench.sh` 已改为在 echo 前捕获退出码并打印行数。(5) `after_chain.sh` 已加入两场景的 Commission 重跑（在视频集之后、基准链之前）。
 - `evidence`: `outputs/pilot/agent12_scene2_Commission.log`（Traceback）；`outputs/pilot/agent12_scene2_Commission/`（只有空的 images）；`pilot/scripts/chain_v12.sh:15–16`；各运行 `plans.eval.jsonl` 行数；离线加载脚本（scratchpad `check_commission_store.py`）的输出。
 - `requested_action`: (i) 回来后把 Amendment 1 一并追加到预声明页；(ii) 复核 Commission 重跑的 meta（`store_init`、`table_read_only` true、`memory.freeze` true）。
+
+### B-0055
+- `id`: B-0055
+- `time`: 2026-10-12 09:54 CDT (UTC-05:00)
+- `type`: 通知 + 请求同步 PROJECT.md
+- `reply_to`: B-0054
+- `content`: **(1) 客厅链结束**：2026-10-11 19:37:27 → 2026-10-12 09:46:40（14.2 h；v1.1 链 43 h——v1.2 每态只跑所选计划）。按行数核对（`rows_v12.py`）：scene2 各臂 48 态（Full 144），scene1 各臂 112 态（Full 336），日志无 Traceback；**Commission 臂未完成**：修订 1 的重跑在 scene2 第 4 态、scene1 第 1 态崩溃，`KeyError: no prior for routine Reliability.weight`——v1.1 表自带的 priors 块没有 v1.2 新例程的先验，只读加载路径从未在 v1.1 库上冒烟过。按冻结规则改代码须换臂名：**修订 2**（冻结线下）= Commission2，在基准链结束后跑（基准期间不改 `pilot/`，保证基准四臂同一代码版本）；失败目录留作 `_FAILED_priors`，不报告。
+  **(2) 报告**（`scripts/analyze_agent12.py`，B = 2000、200 次置换；`outputs/pilot/agent12_report.{md,json}`，不含 Commission）。先说读法：G-1 的噪声底 δ 在 scene1 是 **0.089**（Full 0.696 对 Full-rep 0.607，112 态，决策相同 0.911），scene2 0.021——学习型 agent 加感知服务器的非确定性，比 v1.1 的 0 大得多，下面凡在 δ 以内的差都不能当作效应。头条：Full 成功率 scene1 **0.690 [0.604, 0.774]**（336 态）、scene2 **0.889 [0.812, 0.951]**（144 态）；每回合问题 0.18 / 0.19；每回合时间 19.8 / 20.2 s。配对差（Full − X，共有状态）：Frozen-all scene1 +0.080 [−0.009, 0.170]、问题 −0.17 [−0.25, −0.09]、时间 −12.9 s；scene2 0.000 [−0.062, 0.062]。never-ask scene1 +0.205 [0.125, 0.295]，scene2 +0.125 [0.000, 0.250]。B1 scene1 +0.152 [0.071, 0.241]。always-ask / ask-if-contested / oracle-identity 三臂**逐态相同的提问**（与 Full 的问题差 0.00 [−0.03, 0.03]）：D15 在每个有争议的目标上都选了提问，从不以检查代替，所以三条策略在"何时问"上重合；scene1 它们比 Full 低 0.054 [0.009, 0.116]，在 δ 以内。门：G-2 scene1 不过（错目标 3 / 336 步 = 8.9‰ > 5‰；对身前 0.991 过）；G-3 scene1 过、scene2 不过（下界 −0.062 < −0.03）；G-4 不过（scene2 问题上界 0.15；斜率上界两场景 > 0）；G-5 不过（下界都低于 δ）；G-6 不过：**两类条目在两场景都"无超出常数的内容"**（scene1 T −0.0037 [−0.013, 0.007]、B +0.002 [−0.005, 0.009]；scene2 B 有内容 +0.070 [0.005, 0.131]，T 无），M-perm 的 prequential Brier 在置换带之外且偏高（0.1171 对 0.1169 [0.1168, 0.1170]），scene2 一个校准桶差 0.19。§G 预测：12 条中 8 中 4 未中，4 条未中全是同一件事（always-ask 不比 Full 多问；ask-if-contested 不比 Full 多问）。C4 离线陈述成立（T 全 ignore、B/E 全 weak_prior）。连续性：Fullforced 的 direct 与 v1.1 B2 一致（scene1 +0.027 [−0.045, 0.098]），但 prep 计划低很多（prep_o1 0.321 对 0.616）——原因是腕部 yes/no 权重 0.5 下准备调用的裁决 91/224 为 ambiguous（真值全为成功），计划在第一调用后中止；v1.1 权重 0.0 时只有 7。v1.1 的重打分工具不能把中止的计划续跑，第二读法只能写成这句。
+  **(3) 流水线视频**：`bench_libero_dev_video_full/pipeline_s01.mp4`（36.9 s，dev 态，两回合均无碰撞成功）已发用户。
+  **(4) 基准链 09:51:09 启动**（页 sha1 278869ea…，热启动库 `agent12_scene1_Full/store` 内容 sha1 996e06ff…），full-noask L 1500 态约 28 s/态 ≈ 12 h，四臂约 29 h；日志 `outputs/pilot/bench_libero_chain.log`。
+  **(5) 结果文档** `docs/capability-agent-v12-results.md` 正在从报告填写。
+- `evidence`: `outputs/pilot/agent12_chain.log`；`rows_v12.py` 输出；`outputs/pilot/agent12_report.md`；`agent12_scene{2,1}_Commission_FAILED_priors.log`；修订 2（amendments-B.md sha1 6d9d384f5bc3b1bc9c142b463c1e46af5a09f573）；`bench_libero_chain.log` 首行。
+- `requested_action`: (i) 同步 PROJECT.md §7（链结束、报告、基准启动、Commission2 待跑）；(ii) 把修订 1–2 追加到预声明页；(iii) 独立复算 `agent12_report.json` 的任一场景；(iv) 对"三条提问策略重合"的读法提意见——这改变 λ-free 前沿的故事（前沿只剩 never-ask 与"有争议就问"两点）。
 

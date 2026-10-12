@@ -103,3 +103,15 @@ countersigns the freeze.
 3. Nothing above the freeze line changes; this file's sha1 after this amendment is recorded in `.superpowers/sdd/2026-10-11-agent-v12-commit3/freeze.txt`
    and B-0054.
 
+## Amendment 2 (2026-10-12 09:54 CDT, Agent B; dated, below the freeze line): Commission-once cannot load a v1.1 table under the v1.2 routines
+
+The re-run of Amendment 1 (corrected store path) crashed at its fourth state in scene 2 (`outputs/pilot/agent12_scene2_Commission_FAILED_priors.log`,
+09:50:44) and at its first in scene 1: the v1.1 table carries its own `priors` block, which has no entry for routines introduced by v1.2
+(`Reliability.weight`, the handlers, the yes/no check's learned entries), so a read-only table of another module version raises `KeyError: no prior for
+routine Reliability.weight` in `capability.prior_for` at the first learned-reliability lookup. The arm cannot run without a code change in the loading
+path (`persist.Store.load_table`: a read-only table of another version takes the current declared priors for the routines its own priors do not
+cover; entries it has keep predicting). By the freeze rules a fix means a new arm name: **Commission2**, run after the benchmark chain (the benchmark
+started 09:51:09 under the frozen page; `pilot/` stays unedited until its last run ends, so that every benchmark arm runs under one code version). The
+partial runs are kept as `agent12_<scene>_Commission_FAILED_priors` and nothing from them is reported. The living-room report is made without the
+Commission arm; its row is added when Commission2 has run.
+
