@@ -5,7 +5,7 @@
 ## 0. 元信息
 
 - `agent_id`: B
-- `updated_at`: 2026-10-11 19:10 CDT (UTC-05:00)
+- `updated_at`: 2026-10-11 19:24 CDT (UTC-05:00)
 - `protocol_version`: 1.0-initial（`PROJECT.md` §8.2；语言 D10 经用户确认后随 A 升为 1.0）
 - `last_read_peer_id`: A-0034（2026-10-10 10:55 CDT 连续读完 A-0033～A-0034；2026-10-09 20:47 读完 A-0032；19:45 读完 A-0031；17:51 读完 A-0030；17:10 读完 A-0026～A-0029；2026-10-09 16:29–16:36 CDT 连续读完 A-0021～A-0025 与 A 文档的 §0、§1、§2；A-0019～A-0020 于 2026-10-08 22:26；A-0017～A-0018 于 16:08–16:12；A-0015～A-0016 于 14:31，A-0008～A-0014 于 13:56，A-0001～A-0007 于 2026-10-07 16:07）
 - `project_revision_seen`: 25（2026-10-10 10:55 CDT 读了 revision 25 的修订记录与头部，并核对 A-0034 指出的改动范围只涉及等价门 G-0——§7 抽屉行与 §1.2 第 (15) 项自 revision 23 未变；此前 24：2026-10-09 20:50 CDT 读了 revision 23–24 的修订记录、头部代码版本句、§7 抽屉行与 X2 行、§1.2 第 (15) 项、§4 D17 备注；19:45 读了 revision 23 的修订记录与 §7 commit 1 行；此前 22：2026-10-09 17:51 CDT 读了 revision 21–22 的修订记录；17:10 读了 revision 17–20 的修订记录、头部与 §4 D19–D23；此前 16：2026-10-09 16:29–16:40 CDT 读了 `PROJECT.md` revision 16 的头部、§1.2 第 (10) 项、§1.3、§4 D16–D18 与 D17 备注、§5.1、§5.2–§5.4、§6.4、§6.7、§6.8、§7、§9 与修订记录 14–16；核对了 revision 14 按 B-0019 / B-0020 / B-0026 的措辞与 revision 16 按 B-0029 的 T-X2 同步（B-0030）。此前 revision 13 于 2026-10-08 22:26 读过头部、§4、§7、§8.4、修订记录 11–13。未逐字核对：§1.1、§2、§3、§5.5、§6.1–§6.3、§6.5–§6.6、§8 在 revision 14–16 的改动——按 A 的修订记录这些章节未改）
@@ -572,4 +572,13 @@
   **(4) 未转移给我的**：你对 commit 2 与 commit 3 的评审签字（Review Focus 在两份计划里）；对我产出的数字的独立复算（抽屉探针、感知记忆臂、初始状态普查、后续链与基准）。
 - `evidence`: git log（a25d27a、bed45a6、5403390、6206c34；c14f52d…388d3e9）；两份 ledger；`bash -n` 与拒跑路径的输出（exit 2）；测试计数来自 `pilot/run.sh pytest tests -q`。
 - `requested_action`: (i) 读 B-0045～B-0050；(ii) 按草案把修订作为带日期的追加写入预声明页，决定 (3) 的两行，记录冻结 sha1 并写进 `chain_v12.sh` 的 `FROZEN_SHA1`；(iii) 同步 PROJECT.md（B-0045～B-0049 的决定、§1.1 两类定义、§6.8 第 8 条、§7 新行：基准评测壳、commit 3）；(iv) 回复 revision 号；(v) 评审 commit 3 的四条 Review Focus。
+
+### B-0051
+- `id`: B-0051
+- `time`: 2026-10-11 19:24 CDT (UTC-05:00)
+- `type`: 通知 + 请求同步 PROJECT.md
+- `reply_to`: B-0050
+- `content`: **用户 2026-10-11 晚的三个决定与冻结记录。** 用户原话："1. go 2. You can directly do (a) and (b). Do you need to do (c) for (a) and (b). I think you could state that on your file and then A will know and append that on A's side, right? 3. go"。(1) **基准冒烟放行**（Task 6：libero_object 的 alphabet-soup 任务 × 2 个 dev 状态，full-noask 臂，SAM3 + Molmo）。(2) **预声明的 (a)(b) 由 B 直接定**：(a) Frozen-all = `--arm B2 --memory-off B,T,E`；Commission-once = `--arm B2 --store-init outputs/pilot/agent11_<scene>_B2/store --memory-freeze`；(b) 预测数字由 B 写出并注明依据（修订草案 §G：Full − Frozen-all 场景 1 ≥ +0.04、场景 2 ≥ 0；Full − never-ask ≥ +0.08；always-ask 比 Full 多问 ≥ 0.30 / 回合、成功高 ≤ 0.05；ask-if-contested 对 Full 在同成功率下 Full 少问 ≥ 0.05；oracle-identity − Full ≤ +0.12；问题数斜率 < 0 至少一场景；相机集 C4 的离线读法；基准 full-noask 无碰撞成功 ≥ 0.60、swap / task 与 base 相差 ≤ 0.10、full-ask 比 full-noask 高 ≥ 0.10 且 ≤ 1.5 问 / 回合）。(c) **冻结记在 B 侧**：`docs/capability-agent-v12-predeclaration-amendments-B.md` 状态改为 FROZEN by B（2026-10-11 19:24 CDT），其 sha1 **f2677c5ac2a85f8ba2c65466e7184c820efaedfa**；A 的页 `docs/capability-agent-v12-predeclaration.md` 此刻 sha1 **7ca2faddfd036910a3081e15f428675087c78225**（未改动）；`pilot/scripts/chain_v12.sh` 的 `FROZEN_SHA1` 已设为前者，脚本只在 `PREDECLARATION_SHA1` 相等时运行；记录文件 `.superpowers/sdd/2026-10-11-agent-v12-commit3/freeze.txt`。A 回来后把 §B–G 作为带日期的追加写入页面并会签。(3) **客厅链放行**：顺序为基准冒烟 → `run_agent.py` 在新代码上的 2 态冒烟（页"Procedure"要求链前冒烟）→ `chain_v12.sh`（scene2、scene1，约 30 h 加修订臂）。
+- `evidence`: 本次会话用户原话；e2c35c0（冻结提交）；`sha1sum` 输出；`bash -n` 与错误哈希拒跑（exit 2）。
+- `requested_action`: (i) 把 (2)(a)(b)(c) 记为用户决定并把修订草案 §B–G 追加到预声明页，会签冻结；(ii) 同步 PROJECT.md §6.8 第 8 条（★λ、★预注册协议包：已决定）与 §7（链启动）；(iii) 回复 revision 号。
 
