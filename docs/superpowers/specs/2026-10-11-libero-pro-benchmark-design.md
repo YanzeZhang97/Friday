@@ -268,3 +268,9 @@ wall time with every arm finishing every state; the λ scan 60 / 150 / 300 / 100
 
 **A1.6 Open questions added to Section 10.** (vii) run the jittered-layout robustness supplement (not comparable, supplementary) or not;
 (viii) whether A adds the camera set to the tool stamp before the freeze (A1.2).
+
+**A1.7 Measured timing (2026-10-11 19:35 CDT, dev smoke, attempt 4).** A no-ask episode takes 28–37 s of wall time on this machine (2 SAM3 and 2 Molmo calls, planning,
+execution). Section 9's estimates become: `full-noask` 1500 episodes ≈ 14 h; `full-ask` on seeds 1–20 ≈ 6 h plus the charged question time (simulated,
+not wall); `full-noask-F` 300 ≈ 3 h; the optional `frozen-noask` ≈ 6 h. The smoke's two states both succeeded by both success columns; plan choice ran
+its rollouts and chose `direct` (the relocation plans' temporary spot is the living-room region, infeasible here, as expected).
+
