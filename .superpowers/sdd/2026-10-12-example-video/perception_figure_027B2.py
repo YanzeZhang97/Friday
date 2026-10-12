@@ -1,7 +1,7 @@
 """The perception-result still for the talk example (state standard-2026-027B k=2, agent v1.2 scene 1 Full): a grid of the two home views x the
 three prompts, each cell showing that prompt's recorded candidates (SAM3 mask -> 3D box from depth) and which candidate each camera's Molmo
 point voted for; dashed = excluded by the environment memory. CPU rendering (osmesa), no server, the run's files read only.
-Run:  pilot/run.sh python <this file>   -> outputs/pilot/example_027B2_video/perception_grid.png"""
+Run:  pilot/run.sh python <this file>   -> outputs/pilot/example_027B2_video/perception_grid.png (whole frames) and perception_grid_zoom.png (cropped)"""
 import os, json
 os.environ["MUJOCO_GL"] = "osmesa"; os.environ["PYOPENGL_PLATFORM"] = "osmesa"; os.environ["CUDA_VISIBLE_DEVICES"] = ""
 import numpy as np
@@ -60,9 +60,15 @@ def main():
         allc = np.concatenate(allc); allc = allc[(allc[:, 0] > -200) & (allc[:, 0] < W + 200) & (allc[:, 1] > -200) & (allc[:, 1] < H + 200)]
         x0, y0 = np.clip(allc.min(0) - 100, 0, [W, H]); x1, y1 = np.clip(allc.max(0) + 100, 0, [W, H])
         crops[cam] = (float(x0), float(x1), float(y0), float(y1))
-    fig, axes = plt.subplots(2, 3, figsize=(18, 11), dpi=100)
+    for zoom in (False, True):
+        draw(zoom, imgs, geom, crops, objs, step, f"{OUT}/perception_grid{'_zoom' if zoom else ''}.png")
+    scene.close()
+
+
+def draw(zoom, imgs, geom, crops, objs, step, path):
+    fig, axes = plt.subplots(2, 3, figsize=((20, 12) if zoom else (27, 13)), dpi=100)
     for r, cam in enumerate(CAMS):
-        x0, x1, y0, y1 = crops[cam]
+        x0, x1, y0, y1 = crops[cam] if zoom else (0, W, 0, H)
         for col, prompt in enumerate(PROMPTS):
             ax = axes[r, col]; ax.imshow(imgs[cam]); ax.set_xlim(x0, x1); ax.set_ylim(y1, y0); ax.set_xticks([]); ax.set_yticks([])
             ob = next(o for o in objs.values() if o["prompt"] == prompt); colr = COLORS[prompt]
@@ -77,7 +83,7 @@ def main():
                 for a, b in EDGES:
                     ax.plot([uv[a, 0], uv[b, 0]], [uv[a, 1], uv[b, 1]], color=colr, lw=lw, ls=ls, alpha=0.95, solid_capstyle="round")
                 top = uv[[1, 3, 5, 7]].mean(0)
-                ax.text(top[0], top[1] - 14, f"#{k}", fontsize=13, color="white", fontweight="bold", ha="center", va="bottom",
+                ax.text(top[0], top[1] - 14, f"#{k}", fontsize=(13 if zoom else 15), color="white", fontweight="bold", ha="center", va="bottom",
                         bbox=dict(fc=colr, ec="none", alpha=0.9, pad=2.5))
                 if x0 <= top[0] <= x1 and y0 <= top[1] <= y1:
                     pass
@@ -85,17 +91,16 @@ def main():
                     notes.append(f"#{k} outside this crop")
             vote_txt = f"Molmo vote in this view: #{voted.split('#')[-1]}" if voted else "no vote from this view"
             ex_txt = ("; memory excludes " + ", ".join("#" + e.split("#")[-1] for e in sorted(excl))) if excl else ""
-            ax.set_title(f'"{prompt}" — {CAM_LABEL[cam]}\n{vote_txt}{ex_txt}', fontsize=12, loc="left", color="#222222")
+            ax.set_title(f'"{prompt}" — {CAM_LABEL[cam]}, {W}x{H}\n{vote_txt}{ex_txt}', fontsize=(12 if zoom else 14), loc="left", color="#222222")
             for s in ax.spines.values():
                 s.set_edgecolor(colr); s.set_linewidth(2)
     status = "; ".join(f'"{o["prompt"]}": {o["status"]}' for o in objs.values())
     fig.suptitle("Perception result at the home pose, as the agent recorded it. Every SAM3 mask becomes a 3D box from depth; a Molmo point picks the box a camera votes for.\n"
                  "Thick box = that camera's vote.  Dashed box = a candidate the environment memory rules out (name binding or distinction fact).\n"
                  "Status after voting: " + status + ".  Contested = the two cameras disagree, so the agent decides what to do next.",
-                 fontsize=12.5, x=0.01, ha="left")
-    fig.subplots_adjust(left=0.01, right=0.99, top=0.88, bottom=0.01, wspace=0.03, hspace=0.14)
-    fig.savefig(f"{OUT}/perception_grid.png"); print("saved", f"{OUT}/perception_grid.png", crops)
-    scene.close()
+                 fontsize=(12.5 if zoom else 15), x=0.01, ha="left")
+    fig.subplots_adjust(left=0.01, right=0.99, top=(0.88 if zoom else 0.87), bottom=0.01, wspace=0.03, hspace=(0.14 if zoom else 0.16))
+    fig.savefig(path); plt.close(fig); print("saved", path)
 
 
 if __name__ == "__main__":
