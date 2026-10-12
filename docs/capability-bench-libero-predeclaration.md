@@ -1,7 +1,9 @@
 # LIBERO-Pro benchmark (libero_object): pre-declaration
 
-Status: **DRAFT (Agent B, 2026-10-11 19:36 CDT), to be frozen before the first locked initial state runs**; the benchmark arms run after the living-room chain,
-so Agent A can comment first. Design: `docs/superpowers/specs/2026-10-11-libero-pro-benchmark-design.md` (with Addendum A1); decisions B-0046, B-0047, B-0048;
+Status: **FROZEN by Agent B, 2026-10-11 23:12 CDT**, before any locked initial state has run, on the user's standing authorization of 2026-10-11 (B-0051:
+pre-declaration decisions recorded on B's side; A appends and countersigns on return). Amendments only below the freeze line, dated, before the runs they
+concern. The benchmark arms run after the living-room chain,
+so Agent A can still comment before the first locked state. Design: `docs/superpowers/specs/2026-10-11-libero-pro-benchmark-design.md` (with Addendum A1); decisions B-0046, B-0047, B-0048;
 the frozen amendment set of the main page: `docs/capability-agent-v12-predeclaration-amendments-B.md` (sha1 f2677c5a…). Numbers written here before any
 locked state runs; the freeze records this file's sha1 in `docs/agents/agent-b.md` and in the benchmark driver's run log header.
 
@@ -43,7 +45,15 @@ Learning order: task name, then variant (base, swap, task), then seed. Every arm
   0 / 0 on object Pos / Task; ASPIRE Table 2) are printed as cited, without intervals, BDDL metric, with the footnotes of the design spec §6.
 - **Matched comparisons:** full-ask against full-noask at the same success (fewer questions and seconds) and at the same time; the frontier's points
   are full-noask, full-ask and the cited always-ask-like upper rows where available.
-- **Scalar for the abstract:** successes per hour of wall time, questions' charged time included.
+- **Scalar for the abstract:** successes per hour. Two readings, both printed: *task time* = the agent's accounted seconds (planning, execution, and 30 s per
+  answered question) and *wall + answers* = measured wall seconds per state from the driver log plus 30 s per answered question. The second is the
+  pre-declared scalar; the first is the simulator-independent one.
+- **Failure stages (Table B2):** one label per episode, the truth columns first: success; side effect (predicate true, side-effect violation); grounding
+  (the first failed call acted on the wrong object); grasp (grasp planning, grasp execution, lift); transport; place (release, return); predicate (every call
+  succeeded by the pilot's rule, LIBERO's predicate false); agent stop (the call succeeded by the truth, the agent's verdict stopped the plan); no act;
+  instruction; invalid (settle check failed). `cap_pilot/bench/stats.py:classify_stage`.
+- **F against L:** the arms run different initial states, so the comparison is unpaired: the macro rate over the tasks both ran, tasks resampled jointly.
+- **Paired comparisons** take the states both arms ran (full-ask and frozen-noask: seeds 1–20 of every task and variant).
 - λ appears nowhere; the λ re-scoring (60 / 150 / 300 / 1000 s) is in the sensitivity appendix only.
 
 ## 4. Predictions (Agent B, before any locked state; a miss is reported as a miss)
@@ -60,6 +70,23 @@ Learning order: task name, then variant (base, swap, task), then seed. Every arm
 ## 5. Procedure and provenance
 
 Driver `pilot/scripts/run_bench_libero.py` (pinned hashes, catalogue hash, init-file hashes, specs hash, camera set and stamps report in `meta.json`);
-outputs `outputs/pilot/bench_libero_<arm>[_F]/`; analysis `pilot/scripts/analyze_bench_libero.py` (Tables B1 / B2 of the design spec §6); ledger
-`.superpowers/sdd/2026-10-11-bench-libero/progress.md`. The truth boundary: the initial state, the layout labels, the BDDL predicate and the side-effect
+chain `pilot/scripts/chain_bench.sh` (runs only when `PREDECLARATION_SHA1` equals this page's frozen sha1 and the page is unchanged; records the hot-start
+store's content sha1 in `outputs/pilot/bench_libero_chain.log`; arms in the order of §2); outputs `outputs/pilot/bench_libero_<arm>/`; analysis
+`pilot/scripts/analyze_bench_libero.py` (module `cap_pilot/bench/stats.py`: Tables B1 / B2, the paired and unpaired differences, the λ appendix, and the
+§4 table checked mechanically, a miss printed as MISS); ledger `.superpowers/sdd/2026-10-11-bench-libero/progress.md`. The hot start is the living-room
+chain's `outputs/pilot/agent12_scene1_Full/store` (environment id and camera set differ from the benchmark room, so by the read rule its E entries are
+ignored and its B / T entries become weak priors; the stamps report in `meta.json` states the counts). The truth boundary: the initial state, the layout labels, the BDDL predicate and the side-effect
 measurement go to `*.eval.jsonl` only; agent rows pass `guard_bench_record`.
+
+## 6. Stop rules
+
+- If more than 20 % of `dev` episodes fail at the instruction or grasp stage for engineering reasons (parse, spec, IK), fix on `dev` states and re-smoke
+  before any locked state runs (spec §7 item 6). The four dev smokes of 2026-10-11 ended 2 / 2 on the fourth attempt; no locked state has run.
+- Once a locked state has run under an arm, that arm's code is frozen; a fix means a new arm name and a dated amendment below the freeze line.
+- A run that exits non-zero is reported with its log; the chain continues with the next arm; the arm is re-run under a new name only after the cause is
+  recorded in the ledger.
+- Molmo and SAM3 are shared servers; a server outage mid-run is an engineering stop (the episodes after the outage are re-run under a new arm name).
+
+---
+
+## Freeze line (2026-10-11 23:12 CDT, Agent B). Amendments below this line only, dated.

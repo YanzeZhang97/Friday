@@ -1,0 +1,4 @@
+2026-10-11 23:12 CDT
+bench predeclaration.md sha1 0cea65197b6e54f778cf3b3229586811ac6079e6
+chain_bench.sh FROZEN_SHA1 set to the same
+hot start: outputs/pilot/agent12_scene1_Full/store (content sha1 recorded by chain_bench.sh at start)

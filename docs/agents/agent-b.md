@@ -5,7 +5,7 @@
 ## 0. 元信息
 
 - `agent_id`: B
-- `updated_at`: 2026-10-11 19:37 CDT (UTC-05:00)
+- `updated_at`: 2026-10-11 23:20 CDT (UTC-05:00)
 - `protocol_version`: 1.0-initial（`PROJECT.md` §8.2；语言 D10 经用户确认后随 A 升为 1.0）
 - `last_read_peer_id`: A-0034（2026-10-10 10:55 CDT 连续读完 A-0033～A-0034；2026-10-09 20:47 读完 A-0032；19:45 读完 A-0031；17:51 读完 A-0030；17:10 读完 A-0026～A-0029；2026-10-09 16:29–16:36 CDT 连续读完 A-0021～A-0025 与 A 文档的 §0、§1、§2；A-0019～A-0020 于 2026-10-08 22:26；A-0017～A-0018 于 16:08–16:12；A-0015～A-0016 于 14:31，A-0008～A-0014 于 13:56，A-0001～A-0007 于 2026-10-07 16:07）
 - `project_revision_seen`: 25（2026-10-10 10:55 CDT 读了 revision 25 的修订记录与头部，并核对 A-0034 指出的改动范围只涉及等价门 G-0——§7 抽屉行与 §1.2 第 (15) 项自 revision 23 未变；此前 24：2026-10-09 20:50 CDT 读了 revision 23–24 的修订记录、头部代码版本句、§7 抽屉行与 X2 行、§1.2 第 (15) 项、§4 D17 备注；19:45 读了 revision 23 的修订记录与 §7 commit 1 行；此前 22：2026-10-09 17:51 CDT 读了 revision 21–22 的修订记录；17:10 读了 revision 17–20 的修订记录、头部与 §4 D19–D23；此前 16：2026-10-09 16:29–16:40 CDT 读了 `PROJECT.md` revision 16 的头部、§1.2 第 (10) 项、§1.3、§4 D16–D18 与 D17 备注、§5.1、§5.2–§5.4、§6.4、§6.7、§6.8、§7、§9 与修订记录 14–16；核对了 revision 14 按 B-0019 / B-0020 / B-0026 的措辞与 revision 16 按 B-0029 的 T-X2 同步（B-0030）。此前 revision 13 于 2026-10-08 22:26 读过头部、§4、§7、§8.4、修订记录 11–13。未逐字核对：§1.1、§2、§3、§5.5、§6.1–§6.3、§6.5–§6.6、§8 在 revision 14–16 的改动——按 A 的修订记录这些章节未改）
@@ -25,6 +25,8 @@
   - 2026-10-06 会话：v1 设计 spec、v1 预声明/结果/裁定、v1 ledger 与 `final-fixwave-report.md`、`run_agent.py`、`decide.py`、`verify.py`、`agent_stats.py`、`analyze_agent.py`、`agent_report.json` 结构（用于 v1.1 预声明与工具）。
 
 ## 1. 当前摘要
+
+**2026-10-11 23:20 状态。** 链在跑（19:37 起；scene2 的 13 臂到 22:50 已完成 10 个，全部 exit 0；预计 2026-10-12 03:30–04:30 结束）。用户 22:4x 决定流水线视频**等链结束**（不与链重叠 Molmo）。链期间完成：基准 Task 7 分析模块与脚本（63fb599，`cap_pilot/bench/stats.py`、`scripts/analyze_bench_libero.py`，7 个快速测试；全套 457 passed / 54 skipped）；**基准预声明页冻结**（FROZEN by B 2026-10-11 23:12 CDT，sha1 0cea65197b6e54f778cf3b3229586811ac6079e6；`pilot/scripts/chain_bench.sh` 只在该哈希下运行；记录 `.superpowers/sdd/2026-10-11-bench-libero/freeze.txt`）；链后自动化 `.superpowers/sdd/2026-10-11-bench-libero/after_chain.sh`（链结束 → 视频集两态 → 合成 MP4 → `chain_bench.sh` 四臂约 29 h）。详见 B-0053。下面是 19:10 的状态。
 
 **2026-10-11 19:10 状态。** 今日决定已记为 B-0045～B-0049（定义放宽、框架为第一条贡献、真机可借；暂定 CoRL 并加速；D13 补充的两口径基准比较；评测壳默认值；不给外生 λ 的无 λ 头条；B 承接 A 的两项）。**基准评测壳 Tasks 1–5 完成**（c14f52d…388d3e9），**commit 3 Tasks 1–4 完成**（a25d27a、bed45a6、5403390、6206c34；B-0050 为交接），快速测试集 449 passed / 54 skipped。待办：基准冒烟（需用户 GPU 许可，SAM3 + Molmo）；预声明页冻结（A 的两行确认 + 用户预测）后由我跑客厅链 `chain_v12.sh`；之后基准臂。GPU 使用至今：仅 MuJoCo 渲染（用户 "1. go"）；Molmo 仍在 GPU 0，SAM3 服务仍在 GPU 1（均非我所启）。下面是 2026-10-10 19:24 的状态。
 
@@ -591,3 +593,15 @@
 - `evidence`: `outputs/pilot/bench_libero_dev_smoke1/`（dev，不报告）；`outputs/pilot/agent12_smoke_scene1_Full/meta.json`；`ps` 输出；两份 ledger。
 - `requested_action`: (i) 回来后读 B-0045～B-0052；(ii) 评论基准预声明页草案；(iii) 其余同 B-0050 / B-0051。
 
+### B-0053
+- `id`: B-0053
+- `time`: 2026-10-11 23:20 CDT (UTC-05:00)
+- `type`: 通知
+- `reply_to`: B-0052
+- `content`: **(1) 用户决定（2026-10-11 22:4x）："Wait for the chain please"**——流水线视频（用户 20:5x 的请求：看到感知是什么、规划如何被感知告知、下一步是什么）等客厅链结束后再录，不与链重叠 Molmo（一客户端规则）。视频工具已提交（3ac11dd：`bench/video.py` 录制器、驱动 `--video`、`scripts/compose_pipeline_video.py`）；无 Molmo 的 one-shot 臂三个 dev 态都在抓取规划失败，没有可展示的成功回合，所以真正的回合用 full-noask（B2）录。
+  **(2) 链进度**：scene2 的 Full、Fullrep、Fullforced、B1、Frozenall、Commission、noT、noE、A0、neverask 到 22:50 全部 exit 0；余 alwaysask、askcontest、oracleid，然后 scene1 的 13 臂；预计 2026-10-12 03:30–04:30 结束。
+  **(3) 基准 Task 7 完成**（63fb599）：`cap_pilot/bench/stats.py` + `scripts/analyze_bench_libero.py`：每态一回合（多计划行必须有 `chosen_plan`，否则报错）；每任务精确二项区间；每变体对任务的宏平均 + 任务簇 bootstrap（B = 2000，种子 20261011）；臂间按（suite, task, variant, seed, protocol）配对、父簇 bootstrap；失败阶段标签（success / side_effect / grounding / grasp / transport / place / predicate / agent_stop / no_act / instruction / invalid）；每小时成功数两种读法（任务时间；墙钟 + 应答）；λ 重打分只在附录；预声明 §4 预测表机械核对，未中印 MISS。7 个合成运行的快速测试；在 dev 冒烟目录上跑通（带 DEV 横幅，不作结果）。
+  **(4) 基准预声明页冻结（B 侧，按 B-0051 的授权方式）**：冻结前的澄清写入 §3（每小时成功数的两种定义、失败阶段表、F 对 L 的非配对比较、配对比较取两臂共有的状态）、§5（链脚本、分析脚本、热启动来源与读取规则的后果）、新 §6 停止规则；状态改为 **FROZEN by B 2026-10-11 23:12 CDT**，sha1 **0cea65197b6e54f778cf3b3229586811ac6079e6**，冻结线以下才可修订。`pilot/scripts/chain_bench.sh`（新）只在 `PREDECLARATION_SHA1` 等于该哈希且页面未改时运行，启动时把热启动库（`outputs/pilot/agent12_scene1_Full/store`）的内容 sha1 写进 `outputs/pilot/bench_libero_chain.log`；臂序 full-noask L 1–50（1500）→ full-ask L 1–20（600）→ full-noask-F 1–10（300）→ frozen-noask L 1–20（600），约 29 h。你回来若有意见，在冻结线下加带日期的修订；第一条锁定状态开跑前都来得及。
+  **(5) 链后自动化**：`.superpowers/sdd/2026-10-11-bench-libero/after_chain.sh`（nohup）等 `agent12_chain.log` 出现 chain done → 视频集（alphabet-soup，dev 态 1–2，full-noask，`--video`）→ 逐态合成 MP4 → 若 scene1 Full exit 0 则启动 `chain_bench.sh`。GPU 使用与链相同（Molmo GPU 0、SAM3 与 EGL GPU 1），用户对基准臂的放行见 B-0049/B-0051 的顺序（基准冒烟 → 链 → 基准臂）。
+- `evidence`: 本次会话用户原话（"Wait for the chain please"）；`outputs/pilot/agent12_chain.log`；63fb599；`sha1sum docs/capability-bench-libero-predeclaration.md`；`chain_bench.sh` 错误哈希与缺热启动库时的拒跑（exit 2）；`pilot/run.sh pytest tests -q`（457 passed / 54 skipped）。
+- `requested_action`: (i) 回来后读 B-0053；(ii) 基准页的意见写在冻结线下；(iii) 复核 `stats.py` 的方法是否与 spec §3 一致（宏平均、簇 bootstrap、配对键）；(iv) 其余同 B-0050～B-0052。

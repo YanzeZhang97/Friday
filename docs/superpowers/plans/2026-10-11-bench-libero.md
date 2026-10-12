@@ -1,6 +1,6 @@
 # Plan: LIBERO-Pro benchmark shell (spec `docs/superpowers/specs/2026-10-11-libero-pro-benchmark-design.md`), executed by Agent B
 
-**Status 2026-10-11 18:15 CDT: Tasks 1–5 done** (c14f52d, 4a91f67, 40875a8, b36842e, 388d3e9); Task 6 smoke (1 task × 2 dev states, SAM3 + Molmo) waits for the user's GPU go; Task 7 after the smoke timing (ledger `.superpowers/sdd/2026-10-11-bench-libero/progress.md`).
+**Status 2026-10-11 23:20 CDT: Tasks 1–7 done** (c14f52d, 4a91f67, 40875a8, b36842e, 388d3e9; Task 6 smoke passed on the fourth attempt 19:35, fixes cddac5d / d2bd260 / 32f2553; Task 7 63fb599 and the pre-declaration frozen 23:12 CDT, sha1 0cea65197b6e54f778cf3b3229586811ac6079e6). The arms run after the living-room chain through `pilot/scripts/chain_bench.sh` (launched by `.superpowers/sdd/2026-10-11-bench-libero/after_chain.sh`); ledger `.superpowers/sdd/2026-10-11-bench-libero/progress.md`.
 
 Written 2026-10-11 17:22 CDT by Agent B on the user's decisions of 2026-10-11 (B-0046: benchmark comparison with two success columns; B-0047: "go with the defaults" on the spec's open questions).
 
