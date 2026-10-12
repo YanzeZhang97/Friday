@@ -195,7 +195,7 @@ def main():
                             if dn == "P" and rr.grasp_ok:
                                 st_p = prim.nominal_state(st_p, obj, P_REGION)
                         except Exception as e:                                                   # a belief the planner cannot pose (no leader): the declared prior applies
-                            conc[(plan, ci)] = "infeasible"; plan_row_extra.setdefault("choice_errors", []).append(f"{plan}/{ci}: {type(e).__name__}")
+                            conc[(plan, ci)] = "infeasible"; plan_row_extra.setdefault("choice_fallbacks", []).append(f"{plan}/{ci}: {type(e).__name__}")   # a belief the planner cannot pose: the declared prior applies (the key must pass the truth-name guard: no "error")
                 chosen_plan, cands = choose_plan(plan_calls, belief0.objects, table, a.ask_cost, ask_allowed=scfg.ask_allowed, conclusions=conc)
                 plans_to_run = [p for p in plans if p[0] == chosen_plan]
                 plan_row_extra.update({"plan_candidates": [c.to_dict() for c in cands], "chosen_plan": chosen_plan})

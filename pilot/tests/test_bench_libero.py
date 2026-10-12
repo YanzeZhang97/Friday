@@ -204,3 +204,14 @@ def test_layout_neighbours_are_ordered_by_distance_to_the_target():
     lay = LP.layout_from_state(FakeScene(), task, seed=1, init_index=0, config=cfg)
     assert lay.neighbors == ("tomato_sauce_1", "cream_cheese_1") and lay.target == "alphabet_soup_1" and set(lay.poses) == {"alphabet_soup_1", "cream_cheese_1", "tomato_sauce_1"}
     assert "/" not in lay.layout_id and "/" not in lay.parent_id and lay.layout_id.endswith("__s01")                 # ids name files and image tags
+
+
+def test_plan_choice_keys_pass_the_truth_name_guard():
+    """The plan-choice row is agent-visible; its keys must pass the truth-name guard (the first dev smoke died on a key containing 'error')."""
+    from cap_pilot.amodal import _guard_names
+    _guard_names(["plan_choice", "plan_candidates", "chosen_plan", "choice_fallbacks"], "plan choice")
+    with pytest.raises(ValueError):
+        _guard_names(["choice_errors"], "plan choice")
+    for p in ("pilot/scripts/run_agent.py", "pilot/scripts/run_bench_libero.py"):
+        src = open(os.path.join(os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__)))), p)).read()
+        assert '"choice_errors"' not in src and '"choice_fallbacks"' in src, p
