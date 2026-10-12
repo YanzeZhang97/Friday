@@ -13,12 +13,13 @@ P=agent12
 run() {  # run <scene> <layouts> <name> <perturbations> <driver flags...>
   local S=$1 L=$2 N=$3 K=$4; shift 4
   pilot/run.sh python scripts/run_agent.py --scene $S --layouts-from $L --out ../outputs/pilot/${P}_${S}_${N} --perturbations $K "$@" > outputs/pilot/${P}_${S}_${N}.log 2>&1
-  echo "$(date '+%F %T') $S $N exit $?" | tee -a outputs/pilot/${P}_chain.log
+  local rc=$?   # captured before the echo: "$?" inside the echo's command substitution was the substitution's status, so the 2026-10-11 chain logged "exit 0" for every run (amendment 1)
+  echo "$(date '+%F %T') $S $N exit $rc (rows $(wc -l < outputs/pilot/${P}_${S}_${N}/plans.eval.jsonl 2>/dev/null || echo 0))" | tee -a outputs/pilot/${P}_chain.log
 }
 echo "$(date '+%F %T') chain start (prefix=$P, page sha1 $FROZEN_SHA1)" | tee -a outputs/pilot/${P}_chain.log
 for S in scene2 scene1; do
   L=../outputs/pilot/transfer_scene2; [ $S = scene1 ] && L=../outputs/pilot/transfer_v2
-  V11_STORE=outputs/pilot/agent11_${S}_B2/store                                   # Commission-once: the v1.1 B2 store of the same scene (page: "from the v1.1 B2 store, then frozen")
+  V11_STORE=../outputs/pilot/agent11_${S}_B2/store                                # Commission-once (relative to pilot/, where run.sh runs the driver; the 2026-10-11 chain had the root-relative path and crashed the arm, amendment 1): the v1.1 B2 store of the same scene (page: "from the v1.1 B2 store, then frozen")
   # --- pre-declared arms (page, "Arms and runs") ---
   run $S $L Full       3 --arm B2                                                 # headline: all kinds learn, recovery on, plan choice by the agent, policy d15
   run $S $L Fullrep    1 --arm B2                                                 # noise floor delta (k = 0 only, as the page)
