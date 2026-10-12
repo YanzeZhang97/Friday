@@ -1,0 +1,21 @@
+# Talk example (state standard-2026-027B k=2, agent v1.2 scene 1 Full) — ledger
+
+All outputs under `outputs/pilot/example_027B2_video/` (git-ignored); scripts in this directory; everything CPU-rendered (osmesa), no GPU, no server.
+
+| when (CDT) | what | file |
+|---|---|---|
+| 2026-10-12 15:17 | offline replay of the recorded decisions (same state, planning poses, call ids): both executions reproduce the run's stages, grasp candidate and outcome | `replay_027B2.py` → `process_agentview.mp4`, `process_two_cameras.mp4`, `process_wrist.mp4` (800x512, 34.5 s, real time) |
+| 15:25 | re-rendered at the agent's capture aspect (800x512 video, 1600x1024 stills); the square version kept in `example_027B2_video_square/` | same |
+| 15:33 | perception grid, whole 1600x1024 frames per cell; cropped version as `perception_grid_zoom.png` | `perception_figure_027B2.py` |
+| 15:50 | third-person setup view with the two home cameras marked (symbol + frustum) | `setup_view_027B2.py` → `setup_view.png`, `setup_view_clean.png` |
+| 16:20 | home-view grounding figure from the records (masks stood in by candidate silhouettes; points at the voted candidate) | `grounding_figure_027B2.py` → `grounding_home.png` |
+| 16:45 | 2D-stage SAM3 figure: collect / draw split, zh + en labels; dry run without servers (truth outlines, map) | `sam3_2d_figure_027B2.py` → `sam3_2d_zh.png`, `sam3_2d_en.png` |
+
+## Queued for after the LIBERO-Pro benchmark chain ends (user's decision 2026-10-12 ~16:50: both wait, no server use during the chain)
+
+1. Benchmark analysis first (CPU): `analyze_bench_libero.py` over the four arms, results document.
+2. Tell the user, then (servers = GPU use):
+   - `pilot/run.sh python .../ground_home_live_027B2.py` → `grounding_live/`; then `grounding_figure_027B2.py --live outputs/pilot/example_027B2_video/grounding_live` → `grounding_home_live.png`.
+   - `pilot/run.sh python .../sam3_2d_figure_027B2.py --collect --molmo --draw --lang zh` and `--draw --lang en` → `sam3_2d_zh.png`, `sam3_2d_en.png` (the dry-run files are overwritten; `sam3_2d/data.json` must be removed first or `--collect` refuses).
+3. Labels for the 2D figure: the user said they should change; wording not yet given (defaults in `LABELS` of `sam3_2d_figure_027B2.py`).
+4. Send the figures; note in the ledger.
