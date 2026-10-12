@@ -86,3 +86,24 @@ def test_apply_read_rule_ignores_and_weakens():
     r = t.predict("Act.success", {"shape_bin": "flat", "clearance_bin": "near"})
     assert r["p"] == pytest.approx(p_before) and r["n"] == pytest.approx(2.0)
     assert ST.apply_read_rule(t, None, CUR) == {"use": len(t.entries) + len(t.costs), "weak_prior": 0, "ignore": 0}      # no sidecar: everything used
+
+
+# ----------------------------------------------------------------------------- commit 3 Task 1: the camera set in the tool stamp (spec §1.1, B-0049)
+def test_camera_set_tag_is_canonical_and_enters_the_tool_stamp():
+    cams = {"agentview": ([0.607, 0.0, 0.96], [0.5, 0.5, 0.5, 0.5], 45.0), "robot0_eye_in_hand": ([-0.01, -0.001, 0.764], [0.0, 1.0, 0.0, 0.0], 75.0)}
+    t1 = ST.camera_set_tag(cams)
+    t2 = ST.camera_set_tag(dict(reversed(list(cams.items()))))                                              # order independent
+    t3 = ST.camera_set_tag({**cams, "agentview": ([0.6071, 0.0, 0.9601], cams["agentview"][1], 45.0)})     # sub-millimetre noise: the same set
+    t4 = ST.camera_set_tag({**cams, "agentview": ([0.897, 0.0, 0.65], cams["agentview"][1], 45.0)})        # the benchmark room's agentview: another set
+    assert len(t1) == 8 and t1 == t2 == t3 and t4 != t1
+    cur = ST.current_stamps("e1", "p1", "sam3=a;molmo=b", "scene1", "f", ("P1",), lp_hash="abc", camera_set=t1)
+    assert cur["tool"] == f"sam3=a;molmo=b|p1|cams={t1}|lp=abc"
+    assert ST.current_stamps("e1", "p1", None, "scene1", "f", ("P1",))["tool"] == "live|p1"               # unchanged without a camera set
+
+
+def test_a_changed_camera_set_ignores_tool_entries_and_weakens_the_others():
+    c1 = ST.current_stamps("e1", "p1", "tag", "scene1", "f", ("P1",), camera_set=ST.camera_set_tag({"agentview": ([0.607, 0.0, 0.96], [0.5, 0.5, 0.5, 0.5], 45.0)}))
+    c2 = ST.current_stamps("e1", "p1", "tag", "scene1", "f", ("P1",), camera_set=ST.camera_set_tag({"agentview": ([0.897, 0.0, 0.65], [0.5, 0.5, 0.5, 0.5], 45.0)}))
+    assert ST.read_rule({"kind": "T", "stamps": c1}, c2) == "ignore"
+    assert ST.read_rule({"kind": "B", "stamps": c1}, c2) == "weak_prior" and ST.read_rule({"kind": "E", "stamps": c1}, c2) == "weak_prior"
+    assert ST.read_rule({"kind": "T", "stamps": c1}, c1) == "use"

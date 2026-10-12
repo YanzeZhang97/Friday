@@ -1,18 +1,39 @@
 """Per-entry dependency stamps (spec §1.2, §5.1 item 3), kept beside the capability table in store/stamps.json; capability.json is untouched. Commit 1 writes
 the stamps and reports what the read rule would do with a --store-init table; no decision reads them yet (commit 2 does)."""
 from __future__ import annotations
+import hashlib
+import json
 
 STAMP_KEYS = ("body", "tool", "env", "family", "privileges")
 OWN_STAMP = {"B": "body", "T": "tool", "E": "env"}      # the kind's own stamp: when it differs the entry is not read (spec §1.2)
 
 
+def camera_set_tag(cameras: dict, digits: int = 3) -> str:
+    """Commit 3 Task 1 (spec §1.1: the camera set invalidates T entries): sha1[:8] of the cameras' model-frame pose and field of view,
+    `cameras` = name -> (pos[3], quat_wxyz[4], fovy_deg), rounded to `digits` (millimetres) and 0.1 degree, independent of the dict's order."""
+    canon = {str(n): {"pos": [round(float(v), digits) for v in c[0]], "quat": [round(float(v), digits) for v in c[1]], "fovy": round(float(c[2]), 1)} for n, c in cameras.items()}
+    return hashlib.sha1(json.dumps(canon, sort_keys=True).encode()).hexdigest()[:8]
+
+
+def scene_cameras(scene, names) -> dict:
+    """The model-frame pose and fovy of the named cameras of a MuJoCo scene (a camera absent from the model is left out, which changes the set)."""
+    import mujoco
+    m = scene.model
+    out = {}
+    for n in names:
+        cid = mujoco.mj_name2id(m, mujoco.mjtObj.mjOBJ_CAMERA, n)
+        if cid >= 0:
+            out[n] = ([float(v) for v in m.cam_pos[cid]], [float(v) for v in m.cam_quat[cid]], float(m.cam_fovy[cid]))
+    return out
+
+
 def current_stamps(executor_version: str, perception_version: str, tool_tag: str | None, environment_id: str, family: str, privileges: tuple,
-                   lp_hash: str | None = None) -> dict:
+                   lp_hash: str | None = None, camera_set: str | None = None) -> dict:
     """body = the executor-side code (spec §1.1: arm, gripper, controller, executor, planner and collision model; the decision loop's version is the
-    whole-store lock, not a body invalidator); tool = the models' tag, the perception-side code and the language-prior cache's hash; env = the
-    environment id; family; the privilege set."""
-    return {"body": executor_version, "tool": f"{tool_tag or 'live'}|{perception_version}" + (f"|lp={lp_hash}" if lp_hash else ""), "env": environment_id,
-            "family": family, "privileges": sorted(privileges)}
+    whole-store lock, not a body invalidator); tool = the models' tag, the perception-side code, the camera set (commit 3 Task 1, `camera_set_tag`)
+    and the language-prior cache's hash; env = the environment id; family; the privilege set."""
+    tool = f"{tool_tag or 'live'}|{perception_version}" + (f"|cams={camera_set}" if camera_set else "") + (f"|lp={lp_hash}" if lp_hash else "")
+    return {"body": executor_version, "tool": tool, "env": environment_id, "family": family, "privileges": sorted(privileges)}
 
 
 def entry_stamps(entries: dict, registry, current: dict, previous: dict | None = None) -> dict:

@@ -30,7 +30,8 @@ from cap_pilot.agent.loop import AgentStep, ARMS, step_config, apply_memory_swit
 from cap_pilot.agent.oracle_user import OracleTaskGiver  # noqa: E402
 from cap_pilot.agent.persist import Store, module_version, guard_record  # noqa: E402
 from cap_pilot.agent.priors import LanguagePriors  # noqa: E402
-from cap_pilot.agent.stamps import current_stamps, entry_stamps, read_rule_report, apply_read_rule, stampable_entries  # noqa: E402
+from cap_pilot.agent.stamps import current_stamps, entry_stamps, read_rule_report, apply_read_rule, stampable_entries, camera_set_tag, scene_cameras  # noqa: E402
+from cap_pilot.observe_measure import HOME_CAMS  # noqa: E402
 from cap_pilot.agent.registry import DEFAULT as REGISTRY  # noqa: E402
 from cap_pilot.agent.plan_choice import choose_plan  # noqa: E402
 from cap_pilot.agent import exemplar as EX  # noqa: E402
@@ -118,8 +119,9 @@ def main():
         corrector = store.load_corrector(lambda: AmodalCorrector("binned", "contact", seed=a.order_seed))
         lp = LanguagePriors(a.molmo_url, os.path.join(HERE, "..", "..", "outputs", "pilot", "agent_language_priors.json"), offline=(a.cache_mode == "replay"))   # a replay run never asks a live server (B-0016 rule 2)
         vocab_list = sorted(set(cfg.prompts.values())); pairs = lp.pairs(vocab_list); vocab = ", ".join(vocab_list)
+        camera_set = camera_set_tag(scene_cameras(scene, HOME_CAMS))                           # commit 3 Task 1: the home cameras' set enters the tool stamp
         current = current_stamps(versions["executor"], versions["perception"], a.tool_tag, a.scene, FAMILY, PRIVILEGES,
-                                 lp_hash=(_hash(lp.cache_path) if os.path.exists(lp.cache_path) else None))
+                                 lp_hash=(_hash(lp.cache_path) if os.path.exists(lp.cache_path) else None), camera_set=camera_set)
         sidecar0 = store.load_stamps(); stamps_report = read_rule_report(sidecar0, current)   # what the read rule finds in this store
         stamps_applied = apply_read_rule(table, sidecar0, current) if (sidecar0 is not None and not table.read_only) else None   # commit 2: applied (ignored entries dropped, weak priors truncated)
         scfg = step_config(a.arm, a.ask_cost, memory_off=[k for k in a.memory_off.split(",") if k], memory_freeze=a.memory_freeze, policy=a.policy, recovery=(a.recovery == "on"))
@@ -135,7 +137,7 @@ def main():
                    "ask_cost": a.ask_cost, "plans": [p[0] for p in plans], "contact_close": a.contact_close, "yesno_weight": a.yesno_weight, "store_init": a.store_init, "store_status": store.status,
                    "corrector_reset": store.meta["corrector_reset"], "table_read_only": bool(table.read_only), "pairs": sorted(list(p) for p in pairs), "vocab": vocab_list, "prompts": cfg.prompts, "sam3": a.sam3_url,
                    "molmo": a.molmo_url, "molmo_model": molmo.model, "perception_cache": {"mode": a.cache_mode, "dir": (None if transport is None else os.path.abspath(a.perception_cache)), "tag": a.tool_tag},
-                   "core_version": versions["core"], "executor_version": versions["executor"], "perception_version": versions["perception"],
+                   "core_version": versions["core"], "executor_version": versions["executor"], "perception_version": versions["perception"], "camera_set": camera_set,
                    "pinned_core": list(PINNED_CORE), "pinned_executor": list(PINNED_EXECUTOR), "pinned_perception": list(PINNED_PERCEPTION), "family": FAMILY, "privileges": list(PRIVILEGES), "memory": memory_meta, "policy": scfg.policy, "recovery": scfg.recovery, "plan_choice": a.plan_choice, "exemplar_extractor": EX.EXTRACTOR, "decision_rule": ("D15 lexicographic (eps 0.02, eps_q 0.05, n_min 5)" if scfg.policy == "d15" else scfg.policy), "stamps": current, "stamps_read_rule_applied": stamps_applied, "stamps_read_rule": stamps_report, "version": version, "started": time.strftime("%Y-%m-%d %H:%M:%S"),
                    "code": {**{f: _hash(os.path.join(HERE, "..", "cap_pilot", f)) for f in PINNED}, "scripts/run_agent.py": _hash(os.path.abspath(__file__))}}
         guard_record(meta, "meta.json"); json.dump(meta, open(os.path.join(out, "meta.json"), "w"), indent=1)       # agent-visible: passes the truth-name guard (R-60)

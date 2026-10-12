@@ -30,7 +30,8 @@ from cap_pilot.agent.loop import AgentStep, step_config, apply_memory_switches  
 from cap_pilot.agent.oracle_user import OracleTaskGiver  # noqa: E402
 from cap_pilot.agent.persist import Store, module_version  # noqa: E402
 from cap_pilot.agent.priors import LanguagePriors  # noqa: E402
-from cap_pilot.agent.stamps import current_stamps, entry_stamps, read_rule_report, apply_read_rule, stampable_entries  # noqa: E402
+from cap_pilot.agent.stamps import current_stamps, entry_stamps, read_rule_report, apply_read_rule, stampable_entries, camera_set_tag, scene_cameras  # noqa: E402
+from cap_pilot.observe_measure import HOME_CAMS  # noqa: E402
 from cap_pilot.agent.registry import DEFAULT as REGISTRY  # noqa: E402
 from cap_pilot.agent.plan_choice import choose_plan  # noqa: E402
 from cap_pilot.bench import libero_pro as LP  # noqa: E402
@@ -153,8 +154,10 @@ def main():
         corrector = store.load_corrector(lambda: AmodalCorrector("binned", "contact", seed=a.order_seed))
         lp = LanguagePriors(a.molmo_url, os.path.join(HERE, "..", "..", "outputs", "pilot", "agent_language_priors.json"), offline=(a.cache_mode == "replay"))
         all_prompts = sorted({p for t in cat.tasks for p in LP.scene_config_for(t).prompts.values()})
+        probe_scene = LP.BenchScene.build(LP.scene_config_for(cat.tasks[0]))                     # the room's home cameras (one room for the three suites)
+        camera_set = camera_set_tag(scene_cameras(probe_scene, HOME_CAMS)); probe_scene.close()
         current = current_stamps(versions["executor"], versions["perception"], a.tool_tag, ENV_ID, FAMILY, PRIVILEGES,
-                                 lp_hash=(_sha1(lp.cache_path) if os.path.exists(lp.cache_path) else None))
+                                 lp_hash=(_sha1(lp.cache_path) if os.path.exists(lp.cache_path) else None), camera_set=camera_set)
         sidecar0 = store.load_stamps(); stamps_report = read_rule_report(sidecar0, current)
         stamps_applied = apply_read_rule(table, sidecar0, current) if (sidecar0 is not None and not table.read_only) else None
         scfg = step_config(base_arm, a.ask_cost, memory_off=[k for k in a.memory_off.split(",") if k], memory_freeze=a.memory_freeze, policy=a.policy, recovery=(a.recovery == "on"))
@@ -170,7 +173,7 @@ def main():
                 "yesno_weight": a.yesno_weight, "store_init": a.store_init, "store_status": store.status, "corrector_reset": store.meta["corrector_reset"], "table_read_only": bool(table.read_only),
                 "prompts_all": all_prompts, "sam3": a.sam3_url, "molmo": a.molmo_url, "molmo_model": molmo.model,
                 "perception_cache": {"mode": a.cache_mode, "dir": (None if transport is None else os.path.abspath(a.perception_cache)), "tag": a.tool_tag},
-                "core_version": versions["core"], "executor_version": versions["executor"], "perception_version": versions["perception"],
+                "core_version": versions["core"], "executor_version": versions["executor"], "perception_version": versions["perception"], "camera_set": camera_set,
                 "pinned_core": list(PINNED_CORE), "pinned_executor": list(PINNED_EXECUTOR), "pinned_perception": list(PINNED_PERCEPTION), "family": FAMILY, "privileges": list(PRIVILEGES),
                 "memory": {"off": sorted(scfg.memory_off), "freeze": bool(scfg.memory_freeze), "learn": bool(scfg.learn and not scfg.memory_freeze)}, "policy": scfg.policy, "recovery": bool(scfg.recovery),
                 "stamps": {"current": current, "report": stamps_report, "applied": stamps_applied},
@@ -196,6 +199,8 @@ def main():
                     scene.close()
                 cfg = LP.scene_config_for(task); load_specs(cfg)
                 scene = LP.BenchScene.build(cfg); kin = Kin(scene.base_pos); world = KinematicWorld(scene, kin); planner = Planner(kin, world)
+                if camera_set_tag(scene_cameras(scene, HOME_CAMS)) != camera_set:
+                    raise SystemExit(f"{key}: camera set differs from the run's stamp; one run must stay in one room")
                 prim = Primitive(scene, kin, world, planner, PrimitiveParams(contact_close_steps=a.contact_close))
                 canonical = {n: o.canonical_quat for n, o in scene.objects.items()}
                 est = PoseEstimator(scene, memo); hybrid = HybridGrounder(memo, memo, scale=2)
