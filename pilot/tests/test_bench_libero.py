@@ -183,7 +183,7 @@ def test_driver_seed_parsing_and_job_construction(cat):
     assert all(j["init_index"] == 0 for j in jobs_f) and len(jobs_f) == 90
     r1 = drv.build_jobs(cat, suites, "L", [1, 2], order="random", order_seed=3); r2 = drv.build_jobs(cat, suites, "L", [1, 2], order="random", order_seed=3)
     assert r1 == r2 and r1 != drv.build_jobs(cat, suites, "L", [1, 2])
-    assert set(drv.BENCH_ARMS) == {"full-noask", "full-ask", "frozen-noask", "frozen-ask"} and drv.BENCH_ARMS["full-noask"] == ("B2", False)
+    assert set(drv.BENCH_ARMS) == {"full-noask", "full-ask", "frozen-noask", "frozen-ask", "oneshot-text"} and drv.BENCH_ARMS["full-noask"] == ("B2", False)
 
 
 def test_layout_neighbours_are_ordered_by_distance_to_the_target():

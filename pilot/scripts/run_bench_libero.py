@@ -41,7 +41,8 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 ENV_ID = "libero_object"                                    # one home for the three variants (same room, same objects): knowledge_<ENV_ID>.json
 SUITES_DEFAULT = ("libero_object", "libero_object_swap", "libero_object_task")
 # the benchmark arms (spec §4): the step configuration's arm, whether asking is allowed, and whether the memory learns
-BENCH_ARMS = {"full-noask": ("B2", False), "full-ask": ("B2", True), "frozen-noask": ("B2-frozen", False), "frozen-ask": ("B2-frozen", True)}
+BENCH_ARMS = {"full-noask": ("B2", False), "full-ask": ("B2", True), "frozen-noask": ("B2-frozen", False), "frozen-ask": ("B2-frozen", True),
+              "oneshot-text": ("B0", False)}                 # not a benchmark arm: one-shot SAM3 text grounding, no doubt loop, no Molmo (tooling tests, dev only)
 DEV_JITTER = (0.003, 2.0)                                   # metres, degrees: the pilot's per-repetition jitter (harness.perturb_layout), graspables only
 
 
@@ -109,7 +110,12 @@ def main():
     ap.add_argument("--memory-off", default=""); ap.add_argument("--memory-freeze", action="store_true")
     ap.add_argument("--plan-choice", default="agent", choices=("agent", "forced")); ap.add_argument("--recovery", default="on", choices=("on", "off"))
     ap.add_argument("--policy", default="d15", choices=("d15", "ev-v11", "always-ask", "ask-if-contested"))
+    ap.add_argument("--video", default=None, help="record the episodes for scripts/compose_pipeline_video.py into this directory (dev / showcase runs only)")
     a = ap.parse_args()
+    if a.arm == "oneshot-text" and not a.dev:
+        raise SystemExit("oneshot-text is a tooling arm: --dev only")
+    if a.video and not (a.plan_choice == "agent" and a.arm != "oneshot-text") and len([p for p in a.plans.split(",") if p]) != 1:
+        raise SystemExit("--video records one plan per state: use the agent's plan choice or a single --plans entry")
     out = os.path.abspath(a.out)
     if os.path.exists(out) and (not os.path.isdir(out) or os.listdir(out)):
         raise SystemExit(f"{out} exists and is not an empty directory; choose a fresh --out")
@@ -226,6 +232,10 @@ def main():
                 prow = {**base, "invalid": True}; LP.guard_bench_record(prow, "plans.jsonl row"); wp.write(prow)
                 wpe.write({**base, **eval_base, "invalid": True, "message": msg}); n_invalid += 1; continue
             snap = scene.snapshot(); memo.clear()
+            rec_video = None
+            if a.video:
+                from cap_pilot.bench.video import VideoRecorder
+                rec_video = VideoRecorder(scene, os.path.join(os.path.abspath(a.video), layout.layout_id))
             truth = {}
 
             def refresh_truth():
@@ -243,6 +253,10 @@ def main():
             branch["plan"] = None
             prep = step.prepare_state(belief0, working, layout.target)
             clouds0 = dict(ctx.clouds)
+            if rec_video is not None:
+                rec_video.snapshot_perception("home", belief0, working)
+                bl = {n: [float(v) for v in belief0.objects[n].leader()[0].center] for n in working if belief0.objects.get(n) and belief0.objects[n].leader()[0] is not None}
+                rec_video.record_truth_map({n: p for n, p in truth.items()}, bl, basket_xy=[float(v) for v in scene.contain_region()[0][:2]], target=layout.target)
             plan_row_extra = {"plan_choice": a.plan_choice}
             plans_to_run = plans
             if a.plan_choice == "agent" and not scfg.oneshot:
@@ -260,6 +274,8 @@ def main():
                 plans_to_run = [p for p in plans if p[0] == chosen_plan]
                 plan_row_extra.update({"plan_candidates": [c.to_dict() for c in cands], "chosen_plan": chosen_plan})
                 LP.guard_bench_record(plan_row_extra, "plan choice")
+                if rec_video is not None:
+                    rec_video.record_plan_choice(plan_row_extra, conc)
             for plan, prep_idx in plans_to_run:
                 branch["plan"] = plan
                 scene.restore(snap); memo.clear(); refresh_truth()
@@ -277,8 +293,13 @@ def main():
                         ctx.clouds = {}
                         belief = SceneBelief(ENV_ID, ctx.tag); step.prepare_state(belief, working, obj)
                     prim.last_record = None
+                    if rec_video is not None:
+                        scene.frame_hook = rec_video.frame_hook
                     rec = step.run(belief, obj, dn, call_id, plan, ci, rng)
+                    scene.frame_hook = None
                     refresh_truth()
+                    if rec_video is not None:
+                        rec_video.record_step(rec, step.call_records)
                     outcomes.append(rec["outcome_agent"]); times += rec["time_s"]; questions += rec["questions"]
                     for ai, cr in enumerate(step.call_records):
                         wc.write({**cr.d(), **base, **eval_base, "plan": plan, "call_index": ci, "attempt": ai})
@@ -292,9 +313,12 @@ def main():
                 prow = {**base, "plan": plan, "outcomes_agent": outcomes, "success_agent": all(o == "success" for o in outcomes) and len(outcomes) == len(calls),
                         "time_s": times, "questions": questions, "n_calls": len(outcomes), **plan_row_extra}
                 LP.guard_bench_record(prow, "plans.jsonl row"); wp.write(prow)
-                wpe.write({**base, **eval_base, "plan": plan, **truth_row, "bddl_success": bddl, "cf_success": bool(bddl and not truth_row["side_effect_violation"]),
-                           "native_success_last_call": (call_recs[-1].native_success if call_recs else None), "n_calls_attempted": len(outcomes), "outcomes_agent": outcomes,
-                           "time_s": times, "questions": questions})
+                erow = {**base, **eval_base, "plan": plan, **truth_row, "bddl_success": bddl, "cf_success": bool(bddl and not truth_row["side_effect_violation"]),
+                        "native_success_last_call": (call_recs[-1].native_success if call_recs else None), "n_calls_attempted": len(outcomes), "outcomes_agent": outcomes,
+                        "time_s": times, "questions": questions}
+                wpe.write(erow)
+                if rec_video is not None:
+                    rec_video.record_outcome(erow); rec_video.snapshot_perception("after", belief, working); print("video data", rec_video.finalize(), flush=True)
             if not table.read_only:
                 store.save_table(table); store.save_stamps(entry_stamps(stampable_entries(table), REGISTRY, current, previous=sidecar0), current)
             store.save_knowledge(knowledge); store.save_corrector(corrector)
