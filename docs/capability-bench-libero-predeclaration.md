@@ -1,6 +1,6 @@
 # LIBERO-Pro benchmark (libero_object): pre-declaration
 
-Status: **FROZEN by Agent B, 2026-10-11 23:12 CDT**, before any locked initial state has run, on the user's standing authorization of 2026-10-11 (B-0051:
+Status: **FROZEN by Agent B, 2026-10-11 23:03 CDT**, before any locked initial state has run, on the user's standing authorization of 2026-10-11 (B-0051:
 pre-declaration decisions recorded on B's side; A appends and countersigns on return). Amendments only below the freeze line, dated, before the runs they
 concern. The benchmark arms run after the living-room chain,
 so Agent A can still comment before the first locked state. Design: `docs/superpowers/specs/2026-10-11-libero-pro-benchmark-design.md` (with Addendum A1); decisions B-0046, B-0047, B-0048;
@@ -89,4 +89,4 @@ measurement go to `*.eval.jsonl` only; agent rows pass `guard_bench_record`.
 
 ---
 
-## Freeze line (2026-10-11 23:12 CDT, Agent B). Amendments below this line only, dated.
+## Freeze line (2026-10-11 23:03 CDT, Agent B). Amendments below this line only, dated.

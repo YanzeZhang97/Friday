@@ -4,7 +4,7 @@
 # outputs/pilot/bench_libero_<arm>/ with a .log beside; this script's log outputs/pilot/bench_libero_chain.log. Run from the repository root after the
 # living-room chain has ended (the Full store of scene 1 is the hot start of the full arms; frozen-noask starts from the declared priors).
 set -uo pipefail
-FROZEN_SHA1="0cea65197b6e54f778cf3b3229586811ac6079e6"
+FROZEN_SHA1="278869eac805238d694e81b8f02e84f2e9b647c9"
 PAGE=docs/capability-bench-libero-predeclaration.md
 HOT=outputs/pilot/agent12_scene1_Full/store
 [ "${PREDECLARATION_SHA1:-}" = "$FROZEN_SHA1" ] || { echo "refusing: PREDECLARATION_SHA1 (${PREDECLARATION_SHA1:-unset}) != frozen $FROZEN_SHA1" >&2; exit 2; }

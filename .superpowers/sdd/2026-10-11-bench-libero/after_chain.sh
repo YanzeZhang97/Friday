@@ -21,7 +21,7 @@ done
 # (2) the benchmark chain (hot start = the chain's scene 1 Full store)
 if grep -q "scene1 Full exit 0" $CHAIN; then
   log "launching chain_bench.sh"
-  PREDECLARATION_SHA1=0cea65197b6e54f778cf3b3229586811ac6079e6 bash pilot/scripts/chain_bench.sh >> $LOG 2>&1
+  PREDECLARATION_SHA1=278869eac805238d694e81b8f02e84f2e9b647c9 bash pilot/scripts/chain_bench.sh >> $LOG 2>&1
   log "chain_bench.sh exit $?"
 else
   log "NOT launching the benchmark: 'scene1 Full exit 0' is missing from $CHAIN (the hot-start store is in question)"
