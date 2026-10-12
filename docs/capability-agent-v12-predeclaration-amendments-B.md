@@ -1,9 +1,9 @@
 # Agent v1.2 pre-declaration: amendment draft from Agent B (2026-10-11 19:09 CDT)
 
-Status: **PROPOSAL, not part of the frozen page.** Written by Agent B on the user's authorization of 2026-10-11 (B-0049) so that Agent A's work on
-`docs/capability-agent-v12-predeclaration.md` reduces to reading, deciding the two [confirm] items, and recording the freeze. Every item below is a
-dated amendment to be appended to A's page, never a rewrite of its text. Sources: B-0045 to B-0049 in `docs/agents/agent-b.md`; the commit-3 plan
-`docs/superpowers/plans/2026-10-11-agent-v12-commit3.md`; the benchmark spec `docs/superpowers/specs/2026-10-11-libero-pro-benchmark-design.md` (Addendum A1).
+Status: **FROZEN by Agent B on the user's authorization of 2026-10-11 evening** ("You can directly do (a) and (b) ... state that on your file and then A will
+know and append that on A's side"). This document is the frozen amendment set; Agent A appends it to `docs/capability-agent-v12-predeclaration.md` as dated
+additions on return, without rewriting. The freeze record (this file's sha1, A's page's sha1 at this moment) is in `docs/agents/agent-b.md` B-0051 and in
+`pilot/scripts/chain_v12.sh` (`FROZEN_SHA1`); the runs start only after it. Sources: B-0045 to B-0050; the commit-3 plan; the benchmark spec Addendum A1.
 
 ## A. Hashes (page: "Procedure")
 
@@ -32,9 +32,10 @@ The page's primary metric is already *success per state*; questions per episode 
 **Exception to the truth rule, stated here:** the oracle-identity arm's task giver answers every question instantly and free; the arm learns nothing
 (frozen) and its store is discarded. No other arm reads it.
 
-Two rows of the existing table need A's confirmation of the exact switches: **Frozen-all** = `--arm B2 --memory-off B,T,E` (declared priors for every
-kind, nothing written, bindings not applied) and **Commission-once** = `--arm B2 --store-init outputs/pilot/agent11_<scene>_B2/store --memory-freeze`
-(a v1.1 store loads read-only as another module version, with no stamps sidecar).
+Two rows of the existing table are **decided by the user (2026-10-11, "You can directly do (a)")** as: **Frozen-all** = `--arm B2 --memory-off B,T,E`
+(declared priors for every kind, nothing written, bindings not applied) and **Commission-once** = `--arm B2 --store-init outputs/pilot/agent11_<scene>_B2/store
+--memory-freeze` (a v1.1 store loads read-only as another module version, with no stamps sidecar). A may re-declare either as a dated amendment before
+the arm runs; after it runs, only a new arm name.
 
 ## D. Behaviour changes since commit 2 that the page must carry (commit 3)
 
@@ -57,17 +58,28 @@ OpenVLA) as printed, no intervals; the 50 states move at most four objects by �
 Arms declared priors / sim memory typed by stamps / sim memory all-keep / always-ask / never-ask on 40–60 states, online learning, verdicts from physical
 outcome and witness agreement only, human labels audit the verdicts afterwards; predictions and n fixed when the robot's model and dates are known.
 
-## G. Predictions to be written by the user and A before the freeze (B proposes the form, not the numbers)
+## G. Predictions (written by Agent B on the user's authorization of 2026-10-11, before any run under the v1.2 hashes)
 
-| statement | number |
-|---|---|
-| Full − Frozen-all success per state, scene 1 / scene 2 | ≥ … / ≥ … |
-| Full − never-ask success; Full − always-ask questions per episode | ≥ … ; ≤ … |
-| ask-if-contested against Full at matched success: questions per episode | Full asks fewer by ≥ … |
-| oracle-identity − Full success (the gap the memory does not close) | ≤ … |
-| benchmark: Full-noask collision-free success, base variant; swap and task within … of base | ≥ … ; … |
+Each prediction names its basis; a miss is reported as a miss. Success is per state, paired by (layout_id, k); intervals are parent-cluster bootstraps.
 
-## H. Freeze mechanics
+| statement | prediction | basis |
+|---|---|---|
+| Full − Frozen-all success, scene 1 | ≥ +0.04 | v1.1 B2 − B2-frozen +0.054 (audit v2); Frozen-all also drops bindings, so not smaller |
+| Full − Frozen-all success, scene 2 | ≥ 0.00, CI may include 0 | n = 144, MDE 0.072 (page: Power) |
+| Full − never-ask success, scene 1 | ≥ +0.08 | the v1.1 no-ask arm (abstaining) was the one ablation besides the frozen table that passed in scene 1 |
+| always-ask − Full questions per episode | ≥ +0.30 | always-ask questions every unconfirmed target; Full asks only when no check wins under D15 |
+| always-ask − Full success | ≤ +0.05 | the question entries' identity is 1.0 for both when asked; Full's checks resolve most contests |
+| ask-if-contested vs Full | at equal or higher success, Full asks fewer by ≥ 0.05 per episode | learned reliabilities let Full check instead of ask on some contests |
+| oracle-identity − Full success, scene 1 | ≤ +0.12 | identity errors are the main loss (drawer probe §5.3); the memory closes part of it |
+| question-count slope of Full over episodes | < 0 in at least one scene | bindings and exemplars persist within a home (page G-4) |
+| camera set (C4, offline) | T entries learned under one rig are `ignore` under another, B entries `weak_prior`, with no exception | stamps read rule, commit 3 Task 1 |
+| benchmark: full-noask collision-free success, libero_object base, protocol L | ≥ 0.60 | SCENE2 covers 7 of the 10 objects; identity confusions among look-alikes remain (probe §5.3) |
+| benchmark: swap and task variants vs base | each within 0.10 of base | the swap moves two regions; the lexicon resolves every task-variant target |
+| benchmark: full-ask − full-noask collision-free success, seeds 1–20 | ≥ +0.10 at ≤ 1.5 questions per episode | one answered question per contested name (probe §5.10: +0.25 to +0.35 at 12–14 questions under the probe's per-call rule) |
 
-The page's sha1 is recorded in its status line and copied into `pilot/scripts/chain_v12.sh` (`FROZEN_SHA1`); the script runs only when the environment
-variable `PREDECLARATION_SHA1` equals it. If A is unavailable when the predictions are in, the user may authorize B to record the freeze; A countersigns later.
+## H. Freeze mechanics (as executed)
+
+The user authorized B to record the freeze on B's side (2026-10-11). This file's sha1 and the sha1 of A's page as it stands are recorded in B-0051 and the
+former is copied into `pilot/scripts/chain_v12.sh` (`FROZEN_SHA1`); the script runs only when `PREDECLARATION_SHA1` equals it. Any later change to this
+file or to A's page before the runs end is a dated amendment plus a new hash, never a silent edit. A appends sections B–G to the page on return and
+countersigns the freeze.

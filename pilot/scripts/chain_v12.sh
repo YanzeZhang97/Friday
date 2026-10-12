@@ -3,9 +3,9 @@
 # DRAFT until the page is frozen: the script refuses to run unless PREDECLARATION_SHA1 equals the frozen page's sha1 recorded below (set at the freeze).
 # Conventions as the v1.1 chain (.superpowers/sdd/2026-10-06-agent-v1.1/run_chain.sh): one run at a time (one Molmo client), scene2 then scene1, a failed run
 # does not stop the chain, outputs under outputs/pilot/agent12_<scene>_<arm>/ with a .log beside, this script's log outputs/pilot/agent12_chain.log.
-# Flags per arm follow the pre-declaration's configuration column; rows marked [confirm] need A's confirmation of the exact switches before the freeze.
+# Flags per arm follow the pre-declaration's configuration column; the two rows once marked [confirm] were decided by the user on 2026-10-11 (amendment doc, section C).
 set -u; cd /data/home/yanzezhang/Documents/RoboticAgent/Friday
-FROZEN_SHA1="<set at the freeze>"
+FROZEN_SHA1="f2677c5ac2a85f8ba2c65466e7184c820efaedfa"   # sha1 of docs/capability-agent-v12-predeclaration-amendments-B.md at the freeze (2026-10-11 19:23 CDT); A's page sha1 7ca2faddfd036910a3081e15f428675087c78225
 if [ "${PREDECLARATION_SHA1:-}" != "$FROZEN_SHA1" ] || [ "$FROZEN_SHA1" = "<set at the freeze>" ]; then
   echo "chain_v12.sh: the pre-declaration page is not frozen, or PREDECLARATION_SHA1 does not match ($FROZEN_SHA1); nothing runs" >&2; exit 2
 fi
@@ -24,8 +24,8 @@ for S in scene2 scene1; do
   run $S $L Fullrep    1 --arm B2                                                 # noise floor delta (k = 0 only, as the page)
   run $S $L Fullforced 1 --arm B2 --plan-choice forced --recovery off             # continuity with v1.1 (per plan)
   run $S $L B1         1 --arm B1                                                 # open-loop precedent
-  run $S $L Frozenall  1 --arm B2 --memory-off B,T,E                              # [confirm] every entry at its declared prior, no updates, no binding reuse, recovery on
-  run $S $L Commission 1 --arm B2 --store-init $V11_STORE --memory-freeze         # [confirm] parameters measured once (loads read-only: another module version)
+  run $S $L Frozenall  1 --arm B2 --memory-off B,T,E                              # every entry at its declared prior, no updates, no binding reuse, recovery on (user's decision 2026-10-11)
+  run $S $L Commission 1 --arm B2 --store-init $V11_STORE --memory-freeze         # parameters measured once (loads read-only: another module version) (user's decision 2026-10-11)
   run $S $L noT        1 --arm B2 --memory-off T                                  # tool entries frozen
   run $S $L noE        1 --arm B2 --memory-off E                                  # no binding or exemplar reuse
   run $S $L A0         1 --arm B2 --recovery off                                  # value of recovery
