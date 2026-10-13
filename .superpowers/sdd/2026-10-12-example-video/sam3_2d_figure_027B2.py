@@ -4,7 +4,8 @@ faint), optionally Molmo2's point and the instance holding it, and a top-down ma
 where it truly is. Two phases, so the labels can be changed without touching the servers again:
   --collect [--no-server] [--molmo]   renders the two home views (800x512, CPU), the truth masks (simulator segmentation, evaluation-only), and asks
                                       SAM3 (and, with --molmo, Molmo2) for each reference; --no-server writes the truth and frames only.
-  --draw [--lang zh|en]               draws outputs/pilot/example_027B2_video/sam3_2d_<lang>.png from the collected data.
+  --draw [--lang zh|en] [--crop]      draws outputs/pilot/example_027B2_video/sam3_2d_<lang>.png from the collected data: the whole 800x512 frames
+                                      (default since 2026-10-13, the user's "normal resolution"), or --crop for the earlier zoom on the table objects.
 Servers = GPU use: --collect without --no-server only after telling the user, never while a chain uses the servers."""
 import os, sys, json, time
 os.environ["MUJOCO_GL"] = "osmesa"; os.environ["PYOPENGL_PLATFORM"] = "osmesa"; os.environ["CUDA_VISIBLE_DEVICES"] = ""
@@ -109,14 +110,18 @@ def draw(lang: str):
         plt.rcParams["axes.unicode_minus"] = False
     L, N = LABELS[lang], NAMES[lang]
     d = json.load(open(f"{DATA}/data.json")); prompts = list(OBJECTS.values()); by_prompt = {v: k for k, v in OBJECTS.items()}
-    ncol = len(prompts); fig = plt.figure(figsize=(7.4 * ncol, 5.4 * len(CAMS) + 6.6), dpi=100)
-    gs = fig.add_gridspec(len(CAMS) + 1, ncol, height_ratios=[1] * len(CAMS) + [1.25], left=0.02, right=0.98, top=0.94, bottom=0.04, wspace=0.05, hspace=0.16)
+    ncol = len(prompts); crop = "--crop" in sys.argv; row_h = 5.4 if crop else 7.4 * H / W + 0.6; map_h = 6.6      # an image row holds a W x H frame plus its title
+    fig = plt.figure(figsize=(7.4 * ncol, row_h * len(CAMS) + map_h), dpi=100)
+    gs = fig.add_gridspec(len(CAMS) + 1, ncol, height_ratios=[row_h] * len(CAMS) + [map_h], left=0.02, right=0.98, top=0.94, bottom=0.04, wspace=0.05, hspace=0.16)
     wrong_notes, beliefs = [], {cam: {} for cam in CAMS}
     for r, cam in enumerate(CAMS):
         cell = d["cams"][cam]; img = np.asarray(Image.open(f"{DATA}/frame_{cam}.png")).astype(float) / 255.0
         tm = {n: np.asarray(Image.open(f"{DATA}/{fn}")) > 0 for n, fn in cell["truth_masks"].items()}
         # crop to the table objects
-        ys, xs = np.nonzero(np.any([m for m in tm.values()], 0)); x0, x1 = max(0, xs.min() - 60), min(W, xs.max() + 60); y0, y1 = max(0, ys.min() - 50), min(H, ys.max() + 50)
+        if crop:                                                      # --crop: the earlier zoom on the table objects
+            ys, xs = np.nonzero(np.any([m for m in tm.values()], 0)); x0, x1 = max(0, xs.min() - 60), min(W, xs.max() + 60); y0, y1 = max(0, ys.min() - 50), min(H, ys.max() + 50)
+        else:                                                         # default (user's request 2026-10-13): the whole frame at the agent's capture size, as the camera sees it
+            x0, x1, y0, y1 = 0, W, 0, H
         for c, prompt in enumerate(prompts):
             ax = fig.add_subplot(gs[r, c]); rec = cell["prompts"][prompt]; col = COLORS[prompt]; over = img.copy()
             inst = rec["instances"]; top = inst[0] if inst else None
@@ -132,7 +137,7 @@ def draw(lang: str):
                 if not m.any():
                     continue
                 ax.contour(m.astype(float), levels=[0.5], colors=[TRUTH_COLORS[n]], linewidths=1.8)
-                yy, xx = np.nonzero(m); ax.text(xx.mean(), yy.min() - 6, L["truth"].format(name=N[n]), fontsize=11, color=TRUTH_COLORS[n], ha="center", va="bottom", fontweight="bold",
+                yy, xx = np.nonzero(m); ax.text(xx.mean(), yy.min() - 6, L["truth"].format(name=N[n]), fontsize=(11 if crop else 9.5), color=TRUTH_COLORS[n], ha="center", va="bottom", fontweight="bold",
                                                bbox=dict(fc="white", ec="none", alpha=0.75, pad=1.5))
             if rec["point"] is not None:
                 ax.plot(rec["point"][0], rec["point"][1], "o", ms=16, mfc=col, mec="white", mew=2.5, zorder=6); ax.plot(rec["point"][0], rec["point"][1], "o", ms=4, mfc="black", mec="black", zorder=7)
