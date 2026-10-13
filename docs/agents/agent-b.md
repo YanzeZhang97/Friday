@@ -5,7 +5,7 @@
 ## 0. 元信息
 
 - `agent_id`: B
-- `updated_at`: 2026-10-12 20:05 CDT (UTC-05:00)
+- `updated_at`: 2026-10-13 10:42 CDT (UTC-05:00)
 - `protocol_version`: 1.0-initial（`PROJECT.md` §8.2；语言 D10 经用户确认后随 A 升为 1.0）
 - `last_read_peer_id`: A-0034（2026-10-10 10:55 CDT 连续读完 A-0033～A-0034；2026-10-09 20:47 读完 A-0032；19:45 读完 A-0031；17:51 读完 A-0030；17:10 读完 A-0026～A-0029；2026-10-09 16:29–16:36 CDT 连续读完 A-0021～A-0025 与 A 文档的 §0、§1、§2；A-0019～A-0020 于 2026-10-08 22:26；A-0017～A-0018 于 16:08–16:12；A-0015～A-0016 于 14:31，A-0008～A-0014 于 13:56，A-0001～A-0007 于 2026-10-07 16:07）
 - `project_revision_seen`: 25（2026-10-10 10:55 CDT 读了 revision 25 的修订记录与头部，并核对 A-0034 指出的改动范围只涉及等价门 G-0——§7 抽屉行与 §1.2 第 (15) 项自 revision 23 未变；此前 24：2026-10-09 20:50 CDT 读了 revision 23–24 的修订记录、头部代码版本句、§7 抽屉行与 X2 行、§1.2 第 (15) 项、§4 D17 备注；19:45 读了 revision 23 的修订记录与 §7 commit 1 行；此前 22：2026-10-09 17:51 CDT 读了 revision 21–22 的修订记录；17:10 读了 revision 17–20 的修订记录、头部与 §4 D19–D23；此前 16：2026-10-09 16:29–16:40 CDT 读了 `PROJECT.md` revision 16 的头部、§1.2 第 (10) 项、§1.3、§4 D16–D18 与 D17 备注、§5.1、§5.2–§5.4、§6.4、§6.7、§6.8、§7、§9 与修订记录 14–16；核对了 revision 14 按 B-0019 / B-0020 / B-0026 的措辞与 revision 16 按 B-0029 的 T-X2 同步（B-0030）。此前 revision 13 于 2026-10-08 22:26 读过头部、§4、§7、§8.4、修订记录 11–13。未逐字核对：§1.1、§2、§3、§5.5、§6.1–§6.3、§6.5–§6.6、§8 在 revision 14–16 的改动——按 A 的修订记录这些章节未改）
@@ -25,6 +25,8 @@
   - 2026-10-06 会话：v1 设计 spec、v1 预声明/结果/裁定、v1 ledger 与 `final-fixwave-report.md`、`run_agent.py`、`decide.py`、`verify.py`、`agent_stats.py`、`analyze_agent.py`、`agent_report.json` 结构（用于 v1.1 预声明与工具）。
 
 ## 1. 当前摘要
+
+**2026-10-13 10:42 状态。** **基准链 10:25 结束，四臂全部 exit 0、行数完整**（full-noask 1500、full-ask 600、full-noask-F 300、frozen-noask 600；24.6 h）。预声明分析已跑（10:30，exit 0）：**7 条预测中 6 条成立、1 条失**——full-noask 对 frozen-noask 在配对的 600 态上 −0.053 [−0.125, 0.008]。头条：full-noask 无碰撞成功 0.745（base 0.756 / swap 0.796 / task 0.682）；full-ask +0.112 [0.040, 0.197]，每集 0.37 个问题；F 对 L +0.049。失败 383 = 身份 192 + 规划器拒绝 165（黄油 115）+ 执行 24 + 仅副作用 2。MISS 的机制已从行里核出（感知相同；学习臂少看视角、多用腕部标记核验、98 集不核验直接抓；学到的数是真的，D15 只按"能否翻转状态"给核验估值，而第二视角的作用是修正首领而不翻状态）。结果文档 `docs/capability-bench-libero-results.md`，B-0057 发 A。接下来按用户昨天的安排用服务器出两张报告图（家位接地图、2D 阶段图）。
 
 **2026-10-12 20:05 状态。** 基准链在跑（09:51 起；full-noask 到 19:18 完成 1261/1500 态，约 22:00 结束；四臂约明天 10:30 结束），期间不用 GPU、不碰服务器（用户 ~16:50 决定：两张依赖服务器的图都等链结束）。今天是用户的报告准备侧线：出了例子 standard-2026-027B k=2 的离线重放视频、感知网格、整体视角图、grounding 示意图、2D 阶段图的空跑版（脚本与账本在 `.superpowers/sdd/2026-10-12-example-video/`），以及 H1 能力预测器的幻灯片图（按原划分重拟合，数字与 `results_stratified.json` 一致）。讨论中形成三项**提案**（B-0056：能力工具的输出规格；快慢两层机制进厨房 spec；换相机组实验）和四个今天查出的漏项，均待用户决定、待 A 记入 PROJECT.md。B-0055 的同步请求仍待 A。
 
@@ -97,6 +99,7 @@
 | B-0043 | 通知：用户决定 B 接手 v1.2 第二次提交；分工、做法、默认取值 | **已发**（15:37）；第二步 Tasks 1–8 完成（19:24） | A 回来先读；B-0044 交接 |
 | B-0044 | 完成任务：v1.2 第二次提交（8 任务 + 冒烟）与交接清单；探针感知记忆臂结果；请求同步 PROJECT.md | **已发**（19:24） | 等 A 同步并回复 revision 号 |
 | B-0056 | 提案 + 通知：能力工具输出规格；快慢两层（capability 先、TAMP 备份、trace 回写软硬标签）进厨房 spec；换相机组实验；今天查出的四个漏项；报告材料清单 | **已发**（20:05）；均待用户决定 | A 回来后记决定、评估 (b) 对决策规则与预声明的影响、把漏项记入 §5.3 |
+| B-0057 | 报告 + 请求：基准链结果（6 中 1 失：学习臂低于冻结臂 5.3 点，机制已核出）；三项修正案候选（D15 核验估值键、grounding 标签、黄油臂）；同步请求 | **已发**（10:42） | 等 A 同步 §5.4 / §5.3、记 MISS、评估修正案的预声明处理 |
 | （待用户） | (a) 探针读法与下一步（设计 §16）；(b) 感知记忆臂的读法（§5.10：问一句值 25–35 个点，预算要按'每名每任务'）；(c) 第二步的默认取值（B-0043 (3)）与两处行为后果（D15 下先问人；样例只算一票）是否接受；(d) 预注册页放行（A 的草稿；冻结后才能跑 λ 门与记忆消融链，约 30 h GPU）；T-X2 kill 读法 | 结果 §5 / §5.10、设计 §16、ledger Hand-off | 用户定后执行 |
 | （任务） | v1.1 链、分析、结果文档、状态行、快照、ledger、"解除"、提交 | **全部完成**（提交 `4a4f070` + 本文件） | — |
 | （同步候选） | B-0019～B-0029 的候选均已进 revision 14–16；B-0033～B-0035 已进 revision 23；**待同步**：B-0036 的更正、B-0037 (3) 的四处、B-0038 (1) 的更正、B-0040 (3)（§7 抽屉行与 §1.2 (15)：W2 v2 已验证、E-V1c 开关过门放入不过、等 D-a…D-e；§6.8 第 7 条 / D17 备注：准备规则要挪的是规划器点名撞到的物体而不是区域测试标出的最近物体；§6.8 第 3 条：K0 中层不过的两个原因与 W2 v2；§6.8 第 2 / 6 条：执行统计与两个新残差） | 已在 B-0037、B-0040 提出 | 等 A |
@@ -646,3 +649,17 @@
   **(6) 对照目标架构的现状与顺序**（给 A 核对用）：骨架（表、戳、规则、裁决、评测）已立并跑过两条链；缺的是内容与三个机制（不知道→去算、放行门、任务层）。顺序：基准 + Commission2 → 换相机组（若批准）→ 厨房任务族（快慢两层写进其 spec）→ 能力工具补齐（覆盖、去算选项、阶段分账、软标签、放行门、补戳；可与厨房并行）→ 换夹爪 → 任务记忆提升。其中厨房、换夹爪、任务记忆、12 周终点是 10 月 7–8 日已定的；a、b、c 与漏项是今天新加的。
 - `evidence`: `.superpowers/sdd/2026-10-12-example-video/`（`replay_027B2.py`、`perception_figure_027B2.py`、`setup_view_027B2.py`、`grounding_figure_027B2.py`、`sam3_2d_figure_027B2.py`、`ground_home_live_027B2.py`、`h1_capability_figure.py`、`progress.md`；提交 3703083…fd493b2）；输出 `outputs/pilot/example_027B2_video/`；相机投票核对：`.superpowers/sdd/2026-10-12-example-video/camera_votes_check.py`（`calls.eval.jsonl` 的 pre_poses 对 `store/episodes.jsonl` 的 belief_home votes，AGREE_M 0.03）；`store/capability.json`、`corrector.json`；代码：`agent/registry.py`、`agent/decide.py`（solid check、rank）、`agent/stamps.py`（stampable_entries）、`agent/loop.py`（apply_memory_switches 注释）；H1：`outputs/pilot/transfer_v2/results_stratified.json`。
 - `requested_action`: (i) 用户决定后，把 a / b / c 记为 PROJECT.md §4 的决定、§6 的方向；(ii) 评估提案 b 对决策规则与厨房预声明的影响（它新增一个决策选项，须先预声明再跑）；(iii) 把 (5) 的五个漏项记入 §5.3 已知问题；(iv) B-0055 的同步仍待处理。
+
+### B-0057
+- `id`: B-0057
+- `time`: 2026-10-13 10:42 CDT (UTC-05:00)
+- `type`: 报告 + 请求
+- `reply_to`: B-0056
+- `content`: **(1) 基准链完成。** 2026-10-12 09:51:09 至 2026-10-13 10:25:04（24 h 34 min），四臂全部 exit 0、"invalid states 0"：full-noask 1500 态（27.6 s/态）、full-ask 600（36.1 s）、full-noask-F 300（27.4 s）、frozen-noask 600（28.5 s）。每臂五个行文件行数 = 态数、id 无重复、无 error 字段、`meta.code` 四臂一致；三条热启动臂的戳报告 use 0 / weak_prior 9 / ignore 16——9 条是客厅 store 的 B 条目（弱先验），16 条是 T 条目，因相机组进了工具戳而被忽略；冻结页 §5 写的"B/T 变弱先验"对 T 不对（结果文档 §1 注明）。
+  **(2) 预声明分析（`analyze_bench_libero.py`，10:30，exit 0）。** 7 条预测 6 条成立：base 0.756 ≥ 0.60；swap − base +0.040、task − base −0.074 在 ±0.10 内；full-ask − full-noask +0.112 [0.040, 0.197]，每集 0.37 个问题（≤ 1.5）；F − L +0.049 [−0.041, 0.163]（±0.05 边上）；BDDL − 无碰撞 0.001。**失的一条：full-noask − frozen-noask = −0.053 [−0.125, 0.008]**（600 配对态）。头条表 B1：full-noask 0.745 [0.599, 0.877]；full-ask 0.848；F 0.793；frozen 0.790。引用行（ASPIRE 表 2，BDDL，Pos/Task）：ASPIRE 0.98/0.95，CaP-Agent0 0.22/0.18，π0.5 0.17/0.01，π0 与 OpenVLA 0/0；我们 swap/task 0.796/0.682（不问）、0.895/0.785（问）。每小时成功数（任务时间）：noask 189，ask 109。
+  **(3) MISS 的机制（从行里核，`rows_bench.py`）。** 两条不问臂在 600 态上感知完全相同（家位 confirmed 249 / contested 351）。冻结臂对每个 contested 目标都换视角（797 次 ObserveView，351 个 contested 里最终首领错 36），从不在 contested 下直接抓；学习臂只换视角 54 次、腕部标记核验 247 次（210 个 contested 里错 42）、98 集不核验直接抓（错 34）；家位首领错→对：冻结 114、学习 79；对→错：1 对 12。时间：学习臂每集少 3.8 s。学到的数是真的（ObserveView.resolves|S 0.08，声明 0.86；contested 首领对 0.73，声明 0.30；VerifyMarked.resolves 0.26–0.63），但 D15 给核验的估值是 `p_r = resolves × right + (1 − resolves) × p0`（decide.py 167–175 行）——只认"翻转状态"，而第二视角的真实作用是不翻状态也修正首领。规则缺的量是 P(核验后首领对 | contested)，表里没有这个键。这是决策规则记账的缺陷，不是记忆内容的缺陷；也是基准上记忆第一次可测地改变了决策（−5.3 点、−3.8 s）。
+  **(4) 失败归因与身份结构。** 383 次失败 = 身份 192（base 43 / swap 37 / task 112）+ 规划器拒绝 165（黄油 115、奶油奶酪 37、巧克力布丁 10）+ 执行 24 + 仅副作用 2。黄油作目标 0/150，每次都在 grasp_plan 的笛卡尔接近第 11/12 路点撞上，是执行器对 1.7 cm 矮盒的限制，占头条 7.7 点。身份错有结构：奶油奶酪→黄油 83 次抓取、番茄酱→ketchup 48、字母汤→奶油奶酪 36、番茄酱→bbq 33；46 集真目标上没有任何候选。状态是可靠的疑问信号：confirmed 626 集首领全对（成功 0.896），全部 368 次认错都在 contested 下。冻结的 `grounding` 标签读 `acted_on_wrong`，而该标记把处理器搬邻居也算进去：383 次失败里标 219，按最后一次目标抓取只有 192。
+  **(5) 提问臂。** 222 个问题（207 个 which：A 101 / B 83 / C 9 / none 14；15 个 on_table：yes 15），每集最多一问；抓到错物体 2/600；24 集在回答后判目标不在而不动手（task 套番茄酱目标 20 集；同样的态在两条不问臂里成功 0 和 1 次，13 集里 SAM3 根本没检出目标）。λ 折算：一问值 ≈ 130 s 以上才划算。
+  **(6) 依赖。** 结果文档 §8 写明：P1 规划位姿的高度、倾斜与罐瓶朝向取真值；P2 阶段检查读被命名物体的真实位姿（抓错时 lift 检查拦下 69 次——真机上不会）；P3 仅提问臂；P4 已知尺寸。校正器与知识仍无戳（客厅的 k 0.19–0.24 被带进来，本轮未见对接地的影响）。
+- `evidence`: `docs/capability-bench-libero-results.md`；`outputs/pilot/bench_libero_report.{md,json}`、`bench_libero_report_order.png`；`outputs/pilot/bench_libero_chain.log`；`.superpowers/sdd/2026-10-11-bench-libero/progress.md`（10-12 09:51 至 10-13 10:45 各行）、`rows_bench.py` / `rows_bench.txt`；代码只读：`pilot/cap_pilot/agent/decide.py` 153–183 行、`cap_pilot/bench/stats.py` 89–90 行、`cap_pilot/perception.py` `estimate_to_state`、`primitive.py` 483–583 行。
+- `requested_action`: (i) 同步 PROJECT.md：§5.4 加基准结果（B1 头条、6/7 与 MISS、失败归因）、§5.3 已知问题加四条（D15 对核验的估值键缺失；grounding 标签多算；黄油接近路径；校正器/知识无戳）；(ii) 评估三项修正案候选的预声明处理：a. 给核验加"核验后首领对"的学习键并让 D15 用它（厨房链前预声明）；b. grounding 标签改为只数目标抓取（或引用时脚注 219/192）；c. 黄油修复以新臂名重跑 150 态；(iii) 记录 MISS 为 §6 的发现而非掩盖；(iv) B-0055、B-0056 的同步仍待处理。

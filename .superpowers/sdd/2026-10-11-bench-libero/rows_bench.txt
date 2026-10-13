@@ -1,0 +1,48 @@
+== 1. per-arm verification ==
+full_noask    n_states=1500 (expected 1500) rows={'plans.eval.jsonl': 1500, 'plans.jsonl': 1500, 'steps.eval.jsonl': 1500, 'steps.jsonl': 1500, 'calls.eval.jsonl': 1745} distinct_ids=1500 error_fields=0 progress=1500/1500 done=invalid 0 wall=41396s=27.6s/episode code_equal=True stamps_applied={'use': 0, 'weak_prior': 9, 'ignore': 16} memory={'off': [], 'freeze': False, 'learn': True} store_init=../outputs/pilot/agent12_scene1_Full/store
+full_ask      n_states=600 (expected 600) rows={'plans.eval.jsonl': 600, 'plans.jsonl': 600, 'steps.eval.jsonl': 600, 'steps.jsonl': 600, 'calls.eval.jsonl': 720} distinct_ids=600 error_fields=0 progress=600/600 done=invalid 0 wall=21679s=36.1s/episode code_equal=True stamps_applied={'use': 0, 'weak_prior': 9, 'ignore': 16} memory={'off': [], 'freeze': False, 'learn': True} store_init=../outputs/pilot/agent12_scene1_Full/store
+full_noask_F  n_states=300 (expected 300) rows={'plans.eval.jsonl': 300, 'plans.jsonl': 300, 'steps.eval.jsonl': 300, 'steps.jsonl': 300, 'calls.eval.jsonl': 330} distinct_ids=300 error_fields=0 progress=300/300 done=invalid 0 wall=8232s=27.4s/episode code_equal=True stamps_applied={'use': 0, 'weak_prior': 9, 'ignore': 16} memory={'off': [], 'freeze': False, 'learn': True} store_init=../outputs/pilot/agent12_scene1_Full/store
+frozen_noask  n_states=600 (expected 600) rows={'plans.eval.jsonl': 600, 'plans.jsonl': 600, 'steps.eval.jsonl': 600, 'steps.jsonl': 600, 'calls.eval.jsonl': 661} distinct_ids=600 error_fields=0 progress=600/600 done=invalid 0 wall=17092s=28.5s/episode code_equal=True stamps_applied=None memory={'off': [], 'freeze': False, 'learn': False} store_init=None
+hot-start sidecar by (kind, rule): {('B', 'weak_prior'): 9, ('T', 'ignore'): 16}
+
+== 2. full_noask, 1500 episodes ==
+belief objects per episode: {6: 1500} | planning poses per episode: {6: 1500} | parked: {0: 1500}
+episodes with a target grasp attempt on a wrong body: 243 (0.162); by suite {'libero_object': 48, 'libero_object_swap': 44, 'libero_object_task': 151}; acted_on_wrong flag: 275
+wrong-body grasp attempts by (target -> body): [(('cream_cheese_1', 'butter_1'), 83), (('tomato_sauce_1', 'ketchup_1'), 48), (('alphabet_soup_1', 'cream_cheese_1'), 36), (('tomato_sauce_1', 'bbq_sauce_1'), 33), (('butter_1', 'cream_cheese_1'), 20), (('butter_1', 'chocolate_pudding_1'), 15), (('alphabet_soup_1', 'milk_1'), 12), (('alphabet_soup_1', '<nowhere>'), 10), (('alphabet_soup_1', 'butter_1'), 7), (('bbq_sauce_1', 'ketchup_1'), 7)]
+failures 383 attributed: {'execution_lift': 24, 'identity': 192, 'planner_refused': 165, 'side_effect_only': 2}; by suite {'libero_object': {'execution_lift': 2, 'identity': 43, 'planner_refused': 75, 'side_effect_only': 2}, 'libero_object_swap': {'planner_refused': 65, 'identity': 37}, 'libero_object_task': {'identity': 112, 'execution_lift': 22, 'planner_refused': 25}}; planner refusals by target {'butter_1': 115, 'cream_cheese_1': 37, 'alphabet_soup_1': 2, 'chocolate_pudding_1': 10, 'tomato_sauce_1': 1}
+acted_on_wrong flag among failures: 219 | last grasp on a wrong body: 192
+status_home x home-leader-right -> n, success: {'confirmed/right': (626, 0.896), 'contested/wrong': (368, 0.359), 'contested/right': (506, 0.838)}
+agent verdict vs true success: {('success', True): 786, ('ambiguous', True): 331, ('failure', False): 381, ('ambiguous', False): 2}
+target grasps: touched body x failure stage: [(('target', None), 1116), (('none', 'grasp_plan'), 315), (('other', 'lift'), 69), (('none', 'grasp_exec'), 49), (('target', 'lift'), 28), (('target', 'transport_exec'), 5), (('mixed', None), 3), (('target', 'grasp_exec'), 2)]
+clear-blocker handler: episodes 158, relocations ok 111/158, episode success after 52
+no candidate on the true target: {'libero_object': 15, 'libero_object_swap': 1, 'libero_object_task': 30}
+final table: entries 37 statuses {'tentative': 38}
+   Act.success|conclusion=ok,shape_bin=tall                                    p=0.83 n=633
+   Reliability.weight|direction=yes,source=vlm_yesno_wrist                     p=0.98 n=519
+   YesNoCheck.no_given_right|camera=wrist                                      p=0.00 n=516
+   Act.success|conclusion=ok,shape_bin=flat                                    p=0.35 n=510
+   GroundHome.right|name_class=confusable_unbound,status=confirmed             p=0.99 n=483
+   VerifyMarked.resolves|all_visible=False,n_cands=3+                          p=0.31 n=203
+   GroundHome.right|name_class=confusable_unbound,status=contested             p=0.73 n=162
+   VerifyMarked.resolves|all_visible=True,n_cands=2                            p=0.26 n=151
+   VerifyMarked.resolves|all_visible=False,n_cands=2                           p=0.63 n=150
+   Act.success|conclusion=ok,shape_bin=medium                                  p=0.72 n=125
+   ObserveView.available|tier=S                                                p=0.98 n=110
+   ObserveView.resolves|tier=S                                                 p=0.08 n=109
+   Handler.clear_nearest_blocker.success|conclusion=blocked2+,shape_bin=tall,signal=blocked p=0.36 n=101
+   costs: [('cost:Act', 11.1, 1589)]
+
+== 3. the 600 states shared by full_noask, frozen_noask and full_ask ==
+full_noask: success 0.737, time 14.1 s; status_home {'confirmed': 249, 'contested': 351}; status_final {'confirmed': 329, 'contested': 271}
+   routines {'Act': 335, 'ObserveView': 54, 'ActRaised': 362, 'VerifyMarked': 247}
+   home->final leader {('home_right', 'final_right'): 439, ('home_wrong', 'final_wrong'): 70, ('home_wrong', 'final_right'): 79, ('home_right', 'final_wrong'): 12}
+   contested handling (status_home, verification, outcome): {('confirmed', 'none', 'right'): 248, ('confirmed', 'verify', 'right'): 1, ('contested', 'none', 'right'): 64, ('contested', 'none', 'wrong'): 34, ('contested', 'observe', 'right'): 37, ('contested', 'observe', 'wrong'): 6, ('contested', 'verify', 'right'): 168, ('contested', 'verify', 'wrong'): 42}
+frozen_noask: success 0.788, time 17.9 s; status_home {'confirmed': 249, 'contested': 351}; status_final {'confirmed': 254, 'contested': 344, 'unverified': 2}
+   routines {'Act': 258, 'ObserveView': 797, 'ActRaised': 404}
+   home->final leader {('home_right', 'final_right'): 450, ('home_wrong', 'final_wrong'): 35, ('home_wrong', 'final_right'): 114, ('home_right', 'final_wrong'): 1}
+   contested handling (status_home, verification, outcome): {('confirmed', 'none', 'right'): 247, ('confirmed', 'observe', 'right'): 2, ('contested', 'observe', 'right'): 315, ('contested', 'observe', 'wrong'): 36}
+full_ask: success 0.848, time 28.1 s; status_home {'confirmed': 405, 'contested': 168, 'unverified': 2, 'absent': 25}; status_final {'confirmed': 549, 'contested': 27, 'absent': 24}
+   routines {'Act': 692, 'AskUser': 222, 'ObserveView': 57, 'ActRaised': 28, 'Infeasible': 24}
+   home->final leader {('home_right', 'final_right'): 567, ('home_wrong', 'final_right'): 8, ('home_wrong', 'no_act'): 23, ('home_right', 'final_wrong'): 2}
+   contested handling (status_home, verification, outcome): {('absent', 'ask', 'right'): 2, ('absent', 'observe', 'right'): 3, ('confirmed', 'ask', 'right'): 29, ('confirmed', 'ask', 'wrong'): 1, ('confirmed', 'none', 'right'): 374, ('confirmed', 'observe', 'right'): 1, ('contested', 'ask', 'right'): 164, ('contested', 'ask', 'wrong'): 1, ('unverified', 'ask', 'right'): 2}
+full_ask questions: 222 kinds {'which': 207, 'on_table': 15} answers {'B': 83, 'A': 101, 'none': 14, 'C': 9, 'yes': 15}; no-act episodes 24 {('libero_object_task', 'cream_cheese'): 1, ('libero_object_task', 'salad_dressing'): 20, ('libero_object', 'tomato_sauce'): 3}; same states in full_noask success 0, frozen_noask 1; no candidate on the target there (full_noask rows): 13
