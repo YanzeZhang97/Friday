@@ -19,3 +19,12 @@ All outputs under `outputs/pilot/example_027B2_video/` (git-ignored); scripts in
    - `pilot/run.sh python .../sam3_2d_figure_027B2.py --collect --molmo --draw --lang zh` and `--draw --lang en` → `sam3_2d_zh.png`, `sam3_2d_en.png` (the dry-run files are overwritten; `sam3_2d/data.json` must be removed first or `--collect` refuses).
 3. Labels for the 2D figure: the user said they should change; wording not yet given (defaults in `LABELS` of `sam3_2d_figure_027B2.py`).
 4. Send the figures; note in the ledger.
+
+## 2026-10-13 10:4x: the queued server-dependent figures, run after the benchmark chain (user's decision 2026-10-12 ~16:50 "等明天出图")
+
+| time | what | result |
+|---|---|---|
+| 10:42 | `ground_home_live_027B2.py` (SAM3 + Molmo2 live on the recorded state's two home views; MuJoCo on CPU osmesa) | `grounding_live/` (masks, points, `grounding_live.json`); every reference contested in the re-run, as in the recorded belief (027B k=2: all three contested, two cameras voting different candidates) |
+| 10:43 | `grounding_figure_027B2.py --live` | `grounding_home_live.png`; patched so a camera that voted by SAM3's top text score (no Molmo point) shows its instance instead of "None" |
+| 10:43 | `sam3_2d_figure_027B2.py --collect --molmo --draw --lang zh`, then `--draw --lang en` (dry-run `data.json` moved to `data_dryrun_no_server.json`) | `sam3_2d_zh.png`, `sam3_2d_en.png` with real masks and points: home camera takes the alphabet-soup can for "cream cheese box" (121 mm off) and the ketchup for "tomato sauce"; wrist camera takes the cream cheese box for "alphabet soup" (100 mm off); panel titles wrapped to two lines (the third column was cut) |
+| — | **labels still the user's call**: `NAMES` renders ketchup as 番茄酱瓶 and tomato sauce as 番茄酱罐, both "番茄酱" in Chinese; suggest adding the English name or using 番茄沙司罐 for the can | waiting for the user's wording |

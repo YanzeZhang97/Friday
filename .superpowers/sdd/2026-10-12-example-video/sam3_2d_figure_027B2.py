@@ -31,12 +31,12 @@ NAMES = {"zh": {"cream_cheese_1": "奶酪盒", "alphabet_soup_1": "字母汤罐"
          "en": {"cream_cheese_1": "cream cheese box", "alphabet_soup_1": "alphabet-soup can", "tomato_sauce_1": "tomato-sauce can", "ketchup_1": "ketchup bottle"}}
 LABELS = {
     "zh": {"truth": "真的{name}", "cam": {"agentview": "家位相机", "robot0_eye_in_hand": "腕部相机"},
-           "panel": "问 SAM3 “{prompt}” → 最高得分 {score:.2f}，色块是它的回答（{verdict}，位置差 {err:.0f} mm）", "panel_none": "问 SAM3 “{prompt}” → 没有回答",
+           "panel": "问 SAM3 “{prompt}” → 最高得分 {score:.2f}，色块是它的回答\n（{verdict}，位置差 {err:.0f} mm）", "panel_none": "问 SAM3 “{prompt}” → 没有回答",
            "right": "对了", "wrong": "认错了", "molmo": "Molmo2 指的点", "molmo_pick": "含住 Molmo2 点的实例", "other": "其他实例（淡色）",
            "map": "俯视地图：按 SAM3 最高分实例估计，机器人以为的位置（虚线、×）对真实位置（实线、+）", "truth_pos": "真实位置（实线轮廓）", "belief_pos": "机器人以为的位置（虚线轮廓）",
            "cam_here": "{cam}在这边", "cam_above": "{cam}在正上方", "title": "2D 阶段：三个指称各问一次 SAM3。{summary}", "wrong_summary": "“{prompt}”被认到了{truth}上", "all_right": "三个都认对了"},
     "en": {"truth": "true {name}", "cam": {"agentview": "home camera", "robot0_eye_in_hand": "wrist camera"},
-           "panel": "SAM3, \"{prompt}\" → top score {score:.2f}; the fill is its answer ({verdict}, centre off by {err:.0f} mm)", "panel_none": "SAM3, \"{prompt}\" → no answer",
+           "panel": "SAM3, \"{prompt}\" → top score {score:.2f}; the fill is its answer\n({verdict}, centre off by {err:.0f} mm)", "panel_none": "SAM3, \"{prompt}\" → no answer",
            "right": "right", "wrong": "wrong object", "molmo": "Molmo2's point", "molmo_pick": "instance holding Molmo2's point", "other": "other instances (faint)",
            "map": "Top-down map: where the robot would believe each named object is (dashed, ×) versus where it is (solid, +), from SAM3's top instance",
            "truth_pos": "true position (solid outline)", "belief_pos": "believed position (dashed outline)",

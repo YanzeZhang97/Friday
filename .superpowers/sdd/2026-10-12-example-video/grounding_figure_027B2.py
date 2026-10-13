@@ -92,7 +92,12 @@ def live_data(d, ep):
                 m = np.asarray(Image.open(f"{d}/{r['mask_file']}")) > 0
                 inst.append({"id": f"{p}#{i}", "k": str(i), "mask": m, "score": r["score"], "chosen": bool(r["chosen"]), "excluded": False, "born_here": True})
             data[(cam, p)] = {"instances": inst, "point": (None if g["point_hi"] is None else tuple(g["point_hi"])), "point_note": f"Molmo2: {g['raw']!r}; used = {g['used']}"}
-        outcome[p] = meta["outcome"].get(p, {})
+        o = dict(meta["outcome"].get(p, {})); votes = dict(o.get("votes", {}))
+        for cam in CAMS:                                   # a camera without a Molmo point voted by SAM3's top text score: show that instance, not "None"
+            g = meta["cells"][f"{cam}|{p}"]; src = WIT[cam]
+            if votes.get(src) in (None, "None") and g.get("instance_index") is not None:
+                votes[src] = f"{g['instance_index']} (no Molmo point: top text score)"
+        o["votes"] = votes; outcome[p] = o
     return data, outcome
 
 
