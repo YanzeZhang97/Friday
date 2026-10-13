@@ -28,3 +28,10 @@ All outputs under `outputs/pilot/example_027B2_video/` (git-ignored); scripts in
 | 10:43 | `grounding_figure_027B2.py --live` | `grounding_home_live.png`; patched so a camera that voted by SAM3's top text score (no Molmo point) shows its instance instead of "None" |
 | 10:43 | `sam3_2d_figure_027B2.py --collect --molmo --draw --lang zh`, then `--draw --lang en` (dry-run `data.json` moved to `data_dryrun_no_server.json`) | `sam3_2d_zh.png`, `sam3_2d_en.png` with real masks and points: home camera takes the alphabet-soup can for "cream cheese box" (121 mm off) and the ketchup for "tomato sauce"; wrist camera takes the cream cheese box for "alphabet soup" (100 mm off); panel titles wrapped to two lines (the third column was cut) |
 | — | **labels still the user's call**: `NAMES` renders ketchup as 番茄酱瓶 and tomato sauce as 番茄酱罐, both "番茄酱" in Chinese; suggest adding the English name or using 番茄沙司罐 for the can | waiting for the user's wording |
+
+## 2026-10-13 14:07: the two figures for the slides (user's request "2D 分割图和 3D 分割图，用英文标注")
+
+| time | what | result |
+|---|---|---|
+| 14:07 | `sam3_2d_figure_027B2.py`: the map panels' titles wrapped to two lines (en and zh; the two English titles overlapped in the bottom row), `--draw --lang en` and `--draw --lang zh` from the saved `sam3_2d/data.json`, no server, CPU | `sam3_2d_en.png`, `sam3_2d_zh.png` |
+| 14:08 | sent: `sam3_2d_en.png` (2D stage) and `perception_grid.png` + `perception_grid_zoom.png` (3D stage: every SAM3 mask lifted to a 3D box from depth, the run's recorded candidates and votes; already English, unchanged since 2026-10-12 15:38) | — |
