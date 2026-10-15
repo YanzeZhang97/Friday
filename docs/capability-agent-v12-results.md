@@ -401,3 +401,110 @@ resolve most contests"; "learned reliabilities let Full check instead of ask") w
 - Git: the chain's code at 5403390 (commit 3 Task 3) and 6206c34 (Task 4, the chain script); during the chain the commits touched only analysis files,
   tests, documents and ledgers (63fb599, be5a325, 7d1a219, d31c338, 997d478, 3495778, ab2db34); after the chain 8857ee7 (the chain script's correction),
   99b0dd4 (Amendment 2, B-0055) and this document.
+
+## 10. Dated addition (2026-10-15, Agent A): commit 4 and the re-run arms Full2 / A0-2 (pre-declaration Amendment A-1)
+
+Added beside Sections 1-9, which stay as written. Authority: the user's decision of 2026-10-14 ≈ 20:05 CDT on A's review
+(`docs/capability-agent-v12-review-A.md`; PROJECT.md D33). The arms, the analysis script and the predictions were written to A's pre-declaration page
+(Amendment A-1, 2026-10-14 20:20 CDT, page sha1 7dc4bb8568e3121dd030887ba00edfc48a73045a) before any state ran. Numbers below come from
+`.superpowers/sdd/2026-10-14-agent-v12-commit4/compare_rerun.py` (the pre-declared analysis, output `outputs/pilot/agent12_rerun_c4.{json,txt}`) and
+two read-only scripts kept beside it (`analyze_rerun.py`, `arm_stats.py`); the same parent-cluster bootstrap as Section 3 (B = 2000, seed 20261011).
+
+**What changed (commit 4, 7c36feb; module version `11bab11fd0d2`, core `958e09628d7a`, executor and perception unchanged).** R-1: the planner's
+`infeasible` conclusion reads a declared prior of 0.1 (the chain read the routine default 0.88) and the act books that key. R-2: closing on nothing
+labels no identity entry; the task giver's "which" answer grades the exemplar match. R-3: the yes/no pairs are graded by the verdict of the evidence
+without them (leave-one-out); `Reliability.weight` and `YesNoCheck.yes_given_wrong` stay declared. Four rulings are in the commit-4 ledger (no
+step-level infeasible handler; the belief-level refutation after closing on nothing stays; v1.1's pending-claims False label removed too; the pair of
+the source that made a verdict ambiguous is graded without it).
+
+**Runs.** `run_rerun.sh`, 2026-10-14 22:11:17 to 2026-10-15 04:42:17 CDT, scene 2 then scene 1, Full2 (k = 3) then A0-2 (k = 1, `--recovery off`);
+every arm exit 0 with module version `11bab11fd0d2` in its `meta.json`; fresh stores; the servers as they ran (SAM3 :8114, Molmo :8122), one client at a
+time. Directories `outputs/pilot/agent12_<scene>_{Full2,A02}`, chain log `outputs/pilot/rerun_c4_chain.log`.
+
+**Per arm** (same columns as Section 3; the chain's Full and A0 repeated for reading, from Section 3).
+
+| scene | arm | states | success per state [95 %] | questions per episode | time per episode, mean [95 %] / median (s) | wrong-target steps per 1000 (count) | target right before act | successes per hour | plan picks |
+|---|---|---|---|---|---|---|---|---|---|
+| 1 | Full (chain) | 336 (k = 0, 1, 2) | 0.690 [0.604, 0.774] | 0.18 [0.11, 0.26] | 19.8 [17.0, 22.6] / 14.6 | 8.9 (3 of 336) | 0.991 [0.976, 1.000] | 125.4 | direct 336 |
+| 1 | **Full2** | 336 (k = 0, 1, 2) | **0.729 [0.649, 0.804]** | 0.31 [0.22, 0.39] | 27.3 [24.3, 30.5] / 17.0 | 2.7 (1 of 365) | 0.997 [0.991, 1.000] | 96.0 | direct 252, prep_o1 32, prep_o2 52 |
+| 1 | A0 (chain) | 112 (k = 0) | 0.670 [0.571, 0.759] | 0.14 [0.07, 0.21] | 15.0 [12.0, 18.0] / 12.9 | 8.9 (1 of 112) | 0.991 [0.973, 1.000] | 161.0 | direct 112 |
+| 1 | **A0-2** | 112 (k = 0) | **0.786 [0.688, 0.875]** | 0.27 [0.18, 0.36] | 24.6 [21.6, 27.9] / 15.8 | 7.7 (1 of 130) | 0.992 [0.976, 1.000] | 114.9 | direct 81, prep_o1 13, prep_o2 18 |
+| 2 | Full (chain) | 144 (k = 0, 1, 2) | 0.889 [0.812, 0.951] | 0.19 [0.07, 0.33] | 20.2 [16.0, 24.9] / 15.3 | 0.0 (0 of 144) | 1.000 | 158.1 | direct 144 |
+| 2 | **Full2** | 144 (k = 0, 1, 2) | **0.924 [0.875, 0.965]** | 0.17 [0.06, 0.31] | 20.8 [16.3, 25.6] / 15.3 | 0.0 (0 of 149) | 1.000 [1.000, 1.000] | 160.0 | direct 137, prep_o1 4, prep_o2 3 |
+| 2 | A0 (chain) | 48 (k = 0) | 0.958 [0.896, 1.000] | 0.19 [0.06, 0.33] | 20.0 [16.0, 24.5] / 15.3 | 0.0 (0 of 48) | 1.000 | 172.3 | direct 48 |
+| 2 | **A0-2** | 48 (k = 0) | **0.979 [0.938, 1.000]** | 0.17 [0.06, 0.29] | 20.5 [16.5, 25.1] / 15.3 | 0.0 (0 of 51) | 1.000 [1.000, 1.000] | 171.6 | direct 45, prep_o1 1, prep_o2 2 |
+
+**Paired differences** (a − b on the shared (layout, k); parent-cluster bootstrap).
+
+| a − b | pairs | success | questions | time (s) |
+|---|---|---|---|---|
+| Full2 − Full, scene 1 | 336 (k = 0, 1, 2) | +0.039 [0.000, +0.086] | +0.13 [+0.06, +0.20] | +7.5 [+4.4, +10.9] |
+| Full2 − Full, scene 1, per k | 112 each | k = 0: +0.045 [−0.018, +0.116] (0.741 vs 0.696); k = 1: +0.018 [−0.027, +0.071]; k = 2: +0.054 [−0.009, +0.116] | | |
+| Full2 − Full, scene 2 | 144 (k = 0, 1, 2) | +0.035 [+0.007, +0.070] | −0.02 [−0.06, +0.01] | +0.5 [−1.1, +2.1] |
+| Full2 − Full, scene 2, per k | 48 each | k = 0: +0.042 [0.000, +0.104]; k = 1: +0.021 [0.000, +0.063]; k = 2: +0.042 [0.000, +0.104] | | |
+| A0-2 − A0, scene 1 | 112 (k = 0) | **+0.116 [+0.054, +0.179]** (0.786 vs 0.670) | +0.13 [+0.06, +0.20] | +9.7 [+6.5, +13.1] |
+| A0-2 − A0, scene 2 | 48 (k = 0) | +0.021 [0.000, +0.063] | −0.02 [−0.06, 0.00] | +0.5 [0.0, +1.3] |
+| Full2 − A0-2, scene 1 | 112 (k = 0) | −0.045 [−0.098, +0.009] | | |
+| Full2 − A0-2, scene 2 | 48 (k = 0) | −0.063 [−0.146, 0.000] | | |
+
+**Where the movement is (scene 1).** The direct plan was scored infeasible in 95 of 336 states; Full2 chose a preparation in 84 of them and direct in
+the 11 where no preparation was feasible either; it never chose a preparation when direct was feasible (0 of 241). In the 84 switched states Full2
+succeeded 0.321 against Full's 0.167 on the same states (paired +0.155 [−0.013, +0.321]); in the 252 states where both arms went direct the two are
+equal, 0.865 vs 0.865 (paired 0.000 [−0.016, +0.015]). In the 95 infeasible states 0.305 vs 0.168. Scene 2: 11 of 144 states infeasible, 7 switched
+(0.571 vs 0.143 there, paired +0.429 [+0.143, +1.000]); direct states 0.942 vs 0.927 (+0.015 [0.000, +0.045]). The extra questions and time of Full2
+in scene 1 come with the preparation plans (two moves; the first asks about the obstacle when it is contested): +0.13 questions and +7.5 s per
+state, the same +0.13 and +9.7 s in A0-2.
+
+**Stores (Full2).** Learned (n > N0 = 10): `Act.success|conclusion=infeasible,shape_bin=flat` 0.032 (n 31) and `…medium` 0.083 (n 12) in scene 1,
+`…flat` 0.062 (n 16) in scene 2 (the declared 0.1 was pessimistic in the right direction; the executed infeasible grasps succeeded 1 in 31).
+`YesNoCheck.no_given_right|camera=wrist` 0.230 (n 305) in scene 1 against a truth of 81 / 345 = 0.235 from the rows (the chain had learned 0.012
+against 0.137); 0.095 (n 66) in scene 2 against 5 / 61 = 0.082. No wrist answer was given for a wrong object in either scene (0 of 345 and 0 of 61),
+so no `yes_given_wrong` truth exists here, as the amendment said. No `Reliability.weight` or `YesNoCheck.yes_given_wrong` entry was updated.
+Identity entries: `GroundHome.right` bound + confirmed 0.997 (n 195) / 0.995 (n 123), bound + contested 0.856 (n 90) / 0.710 (n 31), plain + confirmed
+0.978 (n 27), plain + contested 0.417 (n 12), bound + unverified 0.500 (n 14); `ExemplarMatch.right` 0.977 (n 264) / 0.981 (n 105).
+
+**Exemplars and wrong-object acts.** Scene 1: four exemplar matches were graded wrong by the task giver's answer, and all four were wrong by the rows
+(the matched candidate landed on another body: `standard-2026-007B` k = 1 and k = 2, the cream cheese box exemplar on the alphabet soup, answer
+"none"; `standard-2026-014B` k = 1, the tomato sauce exemplar among ketchup / alphabet soup / nowhere, answer "none"; `swap-2027-005B` k = 1, the
+alphabet soup exemplar on the tomato sauce, answer "A"). One exemplar was retired: the cream cheese box exemplar created at `standard-2026-045B`
+k = 0 (66 uses, 2 wrong matches, both from the same layout 007B at two perturbation levels) under the module's two-wrong-matches rule. Scene 2: no
+wrong match, nothing retired. Wrong-object acts: 1 of 365 steps in scene 1 (`standard-2026-007B` k = 0: status confirmed, no question, the grasp
+planned on a phantom candidate that landed nowhere; failure stage `grasp_plan`), 0 of 149 in scene 2. G-2's quantities on Full2, reported as
+observations (the gate was declared for Full and is not re-judged): 2.7 per thousand and 0.997 [0.991, 1.000] in scene 1, 0.0 and 1.000 in scene 2.
+
+**Predictions (Amendment A-1; a miss is a miss).**
+
+| id | statement | observed | met |
+|---|---|---|---|
+| P1 | Full2 chooses a preparation plan in ≥ 10 % of scene 1's states | 25.0 % (84 of 336) | **met** |
+| P2 | Full2 − Full ≥ +0.05 in scene 1 (point) and ≥ 0.00 in scene 2 | scene 1 +0.039 [0.000, +0.086]; scene 2 +0.035 [+0.007, +0.070] | **miss** (scene 1 below +0.05) |
+| P3 | scene 1 `no_given_right|wrist` in [0.05, 0.25] with n > N0 + 20 | 0.230, n 305 (truth 0.235) | **met** |
+| P4 | no `Reliability.weight` / `yes_given_wrong` learned; an infeasible Act key learned, both scenes | none learned; `infeasible,flat` n 31 / n 16 | **met** |
+| P5 | \|Full2 − A0-2\| ≤ 0.05 on k = 0 in scene 2 | −0.063 [−0.146, 0.000] (A0-2 0.979, Full2 0.917) | **miss** |
+| P6 | wrong-object acts ≤ 1 % of Full2's steps in scene 1 and no exemplar retired in either scene | 0.27 % (1 of 365); one exemplar retired in scene 1 | **miss** (the retirement) |
+
+**Reading.**
+- The plan-level defect of the review (R-1) is gone: the agent leaves the direct plan in a quarter of scene 1's states, exactly the states whose
+  grasp its own planner rejected, and nowhere else. The success gain sits entirely in those states and is smaller than the review's offline
+  counterfactual (+0.045 at k = 0 against the estimated +0.10): the counterfactual took the forced arm's preparation rows, while the live preparations
+  of Full2 succeed 0.32 in the switched states. P2 is a miss by that margin; scene 1's interval touches 0 and the gain is below the noise floor
+  δ = 0.089 of Section 2, so the headline remains "within noise", with the split above as the mechanism evidence.
+- With recovery off the same fixes are worth +0.116 [+0.054, +0.179] in scene 1 (A0-2 − A0, k = 0), and Full2 − A0-2 is −0.045 / −0.063 on k = 0 in
+  the two scenes: after the fixes the recovery handlers remain a net loss (the chain's Full − Full-forced was −0.083 in scene 2; the review's R-5).
+  P5 assumed the loss came with the infeasible grasps; it did not. A0-2 is the better arm at k = 0 in both scenes. The handler path is the next lever
+  and is not changed here.
+- The wrist reliability is now learned from label-free pairs and is calibrated (0.230 vs 0.235); the chain's self-labelling (R-3) is gone.
+- P6's miss is a threshold effect, not a label error: all four "wrong match" grades were truthful, and the retired exemplar was right in 64 of 66 uses;
+  the two-wrong-matches rule counted one layout's two perturbation levels as two independent errors. A rule per layout family (or a rate) belongs in the
+  kitchen spec; no code change here (D2, no object-specific fixes).
+- Costs: in scene 1 Full2 asks +0.13 questions and spends +7.5 s per state more than Full; successes per hour fall from 125 to 96 because the
+  preparation plans are longer; in scene 2 the costs are flat.
+- Not re-judged: gates G-1 … G-6 (declared for Full); the counterfactual of the review stays an estimate; the kitchen asking rule (D34) is not part of
+  these arms. Commission2 (Amendment 2) was run by A on B's script on 2026-10-14 20:08-22:07 (both scenes exit 0; its rows are in
+  `outputs/pilot/agent12_report.md`); its row in Sections 1 and 3 is B's to fill (A-0037) or will be added later with the R-7 caveat of the review.
+
+**Provenance.** Code 7c36feb (commit 4; `pilot/cap_pilot/agent/{priors_v1.json,loop.py,registry.py}`, tests `pilot/tests/test_agent_commit4.py`,
+`pilot/tests/test_agent_loop.py`; fast suite 474 passed / 54 skipped on `main`); spec dated additions §2.3 / §2.6 / §3; ledger and scripts
+`.superpowers/sdd/2026-10-14-agent-v12-commit4/{progress.md,compare_rerun.py,run_rerun.sh,analyze_rerun.py,arm_stats.py}`; chain log
+`outputs/pilot/rerun_c4_chain.log`; per-arm logs `outputs/pilot/agent12_<scene>_{Full2,A02}.log`; pre-declaration page sha1 after Amendment A-1
+7dc4bb8568e3121dd030887ba00edfc48a73045a.
