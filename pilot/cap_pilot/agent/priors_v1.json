@@ -1,5 +1,5 @@
 {
- "note": "Spec Section 5 (amended at pre-flight 2026-10-03). Pseudo-count N0 = 10 per entry: alpha = p * N0, beta = (1 - p) * N0. Costs are the measured medians in seconds. 'source' is the measurement the number comes from. No two rows of one routine with the same number of keys can both match one condition. Commit 2 (2026-10-10, B): rows Act.engage / Act.actuate / Act.release / Act.post appended (phase classes of spec v1.2 2.2); existing rows untouched.",
+ "note": "Spec Section 5 (amended at pre-flight 2026-10-03). Pseudo-count N0 = 10 per entry: alpha = p * N0, beta = (1 - p) * N0. Costs are the measured medians in seconds. 'source' is the measurement the number comes from. No two rows of one routine with the same number of keys can both match one condition. Commit 2 (2026-10-10, B): rows Act.engage / Act.actuate / Act.release / Act.post appended (phase classes of spec v1.2 2.2); existing rows untouched. Commit 5 (2026-10-15, A, review R-5): row Handler.verify_then_retry.success appended (declared uninformative, as the handlers of commit 2); costs_s.Handler 0.0 -> 16.0 = the v1.2 chain's relocation median (16.1 s over 75 relocations in scene 1, 17.8 s over 9 in scene 2), measured after a run's first relocation; existing rows untouched.",
  "costs_s": {
   "GroundHome": 2.0,
   "VerifyMarked": 1.2,
@@ -8,7 +8,7 @@
   "Act": 0.0,
   "YesNoCheck": 0.3,
   "Reliability": 0.0,
-  "Handler": 0.0,
+  "Handler": 16.0,
   "ExemplarMatch": 0.0
  },
  "entries": [
@@ -279,6 +279,12 @@
    "condition": {},
    "p": 0.8,
    "source": "commit 2 Task 6: declared (an appearance match in one home; learned from the verdicts on the matched candidates)"
+  },
+  {
+   "routine": "Handler.verify_then_retry.success",
+   "condition": {},
+   "p": 0.5,
+   "source": "commit 5 (A, 2026-10-15, review R-5): declared, uninformative, as the handlers of commit 2; keyed by the failure signature (signal, conclusion, shape_bin) as it learns; the other remedy of blocked (the blocked neighbours' check, then the leaders-only retry)"
   }
  ]
 }

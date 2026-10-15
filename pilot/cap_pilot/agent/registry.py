@@ -46,6 +46,8 @@ SKILLS = (
               {"Handler.reperceive_then_grasp.success": "after a closed-on-nothing or a lost hold, the re-perceived target was grasped and placed at the next act (commit 2 Task 5)"}, "Handler"),
     SkillSpec("clear_nearest_blocker", "act", "B", ("Handler.clear_nearest_blocker.success",),
               {"Handler.clear_nearest_blocker.success": "after a blocked act, the nearest blocker was relocated to P and the next act placed the target (commit 2 Task 5)"}, "Handler"),
+    SkillSpec("verify_then_retry", "act", "B", ("Handler.verify_then_retry.success",),
+              {"Handler.verify_then_retry.success": "after a blocked act, the blocked neighbours were checked and the leaders-only retry placed the target (commit 5, A's review R-5: v1.1's remedy as a skill, chosen against the relocation by the two entries)"}, "Handler"),
 )
 
 

@@ -5,7 +5,7 @@ from cap_pilot.agent import routines as R
 
 HERE = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 PRIORS = json.load(open(os.path.join(HERE, "cap_pilot", "agent", "priors_v1.json")))
-SKILL_NAMES = ("ground_home", "verify_marked", "observe_view", "ask_user", "clarify_pair", "yes_no_check", "plan_state", "act", "learn_from_contact", "reperceive_then_grasp", "clear_nearest_blocker")
+SKILL_NAMES = ("ground_home", "verify_marked", "observe_view", "ask_user", "clarify_pair", "yes_no_check", "plan_state", "act", "learn_from_contact", "reperceive_then_grasp", "clear_nearest_blocker", "verify_then_retry")   # commit 5: the v1.1 blocked remedy as a named skill
 
 
 def test_every_skill_is_a_routine_and_resolves_at_call_time(monkeypatch):

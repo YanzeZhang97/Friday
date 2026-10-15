@@ -150,6 +150,22 @@ def rank(cands: list) -> Action:
     return min(tied, key=lambda a: order.get(a.routine, 9))
 
 
+REMEDIES = ("verify_then_retry", "clear_nearest_blocker")      # the remedies of a blocked act in the declared order (commit 5): the cheaper check first on a full tie
+
+
+def choose_remedy(table: CapabilityTable, target: str, sigma: dict, n_blocked: int) -> tuple:
+    """Commit 5 (spec v1.2 §2.2: which handler is tried first after a failure signature is learned from the handlers' entries; A's review R-5). The two
+    remedies of `blocked` ranked by `rank` on their own entries at σ: success first (ties within EPS), then expected questions (none for either), then
+    expected time — the neighbours' checks at the check's charge each, the relocation at its measured seconds (the declared 16 s before a run's first).
+    At the prior (0.5 each) the check runs first; the relocation runs where the memory has seen the check fail at σ. Returns (chosen, candidates)."""
+    cands = []
+    for name in REMEDIES:
+        pred = table.predict(f"Handler.{name}.success", sigma)
+        t = n_blocked * table.cost("VerifyMarked") if name == "verify_then_retry" else table.cost("Handler")
+        cands.append(Action(name, target, {"sigma": dict(sigma)}, score=float(pred["p"]), p_now=float(pred["p"]), cost_s=float(t), reason=("known" if pred["known"] else "prior"), q_exp=0.0, t_exp=float(t)))
+    return rank(cands), cands
+
+
 def choose_next(ob: ObjectBelief, table: CapabilityTable, counters: Counters, options: Options, budget: Budget, ask_cost: float, confusable: bool, trace=None) -> Action:
     """Commit 2 (spec v1.2 §3, D15). The absent and confirmed paths are the v1.1 ones; for a contested or unverified target the options are act now,
     the marked check, the next view and (while the budget remains) the question, each with its predicted success to the end of the step

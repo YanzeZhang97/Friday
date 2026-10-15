@@ -12,7 +12,7 @@ from cap_pilot.observe_measure import HOME_CAMS
 from cap_pilot.primitive import G_BASKET, P_REGION
 from cap_pilot.agent import routines as R
 from cap_pilot.agent.belief import SceneBelief, ObjectBelief, Witness, ordered_extent
-from cap_pilot.agent.decide import Budget, Counters, Options, POLICIES
+from cap_pilot.agent.decide import Budget, Counters, Options, POLICIES, choose_remedy
 from cap_pilot.agent.persist import guard_record
 from cap_pilot.agent.registry import DEFAULT as DEFAULT_REGISTRY
 from cap_pilot.agent.records import run_record_from_call
@@ -323,22 +323,32 @@ class AgentStep:
                 blocked_log.append(info["blocked"])
                 lead0 = ob.leader()[0]
                 if cfg.recovery and not cfg.oneshot and handler is None:
-                    # commit 2 Task 5: the handler for `blocked` relocates the nearest blocker to P, then the scene is re-perceived and the act retried once
+                    # commit 2 Task 5 / commit 5 (A's review R-5): `blocked` has two remedies — the blocked neighbours' marked check then the leaders-only
+                    # retry (v1.1's path, the skill `verify_then_retry`) and the nearest blocker relocated to P then re-perceived (`clear_nearest_blocker`)
+                    # — ranked by the rule of spec §3 on their own entries at the failure signature (success, questions, time; decide.choose_remedy). The
+                    # chosen remedy's entry learns from the act that follows it (label-free: the executor's outcome). The chain relocated unconditionally
+                    # and lost (results document §10).
                     sigma = {"signal": "blocked", "conclusion": ("blocked1" if len(info["blocked"]) == 1 else "blocked2+"), "shape_bin": (lead0.shape_bin if lead0 else None)}
-                    h_rec, h_info = self.skills.call("clear_nearest_blocker", ctx, belief, target, info["blocked"], attempt_id + "-h", rng)
-                    a_rec["handler"] = {k: v for k, v in h_info.items() if k != "plan_state_info"}
-                    if h_rec is not None:
-                        self.call_records.append(h_rec); self.run_records.append(run_record_from_call(h_rec, skill="clear_nearest_blocker")); self._refresh_truth()
-                        attempts.append({"attempt_id": attempt_id + "-h", "leader_landing": self._landing(ob.leader()[0]), "candidate_landings": {}, "handler": "clear_nearest_blocker", "moved": h_info.get("moved")})
-                        charge(a_rec, float(h_rec.sim_seconds))
-                        self._reperceive(belief, target)
-                        handler = ("clear_nearest_blocker", sigma); counters.grasp_attempts += 1
-                        a_rec["result"] = {"acted": False, "blocked": info["blocked"], "status_before_act": status_before_act, "retry": "blocker cleared and re-perceived", "handler": "clear_nearest_blocker", "moved": h_info.get("moved")}
-                        evidence = []; continue
-                for n in info["blocked"]:
-                    if cfg.verify_allowed:
-                        self.skills.call("verify_marked", ctx, belief.objects[n], belief=belief); charge(a_rec, table.cost("VerifyMarked"))
-                        a_rec["pre_checks"].append({"routine": "VerifyMarked", "target": n, "cost_s": table.cost("VerifyMarked")})
+                    remedy, cands = choose_remedy(table, target, sigma, len(info["blocked"]))
+                    a_rec["handler_choice"] = {"sigma": sigma, "chosen": remedy.routine, "candidates": [c.to_dict() for c in cands]}
+                    if remedy.routine == "clear_nearest_blocker":
+                        h_rec, h_info = self.skills.call("clear_nearest_blocker", ctx, belief, target, info["blocked"], attempt_id + "-h", rng)
+                        a_rec["handler"] = {k: v for k, v in h_info.items() if k != "plan_state_info"}
+                        if h_rec is not None:
+                            self.call_records.append(h_rec); self.run_records.append(run_record_from_call(h_rec, skill="clear_nearest_blocker")); self._refresh_truth()
+                            attempts.append({"attempt_id": attempt_id + "-h", "leader_landing": self._landing(ob.leader()[0]), "candidate_landings": {}, "handler": "clear_nearest_blocker", "moved": h_info.get("moved")})
+                            charge(a_rec, float(h_rec.sim_seconds))
+                            if cfg.learn and not table.read_only:
+                                table.observe_cost("Handler", float(h_rec.sim_seconds))              # commit 5: the relocation's measured seconds, its time in the next choice
+                            self._reperceive(belief, target)
+                            handler = ("clear_nearest_blocker", sigma); counters.grasp_attempts += 1
+                            a_rec["result"] = {"acted": False, "blocked": info["blocked"], "status_before_act": status_before_act, "retry": "blocker cleared and re-perceived", "handler": "clear_nearest_blocker", "moved": h_info.get("moved")}
+                            evidence = []; continue
+                    else:
+                        handler = ("verify_then_retry", sigma)                                       # the retry below is this remedy's act; its entry is booked when the act runs
+                checked = self.skills.call("verify_then_retry", ctx, belief, info["blocked"]) if cfg.verify_allowed else []    # the blocked neighbours' marked check (v1.1; commit 5: a named skill, the same calls)
+                for n in checked:
+                    charge(a_rec, table.cost("VerifyMarked")); a_rec["pre_checks"].append({"routine": "VerifyMarked", "target": n, "cost_s": table.cost("VerifyMarked")})
                 redecide = not cfg.oneshot and status_before_act == "confirmed" and ob.status != "confirmed"   # the check moved the target's status: never act on a stale one (fixed after the runs)
                 if not redecide:
                     attempt["attempt_id"] = attempt_id + "-r"
@@ -443,6 +453,7 @@ class AgentStep:
                                        "bindings": {n: {"name_class": o.name_class, "excluded": list(o.excluded)} for n, o in belief.objects.items()},
                                        "recoveries": [a["result"]["retry"] for a in actions if isinstance(a.get("result"), dict) and a["result"].get("retry")],
                                        "handlers": [a["handler"] for a in actions if a.get("handler")], "recovery": cfg.recovery,
+                                       "remedies": [a["handler_choice"] for a in actions if a.get("handler_choice")],                       # commit 5: the remedy choices of the step (σ, candidates, chosen)
                                        "exemplar_match": ctx.exemplar_matches.get(target),
                                        "updates": updates, "verdict": (None if verdict is None else verdict.to_dict()), "outcome_agent": outcome, "time_s": float(time_s),
                                        "questions": counters.questions, "memory": {"learn": cfg.learn, "off": sorted(cfg.memory_off), "freeze": cfg.memory_freeze}})

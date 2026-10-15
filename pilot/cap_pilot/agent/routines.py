@@ -539,3 +539,13 @@ def clear_nearest_blocker(ctx: Context, belief: SceneBelief, target: str, blocke
     st, info = plan_state(ctx, belief)
     rec = ctx.prim.execute(mover, P_REGION, call_id, rng, plan_state=st)
     return rec, {"handler": "clear_nearest_blocker", "moved": mover, "dest": "P", "blocked": list(blocked), "plan_state_info": {k: info.get(k) for k in ("unperceived", "poses")}}
+
+
+def verify_then_retry(ctx: Context, belief: SceneBelief, blocked: list) -> list:
+    """The other remedy after `blocked` (commit 5, A's review R-5; v1.1's path as a named skill with its own entry): the blocked neighbours' marked
+    check (`verify_marked`, which may resolve the contest whose alternative blocked), after which the loop retries the act on the leaders only
+    (`hypotheses_cap=0`) as the step's next attempt. Returns the names checked (agent-visible); the loop charges the checks and books the entry from
+    the retry's outcome. Chosen against `clear_nearest_blocker` by the two entries (decide.choose_remedy)."""
+    for n in blocked:
+        verify_marked(ctx, belief.objects[n], belief=belief)
+    return list(blocked)

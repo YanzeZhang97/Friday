@@ -55,6 +55,8 @@ def test_blocked_act_runs_the_handler_then_acts_and_books_its_entry(tmp_path, mo
     wa, we = Writer(str(tmp_path / "steps.jsonl")), Writer(str(tmp_path / "steps.eval.jsonl"))
     step = L.AgentStep(ctx, L.step_config("B2-noproactive", 30.0, policy="ev-v11"), wa, we, truth, BASE, eval_base={"band": "near", "clearance": 0.03})
     assert step.cfg.recovery is True
+    for _ in range(3):                                                                   # commit 5 (A, R-5): the relocation runs once the memory has seen the neighbours' check fail at this
+        ctx.table.update("Handler.verify_then_retry.success", {"signal": "blocked", "conclusion": "blocked1", "shape_bin": "medium"}, False, 1.0)   # signature; at the prior the check runs first (test_agent_commit5.py)
     acts, handled, verified = [], [], []
 
     def fake_act(ctx_, b, t, d, cid, rng, **kw):
