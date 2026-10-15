@@ -161,6 +161,12 @@
    "source": "mean of the deterministic ceilings 0.84 (scene 1) / 0.92 (scene 2); the environment is not a condition key"
   },
   {
+   "routine": "Act.success",
+   "condition": {"conclusion": "infeasible"},
+   "p": 0.1,
+   "source": "commit 4 (A review R-1, 2026-10-14): the planner's rollout on the belief found no feasible grasp under the leaders and the executor replans on the same poses (the v1.2 chain: 13 / 91 and 2 / 11 such states succeeded); declared pessimistic so the key stays learnable; any value below 0.7 gives the same plan picks"
+  },
+  {
    "routine": "YesNoCheck.detect",
    "condition": {},
    "p": 0.3,

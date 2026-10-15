@@ -130,7 +130,9 @@ def test_loop_absent_without_observe_asks_directly(tmp_path):
     assert [a["routine"] for a in rec["actions"]] == ["AskUser"] and rec["outcome_agent"] == "infeasible"
 
 
-def test_ambiguous_verdict_updates_nothing(tmp_path, monkeypatch):
+def test_ambiguous_verdict_updates_nothing_but_the_yesno_pair_graded_without_its_source(tmp_path, monkeypatch):
+    """Spec 2.6 (as v1): an ambiguous verdict updates no count — except, since commit 4 (R-3), the yes/no pair of the source whose 'no' made it
+    ambiguous, graded by the verdict without that source (placed with the agreement witness: a (no | right) pair)."""
     truth = {"alphabet_soup_1": (0.0, 0.0, 0.45)}
     ctx = fake_ctx(_FakeMolmo(SOUP), truth, pairs=set())
     step, wa, we = _step(ctx, "B2", tmp_path, truth)
@@ -143,7 +145,8 @@ def test_ambiguous_verdict_updates_nothing(tmp_path, monkeypatch):
     monkeypatch.setattr(R, "act", lambda ctx_, b, t, d, cid, rng, **kw: (_Rec(True), {"blocked": [], "plan_state_info": {}, "geometry": None}))
     rec = step.run(belief, "alphabet_soup_1", "G", "l-0-direct-0", "direct", 0, np.random.default_rng(0))
     wa.close(); we.close()
-    assert rec["verdict"]["outcome"] == "ambiguous" and rec["updates"] == [] and rec["outcome_agent"] == "ambiguous"
+    assert rec["verdict"]["outcome"] == "ambiguous" and rec["outcome_agent"] == "ambiguous"
+    assert [(u["key"], u["success"]) for u in rec["updates"]] == [("YesNoCheck.no_given_right|camera=wrist", True)]
 
 
 def test_oneshot_arm_acts_on_its_pose_without_refit(tmp_path, monkeypatch):
@@ -702,7 +705,7 @@ def test_d15_contested_target_asks_then_acts_and_keys_the_act_by_conclusion(tmp_
     assert [x["routine"] for x in rec["actions"]] == ["AskUser", "Act"] and rec["outcome_agent"] == "success" and rec["questions"] == 1
     keys = {u["key"]: u for u in rec["updates"]}
     assert keys["GroundHome.right|name_class=plain,status=contested"]["success"] is True            # Task 3: the task giver picked the leader -> the grounding was right
-    assert keys["YesNoCheck.no_given_right|camera=wrist"]["success"] is False and keys["Reliability.weight|direction=yes,source=vlm_yesno_wrist"]["success"] is True
+    assert keys["YesNoCheck.no_given_right|camera=wrist"]["success"] is False and not any(k.startswith("Reliability.weight") for k in keys)     # commit 4 (R-3): the verdict weights are not learned from the acts
     assert "YesNoCheck.yes_given_wrong|camera=wrist" not in keys
     a0 = rec["actions"][0]
     assert a0["q_exp"] == 1.0 and a0["score"] == pytest.approx(TABLE.predict("Act.success", {"conclusion": "ok", "shape_bin": "medium"})["p"])

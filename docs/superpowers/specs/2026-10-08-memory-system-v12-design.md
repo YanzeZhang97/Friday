@@ -98,6 +98,7 @@ An `episodes.jsonl` (replacing `store/cases.jsonl`, same writer, more fields) re
 - The question entries learn (fix of v1's structural flaw): a "which" answer that equals the top candidate updates `GroundHome.right[condition]` with a success, a correcting answer with a failure. Expected: the 0.30 prior moves toward the 0.66 to 0.98 observed **[verified]**, which is what stops the agent from asking when it need not.
 - The wrist yes/no weight is no longer a constant: the verdict combines sources with learned reliabilities (Dawid-Skene style, one parameter per source and direction), with the declared values as priors. The raised threshold for `ActRaised` is reachable by a non-human source once its learned reliability exceeds the pre-declared bar **[to fix]**.
 - The amodal corrector keeps its v1 learning rule; it is classified T with a B stamp (it corrects perception using contact).
+- **Added 2026-10-14 (commit 4, A's review R-2 / R-3, user's decision):** the (answer, verdict) pairs of a yes/no source are graded by the verdict of the evidence *without* that source (leave-one-out), so a "no" before a placement with the agreement witness is a (no | right) pair although the step's own verdict is ambiguous; `P(no | right)` is learned. The only label-free identity label in this family is positive (placed with an identity witness other than the source): `P(yes | wrong)` and the verdict weights (`Reliability.weight`) are therefore **not** learned from the acts and keep their declared values until a family offers a negative identity witness; the raised threshold stays unreachable by a VLM source until then. Closing on nothing is a body (engage-phase) failure and labels no identity entry (the v1 "refuted" label was false in 10 of 10 cases of the v1.2 chain); the task giver's "which" answer grades the exemplar match instead.
 
 ### 2.4 E: environment knowledge
 
@@ -114,13 +115,13 @@ v1.2 writes the fields of §2.1 and computes offline the composition residual CR
 
 ### 2.6 Label-free rule
 
-All updates use the agent's own evidence: executor phase signals plus a verifier or monitor (two witnesses). Ambiguous verdicts update no counts (as v1), only the episode log. Evaluation truth is never read by the memory module; the tests of §5 assert this structurally (no truth field exists in `RunRecord`).
+All updates use the agent's own evidence: executor phase signals plus a verifier or monitor (two witnesses). Ambiguous verdicts update no counts (as v1), only the episode log. **Added 2026-10-14 (commit 4):** one exception — the yes/no pair of the source whose answer made the verdict ambiguous is graded by the verdict without that source (§2.3); every other entry stays unchanged under an ambiguous verdict. Evaluation truth is never read by the memory module; the tests of §5 assert this structurally (no truth field exists in `RunRecord`).
 
 ## 3. Decision rule (D15)
 
 Options at a decision point are plans (direct, prepare-then-direct, with the recovery handlers available inside) and, within a target's identity resolution, the actions act, verify marked, observe view, ask.
 
-1. **Success first.** Predict each option's success per state from the memory (product over its stages of the matching entries, planner conclusions as keys). Choose the maximum. Options within the equivalence margin ε of the maximum are ties **[to fix: ε from the calibration noise of the audit; proposal 0.02]**.
+1. **Success first.** Predict each option's success per state from the memory (product over its stages of the matching entries, planner conclusions as keys). **Added 2026-10-14 (commit 4, A's review R-1):** a call whose planner conclusion is `infeasible` (no feasible grasp under the leaders) reads the declared pessimistic prior of that key (0.1) until the key is learned from the acts that run under it; the v1.2 chain read the routine's default and never left the direct plan. Choose the maximum. Options within the equivalence margin ε of the maximum are ties **[to fix: ε from the calibration noise of the audit; proposal 0.02]**.
 2. **Fewer questions.** Among ties, prefer the option with the smaller expected number of questions. A check before a question counts as fewer questions when the check's learned resolve probability is at least ε_q with n ≥ n_min **[to fix: proposal ε_q = 0.05, n_min = 5]**; otherwise the check and the question tie.
 3. **Less time.** Among remaining ties, the smaller expected time (learned phase costs).
 

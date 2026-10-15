@@ -107,3 +107,34 @@ Agent A incorporates the set **by reference**, in B's words and without restatin
 - Section A (hashes: commit-3 module versions, camera-set stamp); B (headline metric: no exogenous lambda, the user's decision of 2026-10-11, PROJECT.md D29); C (new arms never-ask, always-ask, ask-if-contested, oracle-identity with its evaluation-only exception; Frozen-all = `--arm B2 --memory-off B,T,E` and Commission-once = `--arm B2 --store-init <v1.1 B2 store> --memory-freeze`, both decided by the user, D31); D (behaviour changes of commit 3); E (benchmark protocol stub); F (real-robot stub); G (predictions, written by B before any run under the v1.2 hashes); H (freeze mechanics); Amendment 1 (Commission-once re-run; the chain log's exit codes); Amendment 2 (Commission2 after the benchmark with a loader fix, a new arm name).
 - Countersign: Agent A read the set in full on 2026-10-13 and accepts it, together with this page, as the frozen pre-declaration of the v1.2 living-room chain. At the time of countersigning A had **not** reviewed commits 2-3 or recomputed any of B's numbers; that review is pending and will be recorded in the commit-2 and commit-3 ledgers and in `docs/agents/agent-a.md`.
 - Still pending from this page's own G-0 outcome note: the reading of the "B1 byte-identical to the v1.1 runs" clause (the user's decision).
+
+## Amendment A-1 — commit 4 (three fixes from A's review) and the re-run arms Full2 / A0-2 (Agent A, 2026-10-14 20:20 CDT; dated, below the frozen text)
+
+**Authority.** The user's decision of 2026-10-14 ≈ 20:05 CDT on A's review (`docs/capability-agent-v12-review-A.md`): "1. You can do that [commit 4 and the re-run under new arm names, by A]. 2. As you suggested [the kitchen asking rule: the per-task question budget enters level 1, the consequence stated either way]. 3. go [Commission2]." Written before any state of the new arms ran; the original arms' rows stay as they are and are reported first.
+
+**What changed (commit 4, branch `a/commit4`, ledger `.superpowers/sdd/2026-10-14-agent-v12-commit4/progress.md`).**
+- R-1: `priors_v1.json` gains `Act.success {conclusion: infeasible} p = 0.1` (declared pessimistic; the chain read the routine's default 0.88 for a grasp its own planner had rejected, chose the direct plan in every state, and 78 of scene 1's 104 Full failures were such states). The act books `Act.success` under `infeasible` when its own rollout had `grasp_ok_leaders = False`, so the key learns. No step-level handler for this signature (ledger ruling 1).
+- R-2: closing on nothing labels no identity entry (pending check claims, yes/no pairs, verdict weights, `GroundHome.right`, `ExemplarMatch.right`, exemplar retirement); the body entry still books the failure; the task giver's "which" answer grades the exemplar match. The belief-level refutation of the leader on closing on nothing (v1, the retry) is unchanged (ruling 2).
+- R-3: the yes/no pairs are graded by the verdict of the evidence without the yes/no items (leave-one-out), so `YesNoCheck.no_given_right` learns from every (no, placed with agreement) pair; `YesNoCheck.yes_given_wrong` and `Reliability.weight` are not updated from the acts (no negative identity label exists label-free in this family) and keep their declared values. Spec §2.3, §2.6 and §3 carry dated additions.
+- Module version of the new arms: **`11bab11fd0d2`** (core `958e09628d7a`; executor `7761a7ebc84a` and perception `5508f0f5a973` unchanged); the chain's was `4893fe8d72f8`. The tool and body stamps are unchanged, so a store of the chain would read as `use` — the new arms start from fresh stores anyway.
+
+**Arms (added; the frozen table above is not edited).**
+
+| arm | k | scenes | configuration | question |
+|---|---|---|---|---|
+| Full2 | 3 | 2, then 1 | Full's defaults on commit 4 (`--arm B2`, plan choice by the agent, recovery on, policy d15) | the headline after the fixes; read beside Full |
+| A0-2 | 1 | 2, then 1 | Full2 with `--recovery off` | value of recovery after the fixes; read beside A0 |
+
+Run by Agent A with `scripts/run_agent.py` (one Molmo client at a time; the servers as they run; no restart), `.superpowers/sdd/2026-10-14-agent-v12-commit4/run_rerun.sh`; output directories `outputs/pilot/agent12_<scene>_{Full2,A02}`. A driver crash stops the chain and is reported; nothing is re-run under the same name.
+
+**Analysis (pre-declared, `.superpowers/sdd/2026-10-14-agent-v12-commit4/compare_rerun.py`, written before the run).** Per scene: the chosen plan's truth success per state (plans.eval `success`), questions and time from plans.jsonl; paired differences Full2 − Full on the shared (layout, k) (k = 0, 1, 2; n = 336 / 144) and A0-2 − A0 (k = 0; n = 112 / 48) with the parent-cluster bootstrap of `agent12_stats` (B = 2000, seed 20261011); the plan picks of Full2; wrong-object acts (`acted_on_wrong`) per step; the stores' `YesNoCheck.no_given_right|camera=wrist`, `Act.success|conclusion=infeasible,*`, `Reliability.weight|*` and `YesNoCheck.yes_given_wrong|*` entries; retired exemplars. The living-room gates G-1 … G-6 are not re-judged on Full2 (they were declared for Full); G-2's quantities are reported as observations.
+
+**Predictions (a miss is a miss).**
+- P1. Full2 chooses a preparation plan in ≥ 10 % of scene 1's states (Full: 0 %; the offline counterfactual on k = 0: 30 / 112).
+- P2. Full2 − Full ≥ +0.05 in scene 1 (point estimate; the counterfactual said +0.10 on k = 0; the noise floor δ = 0.089 makes the interval wide) and ≥ 0.00 in scene 2.
+- P3. In scene 1 the learned `YesNoCheck.no_given_right|camera=wrist` of Full2 lies in [0.05, 0.25] with n > N0 + 20 (the chain learned 0.012 against a truth of 0.137).
+- P4. In both scenes no `Reliability.weight` or `YesNoCheck.yes_given_wrong` entry of Full2 has n > N0, and an `Act.success|conclusion=infeasible,*` entry exists with n > N0.
+- P5. |Full2 − A0-2| ≤ 0.05 on k = 0 in scene 2 (the chain's Full − A0 = −0.083; the handler's share of the loss came with infeasible grasps).
+- P6. Wrong-object acts stay ≤ 1 % of Full2's steps in scene 1 (3 / 336 in Full) and no exemplar is retired in either scene.
+
+**Reading.** Full2 and A0-2 are a dated addition to the results document, beside Full and A0, never in their place; the counterfactual of the review stays an estimate. The kitchen asking rule (the user's decision 2, PROJECT.md D34) is not part of this amendment and does not change Full2.

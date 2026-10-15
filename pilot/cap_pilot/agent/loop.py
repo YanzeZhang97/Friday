@@ -286,8 +286,17 @@ class AgentStep:
                 lead_before, status_before_ask, nc_before = ob.leader()[0], ob.status, ob.name_class
                 res = self.skills.call("ask_user", ctx, ob, action.params.get("kind", "which"), belief=belief)
                 a_rec["result"] = res
-                if res.get("kind") == "which" and not res.get("skipped") and ob.human is not None and res.get("answer") not in ("none", "cannot tell"):
-                    upd("GroundHome.right", {"status": status_before_ask, "name_class": nc_before}, lead_before is not None and ob.human == lead_before.id, 1.0)   # commit 2: the question entries learn (spec v1.2 2.3)
+                if res.get("kind") == "which" and not res.get("skipped"):
+                    m = ctx.exemplar_matches.get(target)                                        # commit 4 (R-2): the answer is the label-free witness that grades this state's exemplar match
+                    if ob.human is not None and res.get("answer") not in ("none", "cannot tell"):
+                        upd("GroundHome.right", {"status": status_before_ask, "name_class": nc_before}, lead_before is not None and ob.human == lead_before.id, 1.0)   # commit 2: the question entries learn (spec v1.2 2.3)
+                        grade = None if m is None else bool(m.get("candidate") == ob.human)
+                    else:
+                        grade = False if (m is not None and res.get("answer") == "none" and m.get("candidate") in ob.refuted) else None
+                    if grade is not None:
+                        upd("ExemplarMatch.right", {}, grade, 1.0)
+                        if ctx.learn_knowledge and m.get("prompt") in ctx.knowledge.exemplars:
+                            a_rec["exemplar_match"] = ctx.knowledge.note_match(m["prompt"], m["exemplar"], grade)
                 if res.get("skipped"):                                                   # nothing visible to mark: no question asked, no time, no question spent (R-42)
                     ask_blocked = True; continue                                         # and none offered again in this step (R-43)
                 counters.questions += 1; charge(a_rec, cfg.ask_cost); self.asked_names.add(target)    # an answered question spends the name's task budget (commit 3 Task 2)
@@ -347,33 +356,31 @@ class AgentStep:
                 verdict = verdict_from(evidence, "placed", rel=rel)
                 if raised and verdict.outcome == "success" and verdict.identity_weight < action.params.get("min_verdict_weight", 0.9):
                     verdict = verdict_from(evidence + [], "placed", rel=rel); verdict.outcome = "ambiguous"; verdict.reason += "; raised threshold not met"
+                # commit 4 (R-3, leave-one-out): the yes/no sources are graded by the verdict of the evidence without them, so a 'no' before a placement
+                # with the agreement witness is a (no | right) pair although the step's own verdict is ambiguous; the only label-free identity label in
+                # this family is positive (placed with an identity witness), so P(no | right) is learned while (yes | wrong) and the verdict weights
+                # (Reliability.weight) keep their declared values. Commit 4 (R-2): closing on nothing is a body failure and labels no identity entry.
+                yesno = [e for e in evidence if e.kind.startswith("vlm_yesno") and e.payload.get("answer") in ("yes", "no")]
+                v_lab = verdict_from([e for e in evidence if e not in yesno], "placed", rel=rel) if yesno else verdict
+                label = True if (v_lab.outcome == "success" and v_lab.identity_weight >= WEIGHTS["agreement"]) else None
+                if label:
+                    for e in yesno:
+                        upd("YesNoCheck.no_given_right", {"camera": ("wrist" if e.kind.endswith("wrist") else "agent")}, e.payload["answer"] == "no", 1.0)
                 if verdict.outcome != "ambiguous":
                     lead = ob.leader()[0]
-                    conclusion = "ok" if not info.get("blocked") else ("blocked1" if len(info["blocked"]) == 1 else "blocked2+")      # the planner's conclusion the act ran under (spec v1.2 2.2 key; the clearance bin is logged, not a key)
+                    # the planner's conclusion the act ran under (spec v1.2 2.2 key; the clearance bin is logged, not a key); commit 4 (R-1): the act's own
+                    # rollout found no feasible grasp under the leaders -> `infeasible`, the key the plan choice scores, learned from the acts that run anyway
+                    conclusion = "infeasible" if info.get("grasp_ok_leaders") is False else ("ok" if not info.get("blocked") else ("blocked1" if len(info["blocked"]) == 1 else "blocked2+"))
                     upd("Act.success", {"conclusion": conclusion, "shape_bin": (lead.shape_bin if lead else None)}, verdict.outcome == "success", verdict.weight)
                     if verdict.outcome == "success":                                            # identity claims are confirmed only as far as an identity witness goes
                         for routine, cond in pending:
                             upd(routine, cond, True, verdict.identity_weight)
-                    elif verdict.reason == "closed_on_nothing":                                 # the leader's body was not there: the claims were wrong
-                        for routine, cond in pending:
-                            upd(routine, cond, False, verdict.weight)
-                    pending = []
-                    # commit 2 (spec v1.2 2.3): the yes/no sources learn from (answer, verdict) pairs; the verdict labels the leader right (placed with an
-                    # identity witness) or wrong (closed on nothing); other failures say nothing about identity
-                    label = True if (verdict.outcome == "success" and verdict.identity_weight >= WEIGHTS["agreement"]) else (False if verdict.reason == "closed_on_nothing" else None)
+                    pending = []                                                                 # a failed grasp says nothing about identity (commit 4, R-2)
                     if label is not None:
-                        for e in evidence:
-                            if e.kind.startswith("vlm_yesno") and e.payload.get("answer") in ("yes", "no"):
-                                cam = "wrist" if e.kind.endswith("wrist") else "agent"; ans = e.payload["answer"]
-                                if label:
-                                    upd("YesNoCheck.no_given_right", {"camera": cam}, ans == "no", 1.0)
-                                else:
-                                    upd("YesNoCheck.yes_given_wrong", {"camera": cam}, ans == "yes", 1.0)
-                                upd("Reliability.weight", {"source": e.kind, "direction": ans}, (ans == "yes") == label, 1.0)
                         if ob.human is None and lead is not None and lead_home is not None and lead.id == lead_home.id:          # the home leader was acted on: GroundHome.right learns from the verdict
                             upd("GroundHome.right", {"status": status_home, "name_class": ob.name_class}, label, 1.0)
-                        m = ctx.exemplar_matches.get(target)                                                                    # commit 2 Task 6: the exemplar's match judged by the verdict
-                        if m is not None and lead is not None and m.get("candidate") == lead.id:
+                        m = ctx.exemplar_matches.get(target)                                                                    # commit 2 Task 6: the exemplar's match judged by the verdict, unless an answer graded it (commit 4)
+                        if m is not None and ob.human is None and lead is not None and m.get("candidate") == lead.id:
                             upd("ExemplarMatch.right", {}, label, 1.0)
                             if ctx.learn_knowledge and m.get("prompt") in ctx.knowledge.exemplars:
                                 a_rec["exemplar_match"] = ctx.knowledge.note_match(m["prompt"], m["exemplar"], label)
