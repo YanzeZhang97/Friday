@@ -27,6 +27,9 @@ numbers. Every number of this document depends on the privileges of Section 8 un
 | full-noask-F | F | 1–10 | 300 | same | 27.4 s | 2.29 h | 0, invalid 0 |
 | frozen-noask | L | 1–20 | 600 | declared priors, no store, no learning | 28.5 s | 4.75 h | 0, invalid 0 |
 
+Note (2026-10-14): "no learning" holds for the capability table; the amodal corrector and the environment knowledge learned within the run in every arm
+(Section 8, the addition of 2026-10-14).
+
 Verification (from the rows): every arm has as many rows as states in all five files, distinct layout ids, no `error` field in any eval row, a log
 ending "done … invalid states 0", and the same pinned code hashes (`meta.code`). Catalogue 9abe6db27e5d, specs 752b833c5b67, camera set 0c46bc3d in
 every arm. All six graspable objects were perceived in every episode (six objects in the home belief and in the planning poses, none parked).
@@ -247,6 +250,19 @@ pose read from the simulator's site, the table height measured from the resting 
 the corrector learned in the living room was loaded and used here (k ≈ 0.19–0.24 against 0.04 fresh). No effect on grounding was measurable (identical
 statuses, Section 6), but it is the one memory that crossed the room unchecked.
 
+*Added 2026-10-14 (B; from the stores and the step rows, no new run).* The same two memories made the learning and the frozen arm unequal in a way the
+design did not intend. The frozen arm's `learn = False` stops the capability table only: the corrector, the environment knowledge (extents) and the
+cases are written in every arm (`loop.py`: `corrector.frozen` and `learn_knowledge` follow `--memory-freeze` / `--memory-off`, not the arm). So
+frozen-noask learned its corrector within the run from zero (228 contact observations), while the three hot-started arms began with the living room's
+143 observations (medium | low 40, flat 102, medium | mid 1; none for tall objects) and kept learning (full-noask: 1034 updates). Final k per bin,
+full-noask / frozen-noask: medium | low 0.243 / 0.234; tall | low 0.195 / 0.077 (691 / 205 observations); the flat bins (0.015, 0.048, −0.005) exist
+in the learning arm only. The correction is k × D along the viewing direction, D the cloud's depth extent (median 36 mm for the tall bin, 62 mm for
+medium): over the run the correction applied to tall objects was 6.1 mm at the median in full-noask (p90 11.1 mm) against 1.5 mm (p90 3.9 mm) in
+frozen-noask, and at the end of the runs the two arms' tall | low corrections differed by 4.3 mm at the median D. The environment knowledge differs
+likewise (extent records medium 89 / flat 178 / tall 519 against 7 / 13 / 198; the extent check uses 2 × p90 after 5 records). Neither memory enters
+grounding (Section 6: identical statuses in the two arms), the corrections are below 1 cm, and their effect on grasp success was not measured. Recorded
+as a known issue (Section 10, item 4): "frozen" held for the table only, and the hot start carried unstamped tool content into the room.
+
 ## 9. Reading
 
 - The agent, unchanged from the living room, completes 1500 LIBERO-Pro episodes at 0.745 collision-free success and holds under the two perturbations
@@ -268,6 +284,8 @@ statuses, Section 6), but it is the one memory that crossed the room unchecked.
 2. **The `grounding` label** (Section 3): count the target's grasp attempts only, or footnote the 219 / 192 pair wherever Table B2's stages are cited.
 3. **Butter** (Section 3): the executor's Cartesian approach to a 1.7 cm box; fix under a new arm name with a dated amendment, re-run the three butter
    tasks (150 states).
-4. **Corrector and knowledge stamps** (Section 8).
+4. **Corrector and knowledge stamps, and the frozen arm's scope** (Section 8; extended 2026-10-14): stamp both memories under the read rule, and let a
+   frozen arm freeze the corrector and the knowledge as well (today `--memory-freeze` does, the arm does not), so that "frozen" means every memory;
+   until then frozen-noask reads "table frozen, corrector and knowledge learned within the run".
 5. **Perception recall**: 46 targets with no candidate; the camera-set experiment of B-0056 (c) addresses the same cause.
 6. VLA replay rows (separate spec) and Commission2 remain as planned.
