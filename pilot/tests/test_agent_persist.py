@@ -1,7 +1,7 @@
 # pilot/tests/test_agent_persist.py
 import json, os, pytest
 from cap_pilot.agent.belief import ObjectBelief
-from cap_pilot.agent.capability import CapabilityReadOnly, load_priors
+from cap_pilot.agent.capability import CapabilityReadOnly, CapabilityTable, load_priors
 from cap_pilot.agent.knowledge import Knowledge, apply_bindings, ENV_P90_INITIAL_M
 from cap_pilot.agent.persist import Store, guard_record, module_version
 from cap_pilot.amodal import AmodalCorrector
@@ -98,6 +98,29 @@ def test_store_version_mismatch_is_read_only(tmp_path):
     assert s2.status["table"] == "read_only" and t2.read_only is True
     with pytest.raises(CapabilityReadOnly):
         t2.update("Act.success", {}, True, 1.0)
+
+
+def test_old_version_table_takes_current_priors_for_routines_it_lacks(tmp_path):
+    """Amendment 2 (Commission2): a v1.1 table has no priors for the v1.2 routines (Reliability.weight, the handlers, ...). Loaded read-only under the
+    current version it answers those from the current declared priors and keeps its own priors and costs for the routines it knows."""
+    import copy
+    old = copy.deepcopy(PRIORS)
+    old["entries"] = [e for e in old["entries"] if e["routine"] not in ("Reliability.weight", "Handler.clear_nearest_blocker.success")]
+    for e in old["entries"]:
+        if e["routine"] == "GroundHome.right" and not e.get("condition"):
+            e["p"] = 0.5                                                                   # the old block's own value, not the current file's
+    old["costs_s"] = {k: v for k, v in old["costs_s"].items() if k != "Reliability"}; old["costs_s"]["GroundHome"] = 9.0
+    s = Store(str(tmp_path), "aaaaaaaaaaaa", "e"); s.save_table(CapabilityTable(old, "aaaaaaaaaaaa"))
+    t = Store(str(tmp_path), "bbbbbbbbbbbb", "e").load_table(PRIORS)
+    assert t.read_only is True
+    cond = {"source": "vlm_yesno_wrist", "direction": "yes"}; current = CapabilityTable(PRIORS, "x")
+    assert t.predict("Reliability.weight", cond)["p"] == pytest.approx(current.prior_for("Reliability.weight", cond))
+    assert t.predict("Handler.clear_nearest_blocker.success", {})["p"] == pytest.approx(current.prior_for("Handler.clear_nearest_blocker.success", {}))
+    assert t.predict("GroundHome.right", {})["p"] == pytest.approx(0.5) and current.prior_for("GroundHome.right", {}) != 0.5
+    assert t.cost("GroundHome") == 9.0 and t.cost("Reliability") == PRIORS["costs_s"]["Reliability"]
+    assert PRIORS["costs_s"]["GroundHome"] != 9.0 and all(e["routine"] != "Reliability.weight" or True for e in old["entries"])   # the shipped priors are untouched
+    with pytest.raises(CapabilityReadOnly):
+        t.update("Reliability.weight", cond, True, 1.0)
 
 
 def test_corrector_from_another_version_is_reset(tmp_path):

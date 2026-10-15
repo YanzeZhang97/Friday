@@ -59,6 +59,12 @@ class Store:
         t = CapabilityTable.from_dict(json.load(open(p)))
         if t.version != self.version:
             t.read_only = True; self.status["table"] = "read_only"
+            # Amendment 2 (Commission2, 2026-10-12): a table of another module version keeps its own priors for the routines it knows and takes the
+            # current declared priors for the routines it does not (v1.1's block has none for the v1.2 routines, e.g. Reliability.weight); same for costs
+            known = {e["routine"] for e in t.priors.get("entries", [])}
+            t.priors["entries"] = list(t.priors.get("entries", [])) + [e for e in priors.get("entries", []) if e["routine"] not in known]
+            for k, v in (priors.get("costs_s") or {}).items():
+                t.priors.setdefault("costs_s", {}).setdefault(k, v)
         else:
             self.status["table"] = "loaded"
         self._write_meta()

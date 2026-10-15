@@ -14,9 +14,9 @@ from cap_pilot import agent_stats as AS
 from cap_pilot.perception_stats import cluster_bootstrap_mean
 from cap_pilot.agent.stamps import read_rule
 
-ARMS = ("Full", "Fullrep", "Fullforced", "B1", "Frozenall", "Commission", "noT", "noE", "A0", "neverask", "alwaysask", "askcontest", "oracleid")
+ARMS = ("Full", "Fullrep", "Fullforced", "B1", "Frozenall", "Commission", "Commission2", "noT", "noE", "A0", "neverask", "alwaysask", "askcontest", "oracleid")
 ARM_QUESTION = {"Full": "headline", "Fullrep": "noise floor", "Fullforced": "continuity with v1.1 (per plan)", "B1": "open-loop precedent", "Frozenall": "C2: declared priors, nothing learned",
-                "Commission": "parameters measured once (v1.1 store, frozen)", "noT": "tool entries frozen", "noE": "no binding or exemplar reuse", "A0": "value of recovery",
+                "Commission": "parameters measured once (v1.1 store, frozen)", "Commission2": "parameters measured once (v1.1 store, frozen; loader of amendment 2)", "noT": "tool entries frozen", "noE": "no binding or exemplar reuse", "A0": "value of recovery",
                 "neverask": "the frontier's left end (abstains)", "alwaysask": "the frontier's right end", "askcontest": "KnowNo's rule on our belief", "oracleid": "identity ceiling (evaluation only)"}
 FRONTIER = ("neverask", "askcontest", "alwaysask")
 SCENES = ("scene1", "scene2")
@@ -330,7 +330,7 @@ def report(runs: dict, v11: dict | None = None, missing: dict | None = None, n_b
                 R["memory"] = memory_content(arms["Full"], n_perm)
             R["c4"] = camera_set_statement(arms["Full"]["store_dir"])
         for a in arms:
-            if a in ("Full", "Fullrep", "Frozenall", "Commission", "alwaysask", "askcontest"):
+            if a in ("Full", "Fullrep", "Frozenall", "Commission", "Commission2", "alwaysask", "askcontest"):
                 R["slope"][a] = question_slope(E[a]["per_state"], n_boot, seed)
             if arms[a]["plans_rows"] and arms[a]["plans_eval_rows"]:
                 R["lambda"][a] = lambda_rescore(arms[a]["plans_rows"], arms[a]["plans_eval_rows"], LAMBDAS)
