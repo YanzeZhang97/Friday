@@ -508,3 +508,132 @@ observations (the gate was declared for Full and is not re-judged): 2.7 per thou
 `.superpowers/sdd/2026-10-14-agent-v12-commit4/{progress.md,compare_rerun.py,run_rerun.sh,analyze_rerun.py,arm_stats.py}`; chain log
 `outputs/pilot/rerun_c4_chain.log`; per-arm logs `outputs/pilot/agent12_<scene>_{Full2,A02}.log`; pre-declaration page sha1 after Amendment A-1
 7dc4bb8568e3121dd030887ba00edfc48a73045a.
+
+## 11. Dated addition (2026-10-16, Agent A): commit 5 and the arm Full3 (pre-declaration Amendment A-2)
+
+**What changed.** The user's decision of 2026-10-15 (PROJECT.md D35) after Section 10: the handler path (R-5) as commit 5 with a new arm, over the
+kitchen-first alternative. Diagnosis from the rows of Section 10's arms (ledger `.superpowers/sdd/2026-10-15-agent-v12-commit5/progress.md`): every
+handler loss of Full2 against A0-2 on k = 0 (7 of scene 1's 9 handler differences, 1 in scene 2) was a blocked act that `clear_nearest_blocker`
+relocated before the grasp (the target's grasp then failed: grasp_plan, grasp_exec, lift), while A0-2 placed the same state after v1.1's remedy (the
+blocked neighbours' marked check, then the leaders-only retry). Blocked steps by remedy — scene 1: relocation 17 of 54 placed (0.31; Full2), check 12
+of 21 (0.57; A0-2); scene 2: 8 of 12 against 5 of 5. `blocked` (R-26) is an identity signal (an alternative of a contested neighbour would take another
+grasp or none), and the loop treated it as a physical block (relocate first, unconditionally). Commit 5 (16e5723, module version `727ba304e914`; core
+`027d64253e12`; the executor-group version moved to `8a30bdc7af8d` only because `agent/routines.py` is pinned in that group and gained the skill
+function, every executor module proper byte-identical; perception `5508f0f5a973` unchanged): `verify_then_retry` is a named skill with its own entry;
+after `blocked` the loop ranks the two remedies by the rule of spec §3 on their entries at the failure signature σ — success within ε, then expected
+questions (none for either), then expected time (the check's declared 1.2 s per neighbour; the relocation's measured seconds, declared 16 s = the
+chain's relocation median before a run's first) — and the chosen remedy's entry learns from the act that follows it; both priors 0.5 (declared
+uninformative, as commit 2 declared the handlers'), so at the prior the check runs first and the relocation runs where the memory has seen the check
+fail at σ (p < 0.48). `reperceive_then_grasp` after `no_hold` or a lost hold is unchanged; the recovery-off path is unchanged (A0-2 not re-run). Six
+tests watched to fail first (`tests/test_agent_commit5.py`), two old expectations changed; fast suite 480 passed / 54 skipped. Spec §2.2 carries the
+dated addition; the pre-declaration page's Amendment A-2 (page sha1 46aa04d23e8f0a1b7c32f3d35f5f32c8f2ad3d77) fixed the arm, the analysis
+(`compare_rerun3.py`) and the predictions Q1–Q6 before any state ran.
+
+**Runs.** `run_rerun3.sh`, 2026-10-15 18:45:03 to 10-16 00:05:10 CDT, scene 2 then scene 1, Full3 (k = 3): scene 2 144 states 18:45:15–20:10:48
+(5133 s wall, 35.6 s per state), scene 1 336 states 20:11:00–00:05:09 (14049 s, 41.8 s per state); both exit 0; `meta.json` module version
+`727ba304e914` in both; the default `order_seed`, so the state order is Full2's. One Molmo client at a time; the servers as they ran (nothing
+restarted); the client's EGL rendering on GPU 1 (≈ 0.5 GB).
+
+**Per arm** (the columns of Section 3; Full2 and A0-2 repeated from Section 10 for reading).
+
+| scene | arm | states | success per state [95 %] | questions per episode | time per episode, mean [95 %] / median (s) | wrong-target steps per 1000 (count) | target right before act | successes per hour | plan picks |
+|---|---|---|---|---|---|---|---|---|---|
+| 1 | Full2 (§10) | 336 (k = 0, 1, 2) | 0.729 [0.649, 0.804] | 0.31 [0.22, 0.39] | 27.3 [24.3, 30.5] / 17.0 | 2.7 (1 of 365) | 0.997 [0.991, 1.000] | 96.0 | direct 252, prep_o1 32, prep_o2 52 |
+| 1 | **Full3** | 336 (k = 0, 1, 2) | **0.777 [0.693, 0.851]** | 0.29 [0.21, 0.37] | 24.9 [22.0, 28.0] / 16.1 | 2.6 (1 of 378) | 0.997 [0.992, 1.000] | 112.1 | direct 252, prep_o1 32, prep_o2 52 |
+| 1 | A0-2 (§10) | 112 (k = 0) | 0.786 [0.688, 0.875] | 0.27 [0.18, 0.36] | 24.6 [21.6, 27.9] / 15.8 | 7.7 (1 of 130) | 0.992 [0.976, 1.000] | 114.9 | direct 81, prep_o1 13, prep_o2 18 |
+| 2 | Full2 (§10) | 144 (k = 0, 1, 2) | 0.924 [0.875, 0.965] | 0.17 [0.06, 0.31] | 20.8 [16.3, 25.6] / 15.3 | 0.0 (0 of 149) | 1.000 [1.000, 1.000] | 160.0 | direct 137, prep_o1 4, prep_o2 3 |
+| 2 | **Full3** | 144 (k = 0, 1, 2) | **0.931 [0.882, 0.972]** | 0.17 [0.05, 0.31] | 19.6 [15.7, 24.0] / 15.3 | 6.7 (1 of 150) | 0.993 [0.980, 1.000] | 171.0 | direct 137, prep_o1 4, prep_o2 3 |
+| 2 | A0-2 (§10) | 48 (k = 0) | 0.979 [0.938, 1.000] | 0.17 [0.06, 0.29] | 20.5 [16.5, 25.1] / 15.3 | 0.0 (0 of 51) | 1.000 [1.000, 1.000] | 171.6 | direct 45, prep_o1 1, prep_o2 2 |
+
+Per k, Full3 scene 1: 0.786 / 0.768 / 0.777 (Full2 0.741 / 0.714 / 0.732); scene 2: 0.938 / 0.917 / 0.938 (Full2 0.917 / 0.917 / 0.938). Full3's plan
+picks equal Full2's state by state (commit 5 acts after the plan is chosen).
+
+**Paired differences** (parent-cluster bootstrap, B = 2000, seed 20261011).
+
+| a − b | pairs | success | questions | time (s) |
+|---|---|---|---|---|
+| Full3 − Full2, scene 1 | 336 (k = 0, 1, 2) | **+0.048 [+0.021, +0.077]** | −0.01 [−0.04, +0.01] | **−2.4 [−3.9, −1.0]** |
+| Full3 − Full2, scene 1, k = 0 | 112 | +0.045 [0.000, +0.089] (0.786 vs 0.741) | | |
+| Full3 − Full2, scene 2 | 144 (k = 0, 1, 2) | +0.007 [−0.014, +0.028] | −0.01 [−0.03, +0.01] | −1.2 [−3.0, +0.3] |
+| Full3 − Full2, scene 2, k = 0 | 48 | +0.021 [0.000, +0.063] | | |
+| Full3 − A0-2, scene 1 | 112 (k = 0) | **0.000 [−0.036, +0.036]** (0.786 vs 0.786) | | |
+| Full3 − A0-2, scene 2 | 48 (k = 0) | −0.042 [−0.104, 0.000] (0.938 vs 0.979) | | |
+| Full3 − Full (chain), scene 1, per k | 112 each | k = 0: +0.089 [+0.018, +0.161]; k = 1: +0.071 [+0.018, +0.134]; k = 2: +0.098 [+0.027, +0.170] | | |
+| Full3 − Full (chain), scene 2, per k | 48 each | k = 0: +0.063 [0.000, +0.126]; k = 1: +0.021 [−0.042, +0.083]; k = 2: +0.042 [0.000, +0.104] | | |
+
+**Where the movement is.** Scene 1: in the 54 states where Full2 had relocated a blocker, Full3 − Full2 = +0.296 [+0.143, +0.462] (17 won, 1 lost,
+36 equal); the other 282 states are identical state by state (+0.000, every outcome the same: the two arms share the state order and diverge only
+where the code path differs). Scene 2: the 12 relocated states +0.083 (2 won, 1 lost), the other 132 identical. Against the chain's Full, the gain of
+Full3 sits in the preparation states (84 states: 0.476 vs 0.167, paired +0.310 [+0.133, +0.481]; Full2 had 0.321 there), the direct states at +0.012
+[−0.007, +0.033] (0.877 vs 0.865). Against A0-2 on k = 0: scene 1 is a tie (107 equal, 2 won, 2 lost — one after a closed-on-nothing re-perception,
+one with a different plan); scene 2's two lost states (`scene2-butter_1-2028-018B` grasp_plan, `scene2-orange_juice_1-2028-009A` release) are the same
+two that Full2 lost without any handler — the trajectory's noise between a k = 3 and a k = 1 run, not the handlers.
+
+**Blocked steps by remedy.** Full3 chose the check in every blocked step that had a choice: scene 1 56 of 56 (by signature blocked1/flat 24,
+blocked1/medium 24, blocked2+/flat 5, blocked2+/medium 3), scene 2 12 of 12; the relocation was never chosen (no check entry fell below 0.48), so
+`cost:Handler` was never measured and no relocation entry learned. Outcomes of the blocked steps (agent verdict; the executor's truth of the last
+call): scene 1 Full3 success 36 / ambiguous 11 / failure 8 / abstained 1 (truth 47 of 56 = 0.84) against Full2's relocation 17 / 8 / 31 (truth 25 of 56
+= 0.45) and A0-2's check 12 / 3 / 6 (truth 15 of 21); scene 2 Full3 11 / 0 / 1 (truth 11 of 12) against Full2 8 / 2 / 2 (truth 10 of 12). Two further
+blocked steps of scene 1 had no choice (a second block in the same step; the check as before).
+
+**Stores (Full3).** `Handler.verify_then_retry.success` learned per signature: scene 1 blocked1/flat 0.62 (n 34), blocked1/medium 0.74 (n 34),
+blocked2+/flat 0.67 (n 15), blocked2+/medium 0.62 (n 13); scene 2 0.54–0.64 (n 12–14). `Handler.reperceive_then_grasp.success` in scene 1:
+no_hold/flat 0.50 (n 12), no_hold/medium 0.55 (n 11), lift/medium 0.54 (n 13), transport_exec/medium 0.62 (n 13). `Act.success|conclusion=infeasible,flat`
+0.034 (n 29), `…,medium` 0.091 (n 11); wrist `no_given_right` 0.235 (n 337; the rows' truth 79 of 358 = 0.221); `cost:Act` 13.5 s (n 382). Observation
+on the `no_hold` remedy (unchanged by commit 5): in scene 1 "leader refuted, re-perceived" ran in 14 steps → 1 success, 8 abstained, 3 infeasible,
+1 failure, 1 ambiguous; "re-perceived" after a lost hold in 6 → 4 successes; in scene 2 one of each, both failures (one of them the scene's
+wrong-object act, below).
+
+**Exemplars and wrong-object acts — with a correction to Section 10.** Wrong-object acts: scene 1 1 of 378 steps (`standard-2026-007B` k = 0, the
+same phantom-candidate grasp as Full2's); scene 2 1 of 150 (`scene2-milk_1-2028-016A` k = 1: after a closed-on-nothing, the re-perception's new leader
+was the orange juice; lift failed). G-2's quantities (observations): 2.6 per thousand and 0.997 [0.992, 1.000] in scene 1; 6.7 and 0.993 [0.980,
+1.000] in scene 2. Exemplars: scene 1 graded 261 right / 5 wrong, two retired (a cream cheese box exemplar, 69 uses, 2 wrong; a tomato sauce exemplar,
+3 uses, 2 wrong); scene 2 96 right / 0 wrong, none retired. **Checked against the landings (evaluation only: the matched candidate of the episode row
+against `candidate_landings`), four of Full3's five "wrong match" grades are untruthful, and so are three of Full2's four. Section 10's sentence "all
+four 'wrong match' grades were truthful" was wrong, and the retirement is not a threshold effect but a grading defect of commit 4's rule (R-2), in two
+forms (finding R-8):** (i) after a grasp closed on nothing, the belief-level refutation (commit 4, ruling 2) puts the matched candidate — the right
+body (`standard-2026-007B` k = 1 and k = 2 in both arms, `standard-2026-014B` k = 2 in Full3) — into the refuted list; the question then draws only
+the remaining candidate, the task giver rightly answers "none" about it, and the grading (`matched candidate in ob.refuted`) counts that answer
+against the match; (ii) with two candidates on one body (`swap-2027-005B` k = 1: alphabet_soup_1#1 and #2 both on the soup), the task giver's letter
+names one of them and the grade compares candidate ids, so the other duplicate's match is "wrong". The one truthful grade (`standard-2026-014B` k = 1)
+matched a phantom. The retired cream cheese exemplar was right in every graded use in both arms (66 of 66 in Full2, 69 of 69 in Full3). The label-free
+fix is to grade a "none" only against the candidates that answer drew, and to treat a pick as confirming a body rather than a candidate id (a duplicate
+inside the picked candidate's extent is not refuted); it is not made here (the arms are run) and goes to the user as a candidate commit 6, or to the
+kitchen spec together with the retirement rule. The effect on the headline is small (losing the exemplar costs later states a match, not a success),
+and none of Q1–Q6 depends on it.
+
+**Predictions (Amendment A-2; a miss is a miss).**
+
+| id | statement | observed | met |
+|---|---|---|---|
+| Q1 | the check remedy chosen in every blocked step of scene 2 and in ≥ 60 % of scene 1's | 100 % in both scenes (12 of 12; 56 of 56) | **met** |
+| Q2 | Full3 − Full2 ≥ +0.02 in scene 1 and ≥ 0.00 in scene 2 (point, all k) | +0.048 [+0.021, +0.077]; +0.007 [−0.014, +0.028] | **met** |
+| Q3 | \|Full3 − A0-2\| ≤ 0.03 in scene 1 and ≤ 0.05 in scene 2 on k = 0 (point) | 0.000 [−0.036, +0.036]; −0.042 [−0.104, 0.000] | **met** |
+| Q4 | a `verify_then_retry` entry learned (n > N0) in both scenes; no relocation entry learned in scene 2 | four entries per scene (n 12–34); none | **met** |
+| Q5 | Full3 − Full2 time per state ≤ 0 in scene 1 (point) | −2.4 s [−3.9, −1.0] | **met** |
+| Q6 | wrong-object acts ≤ 1 % of Full3's steps in scene 1 | 0.26 % (1 of 378) | **met** |
+
+**Reading.**
+- The handler loss of Section 10 is gone, and it went the way the spec names: the memory, not a hard-wired order, decides which remedy to try, and
+  with uninformative priors the cheaper remedy runs first; nothing in the living room taught the agent to relocate (the check's learned success stayed
+  at 0.62–0.74), so the relocation never ran. Full3 is the best chosen-plan arm so far in both scenes (0.777 and 0.931 over all k; 0.786 and 0.938 at
+  k = 0).
+- Recovery is now neutral rather than a loss: Full3 = A0-2 at k = 0 in scene 1, and the scene-2 gap is two trajectory states. With the check chosen
+  everywhere, Full3's blocked path is A0-2's, so the only recovery left to measure is `reperceive_then_grasp`, whose steps rarely end in a placement
+  (1 of 14 after a closed-on-nothing in scene 1); its value is still undemonstrated, and R-5's second observation (the human witness dropped at
+  re-perception) stands.
+- Against the chain's Full, commits 4 and 5 together are worth +0.089 [+0.018, +0.161] in scene 1 at k = 0 (+0.071 / +0.098 at k = 1 / 2), i.e. at the
+  noise floor δ = 0.089 of Section 2 rather than inside it as in Section 10; all of it sits in the preparation states (+0.310 on 84 states), the direct
+  states unchanged. Scene 2 moves by +0.02 to +0.06 per k.
+- Costs fell: −2.4 s per state and −0.01 questions in scene 1 (successes per hour 96 → 112), −1.2 s in scene 2.
+- R-8 corrects Section 10's P6 reading: the exemplar retirements are grading defects of commit 4, not threshold effects; the fix is label-free and small,
+  and whether it is commit 6 or a kitchen-spec rule is the user's call.
+- Not re-judged: gates G-1 … G-6; the chain's arms and Section 10's arms stay as reported; Commission2's row (Amendment 2) is still B's to fill
+  (A-0037) or will be added with the R-7 caveat.
+
+**Provenance.** Code 16e5723 (commit 5; `pilot/cap_pilot/agent/{decide,loop,routines,registry}.py`, `priors_v1.json`, tests
+`pilot/tests/test_agent_commit5.py`, `pilot/tests/test_agent_{handlers,registry}.py`; fast suite 480 passed / 54 skipped on `main`); spec dated
+addition §2.2; ledger and scripts `.superpowers/sdd/2026-10-15-agent-v12-commit5/{progress.md,compare_rerun3.py,run_rerun3.sh,diag_handlers.py,diag2.py,diag3.py,arm_stats3.py,analyze_rerun3.py}`;
+chain log `outputs/pilot/rerun_c5_chain.log`; per-arm logs `outputs/pilot/agent12_<scene>_Full3.log`; comparison `outputs/pilot/agent12_rerun_c5.{json,txt}`;
+pre-declaration page sha1 after Amendment A-2 46aa04d23e8f0a1b7c32f3d35f5f32c8f2ad3d77. The R-8 check: every `ExemplarMatch.right` update graded
+False, the matched candidate of the episode row against its landing in `steps.eval.jsonl` (evaluation only; the same check on Full2's rows).
