@@ -1,0 +1,24 @@
+# uv overrides for ASPIRE-v1's scripts/bootstrap_behavior.sh (Friday, 2026-11-09 / 2026-11-10).
+# Use:  UV_OVERRIDE=<this file> bash scripts/bootstrap_behavior.sh ...
+# The script sets UV_CONSTRAINT itself and leaves UV_OVERRIDE alone, so no ASPIRE-v1 file is edited.
+#
+# Why: ASPIRE v1.0 locks BEHAVIOR-1K at b197991 (OmniGibson 3.9.2, 2026-08-24). Two dependencies of
+# that release moved afterwards. Upstream BEHAVIOR-1K fixed both on the same Python 3.11 +
+# Isaac Sim 5.1.0 line (v3.9.4, 2026-10-30); ASPIRE v1.0 has no update yet.
+#
+# 1. lerobot. OmniGibson 3.9.2 depends on
+#      lerobot[dataset] @ git+https://github.com/wensi-ai/lerobot@release/b1k
+#    a moving branch. On 2026-10-29 it was moved onto upstream lerobot main (0.6.2, Python >= 3.12),
+#    which cannot be installed beside the cp311-only Isaac Sim 5.1 wheels. v3.9.4 pins the commit
+#    below, the head of release/b1k-challenge-2026 (lerobot 0.5.2, Python >= 3.11).
+#    The av-dep extra has to be named here: a uv override replaces every requirement on lerobot,
+#    including the `lerobot[av-dep]` that lerobot's own dataset extra refers to. With
+#    `lerobot[dataset]` alone PyAV is never installed and `import omnigibson` fails on `import av`.
+#    av-dep is the only self-reference inside the dataset extra at this commit.
+lerobot[dataset,av-dep] @ git+https://github.com/wensi-ai/lerobot@436812bd8ee39b768c645c248c91f1330834e687
+#
+# 2. pyarrow. pyarrow 26 (first released 2026-10-09) requires NumPy >= 2, while Isaac Sim 5.1 pins
+#    NumPy 1.26: `import pyarrow` and `import datasets` then raise ImportError. Upstream pinned
+#    pyarrow<26 on 2026-10-15 (BEHAVIOR-1K #2369). The lower bound repeats the one that datasets and
+#    lerobot declare, because an override replaces their bounds as well.
+pyarrow>=21.0.0,<26
