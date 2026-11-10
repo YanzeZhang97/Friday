@@ -254,3 +254,185 @@ No perception service was used, no grasp was planned and no program ran on BEHAV
 plan checks that each task resets, steps and returns observations of the right shape. It says nothing
 about whether a task can be solved. `scripts/validate_behavior.sh pickup` (the one program case) was
 not run and is not covered by the launcher.
+
+## Addition, 2026-11-10 02:19 CST: why the two shipped drawer examples fail here (read from the records, CPU only)
+
+**Scope.** The user's ruling of 2026-11-09 left the two failing drawer examples to M0.5. This section
+goes one step beyond that ruling: it reads the records that the failed runs of 2026-11-09 left under
+`validation-artifacts/run-check/` and replays the arm's motion on the CPU. No GPU was used, no service
+was called, no scene was rendered, nothing in ASPIRE-v1 was changed and no fix was applied. GPU memory
+(27,139 and 28,931 MiB) and ASPIRE-v1's `git status` were identical before and after. The user is told
+in the report of the same date.
+
+**Who may read this section.** It is the operator's diagnosis. If repairing `open_middle_drawer.py` is
+later used to try out the inherited actor workflow (the fallback of section 10.1 of
+`docs/research/2026-11-09-friday-aspire-searchable-skills-plan.md`), this file, the `checks/` folder
+and the entries in `PROJECT.md` and `docs/agents/agent-a.md` that repeat it must stay outside
+everything the actor can read. Otherwise the trial measures nothing.
+
+**Molmo.** The user ordered the Molmo server started again; it has run since 01:27 CST (GPU 0,
+27,139 MiB). That settles item 2 of "Left for the user to decide" above. While it runs, Isaac Sim fits
+on neither card.
+
+### What failed
+
+Runs of 2026-11-09 23:09 to 23:12 CST with the command line's default `--init-mode saved`:
+
+| Example | Task | Seeds | Outcome | Steps used |
+| --- | --- | --- | --- | --- |
+| `open_middle_drawer.py` | `libero_goal_swap:0` | 1, 2, 3 | no task success; the program ended by itself | 180, 182, 184 |
+| `put_bowl_in_bottom_drawer.py` | `libero_10_swap:3` | 1 | no task success; the episode ran out of steps | 990 |
+| `close_microwave.py` | `libero_90:33` | 1, 2 | task success | 258, 247 |
+
+### Middle drawer: the wrist turn is longer than one trajectory call can travel
+
+The program first moves the gripper above the handle (line 62, succeeds in 37, 38 and 40 steps). Line
+70 then asks for the same position with the gripper turned from pointing down to pointing forward:
+`move_to_pose(Pose(..., forward, frame), tolerance=0.04, max_steps=400)`. That call returns
+`timeout` ("final trajectory waypoint did not converge") in all three seeds. Line 76 returns on the
+failure, and the program makes one attempt, so the run ends there.
+
+The cause is a mismatch between how fast the trajectory asks the arm to move and how fast this
+controller moves it:
+
+1. **Planner.** Joint interpolation with at most 0.05 rad per waypoint and 0.05 s per waypoint, a
+   nominal 1 rad/s. The turn becomes 24, 25 and 25 waypoints.
+2. **Executor** (`src/cap_harness/libero/adapter.py`, constants at lines 32 and 33, loop at lines 810
+   to 880). One control step per waypoint, then at most 119 more steps on the last waypoint until
+   the largest joint error is 0.01 rad or less. The budget is the number of waypoints plus 119.
+3. **Action rule** (`src/cap_harness/libero/codec.py`, line 150). Action = (target - current) x 20 Hz,
+   clipped to [-1, 1].
+4. **Controller** (robosuite `JOINT_POSITION`, `controllers/config/joint_position.json` and
+   `controllers/joint_pos.py`). Each step sets the goal to the current joint angle plus at most
+   0.05 rad, with kp 50 and critical damping (kd = 2 x sqrt(kp) = 14.1). A constant error of 0.05 rad
+   gives a top speed of kp x 0.05 / kd = 0.177 rad/s. The speed measured in the replay is 0.157 to
+   0.161 rad/s on joints 1 to 3 and 0.143 to 0.151 rad/s on joints 5 to 7.
+5. **The program's limits never reach the executor** (`src/cap_harness/api.py`, `move_to_pose`, lines
+   1305 to 1360). `max_steps` is compared only with the number of waypoints, and `tolerance` is
+   checked only after the executor has returned without an error. `execute_trajectory` is called with
+   the trajectory alone.
+
+So the arm gets about 143 steps (7.2 s) at about 0.15 rad/s, which is about 1.0 to 1.1 rad of travel,
+and the turn needs 1.18 to 1.25 rad on its longest joint. At the timeout the arm is still moving at
+about 0.14 to 0.15 rad/s, and nothing is in its way.
+
+| | Seed 1 | Seed 2 | Seed 3 |
+| --- | --- | --- | --- |
+| Waypoints of the turn | 24 | 25 | 25 |
+| Step budget, equal to the steps recorded | 143 | 144 | 144 |
+| Largest joint travel asked (rad) | 1.184 | 1.224 | 1.248 |
+| Largest joint error at the timeout, recorded (rad) | 0.122 | 0.149 | 0.146 |
+| The same in the CPU replay (rad) | 0.124 | 0.143 | 0.142 |
+| Joint speeds at the timeout, recorded, joints 3 / 5 / 7 (rad/s) | +0.073 / -0.146 / +0.139 | +0.153 / -0.141 / +0.141 | +0.153 / -0.141 / +0.141 |
+| Replay with the hold allowed to run on: steps until it converges | 163 | 166 | 166 |
+| Longest travel that converges in one call, replay (rad) | 1.006 | 1.040 | 1.061 |
+| Shortest travel tried that times out, replay (rad) | 1.066 | 1.102 | 1.124 |
+| The same target asked again after the timeout, replay | converges in 20 steps | 22 steps | 22 steps |
+
+The travel rows come from replaying the recorded move shortened to 0.70 to 1.00 of its length in
+steps of 0.05: 0.85 converges and 0.90 times out in all three seeds. The turn is therefore 11 to
+18 percent longer than one call can carry from that start.
+
+**What the replay is.** robosuite's Panda with the same controller configuration, in robosuite's
+`Lift` scene, driven by the adapter's action rule and step budget from the recorded start state. It
+is not LIBERO's scene. It reproduces the first move's step count exactly (37, 38, 40) and its end
+state to 0.0001 rad, it regenerates the recorded waypoints from the planner rule to 0.00000 rad, and
+it times out at the same step as the record. Its joint errors at the timeout differ from the recorded
+ones by up to 0.028, 0.047 and 0.055 rad, which is not explained (in seed 1 the recorded joint 3 is
+already slowing down while the replayed one is still at full speed). The replay supports the
+mechanism, not every digit.
+
+**What was ruled out.** The arm's own links do not touch at the start of the turn, where it stopped
+or at the target, and at no waypoint in between (Panda and gripper alone, kinematic check). The
+replay reports no contact with anything else. No joint is closer than 0.52 rad to a limit.
+
+**The next obstacle in the same program (read, not run).** Line 94 calls `set_gripper(0.15)`. The
+gripper on this benchmark holds only fully open or fully closed (`gripper_holds_intermediate = False`,
+adapter line 156), and `set_gripper` then returns `unsupported` without moving (`api.py`, from line
+1067). The program records the failure and pulls anyway. What happens after the turn is unknown,
+because no run got that far.
+
+**Upstream's own words.** `docs/api-reference.md`, "Homing": "`move_to_joints()` itself does **not**
+repeat: `max_steps` is a cap, not a guarantee, and a large step can return `ok=False` having moved
+most of the way. Check the result and re-issue, or raise `max_steps`." The same passage says that
+"Calls accumulate, which is why repeating works" and that `go_home()` repeats for this reason.
+`move_to_pose` does not repeat, and raising its `max_steps` changes nothing on this benchmark. A
+program can ask again, split the turn, or use `solve_ik` with `move_to_joints`, whose `max_steps` and
+`tolerance` do reach the servo (`api.py`, lines 1201 to 1304; read, not run). Upstream's knob-turning
+skill (`.claude/skills/iterative-debugging/skills/manipulation.md`) turns the wrist "through
+sequential yaw angles using `solve_ik` + `move_to_joints`".
+
+**Why upstream may have seen it pass (not checked).** `docs/libero-pro.md` says the five example
+programs "have fresh task-success evidence at seed 1"; `examples/README.md` says they "came out of
+fix-loop campaigns", that "no success rate is claimed for them" and to "treat them as starting
+points". Neither states the initial-state mode. Upstream's fix-loop skill prescribes `seeded` for
+LIBERO (its `SKILL.md`); the runs here used `saved`, which in this environment runs only with patch
+0001. Another layout puts the handle elsewhere and changes the joint travel of the turn, and the turn
+here is only 11 to 18 percent too long. A pass under `seeded` would contradict nothing above.
+
+### Bowl example: the arm presses against something, then the episode runs out of steps
+
+| Call | Waypoints | Steps (all of the budget) | Largest joint error (rad) | Largest joint speed at the end (rad/s) | Gripper |
+| --- | --- | --- | --- | --- | --- |
+| 000042 | 8 | 127 | 0.256 | 0.053 | closed |
+| 000056 | 21 | 140 | 0.258 | 0.057 | open |
+| 000060 | 6 | 125 | 0.231 | 0.000 | open |
+| 000064 | 5 | 124 | 0.217 | 0.000 | open |
+
+These four calls return the same error code and message as the middle drawer's turn, and the
+situation is a different one. The arm is at rest or slow instead of at full speed. Joint 2 stops 0.22
+to 0.26 rad short in all four, and joint 3 stops 0.15 to 0.23 rad short in three. In call 000056
+joint 3 moves away from its target. Every joint is at least 0.62 rad from its limits where the arm
+stopped and at least 0.40 rad at the target, and the arm's own links do not touch. Something in the
+scene stops the arm. What it is cannot be read from the record: it needs the scene itself.
+
+The four calls used 516 steps. The episode has 1000 (the default of `--max-steps` when the task
+states no length), of which reset takes 10. Call 000068 reached the end of the episode after 83 steps
+(`adapter_failed`, "LIBERO native step failed: executing action in terminated episode"), and the ten
+trajectory calls after it failed without a step. 15 of the 23 trajectory calls ended in an error.
+
+### What follows for use
+
+- **One error code, two situations.** `timeout` covers "still travelling" and "blocked". The joint
+  speeds in the failed call's final observation tell them apart: about 0.14 to 0.15 rad/s in the
+  first, about zero in the second. Asking again finishes the first and only spends steps in the
+  second.
+- **A limit of this executor, not only of these two programs.** A pose move whose longest joint
+  travel is beyond about 1.0 to 1.1 rad times out on its first call, whatever `max_steps` and
+  `tolerance` the program passes. The figure was measured from one start configuration per seed.
+- **Episode steps are a budget.** A call that cannot finish costs 120 steps or more.
+- **Options, none applied.** (a) Leave ASPIRE-v1 as it is and record the limit as a fact that
+  programs have to handle. (b) Change the adapter's two constants: a second local patch, and every
+  method would then run on an executor that differs from upstream's. (c) Plan with cuRobo instead of
+  interpolation: not tested, and the same controller sits underneath. A recommends (a).
+
+### Still open; each needs a GPU and the user's go
+
+1. The middle drawer at seed 1 under `--init-mode seeded` beside `saved`.
+2. Upstream's four seeding checks (`.claude/skills/iterative-debugging/scripts/audit_seeding.py`:
+   `vary`, `repeat`, `distinct`, `modes`). Its docstring says to run them "before trusting a number,
+   and again after any change to the adapter's reset path". Patch 0001 is such a change.
+3. What the arm presses against in the bowl example.
+
+### How to rerun the checks
+
+From the ASPIRE-v1 checkout, with `C` set to this folder's `checks/` and `MD` to
+`validation-artifacts/run-check/libero-pro/libero_goal_swap/00-open-the-middle-drawer-of-the-cabinet`:
+
+```bash
+PY="env -i HOME=$HOME PATH=/usr/bin:/bin CUDA_VISIBLE_DEVICES= .venv-libero/bin/python -I"
+$PY $C/controllaw_check.py $MD        # steps, errors, speeds, replay against the record
+$PY $C/controllaw_reach.py $MD        # waypoint rule, travel per call, asking again
+$PY $C/selfcontact_check.py <run directory> call-000014-execute-trajectory
+$PY $C/list_timeouts.py <run directory>          # every failed trajectory call of a run
+$PY $C/stall_detail.py <run directory> <call> [<call> ...]   # shortfall, speed, joint limits
+```
+
+All five read the recorded traces and write nothing. The whole set runs in about half a minute.
+
+### Limits
+
+Three seeds of one task and one seed of another, in `saved` mode only. The replay is not LIBERO's
+scene and leaves up to 0.055 rad unexplained. The obstacle in the bowl example is not identified. No
+run reached the part of the middle-drawer program after the turn. Nothing here says whether either
+example succeeds once its first failure is removed.
