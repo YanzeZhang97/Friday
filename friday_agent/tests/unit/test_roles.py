@@ -25,11 +25,14 @@ from friday_agent.roles import (
     client_argv,
     client_version,
     login_status,
+    requests_sent,
     role_sandbox_self_test,
     run_role_session,
     same_model,
     session_environment,
+    take_transcript,
 )
+from support import permissive_umask
 
 CAMPAIGN = load_campaign(Path(__file__).resolve().parents[2] / "configs" / "campaign-w0.yaml")
 FAKE = Path(__file__).resolve().parents[1] / "fake_client.py"
@@ -364,6 +367,144 @@ def test_a_session_that_reports_no_usage_at_all_is_not_counted_as_free(tmp_path)
     assert place.ledger.blocked == (f"usage_not_counted:{result.ledger_session}",)
 
 
+# ------------------------------------------------------- what the client itself kept of it
+REQUEST = {"type": "api-request", "params": {"model": MODEL, "max_tokens": 128000, "output_config": {"effort": "xhigh"}}}
+
+
+def _transcript(*records, **options) -> dict:
+    return {"transcript": list(records), **options}
+
+
+def test_the_clients_own_transcript_is_taken_to_the_host_and_tells_the_effort_that_was_sent(tmp_path):
+    # Records of other types are not requests, whatever they carry or mention.
+    shape = {"type": "api-request-shape", "params": {"model": "another-model", "output_config": {"effort": "low"}}}
+    note = {"type": "note", "about": "api-request", "params": {"model": "another-model", "output_config": {"effort": "low"}}}
+    kept = _transcript({"type": "session-owner", "accountUuid": "an-account"}, REQUEST, "not a record", shape, note, REQUEST)
+    place = Place(tmp_path, steps=[OK_STEPS[0], kept, *OK_STEPS[1:]])
+
+    with permissive_umask():
+        result = place.run()
+
+    assert result.status == "ok" and result.effort_sent == "xhigh"
+    assert result.requests_sent == {"requests": 2, "models": [MODEL], "efforts": ["xhigh"], "without_effort": 0}
+    assert result.transcript_path == result.stream_path.parent / "client-transcript.jsonl"
+    assert result.transcript_path.stat().st_mode & 0o777 == 0o600
+    assert "an-account" in result.transcript_path.read_text()
+    # It is gone from the configuration directory, which the next session of any role shares.
+    assert [path for path in (place.config / "projects").rglob("*") if path.is_file()] == []
+    raw = place.ends()[0]["raw"]
+    assert raw["requests_sent"] == result.requests_sent and raw["client_transcript"] == str(result.transcript_path)
+    assert raw["effort_reported"] is None  # the stream said nothing; what was sent is beside it
+
+
+@pytest.mark.parametrize("effort", ["high", "max", "low"])
+def test_a_session_whose_requests_carried_another_effort_stops_the_cycle(tmp_path, effort):
+    other = {"type": "api-request", "params": {"model": MODEL, "output_config": {"effort": effort}}}
+    place = Place(tmp_path, steps=[OK_STEPS[0], _transcript(REQUEST, other), *OK_STEPS[1:]])
+
+    result = place.run()
+
+    assert result.status == "effort_mismatch" and result.effort_sent is None
+    assert result.requests_sent["efforts"] == sorted(["xhigh", effort])
+    assert place.ledger.spent_tokens == 300  # what it used is counted all the same
+    assert place.ledger.blocked == (f"stopped:effort_mismatch:{result.ledger_session}",)
+    with pytest.raises(RoleRefused) as refused:
+        place.run()
+    assert f"ledger:stopped:effort_mismatch:{result.ledger_session}" in refused.value.reasons
+
+
+def test_another_effort_does_not_hide_how_a_session_ended(tmp_path):
+    other = {"type": "api-request", "params": {"model": MODEL, "output_config": {"effort": "low"}}}
+    place = Place(tmp_path, steps=[OK_STEPS[0], _transcript(other), {"event": _result(is_error=True, subtype="error_during_execution")}], exit=1)
+
+    result = place.run()
+
+    assert result.status == "error" and result.requests_sent["efforts"] == ["low"]
+
+
+@pytest.mark.parametrize(
+    ("kept", "sent", "taken"),
+    [
+        (None, None, False),
+        (_transcript({"type": "user", "message": "api-request"}, '{"type": "api-request", "params": 5}'), None, True),
+        (
+            _transcript({"type": "api-request", "params": {"model": MODEL}}),
+            {"requests": 1, "models": [MODEL], "efforts": [], "without_effort": 1},
+            True,
+        ),
+        (
+            _transcript(REQUEST, {"type": "api-request", "params": {"model": "claude-haiku-5-5", "output_config": {}}}),
+            {"requests": 2, "models": ["claude-haiku-5-5", MODEL], "efforts": ["xhigh"], "without_effort": 1},
+            True,
+        ),
+        (_transcript(REQUEST, folder="-somewhere-else"), {"requests": 1, "models": [MODEL], "efforts": ["xhigh"], "without_effort": 0}, True),
+    ],
+    ids=["no-transcript", "no-request-in-it", "request-without-effort", "one-request-without-effort", "another-folder"],
+)
+def test_an_effort_that_the_transcript_does_not_tell_is_not_claimed(tmp_path, kept, sent, taken):
+    place = Place(tmp_path, steps=[OK_STEPS[0], *([] if kept is None else [kept]), *OK_STEPS[1:]])
+
+    result = place.run()
+
+    assert result.status == "ok"  # a file of the client's own format that says less is not a failure
+    assert result.requests_sent == sent
+    assert result.effort_sent == ("xhigh" if sent is not None and not sent["without_effort"] else None)
+    assert (result.transcript_path is not None) is taken
+
+
+def test_a_transcript_that_cannot_be_taken_or_is_too_large_leaves_the_session_accounted_for(tmp_path, monkeypatch):
+    import friday_agent.roles as roles
+
+    place = Place(tmp_path, steps=[OK_STEPS[0], _transcript(REQUEST), *OK_STEPS[1:]])
+    monkeypatch.setattr(roles, "TRANSCRIPT_BYTES", 10)
+    large = place.run()
+    assert large.status == "ok" and large.requests_sent is None and large.transcript_path is not None
+
+    def fails(*arguments):
+        raise PermissionError("the configuration directory cannot be read")
+
+    monkeypatch.setattr(roles, "take_transcript", fails)
+    untaken = place.run()
+    assert untaken.status == "ok" and untaken.requests_sent is None and untaken.transcript_path is None
+    assert place.ledger.spent_tokens == 600 and place.ledger.blocked == ()
+
+
+def test_a_transcript_that_is_a_link_is_not_followed(tmp_path):
+    place = Place(tmp_path)
+    directory = tmp_path / "host_only" / "kept"
+    directory.mkdir(parents=True)
+    secret = tmp_path / "host_only" / "outcome.jsonl"
+    secret.write_text(json.dumps(REQUEST) + "\n")
+    folder = place.config / "projects" / "-work"
+    folder.mkdir(parents=True)
+    (folder / "linked.jsonl").symlink_to(secret)
+    elsewhere = tmp_path / "elsewhere"
+    elsewhere.mkdir()
+    (elsewhere / "in-a-linked-folder.jsonl").write_text(json.dumps(REQUEST) + "\n")
+    (place.config / "projects" / "-link").symlink_to(elsewhere)
+
+    assert take_transcript(place.home, "linked", directory) is None
+    assert take_transcript(place.home, "in-a-linked-folder", directory) is None
+    assert take_transcript(place.home, "absent", directory) is None
+    assert secret.exists() and (elsewhere / "in-a-linked-folder.jsonl").exists() and os.listdir(directory) == []
+
+    (folder / "real.jsonl").write_text(json.dumps(REQUEST) + "\n")
+    taken = take_transcript(place.home, "real", directory)
+    assert taken == directory / "client-transcript.jsonl" and not (folder / "real.jsonl").exists()
+    assert requests_sent(taken) == {"requests": 1, "models": [MODEL], "efforts": ["xhigh"], "without_effort": 0}
+
+
+def test_a_configuration_directory_whose_projects_folder_is_a_link_gives_no_transcript(tmp_path):
+    place = Place(tmp_path)
+    elsewhere = tmp_path / "elsewhere" / "-work"
+    elsewhere.mkdir(parents=True)
+    (elsewhere / "session.jsonl").write_text(json.dumps(REQUEST) + "\n")
+    (place.config / "projects").symlink_to(tmp_path / "elsewhere")
+
+    assert take_transcript(place.home, "session", tmp_path) is None
+    assert (elsewhere / "session.jsonl").exists()
+
+
 # ------------------------------------------------------------------- what stops a session
 def test_a_session_is_stopped_at_its_wall_clock_and_what_it_used_is_counted(tmp_path):
     place = Place(tmp_path, steps=[{"event": INIT}, {"event": _assistant("m1")}, {"sleep": 60}, {"event": _result()}])
@@ -643,6 +784,55 @@ def test_the_stream_counts_one_usage_for_each_message():
     assert stream.stream_usage == _usage(inp=101, created=21, out=31, read=1001)
     assert stream.stream_budget_tokens == 153
     assert stream.final_usage() == (stream.stream_usage, False)
+
+
+def _thinking(delta) -> str:
+    return json.dumps({"type": "system", "subtype": "thinking_tokens", "estimated_tokens": 0, "estimated_tokens_delta": delta})
+
+
+def test_the_output_of_the_stream_is_estimated_from_the_thinking_it_announces_and_the_text_it_shows():
+    """An event of the stream carries the output count of the start of its message (64 of 41,998
+    tokens for the actor of the rehearsal of 2026-11-13)."""
+    stream = SessionStream()
+    stream.feed(json.dumps(INIT))
+    for delta in (50, 100, -7, True, "40", None):  # only a positive whole number is an announcement
+        stream.feed(_thinking(delta))
+    content = [{"type": "text", "text": "x" * 10}, {"type": "tool_use", "name": "Write", "input": {"a": "bb"}}, "odd"]
+    stream.feed(json.dumps({"type": "assistant", "message": {"id": "m1", "usage": _usage(out=8), "content": content}}))
+
+    # 150 announced; 10 characters of text and the 11 of '{"a": "bb"}': 21 characters, 7 tokens.
+    assert stream.output_estimate == 157
+    assert stream.stream_usage == _usage(out=157)
+    assert stream.stream_budget_tokens == 100 + 20 + 157
+    assert stream.final_usage() == (_usage(out=157), False)
+
+
+def test_the_count_of_the_stream_is_kept_where_it_is_the_larger_one():
+    stream = SessionStream()
+    stream.feed(_thinking(10))
+    stream.feed(json.dumps(_assistant("m1", out=30)))
+
+    assert stream.output_estimate == 10 and stream.stream_usage == _usage(out=30)
+
+
+def test_the_usage_a_session_returns_is_charged_and_not_the_estimate(tmp_path):
+    place = Place(tmp_path, steps=[OK_STEPS[0], {"raw": _thinking(5_000)}, *OK_STEPS[1:]])
+
+    result = place.run()
+
+    assert result.reconciled is True and result.usage == _usage(inp=200, created=40, out=60, read=2000)
+    raw = place.ends()[0]["raw"]
+    assert raw["output_estimate"] == 5_000 and raw["stream_usage"]["output_tokens"] == 5_000
+
+
+def test_a_session_that_is_stopped_is_charged_what_the_stream_let_be_estimated(tmp_path):
+    steps = [{"event": INIT}, {"event": _assistant("m1")}, {"raw": _thinking(5_000)}, {"sleep": 60}, {"event": _result()}]
+    place = Place(tmp_path, steps=steps)
+
+    result = place.run(wall_clock_s=1.5)
+
+    assert result.status == "timeout" and result.reconciled is False
+    assert result.usage == _usage(out=5_000) and place.ledger.spent_tokens == 100 + 20 + 5_000
 
 
 def test_a_message_without_a_usage_makes_the_sum_of_the_stream_unknown():

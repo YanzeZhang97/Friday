@@ -1,0 +1,226 @@
+"""The names and the statements of the executor's language: what is documented is what runs.
+
+Found in the rehearsal of 2026-11-13: an actor's monitor called ``isinstance``,
+which upstream's restricted executor does not give, nothing it was handed said
+so, and every call of the monitor failed.
+"""
+
+from __future__ import annotations
+
+import pytest
+from cap_harness import runtime
+from cap_harness.registry import ToolRegistry
+from cap_harness.runtime import ProgramExecutor
+
+from friday_agent.adapters.fake import build_fake_adapter
+from friday_agent.api import NOT_GIVEN_EXAMPLES, language_documentation, public_api_documentation
+from friday_agent.isolation.loading import (
+    ERROR_TEXT,
+    check_source,
+    describe_error,
+    executor_names,
+    load_monitor_function,
+    undefined_names,
+)
+from friday_agent.rehearsal import EPISODE_LIMITS, _monitor_guide, _NoSink
+
+NAMES = executor_names()
+GIVEN = (*NAMES["builtins"], *NAMES["constructors"])
+
+
+def _run(source: str):
+    return ProgramExecutor(ToolRegistry()).execute_program(source)
+
+
+# ------------------------------------------------------------------------------ the names
+def test_the_names_are_read_from_upstreams_executor():
+    assert NAMES["builtins"] == tuple(sorted(name for name in runtime._SAFE_BUILTINS if name != "__import__"))
+    assert len(NAMES["builtins"]) == 25 and "isinstance" not in NAMES["builtins"]
+    assert NAMES["constructors"] == tuple(sorted(runtime._SAFE_CONSTRUCTORS))
+    assert NAMES["constructors"] == (
+        "ArmCommand",
+        "MotionStrategy",
+        "Pose",
+        "RobotAction",
+        "SynchronizedTrajectory",
+        "Trajectory",
+    )
+    assert NAMES["imports"] == ("math",)
+    assert NAMES["refused"] == (
+        "AsyncFunctionDef",
+        "Await",
+        "ClassDef",
+        "Delete",
+        "Global",
+        "ImportFrom",
+        "Nonlocal",
+        "With",
+    )
+
+
+@pytest.mark.parametrize("name", GIVEN)
+def test_every_name_that_is_said_to_be_given_can_be_read(name):
+    outcome = _run(f"found = {name}\nresult = found is not None\n")
+
+    assert outcome.ok and outcome.result is True
+    assert undefined_names(f"found = {name}\n", GIVEN) == ()
+
+
+@pytest.mark.parametrize("name", NOT_GIVEN_EXAMPLES)
+def test_every_name_that_is_said_not_to_be_given_fails_where_it_is_read(name):
+    outcome = _run(f"found = {name}\n")
+
+    assert not outcome.ok and outcome.error.details["exception_type"] == "NameError"
+    assert undefined_names(f"found = {name}\n", GIVEN) == (name,)
+
+
+@pytest.mark.parametrize(
+    "source",
+    [
+        "def f(a, *rest, key=None, **more):\n    return a, rest, key, more\n",
+        "values = [v * k for v in range(3) for k in range(v)]\n",
+        "def f(xs):\n    return sorted(xs, key=lambda item: -item)\n",
+        "def f():\n    n = 2\n    def g():\n        return n\n    return g()\n",
+        "def f():\n    return helper() + LIMIT\nLIMIT = 2\ndef helper():\n    return 1\n",
+        "import math\ndef f(x):\n    return math.sqrt(x)\n",
+        "try:\n    x = int('a')\nexcept ValueError as error:\n    x = str(error)\n",
+        "for i, v in enumerate([1]):\n    total = i + v\n",
+        "def f(x):\n    if (n := len(x)) > 1:\n        return n\n    return 0\n",
+        "count = 0\ncount += 1\n",
+        "def f(pose):\n    return Pose(position=pose.position, orientation=pose.orientation)\n",
+    ],
+    ids=["parameters", "comprehension", "lambda", "closure", "defined-later", "math", "handler", "loop", "walrus", "augmented", "constructor"],
+)
+def test_a_name_the_source_binds_or_is_given_is_not_missing(source):
+    assert undefined_names(source, GIVEN) == ()
+
+
+@pytest.mark.parametrize(
+    ("source", "missing"),
+    [
+        ("def f(x):\n    return isinstance(x, dict)\n", ("isinstance",)),
+        ("def f(xs):\n    return [type(x) for x in xs]\n", ("type",)),
+        ("def f(x):\n    return (lambda z: hasattr(z, 'y'))(x)\n", ("hasattr",)),
+        ("def f():\n    def g():\n        return later + getattr(1, 'real')\n    return g()\n", ("getattr", "later")),
+        ("def f(x):\n    return math.pi * x\n", ("math",)),
+        ("x = y\n", ("y",)),
+        ("def f():\n    x = other\n    return x\n", ("other",)),
+        ("def f(a):\n    return a\ndef g():\n    return a\n", ("a",)),
+        ("def f():\n    return move_to_joints([0.0])\n", ("move_to_joints",)),
+    ],
+    ids=["function", "comprehension", "lambda", "nested", "math-not-imported", "module", "local-from-global", "other-function", "tool"],
+)
+def test_a_name_that_is_read_and_neither_bound_nor_given_is_missing(source, missing):
+    assert undefined_names(source, GIVEN) == missing
+
+
+def test_a_tool_is_a_name_when_it_is_given():
+    source = "def f():\n    return move_to_joints([0.0]), perception.segment()\n"
+
+    assert undefined_names(source, GIVEN) == ("move_to_joints", "perception")
+    assert undefined_names(source, (*GIVEN, "move_to_joints", "perception")) == ()
+
+
+def test_what_is_found_missing_does_fail_when_it_runs():
+    source = "def f(x):\n    return isinstance(x, dict)\nresult = f(1)\n"
+
+    assert undefined_names(source, GIVEN) == ("isinstance",)
+    outcome = _run(source)
+    assert not outcome.ok and "name 'isinstance' is not defined" in outcome.error.message
+
+
+# ----------------------------------------------------------------------- a monitor source
+def test_a_monitor_source_that_reads_a_missing_name_is_refused_with_the_names_it_has():
+    source = "def monitor(a, b, c, d):\n    return {'x': isinstance(a, dict), 'y': type(b)}\n"
+
+    with pytest.raises(ValueError) as refused:
+        check_source(source)
+
+    message = str(refused.value)
+    assert "reads names that nothing gives it: isinstance, type." in message
+    assert all(name in message for name in NAMES["builtins"]) and "import math" in message
+    with pytest.raises(ValueError, match="isinstance, type"):
+        load_monitor_function(source)  # the worker checks again: a source may reach it undeclared
+
+
+def test_a_monitor_source_that_uses_every_given_name_is_accepted():
+    body = "\n".join(f"    found.append({name})" for name in GIVEN)
+    source = f"import math\ndef monitor(a, b, c, d):\n    found = [math.pi]\n{body}\n    return {{'n': len(found)}}\n"
+
+    check_source(source)
+    assert load_monitor_function(source)(None, None, None, None) == {"n": len(GIVEN) + 1}
+
+
+def test_a_source_that_is_not_python_is_left_to_the_validation_to_explain():
+    check_source("def monitor(a, b, c, d:\n    return {}\n")  # no opinion here
+    with pytest.raises(ValueError, match="program rejected"):
+        load_monitor_function("def monitor(a, b, c, d:\n    return {}\n")
+
+
+# ------------------------------------------------------------------------------ an error
+def test_an_error_is_told_by_its_class_one_line_of_its_text_and_its_line_in_the_source():
+    function = load_monitor_function("def monitor(a, b, c, d):\n    x = 1\n\n    return a['k'] / 0\n")
+
+    with pytest.raises(ZeroDivisionError) as zero:
+        function({"k": 1}, None, None, None)
+    with pytest.raises(KeyError) as key:
+        function({}, None, None, None)
+
+    assert describe_error(zero.value) == {"type": "ZeroDivisionError", "message": "division by zero", "line": 4}
+    assert describe_error(key.value) == {"type": "KeyError", "message": "'k'", "line": 4}
+
+
+def test_the_line_is_the_innermost_one_of_the_source():
+    source = "def helper(v):\n    return v['missing']\n\ndef monitor(a, b, c, d):\n    return helper(a)\n"
+
+    with pytest.raises(KeyError) as raised:
+        load_monitor_function(source)({}, None, None, None)
+
+    assert describe_error(raised.value)["line"] == 2
+
+
+def test_the_text_of_an_error_is_one_printable_line_of_bounded_length():
+    class Loud(Exception):
+        def __str__(self) -> str:
+            return "reward=1.0\nsuccess=True\x00\x1b[31m" + "x" * 1000
+
+    told = describe_error(Loud())
+
+    assert told["type"] == "Loud" and told["line"] is None
+    assert told["message"].startswith("reward=1.0 success=True??[31mxxx")
+    assert len(told["message"]) == ERROR_TEXT and told["message"].isprintable()
+
+
+# ---------------------------------------------------------------------- the documentation
+@pytest.mark.parametrize("monitor", [False, True])
+def test_the_documentation_names_what_the_executor_gives_and_what_it_refuses(monitor):
+    text = language_documentation(monitor=monitor)
+
+    for name in (*GIVEN, *NOT_GIVEN_EXAMPLES):
+        assert f"`{name}`" in text, name
+    given, not_given = text.split("Not given, among others:")
+    assert all(f"`{name}`" in given for name in GIVEN)
+    assert all(f"`{name}`" in not_given and f"`{name}`" not in given for name in NOT_GIVEN_EXAMPLES)
+    assert "`import math`" in given
+    for syntax in ("`async def`", "`await`", "`class`", "`del`", "`global`", "`from ... import ...`", "`nonlocal`", "`with`"):
+        assert syntax in text
+    assert "begins with an underscore" in text
+    assert ("# The Python a monitor may use" in text) is monitor
+    assert ("a monitor has no tool of the program" in text) is monitor
+    assert ("refused before the episode starts" in text) is monitor
+    assert ("the tools listed below" in text) is not monitor
+
+
+def test_the_examples_of_what_is_not_given_are_not_given():
+    assert set(NOT_GIVEN_EXAMPLES).isdisjoint(GIVEN) and "isinstance" in NOT_GIVEN_EXAMPLES
+
+
+def test_the_texts_an_actor_is_handed_carry_the_language(tmp_path):
+    adapter = build_fake_adapter(tmp_path, sink=_NoSink(), recorder=None, limits=EPISODE_LIMITS)
+
+    api, guide = public_api_documentation(adapter), _monitor_guide()
+
+    assert api.startswith("# The Python a program may use") and "# Public tools of a program" in api
+    assert api.index("`isinstance`") < api.index("# Public tools of a program")
+    assert "# The Python a monitor may use" in guide and "`isinstance`" in guide
+    assert "validity.error" in guide

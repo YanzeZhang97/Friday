@@ -45,19 +45,26 @@ from cap_harness.registry import ToolRegistry, ToolSpec
 from cap_harness.runtime import ProgramExecutionResult, ProgramExecutor
 
 from friday_agent.isolation import wire
+from friday_agent.isolation.loading import ERROR_TEXT
 from friday_agent.sandbox import Sandbox
 
 
 class WorkerLost(RuntimeError):
     """The worker process ended, or closed its channel."""
 
+    monitor_detail = None  # the host's own error: its text is not a monitor's and is not recorded as one
+
 
 class WorkerTimeout(RuntimeError):
     """The worker did not answer within its deadline and was killed."""
 
+    monitor_detail = None
+
 
 class WorkerProtocolError(RuntimeError):
     """The worker sent something that is not a message of the protocol and was killed."""
+
+    monitor_detail = None
 
 
 class MonitorRefused(ValueError):
@@ -229,10 +236,24 @@ class WorkerProcess:
 _TYPE_NAME = re.compile(r"[A-Za-z_][A-Za-z0-9_]{0,63}")
 
 
-def _error_named(name: Any) -> Exception:
-    """An exception whose type has the name a monitor's own exception had in the worker."""
+def _error_named(answer: Mapping[str, Any]) -> Exception:
+    """An exception whose type has the name a monitor's own exception had in the worker.
+
+    ``monitor_detail`` is what the worker told of it: the name, one line of
+    text of at most :data:`ERROR_TEXT` characters, and the line in the source.
+    The name is an identifier or it is replaced; a text or a line of another
+    form is dropped. The text is the monitor's, never a statement of the host.
+    """
+    name = answer.get("type")
     safe = name if type(name) is str and _TYPE_NAME.fullmatch(name) else "MonitorError"
-    return type(safe, (Exception,), {})()
+    message, line = answer.get("message"), answer.get("line")
+    if type(message) is not str or len(message) > ERROR_TEXT or not message.isprintable():
+        message = None
+    if type(line) is not int or not 0 < line < 1_000_000:
+        line = None
+    error = type(safe, (Exception,), {})(message or "")
+    error.monitor_detail = {"type": safe, "message": message, "line": line}
+    return error
 
 
 class RemoteMonitor:
@@ -280,7 +301,7 @@ class MonitorHost:
         if type(answer) is dict and answer.get("op") == "judged" and "output" in answer:
             return answer["output"]
         if type(answer) is dict and answer.get("op") == "raise":
-            raise _error_named(answer.get("type"))
+            raise _error_named(answer)
         self.worker.kill("protocol")
         raise WorkerProtocolError("the monitor worker did not answer a judgement")
 

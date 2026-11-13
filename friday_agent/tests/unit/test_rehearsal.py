@@ -174,7 +174,18 @@ def test_a_role_is_handed_public_files_and_nothing_of_the_host(tmp_path):
         stage.where.public / "episode-0001" / "record.jsonl"
     ).read_bytes()
     report = stage.where.workspaces / "final_report"
-    assert sorted(os.listdir(report)) == ["actor_out", "record", "report.md", "task.md"]
+    assert sorted(os.listdir(report)) == [
+        "actor_out",
+        "api.md",
+        "monitor_guide.md",
+        "record",
+        "report.md",
+        "seed_program.py",
+        "task.md",
+    ]
+    for name in ("api.md", "monitor_guide.md", "seed_program.py", "task.md"):  # every file task.md names
+        assert name in (report / "task.md").read_text() or name == "task.md"
+        assert (report / name).read_text() == (actor / name).read_text()
     assert sorted(os.listdir(report / "record")) == ["episode-0001", "episode-0002"]
     handed = stage.workspace_text()
     for hidden in ("task_success", "reward", "withheld", "hidden_task_definition", "evaluation", "judgement", "host_only"):
@@ -183,6 +194,78 @@ def test_a_role_is_handed_public_files_and_nothing_of_the_host(tmp_path):
     for name in ("episode-0001", "episode-0002"):
         assert (stage.where.host_only / name / "evaluation.json").exists()
     assert "move_to_joints" in (actor / "api.md").read_text() and "check_success" not in (actor / "api.md").read_text()
+
+
+UNGIVEN = MONITOR.replace(
+    "    values = short_term_state.values\n",
+    "    values = short_term_state.values if isinstance(short_term_state.values, dict) else {}\n",
+)
+REFUSED_BY_THE_VALIDATION = "class Window:\n    size = 3\n\n" + MONITOR
+REQUEST = {"type": "api-request", "params": {"model": MODEL, "output_config": {"effort": "xhigh"}}}
+
+
+@pytest.mark.parametrize(
+    ("source", "said", "run"),
+    [
+        (UNGIVEN, "reads names that nothing gives it: isinstance", False),
+        (REFUSED_BY_THE_VALIDATION, "ClassDef is not allowed", True),
+    ],
+    ids=["a-name-it-was-not-given", "refused-by-the-validation"],
+)
+def test_a_monitor_that_cannot_run_is_not_run_and_the_report_is_told_why(tmp_path, source, said, run):
+    """The rehearsal of 2026-11-13 ran a monitor that called ``isinstance``: every step failed."""
+    assert "isinstance" in UNGIVEN
+    actor = _with(ACTOR_SESSION, _write("/work/out/monitor.py", source), _write("/work/out/monitor_spec.json", json.dumps(SPEC)))
+    stage = Stage(tmp_path, sessions=(PROBE, actor, REPORT))
+
+    summary = stage.run()
+
+    assert summary["stopped"] is None and summary["report_written"] is True
+    assert said in summary["actor_handed_over"]["not_usable"]
+    # Refused at the declaration, no episode is opened; refused by the worker, it is opened and not reset.
+    assert ("episode-0002" in summary["episodes"]) is run
+    if run:
+        assert summary["episodes"]["episode-0002"]["refused"] == ["monitor_refused:first_joint_moved"]
+    record = stage.where.workspaces / "final_report" / "record"
+    assert sorted(os.listdir(record)) == ["episode-0001", "monitor_not_run.txt"]
+    assert said in (record / "monitor_not_run.txt").read_text()
+    assert stage.ledger().spent_tokens == 450  # the report session still ran
+
+
+def test_what_the_report_is_handed_is_written_by_the_host_and_not_copied_from_the_workspace_of_the_actor(tmp_path):
+    actor = _with(ACTOR_SESSION, *ACTOR_SESSION["steps"][1:-1], _write("/work/api.md", "rewritten by the actor"))
+    stage = Stage(tmp_path, sessions=(PROBE, actor, REPORT))
+
+    stage.run()
+
+    assert (stage.where.workspaces / "actor" / "api.md").read_text() == "rewritten by the actor"
+    handed = (stage.where.workspaces / "final_report" / "api.md").read_text()
+    assert "rewritten by the actor" not in handed and "move_to_joints" in handed
+
+
+def test_the_actor_is_told_which_names_a_monitor_and_a_program_have(tmp_path):
+    stage = Stage(tmp_path)
+
+    stage.run()
+
+    actor = stage.where.workspaces / "actor"
+    guide, api = (actor / "monitor_guide.md").read_text(), (actor / "api.md").read_text()
+    assert "# The Python a monitor may use" in guide and "# The Python a program may use" in api
+    for text in (guide, api):
+        assert "`isinstance`" in text.split("Not given, among others:")[1] and "`enumerate`" in text
+
+
+def test_the_summary_tells_the_effort_each_session_sent_where_the_client_recorded_it(tmp_path):
+    actor = _with(ACTOR_SESSION, *ACTOR_SESSION["steps"][1:-1], {"transcript": [REQUEST, REQUEST]})
+    stage = Stage(tmp_path, sessions=(PROBE, actor, REPORT))
+
+    summary = stage.run()
+
+    told = summary["sessions"]
+    assert told["actor"]["effort_sent"] == "xhigh" and told["actor"]["requests_sent"]["requests"] == 2
+    assert told["actor"]["client_transcript"].endswith("client-transcript.jsonl")
+    assert told["probe"]["effort_sent"] is None and told["probe"]["requests_sent"] is None
+    assert not (stage.where.config / "projects" / "-work").exists() or os.listdir(stage.where.config / "projects" / "-work") == []
 
 
 def test_the_rehearsal_can_be_run_once(tmp_path):

@@ -22,6 +22,7 @@ import json
 import os
 import resource
 import sys
+import traceback
 from typing import Any
 
 from cap_harness.errors import ApiError, ErrorCode
@@ -114,6 +115,7 @@ def serve_program(channel: Channel) -> None:
 # ---------------------------------------------------------------------------- monitors
 def serve_monitors(channel: Channel) -> None:
     loaded: dict[int, tuple[Any, loading.ShortTermState]] = {}
+    logged: set[tuple[Any, ...]] = set()
     while True:
         request = channel.receive()
         operation = request["op"]
@@ -129,8 +131,14 @@ def serve_monitors(channel: Channel) -> None:
             function, state = loaded[request["slot"]]
             try:
                 output = function(request["observation"], request["intent"], request["receipt"], state)
-            except Exception as error:  # noqa: BLE001 - a failing monitor is reported as its type
-                channel.send({"op": "raise", "type": type(error).__name__})
+            except Exception as error:  # noqa: BLE001 - a failing monitor is reported, not fatal
+                told = loading.describe_error(error)
+                place = (request["slot"], told["type"], told["line"])
+                if place not in logged:  # the log is bounded: one trace per place, not one per step
+                    logged.add(place)
+                    traceback.print_exception(error, file=sys.stderr)
+                    sys.stderr.flush()
+                channel.send({"op": "raise", **told})
                 continue
             try:
                 answer = wire.frame({"op": "judged", "output": output})

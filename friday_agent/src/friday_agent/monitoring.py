@@ -30,7 +30,7 @@ from collections.abc import Callable, Mapping
 from dataclasses import dataclass, fields
 from typing import Any
 
-from friday_agent.isolation.loading import ShortTermState
+from friday_agent.isolation.loading import ShortTermState, describe_error
 
 GOAL_STATUSES = ("supported", "not_supported", "unknown")
 PROGRESS_STATUSES = ("opening", "no_significant_motion", "closing", "unknown")
@@ -241,6 +241,8 @@ class MonitorUpdate:
     def to_mapping(self) -> dict[str, Any]:
         mapping = {item.name: _jsonable(getattr(self, item.name)) for item in fields(self)}
         mapping["validity"] = {"valid": self.validity["valid"], "reasons": list(self.validity["reasons"])}
+        if self.validity.get("error") is not None:
+            mapping["validity"]["error"] = dict(self.validity["error"])
         return mapping
 
 
@@ -285,13 +287,13 @@ class MonitorRunner:
         times = [item.time_s for item in usable.values()]
         observation_time = min(times) if times else None
 
-        def unknown(*reasons: str) -> MonitorUpdate:
+        def unknown(*reasons: str, error: Mapping[str, Any] | None = None) -> MonitorUpdate:
             return MonitorUpdate(
                 goal_status="unknown",
                 progress_status="unknown",
                 deviation_events=(),
                 evidence_refs=(),
-                validity={"valid": False, "reasons": reasons},
+                validity={"valid": False, "reasons": reasons, **({} if error is None else {"error": dict(error)})},
                 observation_time=observation_time,
                 decision_time=decision_time,
                 request="continue",
@@ -326,7 +328,10 @@ class MonitorRunner:
                 public_observation, copy.deepcopy(dict(action_intent)), copy.deepcopy(dict(receipt)), self._state
             )
         except Exception as error:  # noqa: BLE001 - a failing monitor must not fail the episode
-            return unknown(f"monitor_error:{type(error).__name__}")
+            # What a monitor's own exception said, for whoever revises the monitor. An error of the
+            # host (a worker lost or stopped) carries ``monitor_detail = None``: its text is not told.
+            detail = error.monitor_detail if hasattr(error, "monitor_detail") else describe_error(error)
+            return unknown(f"monitor_error:{type(error).__name__}", error=detail)
         deadline = self.spec.check_schedule.get("deadline_s")
         if deadline is not None and self._clock() - started > deadline:
             return unknown("deadline_overrun")

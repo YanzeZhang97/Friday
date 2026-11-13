@@ -47,7 +47,7 @@ from typing import Any
 
 from friday_agent import FRAMEWORK_VERSION
 from friday_agent.adapters.fake import FAKE_TASK_LANGUAGE, build_fake_adapter
-from friday_agent.api import public_api_documentation
+from friday_agent.api import language_documentation, public_api_documentation
 from friday_agent.broker import ProcessLimits
 from friday_agent.campaign import load_campaign, validate_campaign
 from friday_agent.host_record import DiskHostSink, evaluate_run
@@ -73,6 +73,7 @@ from friday_agent.sandbox import IsolationUnavailable, verified_sandbox
 REPOSITORY = Path(__file__).resolve().parents[3]
 DEFAULT_CAMPAIGN = Path(__file__).resolve().parents[2] / "configs" / "campaign-w0.yaml"
 MAX_FILE_BYTES = 200_000
+NOT_USABLE_TEXT = 1500
 EPISODE_LIMITS = LifecycleLimits(step_budget=200, native_horizon=200, settle_steps=2, wall_clock_s=120.0, max_recoveries=1)
 # Estimates of what a session will charge to the allowance; reconciled with what it returns.
 ESTIMATES = {"probe": 60_000, "actor": 300_000, "final_report": 150_000}
@@ -120,7 +121,9 @@ REPORT_PROMPT = """Read /work/task.md, the public records under /work/record and
 under /work/actor_out. Write /work/report.md (at most 60 lines): what the seed program did in episode 0001;
 what the actor's monitor is meant to judge and with which thresholds; what the monitor judged, step by
 step, in episode 0002 if there is one, and how that episode ended; and what you could not tell from the
-public records. You are not told whether the host counts an episode as a success: do not guess it.
+public records. If /work/record/monitor_not_run.txt exists, the monitor was refused before any episode:
+report the reason it gives. You are not told whether the host counts an episode as a success: do not
+guess it.
 """
 
 TASK = """# Rehearsal task for the actor
@@ -208,8 +211,11 @@ def monitor(public_observation, action_intent, public_receipt, short_term_state)
   `public_observation["step_index"]` and `["decision_time"]` say when.
 - `short_term_state.values` is a dict that is kept from one call to the next within an episode and is
   empty when the episode starts. Nothing else is kept.
-- The code is checked before it is loaded: no `import` except `math`, no names or attributes that
-  begin with an underscore, no file or network access. It is called once after every control step.
+- The code is checked before it is loaded (see "The Python a monitor may use" below) and has no file
+  or network access. It is called once after every control step.
+- When a call of the monitor raises an exception, that step is judged `unknown`, and the record of the
+  step carries the class of the exception, one line of its text and the line of `monitor.py` it came
+  from (`validity.error`).
 - `declare_done` is only accepted together with `goal_status: "supported"`, and the declaration must
   then give `check_schedule.confirm_hold_steps`.
 
@@ -227,6 +233,8 @@ numbers in it are not the ones to use.
   `target_binding` and `window_and_conditions` each need one as a whole. `origin` is `actor` for a
   choice you made; `ref` says where it comes from.
 - `window_and_conditions` may hold whatever parameters your monitor reads.
+
+{language_documentation(monitor=True)}
 """
 
 
@@ -421,6 +429,9 @@ def _session_told(result: RoleResult) -> dict[str, Any]:
         "init": result.init,
         "permission_denials": list(result.permission_denials),
         "stream": str(result.stream_path),
+        "effort_sent": result.effort_sent,
+        "requests_sent": None if result.requests_sent is None else dict(result.requests_sent),
+        "client_transcript": None if result.transcript_path is None else str(result.transcript_path),
     }
 
 
@@ -507,10 +518,14 @@ def run_rehearsal(
             )
             actor.mkdir()
             (actor / "out").mkdir()
-            (actor / "task.md").write_text(TASK.format(language=FAKE_TASK_LANGUAGE))
-            (actor / "api.md").write_text(public_api_documentation(adapter))
-            (actor / "seed_program.py").write_text(SEED_PROGRAM)
-            (actor / "monitor_guide.md").write_text(_monitor_guide())
+            handed_texts = {
+                "task.md": TASK.format(language=FAKE_TASK_LANGUAGE),
+                "api.md": public_api_documentation(adapter),
+                "seed_program.py": SEED_PROGRAM,
+                "monitor_guide.md": _monitor_guide(),
+            }
+            for name, text in handed_texts.items():
+                (actor / name).write_text(text)
             shutil.copytree(where.public / "episode-0001", actor / "record" / "episode-0001")
             actor_result = session("actor", "actor", actor, ACTOR_PROMPT, ACTOR_SYSTEM)
 
@@ -524,23 +539,33 @@ def run_rehearsal(
                 monitors = ((spec_from_json(declaration), declare_monitor(source)),)
                 program = _own_file(actor, "out/program.py")
                 handed["program"] = "actor" if program is not None else "seed"
-                summary["episodes"]["episode-0002"] = _episode(
+                second = _episode(
                     where, "episode-0002", program=program if program is not None else SEED_PROGRAM, monitors=monitors
                 )
+                summary["episodes"]["episode-0002"] = second
+                if "refused" in second:  # refused before any reset, for instance by the validation of the source
+                    handed["not_usable"] = "; ".join([*second["refused"], *second["notes"]])[:NOT_USABLE_TEXT]
             except ValueError as error:
-                handed["not_usable"] = str(error)[:500]
+                handed["not_usable"] = str(error)[:NOT_USABLE_TEXT]
             summary["actor_handed_over"] = handed
 
         # 6. The final report, from the public records.
         if summary["stopped"] is None and actor_result is not None:
             report = where.workspaces / "final_report"
             report.mkdir()
-            (report / "task.md").write_text(TASK.format(language=FAKE_TASK_LANGUAGE))
-            for name in ("episode-0001", "episode-0002"):
-                if (where.public / name).is_dir():
+            # The texts task.md names, written again by the host: never copied back from a role's workspace.
+            for name, text in handed_texts.items():
+                (report / name).write_text(text)
+            for name, told in summary["episodes"].items():
+                if "refused" not in told:  # an episode that was refused before its reset has no record
                     shutil.copytree(where.public / name, report / "record" / name)
             (report / "actor_out").mkdir()
             _copy_own_files(actor / "out", report / "actor_out")
+            if "not_usable" in summary["actor_handed_over"]:
+                (report / "record" / "monitor_not_run.txt").write_text(
+                    "The actor's monitor was not run in any episode: it was refused before the episode "
+                    "that would have used it. The reason given:\n" + summary["actor_handed_over"]["not_usable"] + "\n"
+                )
             if session("final_report", "final_report", report, REPORT_PROMPT, REPORT_SYSTEM) is not None:
                 summary["report_written"] = _own_file(report, "report.md") is not None
     finally:

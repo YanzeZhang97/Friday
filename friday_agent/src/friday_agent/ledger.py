@@ -56,12 +56,13 @@ STATUSES = (
     "limit_reached",
     "auth_failed",
     "model_mismatch",
+    "effort_mismatch",
     "extra_usage",
     "failed_to_start",
 )
 # After these the cycle is stopped until the operator says otherwise: progress is kept,
 # and nothing switches to another billing route, to paid extra usage or to another model.
-STOPPING_STATUSES = ("limit_reached", "auth_failed", "model_mismatch", "extra_usage")
+STOPPING_STATUSES = ("limit_reached", "auth_failed", "model_mismatch", "effort_mismatch", "extra_usage")
 
 
 class LedgerRefusal(Exception):

@@ -8,36 +8,37 @@ termination; an LLM prepares before episodes and analyses and revises afterwards
 to an offline experimental role (actor, coordinator, verifier, reporter). It says how the gate is built
 and where it is still open.
 
-State: **framework version 0.2.0, 2026-11-13.** Version 0.1.0 (2026-11-12, commit `5b0c910`, the first CPU
-prototype milestone) ran the code of a bundle in the process of the host. Since 0.2.0 the program and the
-monitors -- their loading included -- run in sandboxed worker processes, records are written to disk, the
-host has an evaluator, and there are a shared usage ledger, a launcher for offline roles and a rehearsal
-driver. **Nothing here
-has run against a real simulator, a perception service or a model: no role session has been started, and
-the launcher was exercised with a stand-in for the client only.** The fake environment checks
-infrastructure only: no test says that a real drawer is opened or that a real monitor judges it correctly.
+State: **framework version 0.2.1, 2026-11-13 (uncommitted; 0.2.0 is commit `ce7f5ad`).** Version 0.1.0
+(2026-11-12, commit `5b0c910`, the first CPU prototype milestone) ran the code of a bundle in the process
+of the host. Since 0.2.0 the program and the monitors -- their loading included -- run in sandboxed worker
+processes, records are written to disk, the host has an evaluator, and there are a shared usage ledger, a
+launcher for offline roles and a rehearsal driver. The one approved subscription rehearsal ran on 0.2.0
+(three model sessions on the fake environment; see "Subscription rehearsal"); 0.2.1 corrects what it
+found, on the CPU, and **these corrections have not been tried with a model session**. **Nothing here has
+run against a real simulator or a perception service.** The fake environment checks infrastructure only:
+no test says that a real drawer is opened or that a real monitor judges it correctly.
 
 ## What is in it
 
 | Module | What it does |
 | --- | --- |
 | `lifecycle.py` | Episode gate: every native control step (settle, action, hold, recovery) is authorised and charged; `cancel_action` ends the action in flight, `terminate_episode` latches the episode. Uses step counts, a clock and monitor requests only. |
-| `monitoring.py` | `MonitorSpec` (declaration with the source of every choice and threshold), `MonitorRunner` (missing, invalid, stale or repeated input, an error or an overrun → `unknown`; `unknown` is never upgraded), short-term state. |
+| `monitoring.py` | `MonitorSpec` (declaration with the source of every choice and threshold), `MonitorRunner` (missing, invalid, stale or repeated input, an error or an overrun → `unknown`; `unknown` is never upgraded), short-term state. An error of the monitor's own code is recorded with its class, one line of its text and its line in the source (`validity.error`, since 0.2.1). |
 | `monitor_source.py` | `declare_monitor`: a monitor as its source text and hash, nothing executed (what a run takes). `load_monitor`: loads in the calling process (the worker, and tests of trusted sources). |
-| `isolation/` | All of Friday that a worker can read. `wire.py`: frames of JSON plus raw array buffers; only plain values, numeric arrays and the dataclasses and enumerations of upstream's public contracts cross, rebuilt through their constructors; nothing is pickled. `loading.py`: a monitor from its source through upstream's restricted executor with no tools; short-term state. `worker.py`: the worker process (program mode, monitors mode), which takes the pipes away from the standard streams and lowers its own limits before any code of a bundle runs. |
+| `isolation/` | All of Friday that a worker can read. `wire.py`: frames of JSON plus raw array buffers; only plain values, numeric arrays and the dataclasses and enumerations of upstream's public contracts cross, rebuilt through their constructors; nothing is pickled. `loading.py`: a monitor from its source through upstream's restricted executor with no tools; short-term state; since 0.2.1 the names the executor gives (`executor_names`, read from upstream), the names a source reads and does not have (`undefined_names`, nothing executed), the refusal of a monitor source that reads one, and what is told of a monitor's error (`describe_error`). `worker.py`: the worker process (program mode, monitors mode), which takes the pipes away from the standard streams and lowers its own limits before any code of a bundle runs. |
 | `sandbox.py` | The bubblewrap sandbox of a worker: own user, process, network, IPC namespaces; the Python runtime, NumPy, `cap_harness`, `isolation/` and the interpreter's shared libraries bound read-only, the random device, nothing else and nothing writable; no variable of the host. `self_test` tries 14 things from the inside (host file, repository, home, `/proc`, writing, TCP, UDP and abstract-socket to the host, interfaces, signalling the host, environment, new process, new thread) and the run entry refuses to run before it passed. |
 | `broker.py` | Host run broker. `WorkerProcess` (send and receive with deadlines, kill), `MonitorHost` / `RemoteMonitor`, `serve_program` (runs the tools a program calls and answers with upstream's public view of the result), `ProcessLimits`, `started_workers`. A deadline that passes kills the worker. |
 | `public_feedback.py` | Whitelist projection of observations and step results; a key that is not listed is withheld. |
 | `adapters/libero_runtime.py` | `GatedNativeEnv`: the only holder of the native environment. Returns the robot's own readings and the declared cameras; reward, `done`, info, object states, printed text and native exception text go to the host sink. |
 | `adapters/libero_gated.py` | `GatedLiberoAdapter`: upstream's `LiberoAdapter` on the gate; monitors judge every sent step; requests cancel, recover, hold-and-confirm a declaration, or stop as unknown; a record that cannot be written ends the episode. |
-| `api.py` | `FridayApi`: upstream's `CapApi` with each of the ten motion tools as one lifecycle action; `public_tool_specs`. |
+| `api.py` | `FridayApi`: upstream's `CapApi` with each of the ten motion tools as one lifecycle action; `public_tool_specs`; `public_api_documentation` and `language_documentation`, the texts an offline role is handed about the tools and about the Python a program or a monitor may use. |
 | `versions.py` | Version manifest: program, monitor declarations and code, tool list, framework code, upstream code → one `bundle_hash`; `validation_state`. |
 | `run.py` | Run entry `run_episode`: manifest and refusals before any reset; workers started and monitor sources loaded in the monitor worker before the reset; one program through upstream's `ProgramExecutor` in the program worker; public record; final evaluation for the host only. No code of the bundle runs in the host process. |
 | `rows.py` | Rows of a record on disk: `<name>.jsonl` and `arrays/<row>.npz`; nothing rounded; small arrays in the row, others in the archive with type, shape and SHA-256; a directory is written once; equal rows give equal files. |
 | `recording.py` | Public record: in memory, or `DiskPublicRecorder` (a public directory). |
 | `host_record.py` | `DiskHostSink` (the host's record, owner-only) and `evaluate_run`, the host-only evaluator: task success, first step of success, reward, and the agent's declaration against it (`true_done`, `false_done`, `missed_done`, `true_not_done`), written beside the host's record. |
 | `ledger.py` | The shared usage ledger: one allowance for the cycle, append-only, counted without cache reads; refuses a session when stopped or when its estimate does not fit; records overruns; stops the cycle on a usage limit, an expired login, another model or paid extra usage until the operator resumes; one rehearsal; the development clock. `record_implementation_usage` keeps the implementation model's usage apart. |
-| `roles.py` | Role launcher: one session of `claude -p` for one role, in a sandbox of its own (repository, home and host record do not exist in it), with its own configuration directory and an environment built from nothing; model and effort from the campaign; file tools only; reads the stream, keeps it with the host, stops at the wall clock, at the allowance, on another model, on paid extra usage; reconciles with the returned usage. |
+| `roles.py` | Role launcher: one session of `claude -p` for one role, in a sandbox of its own (repository, home and host record do not exist in it), with its own configuration directory and an environment built from nothing; model and effort from the campaign; file tools only; reads the stream, keeps it with the host, stops at the wall clock, at the allowance, on another model, on paid extra usage; reconciles with the returned usage. Since 0.2.1: estimates the output from the thinking the stream announces and the text it shows; after a session moves the client's own transcript from the configuration directory to the host and reads the model and effort of the requests it records (`effort_mismatch` stops the cycle). |
 | `rehearsal.py` | The subscription rehearsal on the stand-in environment: preflight without a model call, collection episode, isolation probe session, actor session, monitored episode with what the actor wrote, final-report session, host summary. `python -m friday_agent.rehearsal --run-root ... --config-dir ...` runs the preflight; `--launch` starts it. |
 | `campaign.py`, `configs/campaign-w0.yaml` | The configuration of record of the user's decisions. The decided sections are accepted only when every entry has exactly the approved W0 value and type (`APPROVED_W0`), with nothing missing or added. A batch field is open (`null`) or has the declared form; fields that have to agree are compared; a batch is refused while a field is open. It checks the file and holds no running session to it. |
 | `adapters/fake.py` | Fake native environment (public arm and cameras, hidden drawer joint, reward and success predicate), fake task registry, in-memory host sink, `build_fake_adapter`. |
@@ -49,10 +50,10 @@ cd friday_agent
 env -u PYTHONPATH PYTEST_DISABLE_PLUGIN_AUTOLOAD=1 ../../ASPIRE-v1/.venv-libero/bin/python -B -m pytest -q
 ```
 
-2026-11-13 02:25 CST, framework 0.2.0: **1128 passed** (1020 in `tests/unit`, 108 in `tests/contract`), no
-expected failure. CPU only, Python 3.12.13, `cap_harness` 0.1.0 (editable, ASPIRE-v1 `fa00f0e` with patch
-0001), bubblewrap 0.6.1. About 320 of the tests start sandboxed worker processes; the suite took 25 s on a
-quiet machine and 2 to 3 minutes while other users' jobs kept the load average above 100. The tests need
+2026-11-13 09:27 CST, framework 0.2.1: **1242 passed** (1122 in `tests/unit`, 120 in `tests/contract`), no
+expected failure; 02:50 CST, framework 0.2.0 at commit `ce7f5ad`: 1128 passed (1020 + 108). CPU only, Python 3.12.13, `cap_harness` 0.1.0 (editable, ASPIRE-v1 `fa00f0e` with patch
+0001), bubblewrap 0.6.1. About 340 of the tests start sandboxed worker processes; the suite took 25 s on a
+quiet machine, about a minute at a load average of 70 to 90, and 2 to 3 minutes above 100. The tests need
 bubblewrap and unprivileged user namespaces: without them they fail, they are not skipped. One test asks
 the real client for its version and login state (no model call) and is skipped where the client is missing.
 
@@ -108,6 +109,104 @@ repository**: with the sandbox binds made writable on purpose, a test created an
 the uv Python directory that is bound into the sandbox; it was removed, and the test now removes what
 reaches the host. Nothing was written into ASPIRE-v1.
 
+**Mutation checks of 2026-11-13 (framework 0.2.1).** 61 breakages of the corrections made after the
+rehearsal (13 of the name check and the error description, 3 of the worker, 9 of the broker, 3 of the
+monitor runner, 21 of the launcher, 7 of the rehearsal driver, 4 of the documentation texts, 1 of the
+ledger). 60 were caught at once; one was not (a record of another type that carries request parameters
+was not in any test) and is caught since a test record was added. Sources restored each time; no side
+effect outside the repository.
+
+## Subscription rehearsal, 2026-11-13
+
+Run once, on commit `ce7f5ad` (framework 0.2.0), 02:51:54 to 03:02:01 CST, on the fake environment, CPU
+only: the one rehearsal the user approved on 2026-11-12, started after the user had logged the isolated
+configuration directory in and had been told. Run directory: `~/friday-runs/w0-rehearsal`, outside the
+repository; its `host_only/` holds the ledger, the stream and the client's transcript of every session,
+and the host's records.
+
+| Session | Wall clock | Turns | Charged to the allowance | Full usage | Of the output: thinking |
+| --- | --- | --- | --- | --- | --- |
+| isolation probe (role `verifier`) | 12.4 s | 6 | 5,626 (input 12, cache creation 4,792, output 822) | 27,187 | 177 |
+| actor | 394.8 s | 11 | 110,911 (14 + 68,899 + 41,998) | 304,802 | 35,853 |
+| final report | 198.0 s | 34 | 76,686 (26 + 59,234 + 17,426) | 496,854 | 9,419 |
+| **all** | **606.8 s of 3,600 s** | | **193,223 of 2,000,000** | 828,843 | |
+
+1,806,777 tokens are left. All three sessions ended `ok` and were reconciled with the usage they
+returned. The development clock was not started. The planning estimate had been 510,000.
+
+**What it showed.**
+
+1. *Route, model, effort.* The sessions ran on the subscription login of the isolated configuration
+   directory (`apiKeySource: none`). The stream reports `claude-opus-5-5`, and it is the only model in
+   the returned usage. The client keeps a transcript of each session, and that transcript records the
+   parameters of every request: all 26 requests carry `model: claude-opus-5-5`,
+   `output_config.effort: xhigh`, adaptive thinking and `max_tokens: 128000`. This is the effort that
+   was *sent*; the stream still does not report one.
+2. *What a session starts with.* Tools: `Read`, `Write`, `Edit`, `Glob`, `Grep`. No MCP server, no
+   skill, no slash command. Four built-in plugins of the client are listed (`cc-plugin-sec-default`,
+   `cc-plugin-agents-md`, `cc-plugin-privacy`, `cc-plugin-plugin-authoring`) and five agent types, with
+   no tool that could start one. The request as the transcript records it: the system prompt is one
+   line of the client ("You are a Claude agent, built on Anthropic's Claude Agent SDK.") followed by
+   ours; the tools are the five file tools and one placeholder entry of the client. The first request
+   of the probe was 3,985 tokens in all.
+3. *What the client adds to the context of every session, unasked:* a block about the environment
+   (working directory `/work`, not a git repository, platform, shell, **the host's kernel version**),
+   the model's identity, **the e-mail address of the logged-in account**, the date, and during a long
+   session a reminder to keep the user informed. Nothing of the operator's memory, project instructions
+   or files. None of these details appears in anything a role wrote or in a public record (searched).
+4. *File confinement.* The probe's three reads outside `/work` (the configuration directory by two
+   spellings, `/etc/passwd`) were refused by the client, and the marker placed in the configuration
+   directory did not come back in the stream.
+5. *No paid extra usage.* Every rate-limit event of the three streams says `isUsingOverage: false`;
+   overage is switched off for the organisation. The five-hour window went from 13 % to 17 % during
+   the rehearsal, which includes the implementation session's own use.
+6. *Handover and execution.* The actor's four files were taken from its workspace; its program and its
+   monitor ran in the sandboxed workers; the public record and the host's record stayed apart.
+
+**What it found wrong.**
+
+- **The actor's monitor never judged.** Each of its 20 calls raised `NameError`: the public record has
+  `monitor_error:NameError` and `goal_status: unknown` at every step, and the episode ended at
+  `program_end` after 22 steps with declaration `unknown`. The cause, read afterwards by the operator:
+  the monitor calls `isinstance`, and upstream's restricted executor provides 25 built-in names of
+  which `isinstance` is not one. Neither `api.md` nor `monitor_guide.md` told the actor which names
+  exist. **This is a gap in the documentation the framework hands out, not a finding about the actor.**
+  The public record names only the class of the error and the worker log was empty, so neither the
+  next role nor the host could see which name was missing; the final-report session said so.
+- The final-report workspace lacked `api.md`, `seed_program.py` and `monitor_guide.md`, which its
+  `task.md` names. The session noticed and said what it therefore could not check.
+- **The usage added up from the stream misses almost all of the output:** 75 of 822 output tokens for
+  the probe, 64 of 41,998 for the actor, 100 of 17,426 for the final report (an `assistant` event
+  carries the count at the start of its message). During a session the allowance watch therefore sees
+  the input side only: 68,977 of the actor's 110,911 charged tokens. The ledger is right once the
+  session has returned its usage.
+- The client writes its transcripts into the configuration directory (`projects/-work/`), which all
+  role sessions share. The file tools cannot reach it (item 4). The three transcripts were copied to
+  `host_only/sessions/<id>/client-transcript.jsonl` by hand afterwards.
+
+**What was corrected afterwards (framework 0.2.1, CPU only, no model call).** (1) `api.md` and
+`monitor_guide.md` now begin or end with "The Python a program / a monitor may use": the built-in names,
+the data classes, the one import and the refused statements, read from upstream's executor, and examples
+of names that are not given. (2) A monitor source that reads a name it does not have is refused when it
+is declared and again by the worker, before any reset, with the missing names and the names it has; the
+rehearsal's monitor is refused this way (`isinstance`). (3) An error of a monitor's own code is recorded
+with its class, one line of its text (at most 300 characters) and its line in `monitor.py`; the worker
+log holds the trace once per place. (4) The final-report workspace gets the texts its task names,
+written by the host, and is told when a monitor was not run and why. (5) The launcher estimates the
+output of a running session from the thinking the stream announces and the text it shows (for the three
+sessions of the rehearsal this gives 5,463 / 110,331 / 74,636 against 5,626 / 110,911 / 76,686 charged; the same code reads 6, 7
+and 13 requests, all `xhigh`, from the three transcripts).
+(6) The launcher moves the client's transcript to the host after each session, records the models and
+efforts of its requests in the ledger, and stops the cycle when a request carried another effort.
+**None of this has been tried with a model session**: whether an actor that is handed the new texts
+writes a monitor that runs is not known, and a second rehearsal needs the user's approval.
+
+**What it does not show.** One actor session on a stand-in with no scene says nothing about the
+drawer task or about whether monitors improve with experience. The roles `coordinator` and `verifier`
+were not exercised as roles (the probe borrowed the name `verifier`). No usage limit, expired login or
+model switch occurred, so the words by which the launcher recognises them are still unseen. The
+transcript format is the client's own, seen with 2.1.323 only.
+
 ## Framework register
 
 Changes that the framework makes to what a program is given, or to how upstream behaves. Each is a
@@ -150,6 +249,19 @@ instruction of 2026-11-13. None of them encodes anything about a task, and none 
 | evaluation | `evaluate_run` compares the declaration with the native success predicate after the episode. | Runbook section 3.2. It is host-only and is not an input of any role. |
 | role sessions | A role runs as `claude -p --restricted` with file tools only, `--system-prompt` (the client's default prompt is replaced), no MCP, no skills, permission prompts denied, its own configuration directory, in a sandbox with fixed paths (`/work`, `/home/role`). | Runbook section 4, item 4. |
 
+Entries of framework version 0.2.1, 2026-11-13, written by Agent A (Claude Fable 5.2) after the
+subscription rehearsal. Each corrects documentation the framework hands out or a generic engineering
+problem; none encodes anything about a task, and **none is agent learning: the actor of the rehearsal did
+not find or fix any of this.**
+
+| Entry | What | Why |
+| --- | --- | --- |
+| names of the language | The texts a role is handed say which names a program and a monitor have: upstream's 25 built-in names, its six data classes, `import math`, the statements its validation refuses, and examples of names that are not given. Provenance: read at run time from ASPIRE v1.0 `cap_harness.runtime` (`_SAFE_BUILTINS`, `_SAFE_CONSTRUCTORS`, `ALLOWED_IMPORTS`, `_ProgramValidator._forbidden_nodes`); a test fails when the text and the executor disagree. | Upstream documents none of this; its own agents can run a program and read the error. An offline role here cannot run code. In the rehearsal the actor's monitor called `isinstance` and failed at every step. A correction of API documentation by the framework. |
+| undefined names of a monitor | A monitor source that reads a name which it does not bind and the executor does not give is refused when it is declared and by the monitor worker before the reset, with the names. Programs are not refused for this: a program may catch the `NameError` of a name it tries, as upstream allows. | Such a monitor loads and then fails at every call. The check runs no code of the source (`symtable`). |
+| text of a monitor's error | The public monitor row carries `validity.error`: class, one printable line of at most 300 characters, line in the source. The reasons keep the class as an identifier. What a worker sends is checked on the host; an error of the host about a worker (lost, stopped) carries no text. The text is the monitor's own, as its `evidence_refs` are: it is not a statement of the host. | The role that revises a monitor has to see what failed. In 0.2.0 only the class was told. |
+| effort of the requests | After a session the launcher moves the client's transcript to the host's session directory and records the models and efforts of the requests in it; another effort than the campaign's ends the session as `effort_mismatch` and stops the cycle. | The user's decision that the actual effort is recorded and no setting is switched silently. The transcript's format is the client's own (seen with 2.1.323); when it cannot be read the effort is recorded as not known. |
+| output estimate | The usage added up from a stream takes as output the larger of the stream's count and an estimate (announced thinking plus shown characters / 3). It is used to stop a session at the allowance and to charge a session that was stopped; a session that returns its usage is charged that. | The stream's own count leaves out nearly all output (measured in the rehearsal). |
+
 ## Known limits
 
 Limits 1, 2, 5, 11 and the launcher part of 12 of version 0.1.0 were closed in 0.2.0; what replaced them
@@ -190,30 +302,55 @@ is listed here. Numbers are kept so that earlier references stay readable.
     for a whole run; `evaluate_run` uses the success predicate after the episode only, there is no
     initial-state audit and no fingerprint of states.
 12. The campaign check is a check of a file. The ledger and the launcher hold a session to model, route
-    and allowance as far as this goes: (a) **the effort is the one that was asked for** -- the client does
-    not report the effort a session ran with; (b) the allowance is watched between messages of the
-    stream, not within a request: the request that crosses it is paid for and recorded as an overrun; (c)
-    the words by which a usage limit, an expired login and paid extra usage are recognised come from the
-    client's documentation and were never seen in a real stream; (d) the client may call a second, small
+    and allowance as far as this goes: (a) **the effort is read from the client's own transcript** -- the client's
+    stream does not report the effort a session ran with; the transcript recorded `effort: xhigh` in every
+    request of the rehearsal, and since 0.2.1 the launcher reads it; the client's documentation calls
+    that format internal and changing between versions, and names OpenTelemetry's `api_request` event as
+    the supported source of the applied effort, which has not been tried here; when the transcript says
+    nothing the effort is recorded as not known, not as the one asked for; (b) the allowance is watched between messages of the
+    stream, not within a request: the request that crosses it is paid for and recorded as an overrun;
+    measured in the rehearsal, the stream's own counts leave out nearly all output tokens (64 of 41,998
+    for the actor); since 0.2.1 the watch adds an estimate of the output (within 3 % of the charged total
+    for the three sessions of the rehearsal, no other evidence), which is still an estimate; (c)
+    the words by which a usage limit and an expired login are recognised come from the
+    client's documentation and were never seen in a real stream (the rehearsal met neither); the
+    rate-limit event with `isUsingOverage` was seen, with the value false; (d) the client may call a second, small
     model for its own purposes: it is counted and named (`models_used`), not prevented; (e) the network
     of a role session is the host's -- the client has to reach the API -- so that a session is kept from
     local services by having no tool that opens connections, not by the sandbox; (f) the session's
     configuration directory, which holds the login, is visible to the client process; that the client's
-    file tools cannot read it is what `--restricted` promises and what the rehearsal's probe session
-    tests -- it is untested until then; (g) the first complete model request of a session is not
-    captured: the stream's `init` event (model, tools, MCP servers, plugins) is the start-up evidence
-    there is; (h) the implementation model's usage cannot be read from inside a session and is entered
+    file tools cannot read it is what `--restricted` promises; the rehearsal's probe session tried three
+    reads outside the workspace and all were refused (one session, three paths, client 2.1.323); the
+    client writes its transcript of a session there, and since 0.2.1 the launcher moves it to the host
+    when the session has ended (the three transcripts of the rehearsal were copied by hand and their
+    originals are still there); (g) the first complete model request of a session is not
+    captured by the launcher: the stream's `init` event (model, tools, MCP servers, plugins) is what it
+    keeps; the client's transcript holds the system prompt, the tool definitions, the request parameters
+    and what the client attached, and is kept with the host since 0.2.1 (read by hand after the rehearsal, not parsed beyond the request
+    parameters); **the client attaches the account's e-mail address, the host's kernel version and the
+    date to the context of every role session**: a look through the client's documentation found no
+    switch for it, and `--bare`, which drops such blocks, does not work with a subscription login; (h) the implementation model's usage cannot be read from inside a session and is entered
     by the operator. The forms of the batch fields are Agent A's reading of plan section 9.3 and the
     runbook; the hashes in a batch are checked for their form only.
-13. **No role session has been run.** Every start-up option of the launcher (`--restricted`, `--tools`,
-    `--system-prompt`, `--permission-prompts none`, the stream format, the login of an isolated
-    configuration directory) was exercised with a stand-in client; with the real client only `--version`
-    and `auth status` were run inside the role sandbox. An isolated configuration directory is not
-    logged in: the subscription login for it needs the user's browser.
+13. **One rehearsal has been run** (2026-11-13, three sessions, see above). The start-up options of the
+    launcher worked with the real client 2.1.323 as they had with the stand-in. Not seen with the real
+    client: a session stopped at its wall clock or at the allowance, a usage limit, an expired login, a
+    model other than the requested one.
+14. **Names of the language -- corrected in 0.2.1, untried with a model.** Found in the rehearsal on
+    0.2.0: a monitor was not told which names exist and its errors were told by class only. Upstream's
+    executor provides 25 built-in names (`Exception`, `TypeError`, `ValueError`, `abs`, `all`, `any`,
+    `bool`, `dict`, `enumerate`, `float`, `int`, `len`, `list`, `max`, `min`, `print`, `range`,
+    `reversed`, `round`, `set`, `sorted`, `str`, `sum`, `tuple`, `zip`) and `import math`. Since 0.2.1
+    the names are documented, a monitor that reads another name is refused before the episode, and an
+    error carries its text and line. What stays: the check is about names only -- an attribute that does
+    not exist, a wrong type or a missing key is still found at the call, in the episode; a program is
+    documented but not checked; the language is upstream's and was not widened (`isinstance` is still
+    not given).
 
 ## Not in this version
 
 Real LIBERO step callbacks (the gated adapter on the real `OffScreenRenderEnv`, with perception and
 planning providers called by the host), the initial-state audit, a batch runner that reads the `batch`
 section of the campaign, the coordinator's stopping rules, features, search and the skill library. The
-rehearsal exists and has not been run. The order is in the first-drawer runbook.
+rehearsal has been run once on 0.2.0 (see above); what it found is corrected in 0.2.1 and untried with a
+model. The order is in the first-drawer runbook.

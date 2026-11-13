@@ -207,7 +207,12 @@ def test_a_failing_monitor_is_recorded_as_unknown_and_requests_nothing(tmp_path)
     assert result.ok and following.ok and "monitor_request" not in result.diagnostics
     row = rig.recorder.monitors[0]
     assert row["goal_status"] == "unknown" and row["request"] == "continue"
-    assert row["validity"] == {"valid": False, "reasons": ["monitor_error:ValueError"]}
+    assert row["validity"] == {
+        "valid": False,
+        "reasons": ["monitor_error:ValueError"],
+        # Told for whoever revises the monitor; the line is known for a monitor loaded from source.
+        "error": {"type": "ValueError", "message": "the monitor's own text", "line": None},
+    }
 
 
 def test_the_short_term_state_of_a_monitor_does_not_survive_a_reset(tmp_path):

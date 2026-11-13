@@ -21,14 +21,23 @@ campaign configuration. The launcher
   says that paid extra usage is being drawn on;
 * reconciles with the usage the session returns at its end.
 
-What is not claimed. The effort is the one that was asked for: the client
-does not report the effort it used. The usage added up from the stream stops
-a session between two messages, not within one request. The network of the
-client is not confined by the sandbox (it has to reach the API). The words by
-which a usage limit or an expired login are recognised come from the client's
-documentation and were not seen in a real stream when this was written. None
-of the start-up options was exercised with a real session by the tests; that
-is what the rehearsal is for.
+What is not claimed. The client's stream does not report the effort a session
+ran with. After a session the launcher takes the client's own transcript out
+of the configuration directory and reads the parameters of the requests it
+records (:func:`requests_sent`): that is the effort that was *sent*, read from
+a file whose format is the client's own and may change with its version; when
+it cannot be read, the effort is the one that was asked for and the record
+says so. The usage added up from the stream stops a session between two
+messages, not within one request, and its output count is an estimate (the
+stream's events carry the output count of the start of a message; the
+estimate adds the thinking the stream announces and the text it shows). The
+network of the client is not confined by the sandbox (it has to reach the
+API). The client adds to the context of a session what it knows of its
+surroundings: the working directory, the platform and the kernel version, the
+date, and the e-mail address of the account. The words by which a usage limit
+or an expired login are recognised come from the client's documentation and
+were not seen in a real stream. The start-up options were exercised with the
+real client 2.1.323 in the rehearsal of 2026-11-13.
 """
 
 from __future__ import annotations
@@ -60,6 +69,8 @@ WORKSPACE = "/work"
 ROLE_HOME = "/home/role"
 CONFIG = f"{ROLE_HOME}/.claude-config"
 CLIENT = "/opt/claude"
+CHARACTERS_PER_TOKEN = 3  # of shown text and tool input; 2.5 to 3.0 in the three sessions of the rehearsal
+TRANSCRIPT_BYTES = 512 * 1024 * 1024
 LIMIT_WORDS = ("hit your session limit", "hit your weekly limit", "hit your opus limit", "usage limit")
 AUTH_WORDS = (
     "login expired",
@@ -133,6 +144,9 @@ class RoleResult:
     stream_path: Path
     init: Mapping[str, Any] | None
     permission_denials: tuple[Any, ...]
+    effort_sent: str | None = None  # from the client's transcript; None when it was not recorded or not one
+    requests_sent: Mapping[str, Any] | None = None
+    transcript_path: Path | None = None
 
 
 # ------------------------------------------------------------------- command and sandbox
@@ -432,6 +446,8 @@ class SessionStream:
         self.unreadable_lines = 0
         self._usage_by_message: dict[str, dict[str, int]] = {}
         self._uncounted_messages = 0
+        self._thinking_announced = 0
+        self._characters_shown = 0
 
     def feed(self, line: str) -> None:
         self.lines += 1
@@ -454,6 +470,11 @@ class SessionStream:
                     self._usage_by_message[str(message.get("id"))] = normal_usage(message.get("usage"))
                 except UsageIncomplete:
                     self._uncounted_messages += 1
+                self._characters_shown += _characters(message.get("content"))
+        elif kind == "system" and event.get("subtype") == "thinking_tokens":
+            announced = event.get("estimated_tokens_delta")
+            if type(announced) is int and announced > 0:
+                self._thinking_announced += announced
         elif kind == "result":
             self.result = event
         if _mentions_extra_usage(event):
@@ -464,14 +485,28 @@ class SessionStream:
         return None if self.init is None else self.init.get("model")
 
     @property
+    def output_estimate(self) -> int:
+        """Output tokens as far as the stream lets them be estimated: the thinking it announced
+        and the text and tool inputs it showed, at :data:`CHARACTERS_PER_TOKEN` characters a token."""
+        return self._thinking_announced + -(-self._characters_shown // CHARACTERS_PER_TOKEN)
+
+    @property
     def stream_usage(self) -> dict[str, int] | None:
-        """Usage added up over the messages seen so far; None when a message carried none."""
+        """Usage added up over the messages seen so far; None when a message carried none.
+
+        The events of the stream carry the output count of the start of their
+        message, which leaves out nearly all of it (64 of 41,998 tokens for the
+        actor of the rehearsal). The output is therefore the larger of that
+        count and :attr:`output_estimate`. It is an estimate: the count that is
+        charged is the one a session returns at its end.
+        """
         if self._uncounted_messages or not self._usage_by_message:
             return None
         total = dict.fromkeys(("input_tokens", "cache_creation_input_tokens", "output_tokens", "cache_read_input_tokens"), 0)
         for usage in self._usage_by_message.values():
             for name, value in usage.items():
                 total[name] += value
+        total["output_tokens"] = max(total["output_tokens"], self.output_estimate)
         return total
 
     @property
@@ -494,6 +529,25 @@ class SessionStream:
         if isinstance(per_model, dict) and per_model:
             return tuple(sorted(per_model))
         return () if self.model is None else (self.model,)
+
+
+def _characters(content: Any) -> int:
+    """The characters of text, thinking and tool input in the content blocks of one event."""
+    if not isinstance(content, list):
+        return 0
+    total = 0
+    for block in content:
+        if not isinstance(block, dict):
+            continue
+        for name in ("text", "thinking"):
+            if type(block.get(name)) is str:
+                total += len(block[name])
+        if block.get("type") == "tool_use":
+            try:
+                total += len(json.dumps(block.get("input")))
+            except (TypeError, ValueError):
+                pass
+    return total
 
 
 def _mentions_extra_usage(event: Mapping[str, Any]) -> bool:
@@ -530,6 +584,63 @@ def classify(stream: SessionStream, *, stopped: str | None, exit_code: int | Non
     if result.get("is_error") is not False or result.get("subtype") != "success" or exit_code != 0:
         return "error"
     return "ok"
+
+
+# -------------------------------------------------------------------------- transcript
+def take_transcript(home: RoleHome, session_id: str, directory: Path) -> Path | None:
+    """Move the client's own transcript of a session from the configuration directory to the host.
+
+    The client writes it below ``projects/`` of its configuration directory,
+    which every role session shares; it is taken away so that no later session
+    starts beside it, and kept because it records what was sent. None when the
+    client wrote none. A link is never followed.
+    """
+    projects = home.config_dir / "projects"
+    if not projects.is_dir() or projects.is_symlink():
+        return None
+    for folder in sorted(projects.iterdir()):
+        path = folder / f"{session_id}.jsonl"
+        if folder.is_symlink() or path.is_symlink() or not path.is_file():
+            continue
+        target = directory / "client-transcript.jsonl"
+        shutil.move(path, target)
+        os.chmod(target, 0o600)
+        return target
+    return None
+
+
+def requests_sent(transcript: Path) -> dict[str, Any] | None:
+    """The models and efforts of the requests a transcript records; None when it records none.
+
+    Read from the records of type ``api-request`` (client 2.1.323). The format
+    is the client's own: what cannot be read is left out, never guessed.
+    """
+    if transcript.stat().st_size > TRANSCRIPT_BYTES:
+        return None
+    count, models, efforts, without_effort = 0, set(), set(), 0
+    with open(transcript, encoding="utf-8", errors="replace") as stream:
+        for line in stream:
+            if '"api-request"' not in line:
+                continue
+            try:
+                record = json.loads(line)
+            except ValueError:
+                continue
+            parameters = record.get("params") if isinstance(record, dict) and record.get("type") == "api-request" else None
+            if not isinstance(parameters, dict):
+                continue
+            count += 1
+            if type(parameters.get("model")) is str:
+                models.add(parameters["model"])
+            output = parameters.get("output_config")
+            effort = output.get("effort") if isinstance(output, dict) else None
+            if type(effort) is str:
+                efforts.add(effort)
+            else:
+                without_effort += 1
+    if count == 0:
+        return None
+    return {"requests": count, "models": sorted(models), "efforts": sorted(efforts), "without_effort": without_effort}
 
 
 # ----------------------------------------------------------------------------- session
@@ -608,6 +719,14 @@ def run_role_session(
         log_text = (directory / "client.log").read_text(encoding="utf-8", errors="replace")[-20_000:]
         status = classify(stream, stopped=stopped, exit_code=exit_code, log_text=log_text)
         usage, reconciled = stream.final_usage()
+        transcript, sent = None, None
+        try:
+            transcript = take_transcript(home, session_id, directory)
+            sent = None if transcript is None else requests_sent(transcript)
+        except OSError:
+            pass  # what the client kept could not be taken: the session is accounted for without it
+        if status == "ok" and sent is not None and any(effort != experiment["effort"] for effort in sent["efforts"]):
+            status = "effort_mismatch"
     except BaseException:
         ledger.end_session(ledger_session, status="error", usage=stream.stream_usage, reconciled=False, raw={"interrupted": True})
         raise
@@ -618,7 +737,10 @@ def run_role_session(
         "stopped": stopped,
         "client_version": version,
         "model_reported": stream.model,
-        "effort_reported": None,  # the client does not report the effort a session ran with
+        "effort_reported": None,  # the client's stream does not report the effort a session ran with
+        "requests_sent": sent,  # from the client's transcript: models and efforts of the requests; None when not recorded
+        "client_transcript": None if transcript is None else str(transcript),
+        "output_estimate": stream.output_estimate,
         "models_used": list(stream.models_used()),
         "init": _init_summary(stream.init),
         "result": {key: result.get(key) for key in _RESULT_KEYS if key in result},
@@ -641,7 +763,17 @@ def run_role_session(
         stream_path=stream_path,
         init=raw["init"],
         permission_denials=tuple(result.get("permission_denials") or ()),
+        effort_sent=_one_effort(sent),
+        requests_sent=sent,
+        transcript_path=transcript,
     )
+
+
+def _one_effort(sent: Mapping[str, Any] | None) -> str | None:
+    """The effort of a session when every request that the transcript records carried the same one."""
+    if sent is None or sent["without_effort"] or len(sent["efforts"]) != 1:
+        return None
+    return sent["efforts"][0]
 
 
 _RESULT_KEYS = (

@@ -54,6 +54,13 @@ for step in scenario.get("steps", []):
         with open(step["leak"]) as stream:
             content = stream.read()
         print(json.dumps({"type": "user", "message": {"content": [{"type": "tool_result", "content": content}]}}), flush=True)
+    elif "transcript" in step:
+        # The client's own record of the session, in its configuration directory.
+        folder = config + "/projects/" + step.get("folder", "-work")
+        os.makedirs(folder, exist_ok=True)
+        with open(folder + "/" + arguments[arguments.index("--session-id") + 1] + ".jsonl", "a") as stream:
+            for record in step["transcript"]:
+                stream.write((record if isinstance(record, str) else json.dumps(record)) + "\n")
     elif "raw" in step:
         print(step["raw"], flush=True)
     elif "stderr" in step:

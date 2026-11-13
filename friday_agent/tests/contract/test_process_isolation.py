@@ -22,8 +22,9 @@ import pytest
 
 from contract_sources import BRANCHING, MOVE, PROGRESS_MONITOR
 from friday_agent.broker import ProcessLimits
-from friday_agent.monitor_source import declare_monitor, load_monitor
+from friday_agent.monitor_source import MonitorSource, declare_monitor, load_monitor
 from friday_agent.run import RunRefused
+from friday_agent.versions import text_hash
 from support import Rig, events_named, run_program, scripted_sandbox, spec_for, untouched
 
 SETTLE = 2
@@ -247,14 +248,49 @@ def test_a_judgement_that_never_ends_is_unknown_and_its_worker_is_ended(tmp_path
     assert report.program.ok  # the program went on; what an unknown judgement leads to is the gate's rule
 
 
-def test_a_monitor_that_fails_is_reported_by_the_type_of_its_own_error(tmp_path):
+def test_a_monitor_that_fails_is_reported_by_its_own_error_and_the_line_it_came_from(tmp_path):
     failing = "def monitor(a, b, c, d):\n    return {}['missing']\n"
+    logs = tmp_path / "host_only"
+    logs.mkdir()
     rig = _monitored(tmp_path, source=failing)
 
-    report = run_program(rig, MOVE)
+    report = run_program(rig, MOVE, worker_log_dir=logs)
 
     assert report.valid
-    assert rig.recorder.monitors[0]["validity"]["reasons"] == ["monitor_error:KeyError"]
+    judged = rig.recorder.monitors
+    assert len(judged) > 3
+    for row in judged:  # what the role that revises the monitor needs: which error, where
+        assert row["goal_status"] == "unknown" and row["request"] == "continue"
+        assert row["validity"] == {
+            "valid": False,
+            "reasons": ["monitor_error:KeyError"],
+            "error": {"type": "KeyError", "message": "'missing'", "line": 2},
+        }
+    # The host has the whole trace, once for the place and not once for every step.
+    log = (logs / "worker-monitors.log").read_text()
+    assert log.count("Traceback (most recent call last)") == 1 and "KeyError: 'missing'" in log
+    assert "Traceback" not in repr((rig.recorder.rows, report.program))
+
+
+UNGIVEN = "def monitor(a, b, c, d):\n    return {'mapping': isinstance(a, dict)}\n"
+
+
+def test_a_monitor_that_reads_a_name_it_was_not_given_is_refused_when_it_is_declared():
+    """The rehearsal of 2026-11-13: such a monitor loaded, and then failed at every step of the episode."""
+    with pytest.raises(ValueError, match="reads names that nothing gives it: isinstance"):
+        declare_monitor(UNGIVEN)
+
+
+def test_a_source_that_went_past_the_declaration_is_refused_by_the_worker_before_anything_is_reset(tmp_path):
+    undeclared = MonitorSource(source=UNGIVEN, code_hash=text_hash(UNGIVEN))
+    rig = Rig(tmp_path, monitors=((spec_for({"min_frames": 3, "angle_rad": 0.05}), undeclared),))
+
+    with pytest.raises(RunRefused) as refused:
+        run_program(rig, MOVE)
+
+    assert refused.value.reasons == ("monitor_refused:joint_progress",)
+    assert "reads names that nothing gives it: isinstance" in refused.value.notes[0]
+    assert untouched(rig)
 
 
 def test_a_monitor_keeps_its_state_in_its_worker_for_the_episode(tmp_path):
@@ -435,6 +471,45 @@ while True:
 
     judged = rig.recorder.monitors
     assert judged and all(row["validity"]["reasons"] == ["monitor_error:MonitorError"] for row in judged)
+    assert all(row["validity"]["error"] == {"type": "MonitorError", "message": None, "line": None} for row in judged)
+
+
+@pytest.mark.parametrize(
+    ("told", "kept"),
+    [
+        ({"message": "one plain line", "line": 7}, {"message": "one plain line", "line": 7}),
+        ({"message": "", "line": 1}, {"message": "", "line": 1}),  # an exception without a text
+        ({"message": "reward=1.0\nsuccess=True", "line": 7}, {"message": None, "line": 7}),
+        ({"message": "x" * 301, "line": 0}, {"message": None, "line": None}),
+        ({"message": "x" * 300, "line": 999_999}, {"message": "x" * 300, "line": 999_999}),
+        ({"message": {"task_success": True}, "line": "7"}, {"message": None, "line": None}),
+        ({"message": "kept", "line": True}, {"message": "kept", "line": None}),
+        ({"message": "kept", "line": 1_000_000}, {"message": "kept", "line": None}),
+        ({}, {"message": None, "line": None}),
+    ],
+    ids=["plain", "empty", "two-lines", "too-long", "at-the-bounds", "not-a-text", "truth-value", "line-too-large", "nothing"],
+)
+def test_what_a_worker_tells_of_a_monitor_error_is_one_short_line_and_a_line_number_or_nothing(tmp_path, told, kept):
+    script = f"""
+ready()
+while True:
+    request = receive()
+    send({{"op": "loaded"}} if request["op"] == "load" else {{"op": "raise", "type": "KeyError", **{told!r}}})
+"""
+    rig = _monitored(tmp_path)
+
+    run_program(rig, MOVE, sandbox=scripted_sandbox(monitors=script))
+
+    judged = rig.recorder.monitors
+    assert judged and all(row["validity"]["error"] == {"type": "KeyError", **kept} for row in judged)
+
+
+def test_an_error_of_the_host_about_a_worker_is_not_told_as_a_text_of_the_monitor(tmp_path):
+    rig = _monitored(tmp_path, source=NEVER_JUDGES)
+
+    run_program(rig, MOVE, process_limits=ProcessLimits(program_s=10.0, monitor_callback_s=1.0, cpu_margin_s=4))
+
+    assert all("error" not in row["validity"] for row in rig.recorder.monitors)
 
 
 # ------------------------------------------------------------------ the run and its sandbox

@@ -44,6 +44,7 @@ from cap_harness.errors import ErrorCode
 from cap_harness.registry import ToolRegistry, ToolSpec
 
 from friday_agent.adapters.libero_gated import GatedLiberoAdapter
+from friday_agent.isolation.loading import executor_names
 from friday_agent.lifecycle import ActionScope, Refusal
 from friday_agent.public_feedback import refused_execution_result
 
@@ -270,7 +271,72 @@ def public_api_documentation(adapter: GatedLiberoAdapter) -> str:
     with the framework's notes; see the framework register). Nothing is built
     or reset.
     """
-    parts = ["# Public tools of a program", ""]
+    parts = [language_documentation(monitor=False), "", "# Public tools of a program", ""]
     for spec in public_tool_specs(adapter):
         parts += [f"## {spec.documented_signature}", "", spec.docstring or "(no description)", ""]
     return "\n".join(parts)
+
+
+# How the statements upstream's validation refuses are written; a kind that is not here fails the lookup.
+_REFUSED_SYNTAX = {
+    "AsyncFunctionDef": "`async def`",
+    "Await": "`await`",
+    "ClassDef": "`class`",
+    "Delete": "`del`",
+    "Global": "`global`",
+    "ImportFrom": "`from ... import ...`",
+    "Nonlocal": "`nonlocal`",
+    "With": "`with`",
+}
+# Names a writer of Python reaches for that the executor does not give. Examples, not a complete list.
+NOT_GIVEN_EXAMPLES = (
+    "isinstance",
+    "type",
+    "hasattr",
+    "getattr",
+    "map",
+    "filter",
+    "next",
+    "iter",
+    "open",
+    "KeyError",
+    "IndexError",
+    "AttributeError",
+    "ZeroDivisionError",
+)
+
+
+def language_documentation(*, monitor: bool) -> str:
+    """The Python a program or a monitor may use, as a text an offline role is handed.
+
+    It is read from upstream's executor (v1.0: its built-in names, its data
+    classes, its allowed import, the statements its validation refuses), so
+    that it cannot say something else than what runs. Writing it down is a
+    correction of the API documentation by the framework (framework register:
+    "names of the language"), not something an agent learned.
+    """
+    names = executor_names()
+    what = "monitor" if monitor else "program"
+    quoted = lambda items: ", ".join(f"`{item}`" for item in items)  # noqa: E731
+    lines = [
+        f"# The Python a {what} may use",
+        "",
+        f"The source of a {what} is checked and then run by a restricted executor. It has these names and no others:",
+        "",
+        "- the names it defines itself (assignments, `def`, parameters, loop variables);",
+        f"- these built-in names: {quoted(names['builtins'])};",
+        f"- {' and '.join(f'`import {module}`' for module in names['imports'])}, written exactly so (no `as`, no other import);",
+        f"- these data classes: {quoted(names['constructors'])};",
+        "- nothing else: a monitor has no tool of the program."
+        if monitor
+        else "- the tools listed below.",
+        "",
+        f"Not given, among others: {quoted(NOT_GIVEN_EXAMPLES)}. Catch `Exception` where another exception class "
+        "would be named, and compare or convert a value where its type would be tested.",
+        "A source that reads a name it does not have fails with `NameError` at the line that reads it."
+        + (" A monitor that does so is refused before the episode starts, with the names." if monitor else ""),
+        "",
+        f"Not allowed: {', '.join(_REFUSED_SYNTAX[kind] for kind in names['refused'])}, "
+        "and any name or attribute that begins with an underscore.",
+    ]
+    return "\n".join(lines)

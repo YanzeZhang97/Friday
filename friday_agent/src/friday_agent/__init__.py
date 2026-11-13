@@ -9,8 +9,14 @@ host-only evaluator, a shared usage ledger and a launcher for offline roles.
 
 0.2.0 (2026-11-13): the program and the monitors of a run execute in worker
 processes; 0.1.0 executed them in the process of the host.
+
+0.2.1 (2026-11-13): what the subscription rehearsal found. The names of the
+executor's language are documented for programs and monitors; a monitor that
+reads a name it is not given is refused before the episode; a monitor's error
+is recorded with one line of its text and its line; the launcher keeps the
+client's own transcript with the host and reads the effort that was sent.
 """
 
-FRAMEWORK_VERSION = "0.2.0"
+FRAMEWORK_VERSION = "0.2.1"
 
 __all__ = ["FRAMEWORK_VERSION"]

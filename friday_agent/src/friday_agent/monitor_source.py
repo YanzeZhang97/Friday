@@ -42,9 +42,11 @@ class MonitorSource:
 def declare_monitor(source: str) -> MonitorSource:
     """Declare a monitor by its source. Nothing of the source is executed.
 
-    ``ValueError`` for what is plainly not a monitor source (not a text, blank,
-    no top-level function named ``monitor``). Whether the source is accepted
-    by the validation is known when the monitor worker of a run loads it.
+    ``ValueError`` for what cannot be a working monitor source: not a text,
+    blank, no top-level function named ``monitor``, or a source that reads a
+    name which it does not bind and the executor does not give (the message
+    names them). Whether the source is accepted by upstream's validation is
+    known when the monitor worker of a run loads it.
     """
     check_source(source)
     return MonitorSource(source=source, code_hash=text_hash(source))

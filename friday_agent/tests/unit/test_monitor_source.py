@@ -72,13 +72,29 @@ def test_a_source_that_does_not_give_a_monitor_is_refused(source, message):
         load_monitor(source)
 
 
-@pytest.mark.parametrize("call", ["get_observation()", "open('/etc/hostname').read()"], ids=["tool", "file"])
-def test_a_loaded_monitor_has_neither_a_tool_of_the_program_nor_a_file(call):
-    """Its judgement comes from the declared public inputs: reaching for more is an error, hence unknown."""
+@pytest.mark.parametrize(
+    ("call", "name"),
+    [("get_observation()", "get_observation"), ("open('/etc/hostname').read()", "open"), ("isinstance(1, int)", "isinstance")],
+    ids=["tool", "file", "builtin-not-given"],
+)
+def test_a_monitor_has_neither_a_tool_of_the_program_nor_a_file_nor_a_name_it_was_not_given(call, name):
+    """Its judgement comes from the declared public inputs: a source that reaches for more is refused,
+    before anything of it runs, and is told which name it does not have and which names it has."""
     source = (
         "def monitor(public_observation, action_intent, public_receipt, short_term_state):\n"
         f"    {call}\n"
         "    return {}\n"
+    )
+    with pytest.raises(ValueError, match=f"reads names that nothing gives it: {name}\\.") as refused:
+        load_monitor(source)
+    assert "abs, all, any" in str(refused.value)
+
+
+def test_a_monitor_that_fails_at_a_call_is_unknown_and_its_error_is_told_with_its_line():
+    source = (
+        "def monitor(public_observation, action_intent, public_receipt, short_term_state):\n"
+        "    inputs = public_observation['inputs']\n"
+        "    return {'goal_status': inputs['not.declared']}\n"
     )
     runner = MonitorRunner(valid_spec(), load_monitor(source))
     update = runner.update(
@@ -86,7 +102,13 @@ def test_a_loaded_monitor_has_neither_a_tool_of_the_program_nor_a_file(call):
     )
     assert update.goal_status == "unknown"
     assert update.request == "continue"
-    assert update.validity["reasons"] == ("monitor_error:NameError",)
+    assert update.validity["reasons"] == ("monitor_error:KeyError",)
+    assert update.validity["error"] == {"type": "KeyError", "message": "'not.declared'", "line": 3}
+    assert update.to_mapping()["validity"] == {
+        "valid": False,
+        "reasons": ["monitor_error:KeyError"],
+        "error": {"type": "KeyError", "message": "'not.declared'", "line": 3},
+    }
 
 
 def test_a_fresh_copy_does_not_share_what_the_source_keeps_between_calls():

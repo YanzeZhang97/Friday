@@ -233,8 +233,8 @@ def test_one_session_at_a_time(tmp_path):
         _session(_ledger(tmp_path))
 
 
-@pytest.mark.parametrize("status", ["limit_reached", "auth_failed", "model_mismatch", "extra_usage"])
-def test_a_limit_an_expired_login_another_model_or_paid_extra_usage_stops_the_cycle(tmp_path, status):
+@pytest.mark.parametrize("status", ["limit_reached", "auth_failed", "model_mismatch", "effort_mismatch", "extra_usage"])
+def test_a_limit_an_expired_login_another_model_or_effort_or_paid_extra_usage_stops_the_cycle(tmp_path, status):
     ledger = _ledger(tmp_path)
     entry = _session(ledger, status=status)
 
