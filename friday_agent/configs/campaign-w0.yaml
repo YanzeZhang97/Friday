@@ -17,11 +17,12 @@
 schema_version: 1
 campaign: w0-first-drawer
 recorded:
-  date: "2026-11-12"
+  date: "2026-11-13"
   by: "Agent A"
   sources:
     - "the user's message of 2026-11-12 ('Please start', decisions 1 to 6)"
     - "the user's budget decision of 2026-11-11, as recorded in plan v0.8.1"
+    - "the user's ruling of 2026-11-13 ('2. Do it'): a second small subscription rehearsal, to try the corrections of framework 0.2.1"
 
 # Decision 1. Who builds Friday. Never an experimental role.
 implementation:
@@ -68,9 +69,11 @@ budget:
   # Per-request enforcement is not claimed unless it is implemented and verified.
   enforcement: session_estimate_then_reconcile
 
-# Decision 4. One small rehearsal on the subscription.
+# Decision 4: one small rehearsal on the subscription (run 2026-11-13). The user's ruling of
+# 2026-11-13 after it: a second one, on the same terms. The usage ledger of the cycle has to
+# carry the same number: an approval is entered there by the operator, with its source.
 rehearsal:
-  approved_count: 1
+  approved_count: 2
   wall_clock_minutes: 60
   counts_toward_budget: true
   starts_development_clock: false

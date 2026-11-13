@@ -96,12 +96,12 @@ REPORT = {"when": "final report", "steps": [{"event": INIT}, _write("/work/repor
 class Stage:
     """A run directory, a configuration directory and the stand-in client playing three sessions."""
 
-    def __init__(self, tmp_path: Path, sessions=(PROBE, ACTOR_SESSION, REPORT), **scenario) -> None:
+    def __init__(self, tmp_path: Path, sessions=(PROBE, ACTOR_SESSION, REPORT), run="run", ledger=None, **scenario) -> None:
         client = tmp_path / "client"
-        (client / "bin").mkdir(parents=True)
+        (client / "bin").mkdir(parents=True, exist_ok=True)
         shutil.copy(FAKE, client / "bin" / "claude")
-        self.where = places(tmp_path / "run", tmp_path / "config")
-        self.where.config.mkdir()
+        self.where = places(tmp_path / run, tmp_path / "config", ledger)
+        self.where.config.mkdir(exist_ok=True)
         (self.where.config / "scenario.json").write_text(json.dumps({"sessions": list(sessions), **scenario}))
         self.home = RoleHome(client_dir=client, client_name="claude", config_dir=self.where.config, host_dir=self.where.host_only)
 
@@ -268,15 +268,120 @@ def test_the_summary_tells_the_effort_each_session_sent_where_the_client_recorde
     assert not (stage.where.config / "projects" / "-work").exists() or os.listdir(stage.where.config / "projects" / "-work") == []
 
 
-def test_the_rehearsal_can_be_run_once(tmp_path):
+def test_a_run_directory_serves_one_rehearsal_and_a_second_start_in_it_is_not_counted(tmp_path):
     stage = Stage(tmp_path)
     stage.run()
 
     with pytest.raises(RehearsalNotReady) as refused:
         stage.run()
 
-    assert "ledger:rehearsal_already_used" in refused.value.blocking
-    assert stage.ledger().spent_tokens == 450
+    assert refused.value.blocking == ("run_directory_was_used",)
+    assert "host_only/rehearsal.json" in refused.value.preflight["run_directory_holds"]
+    ledger = stage.ledger()
+    assert ledger.spent_tokens == 450 and ledger.rehearsals_started() == 1  # the refused start used nothing up
+
+
+@pytest.mark.parametrize("left", ["workspaces/probe", "workspaces/actor", "workspaces/final_report", "public/episode-0001"])
+def test_what_an_earlier_rehearsal_left_behind_keeps_one_from_starting(tmp_path, left):
+    stage = Stage(tmp_path)
+    (stage.where.root / left).mkdir(parents=True)
+
+    found = preflight(stage.where, CAMPAIGN, home=stage.home)
+
+    assert found["blocking"] == ["run_directory_was_used"] and found["run_directory_holds"] == [left]
+
+
+def test_the_rehearsals_of_the_campaign_share_one_ledger_and_there_is_not_one_more(tmp_path):
+    first = Stage(tmp_path)
+    first.run()
+    second = Stage(tmp_path, run="second", ledger=first.where.ledger)
+
+    summary = second.run()
+
+    assert summary["stopped"] is None and second.where.ledger == first.where.ledger
+    assert not (second.where.host_only / "ledger.jsonl").exists()  # one cycle, one ledger
+    ledger = second.ledger()
+    assert (ledger.rehearsals_started(), ledger.spent_tokens, len(ledger.entries)) == (2, 900, 1 + 2 + 12)
+    assert summary["ledger"]["spent_tokens"] == 900 and summary["preflight"]["ledger_file"] == str(first.where.ledger)
+    # The streams of the second run are kept with the second run.
+    assert len(list((second.where.host_only / "sessions").iterdir())) == 3
+    assert len(list((first.where.host_only / "sessions").iterdir())) == 3
+
+    third = Stage(tmp_path, run="third", ledger=first.where.ledger)
+    with pytest.raises(RehearsalNotReady) as refused:
+        third.run()
+    assert refused.value.blocking == ("ledger:rehearsal_already_used",)
+    assert third.ledger().rehearsals_started() == 2
+
+
+def _ledger_opened_with_one(path: Path) -> None:
+    """As the ledger of the cycle was after the first rehearsal: opened when one was approved, one started."""
+    path.parent.mkdir(parents=True)
+    head = {
+        "entry": "open",
+        "schema": 1,
+        "campaign": "w0-first-drawer",
+        "allowance_tokens": 2_000_000,
+        "counting": "cache_reads_excluded",
+        "rehearsals_approved": 1,
+        "time": 1.0,
+    }
+    started = {"entry": "rehearsal_start", "note": "the first rehearsal", "time": 2.0}
+    path.write_text(json.dumps(head) + "\n" + json.dumps(started) + "\n")
+
+
+def test_a_second_rehearsal_starts_only_after_the_approval_is_entered_in_the_ledger(tmp_path, capsys):
+    kept = tmp_path / "first" / "host_only" / "ledger.jsonl"
+    _ledger_opened_with_one(kept)
+    stage = Stage(tmp_path, run="second", ledger=kept)
+
+    with pytest.raises(RehearsalNotReady) as refused:
+        stage.run()
+    assert refused.value.blocking == ("ledger:rehearsal_approval_differs_from_the_campaign",)
+    assert stage.seen() == [] and stage.ledger().rehearsals_started() == 1
+
+    command = ["--run-root", str(stage.where.root), "--config-dir", str(stage.where.config), "--ledger", str(kept)]
+    code = main([*command, "--record-approval", "the user, 2026-11-13: '2. Do it'"])
+
+    told = json.loads(capsys.readouterr().out)
+    assert code == 0 and told["rehearsals_approved"] == 2 and told["rehearsals_started"] == 1
+    entry = stage.ledger().entries[-1]
+    assert (entry["entry"], entry["count"], entry["note"]) == ("rehearsals_approved", 2, "the user, 2026-11-13: '2. Do it'")
+    assert stage.seen() == []  # entering an approval starts nothing
+
+    summary = stage.run()
+
+    assert summary["stopped"] is None and stage.ledger().rehearsals_started() == 2
+
+
+def test_an_approval_cannot_be_entered_and_a_rehearsal_launched_by_one_command(tmp_path):
+    kept = tmp_path / "first" / "host_only" / "ledger.jsonl"
+    _ledger_opened_with_one(kept)
+    stage = Stage(tmp_path, run="second", ledger=kept)
+
+    with pytest.raises(SystemExit) as stopped:
+        main(["--run-root", str(stage.where.root), "--config-dir", str(stage.where.config), "--ledger", str(kept), "--record-approval", "a source", "--launch"])
+
+    assert stopped.value.code == 2 and stage.ledger().rehearsals_approved == 1 and stage.seen() == []
+
+
+@pytest.mark.parametrize(
+    "ledger",
+    [
+        REPOSITORY / "friday_agent" / "ledger.jsonl",
+        "/tmp/friday-config/ledger.jsonl",
+        "/tmp/friday-run/workspaces/actor/ledger.jsonl",
+        "/tmp/friday-run/public/ledger.jsonl",
+    ],
+    ids=["repository", "configuration", "workspace", "public-record"],
+)
+def test_the_ledger_is_a_file_of_the_host(ledger):
+    with pytest.raises(ValueError, match="the ledger must not be"):
+        places("/tmp/friday-run", "/tmp/friday-config", ledger)
+
+    kept = places("/tmp/friday-run", "/tmp/friday-config", "/tmp/friday-first/host_only/ledger.jsonl")
+    assert kept.ledger == Path("/tmp/friday-first/host_only/ledger.jsonl")
+    assert places("/tmp/friday-run", "/tmp/friday-config").ledger == Path("/tmp/friday-run/host_only/ledger.jsonl")
 
 
 # ------------------------------------------------------------------------------ not ready

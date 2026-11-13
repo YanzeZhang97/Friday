@@ -6,8 +6,9 @@ It has two parts.
 **The decided part** records which model builds Friday and which model the
 offline experimental roles run on, how those sessions reach the model, the
 shared token budget, the rehearsal and the clocks. :data:`APPROVED_W0` holds
-the values the user approved for W0 (the budget decision of 2026-11-11 and the
-six decisions of 2026-11-12). :func:`validate_campaign` accepts these sections
+the values the user approved for W0 (the budget decision of 2026-11-11, the
+six decisions of 2026-11-12 and the second rehearsal of 2026-11-13).
+:func:`validate_campaign` accepts these sections
 only when every entry has exactly the approved value and type and nothing is
 missing or added. Changing a decision therefore means changing
 :data:`APPROVED_W0` here, with its source, and the file together; an edit of
@@ -39,7 +40,9 @@ EFFORTS = ("low", "medium", "high", "xhigh", "max")
 # The approved W0 configuration. Sources: "decision N" is the N-th decision of the user's
 # message of 2026-11-12 ("Please start"); "budget decision" is the user's decision of
 # 2026-11-11 as recorded in plan v0.8.1. Confirmed by the user on 2026-11-13: "the model,
-# effort, budget, and rehearsal approval remain as previously decided".
+# effort, budget, and rehearsal approval remain as previously decided". "Second rehearsal" is
+# the user's ruling of 2026-11-13 after the first one ("2. Do it", to Agent A's question
+# whether to run a second small rehearsal that tries the corrections of framework 0.2.1).
 APPROVED_W0: Mapping[str, Any] = MappingProxyType(
     {
         "schema_version": 1,
@@ -87,9 +90,9 @@ APPROVED_W0: Mapping[str, Any] = MappingProxyType(
             "per_session_caps": None,
             "enforcement": "session_estimate_then_reconcile",
         },
-        # Decision 4.
+        # Decision 4 (one rehearsal) and the second rehearsal: two in all, on the same terms.
         "rehearsal": {
-            "approved_count": 1,
+            "approved_count": 2,
             "wall_clock_minutes": 60,
             "counts_toward_budget": True,
             "starts_development_clock": False,

@@ -212,12 +212,18 @@ def monitor(public_observation, action_intent, public_receipt, short_term_state)
 - `short_term_state.values` is a dict that is kept from one call to the next within an episode and is
   empty when the episode starts. Nothing else is kept.
 - The code is checked before it is loaded (see "The Python a monitor may use" below) and has no file
-  or network access. It is called once after every control step.
+  or network access. It is called once after every `check_schedule.every_n_steps`-th control step of
+  an action of the program.
 - When a call of the monitor raises an exception, that step is judged `unknown`, and the record of the
   step carries the class of the exception, one line of its text and the line of `monitor.py` it came
   from (`validity.error`).
 - `declare_done` is only accepted together with `goal_status: "supported"`, and the declaration must
-  then give `check_schedule.confirm_hold_steps`.
+  then give `check_schedule.confirm_hold_steps`. What follows a `declare_done`: the action in flight is
+  cancelled (its result tells the program so) and the arm is held where it is for that many control
+  steps, during which no monitor is called. Then this monitor is called once more, on the frame after
+  the hold; the record of that call has `forced: true`. The episode ends as declared done only if that
+  call again returns `supported` and `declare_done`; otherwise the declaration is withdrawn and the
+  episode goes on with the program's next call.
 
 ## The declaration: `monitor_spec.json`
 
@@ -253,6 +259,7 @@ class Places:
 
     root: Path
     config: Path  # the client's own configuration directory: it holds the subscription login
+    ledger_file: Path | None = None  # the ledger of the cycle when it is kept elsewhere than in this run
 
     @property
     def host_only(self) -> Path:
@@ -268,18 +275,37 @@ class Places:
 
     @property
     def ledger(self) -> Path:
-        return self.host_only / "ledger.jsonl"
+        return self.ledger_file if self.ledger_file is not None else self.host_only / "ledger.jsonl"
+
+    def used(self) -> tuple[str, ...]:
+        """What a rehearsal has left in this run directory; a rehearsal needs a directory of its own."""
+        left = [self.host_only / "rehearsal.json", self.public / "episode-0001"]
+        left += [self.workspaces / name for name in ("probe", "actor", "final_report")]
+        return tuple(str(path.relative_to(self.root)) for path in left if path.exists() or path.is_symlink())
 
 
-def places(run_root: Path | str, config_dir: Path | str) -> Places:
-    """The places of a rehearsal below ``run_root``; refuse a root inside the repository."""
+def places(run_root: Path | str, config_dir: Path | str, ledger: Path | str | None = None) -> Places:
+    """The places of a rehearsal below ``run_root``; refuse a root inside the repository.
+
+    ``ledger`` is the ledger of the cycle when this is not its first run: one
+    cycle has one ledger, wherever its runs are. It is a file of the host: not
+    in the repository, not in the configuration directory, and not where a
+    role of this run can read.
+    """
     root, config = Path(run_root).resolve(), Path(config_dir).resolve()
     for path in (root, config):
         if path == REPOSITORY or REPOSITORY in path.parents or path in REPOSITORY.parents:
             raise ValueError(f"{path} must be outside the repository and must not contain it")
     if config == root or root in config.parents or config in root.parents:
         raise ValueError("the configuration directory and the run directory must be apart")
-    return Places(root=root, config=config)
+    where = Places(root=root, config=config)
+    if ledger is None:
+        return where
+    file = Path(ledger).resolve()
+    for name, area in (("repository", REPOSITORY), ("configuration directory", config), ("workspaces", where.workspaces), ("public record", where.public)):
+        if file == area or area in file.parents:
+            raise ValueError(f"the ledger must not be in the {name}")
+    return dataclasses.replace(where, ledger_file=file)
 
 
 # --------------------------------------------------------------------------- preflight
@@ -290,7 +316,15 @@ def preflight(where: Places, campaign: Mapping[str, Any], *, home: RoleHome | No
         directory.mkdir(parents=True, exist_ok=True, mode=0o700)
     where.public.mkdir(parents=True, exist_ok=True)
     blocking: list[str] = []
-    found: dict[str, Any] = {"run_root": str(where.root), "configuration_directory": str(where.config)}
+    found: dict[str, Any] = {
+        "run_root": str(where.root),
+        "configuration_directory": str(where.config),
+        "ledger_file": str(where.ledger),
+    }
+    if where.used():
+        # Before the ledger is asked: a start in a used directory would fail after it was counted.
+        found["run_directory_holds"] = list(where.used())
+        blocking.append("run_directory_was_used")
 
     try:
         found["worker_sandbox"] = verified_sandbox().self_test()["kept_out"]
@@ -319,9 +353,7 @@ def preflight(where: Places, campaign: Mapping[str, Any], *, home: RoleHome | No
 
     ledger = UsageLedger.open(where.ledger, campaign=campaign)
     found["ledger"] = ledger.summary()
-    blocking.extend(f"ledger:{reason}" for reason in ledger.blocked)
-    if ledger.rehearsals_started() >= campaign["rehearsal"]["approved_count"]:
-        blocking.append("ledger:rehearsal_already_used")
+    blocking.extend(f"ledger:{reason}" for reason in (*ledger.blocked, *ledger.rehearsal_refusal()))
     if sum(ESTIMATES.values()) > ledger.remaining_tokens:
         blocking.append("ledger:estimates_beyond_what_is_left")
     found["blocking"] = blocking
@@ -452,7 +484,7 @@ def run_rehearsal(
         raise RehearsalNotReady(tuple(found["blocking"]), found)
     home = home if home is not None else RoleHome.discover(config_dir=where.config, host_dir=where.host_only)
     ledger = UsageLedger.open(where.ledger, campaign=campaign)
-    ledger.start_rehearsal("subscription rehearsal on the stand-in environment")
+    ledger.start_rehearsal(f"subscription rehearsal on the stand-in environment, framework {FRAMEWORK_VERSION}")
     started = clock()
     deadline = started + campaign["rehearsal"]["wall_clock_minutes"] * 60.0
     summary: dict[str, Any] = {"preflight": found, "sessions": {}, "episodes": {}, "stopped": None}
@@ -591,10 +623,24 @@ def main(arguments: list[str] | None = None) -> int:
     parser.add_argument("--run-root", required=True, help="a new directory outside the repository")
     parser.add_argument("--config-dir", required=True, help="the client's own configuration directory (holds the login)")
     parser.add_argument("--campaign", default=str(DEFAULT_CAMPAIGN))
+    parser.add_argument("--ledger", help="the ledger of the cycle, when it is not <run-root>/host_only/ledger.jsonl")
     parser.add_argument("--launch", action="store_true", help="start the rehearsal; without it only the preflight runs")
+    parser.add_argument(
+        "--record-approval",
+        metavar="SOURCE",
+        help="enter in the ledger that the rehearsals of the campaign configuration are approved, with who "
+        "approved and where it is recorded; starts nothing",
+    )
     options = parser.parse_args(arguments)
     campaign = load_campaign(options.campaign)
-    where = places(options.run_root, options.config_dir)
+    where = places(options.run_root, options.config_dir, options.ledger)
+    if options.record_approval is not None:
+        if options.launch:
+            parser.error("--record-approval starts nothing: enter the approval first, launch afterwards")
+        ledger = UsageLedger.open(where.ledger, campaign=campaign)
+        ledger.approve_rehearsals(campaign["rehearsal"]["approved_count"], by="operator", note=options.record_approval)
+        print(json.dumps(ledger.summary(), indent=1, sort_keys=True))
+        return 0
     if not options.launch:
         found = preflight(where, campaign)
         print(json.dumps(found, indent=1, sort_keys=True, default=str))

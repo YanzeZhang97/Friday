@@ -108,7 +108,7 @@ def test_a_new_ledger_carries_the_allowance_of_the_campaign(tmp_path):
     assert (ledger.spent_tokens, ledger.remaining_tokens, ledger.blocked) == (150, 2_000_000 - 150, ())
     head = json.loads(ledger.path.read_text().splitlines()[0])
     assert head["entry"] == "open" and head["counting"] == "cache_reads_excluded"
-    assert head["campaign"] == "w0-first-drawer" and head["rehearsals_approved"] == 1
+    assert head["campaign"] == "w0-first-drawer" and head["rehearsals_approved"] == 2
     assert stat.S_IMODE(os.stat(ledger.path).st_mode) == 0o600
     assert stat.S_IMODE(os.stat(ledger.path.parent).st_mode) == 0o700
 
@@ -332,17 +332,125 @@ def test_a_session_is_ended_once_with_a_known_status(tmp_path):
 
 
 # ------------------------------------------------------------- rehearsal and the clock
-def test_one_rehearsal_is_approved(tmp_path):
+def test_the_rehearsals_of_the_campaign_can_be_started_and_not_one_more(tmp_path):
     ledger = _ledger(tmp_path)
 
     ledger.start_rehearsal("first rehearsal")
+    ledger.start_rehearsal("second rehearsal")
 
-    assert ledger.rehearsals_started() == 1
+    assert (ledger.rehearsals_started(), ledger.rehearsals_approved) == (2, 2)
+    assert ledger.summary()["rehearsals_approved"] == 2
     with pytest.raises(LedgerRefusal) as refused:
-        ledger.start_rehearsal("a second one")
+        ledger.start_rehearsal("a third one")
     assert refused.value.reasons == ("rehearsal_already_used",)
     with pytest.raises(LedgerRefusal):
         _ledger(tmp_path).start_rehearsal("after a restart")
+
+
+def _opened_with_one(tmp_path) -> Path:
+    """A ledger as the cycle's own was on 2026-11-13: opened when one rehearsal was approved, and that one run."""
+    path = tmp_path / "host_only" / "ledger.jsonl"
+    path.parent.mkdir()
+    head = {
+        "entry": "open",
+        "schema": 1,
+        "campaign": "w0-first-drawer",
+        "allowance_tokens": 2_000_000,
+        "counting": "cache_reads_excluded",
+        "rehearsals_approved": 1,
+        "time": 1.0,
+    }
+    started = {"entry": "rehearsal_start", "note": "the first rehearsal", "time": 2.0}
+    path.write_text(json.dumps(head) + "\n" + json.dumps(started) + "\n")
+    return path
+
+
+def test_a_further_rehearsal_needs_the_configuration_and_the_operators_entry_in_the_ledger(tmp_path):
+    path = _opened_with_one(tmp_path)
+    ledger = UsageLedger.open(path, campaign=CAMPAIGN, clock=Clock())
+
+    # The configuration approves two; the ledger still holds one: nothing starts on one of them alone.
+    assert (ledger.rehearsals_approved, ledger.rehearsals_started()) == (1, 1)
+    assert ledger.rehearsal_refusal() == ("rehearsal_approval_differs_from_the_campaign",)
+    with pytest.raises(LedgerRefusal) as refused:
+        ledger.start_rehearsal("a second one")
+    assert refused.value.reasons == ("rehearsal_approval_differs_from_the_campaign",)
+    assert ledger.blocked == ()  # sessions of other phases are not held up by it
+
+    ledger.approve_rehearsals(2, by="operator", note="the user, 2026-11-13: '2. Do it'")
+
+    assert ledger.rehearsals_approved == 2 and ledger.rehearsal_refusal() == ()
+    entry = ledger.entries[-1]
+    assert (entry["entry"], entry["count"], entry["by"], entry["note"]) == (
+        "rehearsals_approved",
+        2,
+        "operator",
+        "the user, 2026-11-13: '2. Do it'",
+    )
+    ledger.start_rehearsal("the second rehearsal")
+    assert ledger.rehearsals_started() == 2
+    with pytest.raises(LedgerRefusal) as refused:
+        ledger.start_rehearsal("a third one")
+    assert refused.value.reasons == ("rehearsal_already_used",)
+    # The file says the same after a restart, and its first line was not rewritten.
+    again = UsageLedger.open(path, campaign=CAMPAIGN, clock=Clock())
+    assert (again.rehearsals_approved, again.rehearsals_started()) == (2, 2)
+    assert json.loads(path.read_text().splitlines()[0])["rehearsals_approved"] == 1
+
+
+@pytest.mark.parametrize(
+    ("count", "by", "note"),
+    [
+        (1, "operator", "the same number"),
+        (0, "operator", "a lower number"),
+        (3, "operator", "more than the configuration approves"),
+        (True, "operator", "a truth value"),
+        (2.0, "operator", "not a whole number"),
+        (2, "", "nobody"),
+        (2, "operator", "  "),
+        (2, None, "nobody"),
+    ],
+    ids=["same", "lower", "beyond-the-campaign", "truth-value", "float", "no-one", "no-source", "none"],
+)
+def test_an_approval_raises_the_number_to_that_of_the_campaign_and_says_who_gave_it(tmp_path, count, by, note):
+    ledger = UsageLedger.open(_opened_with_one(tmp_path), campaign=CAMPAIGN, clock=Clock())
+
+    with pytest.raises(ValueError):
+        ledger.approve_rehearsals(count, by=by, note=note)
+
+    assert ledger.rehearsals_approved == 1 and len(ledger.entries) == 2
+
+
+def test_an_approval_that_the_ledger_already_holds_is_not_entered_again(tmp_path):
+    ledger = UsageLedger.open(_opened_with_one(tmp_path), campaign=CAMPAIGN, clock=Clock())
+    ledger.approve_rehearsals(2, by="operator", note="the user, 2026-11-13")
+
+    with pytest.raises(ValueError, match="raises the number"):
+        ledger.approve_rehearsals(2, by="operator", note="the same approval, a second time")
+
+    assert [entry["entry"] for entry in ledger.entries].count("rehearsals_approved") == 1
+    with pytest.raises(ValueError, match="raises the number"):
+        _ledger(tmp_path / "new").approve_rehearsals(2, by="operator", note="a ledger opened with two")
+
+
+def test_a_ledger_that_holds_more_rehearsals_than_the_campaign_starts_none(tmp_path):
+    path = _opened_with_one(tmp_path)
+    lines = path.read_text().splitlines()
+    lines[0] = lines[0].replace('"rehearsals_approved": 1', '"rehearsals_approved": 5')
+    path.write_text("\n".join(lines) + "\n")
+
+    ledger = UsageLedger.open(path, campaign=CAMPAIGN, clock=Clock())
+
+    assert ledger.rehearsal_refusal() == ("rehearsal_approval_differs_from_the_campaign",)
+
+
+@pytest.mark.parametrize("value", ['"1"', "true", "null", "1.0"])
+def test_a_ledger_that_does_not_say_how_many_rehearsals_it_was_opened_with_is_not_opened(tmp_path, value):
+    path = _opened_with_one(tmp_path)
+    path.write_text(path.read_text().replace('"rehearsals_approved": 1', f'"rehearsals_approved": {value}'))
+
+    with pytest.raises(ValueError, match="how many rehearsals"):
+        UsageLedger.open(path, campaign=CAMPAIGN, clock=Clock())
 
 
 def test_a_rehearsal_is_charged_to_the_allowance_and_does_not_start_the_development_clock(tmp_path):

@@ -15,8 +15,13 @@ executor's language are documented for programs and monitors; a monitor that
 reads a name it is not given is refused before the episode; a monitor's error
 is recorded with one line of its text and its line; the launcher keeps the
 client's own transcript with the host and reads the effort that was sent.
+
+0.2.2 (2026-11-13): a second rehearsal (the user's ruling of that day). The
+ledger carries the operator's entry of an approval; a rehearsal starts only
+while the ledger and the campaign configuration name the same number; a
+rehearsal can use the ledger of the cycle from a run directory of its own.
 """
 
-FRAMEWORK_VERSION = "0.2.1"
+FRAMEWORK_VERSION = "0.2.2"
 
 __all__ = ["FRAMEWORK_VERSION"]

@@ -129,11 +129,12 @@ def test_the_budget_is_one_shared_allowance_counted_without_cache_reads():
     ]
 
 
-def test_one_rehearsal_is_approved_with_its_own_hour_and_does_not_start_the_development_clock():
+def test_two_rehearsals_are_approved_each_with_its_own_hour_and_none_starts_the_development_clock():
+    """One by decision 4 of 2026-11-12; a second by the user's ruling of 2026-11-13, after the first."""
     campaign = _shipped()
 
     assert campaign["rehearsal"] == {
-        "approved_count": 1,
+        "approved_count": 2,
         "wall_clock_minutes": 60,
         "counts_toward_budget": True,
         "starts_development_clock": False,
@@ -175,7 +176,8 @@ def test_the_shipped_file_holds_exactly_the_approved_values():
         ("access.api_key_required", True),
         ("access.on_limit_or_expired_login", "switch_to_api"),
         ("budget.shared_tokens", 1_000_000),
-        ("rehearsal.approved_count", 2),
+        ("rehearsal.approved_count", 1),
+        ("rehearsal.approved_count", 3),
         ("rehearsal.wall_clock_minutes", 120),
         ("development_clock.hours", 12),
     ],
@@ -212,7 +214,7 @@ def test_every_approved_entry_has_to_be_there(path):
         ("budget.shared_tokens", "2000000"),
         ("experiment.llm_calls_during_episodes", False),
         ("experiment.llm_calls_during_episodes", 0.0),
-        ("rehearsal.approved_count", True),
+        ("rehearsal.approved_count", 2.0),
         ("rehearsal.wall_clock_minutes", 60.0),
         ("access.api_key_required", 0),
         ("experiment.silent_model_switch", 0),

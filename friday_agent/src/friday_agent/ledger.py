@@ -116,10 +116,13 @@ def full_usage_tokens(usage: Mapping[str, int]) -> int:
 class UsageLedger:
     """The ledger file of one cycle. Every change is one appended line."""
 
-    def __init__(self, path: Path, entries: list[dict[str, Any]], clock: Callable[[], float]) -> None:
+    def __init__(
+        self, path: Path, entries: list[dict[str, Any]], clock: Callable[[], float], rehearsals_of_campaign: int
+    ) -> None:
         self.path = path
         self._entries = entries
         self._clock = clock
+        self._rehearsals_of_campaign = rehearsals_of_campaign
 
     # ----------------------------------------------------------------- opening
     @classmethod
@@ -129,27 +132,33 @@ class UsageLedger:
         """Open the ledger of ``campaign`` at ``path``, creating it with the campaign's allowance.
 
         An existing ledger has to be the ledger of this campaign with this
-        allowance and this counting: one cycle, one ledger, one allowance.
+        allowance and this counting: one cycle, one ledger, one allowance. The
+        number of rehearsals is not part of that identity: it is what the
+        ledger was opened with and what the operator entered since
+        (:meth:`approve_rehearsals`), and a rehearsal starts only while it is
+        the number of the campaign.
         """
         validate_campaign(campaign)
         path = Path(path)
+        approved = campaign["rehearsal"]["approved_count"]
         head = {
             "entry": "open",
             "schema": SCHEMA,
             "campaign": campaign["campaign"],
             "allowance_tokens": campaign["budget"]["shared_tokens"],
             "counting": campaign["budget"]["counting"],
-            "rehearsals_approved": campaign["rehearsal"]["approved_count"],
         }
         if path.exists():
             with open(path, encoding="utf-8") as stream:
                 entries = [json.loads(line) for line in stream if line.strip()]
             if not entries or {key: entries[0].get(key) for key in head} != head:
                 raise ValueError(f"{path} is not the ledger of this campaign and its allowance")
-            return cls(path, entries, clock)
+            if type(entries[0].get("rehearsals_approved")) is not int:
+                raise ValueError(f"{path} does not say how many rehearsals it was opened with")
+            return cls(path, entries, clock, approved)
         path.parent.mkdir(parents=True, exist_ok=True, mode=0o700)
-        ledger = cls(path, [], clock)
-        ledger._append(head, create=True)
+        ledger = cls(path, [], clock, approved)
+        ledger._append({**head, "rehearsals_approved": approved}, create=True)
         return ledger
 
     def _append(self, entry: dict[str, Any], *, create: bool = False) -> dict[str, Any]:
@@ -224,6 +233,24 @@ class UsageLedger:
         return sum(1 for entry in self._entries if entry["entry"] == "rehearsal_start")
 
     @property
+    def rehearsals_approved(self) -> int:
+        """How many rehearsals this ledger holds as approved: the operator's last entry, else what it was opened with."""
+        approved = self._entries[0]["rehearsals_approved"]
+        for entry in self._entries:
+            if entry["entry"] == "rehearsals_approved":
+                approved = entry["count"]
+        return approved
+
+    def rehearsal_refusal(self) -> tuple[str, ...]:
+        """Why no rehearsal may start now; empty when one may."""
+        if self.rehearsals_approved != self._rehearsals_of_campaign:
+            # The configuration and the ledger have to say the same before anything is charged.
+            return ("rehearsal_approval_differs_from_the_campaign",)
+        if self.rehearsals_started() >= self.rehearsals_approved:
+            return ("rehearsal_already_used",)
+        return ()
+
+    @property
     def development_clock_started_at(self) -> float | None:
         """When the development clock started, or None. A rehearsal does not start it."""
         for entry in self._entries:
@@ -243,15 +270,32 @@ class UsageLedger:
             "sessions_not_reconciled": [entry["session"] for entry in ends if not entry["reconciled"]],
             "blocked": list(self.blocked),
             "rehearsals_started": self.rehearsals_started(),
+            "rehearsals_approved": self.rehearsals_approved,
             "development_clock_started_at": self.development_clock_started_at,
         }
 
     # ---------------------------------------------------------------- sessions
     def start_rehearsal(self, note: str) -> None:
         """Record the start of a rehearsal; refuse one more than was approved."""
-        if self.rehearsals_started() >= self._entries[0]["rehearsals_approved"]:
-            raise LedgerRefusal(("rehearsal_already_used",))
+        refusal = self.rehearsal_refusal()
+        if refusal:
+            raise LedgerRefusal(refusal)
         self._append({"entry": "rehearsal_start", "note": note})
+
+    def approve_rehearsals(self, count: int, *, by: str, note: str) -> None:
+        """The operator's entry that ``count`` rehearsals are approved in all, with who said so and where.
+
+        The number is only ever raised, and only to the number of the campaign
+        configuration: a further rehearsal needs the configuration of record
+        and this entry, never one of them alone.
+        """
+        if type(count) is not int or count <= self.rehearsals_approved:
+            raise ValueError("an approval raises the number of rehearsals")
+        if count != self._rehearsals_of_campaign:
+            raise ValueError("the campaign configuration does not approve this number of rehearsals")
+        if not all(type(text) is str and text.strip() for text in (by, note)):
+            raise ValueError("an approval says who gave it and where it is recorded")
+        self._append({"entry": "rehearsals_approved", "count": count, "by": by, "note": note})
 
     def start_development_clock(self, reason: str) -> float:
         """Start the development clock once: at the first offline model call of the formal

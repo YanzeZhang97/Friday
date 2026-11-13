@@ -224,3 +224,6 @@ def test_the_texts_an_actor_is_handed_carry_the_language(tmp_path):
     assert api.index("`isinstance`") < api.index("# Public tools of a program")
     assert "# The Python a monitor may use" in guide and "`isinstance`" in guide
     assert "validity.error" in guide
+    # What follows a declaration (asked by the report session of the second rehearsal, 2026-11-13).
+    assert "no monitor is called" in guide and "`forced: true`" in guide and "withdrawn" in guide
+    assert "once after every control step." not in guide

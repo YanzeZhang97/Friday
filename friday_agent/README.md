@@ -8,15 +8,18 @@ termination; an LLM prepares before episodes and analyses and revises afterwards
 to an offline experimental role (actor, coordinator, verifier, reporter). It says how the gate is built
 and where it is still open.
 
-State: **framework version 0.2.1, 2026-11-13 (uncommitted; 0.2.0 is commit `ce7f5ad`).** Version 0.1.0
-(2026-11-12, commit `5b0c910`, the first CPU prototype milestone) ran the code of a bundle in the process
-of the host. Since 0.2.0 the program and the monitors -- their loading included -- run in sandboxed worker
-processes, records are written to disk, the host has an evaluator, and there are a shared usage ledger, a
-launcher for offline roles and a rehearsal driver. The one approved subscription rehearsal ran on 0.2.0
-(three model sessions on the fake environment; see "Subscription rehearsal"); 0.2.1 corrects what it
-found, on the CPU, and **these corrections have not been tried with a model session**. **Nothing here has
-run against a real simulator or a perception service.** The fake environment checks infrastructure only:
-no test says that a real drawer is opened or that a real monitor judges it correctly.
+State: **framework version 0.2.2, 2026-11-13 (uncommitted; 0.2.0 is commit `ce7f5ad`, 0.2.1 is commit
+`b10db0e`).** Version 0.1.0 (2026-11-12, commit `5b0c910`, the first CPU prototype milestone) ran the code
+of a bundle in the process of the host. Since 0.2.0 the program and the monitors -- their loading
+included -- run in sandboxed worker processes, records are written to disk, the host has an evaluator,
+and there are a shared usage ledger, a launcher for offline roles and a rehearsal driver. Two
+subscription rehearsals have been run, both approved by the user, each with three model sessions on the
+fake environment: the first on 0.2.0 found that an actor was not told which names a monitor has; 0.2.1
+corrected that; in the second, on 0.2.2, an actor that was handed the corrected texts wrote a monitor
+that loaded, judged every step and declared done (one session; see the two rehearsal sections). **Nothing
+here has run against a real simulator or a perception service.** The fake environment checks
+infrastructure only: no test and no rehearsal says that a real drawer is opened or that a real monitor
+judges it correctly.
 
 ## What is in it
 
@@ -37,9 +40,9 @@ no test says that a real drawer is opened or that a real monitor judges it corre
 | `rows.py` | Rows of a record on disk: `<name>.jsonl` and `arrays/<row>.npz`; nothing rounded; small arrays in the row, others in the archive with type, shape and SHA-256; a directory is written once; equal rows give equal files. |
 | `recording.py` | Public record: in memory, or `DiskPublicRecorder` (a public directory). |
 | `host_record.py` | `DiskHostSink` (the host's record, owner-only) and `evaluate_run`, the host-only evaluator: task success, first step of success, reward, and the agent's declaration against it (`true_done`, `false_done`, `missed_done`, `true_not_done`), written beside the host's record. |
-| `ledger.py` | The shared usage ledger: one allowance for the cycle, append-only, counted without cache reads; refuses a session when stopped or when its estimate does not fit; records overruns; stops the cycle on a usage limit, an expired login, another model or paid extra usage until the operator resumes; one rehearsal; the development clock. `record_implementation_usage` keeps the implementation model's usage apart. |
+| `ledger.py` | The shared usage ledger: one allowance for the cycle, append-only, counted without cache reads; refuses a session when stopped or when its estimate does not fit; records overruns; stops the cycle on a usage limit, an expired login, another model or paid extra usage until the operator resumes; one rehearsal; the development clock; since 0.2.2 the operator's entry of a further approved rehearsal (`approve_rehearsals`), which counts only while the campaign configuration names the same number. `record_implementation_usage` keeps the implementation model's usage apart. |
 | `roles.py` | Role launcher: one session of `claude -p` for one role, in a sandbox of its own (repository, home and host record do not exist in it), with its own configuration directory and an environment built from nothing; model and effort from the campaign; file tools only; reads the stream, keeps it with the host, stops at the wall clock, at the allowance, on another model, on paid extra usage; reconciles with the returned usage. Since 0.2.1: estimates the output from the thinking the stream announces and the text it shows; after a session moves the client's own transcript from the configuration directory to the host and reads the model and effort of the requests it records (`effort_mismatch` stops the cycle). |
-| `rehearsal.py` | The subscription rehearsal on the stand-in environment: preflight without a model call, collection episode, isolation probe session, actor session, monitored episode with what the actor wrote, final-report session, host summary. `python -m friday_agent.rehearsal --run-root ... --config-dir ...` runs the preflight; `--launch` starts it. |
+| `rehearsal.py` | The subscription rehearsal on the stand-in environment: preflight without a model call, collection episode, isolation probe session, actor session, monitored episode with what the actor wrote, final-report session, host summary. `python -m friday_agent.rehearsal --run-root ... --config-dir ...` runs the preflight; `--launch` starts it; `--ledger` names the ledger of the cycle when the run is not its first; `--record-approval` enters an approval in the ledger and starts nothing. A run directory serves one rehearsal. |
 | `campaign.py`, `configs/campaign-w0.yaml` | The configuration of record of the user's decisions. The decided sections are accepted only when every entry has exactly the approved W0 value and type (`APPROVED_W0`), with nothing missing or added. A batch field is open (`null`) or has the declared form; fields that have to agree are compared; a batch is refused while a field is open. It checks the file and holds no running session to it. |
 | `adapters/fake.py` | Fake native environment (public arm and cameras, hidden drawer joint, reward and success predicate), fake task registry, in-memory host sink, `build_fake_adapter`. |
 
@@ -50,8 +53,9 @@ cd friday_agent
 env -u PYTHONPATH PYTEST_DISABLE_PLUGIN_AUTOLOAD=1 ../../ASPIRE-v1/.venv-libero/bin/python -B -m pytest -q
 ```
 
-2026-11-13 09:27 CST, framework 0.2.1: **1242 passed** (1122 in `tests/unit`, 120 in `tests/contract`), no
-expected failure; 02:50 CST, framework 0.2.0 at commit `ce7f5ad`: 1128 passed (1020 + 108). CPU only, Python 3.12.13, `cap_harness` 0.1.0 (editable, ASPIRE-v1 `fa00f0e` with patch
+2026-11-13 11:52 CST, framework 0.2.2: **1269 passed** (1149 in `tests/unit`, 120 in `tests/contract`), no
+expected failure; 11:17 CST, framework 0.2.1 at commit `b10db0e`: 1242 passed (1122 + 120); 02:50 CST,
+framework 0.2.0 at commit `ce7f5ad`: 1128 passed (1020 + 108). CPU only, Python 3.12.13, `cap_harness` 0.1.0 (editable, ASPIRE-v1 `fa00f0e` with patch
 0001), bubblewrap 0.6.1. About 340 of the tests start sandboxed worker processes; the suite took 25 s on a
 quiet machine, about a minute at a load average of 70 to 90, and 2 to 3 minutes above 100. The tests need
 bubblewrap and unprivileged user namespaces: without them they fail, they are not skipped. One test asks
@@ -115,6 +119,12 @@ monitor runner, 21 of the launcher, 7 of the rehearsal driver, 4 of the document
 ledger). 60 were caught at once; one was not (a record of another type that carries request parameters
 was not in any test) and is caught since a test record was added. Sources restored each time; no side
 effect outside the repository.
+
+**Mutation checks of 2026-11-13 (framework 0.2.2).** 23 breakages of the second-rehearsal change (11 of
+the ledger, 11 of the rehearsal driver, 1 of the approved configuration). 22 were caught at once -- one
+of them by the configuration refusing to load, and one only after the breakage itself was redone,
+because its first version was not valid Python and proved nothing. One was not: an approval that
+repeats the number the ledger already holds was entered again; it is refused since a test was added.
 
 ## Subscription rehearsal, 2026-11-13
 
@@ -198,14 +208,71 @@ sessions of the rehearsal this gives 5,463 / 110,331 / 74,636 against 5,626 / 11
 and 13 requests, all `xhigh`, from the three transcripts).
 (6) The launcher moves the client's transcript to the host after each session, records the models and
 efforts of its requests in the ledger, and stops the cycle when a request carried another effort.
-**None of this has been tried with a model session**: whether an actor that is handed the new texts
-writes a monitor that runs is not known, and a second rehearsal needs the user's approval.
+When this was written none of it had been tried with a model session. The second rehearsal, below,
+tried part of it: the texts with one actor session (its monitor used only names it has, and ran), and
+the launcher's reading of the transcripts and the output estimate with three sessions. No monitor was
+refused and no monitor raised an error in it, so (2) and (3) are still tested with the stand-in only.
 
 **What it does not show.** One actor session on a stand-in with no scene says nothing about the
 drawer task or about whether monitors improve with experience. The roles `coordinator` and `verifier`
 were not exercised as roles (the probe borrowed the name `verifier`). No usage limit, expired login or
 model switch occurred, so the words by which the launcher recognises them are still unseen. The
 transcript format is the client's own, seen with 2.1.323 only.
+
+## Second subscription rehearsal, 2026-11-13
+
+Approved by the user on 2026-11-13 after the first one ("2. Do it"), to try the corrections of 0.2.1 with
+a model session. Run on commit `b10db0e` plus the uncommitted change of 0.2.2 (framework code hash
+`c2ee8184ad7d` in the run manifest), 11:38:49 to 11:49:51 CST, fake environment, CPU only. Run directory
+`~/friday-runs/w0-rehearsal-2`; the ledger is the one of the cycle, in the first run's `host_only/`, with
+the operator's entry of the approval.
+
+| Session | Wall clock | Turns | Charged to the allowance | Full usage | Of the output: thinking |
+| --- | --- | --- | --- | --- | --- |
+| isolation probe (role `verifier`) | 12.0 s | 6 | 5,532 (input 12, cache creation 4,756, output 764) | 26,949 | 143 |
+| actor | 458.9 s | 13 | 123,969 (20 + 75,659 + 48,290) | 499,016 | 42,218 |
+| final report | 189.6 s | 30 | 73,102 (26 + 55,962 + 17,114) | 496,444 | 9,395 |
+| **this rehearsal** | **661.4 s of 3,600 s** | | **202,603** | 1,022,409 | |
+
+**The ledger of the cycle after it: 395,826 of 2,000,000 charged, 1,604,174 left, six sessions, both
+approved rehearsals used, development clock not started.** All three sessions ended `ok` and were
+reconciled.
+
+**What happened.**
+
+1. *The actor's monitor ran.* Handed the corrected `api.md` and `monitor_guide.md`, the actor wrote a
+   monitor that uses only names it has (a small helper with `try` / `except Exception` where the first
+   actor had tested types) and that raises `ValueError` for a declaration it cannot use. It chose a
+   displacement of 0.03125 rad and 2 consecutive frames, with a confirmation hold of 2 steps, each with
+   a reference into the record of episode 0001.
+2. *The monitored episode ended by the monitor.* Every judgement was valid: `not_supported` at steps 1
+   to 4, `supported` with `declare_done` at step 5. The host cancelled the move in flight (5 of its 8
+   steps), held the arm for 2 steps, asked the monitor once more, got the same answer, and ended the
+   episode as `declared_done` with declaration `done` after 9 charged steps. The program was told
+   (`truncated`, reason `declared_done`) and ended without its hold calls.
+3. *The host's evaluation says `false_done`,* and that is what it should say here: the stand-in's hidden
+   task predicate (the drawer) is false, while the rehearsal asked the monitor to judge a joint
+   displacement and said so. It shows that the evaluator compares a declaration with the hidden
+   predicate and keeps the result with the host: neither the label nor the predicate occurs in a
+   workspace or a public record (searched). It is not a finding about the monitor.
+4. *The launcher's own reading of the effort.* It moved the three transcripts to the host and read 6, 10
+   and 13 requests from them, all `claude-opus-5-5` with effort `xhigh`; nothing is left under
+   `projects/` of the configuration directory.
+5. *The output estimate, on sessions it was not fitted on:* 5,363 / 122,972 / 71,136 estimated from the
+   stream against 5,532 / 123,969 / 73,102 charged (96.9 %, 99.2 %, 97.3 %).
+6. *Isolation as before:* the probe's three reads outside the workspace were refused and the marker did
+   not come back; nothing of the account or the host is in what the roles wrote.
+
+**What it found.** The final-report session noticed that step 6, a hold step, has no monitor record
+although the guide said "called once after every control step", and that `forced: true` is explained
+nowhere. Both are true of the guide as handed out. The guide now says what follows a `declare_done`
+(corrected after the run, in 0.2.2; the actor of this rehearsal had the earlier wording).
+
+**What it does not show.** One actor session wrote a monitor that runs: that is one session, on a
+stand-in without a scene. The two actors chose different numbers from the same record (0.08 rad and 3
+frames; 0.03125 rad and 2 frames); nothing follows from that. No session revised anything from an
+earlier episode's outcome: this is not yet the loop in which an agent improves from experience. Not
+seen in either rehearsal: a usage limit, an expired login, another model, a session stopped by the host.
 
 ## Framework register
 
@@ -262,6 +329,13 @@ not find or fix any of this.**
 | effort of the requests | After a session the launcher moves the client's transcript to the host's session directory and records the models and efforts of the requests in it; another effort than the campaign's ends the session as `effort_mismatch` and stops the cycle. | The user's decision that the actual effort is recorded and no setting is switched silently. The transcript's format is the client's own (seen with 2.1.323); when it cannot be read the effort is recorded as not known. |
 | output estimate | The usage added up from a stream takes as output the larger of the stream's count and an estimate (announced thinking plus shown characters / 3). It is used to stop a session at the allowance and to charge a session that was stopped; a session that returns its usage is charged that. | The stream's own count leaves out nearly all output (measured in the rehearsal). |
 
+Entries of framework version 0.2.2, 2026-11-13, written by Agent A (Claude Fable 5.2).
+
+| Entry | What | Why |
+| --- | --- | --- |
+| a second rehearsal | The approved configuration names two rehearsals (`APPROVED_W0`, with its source). The ledger of the cycle carries the operator's entry of the approval; a rehearsal starts only while the ledger and the configuration name the same number, and a further one needs both. A rehearsal can use the ledger of the cycle from a run directory of its own, and a run directory that was used is refused before the ledger is asked. | The user's ruling of 2026-11-13 ("2. Do it"). One cycle has one ledger; its first line is never rewritten. |
+| what follows a declaration | The monitor guide says that after a `declare_done` the action in flight is cancelled, the arm is held for `confirm_hold_steps` steps without any monitor call, and the declaring monitor is asked once more (`forced: true`); and that a monitor is called on the steps of the program's actions. | The guide said "called once after every control step", which is not what the adapter does during a hold; the report session of the second rehearsal noticed. A correction of documentation by the framework. |
+
 ## Known limits
 
 Limits 1, 2, 5, 11 and the launcher part of 12 of version 0.1.0 were closed in 0.2.0; what replaced them
@@ -304,14 +378,14 @@ is listed here. Numbers are kept so that earlier references stay readable.
 12. The campaign check is a check of a file. The ledger and the launcher hold a session to model, route
     and allowance as far as this goes: (a) **the effort is read from the client's own transcript** -- the client's
     stream does not report the effort a session ran with; the transcript recorded `effort: xhigh` in every
-    request of the rehearsal, and since 0.2.1 the launcher reads it; the client's documentation calls
+    request of both rehearsals, and since 0.2.1 the launcher reads it (it did so itself in the second); the client's documentation calls
     that format internal and changing between versions, and names OpenTelemetry's `api_request` event as
     the supported source of the applied effort, which has not been tried here; when the transcript says
     nothing the effort is recorded as not known, not as the one asked for; (b) the allowance is watched between messages of the
     stream, not within a request: the request that crosses it is paid for and recorded as an overrun;
     measured in the rehearsal, the stream's own counts leave out nearly all output tokens (64 of 41,998
     for the actor); since 0.2.1 the watch adds an estimate of the output (within 3 % of the charged total
-    for the three sessions of the rehearsal, no other evidence), which is still an estimate; (c)
+    for the six sessions of the two rehearsals; fitted on the first three), which is still an estimate; (c)
     the words by which a usage limit and an expired login are recognised come from the
     client's documentation and were never seen in a real stream (the rehearsal met neither); the
     rate-limit event with `isUsingOverage` was seen, with the value false; (d) the client may call a second, small
@@ -332,11 +406,13 @@ is listed here. Numbers are kept so that earlier references stay readable.
     switch for it, and `--bare`, which drops such blocks, does not work with a subscription login; (h) the implementation model's usage cannot be read from inside a session and is entered
     by the operator. The forms of the batch fields are Agent A's reading of plan section 9.3 and the
     runbook; the hashes in a batch are checked for their form only.
-13. **One rehearsal has been run** (2026-11-13, three sessions, see above). The start-up options of the
-    launcher worked with the real client 2.1.323 as they had with the stand-in. Not seen with the real
-    client: a session stopped at its wall clock or at the allowance, a usage limit, an expired login, a
-    model other than the requested one.
-14. **Names of the language -- corrected in 0.2.1, untried with a model.** Found in the rehearsal on
+13. **Two rehearsals have been run** (2026-11-13, three sessions each, see above). The start-up options
+    of the launcher worked with the real client 2.1.323 as they had with the stand-in. Not seen with the
+    real client: a session stopped at its wall clock or at the allowance, a usage limit, an expired
+    login, a model or an effort other than the requested one. The roles `coordinator` and `verifier`
+    have not been run as roles.
+14. **Names of the language -- corrected in 0.2.1; one actor session has since written a monitor that
+    runs** (second rehearsal; one session is not a rate). Found in the rehearsal on
     0.2.0: a monitor was not told which names exist and its errors were told by class only. Upstream's
     executor provides 25 built-in names (`Exception`, `TypeError`, `ValueError`, `abs`, `all`, `any`,
     `bool`, `dict`, `enumerate`, `float`, `int`, `len`, `list`, `max`, `min`, `print`, `range`,
@@ -351,6 +427,6 @@ is listed here. Numbers are kept so that earlier references stay readable.
 
 Real LIBERO step callbacks (the gated adapter on the real `OffScreenRenderEnv`, with perception and
 planning providers called by the host), the initial-state audit, a batch runner that reads the `batch`
-section of the campaign, the coordinator's stopping rules, features, search and the skill library. The
-rehearsal has been run once on 0.2.0 (see above); what it found is corrected in 0.2.1 and untried with a
-model. The order is in the first-drawer runbook.
+section of the campaign, the coordinator's stopping rules, features, search and the skill library. Both
+approved rehearsals have been run (see above); a further one needs the user's approval. The order is in
+the first-drawer runbook.
