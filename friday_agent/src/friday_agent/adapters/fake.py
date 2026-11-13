@@ -291,3 +291,28 @@ class MemoryHostSink:
 
     def on_final(self, row: Mapping[str, Any]) -> None:
         self.final = dict(row)
+
+
+def build_fake_adapter(directory: Path, *, sink: Any, recorder: Any, limits: Any, monitors: Any = ()) -> Any:
+    """A gated adapter on the fake native environment: the stand-in that the rehearsal runs on.
+
+    It checks infrastructure only. ``directory`` is a directory of the host;
+    the fake's task definition is named there and is never read.
+    """
+    from friday_agent.adapters.libero_gated import GatedLiberoAdapter
+
+    registry = FakeTaskRegistry(Path(directory) / "hidden_task_definition.bddl")
+
+    def factory(**options: Any) -> FakeNativeEnv:
+        return FakeNativeEnv(horizon=options["horizon"])
+
+    monitors = tuple(monitors)
+    return GatedLiberoAdapter(
+        registry=registry,
+        env_factory=factory,
+        sink=sink,
+        limits=limits,
+        recorder=recorder,
+        monitors=monitors,
+        mode="monitored" if monitors else "collection_only",
+    )

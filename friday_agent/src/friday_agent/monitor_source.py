@@ -1,43 +1,58 @@
 """Monitors from source text.
 
-An offline role hands over a monitor as text. :func:`load_monitor` runs that
-text through ASPIRE v1's restricted executor -- the same validation a program
-gets -- with an empty tool registry: a monitor judges from the public inputs
-its declaration names and from its short-term state, and has no tool of the
-program. The executor's builtins, its data constructors and ``math`` are all
-the names it is given.
+An offline role hands over a monitor as text. For a run it is declared with
+:func:`declare_monitor`: the text and its hash, and nothing of it is executed
+in the process of the host. The run entry has the monitor worker load it
+(:mod:`friday_agent.isolation.loading`): upstream's restricted executor --
+the same validation a program gets -- with an empty tool registry. A monitor
+judges from the public inputs its declaration names and from its short-term
+state, and has no tool of the program; the executor's builtins, its data
+constructors and ``math`` are all the names it is given.
 
-The loaded monitor carries its source, so that its code can be versioned
-(:mod:`friday_agent.versions`). Module-level names of a source live as long as
-the loaded object; :meth:`LoadedMonitor.fresh` loads the source again, which
-the gated adapter does at every reset, so that nothing a monitor keeps
-outlives the episode.
-
-The validation is upstream's and in-process. As upstream says of programs,
-process isolation is still required for code that is not trusted.
+:func:`load_monitor` loads a monitor in the calling process. Loading runs the
+module-level code of the source, so this is for the worker and for tests of
+trusted sources; the run entry refuses a monitor that was loaded this way.
+:meth:`LoadedMonitor.fresh` loads the source again, so that nothing a monitor
+keeps outlives an episode.
 """
 
 from __future__ import annotations
 
-import ast
-import inspect
-import types
 from collections.abc import Callable, Mapping
 from dataclasses import dataclass, field
 from typing import Any
 
-from cap_harness.registry import ToolRegistry
-from cap_harness.runtime import ProgramExecutor
-
+from friday_agent.isolation.loading import ARGUMENTS, ENTRY_POINT, check_source, load_monitor_function
 from friday_agent.versions import text_hash
 
-ENTRY_POINT = "monitor"
-_ARGUMENTS = "public_observation, action_intent, public_receipt, short_term_state"
+__all__ = ["ARGUMENTS", "ENTRY_POINT", "LoadedMonitor", "MonitorSource", "declare_monitor", "load_monitor"]
+
+
+@dataclass(frozen=True)
+class MonitorSource:
+    """A monitor known by its source text only. It is loaded and called in the monitor worker of a run."""
+
+    source: str
+    code_hash: str
+
+    def __call__(self, *arguments: Any) -> Mapping[str, Any]:
+        raise RuntimeError("a monitor declared by its source runs in the monitor worker of a run, not here")
+
+
+def declare_monitor(source: str) -> MonitorSource:
+    """Declare a monitor by its source. Nothing of the source is executed.
+
+    ``ValueError`` for what is plainly not a monitor source (not a text, blank,
+    no top-level function named ``monitor``). Whether the source is accepted
+    by the validation is known when the monitor worker of a run loads it.
+    """
+    check_source(source)
+    return MonitorSource(source=source, code_hash=text_hash(source))
 
 
 @dataclass(frozen=True)
 class LoadedMonitor:
-    """A monitor function together with the source it was loaded from."""
+    """A monitor function together with the source it was loaded from, in this process."""
 
     source: str
     code_hash: str
@@ -54,27 +69,6 @@ class LoadedMonitor:
 
 
 def load_monitor(source: str) -> LoadedMonitor:
-    """Load the function named ``monitor`` from ``source``; raise ``ValueError`` when there is none."""
-    if not isinstance(source, str) or not source.strip():
-        raise ValueError("the monitor source must be a non-empty string")
-    try:
-        tree: ast.Module | None = ast.parse(source)
-    except SyntaxError:
-        tree = None  # upstream's validation says why, below
-    missing = f"the monitor source must define a function named {ENTRY_POINT} at its top level"
-    if tree is not None and not any(
-        isinstance(node, ast.FunctionDef) and node.name == ENTRY_POINT for node in tree.body
-    ):
-        raise ValueError(missing)
-    outcome = ProgramExecutor(ToolRegistry()).execute_program(f"{source}\nresult = {ENTRY_POINT}\n")
-    if not outcome.ok:
-        reason = outcome.error.message if outcome.error is not None else "no result"
-        raise ValueError(f"the monitor source was refused: {reason}")
-    function = outcome.result
-    if not isinstance(function, types.FunctionType):
-        raise ValueError(missing)
-    try:
-        inspect.signature(function).bind(None, None, None, None)
-    except TypeError:
-        raise ValueError(f"{ENTRY_POINT} must accept four positional arguments: {_ARGUMENTS}") from None
+    """Load the function named ``monitor`` from ``source`` in this process; ``ValueError`` when there is none."""
+    function = load_monitor_function(source)
     return LoadedMonitor(source=source, code_hash=text_hash(source), function=function)

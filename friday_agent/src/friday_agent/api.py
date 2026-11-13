@@ -261,3 +261,16 @@ def public_tool_specs(adapter: GatedLiberoAdapter) -> tuple[ToolSpec, ...]:
     shell = object.__new__(FridayApi)
     shell._adapter = adapter
     return tuple(shell.register_tools(ToolRegistry()).all_specs(public_only=True))
+
+
+def public_api_documentation(adapter: GatedLiberoAdapter) -> str:
+    """The public tools of a program on this adapter as a text an offline role is handed.
+
+    The signatures and the texts are those the framework registers (upstream's,
+    with the framework's notes; see the framework register). Nothing is built
+    or reset.
+    """
+    parts = ["# Public tools of a program", ""]
+    for spec in public_tool_specs(adapter):
+        parts += [f"## {spec.documented_signature}", "", spec.docstring or "(no description)", ""]
+    return "\n".join(parts)

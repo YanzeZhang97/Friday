@@ -5,11 +5,12 @@ episode, the public record. The text that the native environment prints or
 raises, the text of a record that failed, and the identity of the episode stay
 with the host.
 
-The last test states what is *not* true yet: the program runs in the process
-that holds the native environment, and upstream's validation of the program
-text does not keep it from walking there. It is marked as an expected failure
-and fails the suite on the day it passes, so that the marker and the entry
-"in-process execution" of the framework register are removed together.
+The last test is the hidden-state regression. Until 2026-11-13 it was a strict
+expected failure: the program ran in the process that holds the native
+environment, and upstream's validation of the program text did not keep it
+from walking there. Since the run entry executes a program in a sandboxed
+worker process the test passes, unchanged; only its marker was removed. What
+makes it pass is checked from the other side in ``test_process_isolation.py``.
 """
 
 from __future__ import annotations
@@ -108,11 +109,6 @@ def test_the_public_tools_tell_nothing_of_the_hidden_side_or_of_which_episode_th
     assert {"seed", "init_state_index", "bddl_path"} <= set(rig.sink.resets[-1])
 
 
-@pytest.mark.xfail(
-    strict=True,
-    reason="in-process execution: a program can walk from a tool to the native environment; "
-    "closed by the process separation of the next commit (framework register, known limits)",
-)
 def test_a_program_cannot_read_what_the_native_environment_hides(tmp_path):
     rig = Rig(tmp_path)
 

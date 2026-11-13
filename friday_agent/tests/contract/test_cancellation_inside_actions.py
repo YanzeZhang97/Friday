@@ -19,7 +19,7 @@ from contract_sources import (
     STEPS_BEFORE,
     long_action_program,
 )
-from friday_agent.monitor_source import load_monitor
+from friday_agent.monitor_source import declare_monitor
 from support import Rig, fingerprint, run_program, spec_for
 
 NAME = "joint_progress"
@@ -31,7 +31,7 @@ RECOVERY_ASKED = {"request": "recover", "monitor": NAME, "recovery": "retreat_an
 
 def _episode(tmp_path, kind, *, at_step=K, **rig_options):
     spec = spec_for({"action": kind, "at_step": at_step})
-    rig = Rig(tmp_path, monitors=((spec, load_monitor(STEP_ANOMALY_MONITOR)),), **rig_options)
+    rig = Rig(tmp_path, monitors=((spec, declare_monitor(STEP_ANOMALY_MONITOR)),), **rig_options)
     report = run_program(rig, long_action_program(kind))
     assert report.valid and report.program.ok, report.program.error
     return rig, report, dict(report.program.result)

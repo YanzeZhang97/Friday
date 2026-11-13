@@ -7,7 +7,10 @@
    framework, upstream. A run that was asked for another bundle, or that
    requires validated monitors and has one whose validation does not name this
    bundle, is refused (:class:`RunRefused`) with nothing built and no row
-   written.
+   written. Then the worker processes of the run are started in the sandbox
+   and the monitor worker loads every monitor source; a sandbox that does not
+   hold, a worker that does not start and a monitor that is refused or does
+   not load in time refuse the run in the same way.
 2. The adapter is reset. A reset that fails opens no episode; the public
    record gets the kind of the fault and the type of the exception, the host
    sink gets the text.
@@ -15,10 +18,13 @@
    is built, and the tools that were registered are compared with the tool
    list of the manifest. The program runs only if they are the same and the
    episode is still open.
-4. The program is executed by ASPIRE v1's ``ProgramExecutor``, unchanged. What
-   it returned, what it printed and the trace of its tool calls are written to
-   the public record *before* the lifecycle is sealed, so that a program row
-   that cannot be written shows in how the episode ended.
+4. The program is executed by ASPIRE v1's ``ProgramExecutor``, unchanged, in
+   the program worker. The host runs each tool the program calls and answers
+   with what a program may be given. What the program returned, what it
+   printed and the trace of its tool calls are written to the public record
+   *before* the lifecycle is sealed, so that a program row that cannot be
+   written shows in how the episode ended. A program that does not end within
+   its wall clock is killed and the episode ends by the wall clock.
 5. The lifecycle is sealed and the end of the episode is written with the
    lifecycle's events. Nothing public is written after that row.
 6. Only then is the native success predicate evaluated, for the host sink.
@@ -27,11 +33,13 @@
 No part of the bundle is taken from one run into another: a run is one call
 with one program text and the monitors the adapter was built with.
 
-The entry does not own the adapter and does not close it. It runs the program
-in this process: what keeps a program from the native environment here is the
-public interface and upstream's validation of the program text, and, as
-upstream says, process isolation is still required for code that is not
-trusted. A program or a monitor that never returns is not interrupted here.
+The entry does not own the adapter and does not close it. No code of the
+bundle runs in this process: the program and the monitors -- their loading
+included -- run in worker processes (:mod:`friday_agent.broker`,
+:mod:`friday_agent.sandbox`) that hold neither the native environment nor
+anything of the host, and every wait for a worker has a deadline that kills
+it. A monitor is therefore given as its source (``declare_monitor``); a
+monitor that was loaded in this process is refused.
 
 The :class:`EpisodeReport` is the host's. Its ``host_failures`` carry the text
 of exceptions; the reasons, the sealed lifecycle and the program's result are
@@ -44,15 +52,31 @@ import copy
 import dataclasses
 import traceback
 from collections.abc import Mapping
+from pathlib import Path
 from typing import Any
 
 from cap_harness.registry import ToolRegistry
-from cap_harness.runtime import ProgramExecutionResult, ProgramExecutor
+from cap_harness.runtime import ProgramExecutionResult
 
 from friday_agent.adapters.libero_gated import GatedLiberoAdapter
 from friday_agent.adapters.libero_runtime import HostFault, NativeFault
 from friday_agent.api import FridayApi, public_tool_specs
+from friday_agent.broker import (
+    MonitorRefused,
+    ProcessLimits,
+    ProgramOutcome,
+    WorkerLost,
+    WorkerProtocolError,
+    Workers,
+    WorkerTimeout,
+    host_tools,
+    serve_program,
+    started_workers,
+)
+from friday_agent.isolation.wire import NOT_SENT
 from friday_agent.lifecycle import EpisodeLifecycle, TerminationReason
+from friday_agent.monitor_source import MonitorSource
+from friday_agent.sandbox import IsolationUnavailable, Sandbox, verified_sandbox
 from friday_agent.versions import build_manifest, canonical_hash, tool_entries, validation_state
 
 SKIPPED_ENDED = "episode_ended_before_the_program"
@@ -60,12 +84,17 @@ SKIPPED_TOOLS = "tool_list_changed_after_reset"
 
 
 class RunRefused(Exception):
-    """The run was refused before anything was reset. ``reasons`` say why."""
+    """The run was refused before anything was reset. ``reasons`` say why.
 
-    def __init__(self, reasons: tuple[str, ...], manifest: Mapping[str, Any]) -> None:
+    ``notes`` are for the host: what a worker said of a monitor source it
+    refused, or why the sandbox is not available.
+    """
+
+    def __init__(self, reasons: tuple[str, ...], manifest: Mapping[str, Any], notes: tuple[str, ...] = ()) -> None:
         super().__init__("; ".join(reasons))
         self.reasons = reasons
         self.manifest = manifest
+        self.notes = notes
 
 
 @dataclasses.dataclass(frozen=True)
@@ -78,7 +107,9 @@ class EpisodeReport:
     upstream's execution result, or None when no program was run. ``sealed``
     is the final record of the lifecycle, or None when no episode was opened.
     ``host_failures`` are the records of this run that could not be written;
-    they are host-only.
+    they are host-only. ``process`` says how the worker processes were used
+    (how each ended, how much was sent to it and the digest of those bytes);
+    it is host-only as well.
     """
 
     started: bool
@@ -87,6 +118,7 @@ class EpisodeReport:
     program: ProgramExecutionResult | None
     sealed: Mapping[str, object] | None
     host_failures: tuple[Mapping[str, Any], ...]
+    process: Mapping[str, Any] | None = None
 
     @property
     def valid(self) -> bool:
@@ -111,16 +143,38 @@ def run_episode(
     expected_bundle_hash: str | None = None,
     require_validated: bool = False,
     api_options: Mapping[str, Any] | None = None,
+    process_limits: ProcessLimits | None = None,
+    sandbox: Sandbox | None = None,
+    worker_log_dir: Path | None = None,
 ) -> EpisodeReport:
     """Run one program for one episode on ``adapter``; see the module documentation.
 
     ``api_options`` are the providers and defaults handed to the public API
-    (segmentation, grasping, kinematics, planning). ``ValueError`` is raised
-    for a bundle that cannot be named (a blank program, a monitor that carries
-    no source) and :class:`RunRefused` for a bundle that may not run; both
+    (segmentation, grasping, kinematics, planning); they are called by the
+    host. ``process_limits`` are the deadlines of the worker processes; the
+    wall clock of the program is ``process_limits.program_s`` or, without it,
+    the wall clock of the episode. ``sandbox`` defaults to the sandbox of
+    this process after its self-test. ``worker_log_dir`` is a host-only
+    directory for what the worker processes print.
+
+    ``ValueError`` is raised for a run that cannot be named or set up (a blank
+    program, a monitor that is not declared by its source, no wall clock for
+    the program) and :class:`RunRefused` for a run that may not start; both
     before anything is reset.
     """
     manifest = episode_manifest(adapter=adapter, program_source=program_source)
+    in_process = [spec.name for spec, monitor in adapter.monitors if not isinstance(monitor, MonitorSource)]
+    if in_process:
+        raise ValueError(
+            "a run takes its monitors as source text (declare_monitor), so that they are loaded and called "
+            "in the monitor worker; given as functions of this process: " + ", ".join(in_process)
+        )
+    limits = process_limits if process_limits is not None else ProcessLimits()
+    program_s = limits.program_s if limits.program_s is not None else adapter.limits.wall_clock_s
+    if program_s is None:
+        raise ValueError(
+            "a program is not run without a wall clock: give ProcessLimits.program_s or a wall clock of the episode"
+        )
     bundle_hash = manifest["bundle_hash"]
     validation = {spec.name: validation_state(spec, bundle_hash) for spec, _ in adapter.monitors}
     refused: list[str] = []
@@ -132,7 +186,53 @@ def run_episode(
         )
     if refused:
         raise RunRefused(tuple(refused), manifest)
+    try:
+        sandbox = sandbox if sandbox is not None else verified_sandbox()
+    except IsolationUnavailable as error:
+        raise RunRefused(("isolation_unavailable",), manifest, (str(error),)) from error
 
+    workers_context = started_workers(
+        sandbox, limits=limits, program_s=program_s, with_monitors=bool(adapter.monitors), log_dir=worker_log_dir
+    )
+    try:
+        workers = workers_context.__enter__()
+    except (WorkerTimeout, WorkerLost, WorkerProtocolError, OSError) as error:
+        raise RunRefused((f"worker_not_started:{type(error).__name__}",), manifest, (str(error),)) from error
+    try:
+        _load_monitors_once(adapter, workers, manifest)
+        adapter.bind_monitor_host(workers.monitors)
+        report = _run_with_workers(
+            adapter,
+            task_ref=task_ref,
+            seed=seed,
+            manifest=manifest,
+            validation=validation,
+            program_source=program_source,
+            api_options=api_options,
+            workers=workers,
+            program_s=program_s,
+            limits=limits,
+        )
+    finally:
+        adapter.bind_monitor_host(None)
+        workers_context.__exit__(None, None, None)
+    # Told after the workers were ended: how each of them ended is part of it.
+    return dataclasses.replace(report, process=workers.describe())
+
+
+def _run_with_workers(
+    adapter: GatedLiberoAdapter,
+    *,
+    task_ref: Any,
+    seed: int,
+    manifest: Mapping[str, Any],
+    validation: Mapping[str, str],
+    program_source: str,
+    api_options: Mapping[str, Any] | None,
+    workers: Workers,
+    program_s: float,
+    limits: ProcessLimits,
+) -> EpisodeReport:
     failures_before = len(adapter.host_failures)
     try:
         adapter.reset(task_ref, seed)
@@ -142,19 +242,49 @@ def run_episode(
     lifecycle = adapter.lifecycle
     try:
         return _run_open_episode(
-            adapter,
-            lifecycle,
-            manifest=manifest,
-            validation=validation,
-            program_source=program_source,
-            api_options=api_options,
-            failures_before=failures_before,
-        )
+                adapter,
+                lifecycle,
+                manifest=manifest,
+                validation=validation,
+                program_source=program_source,
+                api_options=api_options,
+                failures_before=failures_before,
+                workers=workers,
+                program_s=program_s,
+                limits=limits,
+            )
     except BaseException:
         # An interrupt, or a failure of the entry that it did not account for: whoever
         # catches it finds an episode that sends nothing more.
         lifecycle.terminate_episode(TerminationReason.EXTERNAL)
         raise
+
+
+def _load_monitors_once(adapter: GatedLiberoAdapter, workers: Workers, manifest: Mapping[str, Any]) -> None:
+    """Have the monitor worker load every monitor source before anything is reset.
+
+    This is where a source that the validation refuses, or whose module-level
+    code does not return, is found: in the worker, under its deadline. The
+    reset loads the sources again for the episode.
+    """
+    if workers.monitors is None:
+        return
+    reasons: list[str] = []
+    notes: list[str] = []
+    for spec, monitor in adapter.monitors:
+        try:
+            workers.monitors.load(spec.name, monitor.source, spec.progress_window_steps)
+        except MonitorRefused as error:
+            reasons.append(f"monitor_refused:{spec.name}")
+            notes.append(f"{spec.name}: {error}")
+        except WorkerTimeout:
+            reasons.append(f"monitor_load_timeout:{spec.name}")
+            break  # the worker was killed: nothing more can be loaded
+        except (WorkerLost, WorkerProtocolError) as error:
+            reasons.append(f"monitor_worker_failed:{spec.name}:{type(error).__name__}")
+            break
+    if reasons:
+        raise RunRefused(tuple(reasons), manifest, tuple(notes))
 
 
 def _reset_failed(
@@ -198,8 +328,12 @@ def _run_open_episode(
     program_source: str,
     api_options: Mapping[str, Any] | None,
     failures_before: int,
+    workers: Workers,
+    program_s: float,
+    limits: ProcessLimits,
 ) -> EpisodeReport:
     program: ProgramExecutionResult | None = None
+    outcome: ProgramOutcome | None = None
     program_row: dict[str, Any] | None = None
     skipped: str | None = None
     entry_failure: tuple[str, str, str] | None = None
@@ -216,8 +350,20 @@ def _run_open_episode(
                 lifecycle.terminate_episode(TerminationReason.EXTERNAL)
                 skipped = SKIPPED_TOOLS
             else:
-                program = ProgramExecutor(registry).execute_program(program_source)
-                program_row = _program_row(program)
+                outcome = serve_program(
+                    workers.program,
+                    source=program_source,
+                    specs=registry.all_specs(public_only=True),
+                    tools=host_tools(registry),
+                    program_s=program_s,
+                    limits=limits,
+                )
+                program = outcome.result
+                if outcome.ending == "timeout":
+                    lifecycle.terminate_episode(TerminationReason.WALL_CLOCK)
+                elif outcome.ending == "protocol":
+                    lifecycle.terminate_episode(TerminationReason.EXTERNAL)
+                program_row = _program_row(outcome)
     except Exception as exc:  # noqa: BLE001 - a failure of the entry ends the episode and is reported
         entry_failure = (type(exc).__name__, str(exc), traceback.format_exc())
 
@@ -234,7 +380,18 @@ def _run_open_episode(
             reasons.append(skipped)
         _record(adapter, "program_skipped", {"reason": skipped})
     else:
-        assert program_row is not None
+        assert program_row is not None and outcome is not None
+        if outcome.ending == "protocol":
+            # The process of the program did what upstream's executor never does.
+            reasons.append("worker_protocol_violation")
+        elif outcome.ending == "result" and _calls_that_reached_the_host(outcome.result) != outcome.served:
+            # The trace the program's process reports is not the calls the host served.
+            reasons.append("program_trace_mismatch")
+        if outcome.unsendable:
+            reasons.append("tool_result_not_sendable")
+            _tell_host_fault(
+                adapter, "tool_result_not_sendable", "WireError", message=", ".join(outcome.unsendable)
+            )
         _record(adapter, "program_end", program_row)
 
     sealed = lifecycle.seal()
@@ -296,10 +453,26 @@ def _tell_host_fault(adapter: GatedLiberoAdapter, kind: str, exception_type: str
         pass  # kept in the list of failed records
 
 
-def _program_row(program: ProgramExecutionResult) -> dict[str, Any]:
-    """Upstream's execution result as a row of the public record."""
+def _calls_that_reached_the_host(program: ProgramExecutionResult) -> tuple[str, ...]:
+    """The tools of the program's own trace, without the calls whose arguments could not be sent."""
+    return tuple(
+        call.tool
+        for call in program.calls
+        if not (
+            call.ok is False
+            and call.error_type == "TypeError"
+            and (call.error_message or "").startswith(f"{call.tool}: {NOT_SENT}")
+        )
+    )
+
+
+def _program_row(outcome: ProgramOutcome) -> dict[str, Any]:
+    """Upstream's execution result as a row of the public record, with how the host saw it end."""
+    program = outcome.result
     error = program.error
     return {
+        "ending": outcome.ending,
+        "tools_served": outcome.served,
         "ok": program.ok,
         "error": (
             None

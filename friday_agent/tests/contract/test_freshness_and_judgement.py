@@ -10,7 +10,7 @@ from __future__ import annotations
 import pytest
 
 from contract_sources import ALWAYS_DONE_MONITOR, MOVE, PROGRESS_MONITOR
-from friday_agent.monitor_source import load_monitor
+from friday_agent.monitor_source import declare_monitor, load_monitor
 from friday_agent.monitoring import MonitorRunner
 from support import Rig, joints, run_program, spec_for, valid_spec
 
@@ -62,7 +62,7 @@ def test_an_input_that_is_too_old_does_not_make_a_completion():
 # --------------------------------------------------------------------- missing inputs
 def _always_done(tmp_path, required, **env_options):
     spec = valid_spec(required_inputs=required)
-    rig = Rig(tmp_path, monitors=((spec, load_monitor(ALWAYS_DONE_MONITOR)),), env_options=env_options)
+    rig = Rig(tmp_path, monitors=((spec, declare_monitor(ALWAYS_DONE_MONITOR)),), env_options=env_options)
     return rig, run_program(rig, MOVE)
 
 
@@ -103,7 +103,7 @@ def test_a_required_input_that_is_missing_keeps_the_judgement_unknown(tmp_path, 
 @pytest.mark.parametrize("monitored", [False, True], ids=["collection_only", "monitored"])
 def test_an_action_that_returns_normally_does_not_make_the_task_done(tmp_path, monitored):
     # The monitor needs an angle that the move never reaches.
-    monitors = ((spec_for({"min_frames": 3, "angle_rad": 0.5}), load_monitor(PROGRESS_MONITOR)),) if monitored else ()
+    monitors = ((spec_for({"min_frames": 3, "angle_rad": 0.5}), declare_monitor(PROGRESS_MONITOR)),) if monitored else ()
     rig = Rig(tmp_path, monitors=monitors, env_options={"success_from_step": 1})
 
     report = run_program(rig, CLAIMING)

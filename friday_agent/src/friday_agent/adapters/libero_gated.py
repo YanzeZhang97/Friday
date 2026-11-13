@@ -46,6 +46,7 @@ from friday_agent.adapters.libero_runtime import (
     tell,
 )
 from friday_agent.lifecycle import EpisodeLifecycle, LifecycleLimits, StepRefused, TerminationReason
+from friday_agent.monitor_source import MonitorSource
 from friday_agent.monitoring import MonitorFunction, MonitorRunner, MonitorSpec, MonitorUpdate
 from friday_agent.public_feedback import (
     JOINT_VELOCITY_KEY,
@@ -122,6 +123,7 @@ class GatedLiberoAdapter(LiberoAdapter):
         # Records that could not be written, by the gate or by this adapter. Host-only.
         self._host_failures: list[dict[str, Any]] = []
         self._runners: tuple[MonitorRunner, ...] = ()
+        self._monitor_host: Any = None
         self._spec_hashes: dict[str, str] = {}
         self._commanded_gripper: float | None = None
         self._latest_observation: Observation | None = None
@@ -283,6 +285,11 @@ class GatedLiberoAdapter(LiberoAdapter):
         return self._lifecycle
 
     @property
+    def limits(self) -> LifecycleLimits:
+        """The limits every episode of this adapter is opened with."""
+        return self._limits
+
+    @property
     def monitors(self) -> tuple[tuple[MonitorSpec, MonitorFunction], ...]:
         """The declared monitors, in the order they were declared in."""
         return self._monitors
@@ -316,17 +323,35 @@ class GatedLiberoAdapter(LiberoAdapter):
         upstream = super().get_task_metadata()
         return MappingProxyType({key: value for key, value in upstream.items() if key not in WITHHELD_METADATA})
 
+    # ---------------------------------------------------------------- monitors
+    def bind_monitor_host(self, host: Any) -> None:
+        """Say where monitors that are declared by their source are loaded and called.
+
+        ``host.load(name, source, window_steps)`` returns the function to call.
+        The run entry binds the monitor worker of the run before the reset and
+        unbinds it (``None``) when the run is over.
+        """
+        self._monitor_host = host
+
+    def _monitor_of_this_episode(self, spec: MonitorSpec, function: Any) -> MonitorFunction:
+        if isinstance(function, MonitorSource):
+            # Loaded in the monitor worker: its module-level code never runs in this process.
+            if self._monitor_host is None:
+                raise RuntimeError(
+                    f"monitor {spec.name} is declared by its source and runs only under the run entry"
+                )
+            return self._monitor_host.load(spec.name, function.source, spec.progress_window_steps)
+        # A function of this process (tests, trusted code). When it was loaded from source it is
+        # loaded again, so that nothing it keeps outlives an episode.
+        return function.fresh() if callable(getattr(function, "fresh", None)) else function
+
     # ------------------------------------------------------------------- reset
     def reset(self, task_ref: Any, seed: int) -> Observation:
         """Open a new episode: new lifecycle, new monitor state, settle steps charged."""
         self._lifecycle = None
         # A monitor loaded from source is loaded again, so that nothing it keeps outlives an episode.
         self._runners = tuple(
-            MonitorRunner(
-                spec,
-                function.fresh() if callable(getattr(function, "fresh", None)) else function,
-                clock=self._monitor_clock,
-            )
+            MonitorRunner(spec, self._monitor_of_this_episode(spec, function), clock=self._monitor_clock)
             for spec, function in self._monitors
         )
         lifecycle = EpisodeLifecycle(self._limits, clock=self._lifecycle_clock)

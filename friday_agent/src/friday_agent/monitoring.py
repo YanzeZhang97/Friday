@@ -26,10 +26,11 @@ import hashlib
 import json
 import math
 import time
-from collections import deque
 from collections.abc import Callable, Mapping
-from dataclasses import dataclass, field, fields
+from dataclasses import dataclass, fields
 from typing import Any
+
+from friday_agent.isolation.loading import ShortTermState
 
 GOAL_STATUSES = ("supported", "not_supported", "unknown")
 PROGRESS_STATUSES = ("opening", "no_significant_motion", "closing", "unknown")
@@ -241,18 +242,6 @@ class MonitorUpdate:
         mapping = {item.name: _jsonable(getattr(self, item.name)) for item in fields(self)}
         mapping["validity"] = {"valid": self.validity["valid"], "reasons": list(self.validity["reasons"])}
         return mapping
-
-
-@dataclass
-class ShortTermState:
-    """State a monitor keeps within one episode: a bounded window and named values."""
-
-    window_steps: int
-    window: deque = field(init=False)
-    values: dict[str, Any] = field(default_factory=dict)
-
-    def __post_init__(self) -> None:
-        self.window = deque(maxlen=self.window_steps)
 
 
 MonitorFunction = Callable[[dict, dict, dict, ShortTermState], Mapping[str, Any]]

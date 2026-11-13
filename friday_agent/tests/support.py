@@ -95,6 +95,8 @@ class Rig:
         mode: str | None = None,
         env_options: dict | None = None,
         native_horizon: int | None = None,
+        sink=None,
+        recorder=None,
         **adapter_options,
     ) -> None:
         from friday_agent.adapters.fake import FakeNativeEnv, FakeTaskRegistry, MemoryHostSink
@@ -104,8 +106,8 @@ class Rig:
 
         self.envs: list = []
         self.factory_calls: list[dict] = []
-        self.sink = MemoryHostSink()
-        self.recorder = MemoryPublicRecorder()
+        self.sink = sink if sink is not None else MemoryHostSink()
+        self.recorder = recorder if recorder is not None else MemoryPublicRecorder()
         self.clock = FakeClock()
         self.bddl_path = tmp_path / "hidden_task_definition.bddl"
         self.registry = FakeTaskRegistry(self.bddl_path)
@@ -262,10 +264,15 @@ def spec_for(conditions: dict, **overrides) -> MonitorSpec:
     return valid_spec(window_and_conditions=conditions, parameter_sources=sources, **overrides)
 
 
+PROGRAM_SECONDS = 60.0
+
+
 def run_program(rig: Rig, program: str, **options):
-    """Run one program for one episode on the rig, through the run entry."""
+    """Run one program for one episode on the rig, through the run entry (workers in the sandbox)."""
+    from friday_agent.broker import ProcessLimits
     from friday_agent.run import run_episode
 
+    options.setdefault("process_limits", ProcessLimits(program_s=PROGRAM_SECONDS, monitor_callback_s=30.0))
     return run_episode(adapter=rig.adapter, task_ref=rig.task_ref, seed=1, program_source=program, **options)
 
 
@@ -307,3 +314,64 @@ def w0_batch(**changes) -> dict:
     }
     batch.update(changes)
     return batch
+
+
+class permissive_umask:
+    """Run a block with umask 022, so that a file is private only when the code made it so."""
+
+    def __enter__(self):
+        import os
+
+        self._previous = os.umask(0o022)
+        return self
+
+    def __exit__(self, *exc):
+        import os
+
+        os.umask(self._previous)
+
+
+# ------------------------------------------------------------- workers that misbehave
+WORKER_PRELUDE = """
+import os, sys, time
+sys.path.insert(0, "/site")
+from friday_isolation import wire
+from cap_harness.runtime import CallTrace, ProgramExecutionResult
+out = os.fdopen(1, "wb", buffering=0)
+inp = os.fdopen(0, "rb", buffering=0)
+
+def send(message):
+    out.write(wire.frame(message))
+
+def receive():
+    return wire.unpack(wire.read_frame(inp))
+
+def ready(mode=None):
+    send({"op": "ready", "mode": mode or sys.argv[1], "limits": {}, "pid": os.getpid(), "root": []})
+"""
+
+
+def scripted_sandbox(*, program: str | None = None, monitors: str | None = None):
+    """The real sandbox, with a worker of our own writing in place of Friday's.
+
+    ``program`` and ``monitors`` are the bodies of the scripts that run, inside the same
+    sandbox, in place of the program worker and the monitor worker; a mode without a script
+    runs Friday's worker. This is how a test plays a worker that was taken over.
+    """
+    import dataclasses
+
+    from friday_agent.sandbox import Sandbox, verified_sandbox
+
+    scripts = {"program": program, "monitors": monitors}
+
+    @dataclasses.dataclass(frozen=True)
+    class Scripted(Sandbox):
+        def worker_argv(self, mode: str, **limits) -> list[str]:
+            if scripts[mode] is None:
+                return super().worker_argv(mode, **limits)
+            return self.argv(WORKER_PRELUDE + scripts[mode], mode)
+
+    real = verified_sandbox()
+    return Scripted(
+        bwrap=real.bwrap, python_home=real.python_home, python_relative=real.python_relative, binds=real.binds
+    )

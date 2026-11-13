@@ -1,0 +1,408 @@
+"""The shared usage ledger: one allowance for the cycle, counted without cache reads."""
+
+from __future__ import annotations
+
+import copy
+import json
+import os
+import stat
+from pathlib import Path
+
+import pytest
+
+from friday_agent.campaign import load_campaign
+from friday_agent.ledger import (
+    LedgerRefusal,
+    UsageIncomplete,
+    UsageLedger,
+    budget_tokens,
+    full_usage_tokens,
+    normal_usage,
+    record_implementation_usage,
+    usage_of_models,
+)
+from support import permissive_umask
+
+CAMPAIGN = load_campaign(Path(__file__).resolve().parents[2] / "configs" / "campaign-w0.yaml")
+MODEL = "claude-opus-5-5"
+
+
+def _usage(inp=100, created=20, out=30, read=1000) -> dict:
+    return {
+        "input_tokens": inp,
+        "cache_creation_input_tokens": created,
+        "output_tokens": out,
+        "cache_read_input_tokens": read,
+    }
+
+
+class Clock:
+    def __init__(self) -> None:
+        self.now = 1000.0
+
+    def __call__(self) -> float:
+        self.now += 1.0
+        return self.now
+
+
+def _ledger(tmp_path, **options) -> UsageLedger:
+    return UsageLedger.open(tmp_path / "host_only" / "ledger.jsonl", campaign=CAMPAIGN, clock=Clock(), **options)
+
+
+def _session(ledger, *, phase="rehearsal", role="actor", estimate=50_000, usage=None, status="ok", reconciled=True):
+    session = ledger.start_session(
+        role=role, phase=phase, model=MODEL, effort="xhigh", estimate_tokens=estimate, claude_code_version="2.1.323"
+    )
+    return ledger.end_session(
+        session, status=status, usage=_usage() if usage is None else usage, reconciled=reconciled, raw={"note": "raw"}
+    )
+
+
+# ---------------------------------------------------------------------------- counting
+def test_cache_reads_are_not_charged_and_are_kept():
+    usage = _usage(inp=100, created=20, out=30, read=1000)
+
+    assert budget_tokens(usage) == 150
+    assert full_usage_tokens(usage) == 1150
+
+
+@pytest.mark.parametrize("missing", ["input_tokens", "cache_creation_input_tokens", "output_tokens", "cache_read_input_tokens"])
+def test_a_missing_field_is_not_a_zero(missing):
+    usage = _usage()
+    del usage[missing]
+
+    with pytest.raises(UsageIncomplete, match=missing):
+        normal_usage(usage)
+    with pytest.raises(UsageIncomplete):
+        budget_tokens(usage)
+
+
+@pytest.mark.parametrize("value", [None, -1, 1.5, "100", True])
+def test_a_field_that_is_not_a_count_is_refused(value):
+    with pytest.raises(UsageIncomplete):
+        normal_usage({**_usage(), "output_tokens": value})
+    with pytest.raises(UsageIncomplete):
+        normal_usage(None)
+
+
+def test_the_usage_of_a_session_is_the_sum_over_the_models_it_called():
+    per_model = {
+        MODEL: {"inputTokens": 100, "outputTokens": 30, "cacheReadInputTokens": 1000, "cacheCreationInputTokens": 20, "costUSD": 0.5},
+        "claude-haiku-5-5": {"inputTokens": 7, "outputTokens": 3, "cacheReadInputTokens": 0, "cacheCreationInputTokens": 0},
+    }
+
+    assert usage_of_models(per_model) == _usage(inp=107, created=20, out=33, read=1000)
+    with pytest.raises(UsageIncomplete):
+        usage_of_models({})
+    with pytest.raises(UsageIncomplete, match="outputTokens"):
+        usage_of_models({MODEL: {"inputTokens": 1, "cacheReadInputTokens": 0, "cacheCreationInputTokens": 0}})
+
+
+# -------------------------------------------------------------------------- the ledger
+def test_a_new_ledger_carries_the_allowance_of_the_campaign(tmp_path):
+    with permissive_umask():
+        ledger = _ledger(tmp_path)
+        _session(ledger)
+
+    assert ledger.allowance_tokens == 2_000_000
+    assert (ledger.spent_tokens, ledger.remaining_tokens, ledger.blocked) == (150, 2_000_000 - 150, ())
+    head = json.loads(ledger.path.read_text().splitlines()[0])
+    assert head["entry"] == "open" and head["counting"] == "cache_reads_excluded"
+    assert head["campaign"] == "w0-first-drawer" and head["rehearsals_approved"] == 1
+    assert stat.S_IMODE(os.stat(ledger.path).st_mode) == 0o600
+    assert stat.S_IMODE(os.stat(ledger.path.parent).st_mode) == 0o700
+
+
+def test_sessions_of_every_role_and_phase_draw_on_the_one_allowance(tmp_path):
+    ledger = _ledger(tmp_path)
+
+    _session(ledger, phase="rehearsal", role="actor")
+    _session(ledger, phase="development", role="verifier", usage=_usage(inp=1000, created=0, out=500, read=9))
+    _session(ledger, phase="report", role="final_report", usage=_usage(inp=10, created=0, out=5, read=0))
+
+    assert ledger.spent_tokens == 150 + 1500 + 15
+    assert ledger.remaining_tokens == 2_000_000 - 1665
+    summary = ledger.summary()
+    assert summary["sessions"] == 3 and summary["full_usage_tokens"] == 1150 + 1509 + 15
+    assert summary["blocked"] == [] and summary["sessions_not_reconciled"] == []
+
+
+def test_the_ledger_is_what_its_file_says_when_it_is_opened_again(tmp_path):
+    first = _ledger(tmp_path)
+    _session(first)
+    _session(first, usage=_usage(inp=5, created=5, out=5, read=5))
+
+    again = _ledger(tmp_path)
+
+    assert again.spent_tokens == first.spent_tokens == 165
+    assert again.entries == first.entries
+    assert len(first.path.read_text().splitlines()) == 5  # open, and a start and an end for each session
+
+
+def test_a_ledger_of_another_allowance_or_campaign_is_not_opened(tmp_path):
+    ledger = _ledger(tmp_path)
+    lines = ledger.path.read_text().splitlines()
+    head = json.loads(lines[0])
+
+    for change in ({"allowance_tokens": 3_000_000}, {"campaign": "other"}, {"counting": "all_tokens"}):
+        ledger.path.write_text("\n".join([json.dumps({**head, **change}), *lines[1:]]) + "\n")
+        with pytest.raises(ValueError, match="not the ledger of this campaign"):
+            _ledger(tmp_path)
+    ledger.path.write_text("")
+    with pytest.raises(ValueError):
+        _ledger(tmp_path)
+
+
+def test_a_ledger_is_opened_for_the_approved_configuration_only(tmp_path):
+    changed = copy.deepcopy(CAMPAIGN)
+    changed["budget"]["shared_tokens"] = 3_000_000
+
+    with pytest.raises(ValueError, match="budget.shared_tokens"):
+        UsageLedger.open(tmp_path / "ledger.jsonl", campaign=changed)
+    assert not (tmp_path / "ledger.jsonl").exists()
+
+
+def test_lines_are_appended_and_never_rewritten(tmp_path):
+    ledger = _ledger(tmp_path)
+    _session(ledger)
+    before = ledger.path.read_bytes()
+
+    _session(ledger)
+
+    assert ledger.path.read_bytes().startswith(before)
+
+
+# ----------------------------------------------------------------- what may not start
+def test_a_session_whose_estimate_does_not_fit_is_not_started(tmp_path):
+    ledger = _ledger(tmp_path)
+    _session(ledger, usage=_usage(inp=1_900_000, created=0, out=0, read=0))
+
+    with pytest.raises(LedgerRefusal) as refused:
+        ledger.start_session(
+            role="actor", phase="development", model=MODEL, effort="xhigh", estimate_tokens=100_001, claude_code_version=None
+        )
+
+    assert refused.value.reasons == ("estimate_beyond_what_is_left",)
+    assert ledger.open_sessions == ()
+    # What fits may still start: the allowance is not cut into equal parts.
+    _session(ledger, estimate=100_000, usage=_usage(inp=10, created=0, out=0, read=0))
+
+
+@pytest.mark.parametrize("estimate", [0, -5, None, 1.5, "50000", True])
+def test_a_session_is_not_started_without_an_estimate(tmp_path, estimate):
+    ledger = _ledger(tmp_path)
+
+    with pytest.raises(ValueError, match="estimate"):
+        ledger.start_session(
+            role="actor", phase="rehearsal", model=MODEL, effort="xhigh", estimate_tokens=estimate, claude_code_version=None
+        )
+
+
+def test_the_session_that_crosses_the_allowance_is_recorded_as_an_overrun_and_nothing_starts_after_it(tmp_path):
+    ledger = _ledger(tmp_path)
+    _session(ledger, usage=_usage(inp=1_999_000, created=0, out=0, read=0))
+
+    entry = _session(ledger, estimate=1_000, usage=_usage(inp=2_500, created=0, out=0, read=0))
+
+    assert entry["overrun_tokens"] == 1_500
+    assert ledger.remaining_tokens == -1_500
+    assert ledger.blocked == ("allowance_overrun",)
+    with pytest.raises(LedgerRefusal):
+        _session(ledger, estimate=1)
+
+
+def test_an_allowance_that_is_used_up_exactly_starts_nothing_more(tmp_path):
+    ledger = _ledger(tmp_path)
+    entry = _session(ledger, usage=_usage(inp=2_000_000, created=0, out=0, read=5))
+
+    assert entry["overrun_tokens"] == 0 and ledger.blocked == ("allowance_used_up",)
+
+
+def test_one_session_at_a_time(tmp_path):
+    ledger = _ledger(tmp_path)
+    session = ledger.start_session(
+        role="actor", phase="rehearsal", model=MODEL, effort="xhigh", estimate_tokens=10, claude_code_version=None
+    )
+
+    with pytest.raises(LedgerRefusal) as refused:
+        _session(ledger)
+
+    assert refused.value.reasons == (f"session_not_ended:{session}",)
+    # Also after the process that started it is gone: the file says that it never ended.
+    with pytest.raises(LedgerRefusal):
+        _session(_ledger(tmp_path))
+
+
+@pytest.mark.parametrize("status", ["limit_reached", "auth_failed", "model_mismatch", "extra_usage"])
+def test_a_limit_an_expired_login_another_model_or_paid_extra_usage_stops_the_cycle(tmp_path, status):
+    ledger = _ledger(tmp_path)
+    entry = _session(ledger, status=status)
+
+    assert ledger.blocked == (f"stopped:{status}:{entry['session']}",)
+    assert ledger.spent_tokens == 150  # what was used until then is kept and counted
+    with pytest.raises(LedgerRefusal):
+        _session(ledger)
+
+    ledger.resume(by="operator", note="the limit was reset; same route, same model")
+
+    assert ledger.blocked == ()
+    assert ledger.entries[-1]["entry"] == "resumed" and ledger.entries[-1]["by"] == "operator"
+    _session(ledger)
+
+
+@pytest.mark.parametrize("status", ["ok", "error", "timeout", "stopped_at_allowance", "failed_to_start"])
+def test_other_endings_do_not_stop_the_cycle(tmp_path, status):
+    ledger = _ledger(tmp_path)
+    _session(ledger, status=status)
+
+    assert ledger.blocked == ()
+    with pytest.raises(ValueError, match="not stopped"):
+        ledger.resume(by="operator", note="nothing to resume")
+
+
+def test_a_usage_that_cannot_be_counted_blocks_until_the_operator_settles_it(tmp_path):
+    ledger = _ledger(tmp_path)
+    broken = _usage()
+    del broken["cache_creation_input_tokens"]
+    entry = _session(ledger, usage=broken)
+
+    assert entry["budget_tokens"] is None and entry["reconciled"] is False
+    assert ledger.spent_tokens == 0
+    assert ledger.blocked == (f"usage_not_counted:{entry['session']}",)
+    with pytest.raises(LedgerRefusal):
+        _session(ledger)
+
+    ledger.settle(entry["session"], by="operator", note="from the client's usage display", usage=_usage(inp=400, created=0, out=100, read=0))
+
+    assert ledger.blocked == () and ledger.spent_tokens == 500
+    assert ledger.summary()["sessions_not_reconciled"] == [entry["session"], f"{entry['session']}:settled"]
+    with pytest.raises(ValueError):
+        ledger.settle(entry["session"] + "x", by="operator", note="", usage=_usage())
+
+
+def test_a_session_without_any_usage_record_is_not_counted_as_free(tmp_path):
+    ledger = _ledger(tmp_path)
+    entry = _session(ledger, status="failed_to_start", usage={})
+
+    assert entry["budget_tokens"] is None
+    assert ledger.blocked == (f"usage_not_counted:{entry['session']}",)
+
+
+def test_usage_added_up_from_the_stream_is_counted_and_marked_as_not_reconciled(tmp_path):
+    ledger = _ledger(tmp_path)
+    entry = _session(ledger, status="timeout", reconciled=False)
+
+    assert entry["budget_tokens"] == 150 and entry["reconciled"] is False
+    assert ledger.summary()["sessions_not_reconciled"] == [entry["session"]]
+    assert ledger.blocked == ()
+
+
+def test_what_a_session_reported_is_kept_as_it_came(tmp_path):
+    ledger = _ledger(tmp_path)
+    session = ledger.start_session(
+        role="verifier", phase="development", model=MODEL, effort="xhigh", estimate_tokens=10, claude_code_version="2.1.323"
+    )
+    raw = {"modelUsage": {MODEL: {"inputTokens": 1}}, "total_cost_usd": 0.25, "init": {"model": MODEL, "tools": ["Read"]}}
+
+    ledger.end_session(session, status="ok", usage=_usage(), reconciled=True, raw=raw)
+
+    start, end = _ledger(tmp_path).entries[-2:]
+    assert start["entry"] == "development_clock_start" or start["entry"] == "session_start"
+    started = [entry for entry in ledger.entries if entry["entry"] == "session_start"][0]
+    assert (started["role"], started["phase"], started["model_requested"], started["effort_requested"]) == (
+        "verifier", "development", MODEL, "xhigh",
+    )
+    assert started["claude_code_version"] == "2.1.323"
+    assert end["raw"] == raw and end["usage"] == _usage()
+
+
+def test_a_session_is_ended_once_with_a_known_status(tmp_path):
+    ledger = _ledger(tmp_path)
+    session = ledger.start_session(
+        role="actor", phase="rehearsal", model=MODEL, effort="xhigh", estimate_tokens=10, claude_code_version=None
+    )
+
+    with pytest.raises(ValueError, match="status"):
+        ledger.end_session(session, status="fine", usage=_usage(), reconciled=True, raw={})
+    with pytest.raises(ValueError, match="phase"):
+        ledger.start_session(role="actor", phase="warmup", model=MODEL, effort="xhigh", estimate_tokens=1, claude_code_version=None)
+    ledger.end_session(session, status="ok", usage=_usage(), reconciled=True, raw={})
+    with pytest.raises(ValueError, match="still open"):
+        ledger.end_session(session, status="ok", usage=_usage(), reconciled=True, raw={})
+
+
+# ------------------------------------------------------------- rehearsal and the clock
+def test_one_rehearsal_is_approved(tmp_path):
+    ledger = _ledger(tmp_path)
+
+    ledger.start_rehearsal("first rehearsal")
+
+    assert ledger.rehearsals_started() == 1
+    with pytest.raises(LedgerRefusal) as refused:
+        ledger.start_rehearsal("a second one")
+    assert refused.value.reasons == ("rehearsal_already_used",)
+    with pytest.raises(LedgerRefusal):
+        _ledger(tmp_path).start_rehearsal("after a restart")
+
+
+def test_a_rehearsal_is_charged_to_the_allowance_and_does_not_start_the_development_clock(tmp_path):
+    ledger = _ledger(tmp_path)
+    ledger.start_rehearsal("rehearsal")
+
+    _session(ledger, phase="rehearsal")
+    _session(ledger, phase="report")
+
+    assert ledger.spent_tokens == 300
+    assert ledger.development_clock_started_at is None
+
+
+def test_the_development_clock_starts_at_the_first_development_session_or_reset_and_only_once(tmp_path):
+    ledger = _ledger(tmp_path)
+    _session(ledger, phase="rehearsal")
+    assert ledger.development_clock_started_at is None
+
+    _session(ledger, phase="development")
+    started = ledger.development_clock_started_at
+    _session(ledger, phase="development")
+    again = ledger.start_development_clock("first development reset")
+
+    assert started is not None and again == started == ledger.development_clock_started_at
+    assert [entry["entry"] for entry in ledger.entries].count("development_clock_start") == 1
+    assert _ledger(tmp_path).development_clock_started_at == started
+
+
+def test_a_development_reset_can_start_the_clock_before_any_session(tmp_path):
+    ledger = _ledger(tmp_path)
+
+    started = ledger.start_development_clock("first development reset")
+    _session(ledger, phase="development")
+
+    assert ledger.development_clock_started_at == started
+    assert ledger.entries[1]["reason"] == "first development reset"
+
+
+def test_a_refused_session_does_not_start_the_development_clock(tmp_path):
+    ledger = _ledger(tmp_path)
+
+    with pytest.raises(LedgerRefusal):
+        ledger.start_session(
+            role="actor", phase="development", model=MODEL, effort="xhigh", estimate_tokens=3_000_000, claude_code_version=None
+        )
+
+    assert ledger.development_clock_started_at is None
+
+
+# ------------------------------------------------------- the implementation model's usage
+def test_the_usage_of_the_implementation_model_is_recorded_apart(tmp_path):
+    ledger = _ledger(tmp_path)
+    path = tmp_path / "host_only" / "implementation-usage.jsonl"
+
+    with permissive_umask():
+        record_implementation_usage(path, model="claude-fable-5-2", effort="max", source="the client's usage display", usage=None)
+        record_implementation_usage(path, model="claude-fable-5-2", effort="max", source="the client's usage display", usage=_usage())
+
+    lines = [json.loads(line) for line in path.read_text().splitlines()]
+    assert [line["entry"] for line in lines] == ["implementation_usage"] * 2
+    assert lines[1]["usage"] == _usage() and lines[0]["usage"] is None
+    assert ledger.spent_tokens == 0 and len(ledger.entries) == 1  # nothing of it in the experimental ledger
+    assert stat.S_IMODE(os.stat(path).st_mode) == 0o600

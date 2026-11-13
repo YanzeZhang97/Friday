@@ -9,7 +9,8 @@ from cap_harness.runtime import ProgramExecutionResult
 from friday_agent import versions
 from friday_agent.api import public_tool_specs
 from friday_agent.lifecycle import TerminationReason
-from friday_agent.monitor_source import load_monitor
+from friday_agent.monitor_source import declare_monitor
+from friday_agent.broker import ProcessLimits
 from friday_agent.run import EpisodeReport, RunRefused, episode_manifest, run_episode
 from support import (
     Counting,
@@ -54,10 +55,11 @@ NAME = "joint_progress"
 
 def _monitored(tmp_path, **spec_changes) -> Rig:
     spec = valid_spec(**{"window_and_conditions": {"min_frames": 3, "angle_rad": 0.02}, **spec_changes})
-    return Rig(tmp_path, monitors=((spec, load_monitor(MONITOR)),))
+    return Rig(tmp_path, monitors=((spec, declare_monitor(MONITOR)),))
 
 
 def _run(rig: Rig, program: str = MOVE, **options) -> EpisodeReport:
+    options.setdefault("process_limits", ProcessLimits(program_s=60.0, monitor_callback_s=30.0))
     return run_episode(adapter=rig.adapter, task_ref=rig.task_ref, seed=1, program_source=program, **options)
 
 

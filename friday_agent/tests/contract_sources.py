@@ -148,3 +148,32 @@ result = {{
 def long_action_program(kind: str) -> str:
     """Start the long action of that kind; when it does not succeed, try the recovery as a new action."""
     return _HEAD + _LONG_ACTIONS[kind] + _TAIL.format(recovery=_RECOVERIES[kind])
+
+
+# Several tools, a branch on a result, a loop that stops when a result says that the
+# episode is over, and a call that fails for a reason of its own.
+BRANCHING = """
+state = get_robot_state()
+home = list(state.joint_positions["primary"])
+away = list(home)
+away[0] = away[0] + 0.1
+log = []
+moved = move_to_joints(away)
+log.append(("move", moved.ok, moved.steps_executed, moved.terminated, moved.truncated))
+if moved.ok:
+    closed = close_gripper()
+    log.append(("close", closed.ok, closed.steps_executed, closed.terminated, closed.truncated))
+for k in range(3):
+    command = ArmCommand(mode="joint_position", target=away, gripper_position=None, embodiment="libero")
+    one = step(RobotAction(arms={"primary": command}))
+    log.append(("step", one.ok, one.terminated, one.truncated))
+    if one.terminated or one.truncated:
+        break
+bad = move_to_joints([0.0])
+log.append(("bad", bad.ok, bad.error.code.value if bad.error is not None else None))
+back = go_home()
+log.append(("home", back.ok, back.steps_executed, back.terminated, back.truncated))
+context = get_task_context()
+print("used", context.metadata["episode_steps_used"])
+result = {"log": log, "used": context.metadata["episode_steps_used"]}
+"""

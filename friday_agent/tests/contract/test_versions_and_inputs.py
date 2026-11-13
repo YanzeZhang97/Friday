@@ -14,7 +14,7 @@ from cap_harness.registry import ToolRegistry
 
 from contract_sources import MOVE, PROGRESS_MONITOR
 from friday_agent import versions
-from friday_agent.monitor_source import load_monitor
+from friday_agent.monitor_source import declare_monitor
 from friday_agent.run import RunRefused, episode_manifest
 from support import Counting, Rig, events_named, run_program, spec_for, untouched, valid_spec
 
@@ -32,7 +32,7 @@ def _rig(tmp_path, *, code=PROGRESS_MONITOR, angle=0.05, status=None, without_to
     spec = spec_for(
         {"min_frames": 3, "angle_rad": angle}, validation_status=status or {"state": "unvalidated"}
     )
-    rig = Rig(tmp_path, monitors=((spec, load_monitor(code)),))
+    rig = Rig(tmp_path, monitors=((spec, declare_monitor(code)),))
     if without_tool:
         rig.adapter.get_controller_metadata = None  # upstream registers an extension only when it is callable
     return rig
@@ -108,8 +108,9 @@ def test_the_bundle_in_the_public_record_names_every_part_that_ran(tmp_path):
     assert manifest["monitors"] == (
         {"name": NAME, "spec_hash": spec.content_hash(), "code_hash": versions.text_hash(monitor.source)},
     )
-    # The tools as upstream registers them for an open episode, on a rig of the same kind.
-    other = _rig(tmp_path)
+    # The tools as upstream registers them for an open episode, on a rig of the same kind
+    # (without the monitor: one that is declared by its source runs only under the run entry).
+    other = Rig(tmp_path)
     other.reset()
     registered = other.api().register_tools(ToolRegistry()).all_specs(public_only=True)
     assert manifest["tools"] == versions.tool_entries(registered)

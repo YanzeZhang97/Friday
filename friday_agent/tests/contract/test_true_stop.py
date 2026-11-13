@@ -11,7 +11,7 @@ from __future__ import annotations
 import pytest
 
 from contract_sources import PROGRESS_MONITOR, STEP_ANOMALY_MONITOR, long_action_program
-from friday_agent.monitor_source import load_monitor
+from friday_agent.monitor_source import declare_monitor
 from support import Rig, events_named, run_program, spec_for
 
 SETTLE = 2
@@ -136,7 +136,7 @@ def test_a_native_horizon_other_than_the_declared_one_opens_no_episode(tmp_path)
 def test_a_hold_after_the_last_step_of_the_budget_sends_nothing_and_confirms_nothing(tmp_path):
     # The third frame at or beyond the angle is the sixth step of the action: the last of the budget.
     spec = spec_for({"min_frames": 3, "angle_rad": 0.05})
-    rig = Rig(tmp_path, budget=SETTLE + 6, monitors=((spec, load_monitor(PROGRESS_MONITOR)),))
+    rig = Rig(tmp_path, budget=SETTLE + 6, monitors=((spec, declare_monitor(PROGRESS_MONITOR)),))
 
     report = run_program(rig, STUBBORN)
 
@@ -152,7 +152,7 @@ def test_a_hold_after_the_last_step_of_the_budget_sends_nothing_and_confirms_not
 def test_a_recovery_granted_on_the_last_step_of_the_budget_sends_nothing(tmp_path):
     kind = "move_to_joints"
     spec = spec_for({"action": kind, "at_step": 3})
-    rig = Rig(tmp_path, budget=SETTLE + 3, monitors=((spec, load_monitor(STEP_ANOMALY_MONITOR)),))
+    rig = Rig(tmp_path, budget=SETTLE + 3, monitors=((spec, declare_monitor(STEP_ANOMALY_MONITOR)),))
 
     report = run_program(rig, long_action_program(kind))
 

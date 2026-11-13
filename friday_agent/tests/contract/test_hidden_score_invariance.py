@@ -14,37 +14,10 @@ from collections.abc import Mapping
 
 import pytest
 
-from contract_sources import PROGRESS_MONITOR
-from friday_agent.monitor_source import load_monitor
+from contract_sources import BRANCHING, PROGRESS_MONITOR
+from friday_agent.monitor_source import declare_monitor
 from support import Rig, fingerprint, run_program, spec_for
 
-# Several tools, a branch on a result, a loop that stops when a result says that the
-# episode is over, and a call that fails for a reason of its own.
-BRANCHING = """
-state = get_robot_state()
-home = list(state.joint_positions["primary"])
-away = list(home)
-away[0] = away[0] + 0.1
-log = []
-moved = move_to_joints(away)
-log.append(("move", moved.ok, moved.steps_executed, moved.terminated, moved.truncated))
-if moved.ok:
-    closed = close_gripper()
-    log.append(("close", closed.ok, closed.steps_executed, closed.terminated, closed.truncated))
-for k in range(3):
-    command = ArmCommand(mode="joint_position", target=away, gripper_position=None, embodiment="libero")
-    one = step(RobotAction(arms={"primary": command}))
-    log.append(("step", one.ok, one.terminated, one.truncated))
-    if one.terminated or one.truncated:
-        break
-bad = move_to_joints([0.0])
-log.append(("bad", bad.ok, bad.error.code.value if bad.error is not None else None))
-back = go_home()
-log.append(("home", back.ok, back.steps_executed, back.terminated, back.truncated))
-context = get_task_context()
-print("used", context.metadata["episode_steps_used"])
-result = {"log": log, "used": context.metadata["episode_steps_used"]}
-"""
 # Never; during the settle steps of the reset; inside the first action; later.
 SUCCESS_FROM = (None, 1, 4, 9)
 
@@ -59,7 +32,7 @@ def _without_durations(value):
 
 
 def _episode(tmp_path, success_from_step, monitored):
-    monitors = ((spec_for({"min_frames": 3, "angle_rad": 0.05}), load_monitor(PROGRESS_MONITOR)),) if monitored else ()
+    monitors = ((spec_for({"min_frames": 3, "angle_rad": 0.05}), declare_monitor(PROGRESS_MONITOR)),) if monitored else ()
     rig = Rig(tmp_path, monitors=monitors, env_options={"success_from_step": success_from_step})
     return rig, run_program(rig, BRANCHING)
 
