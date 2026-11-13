@@ -41,6 +41,11 @@ class _FakeModel:
         self.stat = SimpleNamespace(extent=1.0)
         self.vis = SimpleNamespace(map=SimpleNamespace(znear=0.1, zfar=10.0))
 
+    joint_names = ("robot0_joint1", "robot0_gripper", "cabinet_drawer_joint")
+
+    def get_joint_qpos_addr(self, name: str) -> Any:
+        return {"robot0_joint1": (0, 7), "robot0_gripper": (7, 9), "cabinet_drawer_joint": 9}[name]
+
     def body_name2id(self, name: str) -> int:
         return _BODY_IDS[name]
 
@@ -179,6 +184,10 @@ class FakeNativeEnv:
         self.sim.data.qpos[:7] = self._joints
         self.sim.data.qpos[7:9] = (self._gripper_m, -self._gripper_m)
         self.sim.data.qpos[9] = self._drawer
+
+    def get_sim_state(self) -> np.ndarray:
+        """The whole state, as the real wrapper tells it: time, positions, velocities."""
+        return np.concatenate([[self._steps / 20.0], self.sim.data.qpos, self._velocity, np.zeros(3)])
 
     # ----------------------------------------------------------------- native
     def seed(self, seed: int) -> None:

@@ -413,3 +413,36 @@ def test_an_interrupt_ends_the_episode_before_it_is_passed_on(tmp_path):
 def test_the_public_tool_list_is_told_for_a_gated_adapter_only():
     with pytest.raises(TypeError, match="GatedLiberoAdapter"):
         public_tool_specs(object())
+
+
+# ------------------------------------------------------------ the host's call before the reset
+def test_before_reset_is_called_once_after_the_workers_started_and_before_anything_is_reset(tmp_path):
+    rig = Rig(tmp_path)
+    seen: list[tuple] = []
+
+    report = _run(rig, before_reset=lambda: seen.append((len(rig.envs), len(rig.recorder.rows))))
+
+    assert report.valid
+    assert seen == [(0, 0)]  # no environment was built and no row written when it was called
+
+
+def test_before_reset_is_not_called_for_a_run_that_is_refused(tmp_path):
+    rig = Rig(tmp_path)
+    seen: list[int] = []
+
+    with pytest.raises(RunRefused):
+        _run(rig, expected_bundle_hash="0" * 64, before_reset=lambda: seen.append(1))
+
+    assert seen == [] and rig.envs == []
+
+
+def test_what_before_reset_raises_is_raised_and_nothing_is_reset(tmp_path):
+    rig = Rig(tmp_path)
+
+    def refuse():
+        raise OSError("the ledger cannot be written")
+
+    with pytest.raises(OSError, match="ledger"):
+        _run(rig, before_reset=refuse)
+
+    assert rig.envs == [] and rig.recorder.rows == []

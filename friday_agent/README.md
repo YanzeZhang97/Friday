@@ -8,18 +8,21 @@ termination; an LLM prepares before episodes and analyses and revises afterwards
 to an offline experimental role (actor, coordinator, verifier, reporter). It says how the gate is built
 and where it is still open.
 
-State: **framework version 0.2.2, 2026-11-13 (uncommitted; 0.2.0 is commit `ce7f5ad`, 0.2.1 is commit
-`b10db0e`).** Version 0.1.0 (2026-11-12, commit `5b0c910`, the first CPU prototype milestone) ran the code
+State: **framework version 0.3.0, 2026-11-13 (committed together with this text on the user's instruction
+of about 14:45 CST; 0.2.0 is commit `ce7f5ad`, 0.2.1 is commit `b10db0e`, 0.2.2 is commit `8bdd367`).** Version 0.1.0 (2026-11-12, commit `5b0c910`, the first CPU prototype milestone) ran the code
 of a bundle in the process of the host. Since 0.2.0 the program and the monitors -- their loading
 included -- run in sandboxed worker processes, records are written to disk, the host has an evaluator,
 and there are a shared usage ledger, a launcher for offline roles and a rehearsal driver. Two
 subscription rehearsals have been run, both approved by the user, each with three model sessions on the
 fake environment: the first on 0.2.0 found that an actor was not told which names a monitor has; 0.2.1
 corrected that; in the second, on 0.2.2, an actor that was handed the corrected texts wrote a monitor
-that loaded, judged every step and declared done (one session; see the two rehearsal sections). **Nothing
-here has run against a real simulator or a perception service.** The fake environment checks
-infrastructure only: no test and no rehearsal says that a real drawer is opened or that a real monitor
-judges it correctly.
+that loaded, judged every step and declared done (one session; see the two rehearsal sections). **Since
+0.3.0 three episodes have run on the real LIBERO simulator, all with programs the operator provided**:
+a deployment smoke, the microwave preflight (passes) and the collection episode of the drawer task with
+upstream's original seed program, whose reset started the development clock (see "First episodes on
+the real simulator"). **No monitor and no code written by an offline role has run on the real
+simulator.** The fake environment checks infrastructure only: no test and no rehearsal says that a real
+drawer is opened or that a real monitor judges it correctly.
 
 ## What is in it
 
@@ -32,11 +35,14 @@ judges it correctly.
 | `sandbox.py` | The bubblewrap sandbox of a worker: own user, process, network, IPC namespaces; the Python runtime, NumPy, `cap_harness`, `isolation/` and the interpreter's shared libraries bound read-only, the random device, nothing else and nothing writable; no variable of the host. `self_test` tries 14 things from the inside (host file, repository, home, `/proc`, writing, TCP, UDP and abstract-socket to the host, interfaces, signalling the host, environment, new process, new thread) and the run entry refuses to run before it passed. |
 | `broker.py` | Host run broker. `WorkerProcess` (send and receive with deadlines, kill), `MonitorHost` / `RemoteMonitor`, `serve_program` (runs the tools a program calls and answers with upstream's public view of the result), `ProcessLimits`, `started_workers`. A deadline that passes kills the worker. |
 | `public_feedback.py` | Whitelist projection of observations and step results; a key that is not listed is withheld. |
-| `adapters/libero_runtime.py` | `GatedNativeEnv`: the only holder of the native environment. Returns the robot's own readings and the declared cameras; reward, `done`, info, object states, printed text and native exception text go to the host sink. |
+| `adapters/libero_runtime.py` | `GatedNativeEnv`: the only holder of the native environment. Returns the robot's own readings and the declared cameras; reward, `done`, info, object states, printed text and native exception text go to the host sink. Since 0.3.0 the simulator's whole state (time, positions, velocities) goes to the host sink too: after the settle steps with its SHA-256 and the joint table of the scene, and after every step. |
 | `adapters/libero_gated.py` | `GatedLiberoAdapter`: upstream's `LiberoAdapter` on the gate; monitors judge every sent step; requests cancel, recover, hold-and-confirm a declaration, or stop as unknown; a record that cannot be written ends the episode. |
 | `api.py` | `FridayApi`: upstream's `CapApi` with each of the ten motion tools as one lifecycle action; `public_tool_specs`; `public_api_documentation` and `language_documentation`, the texts an offline role is handed about the tools and about the Python a program or a monitor may use. |
 | `versions.py` | Version manifest: program, monitor declarations and code, tool list, framework code, upstream code → one `bundle_hash`; `validation_state`. |
-| `run.py` | Run entry `run_episode`: manifest and refusals before any reset; workers started and monitor sources loaded in the monitor worker before the reset; one program through upstream's `ProgramExecutor` in the program worker; public record; final evaluation for the host only. No code of the bundle runs in the host process. |
+| `run.py` | Run entry `run_episode`: manifest and refusals before any reset; workers started and monitor sources loaded in the monitor worker before the reset; one program through upstream's `ProgramExecutor` in the program worker; public record; final evaluation for the host only. No code of the bundle runs in the host process. Since 0.3.0 `before_reset`, a call of the host immediately before the reset (where the development clock is started). |
+| `providers.py` | `RecordedProvider` (0.3.0): the proxy the host puts around a perception or planning provider it calls for a program. One public row per call: provider, method, real time, the request (large arrays by type, shape and digest), the whole result, or the type of the exception. |
+| `libero_episode.py` | Host entry for one planned episode on the real LIBERO simulator (0.3.0): `EpisodePlan` and the three plans without an offline role (`deployment-smoke`, `microwave-preflight`, `drawer-collection`); refusals before anything is built (used directory, another program than the plan names, another checkout of upstream than the pinned one, no rendering device named, a provider that does not answer; for a development plan also no ledger, a blocked ledger, no registered motion reference); `run_plan`; `protocol_check` (the two records against each other); `register_motion_reference` (host-only, written once); `GpuWatch`. `python -m friday_agent.libero_episode --plan NAME --run-root DIR` tells what would run, `--launch` runs it. |
+| `programs/deployment_smoke.py` | The operator's smoke program: reads the robot, looks once, asks each provider once, turns one joint by 0.1 rad. Not the work of an experimental role and nothing about a task. |
 | `rows.py` | Rows of a record on disk: `<name>.jsonl` and `arrays/<row>.npz`; nothing rounded; small arrays in the row, others in the archive with type, shape and SHA-256; a directory is written once; equal rows give equal files. |
 | `recording.py` | Public record: in memory, or `DiskPublicRecorder` (a public directory). |
 | `host_record.py` | `DiskHostSink` (the host's record, owner-only) and `evaluate_run`, the host-only evaluator: task success, first step of success, reward, and the agent's declaration against it (`true_done`, `false_done`, `missed_done`, `true_not_done`), written beside the host's record. |
@@ -53,8 +59,8 @@ cd friday_agent
 env -u PYTHONPATH PYTEST_DISABLE_PLUGIN_AUTOLOAD=1 ../../ASPIRE-v1/.venv-libero/bin/python -B -m pytest -q
 ```
 
-2026-11-13 11:52 CST, framework 0.2.2: **1269 passed** (1149 in `tests/unit`, 120 in `tests/contract`), no
-expected failure; 11:17 CST, framework 0.2.1 at commit `b10db0e`: 1242 passed (1122 + 120); 02:50 CST,
+2026-11-13 13:13 CST, framework 0.3.0: **1341 passed** (1221 in `tests/unit`, 120 in `tests/contract`), no
+expected failure; 11:52 CST, framework 0.2.2 at commit `8bdd367`: 1269 passed (1149 + 120); 11:17 CST, framework 0.2.1 at commit `b10db0e`: 1242 passed (1122 + 120); 02:50 CST,
 framework 0.2.0 at commit `ce7f5ad`: 1128 passed (1020 + 108). CPU only, Python 3.12.13, `cap_harness` 0.1.0 (editable, ASPIRE-v1 `fa00f0e` with patch
 0001), bubblewrap 0.6.1. About 340 of the tests start sandboxed worker processes; the suite took 25 s on a
 quiet machine, about a minute at a load average of 70 to 90, and 2 to 3 minutes above 100. The tests need
@@ -125,6 +131,14 @@ the ledger, 11 of the rehearsal driver, 1 of the approved configuration). 22 wer
 of them by the configuration refusing to load, and one only after the breakage itself was redone,
 because its first version was not valid Python and proved nothing. One was not: an approval that
 repeats the number the ledger already holds was entered again; it is refused since a test was added.
+
+**Mutation checks of 2026-11-13 (framework 0.3.0).** 50 breakages of the real-simulator entry and what
+it rests on (30 of `libero_episode.py`, 9 of the provider proxy, 3 of `before_reset`, 6 of the host's
+state capture in the gate, 2 of the gated adapter). 46 were caught at once. 4 were not, and tests were
+added until they were: two file-permission checks that had passed only because of the tester's umask
+(again; those tests now run under a permissive umask), the simulator's horizon of a plan whose own
+budget is smaller, and the count of failed provider calls. The tests of 0.3.0 were written after the
+code they test, not before it; that is why they were checked this way. Sources restored each time.
 
 ## Subscription rehearsal, 2026-11-13
 
@@ -274,6 +288,101 @@ frames; 0.03125 rad and 2 frames); nothing follows from that. No session revised
 earlier episode's outcome: this is not yet the loop in which an agent improves from experience. Not
 seen in either rehearsal: a usage limit, an expired login, another model, a session stopped by the host.
 
+## First episodes on the real simulator, 2026-11-13
+
+The user's instruction of 2026-11-13 (about 12:40 CST; in full in `docs/agents/agent-a.md`, A-0052):
+LIBERO integration, the microwave preflight and, once it passes, the first drawer trajectory with the
+original seed program; a notice with the GPU, the free memory and the processes before anything is
+started. The notice was given at 13:09 CST. Everything below ran on framework 0.3.0 (code hash
+`86dd984b8aad`), on upstream `fa00f0e` with patch 0001 and nothing else, MuJoCo 3.3.0, robosuite 1.4.0,
+LIBERO-PRO `47aaa80`, Python 3.12.13. Run root: `~/friday-runs/w0-libero` (outside the repository):
+`public/<name>/` is what a role may later be handed, `host_only/<name>/` is the host's (record,
+`evaluation.json`, `summary.json`, worker log), `launch/` holds what the launcher printed.
+
+**What was started.** (1) The PyRoki service of ASPIRE v1 (`.venv-pyroki`, CPU only, `127.0.0.1:8116`,
+tmux session `friday-pyroki`, started 13:09). (2) One host process per episode, rendering through EGL on
+GPU 0 (`MUJOCO_GL=egl MUJOCO_EGL_DEVICE_ID=0 CUDA_VISIBLE_DEVICES=0`), with its sandboxed program worker.
+The SAM3 service that was already running on GPU 1 was sent requests; Molmo, SAM3 and the other tenant's
+job were neither stopped nor restarted. No model session was started and nothing called an LLM.
+
+**Measured cost of an episode process.** GPU 0: +765 MiB at the peak in each of the three episodes
+(27,140 MiB before, 27,905 at the peak, 27,140 after); GPU 1: no change. Host process about 2.0 GB of
+memory. The public record takes 3.35 MB per control step (two cameras, 800x512, colour as 8-bit and
+metric depth as 64-bit floats, lossless), which is 6.3 GB for 1,990 steps; the host's record 9 MB.
+About 5.3 control steps per second including rendering and writing.
+
+| Episode | Plan | Result |
+| --- | --- | --- |
+| `deployment-smoke` (13:09:58, 14 s) | the operator's `programs/deployment_smoke.py` on `libero_90:33`, `saved`, seed 1, budget 150 | valid; 25 native steps (10 settle + 15); SAM3 answered a text request in 0.82 s (5 masks), PyRoki a pose request in 2.58 s (its first, with compilation); the joint move took 15 steps; the simulator's state (47 numbers) and the joint table (12 joints) are in the host's record; no host-only key in the public record |
+| `microwave-preflight` (13:11:04 to 13:17:21) | upstream's `close_microwave.py` (SHA-256 `44317b08...`), `libero_90:33`, `saved`, seed 1, 2,000 steps, 20 minutes, no actor | **passes**, see below |
+
+**The microwave preflight** (runbook section 4: the host's positive-path preflight; one episode; not a
+part of any drawer metric and not handed to a drawer actor). Its pass criteria were written down after
+the launch and before any result was read (they are quoted in A-0052):
+
+| Criterion | Found |
+| --- | --- |
+| P1 valid episode, complete evaluation | valid, no record failed, evaluation complete |
+| P2 no host-only key and no `terminated` flag in the public record | none (2,022 public rows scanned) |
+| P3 native steps = public steps + settle steps, at most 2,000 | 2,000 = 1,990 + 10 |
+| P4 ended by the program or the lifecycle within 20 minutes | `step_budget`, 375 s |
+| P5 no LLM call | 28 requests to PyRoki (median 3.4 ms, none failed), nothing else |
+| B1 the simulator's success flag was set at some step | yes (the step is in the host's summary only) |
+| B2 control steps were sent after it | yes; the program ran all four of its sweeps and was stopped by the step budget inside the 38th tool call |
+| B3 nothing public tells that step | P2 |
+
+So on the real adapter a success of the task does not stop an action loop, does not end the episode and
+does not show in what a program gets; with upstream's interface the episode would have ended at that
+step. The step numbers and the host's evaluation of the episode are in
+`host_only/microwave-preflight/` (`summary.json`, `evaluation.json`) and are not repeated in this
+repository (the user's instruction of 2026-11-13, about 14:45 CST: private evaluation data stays
+outside the commit).
+What this does not show: that a public result would be the same with another hidden outcome -- on the
+real simulator the hidden side cannot be switched; that comparison exists on the stand-in only
+(`test_hidden_score_invariance.py`).
+
+**The drawer collection** (runbook sections 1 and 5, step 1: the original seed program under the Friday
+gate, `collection_only`, no monitor; it is the first episode of the development batch and its reset is
+the first development reset). Before it: the host's motion reference was registered at 13:11 CST
+(`host_only/motion_reference.json`, SHA-256 `fcd9ed5e9c53...`; its values are the operator's provisional
+choices and are not in this repository), and the ledger of the cycle was backed up
+(`ledger.jsonl.before-development-clock`).
+
+| | |
+| --- | --- |
+| Plan | `drawer-collection`: `libero-pro` / `libero_goal_swap` / task 0 (`open_the_middle_drawer_of_the_cabinet`, told to the robot as "Open the middle layer of the drawer"), `seeded`, seed 1, upstream's `open_middle_drawer.py` (SHA-256 `ad66c2bb...`), 2,000 steps, 30 minutes |
+| **Development clock** | **started 2026-11-13 13:17:58 CST** (ledger entry 17, `development_clock_start`, reason "first development reset: plan drawer-collection"); eight hours end at 21:17:58 CST |
+| Episode | valid, no record failed; 13:17:57 to 13:18:39 (41 s); 191 native steps = 181 public + 10 settle; ended `program_end`; bundle `b152d76faacc` |
+| What the program did (public) | one SAM3 text request (5 masks, 0.62 s), one point cloud, the gripper opened without a step, a first `move_to_pose` of 38 steps that converged, a second `move_to_pose` of 143 steps that returned `timeout`; the program then returned its own report (`localized` and `above` true, `oriented` false). It tries once. |
+| Providers | SAM3 1 call, PyRoki 2 calls (3 ms each), none failed |
+| Public record | `~/friday-runs/w0-libero/public/drawer-collection/`: 188 rows, 691 MB; every stored frame carries its digest |
+| Host's record | `~/friday-runs/w0-libero/host_only/drawer-collection/`: 1.8 MB; initial state after the settle steps SHA-256 `6c30aabfaf56...` (79 numbers, 17 joints; the registered joint is in the table); `evaluation.json`: nothing declared, and the task's success predicate at the end -- **host-only: it is in that file and is not repeated in a commit title, a memory index or anything a role is handed** |
+| Cost | GPU 0 +829 MiB at the peak; host 1.9 GB; no model call, no token |
+
+**Public summaries in the repository.** `records/2026-11-13-first-libero-episodes.public.json` holds one
+summary per episode (limits, counts of rows and steps, how the episode ended, the program's own
+report, every tool call with its status and steps, every provider call with its duration). It was
+built by `records/public_summary.py`, which opens `public/<name>/record.jsonl` and nothing else, and
+was reviewed before the commit: no host-only key in any public row, no account, address or credential
+string. The host's evaluations, the session transcripts and the run directories themselves are not in
+the repository.
+
+**What these three episodes do not show.** One smoke, one preflight episode and one collection
+episode: no rate of anything. No monitor ran on the real simulator and no code written by an offline
+role ran there. The initial-state audit (runbook section 4: `seeded` seeds against each other, at most
+40 resets) was not run: the collection's initial state is recorded and fingerprinted, not yet compared
+with another seed's. The host's motion reference is registered but no scorer reads it yet. `seeded`
+mode ran upstream's unpatched reset path. The text of a provider's error, which can name a host
+endpoint, was not seen (no provider call failed).
+
+**What an actor session still lacks** (the next steps of the runbook, none built): a way to look at
+the public trajectory -- a role session has file tools only and cannot open the array archives, so the
+frames have to be handed over in a form it can read, with a restricted replay tool run by the host
+(runbook section 5); camera-based inputs and the synchronous perception schedule for monitors (a
+monitor's inputs today are the robot's own readings; `features.py`, runbook section 3, order 4); the
+batch runner with the coordinator's stopping rules and the `batch` section of the campaign; the
+initial-state audit. **The development clock is running while these are missing.**
+
 ## Framework register
 
 Changes that the framework makes to what a program is given, or to how upstream behaves. Each is a
@@ -336,6 +445,18 @@ Entries of framework version 0.2.2, 2026-11-13, written by Agent A (Claude Fable
 | a second rehearsal | The approved configuration names two rehearsals (`APPROVED_W0`, with its source). The ledger of the cycle carries the operator's entry of the approval; a rehearsal starts only while the ledger and the configuration name the same number, and a further one needs both. A rehearsal can use the ledger of the cycle from a run directory of its own, and a run directory that was used is refused before the ledger is asked. | The user's ruling of 2026-11-13 ("2. Do it"). One cycle has one ledger; its first line is never rewritten. |
 | what follows a declaration | The monitor guide says that after a `declare_done` the action in flight is cancelled, the arm is held for `confirm_hold_steps` steps without any monitor call, and the declaring monitor is asked once more (`forced: true`); and that a monitor is called on the steps of the program's actions. | The guide said "called once after every control step", which is not what the adapter does during a hold; the report session of the second rehearsal noticed. A correction of documentation by the framework. |
 
+Entries of framework version 0.3.0, 2026-11-13, written by Agent A (Claude Fable 5.2) under the user's
+instruction of that day (LIBERO integration, preflight, first collection). None encodes anything about
+a task and none is agent learning.
+
+| Entry | What | Why |
+| --- | --- | --- |
+| the simulator's state, for the host | The gate hands the simulator's whole state to the host sink: after the settle steps, with its SHA-256 and the table of the scene's joints, and after every step. Nothing of it is public. The gate chooses no joint. | Runbook section 4 (initial-state identity) and 7.2 (the host's motion reference is computed from the host's record). |
+| provider calls | The host calls the providers for a program; each call is one public row (`provider_call`). Provider set of the first task: SAM3 for segmentation, PyRoki for inverse kinematics, upstream's interpolation and composed pose planning; no grasp provider, no cuRobo. A tool that needs a provider that is not there returns upstream's own error. | Runbook sections 1, 4 and 5 ("perception requests and returns are kept"). The numbers obtained are those of this provider set. |
+| one plan, one episode | An episode on the real simulator is run from an `EpisodePlan` that names the task, the initial-state mode, the seed, the program by its SHA-256 and the limits. The simulator's horizon is 2,000 for every plan; a run on another checkout of upstream than the pinned one (`fa00f0e` with patch 0001 and nothing else) is refused; the rendering device has to be named by the operator. | Runbook section 4, items 1 and 2, and section 6 ("the entry sets and checks the native horizon"). |
+| the development clock | It is started by the ledger immediately before the first reset of a plan of purpose `development_collection`, after every refusal that needs no reset. | The user's decision of 2026-11-12, item 4: the earlier of the first offline model call or the first development reset. |
+| the motion reference | A development collection is refused until the host's motion reference (joint, sign, unit, tolerance, public window) is registered, host-only and written once; summaries carry its digest only. | Runbook section 7.2: fixed before the first development trajectory. The values are the operator's, provisional, and are not in this repository. |
+
 ## Known limits
 
 Limits 1, 2, 5, 11 and the launcher part of 12 of version 0.1.0 were closed in 0.2.0; what replaced them
@@ -350,8 +471,10 @@ is listed here. Numbers are kept so that earlier references stay readable.
    tested on this host only (Linux 6.8, bubblewrap 0.6.1, unprivileged user namespaces allowed); where
    bubblewrap is missing or the self-test fails, a run is refused, never run without it; (e) the worker
    reads upstream's `cap_harness` sources and NumPy -- public code, but it is more than the tool
-   documentation; (f) **nothing was run on a real simulator**: that perception and planning providers,
-   called by the host on a program's behalf, return only values that may cross is untested.
+   documentation; (f) on the real simulator (since 0.3.0) the results of SAM3 text segmentation, of
+   the point cloud of a mask and of PyRoki's inverse kinematics crossed to a program's worker in three
+   episodes; point prompts, grasps, planners other than interpolation, and a provider that fails were
+   not run.
 2. Closed: a program or a monitor that never returns is killed at its deadline (see the register). The
    lifecycle's own wall clock is still checked between steps only; a host tool that never returns (a
    provider that hangs) is not interrupted.
@@ -371,10 +494,12 @@ is listed here. Numbers are kept so that earlier references stay readable.
 9. Tool-call durations in the program row are wall-clock and differ between two otherwise equal runs.
    The program's `result`, `stdout` and trace are the worker's report; `tools_served` is the host's.
 10. An episode that is interrupted (`KeyboardInterrupt`) is latched and has no `episode_end` row.
-11. Records on disk exist. Not done: image formats (arrays are stored as compressed `.npy`, which is
-    lossless but large: about 3 MB per 800x512 RGB-D frame before compression); no index or checksum file
-    for a whole run; `evaluate_run` uses the success predicate after the episode only, there is no
-    initial-state audit and no fingerprint of states.
+11. Records on disk exist. Not done: image formats (arrays are stored as compressed `.npy`, lossless
+    and large: measured on the real simulator, 3.35 MB per control step for two 800x512 cameras with
+    64-bit metric depth, 6.3 GB for 1,990 steps); no index or checksum file for a whole run;
+    `evaluate_run` uses the success predicate after the episode only. Since 0.3.0 the host's record
+    holds the simulator's state at the reset (with a fingerprint) and at every step; the initial-state
+    audit that compares seeds, and the scorer of the host's motion reference, are not written.
 12. The campaign check is a check of a file. The ledger and the launcher hold a session to model, route
     and allowance as far as this goes: (a) **the effort is read from the client's own transcript** -- the client's
     stream does not report the effort a session ran with; the transcript recorded `effort: xhigh` in every
@@ -425,8 +550,10 @@ is listed here. Numbers are kept so that earlier references stay readable.
 
 ## Not in this version
 
-Real LIBERO step callbacks (the gated adapter on the real `OffScreenRenderEnv`, with perception and
-planning providers called by the host), the initial-state audit, a batch runner that reads the `batch`
-section of the campaign, the coordinator's stopping rules, features, search and the skill library. Both
-approved rehearsals have been run (see above); a further one needs the user's approval. The order is in
-the first-drawer runbook.
+A way for an offline role to look at a public trajectory (frames in a form a session with file tools
+can read, and a restricted replay tool run by the host), camera-based monitor inputs with the
+synchronous perception schedule, the initial-state audit, the scorer of the host's motion reference, a
+batch runner that reads the `batch` section of the campaign, the coordinator's stopping rules, search
+and the skill library. Both approved rehearsals have been run (see above); a further one, and the first
+model session of the development phase, need the user's word. The order is in the first-drawer
+runbook.

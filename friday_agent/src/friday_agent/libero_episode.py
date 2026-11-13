@@ -1,0 +1,707 @@
+"""One episode on the real LIBERO simulator, run by the host for the operator.
+
+This is the entry for the episodes of the first-drawer runbook that have no
+offline role in them: the deployment smoke, the host's positive-path preflight
+(``close_microwave.py``) and the collection episode with the original seed
+program (``open_middle_drawer.py``). Each is one :class:`EpisodePlan`: task,
+initial-state mode, seed, program with its SHA-256, limits. A plan is run by
+:func:`run_plan`, which
+
+1. refuses before anything is built when the plan cannot be run as written
+   (the run directory exists, the program is not the one the plan names,
+   upstream is not the pinned checkout, a provider does not answer, the
+   rendering device was not chosen by the operator);
+2. builds the gated adapter on upstream's ``OffScreenRenderEnv`` with records
+   on disk, and the providers the host calls for the program, each call
+   recorded (:mod:`friday_agent.providers`);
+3. runs the program through :func:`friday_agent.run.run_episode` -- the
+   program in its sandboxed worker, the tools on the host, no monitor
+   (``collection_only``);
+4. evaluates the run for the host (:func:`friday_agent.host_record.evaluate_run`),
+   checks the two records against each other (:func:`protocol_check`) and
+   writes ``summary.json`` beside the host's record.
+
+A plan of purpose ``development_collection`` is the first reset of the formal
+development phase: the development clock of the cycle's usage ledger is
+started immediately before that reset, and the plan is refused unless the
+host's motion reference was registered before it (runbook, section 7.2).
+
+No LLM is called here, by anything. The host process connects to the two
+provider services and nowhere else; the program's worker has no network.
+
+``python -m friday_agent.libero_episode --plan NAME --run-root DIR`` tells what
+would be run and starts nothing; ``--launch`` runs it.
+"""
+
+from __future__ import annotations
+
+import argparse
+import dataclasses
+import hashlib
+import importlib.metadata
+import json
+import os
+import resource
+import shutil
+import socket
+import subprocess
+import sys
+import threading
+import time
+from collections.abc import Callable, Mapping
+from pathlib import Path
+from typing import Any
+from urllib.parse import urlparse
+
+from friday_agent import FRAMEWORK_VERSION
+from friday_agent.broker import ProcessLimits
+from friday_agent.host_record import HOST_RECORD, DiskHostSink, evaluate_run
+from friday_agent.lifecycle import LifecycleLimits
+from friday_agent.providers import RecordedProvider
+from friday_agent.recording import PUBLIC_RECORD, DiskPublicRecorder
+from friday_agent.rows import read_rows
+from friday_agent.run import RunRefused, run_episode
+from friday_agent.versions import framework_version, upstream_version
+
+PURPOSES = ("deployment_smoke", "host_preflight", "development_collection")
+INIT_MODES = ("saved", "seeded")
+DEFAULT_SAM3_URL = "http://127.0.0.1:8114"
+DEFAULT_PYROKI_URL = "http://127.0.0.1:8116"
+MOTION_REFERENCE_FILE = "motion_reference.json"
+SUMMARY_FILE = "summary.json"
+
+# The checkout of ASPIRE v1.0 this framework was built and tested against: its commit, the
+# one tracked file that differs, and the SHA-256 of that difference (patch 0001 in
+# docs/aspire-v1-patches). A run on anything else is refused.
+PINNED_UPSTREAM = {
+    "head": "fa00f0ef2bc1d91d594b9aa502c22133c9f538f7",
+    "changed_files": ("src/cap_harness/libero/adapter.py",),
+    "diff_sha256": "ee6809b2d168dd243e3f7b855d28fb62b3e7d2f8740f0e3ac2c3a99adf498ee5",
+}
+
+# Keys that exist in the host's record only. One of them in a public row is a leak.
+HOST_ONLY_KEYS = frozenset(
+    {
+        "reward",
+        "done",
+        "info",
+        "native_truncated",
+        "withheld_observation",
+        "sim_state",
+        "sim_state_sha256",
+        "joints",
+        "task_success",
+        "seed",
+        "init_state_index",
+        "bddl_path",
+    }
+)
+# Parts of public rows that are the program's own words (built from what it was given).
+_PROGRAM_OWN = ("result", "stdout", "calls")
+
+
+class PlanRefused(Exception):
+    """The plan was not run. ``reasons`` say why; nothing was built or reset."""
+
+    def __init__(self, reasons: tuple[str, ...], notes: tuple[str, ...] = ()) -> None:
+        super().__init__("; ".join(reasons))
+        self.reasons = reasons
+        self.notes = notes
+
+
+@dataclasses.dataclass(frozen=True)
+class EpisodePlan:
+    """One episode as it is to be run. Every value is the operator's, none is a default of a tool."""
+
+    name: str
+    purpose: str
+    suite: str
+    task_id: int
+    task_name: str
+    init_mode: str
+    seed: int
+    program: Path
+    program_sha256: str
+    step_budget: int
+    wall_clock_s: float
+    settle_steps: int = 10
+    native_horizon: int = 2000
+    camera_width: int = 800
+    camera_height: int = 512
+    note: str = ""
+
+    def __post_init__(self) -> None:
+        if self.purpose not in PURPOSES:
+            raise ValueError(f"purpose must be one of {PURPOSES}")
+        if self.init_mode not in INIT_MODES:
+            raise ValueError(f"init_mode must be one of {INIT_MODES}")
+        if not self.name or any(part in self.name for part in ("/", "\\", "..")) or self.name.startswith("."):
+            raise ValueError("the name of a plan is one path component")
+        if len(self.program_sha256) != 64 or any(c not in "0123456789abcdef" for c in self.program_sha256):
+            raise ValueError("program_sha256 is 64 lower-case hexadecimal digits")
+        for field in ("task_id", "seed"):
+            value = getattr(self, field)
+            if type(value) is not int or value < 0:
+                raise ValueError(f"{field} must be a non-negative integer")
+
+    @property
+    def limits(self) -> LifecycleLimits:
+        return LifecycleLimits(
+            step_budget=self.step_budget,
+            native_horizon=self.native_horizon,
+            settle_steps=self.settle_steps,
+            wall_clock_s=self.wall_clock_s,
+            max_recoveries=0,
+        )
+
+    def describe(self) -> dict[str, Any]:
+        told = dataclasses.asdict(self)
+        told["program"] = str(self.program)
+        return told
+
+
+def aspire_root() -> Path:
+    """The checkout of ASPIRE v1 that ``cap_harness`` is imported from."""
+    import cap_harness
+
+    return Path(cap_harness.__file__).resolve().parents[2]
+
+
+def plans() -> dict[str, EpisodePlan]:
+    """The plans of the first-drawer runbook that run without an offline role."""
+    examples = aspire_root() / "examples" / "libero"
+    own = Path(__file__).resolve().parents[2] / "programs"
+    listed = (
+        EpisodePlan(
+            name="deployment-smoke",
+            purpose="deployment_smoke",
+            suite="libero_90",
+            task_id=33,
+            task_name="KITCHEN_SCENE6_close_the_microwave",
+            init_mode="saved",
+            seed=1,
+            program=own / "deployment_smoke.py",
+            program_sha256="81570b3b39aaac7b7cc30642a9b715b36aeb6c718769de5967ffdb58e8db96d7",
+            step_budget=150,
+            wall_clock_s=600.0,
+            note="operator's program on the preflight scene: reads, looks, asks each provider once, turns one joint",
+        ),
+        EpisodePlan(
+            name="microwave-preflight",
+            purpose="host_preflight",
+            suite="libero_90",
+            task_id=33,
+            task_name="KITCHEN_SCENE6_close_the_microwave",
+            init_mode="saved",
+            seed=1,
+            program=examples / "close_microwave.py",
+            program_sha256="44317b0890eabced20729d5bba1e0ff901daf498900afc75175da81298a1e476",
+            step_budget=2000,
+            wall_clock_s=1200.0,
+            note="runbook section 4: one episode, 2,000 control steps settle included, 20 minutes, no actor",
+        ),
+        EpisodePlan(
+            name="drawer-collection",
+            purpose="development_collection",
+            suite="libero_goal_swap",
+            task_id=0,
+            task_name="open_the_middle_drawer_of_the_cabinet",
+            init_mode="seeded",
+            seed=1,
+            program=examples / "open_middle_drawer.py",
+            program_sha256="ad66c2bb4da612b8f3200ded89ca915398fd717f1e56f6c58004dfe003836ef9",
+            step_budget=2000,
+            wall_clock_s=1800.0,
+            note="runbook sections 1 and 5: the original seed program, collection_only, first development reset",
+        ),
+    )
+    return {plan.name: plan for plan in listed}
+
+
+# ----------------------------------------------------------------------------- what is there
+def environment_identity() -> dict[str, Any]:
+    """What this run would be built on: upstream's checkout, the packages, the framework."""
+    root = aspire_root()
+
+    def git(*arguments: str) -> str:
+        done = subprocess.run(  # noqa: S603 - fixed arguments, the operator's own checkout
+            ["git", "-C", str(root), *arguments], capture_output=True, text=True, timeout=60, check=False
+        )
+        return done.stdout if done.returncode == 0 else ""
+
+    changed = tuple(line[3:] for line in git("status", "--porcelain", "--untracked-files=no").splitlines())
+    packages: dict[str, str | None] = {}
+    for name in ("mujoco", "robosuite", "libero", "numpy", "cap-harness", "torch"):
+        try:
+            packages[name] = importlib.metadata.version(name)
+        except importlib.metadata.PackageNotFoundError:
+            packages[name] = None
+    return {
+        "upstream": {
+            "root": str(root),
+            "head": git("rev-parse", "HEAD").strip(),
+            "changed_files": changed,
+            "diff_sha256": hashlib.sha256(git("diff", "HEAD").encode()).hexdigest(),
+            "libero_pro": git("submodule", "status", "third_party/LIBERO-PRO").strip(),
+        },
+        "packages": packages,
+        "python": sys.version.split()[0],
+        "framework": {"version": FRAMEWORK_VERSION, **framework_version()},
+        "upstream_code": upstream_version(),
+    }
+
+
+def upstream_refusals(identity: Mapping[str, Any]) -> list[str]:
+    """Why upstream's checkout is not the pinned one; empty when it is."""
+    upstream = identity["upstream"]
+    reasons = []
+    if upstream["head"] != PINNED_UPSTREAM["head"]:
+        reasons.append("upstream_head_differs")
+    if tuple(upstream["changed_files"]) != PINNED_UPSTREAM["changed_files"]:
+        reasons.append("upstream_changed_files_differ")
+    if upstream["diff_sha256"] != PINNED_UPSTREAM["diff_sha256"]:
+        reasons.append("upstream_diff_differs")
+    return reasons
+
+
+def port_answers(url: str, timeout_s: float = 2.0) -> bool:
+    """Whether something accepts a TCP connection where ``url`` points."""
+    parsed = urlparse(url)
+    try:
+        with socket.create_connection((parsed.hostname or "", parsed.port or 80), timeout=timeout_s):
+            return True
+    except OSError:
+        return False
+
+
+def gpu_snapshot() -> list[dict[str, Any]] | None:
+    """Memory in use on each GPU as the driver tells it now; None when it cannot be asked."""
+    try:
+        done = subprocess.run(  # noqa: S603, S607 - a fixed read-only query
+            ["nvidia-smi", "--query-gpu=index,memory.used,memory.total,utilization.gpu", "--format=csv,noheader,nounits"],
+            capture_output=True,
+            text=True,
+            timeout=20,
+            check=True,
+        )
+        rows = []
+        for line in done.stdout.strip().splitlines():
+            index, used, total, busy = (int(part) for part in line.split(","))
+            rows.append({"index": index, "used_mib": used, "total_mib": total, "utilisation_percent": busy})
+        return rows
+    except (OSError, ValueError, subprocess.SubprocessError):
+        return None
+
+
+class GpuWatch:
+    """Samples the memory in use on each GPU while an episode runs. Read-only."""
+
+    def __init__(self, period_s: float = 2.0, snapshot: Callable[[], Any] = gpu_snapshot) -> None:
+        self._period_s = period_s
+        self._snapshot = snapshot
+        self._stop = threading.Event()
+        self._thread = threading.Thread(target=self._run, daemon=True)
+        self.before: Any = None
+        self.peak_mib: dict[int, int] = {}
+        self.samples = 0
+
+    def _take(self) -> None:
+        rows = self._snapshot()
+        if rows is None:
+            return
+        self.samples += 1
+        for row in rows:
+            self.peak_mib[row["index"]] = max(self.peak_mib.get(row["index"], 0), row["used_mib"])
+
+    def _run(self) -> None:
+        while not self._stop.wait(self._period_s):
+            self._take()
+
+    def __enter__(self) -> GpuWatch:
+        self.before = self._snapshot()
+        self._thread.start()
+        return self
+
+    def __exit__(self, *exc: object) -> None:
+        self._stop.set()
+        self._thread.join(timeout=30)
+        self._take()
+
+    def describe(self) -> dict[str, Any]:
+        before = {row["index"]: row["used_mib"] for row in (self.before or [])}
+        return {
+            "before": self.before,
+            "peak_used_mib": {str(index): peak for index, peak in sorted(self.peak_mib.items())},
+            "peak_minus_before_mib": {
+                str(index): peak - before[index] for index, peak in sorted(self.peak_mib.items()) if index in before
+            },
+            "samples": self.samples,
+        }
+
+
+def directory_bytes(directory: Path) -> int:
+    return sum(path.stat().st_size for path in Path(directory).rglob("*") if path.is_file())
+
+
+# ------------------------------------------------------------------- the host's motion reference
+def register_motion_reference(run_root: Path | str, reference: Mapping[str, Any]) -> str:
+    """Write the host's motion reference before the first development trajectory; return its SHA-256.
+
+    Runbook section 7.2: the joint whose motion the host scores, the sign of
+    "opening", its unit, the tolerance and the public window are fixed before
+    a development trajectory exists, and the digest of that configuration is
+    kept. The file is the host's: it is written once, owner-only, below
+    ``host_only``, and no value of it except ``window_steps`` may reach a
+    role, a hand-over or a recovery.
+    """
+    required = {"joint": str, "sign": int, "unit": str, "epsilon_q": float, "window_steps": int, "source": str}
+    for key, kind in required.items():
+        if type(reference.get(key)) is not kind:
+            raise ValueError(f"motion reference: {key} must be {kind.__name__}")
+    if set(reference) != set(required):
+        raise ValueError(f"motion reference: exactly the entries {sorted(required)}")
+    if reference["sign"] not in (1, -1) or not reference["epsilon_q"] > 0 or reference["window_steps"] < 1:
+        raise ValueError("motion reference: sign is 1 or -1, epsilon_q is positive, window_steps is at least 1")
+    directory = Path(run_root) / "host_only"
+    directory.mkdir(parents=True, exist_ok=True, mode=0o700)
+    os.chmod(directory, 0o700)
+    text = json.dumps(dict(reference), indent=1, sort_keys=True, allow_nan=False) + "\n"
+    path = directory / MOTION_REFERENCE_FILE
+    with open(path, "x", encoding="utf-8") as stream:  # written once: a second registration is refused
+        os.chmod(path, 0o600)
+        stream.write(text)
+    return hashlib.sha256(text.encode()).hexdigest()
+
+
+def motion_reference_digest(run_root: Path | str) -> str | None:
+    path = Path(run_root) / "host_only" / MOTION_REFERENCE_FILE
+    if not path.is_file():
+        return None
+    return hashlib.sha256(path.read_bytes()).hexdigest()
+
+
+# ------------------------------------------------------------------------- the real builders
+def real_adapter(plan: EpisodePlan, *, sink: Any, recorder: Any) -> tuple[Any, Any]:
+    """The gated adapter on upstream's ``OffScreenRenderEnv`` and the task of the plan.
+
+    Nothing is created here: the simulator is built by the first reset.
+    """
+    from cap_harness.libero.registry import LiberoSuiteRegistry
+
+    from friday_agent.adapters.libero_gated import GatedLiberoAdapter
+
+    registry = LiberoSuiteRegistry()
+    metadata = registry.resolve(plan.suite, plan.task_id)
+    if metadata.task_name != plan.task_name:
+        raise PlanRefused((f"task_registry_differs:{metadata.task_name}",))
+    adapter = GatedLiberoAdapter(
+        registry=registry,
+        sink=sink,
+        limits=plan.limits,
+        recorder=recorder,
+        mode="collection_only",
+        camera_width=plan.camera_width,
+        camera_height=plan.camera_height,
+        init_mode=plan.init_mode,
+    )
+    return adapter, metadata
+
+
+def real_providers(sam3_url: str, pyroki_url: str) -> dict[str, Any]:
+    """The two fixed services of the first task (runbook, section 1): SAM3 and PyRoki."""
+    from cap_harness.providers.pyroki.client import PyRokiProvider
+    from cap_harness.providers.sam3.client import Sam3Provider
+
+    return {"sam3": Sam3Provider(base_url=sam3_url), "pyroki": PyRokiProvider(base_url=pyroki_url)}
+
+
+def api_options(providers: Mapping[str, Any], record: Callable[[Mapping[str, Any]], None]) -> dict[str, Any]:
+    """What the public API of the episode is built with: ``pyroki + interpolation + composed``."""
+    return {
+        "segmentation_provider": RecordedProvider(providers["sam3"], "sam3", record),
+        "ik_providers": {"pyroki": RecordedProvider(providers["pyroki"], "pyroki", record)},
+        "default_camera": "agentview",
+    }
+
+
+# ------------------------------------------------------------------------------ the checks
+def _host_only_keys(value: Any, found: set[str]) -> None:
+    if isinstance(value, Mapping):
+        for key, item in value.items():
+            if key in HOST_ONLY_KEYS:
+                found.add(key)
+            _host_only_keys(item, found)
+    elif isinstance(value, list | tuple):
+        for item in value:
+            _host_only_keys(item, found)
+
+
+def _flag_set(value: Any, name: str) -> bool:
+    if isinstance(value, Mapping):
+        return value.get(name) is True or any(_flag_set(item, name) for item in value.values())
+    if isinstance(value, list | tuple):
+        return any(_flag_set(item, name) for item in value)
+    return False
+
+
+def protocol_check(host_directory: Path | str, public_directory: Path | str, *, limits: LifecycleLimits) -> dict[str, Any]:
+    """Compare the two records of one run: what the gate kept, and whether the count of steps holds.
+
+    It reads the host's record, so its result is host-only. ``steps_after_success``
+    is the number of public control steps that were sent after the first
+    native step at which the simulator's success flag was set: with upstream's
+    interface that number is zero, because its action loops stop on the flag.
+    """
+    host = read_rows(host_directory, HOST_RECORD)
+    public = read_rows(public_directory, PUBLIC_RECORD)
+    leaked: set[str] = set()
+    terminated = False
+    for row in public:
+        body = dict(row)
+        if row.get("record") == "event" and row.get("event") in ("program_end", "run_manifest"):
+            body = {key: value for key, value in row.items() if key not in (*_PROGRAM_OWN, "manifest")}
+        _host_only_keys(body, leaked)
+        terminated = terminated or _flag_set(body, "terminated")
+
+    host_steps = [row for row in host if row["record"] == "step"]
+    public_steps = [row for row in public if row["record"] == "step"]
+    end = next((row for row in reversed(public) if row.get("event") == "episode_end"), None)
+    program = next((row for row in reversed(public) if row.get("event") == "program_end"), None)
+    success_native = next(
+        (row["step"] for row in host_steps if row.get("done") or (isinstance(row.get("info"), Mapping) and row["info"].get("success"))),
+        None,
+    )
+    success_public = None if success_native is None else success_native - limits.settle_steps
+    after = None
+    action_at_success = None
+    if success_public is not None:
+        after = sum(1 for row in public_steps if row["step_index"] > success_public)
+        action_at_success = next((row.get("action") for row in public_steps if row["step_index"] == success_public), None)
+    providers: dict[str, dict[str, Any]] = {}
+    for row in public:
+        if row.get("event") != "provider_call":
+            continue
+        entry = providers.setdefault(f"{row['provider']}.{row['method']}", {"calls": 0, "failed": 0, "wall_ms": []})
+        entry["calls"] += 1
+        entry["failed"] += 0 if row.get("ok") is not False and row.get("raised") is None else 1
+        entry["wall_ms"].append(row["wall_ms"])
+    for entry in providers.values():
+        ordered = sorted(entry.pop("wall_ms"))
+        entry["wall_ms_median"] = ordered[len(ordered) // 2]
+        entry["wall_ms_max"] = ordered[-1]
+    return {
+        "host_only_keys_in_public_record": sorted(leaked),
+        "terminated_set_in_public_record": terminated,
+        "native_steps": len(host_steps),
+        "public_steps": len(public_steps),
+        "steps_agree": len(host_steps) == len(public_steps) + limits.settle_steps,
+        "within_step_budget": len(host_steps) <= limits.step_budget,
+        "success_first_native_step": success_native,
+        "success_first_public_step": success_public,
+        "action_at_success": action_at_success,
+        "steps_after_success": after,
+        "program_ending": None if program is None else program.get("ending"),
+        "program_ok": None if program is None else program.get("ok"),
+        "tools_served": None if program is None else len(program.get("tools_served") or ()),
+        "termination_reason": None if end is None else end.get("termination_reason"),
+        "episode_end_written": end is not None,
+        "provider_calls": providers,
+    }
+
+
+# --------------------------------------------------------------------------------- running
+def run_plan(
+    plan: EpisodePlan,
+    run_root: Path | str,
+    *,
+    sam3_url: str = DEFAULT_SAM3_URL,
+    pyroki_url: str = DEFAULT_PYROKI_URL,
+    ledger: Any = None,
+    build_adapter: Callable[..., tuple[Any, Any]] = real_adapter,
+    build_providers: Callable[[str, str], Mapping[str, Any]] = real_providers,
+    identity: Callable[[], Mapping[str, Any]] = environment_identity,
+    answers: Callable[[str], bool] = port_answers,
+    environment: Mapping[str, str] | None = None,
+    watch: Callable[[], Any] = GpuWatch,
+    clock: Callable[[], float] = time.time,
+) -> dict[str, Any]:
+    """Run ``plan`` once below ``run_root`` and return the host's summary of it.
+
+    The summary is written to ``host_only/<name>/summary.json``. It holds the
+    host's evaluation: it is the operator's and is not handed to a role.
+    ``ledger`` is the usage ledger of the cycle; a ``development_collection``
+    needs it, because its reset starts the development clock.
+    """
+    environment = os.environ if environment is None else environment
+    run_root = Path(run_root)
+    public_dir, host_dir = run_root / "public" / plan.name, run_root / "host_only" / plan.name
+    reasons: list[str] = []
+    notes: list[str] = []
+    if public_dir.exists() or host_dir.exists():
+        reasons.append("run_directory_was_used")
+    try:
+        source = plan.program.read_text(encoding="utf-8")
+    except OSError as error:
+        source = ""
+        reasons.append("program_not_readable")
+        notes.append(f"{type(error).__name__}: {plan.program}")
+    found_digest = hashlib.sha256(source.encode()).hexdigest()
+    if source and found_digest != plan.program_sha256:
+        reasons.append("program_is_not_the_one_the_plan_names")
+        notes.append(f"found {found_digest}")
+    told_identity = dict(identity())
+    reasons.extend(upstream_refusals(told_identity))
+    if environment.get("MUJOCO_GL") != "egl" or not environment.get("MUJOCO_EGL_DEVICE_ID", "").isdigit():
+        # Never render on a device the operator did not name: the cards are shared.
+        reasons.append("rendering_device_not_chosen")
+    services = {"sam3": sam3_url, "pyroki": pyroki_url}
+    for name, url in services.items():
+        if not answers(url):
+            reasons.append(f"provider_does_not_answer:{name}")
+    reference_digest = motion_reference_digest(run_root)
+    if plan.purpose == "development_collection":
+        if ledger is None:
+            reasons.append("development_needs_the_ledger_of_the_cycle")
+        elif ledger.blocked:
+            reasons.extend(f"ledger:{reason}" for reason in ledger.blocked)
+        if reference_digest is None:
+            reasons.append("motion_reference_not_registered")
+    if reasons:
+        raise PlanRefused(tuple(reasons), tuple(notes))
+
+    summary: dict[str, Any] = {
+        "schema": 1,
+        "plan": plan.describe(),
+        "public": str(public_dir),
+        "host_only": str(host_dir),
+        "identity": told_identity,
+        "services": services,
+        "rendering": {key: environment.get(key) for key in ("MUJOCO_GL", "MUJOCO_EGL_DEVICE_ID", "CUDA_VISIBLE_DEVICES")},
+        "motion_reference_sha256": reference_digest,
+        "llm_calls": 0,
+        "development_clock_started_at": None,
+    }
+    sink, recorder = DiskHostSink(host_dir), DiskPublicRecorder(public_dir)
+    adapter: Any = None
+    clock_started: list[float] = []
+
+    def before_reset() -> None:
+        if plan.purpose == "development_collection":
+            clock_started.append(ledger.start_development_clock(f"first development reset: plan {plan.name}"))
+
+    started = clock()
+    try:
+        adapter, task_ref = build_adapter(plan, sink=sink, recorder=recorder)
+        providers = build_providers(sam3_url, pyroki_url)
+        with watch() as gpu:
+            try:
+                report = run_episode(
+                    adapter=adapter,
+                    task_ref=task_ref,
+                    seed=plan.seed,
+                    program_source=source,
+                    api_options=api_options(providers, lambda fields: adapter.record_event("provider_call", fields)),
+                    process_limits=ProcessLimits(),
+                    worker_log_dir=host_dir,
+                    before_reset=before_reset,
+                )
+                summary.update(
+                    valid=report.valid,
+                    started=report.started,
+                    invalid_reasons=list(report.invalid_reasons),
+                    bundle_hash=report.manifest["bundle_hash"],
+                    sealed=None if report.sealed is None else dict(report.sealed),
+                    host_failures=len(report.host_failures),
+                    process=report.process,
+                )
+            except RunRefused as refused:
+                summary.update(refused=list(refused.reasons), notes=list(refused.notes))
+        summary["gpu"] = gpu.describe()
+    finally:
+        try:
+            if adapter is not None:
+                adapter.close()
+        finally:
+            recorder.close()
+            sink.close()
+    ended = clock()
+    summary["development_clock_started_at"] = clock_started[0] if clock_started else None
+    summary["wall"] = {"started": started, "ended": ended, "seconds": ended - started}
+    if "refused" not in summary and summary.get("started"):
+        summary["evaluation"] = evaluate_run(host_dir, public_dir)  # host-only
+        summary["protocol"] = protocol_check(host_dir, public_dir, limits=plan.limits)
+    own, children = resource.getrusage(resource.RUSAGE_SELF), resource.getrusage(resource.RUSAGE_CHILDREN)
+    summary["resources"] = {
+        "host_peak_rss_mib": own.ru_maxrss / 1024.0,
+        "workers_peak_rss_mib": children.ru_maxrss / 1024.0,
+        "host_cpu_s": own.ru_utime + own.ru_stime,
+        "public_bytes": directory_bytes(public_dir),
+        "host_only_bytes": directory_bytes(host_dir),
+        "disk_free_bytes": shutil.disk_usage(run_root).free,
+    }
+    path = host_dir / SUMMARY_FILE
+    with open(path, "x", encoding="utf-8") as stream:
+        os.chmod(path, 0o600)
+        json.dump(summary, stream, indent=1, sort_keys=True, default=str)
+        stream.write("\n")
+    return summary
+
+
+# ------------------------------------------------------------------------------------- CLI
+def main(arguments: list[str] | None = None) -> int:
+    parser = argparse.ArgumentParser(description="One host-run episode on the real LIBERO simulator")
+    parser.add_argument("--plan", required=True, choices=sorted(plans()))
+    parser.add_argument("--run-root", required=True, type=Path)
+    parser.add_argument("--sam3-url", default=os.environ.get("CAP_HARNESS_SAM3_URL", DEFAULT_SAM3_URL))
+    parser.add_argument("--pyroki-url", default=DEFAULT_PYROKI_URL)
+    parser.add_argument("--ledger", type=Path, help="the usage ledger of the cycle (needed by a development plan)")
+    parser.add_argument("--campaign", type=Path, help="the campaign configuration the ledger belongs to")
+    parser.add_argument("--register-motion-reference", type=Path, help="a JSON file of the operator; starts nothing")
+    parser.add_argument("--launch", action="store_true", help="run the plan; without it nothing is started")
+    options = parser.parse_args(arguments)
+    plan = plans()[options.plan]
+
+    if options.register_motion_reference is not None:
+        reference = json.loads(options.register_motion_reference.read_text(encoding="utf-8"))
+        print(json.dumps({"motion_reference_sha256": register_motion_reference(options.run_root, reference)}))
+        return 0
+
+    ledger = None
+    if options.ledger is not None:
+        from friday_agent.campaign import load_campaign
+        from friday_agent.ledger import UsageLedger
+
+        default = Path(__file__).resolve().parents[2] / "configs" / "campaign-w0.yaml"
+        ledger = UsageLedger.open(options.ledger, campaign=load_campaign(options.campaign or default))
+
+    if not options.launch:
+        identity = environment_identity()
+        told = {
+            "plan": plan.describe(),
+            "identity": identity,
+            "upstream_refusals": upstream_refusals(identity),
+            "services": {
+                "sam3": {"url": options.sam3_url, "answers": port_answers(options.sam3_url)},
+                "pyroki": {"url": options.pyroki_url, "answers": port_answers(options.pyroki_url)},
+            },
+            "rendering": {key: os.environ.get(key) for key in ("MUJOCO_GL", "MUJOCO_EGL_DEVICE_ID", "CUDA_VISIBLE_DEVICES")},
+            "gpu": gpu_snapshot(),
+            "disk_free_bytes": shutil.disk_usage(options.run_root.parent if not options.run_root.exists() else options.run_root).free,
+            "motion_reference_sha256": motion_reference_digest(options.run_root),
+            "ledger": None if ledger is None else ledger.summary(),
+            "launched": False,
+        }
+        print(json.dumps(told, indent=1, sort_keys=True, default=str))
+        return 0
+
+    try:
+        summary = run_plan(plan, options.run_root, sam3_url=options.sam3_url, pyroki_url=options.pyroki_url, ledger=ledger)
+    except PlanRefused as refused:
+        print(json.dumps({"refused": list(refused.reasons), "notes": list(refused.notes)}, indent=1))
+        return 2
+    print(json.dumps(summary, indent=1, sort_keys=True, default=str))
+    return 0
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())

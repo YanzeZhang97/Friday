@@ -51,7 +51,7 @@ from __future__ import annotations
 import copy
 import dataclasses
 import traceback
-from collections.abc import Mapping
+from collections.abc import Callable, Mapping
 from pathlib import Path
 from typing import Any
 
@@ -146,6 +146,7 @@ def run_episode(
     process_limits: ProcessLimits | None = None,
     sandbox: Sandbox | None = None,
     worker_log_dir: Path | None = None,
+    before_reset: Callable[[], None] | None = None,
 ) -> EpisodeReport:
     """Run one program for one episode on ``adapter``; see the module documentation.
 
@@ -155,7 +156,10 @@ def run_episode(
     wall clock of the program is ``process_limits.program_s`` or, without it,
     the wall clock of the episode. ``sandbox`` defaults to the sandbox of
     this process after its self-test. ``worker_log_dir`` is a host-only
-    directory for what the worker processes print.
+    directory for what the worker processes print. ``before_reset`` is called
+    by the host once, after every refusal that can be told without a reset and
+    immediately before the reset (where a clock that starts at a reset is
+    started); what it raises is raised to the caller and nothing is reset.
 
     ``ValueError`` is raised for a run that cannot be named or set up (a blank
     program, a monitor that is not declared by its source, no wall clock for
@@ -212,6 +216,7 @@ def run_episode(
             workers=workers,
             program_s=program_s,
             limits=limits,
+            before_reset=before_reset,
         )
     finally:
         adapter.bind_monitor_host(None)
@@ -232,8 +237,11 @@ def _run_with_workers(
     workers: Workers,
     program_s: float,
     limits: ProcessLimits,
+    before_reset: Callable[[], None] | None = None,
 ) -> EpisodeReport:
     failures_before = len(adapter.host_failures)
+    if before_reset is not None:
+        before_reset()
     try:
         adapter.reset(task_ref, seed)
     except Exception as exc:  # noqa: BLE001 - a failed reset is reported, not raised

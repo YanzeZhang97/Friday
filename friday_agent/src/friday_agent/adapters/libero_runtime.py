@@ -29,6 +29,7 @@ So the separation is made before the adapter: the adapter is given a
 from __future__ import annotations
 
 import contextlib
+import hashlib
 import io
 import traceback
 from collections.abc import Callable, Iterable, Mapping
@@ -204,6 +205,41 @@ def _host_copy(value: Any) -> Any:
         return np.array(value, copy=True)
     except Exception:  # noqa: BLE001 - a host record must not fail on an odd native value
         return repr(value)
+
+
+def _native_state(inner: Any) -> Any:
+    """The simulator's whole state as one array (time, positions, velocities), for the host only.
+
+    ``None`` when the native environment tells none. A state that cannot be
+    read is told by the type of the exception: a host record does not fail on
+    it and the step is not undone.
+    """
+    getter = getattr(inner, "get_sim_state", None)
+    if not callable(getter):
+        return None
+    try:
+        return np.array(getter(), dtype=np.float64, copy=True).reshape(-1)
+    except Exception as exc:  # noqa: BLE001 - a host record must not fail on an odd native value
+        return {"unreadable": type(exc).__name__}
+
+
+def _joint_table(inner: Any) -> Any:
+    """Where each joint of the scene lies in the positions of the state, for the host only.
+
+    ``{name: [first, end)}`` over the position vector, or ``None`` when the
+    model does not tell it. Nothing here chooses a joint: which one a task is
+    about is the host evaluator's knowledge, not the gate's.
+    """
+    try:
+        model = inner.sim.model
+        table: dict[str, list[int]] = {}
+        for name in model.joint_names:
+            address = model.get_joint_qpos_addr(name)
+            first, end = address if isinstance(address, tuple) else (address, address + 1)
+            table[str(name)] = [int(first), int(end)]
+        return table
+    except Exception:  # noqa: BLE001 - a model that does not tell it leaves the table out
+        return None
 
 
 def _native_id(model: Any, kind: str, name: str) -> int:
@@ -435,6 +471,7 @@ class GatedNativeEnv:
             "native_truncated": bool(result[3]) if len(result) == 5 else None,
             "info": dict(result[-1]) if isinstance(result[-1], Mapping) else repr(result[-1]),
             "withheld_observation": {key: _host_copy(raw[key]) for key in withheld},
+            "sim_state": _native_state(self._inner),
         }
         self._tell("on_step", row)
         return public, 0.0, False, {}
@@ -446,6 +483,20 @@ class GatedNativeEnv:
         raise NativeFault(kind, exception_type)
 
     # ------------------------------------------------------------- host's part
+    def host_initial_state(self) -> dict[str, Any]:
+        """The state the episode starts from, for the host's reset row. Never public.
+
+        The simulator's whole state after the settle steps, its SHA-256 (the
+        bytes of the array as 64-bit floats, little-endian) and the joint
+        table of the scene. An initial-state audit compares the arrays within
+        its tolerances; the digest only tells equal states apart from others.
+        """
+        state = _native_state(self._inner)
+        digest = None
+        if isinstance(state, np.ndarray):
+            digest = hashlib.sha256(np.ascontiguousarray(state, dtype="<f8").tobytes()).hexdigest()
+        return {"sim_state": state, "sim_state_sha256": digest, "joints": _joint_table(self._inner)}
+
     def record_final_evaluation(self) -> None:
         """Evaluate the task with the native success predicate, for the host sink only."""
         check = getattr(self._inner, "check_success", None)

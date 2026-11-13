@@ -1,0 +1,72 @@
+"""Summaries of episodes built from their PUBLIC records only (operator's script, 2026-11-13).
+
+Reads <run-root>/public/<name>/record.jsonl and nothing else: no host_only file is opened.
+"""
+import json, pathlib, sys
+
+HOST_ONLY_KEYS = {"reward", "success", "terminated", "done", "info", "sim_state", "object_states", "evaluation", "task_success"}
+
+
+def scan(value, path, found):
+    if isinstance(value, dict):
+        for k, v in value.items():
+            if k in HOST_ONLY_KEYS and path[-1:] != ["outputs_summary"]:
+                found.append("/".join(path + [k]))
+            scan(v, path + [k], found)
+    elif isinstance(value, list):
+        for i, v in enumerate(value):
+            scan(v, path + [str(i)], found)
+
+
+def summarise(public_dir):
+    rows = [json.loads(l) for l in (public_dir / "record.jsonl").read_text().splitlines()]
+    kinds = {}
+    for r in rows:
+        key = r["record"] + (":" + r["event"] if r.get("event") else "")
+        kinds[key] = kinds.get(key, 0) + 1
+    reset = next(r for r in rows if r["record"] == "reset")
+    manifest = next(r for r in rows if r.get("event") == "run_manifest")["manifest"]
+    end = next((r for r in rows if r.get("event") == "episode_end"), {})
+    prog = next((r for r in rows if r.get("event") == "program_end"), {})
+    steps = [r for r in rows if r["record"] == "step"]
+    found = []
+    scan(rows, [], found)
+    ctx = reset["observation"]["task_context"]
+    return {
+        "source": "public record only",
+        "framework": manifest["framework"],
+        "upstream": manifest["upstream"],
+        "bundle_hash": manifest["bundle_hash"],
+        "program_hash": manifest["program_hash"],
+        "tool_list_hash": manifest["tool_list_hash"],
+        "monitors": manifest["monitors"],
+        "mode": reset.get("mode"),
+        "limits": reset.get("limits"),
+        "task": {"suite": ctx.get("suite"), "task_id": ctx.get("task_id"), "language": ctx.get("language"),
+                 "init_mode": (ctx.get("metadata") or {}).get("init_mode"), "task_ref": (ctx.get("metadata") or {}).get("task_ref")},
+        "cameras": sorted(reset["observation"]["cameras"]),
+        "rows": len(rows), "rows_by_kind": kinds,
+        "public_steps": len(steps),
+        "steps_by_action": {a: sum(1 for s in steps if s.get("action") == a) for a in sorted({s.get("action") for s in steps}, key=str)},
+        "episode_end": {k: end.get(k) for k in ("termination_reason", "declaration", "sent_steps", "charged_steps", "recoveries_used", "time_s")},
+        "program_end": {"ending": prog.get("ending"), "ok": prog.get("ok"), "error": prog.get("error"), "result": prog.get("result")},
+        "tool_calls": [
+            {"index": c["index"], "tool": c["tool"], "ok": c["ok"], "duration_s": round(c["duration_s"], 3),
+             "error_type": c.get("error_type"), "failure_code": c.get("failure_code"),
+             "status": (c.get("outputs_summary") or {}).get("status"),
+             "steps_executed": (c.get("outputs_summary") or {}).get("steps_executed"),
+             "final_errors": (c.get("outputs_summary") or {}).get("final_errors")}
+            for c in prog.get("calls", [])],
+        "provider_calls": [
+            {"seq": r["seq"], "provider": r["provider"], "method": r["method"], "ok": r["ok"], "raised": r.get("raised"),
+             "wall_ms": round(r["wall_ms"], 1) if isinstance(r.get("wall_ms"), (int, float)) else None}
+            for r in rows if r.get("event") == "provider_call"],
+        "host_only_keys_found_in_public_rows": found,
+    }
+
+
+root = pathlib.Path(sys.argv[1]).expanduser()
+out = {"run_root": "~/friday-runs/w0-libero (outside the repository)", "episodes": {}}
+for name in sys.argv[2:]:
+    out["episodes"][name] = summarise(root / "public" / name)
+print(json.dumps(out, indent=1, sort_keys=True))

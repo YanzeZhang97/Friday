@@ -373,6 +373,8 @@ class GatedLiberoAdapter(LiberoAdapter):
                     "init_mode": self.init_mode,
                     "init_state_index": self.selected_init_state_index,
                     "bddl_path": str(metadata.bddl_path),
+                    # After the settle steps: what the program starts from.
+                    **self._require_env().host_initial_state(),
                 },
             )
             self.tell_public(

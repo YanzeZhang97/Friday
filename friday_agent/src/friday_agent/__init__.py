@@ -20,8 +20,15 @@ client's own transcript with the host and reads the effort that was sent.
 ledger carries the operator's entry of an approval; a rehearsal starts only
 while the ledger and the campaign configuration name the same number; a
 rehearsal can use the ledger of the cycle from a run directory of its own.
+
+0.3.0 (2026-11-13): the first episodes on the real LIBERO simulator. A host
+entry runs one planned episode on upstream's ``OffScreenRenderEnv`` behind the
+gate (``libero_episode``); the simulator's whole state is kept for the host at
+the reset and at every step; every call of a perception or planning provider
+is written to the public record; the development clock starts immediately
+before the first development reset.
 """
 
-FRAMEWORK_VERSION = "0.2.2"
+FRAMEWORK_VERSION = "0.3.0"
 
 __all__ = ["FRAMEWORK_VERSION"]
