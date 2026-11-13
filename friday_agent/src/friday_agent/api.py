@@ -1,0 +1,263 @@
+"""Public API of one episode.
+
+``FridayApi`` is ASPIRE v1's ``CapApi`` on a
+:class:`~friday_agent.adapters.libero_gated.GatedLiberoAdapter`. The
+perception, geometry, grasp, kinematics and planning tools are upstream's,
+unchanged. The ten tools that send control steps are wrapped: each call made
+by a program is one *action* of the episode lifecycle. The name of the tool is
+the name of the action in the public record, and whatever the tool calls
+underneath (``go_home`` calls ``move_to_joints``, which calls ``step``) belongs
+to the same action.
+
+The result of an action says what the lifecycle did during it:
+
+* the episode ended, during the action or before it: ``truncated``, with the
+  public reason of the end. Never ``terminated``, which upstream uses for the
+  simulator's own success flag;
+* a monitor's request cancelled the action: ``cancelled``, with the reason and
+  the request -- also when the request came on the last step of the action,
+  because the program has to learn, for instance, which recovery was granted;
+* neither: upstream's result, unchanged.
+
+A single ``step`` keeps upstream's result and adds ``truncated`` and the public
+reason of the end under ``diagnostics["episode_end"]`` once the episode is over.
+
+The task context tells the step budget of the episode from the lifecycle. An
+API object serves the episode it was built in and refuses after the next reset.
+
+The notes appended to the documentation of the wrapped tools are a change of
+the API documentation made by the framework (framework register: "tool
+notes"), not something an agent learned.
+"""
+
+from __future__ import annotations
+
+import dataclasses
+import functools
+import inspect
+from collections.abc import Callable
+from typing import Any
+
+from cap_harness.api import CapApi
+from cap_harness.contracts import ExecutionResult, StepResult, TaskContext
+from cap_harness.errors import ErrorCode
+from cap_harness.registry import ToolRegistry, ToolSpec
+
+from friday_agent.adapters.libero_gated import GatedLiberoAdapter
+from friday_agent.lifecycle import ActionScope, Refusal
+from friday_agent.public_feedback import refused_execution_result
+
+# The tools of ``CapApi`` that send control steps. A contract test compares this list with
+# the capabilities under which upstream registers its tools.
+MOTION_TOOLS = (
+    "step",
+    "execute_trajectory",
+    "set_gripper",
+    "set_grippers",
+    "move_to_joints",
+    "move_to_pose",
+    "move_synchronized",
+    "open_gripper",
+    "close_gripper",
+    "go_home",
+)
+
+_ACTION_NOTE = (
+    "Friday: one call is one action of the episode. The result is upstream's unless the\n"
+    "episode lifecycle intervened. If the episode ended before or during the call, the result\n"
+    "has ``ok=False`` and ``truncated=True``, ``error.details[\"reason\"]`` names the public\n"
+    "reason (for instance ``step_budget``, ``declared_done``, ``stop_unknown``) and no further\n"
+    "control step is sent in this episode. If a monitor cancelled the action, the result has\n"
+    "``ok=False`` with the error code ``cancelled``, ``error.details[\"monitor_request\"]`` tells\n"
+    "what was asked and what became of it, and a new action may follow. ``terminated`` is never\n"
+    "set: the end flag of the simulator is not available to a program."
+)
+_STEP_NOTE = (
+    "Friday: a single step is an action of its own. ``truncated=True`` says that the episode\n"
+    "is over: this step was the last one sent (``ok=True``) or it was not sent (``ok=False``),\n"
+    "and ``diagnostics[\"episode_end\"]`` names the public reason. What a monitor asked for on\n"
+    "this step is under ``diagnostics[\"monitor_request\"]``. ``terminated`` is never set: the\n"
+    "end flag of the simulator is not available to a program."
+)
+_CONTEXT_NOTE = (
+    "Friday: ``metadata`` carries the step budget of the episode, read from the episode\n"
+    "lifecycle: ``episode_max_steps``, ``episode_steps_used`` (the settle steps of the reset are\n"
+    "charged) and ``episode_steps_remaining``."
+)
+
+
+def _documented(upstream: Callable[..., Any], note: str) -> str:
+    own = inspect.getdoc(upstream)
+    return f"{own}\n\n{note}" if own else note
+
+
+class FridayApi(CapApi):
+    """``CapApi`` of one episode, with every motion tool behind the lifecycle gate."""
+
+    def __init__(self, adapter: GatedLiberoAdapter, **options: Any) -> None:
+        if not isinstance(adapter, GatedLiberoAdapter):
+            raise TypeError(
+                "FridayApi is built on a GatedLiberoAdapter, which keeps the native environment behind the gate"
+            )
+        if "recorder" in options:
+            raise TypeError(
+                "FridayApi takes no recorder: the public record is written by the gated adapter "
+                "and the step budget is read from the episode lifecycle"
+            )
+        # Raises when no episode is open: the lifecycle and the home configuration that
+        # upstream remembers here are those of one episode.
+        self._lifecycle = adapter.lifecycle
+        if options.get("home_joint_positions") is None and (
+            self._lifecycle.charged_steps != self._lifecycle.limits.settle_steps
+        ):
+            raise RuntimeError(
+                "FridayApi built after the first control step of the episode needs home_joint_positions: "
+                "upstream would take the present configuration of the arm for its home"
+            )
+        self._gated = adapter
+        self._depth = 0
+        super().__init__(adapter, **options)
+
+    def _own_episode(self) -> None:
+        try:
+            current = self._gated.lifecycle
+        except RuntimeError:  # no episode is open
+            current = None
+        if current is not self._lifecycle:
+            raise RuntimeError(
+                "this API belongs to an earlier episode of the adapter; build a new one after the reset"
+            )
+
+    def _as_action(self, name: str, upstream: Callable[..., Any], args: tuple, kwargs: dict) -> Any:
+        if self._depth:
+            # Called by another tool of this API: part of the action that is already open.
+            return upstream(self, *args, **kwargs)
+        self._own_episode()
+        lifecycle = self._lifecycle
+        if name != "step":
+            refusal = lifecycle.refusal()
+            if refusal is not None and refusal.kind == "terminated":
+                # Upstream is not consulted: some tools plan, or report a target that is
+                # already reached as a success, before they send anything.
+                return refused_execution_result(refusal, details={"action": name, "action_completed": False})
+        sent_before = lifecycle.sent_steps
+        asked_before = len(self._gated.monitor_requests)
+        self._depth += 1
+        try:
+            with lifecycle.action(name) as scope:
+                result = upstream(self, *args, **kwargs)
+        finally:
+            self._depth -= 1
+        if name == "step":
+            return self._settled_step(result)
+        return self._settled(name, scope, result, sent_before=sent_before, asked_before=asked_before)
+
+    def _settled_step(self, result: StepResult) -> StepResult:
+        """Upstream's result of one step, with the end of the episode told by its public reason."""
+        if result.terminated:
+            raise RuntimeError(
+                "step returned the end flag of the simulator, which stays behind the gate: not passed on"
+            )
+        # Read, not forced: the step that uses the last of the budget is an ordinary step.
+        ended = self._lifecycle.termination_reason
+        if ended is None:
+            return result
+        return dataclasses.replace(
+            result, truncated=True, diagnostics={**result.diagnostics, "episode_end": ended.value}
+        )
+
+    def _settled(
+        self, name: str, scope: ActionScope, result: ExecutionResult, *, sent_before: int, asked_before: int
+    ) -> ExecutionResult:
+        """Upstream's result of one action, corrected for what the lifecycle did during it."""
+        if result.terminated:
+            raise RuntimeError(
+                f"{name} returned the end flag of the simulator, which stays behind the gate: not passed on"
+            )
+        lifecycle = self._lifecycle
+        # The latch is read, not forced: an action that used the last step of the budget
+        # without being refused a step ran to its end.
+        ended = lifecycle.termination_reason
+        if ended is not None:
+            refusal = Refusal("terminated", ended.value)
+            own_code = ErrorCode.TRUNCATED
+        elif scope.cancelled:
+            refusal = Refusal("cancelled", scope.cancel_reason or "cancelled")
+            own_code = ErrorCode.CANCELLED
+        else:
+            return result
+        details: dict[str, object] = {"action": name, "action_completed": result.ok}
+        if result.error is not None and result.error.code is not own_code:
+            # What the action itself ran into, for instance a timeout or a failed native step.
+            details["action_error"] = {
+                "code": result.error.code.value,
+                "message": result.error.message,
+                "details": dict(result.error.details),
+            }
+        asked = self._gated.monitor_requests[asked_before:]
+        if asked:
+            details["monitor_request"] = dict(asked[-1])
+        observation = result.final_observation
+        if lifecycle.sent_steps > sent_before:
+            # Newer than what upstream's loop saw when the adapter held the arm after it.
+            observation = self._gated.latest_observation
+        return refused_execution_result(
+            refusal,
+            steps_executed=result.steps_executed,
+            final_observation=observation,
+            final_errors=result.final_errors,
+            diagnostics=result.diagnostics,
+            details=details,
+        ).public_view()
+
+
+def _motion_tool(name: str) -> Callable[..., Any]:
+    upstream = getattr(CapApi, name)
+
+    @functools.wraps(upstream)
+    def tool(self: FridayApi, *args: Any, **kwargs: Any) -> Any:
+        return self._as_action(name, upstream, args, kwargs)
+
+    tool.__doc__ = _documented(upstream, _STEP_NOTE if name == "step" else _ACTION_NOTE)
+    return tool
+
+
+def _task_context_tool() -> Callable[..., Any]:
+    upstream = CapApi.get_task_context
+
+    @functools.wraps(upstream)
+    def get_task_context(self: FridayApi) -> TaskContext:
+        self._own_episode()
+        context = upstream(self)
+        lifecycle = self._lifecycle
+        metadata = dict(context.metadata)
+        metadata["episode_max_steps"] = lifecycle.limits.step_budget
+        metadata["episode_steps_used"] = lifecycle.charged_steps
+        metadata["episode_steps_remaining"] = lifecycle.steps_remaining
+        return dataclasses.replace(context, metadata=metadata)
+
+    get_task_context.__doc__ = _documented(upstream, _CONTEXT_NOTE)
+    return get_task_context
+
+
+for _name in MOTION_TOOLS:
+    setattr(FridayApi, _name, _motion_tool(_name))
+del _name
+FridayApi.get_task_context = _task_context_tool()
+
+
+def public_tool_specs(adapter: GatedLiberoAdapter) -> tuple[ToolSpec, ...]:
+    """The public tools a program on this adapter is given, told without opening an episode.
+
+    Upstream's own registration is run on an API object that was never
+    initialised: it reads the methods of :class:`FridayApi` and the extensions
+    of the adapter, and nothing is built or reset. The specs name, place and
+    document the tools; their functions belong to no episode and are not for
+    calling. The run entry compares this list with what is registered after
+    the reset.
+    """
+    if not isinstance(adapter, GatedLiberoAdapter):
+        raise TypeError("the public tool list is told for a GatedLiberoAdapter")
+    shell = object.__new__(FridayApi)
+    shell._adapter = adapter
+    return tuple(shell.register_tools(ToolRegistry()).all_specs(public_only=True))

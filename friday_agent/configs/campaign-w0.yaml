@@ -1,0 +1,103 @@
+# Campaign configuration of Friday's first experimental cycle (W0, the first drawer task).
+#
+# This file is the configuration of record for the decisions the user made on 2026-11-11
+# (budget, plan v0.8.1) and on 2026-11-12 (the six decisions of the "Please start" message).
+# It is operator-only: no offline role and no program reads it.
+#
+# friday_agent.campaign loads and checks it. Every entry from `schema_version` down to
+# `development_clock` must have exactly the approved value and type (APPROVED_W0 in that
+# module); a changed, missing or added entry is refused at load time. A decision is changed
+# by changing APPROVED_W0, with its source, together with this file. The check is on this
+# file: it does not by itself hold a running session to these values (that is the work of
+# the role launcher and the usage ledger).
+#
+# Nothing here starts anything. Each entry under `batch` is either null (open) or a value
+# of the form given beside it; friday_agent.campaign.require_batch_ready refuses while one
+# is open (plan, section 9.3).
+schema_version: 1
+campaign: w0-first-drawer
+recorded:
+  date: "2026-11-12"
+  by: "Agent A"
+  sources:
+    - "the user's message of 2026-11-12 ('Please start', decisions 1 to 6)"
+    - "the user's budget decision of 2026-11-11, as recorded in plan v0.8.1"
+
+# Decision 1. Who builds Friday. Never an experimental role.
+implementation:
+  model: claude-fable-5-2
+  effort: max            # as ruled; the session's actual setting is told by the user, it cannot be read from inside a session
+  usage_ledger: separate # implementation usage is recorded apart and is not charged to `budget`
+
+# Decision 2. Every offline experimental LLM role.
+experiment:
+  model: claude-opus-5-5
+  effort: xhigh
+  roles: [actor, coordinator, verifier, final_report]
+  record_per_session: [model, effort, claude_code_version, usage]
+  silent_model_switch: false
+  # Generated control, monitoring and recovery programs run without any LLM call between
+  # reset and termination. The LLM prepares before episodes and analyses and revises after.
+  llm_calls_during_episodes: 0
+
+# Decision 3. How the experimental sessions reach the model.
+access:
+  route: team_subscription
+  client: official_claude_code
+  api_key_required: false
+  isolated_config_dir:
+    login: subscription_first   # an ordinary subscription login is tried first
+    bare_mode: optional         # no change of billing route only to use --bare
+  isolation_verified_by: tests  # start-up options are tested, help text is not an acceptance
+  user_participation: "tell the user if the browser login needs them"
+  # Decision 5, last sentence.
+  on_limit_or_expired_login: save_progress_and_stop
+  automatic_fallback:
+    api_billing: false
+    extra_paid_usage: false
+    other_model: false
+
+# Decision 5. One allowance for the whole experimental cycle.
+budget:
+  shared_tokens: 2000000
+  counting: cache_reads_excluded   # the convention of plan v0.8.1
+  keep_full_usage: true            # complete usage records are kept beside the counted number
+  covers: [rehearsal, offline_analysis, revisions, all_experimental_roles, subcalls, retries, final_report]
+  per_session_caps: null           # the allowance is not divided into per-session caps
+  # With `claude -p`: estimated per session, reconciled against the usage that is returned.
+  # Per-request enforcement is not claimed unless it is implemented and verified.
+  enforcement: session_estimate_then_reconcile
+
+# Decision 4. One small rehearsal on the subscription.
+rehearsal:
+  approved_count: 1
+  wall_clock_minutes: 60
+  counts_toward_budget: true
+  starts_development_clock: false
+  notify_user_before_launch: true   # a notice, not a new request for approval
+
+development_clock:
+  hours: 8
+  starts_at: earlier_of_first_offline_model_call_or_first_development_reset   # of the formal development phase
+  started_by_harness_work: false
+
+# Decision 6 is the scope of the first implementation; it is recorded in the framework
+# register (friday_agent/README.md) with the framework version.
+
+# To be filled in before a batch (plan, section 9.3). The design defaults of the first task
+# are in the first-drawer runbook; copying them here is a decision of the operator.
+# Forms (checked when a field is filled; fields that have to agree are compared once both are):
+batch:
+  task: null              # {benchmark: <name>, suite: <name>, task_id: <integer >= 0>}
+  difficulty: null        # {label: <text>, parameters: {<name>: <value actually set>, ...}}
+  snapshot: null          # {id: S0 | S1 | ..., bundle_hash: <64 hex digits>}
+  init_mode: null         # saved | seeded
+  init_identity: null     # {<initial-state number>: <audited SHA-256>}, one for each entry of init_states, all different
+  init_states: null       # [<initial-state number>, ...], each once
+  repeats: null           # integer >= 1; init_states times repeats must fit batch_limits.episodes
+  episode_limits: null    # {step_budget: <integer >= 1>, wall_clock_s: <seconds > 0>, max_recoveries: <integer >= 0>}
+  batch_limits: null      # {episodes: <integer >= 1>, control_steps: <integer >= 1>, wall_clock_s: <seconds > 0>}
+  no_progress_stop: null  # integer >= 1: episodes without progress that stop the batch
+  mode: null              # learning | confirmation; a learning batch stays within the development clock
+  reset_allowed: null     # true | false; false in a confirmation batch
+  agent_model: claude-opus-5-5   # always the experimental model

@@ -1,0 +1,414 @@
+"""Campaign configuration.
+
+The configuration of a campaign is a YAML file under ``friday_agent/configs``.
+It has two parts.
+
+**The decided part** records which model builds Friday and which model the
+offline experimental roles run on, how those sessions reach the model, the
+shared token budget, the rehearsal and the clocks. :data:`APPROVED_W0` holds
+the values the user approved for W0 (the budget decision of 2026-11-11 and the
+six decisions of 2026-11-12). :func:`validate_campaign` accepts these sections
+only when every entry has exactly the approved value and type and nothing is
+missing or added. Changing a decision therefore means changing
+:data:`APPROVED_W0` here, with its source, and the file together; an edit of
+the file alone is refused.
+
+**The batch** is what has to be known before a batch is started (plan, section
+9.3). Each field is either open (``null``) or has a value of the declared form;
+fields that have to agree with each other are compared once both are filled.
+:func:`require_batch_ready` refuses while a field is open.
+
+What this module does not do: it checks a file. It starts no session and no
+run, and it does not enforce a decision on a running session; that is the work
+of the role launcher and the usage ledger.
+"""
+
+from __future__ import annotations
+
+import math
+import re
+from collections.abc import Mapping
+from pathlib import Path
+from types import MappingProxyType
+from typing import Any
+
+import yaml
+
+EFFORTS = ("low", "medium", "high", "xhigh", "max")
+
+# The approved W0 configuration. Sources: "decision N" is the N-th decision of the user's
+# message of 2026-11-12 ("Please start"); "budget decision" is the user's decision of
+# 2026-11-11 as recorded in plan v0.8.1. Confirmed by the user on 2026-11-13: "the model,
+# effort, budget, and rehearsal approval remain as previously decided".
+APPROVED_W0: Mapping[str, Any] = MappingProxyType(
+    {
+        "schema_version": 1,
+        "campaign": "w0-first-drawer",
+        # Decision 1.
+        "implementation": {
+            "model": "claude-fable-5-2",
+            "effort": "max",
+            "usage_ledger": "separate",  # decision 5: implementation usage is recorded apart
+        },
+        # Decision 2.
+        "experiment": {
+            "model": "claude-opus-5-5",
+            "effort": "xhigh",
+            "roles": ["actor", "coordinator", "verifier", "final_report"],
+            "record_per_session": ["model", "effort", "claude_code_version", "usage"],
+            "silent_model_switch": False,
+            "llm_calls_during_episodes": 0,
+        },
+        # Decision 3; the last two entries are the last sentence of decision 5.
+        "access": {
+            "route": "team_subscription",
+            "client": "official_claude_code",
+            "api_key_required": False,
+            "isolated_config_dir": {"login": "subscription_first", "bare_mode": "optional"},
+            "isolation_verified_by": "tests",
+            "user_participation": "tell the user if the browser login needs them",
+            "on_limit_or_expired_login": "save_progress_and_stop",
+            "automatic_fallback": {"api_billing": False, "extra_paid_usage": False, "other_model": False},
+        },
+        # Decision 5 and the budget decision.
+        "budget": {
+            "shared_tokens": 2_000_000,
+            "counting": "cache_reads_excluded",
+            "keep_full_usage": True,
+            "covers": [
+                "rehearsal",
+                "offline_analysis",
+                "revisions",
+                "all_experimental_roles",
+                "subcalls",
+                "retries",
+                "final_report",
+            ],
+            "per_session_caps": None,
+            "enforcement": "session_estimate_then_reconcile",
+        },
+        # Decision 4.
+        "rehearsal": {
+            "approved_count": 1,
+            "wall_clock_minutes": 60,
+            "counts_toward_budget": True,
+            "starts_development_clock": False,
+            "notify_user_before_launch": True,
+        },
+        # Decision 4 and the budget decision.
+        "development_clock": {
+            "hours": 8,
+            "starts_at": "earlier_of_first_offline_model_call_or_first_development_reset",
+            "started_by_harness_work": False,
+        },
+    }
+)
+
+# What has to be known before a batch is started (plan, section 9.3).
+BATCH_FIELDS = (
+    "task",
+    "difficulty",
+    "snapshot",
+    "init_mode",
+    "init_identity",
+    "init_states",
+    "repeats",
+    "episode_limits",
+    "batch_limits",
+    "no_progress_stop",
+    "mode",
+    "reset_allowed",
+    "agent_model",
+)
+RECORDED_FIELDS = ("date", "by", "sources")
+TOP_LEVEL = (*APPROVED_W0, "recorded", "batch")
+SECTIONS = tuple(name for name in TOP_LEVEL if name not in ("schema_version", "campaign"))
+
+INIT_MODES = ("saved", "seeded")  # the two modes of upstream's LiberoAdapter (cap_harness 0.1.0)
+BATCH_MODES = ("learning", "confirmation")  # plan, section 12.2
+
+_NAME = re.compile(r"[A-Za-z0-9][A-Za-z0-9_.-]*")
+_SNAPSHOT = re.compile(r"S(0|[1-9][0-9]*)")
+_SHA256 = re.compile(r"[0-9a-f]{64}")
+
+
+class CampaignNotReady(Exception):
+    """A batch was asked for while fields of the batch are not filled in."""
+
+    def __init__(self, missing: tuple[str, ...]) -> None:
+        super().__init__("the batch is not filled in: " + ", ".join(missing))
+        self.missing = missing
+
+
+# ------------------------------------------------------------------ the decided part
+def _shown(value: Any) -> str:
+    text = repr(value)
+    return text if len(text) <= 80 else text[:77] + "..."
+
+
+def _same(approved: Any, actual: Any) -> bool:
+    """Equal in type and value. ``True == 1`` and ``2000000.0 == 2000000`` in Python; not here."""
+    if isinstance(approved, list):
+        return (
+            type(actual) is list
+            and len(actual) == len(approved)
+            and all(_same(a, b) for a, b in zip(approved, actual, strict=True))
+        )
+    return type(actual) is type(approved) and actual == approved
+
+
+def _differences(approved: Any, actual: Any, path: str) -> list[str]:
+    """Every place where ``actual`` is not the approved value, as sentences."""
+    if isinstance(approved, Mapping):
+        if not isinstance(actual, Mapping):
+            return [f"{path} must be a mapping, it is {_shown(actual)}"]
+        found: list[str] = []
+        for key, value in approved.items():
+            if key not in actual:
+                found.append(f"{path}.{key} is missing; the approved W0 value is {_shown(value)}")
+            else:
+                found.extend(_differences(value, actual[key], f"{path}.{key}"))
+        found.extend(
+            f"{path}.{key} is not an entry of the approved W0 configuration" for key in actual if key not in approved
+        )
+        return found
+    if not _same(approved, actual):
+        return [f"{path} is {_shown(actual)}; the approved W0 value is {_shown(approved)}"]
+    return []
+
+
+def _recorded_problems(recorded: Any) -> list[str]:
+    if not isinstance(recorded, Mapping):
+        return [f"recorded must be a mapping, it is {_shown(recorded)}"]
+    found = [f"recorded.{key} is not an entry of the record" for key in recorded if key not in RECORDED_FIELDS]
+    for key in ("date", "by"):
+        if not isinstance(recorded.get(key), str) or not recorded[key].strip():
+            found.append(f"recorded.{key} must say {'when' if key == 'date' else 'who'}")
+    sources = recorded.get("sources")
+    if (
+        type(sources) is not list
+        or not sources
+        or any(not isinstance(source, str) or not source.strip() for source in sources)
+    ):
+        found.append("recorded.sources must list where the values come from")
+    return found
+
+
+# -------------------------------------------------------------------------- the batch
+def _is_count(value: Any, minimum: int) -> bool:
+    return type(value) is int and value >= minimum
+
+
+def _is_duration(value: Any) -> bool:
+    return type(value) in (int, float) and math.isfinite(value) and value > 0
+
+
+def _mapping_with(path: str, value: Any, keys: tuple[str, ...]) -> Mapping[str, Any]:
+    if not isinstance(value, Mapping) or set(value) != set(keys) or len(value) != len(keys):
+        raise ValueError(f"{path} must be a mapping with exactly the entries {', '.join(keys)}")
+    return value
+
+
+def _check_task(value: Any) -> None:
+    task = _mapping_with("batch.task", value, ("benchmark", "suite", "task_id"))
+    for key in ("benchmark", "suite"):
+        if not isinstance(task[key], str) or not _NAME.fullmatch(task[key]):
+            raise ValueError(f"batch.task.{key} must be a name (letters, digits, '_', '-', '.')")
+    if not _is_count(task["task_id"], 0):
+        raise ValueError("batch.task.task_id must be a non-negative integer")
+
+
+def _check_difficulty(value: Any) -> None:
+    difficulty = _mapping_with("batch.difficulty", value, ("label", "parameters"))
+    if not isinstance(difficulty["label"], str) or not difficulty["label"].strip():
+        raise ValueError("batch.difficulty.label must name the difficulty level")
+    parameters = difficulty["parameters"]
+    if not isinstance(parameters, Mapping) or any(not isinstance(key, str) or not key for key in parameters):
+        raise ValueError("batch.difficulty.parameters must map each parameter that was set to its value")
+
+
+def _check_snapshot(value: Any) -> None:
+    snapshot = _mapping_with("batch.snapshot", value, ("id", "bundle_hash"))
+    if not isinstance(snapshot["id"], str) or not _SNAPSHOT.fullmatch(snapshot["id"]):
+        raise ValueError("batch.snapshot.id must be S0, S1, ...")
+    if not isinstance(snapshot["bundle_hash"], str) or not _SHA256.fullmatch(snapshot["bundle_hash"]):
+        raise ValueError("batch.snapshot.bundle_hash must be the bundle hash of the snapshot (64 hex digits)")
+
+
+def _check_init_mode(value: Any) -> None:
+    if not isinstance(value, str) or value not in INIT_MODES:
+        raise ValueError(f"batch.init_mode must be one of {INIT_MODES}")
+
+
+def _check_init_states(value: Any) -> None:
+    if type(value) is not list or not value or any(not _is_count(state, 0) for state in value):
+        raise ValueError("batch.init_states must be a list of initial-state numbers (non-negative integers)")
+    if len(set(value)) != len(value):
+        raise ValueError("batch.init_states names an initial state twice; repeats are set by batch.repeats")
+
+
+def _check_init_identity(value: Any) -> None:
+    if not isinstance(value, Mapping) or not value:
+        raise ValueError("batch.init_identity must map each initial-state number to its audited SHA-256")
+    for state, identity in value.items():
+        if not _is_count(state, 0):
+            raise ValueError("batch.init_identity must be keyed by initial-state numbers (integers)")
+        if not isinstance(identity, str) or not _SHA256.fullmatch(identity):
+            raise ValueError(f"batch.init_identity[{state}] must be a SHA-256 (64 hex digits)")
+    if len(set(value.values())) != len(value):
+        raise ValueError(
+            "batch.init_identity gives two initial-state numbers the same identity: "
+            "that is one initial state, and a repeat is set by batch.repeats"
+        )
+
+
+def _check_repeats(value: Any) -> None:
+    if not _is_count(value, 1):
+        raise ValueError("batch.repeats must be a positive integer")
+
+
+def _check_episode_limits(value: Any) -> None:
+    limits = _mapping_with("batch.episode_limits", value, ("step_budget", "wall_clock_s", "max_recoveries"))
+    if not _is_count(limits["step_budget"], 1):
+        raise ValueError("batch.episode_limits.step_budget must be a positive integer")
+    if not _is_duration(limits["wall_clock_s"]):
+        raise ValueError("batch.episode_limits.wall_clock_s must be a positive number of seconds")
+    if not _is_count(limits["max_recoveries"], 0):
+        raise ValueError("batch.episode_limits.max_recoveries must be a non-negative integer")
+
+
+def _check_batch_limits(value: Any) -> None:
+    limits = _mapping_with("batch.batch_limits", value, ("episodes", "control_steps", "wall_clock_s"))
+    for key in ("episodes", "control_steps"):
+        if not _is_count(limits[key], 1):
+            raise ValueError(f"batch.batch_limits.{key} must be a positive integer")
+    if not _is_duration(limits["wall_clock_s"]):
+        raise ValueError("batch.batch_limits.wall_clock_s must be a positive number of seconds")
+
+
+def _check_no_progress_stop(value: Any) -> None:
+    if not _is_count(value, 1):
+        raise ValueError("batch.no_progress_stop must be a positive integer (episodes without progress)")
+
+
+def _check_mode(value: Any) -> None:
+    if not isinstance(value, str) or value not in BATCH_MODES:
+        raise ValueError(f"batch.mode must be one of {BATCH_MODES}")
+
+
+def _check_reset_allowed(value: Any) -> None:
+    if type(value) is not bool:
+        raise ValueError("batch.reset_allowed must be true or false")
+
+
+_FIELD_CHECKS = {
+    "task": _check_task,
+    "difficulty": _check_difficulty,
+    "snapshot": _check_snapshot,
+    "init_mode": _check_init_mode,
+    "init_identity": _check_init_identity,
+    "init_states": _check_init_states,
+    "repeats": _check_repeats,
+    "episode_limits": _check_episode_limits,
+    "batch_limits": _check_batch_limits,
+    "no_progress_stop": _check_no_progress_stop,
+    "mode": _check_mode,
+    "reset_allowed": _check_reset_allowed,
+}
+
+
+def _check_agreement(batch: Mapping[str, Any], campaign: Mapping[str, Any]) -> None:
+    """Fields that have to agree; each comparison waits until its fields are filled."""
+
+    def filled(*names: str) -> bool:
+        return all(batch[name] is not None for name in names)
+
+    if filled("init_states", "init_identity") and set(batch["init_identity"]) != set(batch["init_states"]):
+        raise ValueError("batch.init_identity must have one identity for each entry of batch.init_states, no other")
+    if filled("init_states", "repeats", "batch_limits"):
+        planned = len(batch["init_states"]) * batch["repeats"]
+        if planned > batch["batch_limits"]["episodes"]:
+            raise ValueError(
+                f"batch.batch_limits.episodes is {batch['batch_limits']['episodes']}, "
+                f"but init_states times repeats plans {planned} episodes"
+            )
+    if filled("episode_limits", "batch_limits"):
+        episode, whole = batch["episode_limits"], batch["batch_limits"]
+        if episode["step_budget"] > whole["control_steps"]:
+            raise ValueError("batch.batch_limits.control_steps is below the step budget of one episode")
+        if episode["wall_clock_s"] > whole["wall_clock_s"]:
+            raise ValueError("batch.batch_limits.wall_clock_s is below the wall clock of one episode")
+    if filled("mode", "batch_limits") and batch["mode"] == "learning":
+        clock_s = campaign["development_clock"]["hours"] * 3600
+        if batch["batch_limits"]["wall_clock_s"] > clock_s:
+            raise ValueError(
+                f"batch.batch_limits.wall_clock_s is beyond the development clock ({clock_s} s) "
+                "that every learning batch shares"
+            )
+    if filled("mode", "reset_allowed") and batch["mode"] == "confirmation" and batch["reset_allowed"]:
+        raise ValueError(
+            "batch.reset_allowed must be false in a confirmation batch: "
+            "there a reset only starts an episode (plan, section 12.2)"
+        )
+
+
+def _check_batch(batch: Any, campaign: Mapping[str, Any]) -> None:
+    if not isinstance(batch, Mapping):
+        raise ValueError(f"batch must be a mapping, it is {_shown(batch)}")
+    for name in BATCH_FIELDS:
+        if name not in batch:
+            raise ValueError(f"batch.{name} is missing: a field that is still open is written as null")
+    for name in batch:
+        if name not in BATCH_FIELDS:
+            raise ValueError(f"batch.{name} is not a field of a batch")
+    if batch["agent_model"] != campaign["experiment"]["model"] or type(batch["agent_model"]) is not str:
+        raise ValueError("batch.agent_model must be the experimental model")
+    for name, check in _FIELD_CHECKS.items():
+        if batch[name] is not None:
+            check(batch[name])
+    _check_agreement(batch, campaign)
+
+
+# ------------------------------------------------------------------------------ entry
+def validate_campaign(campaign: Mapping[str, Any]) -> None:
+    """Raise ``ValueError`` unless ``campaign`` is the approved W0 configuration with a well-formed batch.
+
+    The decided sections must equal :data:`APPROVED_W0` in every entry, value
+    and type; the refusal names every difference. A batch field may be open
+    (``None``); a field that is filled must have the declared form.
+    """
+    if not isinstance(campaign, Mapping):
+        raise ValueError("the campaign configuration must be a mapping")
+    problems = [f"the campaign configuration has no part {name}" for name in TOP_LEVEL if name not in campaign]
+    problems.extend(
+        f"{name} is not an entry of the approved W0 configuration" for name in campaign if name not in TOP_LEVEL
+    )
+    for name, approved in APPROVED_W0.items():
+        if name in campaign:
+            problems.extend(_differences(approved, campaign[name], name))
+    if "recorded" in campaign:
+        problems.extend(_recorded_problems(campaign["recorded"]))
+    if problems:
+        raise ValueError("not the approved W0 configuration: " + "; ".join(problems))
+    _check_batch(campaign["batch"], campaign)
+
+
+def load_campaign(path: Path | str) -> dict[str, Any]:
+    """Read one campaign configuration and check it."""
+    campaign = yaml.safe_load(Path(path).read_text(encoding="utf-8"))
+    validate_campaign(campaign)
+    return campaign
+
+
+def unfilled_batch_fields(campaign: Mapping[str, Any]) -> tuple[str, ...]:
+    """The fields of the batch that are open, in the order of :data:`BATCH_FIELDS`."""
+    batch = campaign["batch"]
+    return tuple(name for name in BATCH_FIELDS if batch.get(name) is None)
+
+
+def require_batch_ready(campaign: Mapping[str, Any]) -> None:
+    """Raise unless the configuration is valid (``ValueError``) and no batch field is open (:class:`CampaignNotReady`)."""
+    validate_campaign(campaign)
+    missing = unfilled_batch_fields(campaign)
+    if missing:
+        raise CampaignNotReady(missing)

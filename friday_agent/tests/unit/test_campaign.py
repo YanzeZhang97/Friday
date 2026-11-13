@@ -1,0 +1,602 @@
+"""The campaign configuration: the approved W0 values, and what a batch has to say before it starts."""
+
+from __future__ import annotations
+
+import copy
+from pathlib import Path
+
+import pytest
+import yaml
+
+from friday_agent.campaign import (
+    APPROVED_W0,
+    BATCH_FIELDS,
+    TOP_LEVEL,
+    CampaignNotReady,
+    load_campaign,
+    require_batch_ready,
+    unfilled_batch_fields,
+    validate_campaign,
+)
+from support import w0_batch
+
+SHIPPED = Path(__file__).resolve().parents[2] / "configs" / "campaign-w0.yaml"
+PINNED_SECTIONS = ("implementation", "experiment", "access", "budget", "rehearsal", "development_clock")
+
+
+def _shipped() -> dict:
+    return load_campaign(SHIPPED)
+
+
+def _node(campaign: dict, path: str):
+    *parents, last = path.split(".")
+    node = campaign
+    for name in parents:
+        node = node[name]
+    return node, last
+
+
+def _changed(path: str, value) -> dict:
+    """The shipped configuration with one entry replaced or added; ``path`` is dotted."""
+    campaign = copy.deepcopy(_shipped())
+    node, last = _node(campaign, path)
+    node[last] = value
+    return campaign
+
+
+def _without(path: str) -> dict:
+    """The shipped configuration with one entry removed."""
+    campaign = copy.deepcopy(_shipped())
+    node, last = _node(campaign, path)
+    del node[last]
+    return campaign
+
+
+def _filled(**changes) -> dict:
+    """The shipped configuration with the batch of the first W0 development run filled in."""
+    campaign = copy.deepcopy(_shipped())
+    campaign["batch"] = w0_batch(**changes)
+    return campaign
+
+
+def _leaves(value, path: str = "") -> list[tuple[str, object]]:
+    if isinstance(value, dict):
+        return [leaf for key, item in value.items() for leaf in _leaves(item, f"{path}.{key}" if path else key)]
+    return [(path, value)]
+
+
+def _another(value):
+    """A value of the same type that differs: what an edit of one entry looks like."""
+    if isinstance(value, bool):
+        return not value
+    if isinstance(value, int):
+        return value + 1
+    if isinstance(value, str):
+        return value + "-edited"
+    if isinstance(value, list):
+        return value[:-1]
+    assert value is None
+    return 50_000
+
+
+APPROVED_LEAVES = _leaves(dict(APPROVED_W0))
+APPROVED_PATHS = [path for path, _ in APPROVED_LEAVES]
+
+
+# ------------------------------------------------- the decisions of 2026-11-11 and 2026-11-12
+def test_the_implementation_model_and_the_experimental_model_are_recorded_apart():
+    campaign = _shipped()
+
+    assert campaign["implementation"]["model"] == "claude-fable-5-2"
+    assert campaign["implementation"]["effort"] == "max"
+    assert campaign["implementation"]["usage_ledger"] == "separate"
+    experiment = campaign["experiment"]
+    assert (experiment["model"], experiment["effort"]) == ("claude-opus-5-5", "xhigh")
+    assert experiment["roles"] == ["actor", "coordinator", "verifier", "final_report"]
+    assert experiment["llm_calls_during_episodes"] == 0
+    assert experiment["silent_model_switch"] is False
+    assert experiment["record_per_session"] == ["model", "effort", "claude_code_version", "usage"]
+
+
+def test_the_route_is_the_team_subscription_and_nothing_falls_back_by_itself():
+    access = _shipped()["access"]
+
+    assert access["route"] == "team_subscription"
+    assert access["client"] == "official_claude_code"
+    assert access["api_key_required"] is False
+    assert access["isolated_config_dir"] == {"login": "subscription_first", "bare_mode": "optional"}
+    assert access["isolation_verified_by"] == "tests"
+    assert access["on_limit_or_expired_login"] == "save_progress_and_stop"
+    assert access["automatic_fallback"] == {"api_billing": False, "extra_paid_usage": False, "other_model": False}
+
+
+def test_the_budget_is_one_shared_allowance_counted_without_cache_reads():
+    budget = _shipped()["budget"]
+
+    assert budget["shared_tokens"] == 2_000_000
+    assert budget["counting"] == "cache_reads_excluded"
+    assert budget["keep_full_usage"] is True
+    assert budget["per_session_caps"] is None
+    assert budget["enforcement"] == "session_estimate_then_reconcile"
+    assert budget["covers"] == [
+        "rehearsal",
+        "offline_analysis",
+        "revisions",
+        "all_experimental_roles",
+        "subcalls",
+        "retries",
+        "final_report",
+    ]
+
+
+def test_one_rehearsal_is_approved_with_its_own_hour_and_does_not_start_the_development_clock():
+    campaign = _shipped()
+
+    assert campaign["rehearsal"] == {
+        "approved_count": 1,
+        "wall_clock_minutes": 60,
+        "counts_toward_budget": True,
+        "starts_development_clock": False,
+        "notify_user_before_launch": True,
+    }
+    clock = campaign["development_clock"]
+    assert clock["hours"] == 8
+    assert clock["starts_at"] == "earlier_of_first_offline_model_call_or_first_development_reset"
+    assert clock["started_by_harness_work"] is False
+
+
+# ----------------------------------------- the file holds the approved values and nothing else
+def test_the_shipped_file_holds_exactly_the_approved_values():
+    campaign = _shipped()
+
+    assert set(campaign) == set(TOP_LEVEL)
+    assert set(APPROVED_W0) == {"schema_version", "campaign", *PINNED_SECTIONS}
+    assert _leaves({name: campaign[name] for name in APPROVED_W0}) == APPROVED_LEAVES
+    for (_path, approved), (_same_path, shipped) in zip(
+        APPROVED_LEAVES, _leaves({name: campaign[name] for name in APPROVED_W0}), strict=True
+    ):
+        assert type(shipped) is type(approved)
+
+
+@pytest.mark.parametrize(
+    ("path", "value"),
+    [
+        # The three edits the user named on 2026-11-13.
+        ("experiment.effort", "low"),
+        ("access.route", "api"),
+        ("budget.shared_tokens", 3_000_000),
+        # And their neighbours.
+        ("experiment.effort", "max"),
+        ("experiment.model", "claude-fable-5-2"),
+        ("experiment.model", "claude-sonnet-5-5"),
+        ("implementation.effort", "xhigh"),
+        ("implementation.model", "claude-opus-5-5"),
+        ("access.client", "agent_sdk"),
+        ("access.api_key_required", True),
+        ("access.on_limit_or_expired_login", "switch_to_api"),
+        ("budget.shared_tokens", 1_000_000),
+        ("rehearsal.approved_count", 2),
+        ("rehearsal.wall_clock_minutes", 120),
+        ("development_clock.hours", 12),
+    ],
+)
+def test_an_edit_of_a_decided_value_is_refused(path, value):
+    with pytest.raises(ValueError) as refused:
+        validate_campaign(_changed(path, value))
+
+    assert path in str(refused.value)
+    assert repr(value) in str(refused.value)
+
+
+@pytest.mark.parametrize(("path", "approved"), APPROVED_LEAVES, ids=APPROVED_PATHS)
+def test_every_approved_entry_is_held_to_its_value(path, approved):
+    with pytest.raises(ValueError) as refused:
+        validate_campaign(_changed(path, _another(approved)))
+
+    assert path in str(refused.value)
+
+
+@pytest.mark.parametrize("path", APPROVED_PATHS)
+def test_every_approved_entry_has_to_be_there(path):
+    with pytest.raises(ValueError) as refused:
+        validate_campaign(_without(path))
+
+    assert path in str(refused.value)
+
+
+@pytest.mark.parametrize(
+    ("path", "value"),
+    [
+        # Python compares these equal to the approved value; the file must not.
+        ("budget.shared_tokens", 2_000_000.0),
+        ("budget.shared_tokens", "2000000"),
+        ("experiment.llm_calls_during_episodes", False),
+        ("experiment.llm_calls_during_episodes", 0.0),
+        ("rehearsal.approved_count", True),
+        ("rehearsal.wall_clock_minutes", 60.0),
+        ("access.api_key_required", 0),
+        ("experiment.silent_model_switch", 0),
+        ("access.automatic_fallback.other_model", None),
+        ("budget.per_session_caps", {}),
+        ("budget.per_session_caps", False),
+        ("schema_version", True),
+        ("schema_version", "1"),
+        ("development_clock.hours", 8.0),
+    ],
+)
+def test_a_value_of_another_type_is_not_the_approved_value(path, value):
+    with pytest.raises(ValueError) as refused:
+        validate_campaign(_changed(path, value))
+
+    assert path in str(refused.value)
+
+
+@pytest.mark.parametrize(
+    ("path", "value"),
+    [
+        ("experiment.roles", ["actor", "coordinator", "verifier"]),
+        ("experiment.roles", ["actor", "coordinator", "verifier", "final_report", "planner"]),
+        ("experiment.roles", ["coordinator", "actor", "verifier", "final_report"]),
+        ("experiment.roles", ("actor", "coordinator", "verifier", "final_report")),
+        ("experiment.roles", "actor"),
+        ("experiment.record_per_session", ["model", "effort", "claude_code_version"]),
+        ("budget.covers", ["rehearsal"]),
+        ("budget.covers", None),
+    ],
+)
+def test_a_list_is_held_to_its_entries_and_their_order(path, value):
+    with pytest.raises(ValueError) as refused:
+        validate_campaign(_changed(path, value))
+
+    assert path in str(refused.value)
+
+
+@pytest.mark.parametrize(
+    "path",
+    [
+        "experiment.fallback_model",
+        "access.api_key_env",
+        "access.automatic_fallback.second_seat",
+        "access.isolated_config_dir.token_file",
+        "budget.extra_tokens",
+        "rehearsal.second_rehearsal",
+        "development_clock.extension_hours",
+        "implementation.also_runs_roles",
+        "overrides",
+    ],
+)
+def test_an_entry_the_approved_configuration_does_not_have_is_refused(path):
+    with pytest.raises(ValueError) as refused:
+        validate_campaign(_changed(path, True))
+
+    assert path in str(refused.value)
+
+
+@pytest.mark.parametrize("section", [*PINNED_SECTIONS, "batch", "recorded", "schema_version", "campaign"])
+def test_a_configuration_without_one_of_its_parts_is_refused(section):
+    with pytest.raises(ValueError, match=section):
+        validate_campaign(_without(section))
+
+
+@pytest.mark.parametrize("section", [*PINNED_SECTIONS, "access.automatic_fallback", "batch", "recorded"])
+@pytest.mark.parametrize("value", [None, [], "approved", 1])
+def test_a_section_that_is_not_a_mapping_is_refused(section, value):
+    with pytest.raises(ValueError) as refused:
+        validate_campaign(_changed(section, value))
+
+    assert section in str(refused.value)
+
+
+@pytest.mark.parametrize("campaign", [None, [], "w0", 3])
+def test_a_configuration_that_is_not_a_mapping_is_refused(campaign):
+    with pytest.raises(ValueError, match="mapping"):
+        validate_campaign(campaign)
+
+
+def test_every_difference_is_named_in_the_one_refusal():
+    campaign = _changed("experiment.effort", "low")
+    campaign["access"]["route"] = "api"
+    campaign["budget"]["shared_tokens"] = 3_000_000
+
+    with pytest.raises(ValueError) as refused:
+        validate_campaign(campaign)
+
+    for path in ("experiment.effort", "access.route", "budget.shared_tokens"):
+        assert path in str(refused.value)
+    assert "'xhigh'" in str(refused.value)  # what was approved is said, too
+
+
+def test_a_refusal_does_not_print_a_long_value_in_full():
+    with pytest.raises(ValueError) as refused:
+        validate_campaign(_changed("access.route", "x" * 5_000))
+
+    assert len(str(refused.value)) < 600
+
+
+@pytest.mark.parametrize(
+    ("path", "value"),
+    [
+        ("recorded.date", None),
+        ("recorded.date", ""),
+        ("recorded.by", 7),
+        ("recorded.sources", []),
+        ("recorded.sources", "the user"),
+        ("recorded.sources", ["the user", ""]),
+        ("recorded.approved_by", "nobody"),
+    ],
+)
+def test_the_record_of_where_the_values_come_from_is_checked(path, value):
+    with pytest.raises(ValueError, match="recorded"):
+        validate_campaign(_changed(path, value))
+
+
+def test_loading_validates(tmp_path):
+    path = tmp_path / "campaign.yaml"
+    path.write_text(yaml.safe_dump(_changed("experiment.effort", "low")))
+
+    with pytest.raises(ValueError, match="experiment.effort"):
+        load_campaign(path)
+
+
+@pytest.mark.parametrize("text", ["", "- a\n- b\n", "w0\n"])
+def test_loading_refuses_a_file_that_is_not_a_configuration(tmp_path, text):
+    path = tmp_path / "campaign.yaml"
+    path.write_text(text)
+
+    with pytest.raises(ValueError, match="mapping"):
+        load_campaign(path)
+
+
+# ----------------------------------------------------------------- not ready for a batch
+def test_the_shipped_configuration_does_not_start_a_batch():
+    campaign = _shipped()
+
+    missing = unfilled_batch_fields(campaign)
+
+    assert missing == tuple(name for name in BATCH_FIELDS if name != "agent_model")
+    with pytest.raises(CampaignNotReady) as refused:
+        require_batch_ready(campaign)
+    assert refused.value.missing == missing
+
+
+def test_the_first_development_batch_of_the_runbook_is_ready():
+    campaign = _filled()
+
+    validate_campaign(campaign)
+    assert unfilled_batch_fields(campaign) == ()
+    require_batch_ready(campaign)
+
+
+@pytest.mark.parametrize("name", [name for name in BATCH_FIELDS if name != "agent_model"])
+def test_one_field_left_open_keeps_the_batch_from_starting(name):
+    campaign = _filled(**{name: None})
+
+    validate_campaign(campaign)  # an open field is not a wrong field
+    with pytest.raises(CampaignNotReady) as refused:
+        require_batch_ready(campaign)
+    assert refused.value.missing == (name,)
+
+
+def test_the_agent_model_of_a_batch_is_the_experimental_model_and_cannot_be_left_open():
+    for value in ("claude-fable-5-2", "claude-opus-5-5 ", None, 5):
+        with pytest.raises(ValueError, match="batch.agent_model"):
+            validate_campaign(_changed("batch.agent_model", value))
+
+
+@pytest.mark.parametrize("name", BATCH_FIELDS)
+def test_a_batch_has_to_name_every_field_even_while_it_is_open(name):
+    with pytest.raises(ValueError, match=f"batch.{name}"):
+        validate_campaign(_without(f"batch.{name}"))
+
+
+def test_a_batch_field_nobody_defined_is_refused():
+    with pytest.raises(ValueError, match="batch.extra_episodes"):
+        validate_campaign(_changed("batch.extra_episodes", 3))
+
+
+SHA_A = "a" * 64
+SHA_B = "b" * 64
+
+WRONG_BATCH_VALUES = [
+    # task: benchmark, suite and task id, as upstream's registry resolves them
+    ("task", "filled"),
+    ("task", "libero_goal_swap:0"),
+    ("task", {"benchmark": "libero-pro", "suite": "libero_goal_swap"}),
+    ("task", {"benchmark": "libero-pro", "suite": "libero_goal_swap", "task_id": "0"}),
+    ("task", {"benchmark": "libero-pro", "suite": "libero_goal_swap", "task_id": -1}),
+    ("task", {"benchmark": "libero-pro", "suite": "libero_goal_swap", "task_id": True}),
+    ("task", {"benchmark": "libero-pro", "suite": "libero goal swap", "task_id": 0}),
+    ("task", {"benchmark": "", "suite": "libero_goal_swap", "task_id": 0}),
+    ("task", {"benchmark": "libero-pro", "suite": "libero_goal_swap:0", "task_id": 0}),
+    ("task", {"benchmark": "libero-pro", "suite": "libero_goal_swap", "task_id": 0, "bddl": "x.bddl"}),
+    # difficulty: a label and the parameters that were actually set
+    ("difficulty", "easy"),
+    ("difficulty", {"label": "nominal"}),
+    ("difficulty", {"label": "", "parameters": {}}),
+    ("difficulty", {"label": "nominal", "parameters": None}),
+    ("difficulty", {"label": "nominal", "parameters": {1: "x"}}),
+    ("difficulty", {"label": "nominal", "parameters": {}, "note": "x"}),
+    # snapshot: its name and the hash of the frozen bundle
+    ("snapshot", "S0"),
+    ("snapshot", {"id": "S0"}),
+    ("snapshot", {"id": "latest", "bundle_hash": SHA_A}),
+    ("snapshot", {"id": "S0", "bundle_hash": "abc"}),
+    ("snapshot", {"id": "S0", "bundle_hash": SHA_A + "a"}),
+    ("snapshot", {"id": "S0x", "bundle_hash": SHA_A}),
+    ("snapshot", {"id": "S01", "bundle_hash": SHA_A}),
+    ("snapshot", {"id": "S0", "bundle_hash": SHA_A.upper()}),
+    ("snapshot", {"id": "S0", "bundle_hash": None}),
+    ("snapshot", {"id": 0, "bundle_hash": SHA_A}),
+    # init_mode: the two modes of upstream's adapter
+    ("init_mode", "random"),
+    ("init_mode", "Seeded"),
+    ("init_mode", True),
+    ("init_mode", ["seeded"]),
+    # init_states: which initial states, each once
+    ("init_states", 1),
+    ("init_states", []),
+    ("init_states", [1, 1]),
+    ("init_states", [1, "2"]),
+    ("init_states", [1, -2]),
+    ("init_states", [1, 2.0]),
+    ("init_states", [True]),
+    ("init_states", (1,)),
+    # init_identity: the audited identity of each of them
+    ("init_identity", SHA_A),
+    ("init_identity", {}),
+    ("init_identity", {1: "abc"}),
+    ("init_identity", {1: SHA_A + "a"}),
+    ("init_identity", {True: SHA_A}),
+    ("init_identity", {1: SHA_A, 2: SHA_A}),
+    ("init_identity", {-1: SHA_A}),
+    ("init_identity", {"1": SHA_A}),
+    ("init_identity", {1: None}),
+    # repeats
+    ("repeats", 0),
+    ("repeats", -1),
+    ("repeats", 1.0),
+    ("repeats", "3"),
+    ("repeats", True),
+    # episode_limits: what the lifecycle gate is given
+    ("episode_limits", 2000),
+    ("episode_limits", {"step_budget": 2000, "wall_clock_s": 1800}),
+    ("episode_limits", {"step_budget": 0, "wall_clock_s": 1800, "max_recoveries": 1}),
+    ("episode_limits", {"step_budget": 2000.0, "wall_clock_s": 1800, "max_recoveries": 1}),
+    ("episode_limits", {"step_budget": 2000, "wall_clock_s": 0, "max_recoveries": 1}),
+    ("episode_limits", {"step_budget": 2000, "wall_clock_s": None, "max_recoveries": 1}),
+    ("episode_limits", {"step_budget": 2000, "wall_clock_s": float("inf"), "max_recoveries": 1}),
+    ("episode_limits", {"step_budget": 2000, "wall_clock_s": float("nan"), "max_recoveries": 1}),
+    ("episode_limits", {"step_budget": 2000, "wall_clock_s": "1800", "max_recoveries": 1}),
+    ("episode_limits", {"step_budget": 2000, "wall_clock_s": 1800, "max_recoveries": -1}),
+    ("episode_limits", {"step_budget": 2000, "wall_clock_s": 1800, "max_recoveries": True}),
+    ("episode_limits", {"step_budget": 2000, "wall_clock_s": 1800, "max_recoveries": 1, "horizon": 9}),
+    # batch_limits
+    ("batch_limits", 6000),
+    ("batch_limits", {"episodes": 3, "control_steps": 6000}),
+    ("batch_limits", {"episodes": 0, "control_steps": 6000, "wall_clock_s": 28800}),
+    ("batch_limits", {"episodes": 3, "control_steps": "6000", "wall_clock_s": 28800}),
+    ("batch_limits", {"episodes": 3, "control_steps": 6000, "wall_clock_s": -1}),
+    ("batch_limits", {"episodes": 3, "control_steps": 6000, "wall_clock_s": True}),
+    ("batch_limits", {"episodes": 3, "control_steps": 6000, "wall_clock_s": 28800, "tokens": 300_000}),
+    # no_progress_stop
+    ("no_progress_stop", 0),
+    ("no_progress_stop", "two"),
+    ("no_progress_stop", 2.0),
+    ("no_progress_stop", False),
+    # mode
+    ("mode", "development"),
+    ("mode", "Learning"),
+    ("mode", ["learning"]),
+    # reset_allowed
+    ("reset_allowed", "yes"),
+    ("reset_allowed", 1),
+    ("reset_allowed", 0),
+]
+
+
+@pytest.mark.parametrize(("name", "value"), WRONG_BATCH_VALUES)
+def test_a_batch_field_of_the_wrong_type_or_value_is_refused(name, value):
+    with pytest.raises(ValueError) as refused:
+        validate_campaign(_filled(**{name: value}))
+
+    assert not isinstance(refused.value, CampaignNotReady)
+    assert f"batch.{name}" in str(refused.value)
+
+
+@pytest.mark.parametrize(("name", "value"), WRONG_BATCH_VALUES)
+def test_a_wrong_field_is_refused_while_the_rest_of_the_batch_is_open(name, value):
+    # The shipped file with one field filled in wrongly: it is refused when it is loaded,
+    # it does not wait until the last field is filled.
+    with pytest.raises(ValueError) as refused:
+        validate_campaign(_changed(f"batch.{name}", value))
+
+    assert f"batch.{name}" in str(refused.value)
+
+
+def test_every_field_of_the_batch_has_a_wrong_value_in_the_table():
+    assert {name for name, _ in WRONG_BATCH_VALUES} == set(BATCH_FIELDS) - {"agent_model"}
+
+
+# ----------------------------------------------------------- fields that have to agree
+def test_the_planned_episodes_fit_the_limit_of_the_batch():
+    limits = {"episodes": 3, "control_steps": 6000, "wall_clock_s": 28800}
+
+    validate_campaign(_filled(init_states=[1], init_identity={1: SHA_A}, repeats=3, batch_limits=limits))
+    with pytest.raises(ValueError, match="batch.batch_limits.episodes"):
+        validate_campaign(_filled(init_states=[1], init_identity={1: SHA_A}, repeats=4, batch_limits=limits))
+    with pytest.raises(ValueError, match="batch.batch_limits.episodes"):
+        validate_campaign(
+            _filled(init_states=[1, 2], init_identity={1: SHA_A, 2: SHA_B}, repeats=2, batch_limits=limits)
+        )
+
+
+def test_one_episode_fits_the_limits_of_the_batch():
+    with pytest.raises(ValueError, match="batch.batch_limits.control_steps"):
+        validate_campaign(_filled(batch_limits={"episodes": 3, "control_steps": 1999, "wall_clock_s": 28800}))
+    with pytest.raises(ValueError, match="batch.batch_limits.wall_clock_s"):
+        validate_campaign(_filled(batch_limits={"episodes": 3, "control_steps": 6000, "wall_clock_s": 1799}))
+
+
+def test_a_learning_batch_fits_the_development_clock():
+    eight_hours = 8 * 3600
+
+    validate_campaign(_filled(batch_limits={"episodes": 3, "control_steps": 6000, "wall_clock_s": eight_hours}))
+    with pytest.raises(ValueError, match="development clock"):
+        validate_campaign(
+            _filled(batch_limits={"episodes": 3, "control_steps": 6000, "wall_clock_s": eight_hours + 1})
+        )
+
+
+def test_the_development_clock_binds_learning_batches_only():
+    # A confirmation batch has its own limit (runbook, section 4); the development clock is not its clock.
+    validate_campaign(
+        _filled(
+            mode="confirmation",
+            reset_allowed=False,
+            batch_limits={"episodes": 3, "control_steps": 6000, "wall_clock_s": 8 * 3600 + 1},
+        )
+    )
+
+
+def test_each_initial_state_has_its_identity_and_no_two_share_one():
+    two = {"episodes": 6, "control_steps": 12000, "wall_clock_s": 28800}
+
+    validate_campaign(_filled(init_states=[1, 2], init_identity={1: SHA_A, 2: SHA_B}, batch_limits=two))
+    with pytest.raises(ValueError, match="batch.init_identity"):  # one state without an identity
+        validate_campaign(_filled(init_states=[1, 2], init_identity={1: SHA_A}, batch_limits=two))
+    with pytest.raises(ValueError, match="batch.init_identity"):  # the same state under two numbers
+        validate_campaign(_filled(init_states=[1, 2], init_identity={1: SHA_A, 2: SHA_A}, batch_limits=two))
+    with pytest.raises(ValueError, match="batch.init_identity"):  # an identity for a state that is not run
+        validate_campaign(_filled(init_states=[1], init_identity={1: SHA_A, 2: SHA_B}))
+    with pytest.raises(ValueError, match="batch.init_identity"):  # the identity of another state
+        validate_campaign(_filled(init_states=[1], init_identity={2: SHA_A}))
+
+
+def test_a_confirmation_batch_allows_no_reset_beyond_the_start_of_each_episode():
+    confirmation = dict(
+        mode="confirmation",
+        init_states=[1, 2, 3],
+        init_identity={1: SHA_A, 2: SHA_B, 3: "c" * 64},
+        repeats=1,
+        batch_limits={"episodes": 3, "control_steps": 6000, "wall_clock_s": 7200},
+    )
+
+    validate_campaign(_filled(reset_allowed=False, **confirmation))
+    with pytest.raises(ValueError, match="batch.reset_allowed"):
+        validate_campaign(_filled(reset_allowed=True, **confirmation))
+
+
+def test_fields_that_have_to_agree_wait_until_both_are_filled():
+    # Four repeats do not fit three episodes, but the limit is still open: nothing to compare yet.
+    validate_campaign(_filled(repeats=4, batch_limits=None))
+    validate_campaign(_filled(init_identity=None, init_states=[1, 2], batch_limits=None))
+    validate_campaign(_filled(mode=None, reset_allowed=True))
+
+
+def test_readiness_checks_the_whole_configuration_first():
+    campaign = _filled()
+    campaign["experiment"]["effort"] = "low"
+
+    with pytest.raises(ValueError, match="experiment.effort") as refused:
+        require_batch_ready(campaign)
+    assert not isinstance(refused.value, CampaignNotReady)

@@ -1,0 +1,413 @@
+"""The run entry: one program, one episode, one bundle."""
+
+from __future__ import annotations
+
+import pytest
+from cap_harness.registry import ToolRegistry
+from cap_harness.runtime import ProgramExecutionResult
+
+from friday_agent import versions
+from friday_agent.api import public_tool_specs
+from friday_agent.lifecycle import TerminationReason
+from friday_agent.monitor_source import load_monitor
+from friday_agent.run import EpisodeReport, RunRefused, episode_manifest, run_episode
+from support import (
+    Counting,
+    Rig,
+    break_record,
+    joint_action,
+    tells_nothing_of_the_record,
+    untouched,
+    valid_spec,
+)
+
+# Four control steps of 0.0125 rad on the first joint.
+MOVE = """
+state = get_robot_state()
+target = list(state.joint_positions["primary"])
+target[0] = target[0] + 0.05
+moved = move_to_joints(target)
+print("moved", moved.ok)
+result = {"moved": moved.ok, "steps": moved.steps_executed}
+"""
+# Eight steps: far enough from the first target that upstream's joint tolerance (0.01 rad)
+# does not end both moves on the same step.
+OTHER_MOVE = MOVE.replace("0.05", "0.1")
+
+MONITOR = """
+def monitor(public_observation, action_intent, public_receipt, short_term_state):
+    wanted = public_observation["parameters"]["window_and_conditions"]
+    angle = float(public_observation["inputs"]["robot.joint_positions"][0])
+    frames = short_term_state.values.get("frames", 0) + (1 if angle >= wanted["angle_rad"] else 0)
+    short_term_state.values["frames"] = frames
+    reached = frames >= wanted["min_frames"]
+    return {
+        "goal_status": "supported" if reached else "not_supported",
+        "progress_status": "opening",
+        "deviation_events": (),
+        "evidence_refs": (),
+        "request": "declare_done" if reached else "continue",
+    }
+"""
+NAME = "joint_progress"
+
+
+def _monitored(tmp_path, **spec_changes) -> Rig:
+    spec = valid_spec(**{"window_and_conditions": {"min_frames": 3, "angle_rad": 0.02}, **spec_changes})
+    return Rig(tmp_path, monitors=((spec, load_monitor(MONITOR)),))
+
+
+def _run(rig: Rig, program: str = MOVE, **options) -> EpisodeReport:
+    return run_episode(adapter=rig.adapter, task_ref=rig.task_ref, seed=1, program_source=program, **options)
+
+
+def _events(rig: Rig, name: str) -> list[dict]:
+    return [row for row in rig.recorder.events if row["event"] == name]
+
+
+# ------------------------------------------------------------------ one episode
+def test_an_episode_runs_one_program_and_records_how_it_ended(tmp_path):
+    rig = Rig(tmp_path)
+
+    report = _run(rig)
+
+    assert isinstance(report, EpisodeReport)
+    assert (report.started, report.valid, report.invalid_reasons, report.host_failures) == (True, True, (), ())
+    assert isinstance(report.program, ProgramExecutionResult) and report.program.ok
+    assert dict(report.program.result) == {"moved": True, "steps": 4}
+    assert report.sealed == {
+        "termination_reason": "program_end",
+        "declaration": "unknown",
+        "charged_steps": 6,
+        "sent_steps": 6,
+        "recoveries_used": 0,
+    }
+    assert [row["record"] for row in rig.recorder.rows] == ["reset", "event", *["step"] * 4, "event", "event"]
+    assert [row["event"] for row in rig.recorder.events] == ["run_manifest", "program_end", "episode_end"]
+    program = _events(rig, "program_end")[0]
+    assert (program["ok"], program["error"], program["stdout"]) == (True, None, "moved True\n")
+    assert dict(program["result"]) == {"moved": True, "steps": 4}
+    assert [call["tool"] for call in program["calls"]] == ["get_robot_state", "move_to_joints"]
+    end = _events(rig, "episode_end")[0]
+    assert {key: end[key] for key in report.sealed} == report.sealed
+    assert list(end["lifecycle_events"]) == rig.adapter.lifecycle.events
+    assert [event["event"] for event in end["lifecycle_events"]] == ["terminate_episode"]
+    assert (end["step_index"], program["step_index"]) == (4, 4)
+
+
+def test_a_monitored_run_ends_on_the_confirmed_declaration_of_its_monitor(tmp_path):
+    rig = _monitored(tmp_path)
+
+    report = _run(rig)
+
+    assert report.valid
+    assert (report.sealed["termination_reason"], report.sealed["declaration"]) == ("declared_done", "done")
+    # The declaration came on the last step of the action; two hold steps followed.
+    assert dict(report.program.result) == {"moved": False, "steps": 4}
+    assert report.sealed["sent_steps"] == 2 + 4 + 2
+    assert [row["event"] for row in rig.recorder.events] == [
+        "run_manifest",
+        "monitor_request",
+        "program_end",
+        "episode_end",
+    ]
+
+
+@pytest.mark.parametrize(
+    ("source", "code", "message"),
+    [
+        ("result = undefined_name\n", "execution_failed", "program execution failed: NameError"),
+        ("import os\n", "invalid_request", "program rejected"),
+    ],
+    ids=["raises", "rejected"],
+)
+def test_a_program_that_fails_is_recorded_with_its_error_and_the_episode_stands(tmp_path, source, code, message):
+    rig = Rig(tmp_path)
+
+    report = _run(rig, program=source)
+
+    assert report.valid and not report.program.ok
+    row = _events(rig, "program_end")[0]
+    assert row["ok"] is False and row["error"]["code"] == code and message in row["error"]["message"]
+    assert report.sealed["termination_reason"] == "program_end"
+    assert len(rig.env.actions) == 2  # the settle steps of the reset
+
+
+def test_every_run_on_an_adapter_is_an_episode_of_its_own(tmp_path):
+    rig = Rig(tmp_path)
+
+    first, second = _run(rig), _run(rig, program=OTHER_MOVE)
+
+    assert first.valid and second.valid
+    assert first.manifest["bundle_hash"] != second.manifest["bundle_hash"]
+    assert [row["record"] for row in rig.recorder.rows].count("reset") == 2
+    assert [row["manifest"]["bundle_hash"] for row in _events(rig, "run_manifest")] == [
+        first.manifest["bundle_hash"],
+        second.manifest["bundle_hash"],
+    ]
+    assert dict(second.program.result) == {"moved": True, "steps": 8}
+
+
+# ------------------------------------------------------------ the whole version
+def test_the_manifest_of_the_run_is_known_before_the_reset_and_is_in_the_public_record(tmp_path):
+    rig = Rig(tmp_path)
+    before = episode_manifest(adapter=rig.adapter, program_source=MOVE)
+    assert untouched(rig)
+
+    report = _run(rig)
+
+    row = _events(rig, "run_manifest")[0]
+    assert row["manifest"] == report.manifest == before
+    assert row["validation"] == {}
+    assert before["program_hash"] == versions.text_hash(MOVE)
+    assert before["framework"] == versions.framework_version()
+    assert before["upstream"] == versions.upstream_version()
+
+
+def test_the_public_tool_list_is_the_same_before_the_reset_and_after_it(tmp_path):
+    rig = Rig(tmp_path)
+
+    before = versions.tool_entries(public_tool_specs(rig.adapter))
+    assert untouched(rig)
+    rig.reset()
+    registered = rig.api().register_tools(ToolRegistry()).all_specs(public_only=True)
+
+    assert before == versions.tool_entries(registered)
+    assert {"step", "move_to_joints", "libero.get_task_metadata"} <= {entry["name"] for entry in before}
+
+
+def test_a_run_for_another_bundle_is_refused_before_anything_is_reset(tmp_path):
+    rig = Rig(tmp_path)
+    expected = episode_manifest(adapter=rig.adapter, program_source=MOVE)["bundle_hash"]
+
+    with pytest.raises(RunRefused) as refused:
+        _run(rig, program=OTHER_MOVE, expected_bundle_hash=expected)
+
+    assert refused.value.reasons == ("bundle_hash_mismatch",)
+    assert refused.value.manifest["program_hash"] == versions.text_hash(OTHER_MOVE)
+    assert refused.value.manifest["bundle_hash"] != expected
+    assert untouched(rig)
+
+    report = _run(rig, expected_bundle_hash=expected)
+    assert report.valid and report.manifest["bundle_hash"] == expected
+
+
+def test_a_validation_holds_for_the_bundle_it_names_and_is_stale_for_any_other(tmp_path):
+    candidate = _monitored(tmp_path)
+    bundle = episode_manifest(adapter=candidate.adapter, program_source=MOVE)["bundle_hash"]
+    status = {"state": "validated", "bundle_hash": bundle, "ref": "validation/0001.json"}
+    rig = _monitored(tmp_path, validation_status=status)
+    # What was established about a monitor is not part of what the monitor is.
+    assert episode_manifest(adapter=rig.adapter, program_source=MOVE)["bundle_hash"] == bundle
+
+    report = _run(rig, require_validated=True)
+    assert report.valid
+    assert _events(rig, "run_manifest")[-1]["validation"] == {NAME: "validated"}
+
+    rows = len(rig.recorder.rows)
+    with pytest.raises(RunRefused) as refused:
+        _run(rig, program=OTHER_MOVE, require_validated=True)
+    assert refused.value.reasons == (f"monitor_not_validated:{NAME}:stale",)
+    assert len(rig.recorder.rows) == rows and len(rig.envs) == 1
+
+    report = _run(rig, program=OTHER_MOVE)
+    assert report.valid
+    assert _events(rig, "run_manifest")[-1]["validation"] == {NAME: "stale"}
+
+
+def test_a_candidate_monitor_is_refused_where_validation_is_required(tmp_path):
+    rig = _monitored(tmp_path)
+
+    with pytest.raises(RunRefused) as refused:
+        _run(rig, require_validated=True)
+
+    assert refused.value.reasons == (f"monitor_not_validated:{NAME}:unvalidated",)
+    assert untouched(rig)
+
+
+def test_a_blank_program_is_refused_before_anything_is_reset(tmp_path):
+    rig = Rig(tmp_path)
+
+    with pytest.raises(ValueError, match="program"):
+        _run(rig, program="  \n")
+
+    assert untouched(rig)
+
+
+def test_a_monitor_without_source_cannot_be_part_of_a_run(tmp_path):
+    rig = Rig(tmp_path, monitors=((valid_spec(), Counting()),))
+
+    with pytest.raises(ValueError, match="not loaded from source"):
+        _run(rig)
+
+    assert untouched(rig)
+
+
+def test_a_program_is_not_run_when_the_registered_tools_differ_from_the_manifest(tmp_path):
+    def drop_an_extension(index: int) -> None:
+        rig.adapter.get_controller_metadata = None
+
+    rig = Rig(tmp_path, env_options={"on_step": drop_an_extension})
+
+    report = _run(rig)
+
+    assert report.started and not report.valid
+    assert report.invalid_reasons == ("tool_list_changed_after_reset",)
+    assert report.program is None
+    assert report.sealed["termination_reason"] == "external"
+    assert [row["event"] for row in rig.recorder.events] == ["run_manifest", "program_skipped", "episode_end"]
+    assert _events(rig, "program_skipped")[0]["reason"] == "tool_list_changed_after_reset"
+    assert len(rig.env.actions) == 2
+
+
+# ------------------------------------------------------------------- the reset
+@pytest.mark.parametrize(
+    ("rig_options", "fault", "host_words"),
+    [
+        ({"native_horizon": 7}, "reset_failed", "native horizon is 7"),
+        ({"env_options": {"fail_at_step": 1, "fail_message": "NATIVE-TEXT"}}, "native_step_failed", "NATIVE-TEXT"),
+    ],
+    ids=["host-side", "native"],
+)
+def test_a_reset_that_fails_opens_no_episode_and_tells_the_public_record_its_type_only(
+    tmp_path, rig_options, fault, host_words
+):
+    rig = Rig(tmp_path, **rig_options)
+
+    report = _run(rig)
+
+    assert (report.started, report.valid, report.program, report.sealed) == (False, False, None, None)
+    assert report.invalid_reasons == ("reset_failed:RuntimeError",)
+    assert rig.recorder.rows == [
+        {"record": "event", "event": "reset_failed", "fault": fault, "exception_type": "RuntimeError"}
+    ]
+    assert any(host_words in str(row.get("message", "")) for row in rig.sink.faults)
+    assert rig.sink.final is None
+
+
+# ------------------------------------------------------------ the host's part
+def test_the_final_evaluation_reaches_the_host_and_nothing_public_follows_the_end(tmp_path):
+    rig = Rig(tmp_path, env_options={"success_from_step": 3})
+
+    _run(rig)
+
+    assert rig.sink.final == {"task_success": True, "native_steps": 6}
+    assert rig.env.success_calls == 1
+    assert rig.recorder.rows[-1]["event"] == "episode_end"
+
+
+def test_a_final_evaluation_that_fails_is_told_to_the_host_only(tmp_path):
+    def break_the_predicate(index: int) -> None:
+        def failing() -> bool:
+            raise RuntimeError("PREDICATE-TEXT drawer joint short of its goal")
+
+        rig.env.check_success = failing
+
+    rig = Rig(tmp_path, env_options={"on_step": break_the_predicate})
+
+    report = _run(rig)
+
+    assert report.started and not report.valid
+    assert report.invalid_reasons == ("final_evaluation_failed:RuntimeError",)
+    assert rig.sink.final is None
+    fault = rig.sink.faults[-1]
+    assert fault["kind"] == "final_evaluation_failed" and fault["message"].startswith("PREDICATE-TEXT")
+    assert rig.recorder.rows[-1]["event"] == "episode_end"
+    assert "PREDICATE-TEXT" not in repr(rig.recorder.rows)
+
+
+def test_a_record_that_cannot_be_written_invalidates_that_episode_only(tmp_path):
+    rig = Rig(tmp_path)
+    failed: list[dict] = []
+
+    def the_first_program_row(row) -> bool:
+        if row["event"] == "program_end" and not failed:
+            failed.append(dict(row))
+            return True
+        return False
+
+    break_record(rig.recorder, "on_event", when=the_first_program_row)
+
+    report = _run(rig)
+
+    assert report.started and not report.valid
+    assert report.invalid_reasons == ("record_failed",)
+    assert [failure["kind"] for failure in report.host_failures] == ["public_record_failed"]
+    assert report.sealed["termination_reason"] == "host_fault"
+    assert [row["event"] for row in rig.recorder.events] == ["run_manifest", "episode_end"]
+    assert rig.sink.final == {"task_success": False, "native_steps": 6}
+    assert tells_nothing_of_the_record(rig.recorder.rows, report.sealed, report.invalid_reasons)
+
+    later = _run(rig)
+    assert later.valid and later.host_failures == ()
+
+
+def test_a_program_is_not_run_when_the_manifest_cannot_be_recorded(tmp_path):
+    rig = Rig(tmp_path)
+    break_record(rig.recorder, "on_event", when=lambda row: row["event"] == "run_manifest")
+
+    report = _run(rig)
+
+    assert report.started and not report.valid and report.program is None
+    assert report.invalid_reasons == ("record_failed",)
+    assert report.sealed["termination_reason"] == "host_fault"
+    assert len(rig.env.actions) == 2
+    assert [row["event"] for row in rig.recorder.events] == ["program_skipped", "episode_end"]
+    assert _events(rig, "program_skipped")[0]["reason"] == "episode_ended_before_the_program"
+
+
+# ------------------------------------------------- what the entry does not leave open
+def test_an_episode_that_was_ended_from_outside_before_the_program_runs_no_program(tmp_path):
+    def end_it_on_the_last_settle_step(index: int) -> None:
+        if index == 2:
+            rig.adapter.terminate_external()
+
+    rig = Rig(tmp_path, env_options={"on_step": end_it_on_the_last_settle_step})
+
+    report = _run(rig)
+
+    assert report.started and not report.valid and report.program is None
+    assert report.invalid_reasons == ("episode_ended_before_the_program",)
+    assert report.sealed["termination_reason"] == "external"
+    assert [row["event"] for row in rig.recorder.events] == ["run_manifest", "program_skipped", "episode_end"]
+    assert _events(rig, "program_skipped")[0]["reason"] == "episode_ended_before_the_program"
+    assert len(rig.env.actions) == 2
+    assert rig.sink.final == {"task_success": False, "native_steps": 2}
+
+
+def test_a_failure_of_the_entry_itself_ends_the_episode_and_its_text_stays_with_the_host(tmp_path):
+    rig = Rig(tmp_path)
+
+    # FridayApi refuses a recorder of its own: the entry fails after the reset, before the program.
+    report = _run(rig, api_options={"recorder": object()})
+
+    assert report.started and not report.valid and report.program is None
+    assert report.invalid_reasons == ("run_entry_failed:TypeError",)
+    assert report.sealed["termination_reason"] == "external"
+    assert [row["event"] for row in rig.recorder.events] == ["run_manifest", "run_entry_failed", "episode_end"]
+    assert _events(rig, "run_entry_failed")[0]["exception_type"] == "TypeError"
+    fault = rig.sink.faults[-1]
+    assert fault["kind"] == "run_entry_failed" and "takes no recorder" in fault["message"]
+    assert "takes no recorder" not in repr(rig.recorder.rows)
+    assert len(rig.env.actions) == 2
+    assert rig.sink.final == {"task_success": False, "native_steps": 2}
+
+
+def test_an_interrupt_ends_the_episode_before_it_is_passed_on(tmp_path):
+    def interrupt(index: int) -> None:
+        if index == 4:
+            raise KeyboardInterrupt
+
+    rig = Rig(tmp_path, env_options={"on_step": interrupt})
+
+    with pytest.raises(KeyboardInterrupt):
+        _run(rig)
+
+    assert rig.adapter.lifecycle.termination_reason is TerminationReason.EXTERNAL
+    assert not rig.adapter.step(joint_action(rig.adapter)).ok
+    assert len(rig.env.actions) == 4
+
+
+def test_the_public_tool_list_is_told_for_a_gated_adapter_only():
+    with pytest.raises(TypeError, match="GatedLiberoAdapter"):
+        public_tool_specs(object())
