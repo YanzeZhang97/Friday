@@ -100,7 +100,11 @@ def test_a_program_in_its_worker_is_given_what_upstream_gives_it_in_one_process(
         assert fingerprint(isolated.result) == fingerprint(plain.result)
         assert isolated.stdout == plain.stdout
         assert fingerprint(without_durations(isolated.calls)) == fingerprint(without_durations(plain.calls))
-        assert fingerprint(isolated_rig.recorder.steps) == fingerprint(plain_rig.recorder.steps)
+        # The index of the tool call that was being served is the run entry's stamp: one process has none.
+        unstamped = lambda rows: [{key: value for key, value in row.items() if key != "call_index"} for row in rows]  # noqa: E731
+        assert fingerprint(unstamped(isolated_rig.recorder.steps)) == fingerprint(unstamped(plain_rig.recorder.steps))
+        assert {row["call_index"] for row in plain_rig.recorder.steps} == {None}
+        assert None not in {row["call_index"] for row in isolated_rig.recorder.steps}
 
 
 CATCHING = """

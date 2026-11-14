@@ -5,8 +5,11 @@ from __future__ import annotations
 import numpy as np
 from cap_harness.errors import ErrorCode
 
+from friday_agent.features import FeatureHost
 from friday_agent.lifecycle import TerminationReason
 from support import DONE, Rig, Scripted, joint_action, says, valid_spec
+from test_features import LIMITS, Tools
+from test_features import _spec as feature_spec
 
 NAME = "joint_progress"
 
@@ -240,3 +243,66 @@ def test_a_step_that_was_not_sent_is_not_judged(tmp_path):
     assert _step(rig).truncated
 
     assert len(monitor.calls) == 1
+
+
+# ------------------------------------------------------------- features the host computes
+def _watching(tmp_path, *, bind=True, **spec_options):
+    tools, monitor = Tools(), Scripted(says())
+    rig = Rig(tmp_path, monitors=[(feature_spec(**spec_options), monitor)])
+    if bind:
+        rig.adapter.bind_feature_host(
+            FeatureHost(
+                segment_text=tools.segment_text,
+                mask_to_point_cloud=tools.mask_to_point_cloud,
+                estimate_geometry=tools.estimate_geometry,
+                limits=LIMITS,
+                record=lambda row: rig.adapter.record_event("feature", row),
+            )
+        )
+    rig.reset()
+    return rig, monitor, tools
+
+
+def test_a_monitor_is_given_its_declared_feature_on_the_frame_of_each_of_its_checks(tmp_path):
+    rig, monitor, tools = _watching(tmp_path, every=5)
+
+    with rig.adapter.lifecycle.action("servo"):
+        for _ in range(10):
+            assert _step(rig, delta=0.01).ok
+
+    assert len(tools.segmented) == 2 and len(monitor.calls) == 2  # asked on the judged steps and on no other
+    rows = rig.recorder.monitors
+    assert [row["step_index"] for row in rows] == [5, 10] and all(row["validity"]["valid"] for row in rows)
+    given = [call["observation"]["inputs"]["feature.handle"] for call in monitor.calls]
+    assert [item["request_index"] for item in given] == [1, 2] and len(given[0]["candidates"]) == 2
+    assert [call["observation"]["times"]["feature.handle"] for call in monitor.calls] == [0.25, 0.5]
+    told = [row for row in rig.recorder.events if row["event"] == "feature"]
+    assert [(row["step_index"], row["monitor"], row["feature"], row["valid"]) for row in told] == [
+        (5, NAME, "handle", True),
+        (10, NAME, "handle", True),
+    ]
+
+
+def test_a_feature_that_nobody_computes_is_a_missing_input_and_the_judgement_is_unknown(tmp_path):
+    rig, monitor, _ = _watching(tmp_path, bind=False, every=5)
+
+    with rig.adapter.lifecycle.action("servo"):
+        for _ in range(5):
+            assert _step(rig, delta=0.01).ok
+
+    (row,) = rig.recorder.monitors
+    assert monitor.calls == [] and row["goal_status"] == "unknown"
+    assert row["validity"]["reasons"] == ["missing_input:feature.handle"]
+
+
+def test_the_requests_of_an_episode_are_counted_anew_after_a_reset(tmp_path):
+    rig, _, tools = _watching(tmp_path, every=5)
+    for _ in range(2):
+        with rig.adapter.lifecycle.action("servo"):
+            for _ in range(20):
+                assert _step(rig, delta=0.001).ok
+        rig.reset()
+
+    told = [row for row in rig.recorder.events if row["event"] == "feature"]
+    assert len(tools.segmented) == 8 and all(row["valid"] for row in told)  # four an episode: the limit of LIMITS
+    assert [row["request_index"] for row in told] == [1, 2, 3, 4, 1, 2, 3, 4]

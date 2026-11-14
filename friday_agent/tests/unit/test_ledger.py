@@ -514,3 +514,164 @@ def test_the_usage_of_the_implementation_model_is_recorded_apart(tmp_path):
     assert lines[1]["usage"] == _usage() and lines[0]["usage"] is None
     assert ledger.spent_tokens == 0 and len(ledger.entries) == 1  # nothing of it in the experimental ledger
     assert stat.S_IMODE(os.stat(path).st_mode) == 0o600
+
+
+# ------------------------------------------------------- the amended development clock (D41, item 4)
+def _amended(tmp_path):
+    """A ledger whose clock was started by a collection reset and then amended, as on 2026-11-13."""
+    ledger = _ledger(tmp_path)
+    _session(ledger, phase="rehearsal")
+    original = ledger.start_development_clock("first development reset: plan drawer-collection")
+    ledger.amend_development_clock(by="user", note="the user's instruction of 2026-11-13, item 4")
+    return ledger, original
+
+
+def _ready(ledger):
+    ledger.declare_interfaces_ready(
+        by="Agent A", note="A-0054", interfaces=("trajectory export", "camera inputs"), framework_version="0.4.0"
+    )
+
+
+def test_an_amendment_keeps_the_original_clock_start_and_opens_no_window(tmp_path):
+    ledger, original = _amended(tmp_path)
+    before = [entry for entry in ledger.entries if entry["entry"] != "development_clock_amendment"]
+    assert ledger.development_clock_started_at == original
+    assert [entry["entry"] for entry in before].count("development_clock_start") == 1
+    amendment = ledger.entries[-1]
+    assert amendment["entry"] == "development_clock_amendment" and amendment["original_start"] == original
+    assert amendment["by"] == "user" and "2026-11-13" in amendment["note"]
+    assert ledger.development_clock_amended is True
+    assert ledger.development_window_started_at is None and ledger.development_window_ends_at is None
+
+
+def test_an_amendment_changes_no_charge_and_no_earlier_entry(tmp_path):
+    ledger = _ledger(tmp_path)
+    _session(ledger, phase="rehearsal")
+    ledger.start_development_clock("first development reset")
+    spent, earlier = ledger.spent_tokens, [dict(entry) for entry in ledger.entries]
+    ledger.amend_development_clock(by="user", note="item 4")
+    assert ledger.spent_tokens == spent and spent > 0
+    assert [dict(entry) for entry in ledger.entries[: len(earlier)]] == earlier
+    assert ledger.summary()["sessions"] == 1
+
+
+def test_an_amendment_is_entered_once_and_says_who_gave_it_and_where(tmp_path):
+    ledger, _ = _amended(tmp_path)
+    with pytest.raises(ValueError, match="already amended"):
+        ledger.amend_development_clock(by="user", note="again")
+    other = _ledger(tmp_path / "other")
+    for by, note in (("", "note"), ("user", " ")):
+        with pytest.raises(ValueError, match="who gave it"):
+            other.amend_development_clock(by=by, note=note)
+    assert other.development_clock_amended is False
+
+
+def test_after_an_amendment_no_development_session_starts_before_the_interfaces_are_declared_ready(tmp_path):
+    ledger, _ = _amended(tmp_path)
+    count = len(ledger.entries)
+    with pytest.raises(LedgerRefusal) as refused:
+        _session(ledger, phase="development", role="actor")
+    assert refused.value.reasons == ("development_interfaces_not_declared_ready",)
+    assert len(ledger.entries) == count and ledger.development_window_started_at is None
+
+
+def test_the_readiness_entry_needs_an_amendment_and_names_what_is_ready(tmp_path):
+    plain = _ledger(tmp_path / "plain")
+    with pytest.raises(ValueError, match="amend"):
+        _ready(plain)
+    ledger, _ = _amended(tmp_path)
+    with pytest.raises(ValueError, match="names"):
+        ledger.declare_interfaces_ready(by="Agent A", note="n", interfaces=(), framework_version="0.4.0")
+    _ready(ledger)
+    entry = ledger.entries[-1]
+    assert entry["entry"] == "development_interfaces_ready" and entry["interfaces"] == ["trajectory export", "camera inputs"]
+    assert entry["framework_version"] == "0.4.0" and ledger.development_interfaces_ready is True
+    with pytest.raises(ValueError, match="already"):
+        _ready(ledger)
+
+
+def test_the_window_starts_at_the_first_development_actor_session_after_the_amendment(tmp_path):
+    ledger, original = _amended(tmp_path)
+    _ready(ledger)
+    assert ledger.development_window_started_at is None
+    _session(ledger, phase="development", role="actor")
+    kinds = [entry["entry"] for entry in ledger.entries]
+    assert kinds.count("development_window_start") == 1
+    assert kinds.index("development_window_start") < len(kinds) - 2  # before the session's own two entries
+    start = next(entry for entry in ledger.entries if entry["entry"] == "development_window_start")
+    assert ledger.development_window_started_at == start["time"] > original
+    assert ledger.development_window_ends_at == start["time"] + 8 * 3600
+    assert ledger.development_clock_started_at == original  # the original event is still told as it was
+    _session(ledger, phase="development", role="coordinator")
+    assert [entry["entry"] for entry in ledger.entries].count("development_window_start") == 1
+    again = _ledger(tmp_path)
+    assert again.development_window_started_at == start["time"] and again.development_clock_started_at == original
+
+
+def test_before_the_window_a_development_session_of_another_role_is_refused(tmp_path):
+    ledger, _ = _amended(tmp_path)
+    _ready(ledger)
+    with pytest.raises(LedgerRefusal) as refused:
+        _session(ledger, phase="development", role="coordinator")
+    assert refused.value.reasons == ("development_window_opens_with_an_actor_session",)
+    assert ledger.development_window_started_at is None
+
+
+def test_a_rehearsal_session_and_a_refused_session_do_not_start_the_window(tmp_path):
+    ledger, _ = _amended(tmp_path)
+    _ready(ledger)
+    _session(ledger, phase="rehearsal")
+    with pytest.raises(LedgerRefusal):
+        _session(ledger, phase="development", role="actor", estimate=10**9)
+    assert ledger.development_window_started_at is None
+
+
+def test_when_the_window_is_over_no_development_session_and_no_development_reset_starts(tmp_path):
+    ledger, _ = _amended(tmp_path)
+    _ready(ledger)
+    _session(ledger, phase="development", role="actor")
+    ledger.start_development_reset("plan drawer-revision-0002")  # inside the window: allowed
+    ledger._clock.now += 8 * 3600
+    with pytest.raises(LedgerRefusal) as refused:
+        _session(ledger, phase="development", role="actor")
+    assert refused.value.reasons == ("development_window_over",)
+    with pytest.raises(LedgerRefusal) as refused:
+        ledger.start_development_reset("plan drawer-revision-0003")
+    assert refused.value.reasons == ("development_window_over",)
+    _session(ledger, phase="report", role="final_report")  # the report has its own phase
+
+
+def test_after_an_amendment_a_development_reset_waits_for_the_window(tmp_path):
+    ledger, _ = _amended(tmp_path)
+    with pytest.raises(LedgerRefusal) as refused:
+        ledger.start_development_reset("plan drawer-revision-0002")
+    assert refused.value.reasons == ("development_window_not_started",)
+    _ready(ledger)
+    _session(ledger, phase="development", role="actor")
+    started = ledger.start_development_reset("plan drawer-revision-0002")
+    assert started == ledger.development_window_started_at
+    assert ledger.entries[-1]["entry"] == "development_reset" and "0002" in ledger.entries[-1]["reason"]
+
+
+def test_without_an_amendment_the_window_is_the_original_clock_and_its_eight_hours_bind(tmp_path):
+    ledger = _ledger(tmp_path)
+    started = ledger.start_development_reset("first development reset")
+    assert started == ledger.development_clock_started_at == ledger.development_window_started_at
+    assert ledger.development_window_ends_at == started + 8 * 3600
+    _session(ledger, phase="development", role="coordinator")  # no amendment: any role, as before
+    ledger._clock.now += 8 * 3600
+    with pytest.raises(LedgerRefusal) as refused:
+        _session(ledger, phase="development", role="actor")
+    assert refused.value.reasons == ("development_window_over",)
+
+
+def test_the_summary_tells_the_original_start_the_amendment_and_the_window(tmp_path):
+    ledger, original = _amended(tmp_path)
+    told = ledger.summary()
+    assert told["development_clock_started_at"] == original and told["development_clock_amended"] is True
+    assert told["development_window_started_at"] is None and told["development_interfaces_ready"] is False
+    _ready(ledger)
+    _session(ledger, phase="development", role="actor")
+    told = ledger.summary()
+    assert told["development_window_started_at"] == ledger.development_window_started_at
+    assert told["development_window_ends_at"] == ledger.development_window_ends_at

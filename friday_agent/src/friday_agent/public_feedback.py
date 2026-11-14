@@ -119,6 +119,16 @@ def monitor_inputs(
     for name, camera in observation.cameras.items():
         inputs[f"camera.{name}.rgb"] = _timed(camera.rgb, camera.timestamp_s)
         inputs[f"camera.{name}.depth_m"] = _timed(camera.depth_m, camera.timestamp_s)
+        # What turns a pixel and its depth into a point of the robot's frame.
+        inputs[f"camera.{name}.intrinsics"] = _timed(camera.intrinsics, camera.timestamp_s)
+        inputs[f"camera.{name}.pose"] = _timed(
+            {
+                "position": _floats(camera.camera_pose.position),
+                "quaternion_wxyz": _floats(camera.camera_pose.quaternion_wxyz),
+                "frame": camera.camera_pose.frame,
+            },
+            camera.timestamp_s,
+        )
     return inputs
 
 

@@ -1,0 +1,70 @@
+{
+ "name": "smoke_look",
+ "required_inputs": [
+  "robot.joint_positions",
+  "camera.agentview.depth_m",
+  "camera.agentview.intrinsics",
+  "feature.scene"
+ ],
+ "feature_pipeline": [
+  {
+   "name": "scene",
+   "module": "segment_text_geometry",
+   "camera": "agentview",
+   "prompt": "microwave",
+   "max_requests": 3
+  }
+ ],
+ "target_binding": {
+  "kind": "none"
+ },
+ "validity_and_freshness": {
+  "max_age_s": 0.2
+ },
+ "window_and_conditions": {},
+ "check_schedule": {
+  "every_n_steps": 5,
+  "deadline_s": null,
+  "confirm_hold_steps": null
+ },
+ "progress_window_steps": 5,
+ "recovery_map": {},
+ "parameter_sources": {
+  "target_binding": {
+   "origin": "human_input",
+   "ref": "friday_agent/README.md, framework register 0.4.0: the operator's smoke monitor"
+  },
+  "window_and_conditions": {
+   "origin": "human_input",
+   "ref": "friday_agent/README.md, framework register 0.4.0: the operator's smoke monitor"
+  },
+  "validity_and_freshness.max_age_s": {
+   "origin": "human_input",
+   "ref": "friday_agent/README.md, framework register 0.4.0: the operator's smoke monitor"
+  },
+  "check_schedule.every_n_steps": {
+   "origin": "human_input",
+   "ref": "friday_agent/README.md, framework register 0.4.0: the operator's smoke monitor"
+  },
+  "progress_window_steps": {
+   "origin": "human_input",
+   "ref": "friday_agent/README.md, framework register 0.4.0: the operator's smoke monitor"
+  },
+  "feature_pipeline.scene": {
+   "origin": "human_input",
+   "ref": "friday_agent/README.md, framework register 0.4.0: the operator's smoke monitor"
+  },
+  "feature_pipeline.scene.max_requests": {
+   "origin": "human_input",
+   "ref": "friday_agent/README.md, framework register 0.4.0: the operator's smoke monitor"
+  }
+ },
+ "api_and_code_versions": {
+  "friday_agent": "0.4.0"
+ },
+ "evidence_refs": [],
+ "counterexamples": [],
+ "validation_status": {
+  "state": "unvalidated"
+ }
+}

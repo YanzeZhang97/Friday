@@ -67,6 +67,8 @@ _FIXED_BY_LIMITS = ("horizon", "post_settle_steps", "run_observer")
 # request is the one acted on. ``declare_done`` comes last: it never overrides a doubt.
 _REQUEST_ORDER = ("stop_unknown", "recover", "cancel", "observe", "declare_done")
 _SET_BY_THE_RECORD = ("record", "event", "step_index", "time_s")
+# Requests the host makes while it serves a tool call of the program: told with the index of that call.
+_STAMPED_WITH_THE_CALL = ("provider_call", "feature")
 
 
 def _native_horizon(inner: Any) -> Any:
@@ -124,6 +126,8 @@ class GatedLiberoAdapter(LiberoAdapter):
         self._host_failures: list[dict[str, Any]] = []
         self._runners: tuple[MonitorRunner, ...] = ()
         self._monitor_host: Any = None
+        self._feature_host: Any = None
+        self._call_index: int | None = None
         self._spec_hashes: dict[str, str] = {}
         self._commanded_gripper: float | None = None
         self._latest_observation: Observation | None = None
@@ -255,6 +259,8 @@ class GatedLiberoAdapter(LiberoAdapter):
         for name in _SET_BY_THE_RECORD:
             if name in given:
                 raise ValueError(f"{name} is set by the record, not by the caller of record_event")
+        if event in _STAMPED_WITH_THE_CALL:
+            given.setdefault("call_index", self._call_index)
         self.tell_public(
             "on_event",
             {"event": event, **given, "step_index": self._elapsed_steps, "time_s": self.current_time_s},
@@ -333,6 +339,25 @@ class GatedLiberoAdapter(LiberoAdapter):
         """
         self._monitor_host = host
 
+    def bind_feature_host(self, host: Any) -> None:
+        """Say who computes the features the declarations ask the host for (``None``: nobody).
+
+        ``host.compute(spec, observation)`` returns the feature inputs of one
+        check. Without a host a declared feature is a missing input and the
+        judgement is ``unknown``. The run entry binds one for the episode it
+        opened and unbinds it when the run is over.
+        """
+        self._feature_host = host
+
+    def serving_call(self, index: int | None, name: str | None) -> None:
+        """The run entry's word on which tool call of the program the host is serving (``None``: none)."""
+        del name
+        self._call_index = index
+
+    @property
+    def call_index(self) -> int | None:
+        return self._call_index
+
     def _monitor_of_this_episode(self, spec: MonitorSpec, function: Any) -> MonitorFunction:
         if isinstance(function, MonitorSource):
             # Loaded in the monitor worker: its module-level code never runs in this process.
@@ -361,6 +386,9 @@ class GatedLiberoAdapter(LiberoAdapter):
         self._commanded_gripper = None
         self._latest_observation = None
         self._monitor_requests = []
+        self._call_index = None
+        if self._feature_host is not None:
+            self._feature_host.start_episode()
         try:
             observation = super().reset(task_ref, seed)
             metadata = self.task_metadata
@@ -509,6 +537,7 @@ class GatedLiberoAdapter(LiberoAdapter):
                 "time_s": observation.timestamp_s,
                 "phase": phase,
                 "action": None if scope is None else scope.name,
+                "call_index": self._call_index,
                 "command": {
                     "joint_target": tuple(float(value) for value in command.target),
                     "gripper_position": (
@@ -534,12 +563,16 @@ class GatedLiberoAdapter(LiberoAdapter):
         observation = self._latest_observation
         assert observation is not None
         scope = lifecycle.current_action()
+        inputs = monitor_inputs(
+            observation,
+            velocity_measured=JOINT_VELOCITY_KEY in self._raw_observation,
+            commanded_gripper=self._commanded_gripper,
+        )
+        if self._feature_host is not None and runner.due(self._elapsed_steps, force):
+            # Computed by the host on the frame of this check; the simulation waits meanwhile.
+            inputs.update(self._feature_host.compute(runner.spec, observation))
         update = runner.update(
-            inputs=monitor_inputs(
-                observation,
-                velocity_measured=JOINT_VELOCITY_KEY in self._raw_observation,
-                commanded_gripper=self._commanded_gripper,
-            ),
+            inputs=inputs,
             action_intent={
                 "action": None if scope is None else scope.name,
                 "joint_target": tuple(float(value) for value in action.arms[PRIMARY_ARM].target),
@@ -559,7 +592,13 @@ class GatedLiberoAdapter(LiberoAdapter):
             name = runner.spec.name
             self.tell_public(
                 "on_monitor",
-                {"monitor": name, "spec_hash": self._spec_hashes[name], "forced": force, **update.to_mapping()},
+                {
+                    "monitor": name,
+                    "spec_hash": self._spec_hashes[name],
+                    "forced": force,
+                    "call_index": self._call_index,
+                    **update.to_mapping(),
+                },
             )
         return update
 

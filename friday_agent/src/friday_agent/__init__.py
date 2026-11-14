@@ -27,8 +27,21 @@ gate (``libero_episode``); the simulator's whole state is kept for the host at
 the reset and at every step; every call of a perception or planning provider
 is written to the public record; the development clock starts immediately
 before the first development reset.
+
+0.4.0 (2026-11-13): the first development cycle (the user's instruction of
+that day). A public record is exported for inspection in the layout of ASPIRE
+v1's recorded runs, with upstream's own keyframe and overlay code
+(``trajectory``); a monitor can be given the camera calibration and features
+the host computes with a fixed perception module on the frames of its checks
+(``features``), within the campaign's limits; rows carry the index of the
+tool call the host was serving; the workers make the first call of the array
+reductions before a source runs; the host measures a development episode
+against its motion reference (``motion_score``); the ledger carries the
+amendment of the development clock and the window it opens; ``development``
+drives one cycle: prepare a workspace, run an actor session, run what it
+handed over.
 """
 
-FRAMEWORK_VERSION = "0.3.0"
+FRAMEWORK_VERSION = "0.4.0"
 
 __all__ = ["FRAMEWORK_VERSION"]

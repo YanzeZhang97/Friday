@@ -24,6 +24,18 @@ stops the session when the allowance is reached. Neither is a limit on a
 single request: the request that crosses the allowance is paid for, the
 ledger then records the overrun and starts nothing more. The usage of the
 implementation model is not in this ledger (:func:`record_implementation_usage`).
+
+The development clock. ``development_clock_start`` is the event of the first
+rule (the earlier of the first offline model call of the development phase or
+the first development reset) and is never rewritten. An *amendment* (the
+operator's entry of a ruling of the user, :meth:`UsageLedger.amend_development_clock`)
+separates what came before it from the development window: after it the
+window of the campaign's hours starts at the first development session of an
+actor, and only once the interfaces that session needs were declared ready
+(:meth:`UsageLedger.declare_interfaces_ready`). The amendment adds entries and
+changes none: the original start, every charge and every earlier entry stay.
+Once the window has started it binds: no development session and no
+development reset starts after its end.
 """
 
 from __future__ import annotations
@@ -117,12 +129,18 @@ class UsageLedger:
     """The ledger file of one cycle. Every change is one appended line."""
 
     def __init__(
-        self, path: Path, entries: list[dict[str, Any]], clock: Callable[[], float], rehearsals_of_campaign: int
+        self,
+        path: Path,
+        entries: list[dict[str, Any]],
+        clock: Callable[[], float],
+        rehearsals_of_campaign: int,
+        window_s: float,
     ) -> None:
         self.path = path
         self._entries = entries
         self._clock = clock
         self._rehearsals_of_campaign = rehearsals_of_campaign
+        self._window_s = window_s
 
     # ----------------------------------------------------------------- opening
     @classmethod
@@ -141,6 +159,7 @@ class UsageLedger:
         validate_campaign(campaign)
         path = Path(path)
         approved = campaign["rehearsal"]["approved_count"]
+        window_s = campaign["development_clock"]["hours"] * 3600.0
         head = {
             "entry": "open",
             "schema": SCHEMA,
@@ -155,9 +174,9 @@ class UsageLedger:
                 raise ValueError(f"{path} is not the ledger of this campaign and its allowance")
             if type(entries[0].get("rehearsals_approved")) is not int:
                 raise ValueError(f"{path} does not say how many rehearsals it was opened with")
-            return cls(path, entries, clock, approved)
+            return cls(path, entries, clock, approved, window_s)
         path.parent.mkdir(parents=True, exist_ok=True, mode=0o700)
-        ledger = cls(path, [], clock, approved)
+        ledger = cls(path, [], clock, approved, window_s)
         ledger._append({**head, "rehearsals_approved": approved}, create=True)
         return ledger
 
@@ -250,13 +269,58 @@ class UsageLedger:
             return ("rehearsal_already_used",)
         return ()
 
+    def _first(self, kind: str) -> dict[str, Any] | None:
+        return next((entry for entry in self._entries if entry["entry"] == kind), None)
+
     @property
     def development_clock_started_at(self) -> float | None:
-        """When the development clock started, or None. A rehearsal does not start it."""
-        for entry in self._entries:
-            if entry["entry"] == "development_clock_start":
-                return entry["time"]
-        return None
+        """When the development clock was first started, or None. A rehearsal does not start it.
+
+        This is the original event and stays what it was after an amendment;
+        what binds is :attr:`development_window_started_at`.
+        """
+        entry = self._first("development_clock_start")
+        return None if entry is None else entry["time"]
+
+    @property
+    def development_clock_amended(self) -> bool:
+        return self._first("development_clock_amendment") is not None
+
+    @property
+    def development_interfaces_ready(self) -> bool:
+        return self._first("development_interfaces_ready") is not None
+
+    @property
+    def development_window_started_at(self) -> float | None:
+        """When the development window of the campaign's hours started, or None.
+
+        Without an amendment it is the original clock start. After an
+        amendment it is the first development session of an actor that
+        started once the interfaces were declared ready.
+        """
+        if not self.development_clock_amended:
+            return self.development_clock_started_at
+        entry = self._first("development_window_start")
+        return None if entry is None else entry["time"]
+
+    @property
+    def development_window_ends_at(self) -> float | None:
+        started = self.development_window_started_at
+        return None if started is None else started + self._window_s
+
+    def _development_refusal(self, role: str | None, now: float) -> tuple[str, ...]:
+        """Why nothing of the development phase may start now; ``role`` is None for a reset."""
+        if self.development_clock_amended and self.development_window_started_at is None:
+            if role is None:
+                return ("development_window_not_started",)
+            if not self.development_interfaces_ready:
+                return ("development_interfaces_not_declared_ready",)
+            if role != "actor":
+                return ("development_window_opens_with_an_actor_session",)
+        ends = self.development_window_ends_at
+        if ends is not None and now >= ends:
+            return ("development_window_over",)
+        return ()
 
     def summary(self) -> dict[str, Any]:
         ends = self._ends()
@@ -272,6 +336,10 @@ class UsageLedger:
             "rehearsals_started": self.rehearsals_started(),
             "rehearsals_approved": self.rehearsals_approved,
             "development_clock_started_at": self.development_clock_started_at,
+            "development_clock_amended": self.development_clock_amended,
+            "development_interfaces_ready": self.development_interfaces_ready,
+            "development_window_started_at": self.development_window_started_at,
+            "development_window_ends_at": self.development_window_ends_at,
         }
 
     # ---------------------------------------------------------------- sessions
@@ -305,6 +373,74 @@ class UsageLedger:
             started = self._append({"entry": "development_clock_start", "reason": reason})["time"]
         return started
 
+    def amend_development_clock(self, *, by: str, note: str) -> dict[str, Any]:
+        """The operator's entry of a ruling that separates what came before from the development window.
+
+        Nothing is rewritten: the original clock start, every charge and every
+        earlier entry stay as they are. From this entry on the window of the
+        campaign's hours starts at the first development session of an actor
+        after the interfaces were declared ready.
+        """
+        if self.development_clock_amended:
+            raise ValueError("the development clock is already amended")
+        if not all(type(text) is str and text.strip() for text in (by, note)):
+            raise ValueError("an amendment says who gave it and where it is recorded")
+        return self._append(
+            {
+                "entry": "development_clock_amendment",
+                "by": by,
+                "note": note,
+                "original_start": self.development_clock_started_at,
+                "window_starts_at": "first_development_actor_session_after_interfaces_ready",
+                "kept": ["original_clock_start", "token_charges", "episode_history"],
+            }
+        )
+
+    def declare_interfaces_ready(
+        self, *, by: str, note: str, interfaces: tuple[str, ...], framework_version: str
+    ) -> dict[str, Any]:
+        """The operator's entry that the interfaces the first development actor session needs are there."""
+        if not self.development_clock_amended:
+            raise ValueError("only an amended clock waits for interfaces: amend the development clock first")
+        if self.development_interfaces_ready:
+            raise ValueError("the interfaces were already declared ready")
+        if not interfaces or not all(type(name) is str and name.strip() for name in interfaces):
+            raise ValueError("a readiness entry names the interfaces that are ready")
+        if not all(type(text) is str and text.strip() for text in (by, note, framework_version)):
+            raise ValueError("a readiness entry says who gave it, where it is recorded and for which framework version")
+        return self._append(
+            {
+                "entry": "development_interfaces_ready",
+                "by": by,
+                "note": note,
+                "interfaces": list(interfaces),
+                "framework_version": framework_version,
+            }
+        )
+
+    def development_reset_refusal(self) -> tuple[str, ...]:
+        """Why no reset of the development phase may start now; empty when one may. Nothing is entered."""
+        if not self.development_clock_amended and self.development_clock_started_at is None:
+            return ()  # the first reset starts the clock
+        return self._development_refusal(None, self._clock())
+
+    def start_development_reset(self, reason: str) -> float:
+        """Record a reset of the development phase and return when the window started; refuse outside it.
+
+        Without an amendment the first such reset starts the clock, as before.
+        After an amendment a reset does not open the window: an actor session does.
+        """
+        now = self._clock()
+        if not self.development_clock_amended:
+            self.start_development_clock(reason)
+        refusal = self._development_refusal(None, now)
+        if refusal:
+            raise LedgerRefusal(refusal)
+        self._append({"entry": "development_reset", "reason": reason})
+        started = self.development_window_started_at
+        assert started is not None
+        return started
+
     def start_session(
         self,
         *,
@@ -323,10 +459,21 @@ class UsageLedger:
         reasons = list(self.blocked)
         if not reasons and estimate_tokens > self.remaining_tokens:
             reasons.append("estimate_beyond_what_is_left")
+        if not reasons and phase == "development":
+            reasons.extend(self._development_refusal(role, self._clock()))
         if reasons:
             raise LedgerRefusal(tuple(reasons))
         if phase == "development":
-            self.start_development_clock("first offline model call of the development phase")
+            if not self.development_clock_amended:
+                self.start_development_clock("first offline model call of the development phase")
+            elif self.development_window_started_at is None:
+                self._append(
+                    {
+                        "entry": "development_window_start",
+                        "reason": "first development actor session after the amendment",
+                        "role": role,
+                    }
+                )
         session = uuid.uuid4().hex
         self._append(
             {

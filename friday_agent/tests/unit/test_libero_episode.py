@@ -104,7 +104,7 @@ class Stage:
         self.success_from_step = success_from_step
         self.answering = {"sam3", "pyroki"}
 
-    def build_adapter(self, plan, *, sink, recorder):
+    def build_adapter(self, plan, *, sink, recorder, monitors=()):
         self.built += 1
         registry = FakeTaskRegistry(self.root / "hidden_task_definition.bddl")
 
@@ -114,7 +114,13 @@ class Stage:
             return env
 
         adapter = GatedLiberoAdapter(
-            registry=registry, env_factory=factory, sink=sink, limits=plan.limits, recorder=recorder, mode="collection_only"
+            registry=registry,
+            env_factory=factory,
+            sink=sink,
+            limits=plan.limits,
+            recorder=recorder,
+            monitors=monitors,
+            mode="monitored" if monitors else "collection_only",
         )
         return adapter, registry.metadata.task_ref
 
@@ -502,3 +508,201 @@ def test_a_watch_that_cannot_ask_the_driver_tells_nothing_and_does_not_fail():
         pass
 
     assert watch.describe() == {"before": None, "peak_used_mib": {}, "peak_minus_before_mib": {}, "samples": 0}
+
+
+# ------------------------------------------------------------------ a revision episode (0.4.0)
+MONITOR = """
+def monitor(public_observation, action_intent, public_receipt, short_term_state):
+    return {
+        "goal_status": "not_supported",
+        "progress_status": "opening",
+        "deviation_events": (),
+        "evidence_refs": (),
+        "request": "continue",
+    }
+"""
+DRAWER = {**REFERENCE, "joint": "cabinet_drawer_joint", "window_steps": 4}
+
+
+def _in_the_window(stage):
+    """The ledger of a cycle whose clock was amended and whose window an actor session has opened."""
+    ledger = stage.ledger()
+    ledger.start_development_clock("first development reset: plan drawer-collection")
+    ledger.amend_development_clock(by="user", note="test")
+    ledger.declare_interfaces_ready(by="Agent A", note="test", interfaces=("trajectory export",), framework_version="0.4.0")
+    session = ledger.start_session(
+        role="actor", phase="development", model="claude-opus-5-5", effort="xhigh", estimate_tokens=1000, claude_code_version="x"
+    )
+    usage = {"input_tokens": 1, "cache_creation_input_tokens": 1, "output_tokens": 1, "cache_read_input_tokens": 0}
+    ledger.end_session(session, status="ok", usage=usage, reconciled=True, raw={})
+    return ledger
+
+
+def _revision(tmp_path, **changes):
+    stage = Stage(tmp_path, purpose="development_revision")
+    register_motion_reference(stage.root, DRAWER)
+    if changes:
+        stage.plan = dataclasses.replace(stage.plan, **changes)
+    return stage
+
+
+def _with_monitor(stage, source=MONITOR):
+    from support import valid_spec
+
+    spec_file, source_file = stage.root.parent / "monitor_spec.json", stage.root.parent / "monitor.py"
+    spec_file.write_text(json.dumps(valid_spec().to_mapping()))
+    source_file.write_text(source)
+    stage.plan = dataclasses.replace(
+        stage.plan,
+        monitor_spec=spec_file,
+        monitor_spec_sha256=hashlib.sha256(spec_file.read_bytes()).hexdigest(),
+        monitor_source=source_file,
+        monitor_source_sha256=hashlib.sha256(source_file.read_bytes()).hexdigest(),
+    )
+    return stage
+
+
+def test_a_revision_episode_waits_for_the_development_window(tmp_path):
+    stage = _revision(tmp_path)
+    ledger = stage.ledger()
+    ledger.start_development_clock("first development reset: plan drawer-collection")
+    ledger.amend_development_clock(by="user", note="test")
+
+    assert _refused(stage).reasons == ("development_needs_the_ledger_of_the_cycle",)
+    assert _refused(stage, ledger=ledger).reasons == ("ledger:development_window_not_started",)
+    assert stage.built == 0 and [entry["entry"] for entry in ledger.entries].count("development_reset") == 0
+
+
+def test_a_revision_episode_in_the_window_is_entered_in_the_ledger_before_its_reset(tmp_path):
+    stage = _revision(tmp_path)
+    ledger = _in_the_window(stage)
+
+    summary = stage.run(ledger=ledger)
+
+    assert summary["valid"] and summary["development_window_started_at"] == ledger.development_window_started_at
+    resets = [entry for entry in ledger.entries if entry["entry"] == "development_reset"]
+    assert len(resets) == 1 and resets[0]["reason"] == "plan episode"
+    # The original clock start is what it was, and it is not this reset.
+    assert summary["development_clock_started_at"] is None
+    assert [entry["entry"] for entry in ledger.entries].count("development_clock_start") == 1
+
+
+def test_a_revision_episode_after_the_window_is_refused(tmp_path):
+    stage = _revision(tmp_path)
+    ledger = _in_the_window(stage)
+    ledger._clock = lambda: ledger.development_window_ends_at + 1.0
+
+    assert _refused(stage, ledger=ledger).reasons == ("ledger:development_window_over",)
+
+
+def test_a_revision_episode_runs_the_monitor_its_plan_names(tmp_path):
+    stage = _with_monitor(_revision(tmp_path))
+
+    summary = stage.run(ledger=_in_the_window(stage))
+
+    assert summary["valid"], summary
+    rows = [row for row in stage.public() if row["record"] == "monitor"]
+    assert len(rows) == 8 and {row["monitor"] for row in rows} == {"joint_progress"}
+    assert stage.public()[0]["mode"] == "monitored"
+    assert summary["plan"]["monitor_source_sha256"] == stage.plan.monitor_source_sha256
+
+
+@pytest.mark.parametrize("which", ["monitor_source", "monitor_spec"])
+def test_a_monitor_that_is_not_the_one_the_plan_names_is_refused(tmp_path, which):
+    stage = _with_monitor(_revision(tmp_path))
+    getattr(stage.plan, which).write_text("changed after the plan was written")
+
+    assert _refused(stage, ledger=_in_the_window(stage)).reasons == ("monitor_is_not_the_one_the_plan_names",)
+
+
+def test_a_plan_names_a_monitor_by_all_four_of_its_entries_or_by_none(tmp_path):
+    stage = _with_monitor(_revision(tmp_path))
+    with pytest.raises(ValueError, match="monitor"):
+        dataclasses.replace(stage.plan, monitor_spec=None)
+
+
+def test_a_development_episode_is_measured_against_the_motion_reference_for_the_host_only(tmp_path):
+    stage = _with_monitor(_revision(tmp_path))
+
+    summary = stage.run(ledger=_in_the_window(stage))
+
+    motion = summary["motion"]
+    # The stand-in's hidden joint moves by -0.002 a step, which this reference calls opening.
+    assert motion["control_steps"] == 8 and motion["net_displacement"] == pytest.approx(0.016)
+    assert motion["monitors"]["joint_progress"]["over_its_own_window"]["confusion"] == {"opening|opening": 5}
+    assert "series" not in motion  # the measurement is in motion.json, beside the host's record
+    assert (stage.root / "host_only" / "episode" / "motion.json").is_file()
+    assert not list((stage.root / "public").rglob("motion.json"))
+    for row in stage.public():
+        assert "net_displacement" not in json.dumps(row)
+
+
+def test_a_reference_that_cannot_be_measured_is_told_to_the_host_and_does_not_undo_the_episode(tmp_path):
+    stage = Stage(tmp_path, purpose="development_revision")
+    register_motion_reference(stage.root, REFERENCE)  # names a joint the stand-in does not have
+
+    summary = stage.run(ledger=_in_the_window(stage))
+
+    assert summary["valid"] and summary["motion"] == {"error": "ValueError"}
+
+
+def test_a_preflight_is_not_measured_against_the_motion_reference(tmp_path):
+    stage = Stage(tmp_path)
+    register_motion_reference(stage.root, DRAWER)
+
+    assert "motion" not in stage.run()
+
+
+# ------------------------------------------------------- the operator's smoke of the monitor path
+def test_the_monitor_smoke_plan_names_the_operators_monitor_on_the_preflight_scene():
+    smoke = plans()["monitor-smoke"]
+
+    assert (smoke.suite, smoke.task_id, smoke.purpose, smoke.step_budget) == ("libero_90", 33, "deployment_smoke", 150)
+    assert smoke.monitored and smoke.program.name == "deployment_smoke.py"
+    assert hashlib.sha256(smoke.monitor_source.read_bytes()).hexdigest() == smoke.monitor_source_sha256
+    assert hashlib.sha256(smoke.monitor_spec.read_bytes()).hexdigest() == smoke.monitor_spec_sha256
+    spec = libero_episode.spec_from_json(smoke.monitor_spec.read_text())
+    assert [entry["name"] for entry in spec.feature_requests()] == ["scene"]
+    assert {source["origin"] for source in spec.parameter_sources.values()} == {"human_input"}  # the operator's, not an actor's
+    assert "camera.agentview.depth_m" in spec.required_inputs and spec.check_schedule["confirm_hold_steps"] is None
+
+
+def test_the_operators_smoke_monitor_judges_from_a_frame_and_a_feature_in_its_worker(tmp_path):
+    from friday_agent.features import FeatureLimits
+
+    smoke = plans()["monitor-smoke"]
+    stage = Stage(tmp_path)
+    stage.plan = dataclasses.replace(
+        stage.plan,
+        monitor_spec=smoke.monitor_spec,
+        monitor_spec_sha256=smoke.monitor_spec_sha256,
+        monitor_source=smoke.monitor_source,
+        monitor_source_sha256=smoke.monitor_source_sha256,
+    )
+
+    summary = stage.run(feature_limits=FeatureLimits.of_campaign(CAMPAIGN))
+
+    assert summary["valid"], summary
+    (row,) = [row for row in stage.public() if row["record"] == "monitor"]  # eight steps, judged every fifth
+    assert row["validity"] == {"valid": True, "reasons": []} and row["request"] == "continue"
+    refs = dict(item.split("=") for item in row["evidence_refs"])
+    assert refs["check"] == "1" and refs["depth"] == "2x2" and refs["candidates"] == "1" and refs["request"] == "1"
+    (asked,) = [row for row in stage.public() if row.get("event") == "feature"]
+    assert asked["prompt"] == "microwave" and asked["valid"] is True
+    assert stage.sam3.calls == 2  # one for the program, one for the monitor
+
+
+def test_a_monitored_plan_without_the_limits_of_the_campaign_is_refused_before_any_reset(tmp_path):
+    smoke = plans()["monitor-smoke"]
+    stage = Stage(tmp_path)
+    stage.plan = dataclasses.replace(
+        stage.plan,
+        monitor_spec=smoke.monitor_spec,
+        monitor_spec_sha256=smoke.monitor_spec_sha256,
+        monitor_source=smoke.monitor_source,
+        monitor_source_sha256=smoke.monitor_source_sha256,
+    )
+
+    summary = stage.run()
+
+    assert summary["refused"] == ["feature_limits_not_given:smoke_look"] and stage.envs == []

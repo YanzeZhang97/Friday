@@ -1,0 +1,445 @@
+"""The development cycle's driver, with a stand-in for the client: no model is called by these tests.
+
+What is tested is what the driver itself decides: what an actor is handed and
+what it is not, what is taken from its workspace, how the host tells that an
+image reached the session, and how what the actor wrote becomes the plan of
+the next episode.
+"""
+
+from __future__ import annotations
+
+import base64
+import hashlib
+import json
+import os
+import shutil
+import stat
+from pathlib import Path
+
+import pytest
+
+from friday_agent import development
+from friday_agent.campaign import load_campaign
+from friday_agent.development import (
+    ACTOR_SYSTEM,
+    delivery_report,
+    image_reads,
+    prepare_workspace,
+    revision_plan,
+    run_actor,
+    take_output,
+    task_text,
+)
+from friday_agent.ledger import UsageLedger
+from friday_agent.libero_episode import HOST_ONLY_KEYS, EpisodePlan
+from friday_agent.rehearsal import places
+from friday_agent.roles import FILE_TOOLS, RoleHome
+from support import permissive_umask, valid_spec
+from test_trajectory import PROGRAM, write_record
+
+CAMPAIGN = load_campaign(Path(__file__).resolve().parents[2] / "configs" / "campaign-w0.yaml")
+FAKE = Path(__file__).resolve().parents[1] / "fake_client.py"
+MODEL = "claude-opus-5-5"
+LANGUAGE = "Open the thing"
+LIMITS = {"step_budget": 2000, "settle_steps": 10, "wall_clock_s": 1800.0}
+KEY = b"the key of the host"
+INIT = {"type": "system", "subtype": "init", "model": MODEL, "tools": list(FILE_TOOLS), "mcp_servers": [], "plugins": []}
+USAGE = {"inputTokens": 100, "cacheCreationInputTokens": 20, "outputTokens": 30, "cacheReadInputTokens": 1000}
+RESULT = {"type": "result", "subtype": "success", "is_error": False, "result": "done", "modelUsage": {MODEL: USAGE}}
+REVISED = "moved = move_to_joints([0.1, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0])\nresult = {'moved': moved.ok}\n"
+KEYFRAME = "episodes/0001/media/keyframes/000008-after-move-to-pose/agentview.png"
+
+
+class Stage:
+    """A run root with one finished episode on record, a configuration directory and the stand-in client."""
+
+    def __init__(self, tmp_path: Path) -> None:
+        client = tmp_path / "client"
+        (client / "bin").mkdir(parents=True)
+        shutil.copy(FAKE, client / "bin" / "claude")
+        self.where = places(tmp_path / "run", tmp_path / "config", tmp_path / "cycle" / "ledger.jsonl")
+        for directory in (self.where.config, self.where.host_only, self.where.workspaces):
+            directory.mkdir(parents=True, exist_ok=True)
+        self.record = write_record(self.where.public / "drawer-collection")
+        self.home = RoleHome(client_dir=client, client_name="claude", config_dir=self.where.config, host_dir=self.where.host_only)
+        # What only the host knows of the episode: none of it may reach a workspace.
+        hidden = self.where.host_only / "drawer-collection"
+        hidden.mkdir()
+        (hidden / "evaluation.json").write_text('{"task_success": false, "declared_done": false}')
+        (self.where.host_only / "motion_reference.json").write_text('{"joint": "a_joint_only_the_host_names", "epsilon_q": 0.002}')
+
+    def prepare(self, session="0001", **options):
+        options.setdefault("check_key", KEY)
+        return prepare_workspace(
+            self.where,
+            session=session,
+            language=LANGUAGE,
+            api_text="# Public tools of a program\n\n## move_to_pose(target_pose, tolerance=0.01, max_steps=120)\n",
+            episodes={"0001": (self.record, PROGRAM)},
+            limits=LIMITS,
+            **options,
+        )
+
+    def ledger(self, *, window=True) -> UsageLedger:
+        ledger = UsageLedger.open(self.where.ledger, campaign=CAMPAIGN)
+        if window and not ledger.development_clock_amended:
+            ledger.start_development_clock("first development reset: plan drawer-collection")
+            ledger.amend_development_clock(by="user", note="test")
+            ledger.declare_interfaces_ready(by="Agent A", note="test", interfaces=("export",), framework_version="0.4.0")
+        return ledger
+
+    def play(self, *steps) -> None:
+        scenario = {"sessions": [{"when": "actor of Friday", "steps": [{"event": INIT}, *steps, {"event": RESULT}]}]}
+        (self.where.config / "scenario.json").write_text(json.dumps(scenario))
+
+    def texts(self, workspace: Path) -> dict[str, str]:
+        found = {}
+        for path in sorted(workspace.rglob("*")):
+            if path.is_file() and path.suffix != ".png":
+                found[str(path.relative_to(workspace))] = path.read_text()
+        return found
+
+
+def _write(path: str, text: str) -> dict:
+    return {"write": {"path": path, "text": text}}
+
+
+def _read_events(tool_id: str, path: str, *, image: bool = True) -> list[dict]:
+    """The two events of a Read of ``path`` in the client's stream: the request and what came back."""
+    content = (
+        [{"type": "image", "source": {"type": "base64", "media_type": "image/png", "data": base64.b64encode(b"png" * 40).decode()}}]
+        if image
+        else "File does not exist."
+    )
+    return [
+        {"event": {"type": "assistant", "message": {"content": [{"type": "tool_use", "id": tool_id, "name": "Read", "input": {"file_path": path}}]}}},
+        {"event": {"type": "user", "message": {"content": [{"type": "tool_result", "tool_use_id": tool_id, "content": content}]}}},
+    ]
+
+
+# ------------------------------------------------------------------------- what an actor is handed
+def test_the_workspace_holds_the_task_the_tools_the_guide_and_the_exported_episode(tmp_path):
+    stage = Stage(tmp_path)
+
+    handed = stage.prepare()
+
+    workspace = handed.workspace
+    assert workspace == stage.where.workspaces / "dev-0001-actor"
+    assert sorted(path.name for path in workspace.iterdir()) == ["api.md", "episodes", "monitor_guide.md", "out", "task.md"]
+    assert list((workspace / "out").iterdir()) == []
+    episode = workspace / "episodes" / "0001"
+    for name in ("README.md", "INDEX.md", "source/program.py", "trace/events.jsonl", "episode/steps.csv"):
+        assert (episode / name).is_file(), name
+    assert (workspace / KEYFRAME).is_file() and (episode / "source/program.py").read_text() == PROGRAM
+    task = (workspace / "task.md").read_text()
+    assert LANGUAGE in task and "episodes/0001" in task and "/work/out" in task
+
+
+def test_nothing_of_the_hosts_side_is_in_the_workspace(tmp_path):
+    stage = Stage(tmp_path)
+
+    workspace = stage.prepare().workspace
+
+    for name, text in stage.texts(workspace).items():
+        for key in sorted(HOST_ONLY_KEYS - {"seed", "info", "done", "joints"}):
+            assert f'"{key}"' not in text, (name, key)
+        for word in ("task_success", "a_joint_only_the_host_names", "epsilon_q", "motion_reference", "host_only", str(tmp_path)):
+            assert word not in text, (name, word)
+    assert not [path for path in workspace.rglob("*") if path.is_symlink()]
+
+
+def test_the_check_codes_are_the_hosts_and_the_manifest_names_every_file_that_was_handed(tmp_path):
+    stage = Stage(tmp_path)
+
+    with permissive_umask():
+        handed = stage.prepare()
+
+    assert set(handed.codes) == {str(path.relative_to(handed.workspace)) for path in handed.workspace.rglob("*.png")}
+    for name, text in stage.texts(handed.workspace).items():
+        assert not [code for code in handed.codes.values() if code in text], name
+    directory = stage.where.host_only / "dev" / "0001"
+    manifest = json.loads((directory / "handover.json").read_text())
+    files = {entry["path"]: entry["sha256"] for entry in manifest["files"]}
+    on_disk = {str(path.relative_to(handed.workspace)) for path in handed.workspace.rglob("*") if path.is_file()}
+    assert set(files) == on_disk and files["task.md"] == hashlib.sha256((handed.workspace / "task.md").read_bytes()).hexdigest()
+    assert json.loads((directory / "check_codes.json").read_text()) == handed.codes
+    for name in ("handover.json", "check_codes.json"):
+        assert stat.S_IMODE(os.stat(directory / name).st_mode) == 0o600
+    assert manifest["session"] == "0001" and manifest["episodes"] == ["0001"] and manifest["feedback"] == []
+
+
+def test_a_session_is_prepared_once(tmp_path):
+    stage = Stage(tmp_path)
+    stage.prepare()
+
+    with pytest.raises(FileExistsError):
+        stage.prepare()
+
+
+def test_the_task_says_what_to_hand_over_and_not_what_the_operator_found():
+    text = task_text(language=LANGUAGE, episodes=("0001",), limits=LIMITS, previous=False, feedback=())
+
+    for name in ("analysis.md", "program.py", "changes.md", "check code", "monitor.py"):
+        assert name in text
+    assert "2000 control steps" in text and "30 minutes" in text
+    assert "not told whether" in text
+    # The operator read the first episode before any actor did; nothing of that reading is in the task.
+    for word in ("wrist", "timeout", "max_steps", "tolerance", "rad/s", "waypoint", "interpolat", "handle", "joint 7"):
+        assert word not in text.lower(), word
+
+
+def test_a_later_session_is_handed_its_own_earlier_work_and_the_feedback_that_was_released(tmp_path):
+    stage = Stage(tmp_path)
+    earlier = tmp_path / "earlier-out"
+    earlier.mkdir()
+    (earlier / "analysis.md").write_text("what I read in episode 0001")
+    (earlier / "link").symlink_to(stage.where.host_only / "motion_reference.json")
+
+    handed = stage.prepare(session="0002", previous_out=earlier, feedback=("Episode 0041: at its end the task was completed.",))
+
+    workspace = handed.workspace
+    assert (workspace / "previous" / "analysis.md").read_text() == "what I read in episode 0001"
+    assert not (workspace / "previous" / "link").exists()  # a link is never copied
+    assert "Episode 0041: at its end the task was completed." in (workspace / "feedback.md").read_text()
+    task = (workspace / "task.md").read_text()
+    assert "previous/" in task and "feedback.md" in task
+    manifest = json.loads((stage.where.host_only / "dev" / "0002" / "handover.json").read_text())
+    assert manifest["feedback"] == ["Episode 0041: at its end the task was completed."]
+
+
+# --------------------------------------------------------------------------- the actor's session
+def test_the_actor_session_opens_the_development_window_and_its_work_is_taken_by_the_host(tmp_path):
+    stage = Stage(tmp_path)
+    handed = stage.prepare()
+    code = handed.codes[KEYFRAME]
+    stage.play(
+        *_read_events("toolu_1", f"/work/{KEYFRAME}"),
+        _write("/work/out/program.py", REVISED),
+        _write("/work/out/analysis.md", f"| {KEYFRAME} | {code} | step 50 | call 4 | the arm stopped short |"),
+        _write("/work/out/changes.md", "one change"),
+    )
+    ledger = stage.ledger()
+
+    told = run_actor(stage.where, CAMPAIGN, session="0001", ledger=ledger, home=stage.home)
+
+    assert told["status"] == "ok" and ledger.development_window_started_at is not None
+    assert told["window"]["started_at"] == ledger.development_window_started_at
+    assert [entry["path"] for entry in told["handed_over"]] == ["analysis.md", "changes.md", "program.py"]
+    kept = stage.where.host_only / "dev" / "0001" / "actor_out"
+    assert (kept / "program.py").read_text() == REVISED
+    assert told["handed_over"][2]["sha256"] == hashlib.sha256(REVISED.encode()).hexdigest()
+    assert told["images"] == {
+        "read": 1,
+        "delivered": 1,
+        "not_delivered": [],
+        "codes_quoted": 1,
+        "quoted_and_delivered": [KEYFRAME],
+        "quoted_but_not_read": [],
+    }
+    assert json.loads((stage.where.host_only / "dev" / "0001" / "session.json").read_text())["status"] == "ok"
+    assert ledger.spent_tokens == 150
+
+
+def test_an_actor_session_is_not_started_before_the_interfaces_were_declared_ready(tmp_path):
+    stage = Stage(tmp_path)
+    stage.prepare()
+    stage.play()
+    ledger = UsageLedger.open(stage.where.ledger, campaign=CAMPAIGN)
+    ledger.start_development_clock("first development reset: plan drawer-collection")
+    ledger.amend_development_clock(by="user", note="test")
+
+    told = run_actor(stage.where, CAMPAIGN, session="0001", ledger=ledger, home=stage.home)
+
+    assert told["status"] == "not_started" and told["reasons"] == ["ledger:development_interfaces_not_declared_ready"]
+    assert ledger.development_window_started_at is None and ledger.spent_tokens == 0
+
+
+# ------------------------------------------------------------------- did an image reach the session
+def test_an_image_counts_as_delivered_when_the_read_returned_an_image_block(tmp_path):
+    stream = tmp_path / "stream.jsonl"
+    events = [step["event"] for step in (*_read_events("a", "/work/x/one.png"), *_read_events("b", "/work/x/two.png", image=False))]
+    events.append({"type": "assistant", "message": {"content": [{"type": "tool_use", "id": "c", "name": "Read", "input": {"file_path": "/work/task.md"}}]}})
+    stream.write_text("".join(json.dumps(event) + "\n" for event in events) + "not json\n")
+
+    reads = image_reads(stream)
+
+    assert [(read["path"], read["delivered"]) for read in reads] == [("x/one.png", True), ("x/two.png", False)]
+    assert reads[0]["media_type"] == "image/png" and reads[0]["bytes"] == 120
+
+
+def test_a_read_that_returned_words_about_the_file_is_not_a_delivered_image(tmp_path):
+    stream = tmp_path / "stream.jsonl"
+    words = [{"type": "text", "text": "This image could not be shown."}]
+    events = [
+        {"type": "assistant", "message": {"content": [{"type": "tool_use", "id": "a", "name": "Read", "input": {"file_path": "/work/x/one.png"}}]}},
+        {"type": "user", "message": {"content": [{"type": "tool_result", "tool_use_id": "a", "content": words}]}},
+    ]
+    stream.write_text("".join(json.dumps(event) + "\n" for event in events))
+
+    assert [(read["path"], read["delivered"]) for read in image_reads(stream)] == [("x/one.png", False)]
+
+
+def test_a_code_proves_an_image_only_when_that_image_was_delivered(tmp_path):
+    codes = {"a/one.png": "BCDF", "a/two.png": "GHJK", "a/three.png": "LMNP"}
+    reads = [{"path": "a/one.png", "delivered": True}, {"path": "a/three.png", "delivered": False}]
+
+    report = delivery_report(reads, codes, {"analysis.md": "one.png BCDF; two.png GHJK; three.png LMNP"})
+
+    assert report["read"] == 2 and report["delivered"] == 1 and report["not_delivered"] == ["a/three.png"]
+    assert report["codes_quoted"] == 3 and report["quoted_and_delivered"] == ["a/one.png"]
+    assert report["quoted_but_not_read"] == ["a/two.png"]
+
+
+# -------------------------------------------------------------------------- what is taken back
+def test_only_the_actors_own_regular_files_are_taken(tmp_path):
+    stage = Stage(tmp_path)
+    workspace = stage.prepare().workspace
+    (workspace / "out" / "program.py").write_text(REVISED)
+    (workspace / "out" / "stolen").symlink_to(stage.where.host_only / "motion_reference.json")
+    (workspace / "out" / "big.bin").write_bytes(b"x" * 300_000)
+
+    with permissive_umask():
+        taken = take_output(stage.where, "0001")
+
+    kept = stage.where.host_only / "dev" / "0001" / "actor_out"
+    assert [entry["path"] for entry in taken] == ["program.py"] and sorted(path.name for path in kept.iterdir()) == ["program.py"]
+    assert stat.S_IMODE(os.stat(kept / "program.py").st_mode) == 0o600
+
+
+# ----------------------------------------------------------------------- the plan of the next episode
+def _seed_plan(stage) -> EpisodePlan:
+    return EpisodePlan(
+        name="drawer-collection",
+        purpose="development_collection",
+        suite="libero_goal_swap",
+        task_id=0,
+        task_name="open_the_middle_drawer_of_the_cabinet",
+        init_mode="seeded",
+        seed=1,
+        program=stage.where.root / "seed.py",
+        program_sha256="0" * 64,
+        step_budget=2000,
+        wall_clock_s=1800.0,
+    )
+
+
+def test_the_next_episode_runs_the_hosts_copy_of_what_the_actor_wrote(tmp_path):
+    stage = Stage(tmp_path)
+    workspace = stage.prepare().workspace
+    (workspace / "out" / "program.py").write_text(REVISED)
+    take_output(stage.where, "0001")
+    (workspace / "out" / "program.py").write_text("changed after it was taken")
+
+    plan = revision_plan(stage.where, session="0001", name="drawer-dev-0002", seed_plan=_seed_plan(stage))
+
+    assert plan.purpose == "development_revision" and plan.name == "drawer-dev-0002" and not plan.monitored
+    assert plan.program == stage.where.host_only / "dev" / "0001" / "actor_out" / "program.py"
+    assert plan.program_sha256 == hashlib.sha256(REVISED.encode()).hexdigest()
+    assert (plan.suite, plan.task_id, plan.init_mode, plan.seed, plan.step_budget, plan.wall_clock_s) == (
+        "libero_goal_swap", 0, "seeded", 1, 2000, 1800.0,
+    )
+
+
+def test_a_monitor_runs_only_when_its_source_and_its_declaration_were_both_handed_over(tmp_path):
+    stage = Stage(tmp_path)
+    out = stage.prepare().workspace / "out"
+    (out / "program.py").write_text(REVISED)
+    (out / "monitor.py").write_text("def monitor(a, b, c, d):\n    return {}\n")
+    take_output(stage.where, "0001")
+    assert not revision_plan(stage.where, session="0001", name="drawer-dev-0002", seed_plan=_seed_plan(stage)).monitored
+
+    (out / "monitor_spec.json").write_text(json.dumps(valid_spec().to_mapping()))
+    shutil.rmtree(stage.where.host_only / "dev" / "0001" / "actor_out")
+    take_output(stage.where, "0001")
+    plan = revision_plan(stage.where, session="0001", name="drawer-dev-0002", seed_plan=_seed_plan(stage))
+
+    assert plan.monitored and plan.monitor_spec.name == "monitor_spec.json"
+    assert plan.monitor_source_sha256 == hashlib.sha256((out / "monitor.py").read_bytes()).hexdigest()
+
+
+def test_without_a_program_there_is_no_next_episode(tmp_path):
+    stage = Stage(tmp_path)
+    stage.prepare()
+    take_output(stage.where, "0001")
+
+    with pytest.raises(ValueError, match="program.py"):
+        revision_plan(stage.where, session="0001", name="drawer-dev-0002", seed_plan=_seed_plan(stage))
+
+
+def test_what_is_released_of_an_evaluation_is_one_bit():
+    evaluation = {
+        "complete": True,
+        "task_success": False,
+        "success_first_native_step": 412,
+        "success_at_some_step": True,
+        "declared_done": False,
+        "judgement": "missed_done",
+    }
+
+    told = development.end_of_episode_summary("0041", {**evaluation, "task_success": True})
+
+    assert told == "Episode 0041: at its end the task was completed."
+    assert development.end_of_episode_summary("0042", evaluation) == "Episode 0042: at its end the task was not" " completed."
+    for word in ("412", "missed", "some_step", "first"):
+        assert word not in told
+    # An evaluation that is not complete releases nothing, not a guess.
+    assert "no end-of-episode summary" in development.end_of_episode_summary("0003", {"complete": False, "task_success": None})
+
+
+def test_the_system_prompt_names_the_role_and_nothing_of_the_host():
+    assert "actor of Friday" in ACTOR_SYSTEM and "/work" in ACTOR_SYSTEM
+    assert "host" not in ACTOR_SYSTEM.lower() and development.ACTOR_PROMPT.startswith("Read /work/task.md")
+
+
+# ------------------------------------------------- a program is looked at before it costs an episode
+TOOLS = ("move_to_joints", "move_to_pose", "get_robot_state", "segment_text", "libero.get_task_metadata")
+
+
+def test_a_program_that_upstream_would_run_is_not_refused():
+    program = (
+        "import math\n"
+        "meta = libero.get_task_metadata()\n"
+        "state = get_robot_state()\n"
+        "moved = move_to_joints([math.pi / 4.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0])\n"
+        "result = {'moved': moved.ok, 'task': meta['task_ref']}\n"
+    )
+
+    assert development.program_refusal(program, TOOLS) is None
+    assert development.program_refusal(REVISED, TOOLS) is None
+
+
+@pytest.mark.parametrize(
+    ("program", "said"),
+    [
+        ("moved = move_to_joints([0.1)\n", "program rejected"),
+        ("import os\nresult = os.getcwd()\n", "program rejected"),
+        ("state = get_robot_state()\nresult = state.__class__\n", "program rejected"),
+        ("import numpy as np\nresult = 1\n", "program rejected"),
+        ("result = np.mean([1.0, 2.0])\n", "np"),
+        ("def f(x):\n    return isinstance(x, float)\nresult = f(1.0)\n", "isinstance"),
+        ("moved = move_to_point([0.1, 0.2, 0.3])\nresult = moved.ok\n", "move_to_point"),
+        ("   \n", "empty"),
+    ],
+)
+def test_a_program_that_cannot_run_is_refused_with_what_is_wrong_and_nothing_is_executed(program, said):
+    told = development.program_refusal(program, TOOLS)
+
+    assert told is not None and said in told
+
+
+def test_looking_at_a_program_runs_none_of_it(tmp_path):
+    marker = tmp_path / "ran"
+    program = f"result = open({str(marker)!r}, 'w')\nwhile True:\n    pass\n"
+
+    told = development.program_refusal(program, TOOLS)
+
+    assert told is not None and "open" in told and not marker.exists()
+
+
+def test_the_names_of_the_tools_are_part_of_what_the_host_records_of_a_hand_over(tmp_path):
+    stage = Stage(tmp_path)
+
+    stage.prepare(tool_names=TOOLS)
+
+    manifest = json.loads((stage.where.host_only / "dev" / "0001" / "handover.json").read_text())
+    assert manifest["tool_names"] == list(TOOLS)

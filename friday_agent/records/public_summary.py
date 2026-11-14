@@ -30,7 +30,13 @@ def summarise(public_dir):
     prog = next((r for r in rows if r.get("event") == "program_end"), {})
     steps = [r for r in rows if r["record"] == "step"]
     found = []
-    scan(rows, [], found)
+    for row in rows:
+        body = row
+        if row.get("event") in ("program_end", "run_manifest"):
+            # The program's own words (its result, what it printed, its calls) and the manifest are not
+            # the host's: a program may call a key of its own "done", as the one of 2026-11-13 16:06 did.
+            body = {key: value for key, value in row.items() if key not in ("result", "stdout", "calls", "manifest")}
+        scan(body, [str(row.get("seq"))], found)
     ctx = reset["observation"]["task_context"]
     return {
         "source": "public record only",

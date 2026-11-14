@@ -8,8 +8,8 @@ termination; an LLM prepares before episodes and analyses and revises afterwards
 to an offline experimental role (actor, coordinator, verifier, reporter). It says how the gate is built
 and where it is still open.
 
-State: **framework version 0.3.0, 2026-11-13 (committed together with this text on the user's instruction
-of about 14:45 CST; 0.2.0 is commit `ce7f5ad`, 0.2.1 is commit `b10db0e`, 0.2.2 is commit `8bdd367`).** Version 0.1.0 (2026-11-12, commit `5b0c910`, the first CPU prototype milestone) ran the code
+State: **framework version 0.4.0, 2026-11-13 (uncommitted; 0.2.0 is commit `ce7f5ad`, 0.2.1 is commit
+`b10db0e`, 0.2.2 is commit `8bdd367`, 0.3.0 is commit `3c999fd`).** Version 0.1.0 (2026-11-12, commit `5b0c910`, the first CPU prototype milestone) ran the code
 of a bundle in the process of the host. Since 0.2.0 the program and the monitors -- their loading
 included -- run in sandboxed worker processes, records are written to disk, the host has an evaluator,
 and there are a shared usage ledger, a launcher for offline roles and a rehearsal driver. Two
@@ -20,9 +20,12 @@ that loaded, judged every step and declared done (one session; see the two rehea
 0.3.0 three episodes have run on the real LIBERO simulator, all with programs the operator provided**:
 a deployment smoke, the microwave preflight (passes) and the collection episode of the drawer task with
 upstream's original seed program, whose reset started the development clock (see "First episodes on
-the real simulator"). **No monitor and no code written by an offline role has run on the real
-simulator.** The fake environment checks infrastructure only: no test and no rehearsal says that a real
-drawer is opened or that a real monitor judges it correctly.
+the real simulator"). **Since 0.4.0 two development cycles have been run** (the user's instruction of
+2026-11-13, about 14:45 CST, and message of about 17:15): twice an actor session inspected the exported
+episodes and handed over a revised program, and the host ran it as the next episode of the development
+batch, whose three episodes are now used (see "First development cycle"). **No monitor has been
+written by an actor or run on the real simulator.** The fake environment checks
+infrastructure only: no test and no rehearsal says that a real monitor judges a drawer correctly.
 
 ## What is in it
 
@@ -42,7 +45,12 @@ drawer is opened or that a real monitor judges it correctly.
 | `run.py` | Run entry `run_episode`: manifest and refusals before any reset; workers started and monitor sources loaded in the monitor worker before the reset; one program through upstream's `ProgramExecutor` in the program worker; public record; final evaluation for the host only. No code of the bundle runs in the host process. Since 0.3.0 `before_reset`, a call of the host immediately before the reset (where the development clock is started). |
 | `providers.py` | `RecordedProvider` (0.3.0): the proxy the host puts around a perception or planning provider it calls for a program. One public row per call: provider, method, real time, the request (large arrays by type, shape and digest), the whole result, or the type of the exception. |
 | `libero_episode.py` | Host entry for one planned episode on the real LIBERO simulator (0.3.0): `EpisodePlan` and the three plans without an offline role (`deployment-smoke`, `microwave-preflight`, `drawer-collection`); refusals before anything is built (used directory, another program than the plan names, another checkout of upstream than the pinned one, no rendering device named, a provider that does not answer; for a development plan also no ledger, a blocked ledger, no registered motion reference); `run_plan`; `protocol_check` (the two records against each other); `register_motion_reference` (host-only, written once); `GpuWatch`. `python -m friday_agent.libero_episode --plan NAME --run-root DIR` tells what would run, `--launch` runs it. |
+| `programs/monitor_smoke.py`, `monitor_smoke_spec.json` | The operator's smoke monitor and its declaration (0.4.0, plan `monitor-smoke`; not run yet). |
 | `programs/deployment_smoke.py` | The operator's smoke program: reads the robot, looks once, asks each provider once, turns one joint by 0.1 rad. Not the work of an experimental role and nothing about a task. |
+| `trajectory.py` | The export of a public record for inspection (0.4.0), in the layout of ASPIRE v1's recorded runs: keyframes and overlays written by upstream's own recorder code, a trace of spans, the steps, an index; a caption strip and a check code on every image. Reads the public record only. |
+| `features.py` | Features the host computes for a monitor (0.4.0): the fixed module `segment_text_geometry` on the frames of the monitor's checks, within the campaign's limits; every request a public row; a failed, late or over-limit request is not evidence. |
+| `motion_score.py` | The host's motion reference applied to an episode (0.4.0): the registered joint at every control step, labels over a window, a monitor's `progress_status` scored over its own window and over the reference window. Host-only. |
+| `development.py` | The development cycle (0.4.0): the workspace of an actor session and the host's record of what was handed; the session; the host's copy of what the actor wrote; whether images reached the session (the stream and the check codes); a look at the program before a reset; the plan of the next episode. `python -m friday_agent.development {amend,ready,prepare,actor,plan,episode,status}`. |
 | `rows.py` | Rows of a record on disk: `<name>.jsonl` and `arrays/<row>.npz`; nothing rounded; small arrays in the row, others in the archive with type, shape and SHA-256; a directory is written once; equal rows give equal files. |
 | `recording.py` | Public record: in memory, or `DiskPublicRecorder` (a public directory). |
 | `host_record.py` | `DiskHostSink` (the host's record, owner-only) and `evaluate_run`, the host-only evaluator: task success, first step of success, reward, and the agent's declaration against it (`true_done`, `false_done`, `missed_done`, `true_not_done`), written beside the host's record. |
@@ -59,8 +67,8 @@ cd friday_agent
 env -u PYTHONPATH PYTEST_DISABLE_PLUGIN_AUTOLOAD=1 ../../ASPIRE-v1/.venv-libero/bin/python -B -m pytest -q
 ```
 
-2026-11-13 13:13 CST, framework 0.3.0: **1341 passed** (1221 in `tests/unit`, 120 in `tests/contract`), no
-expected failure; 11:52 CST, framework 0.2.2 at commit `8bdd367`: 1269 passed (1149 + 120); 11:17 CST, framework 0.2.1 at commit `b10db0e`: 1242 passed (1122 + 120); 02:50 CST,
+2026-11-13 17:21 CST, framework 0.4.0: **1501 passed** (1375 in `tests/unit`, 126 in `tests/contract`), no
+expected failure (15:46 CST, before the monitor smoke plan: 1498); 13:13 CST, framework 0.3.0 at commit `3c999fd`: 1341 passed (1221 + 120); 11:52 CST, framework 0.2.2 at commit `8bdd367`: 1269 passed (1149 + 120); 11:17 CST, framework 0.2.1 at commit `b10db0e`: 1242 passed (1122 + 120); 02:50 CST,
 framework 0.2.0 at commit `ce7f5ad`: 1128 passed (1020 + 108). CPU only, Python 3.12.13, `cap_harness` 0.1.0 (editable, ASPIRE-v1 `fa00f0e` with patch
 0001), bubblewrap 0.6.1. About 340 of the tests start sandboxed worker processes; the suite took 25 s on a
 quiet machine, about a minute at a load average of 70 to 90, and 2 to 3 minutes above 100. The tests need
@@ -139,6 +147,18 @@ added until they were: two file-permission checks that had passed only because o
 (again; those tests now run under a permissive umask), the simulator's horizon of a plan whose own
 budget is smaller, and the count of failed provider calls. The tests of 0.3.0 were written after the
 code they test, not before it; that is why they were checked this way. Sources restored each time.
+
+**Mutation checks of 2026-11-13 (framework 0.4.0).** 49 breakages of the code of 0.4.0 (10 of the
+ledger's amended clock, 10 of the development driver, 8 of the host's features, 3 of the feature
+declarations, 6 of the export, 5 of the motion measurement, 4 of the revision plan, 2 of the gated
+adapter, 1 of the worker). 47 were caught at once. 2 were not, and tests were added until they were:
+a read that returns words about an image counted as a delivered image, and the one bit of an
+evaluation could have told more. The tests of 0.4.0 were written before the code they test, and the
+ledger, export, feature, scorer and plan tests were each seen to fail first; the tests of the
+development driver were written first but were first run after the module existed. Two tests were
+changed when they turned out to assume something upstream's contracts do not allow (an extent of zero,
+a successful segmentation without a result). The program check before a reset was added after this
+mutation run and is covered by tests only. Sources restored each time.
 
 ## Subscription rehearsal, 2026-11-13
 
@@ -383,6 +403,297 @@ monitor's inputs today are the robot's own readings; `features.py`, runbook sect
 batch runner with the coordinator's stopping rules and the `batch` section of the campaign; the
 initial-state audit. **The development clock is running while these are missing.**
 
+## First development cycle, 2026-11-13 (framework 0.4.0)
+
+The user's instruction of 2026-11-13, about 14:45 CST (in full in `docs/agents/agent-a.md`, A-0053;
+`PROJECT.md` D41): commit 0.3.0, then five updates -- reuse ASPIRE's trajectory-inspection workflow;
+check and connect the camera-input path of monitors; make monitoring parameters evolvable; amend the
+development clock transparently; run the first inspect-revise-rerun cycle. Commit of 0.3.0: `3c999fd`.
+
+### 1. Trajectory inspection: what is reused from ASPIRE v1
+
+`trajectory.py` exports one public record into the layout of ASPIRE v1's recorded runs
+(`docs/run-artifacts.md` and `src/cap_harness/artifacts.py` there), so that upstream's inspection
+order -- result of the program, trace of the calls, keyframes, overlays, steps -- carries over.
+
+| Convention of ASPIRE v1 | How it is reused here |
+| --- | --- |
+| `media/keyframes/NNNNNN-<label>/<camera>.png` with `metadata.json`, taken immediately before and after every motion call (`before-<tool>`, `after-<tool>`) | Written by upstream's own recorder code: `RunRecorder._keyframe` is borrowed onto a small object that has the attributes it reads. Same directory names, file names and metadata keys (a test compares them with what upstream's recorder writes for the same frame). The set of motion tools is upstream's (a test reads it from upstream's source). |
+| `media/overlays/sam3-NNNNNN-<camera>.png` with a `.json` of the candidates | Written by upstream's `RunRecorder._segmentation_overlay`, from the masks the public record keeps: same colours, boxes, labels, scores and candidate list (a test compares pixels and JSON). |
+| `trace/events.jsonl` (`span_start` / `span_end`, `span_id`, `parent_id`, `category` program or provider, `ok`, `duration_s`, `simulator_time_s`) and `trace/calls/call-NNNNNN-<name>/{input,output}.json` | Rebuilt from the public record: one span per tool call of the program, one nested span per perception or planning request made for it. Names and numbering follow upstream (`slug`). |
+| `episode/steps.jsonl`, `source/program.py`, `source/program-result.json`, `run.json` | Same names; the content is what the public record has. |
+| upstream's label for a still of a step (`step-NNNN`) | Used for the frames exported inside a long motion call, every 20 control steps: a role cannot play upstream's videos. |
+
+What differs, and is said in the `README.md` of every export: there is no `outcome.json` and no
+`evaluation/` (they hold the task's success); no video and no depth file (a file tool cannot read
+them); every image has a caption strip of 28 pixels below the unchanged frame (keyframe, call, step,
+simulator time, camera) and a four-character check code that is in the pixels and in no text of the
+export; `terminated` is left out of exported results (behind the gate it is always false); `steps.csv`
+gives the steps in a short form; `INDEX.md` ties calls, steps, results and images together. The
+record keeps a summary of a tool call's arguments and the whole request of a provider call. Rows
+written since 0.4.0 carry `call_index`, the index of the tool call the host was serving; the collection
+episode of 13:17 was recorded before that and is linked by the order of its rows (the export says so).
+More elaborate replay tooling was not built.
+
+### 2. The camera-input path of monitors: what was there and what was missing
+
+| Part | Found | Done in 0.4.0 |
+| --- | --- | --- |
+| Declaration | `required_inputs` could already name `camera.<name>.rgb` and `camera.<name>.depth_m`; `feature_pipeline` was free text that nothing read; nothing could be asked of a perception module | An entry of `feature_pipeline` that is a mapping asks the host for a feature (`feature.<name>` among the required inputs): a fixed module, a camera, a text prompt, optionally `max_requests`. Every such choice and number needs its source |
+| Input delivery | Frames reached the monitor's worker as arrays, but the calibration did not (no way from a pixel to a point), and **every reduction of an array (`min`, `mean`, `sum`, ...) failed in a worker**, for monitors and for programs: NumPy fetches a helper through an import on the first call, and upstream's executor gives a source no import (`'mappingproxy' object has no attribute '__import__'`, NumPy 1.26.4). No episode so far had called one | `camera.<name>.intrinsics` and `camera.<name>.pose` are inputs; the workers make the first call of each reduction before a source runs (`isolation/worker.py`, `warm_array_methods`) |
+| Scheduled perception | None: a monitor has no tool and nothing called a perception service for it | `features.py`: on each check of a monitor that declares features the host runs the fixed module `segment_text_geometry` -- the same `segment_text`, `mask_to_point_cloud` and `estimate_geometry` a program gets -- on the frame of that check, while the simulation waits, and hands over the candidates (score, box, mask pixels, point count, centre and extents in the robot's frame). Which candidate is the thing meant is the monitor's judgement. Every request is a public row (`feature`) with its duration; a request that failed, took longer than the limit or was beyond a limit is handed over as not valid and the check is `unknown` |
+
+No model is called by any of this: the module is code. The limits are the campaign's
+(`monitoring.resource_limits`, provisional, from the two SAM3 requests measured that day): 200
+perception requests an episode, 5 s a request, at least 5 control steps between two checks that ask
+for perception. A declaration that asks for more is refused before the reset. **Not shown: no
+monitor with a camera input or a feature has run on the real simulator;** the path was exercised on
+the stand-in with a stand-in segmentation, through the real worker processes.
+
+### 3. Monitoring parameters are the declaration's own
+
+Thresholds, temporal windows, the confirmation rule and the perception schedule of a monitor were
+already fields of its declaration with a source each; 0.4.0 adds the features and writes the rule
+down in the campaign configuration (`monitoring`) and in the guide an actor is handed: they are
+chosen by whoever writes the monitor and may be revised in a later session from the records.
+The host's motion reference is not one of them. It stays with the host (`host_only/`), and since
+0.4.0 `motion_score.py` applies it: the registered joint is read from the host's record at every
+control step (the continuous measurement is kept whole in `motion.json` of each development episode),
+labels are the net change over a window against a tolerance, and a monitor's `progress_status` is
+scored twice -- over the window its own declaration names and over the reference window. The
+benchmark's completion criterion is upstream's success predicate, unchanged. The reference is
+documented for the host in `~/friday-runs/w0-libero/host_only/evaluation-reference.md`, written
+before any monitored episode; its values (the user named them: 2 mm, 20 steps) are provisional and
+are used for the host's evaluation only.
+
+### 4. The development clock, amended
+
+The ledger of the cycle keeps entry 17 (`development_clock_start`, 2026-11-13 13:17:58 CST, the reset
+of the collection episode) as it was. Entry 18 is the amendment (by the user, entered by Agent A at
+15:39:37): what lies between that start and the first development actor session is integration and
+preparation; the window of eight hours starts at that session. Entry 19 is Agent A's declaration that
+the interfaces are ready (framework 0.4.0, with what was checked). Entry 20 is the start of the
+window, written by the ledger when the first actor session started: **2026-11-13 15:39:59 CST; the
+window ends at 23:39:59 CST.** No charge and no episode was removed: the six rehearsal sessions
+(395,826 tokens) and the three episodes of the afternoon are in the ledger and on disk as before; a
+copy of the ledger before the amendment is kept beside it. From the start of the window the ledger
+refuses a development session or a development reset after its end, and before it refused any
+development session until the readiness entry existed and any role but an actor as the first.
+
+### 5. The first inspect-revise-rerun cycle
+
+Run root as before (`~/friday-runs/w0-libero`); the driver's records are in `host_only/dev/0001/`
+(what was handed, the check codes, the host's copy of what the actor wrote, `session.json`), the
+actor's workspace in `workspaces/dev-0001-actor/`. Notices to the user: 15:40 CST before the model
+session, 16:06 CST before the PyRoki service and the rendering.
+
+**What the actor was handed** (80 files, 11 MB, reviewed by the operator before the session): the task
+text (`development.task_text`: the task as the robot was told it, the limits of an episode, what to
+inspect and what to hand over; it names no failure and no remedy), the documentation of the public
+tools as the framework registers it, the monitor guide, and the collection episode exported as
+`episodes/0001/` with upstream's seed program as `source/program.py`: 15 keyframes of two cameras,
+one overlay, the trace, the steps. Not handed: anything of `host_only/`, the motion reference, the
+host's evaluation of the collection episode, the operator's reading of 2026-11-10, any path of the
+host.
+
+**The actor session** (ledger session `81662fbf...`, 15:39:59 to 16:05 CST, 25 minutes of its 40):
+
+| | |
+| --- | --- |
+| Model, effort, client | `claude-opus-5-5` (the only model that answered), effort `xhigh` as sent (read from the client's transcript), Claude Code 2.1.325 -- the rehearsals ran on 2.1.323; the session's start-up record lists the same five file tools, no connector, no skill and the same built-in plugins as then |
+| Usage | 48 input + 249,055 cache creation + 160,623 output = **409,726 charged**; 2,609,720 cache reads not charged (kept in the ledger). The estimate before the start was 400,000. Ledger after it: 805,552 of 2,000,000 charged, 1,194,448 left, seven sessions |
+| Tools | 47 reads, 2 globs, 3 writes, 1 edit; no permission was denied |
+| Start-up context | The client's transcript holds none of the operator's markers (the research documents, `PROJECT.md`, the memory index, the diagnosis's commit, a host path, the registered joint). It holds the account's address, as in the rehearsals (accepted by the user on 2026-11-13) |
+
+**Did the images reach the session, and were they tied to the action log?** Yes, on both of the
+host's checks, which do not rest on what the session says of itself:
+
+- The session's stream shows 20 reads of PNG files, and each of the 20 returned a block of type
+  `image` (the content the model is sent). None returned words in place of an image.
+- The actor's `analysis.md` quotes 19 check codes. All 19 are the codes of images whose read was
+  delivered; none is the code of an image it did not read. A code exists in the pixels of its image
+  and in no text of the workspace.
+- Its table gives, for each of the 19 images, the step, the call, what it sees and the result of the
+  action, and these agree with the export's index (for instance the frame after the second
+  `move_to_pose`: step 181, call 6, `timeout` after 143 steps). It also used the images for what no
+  log holds: which face of the cabinet the handles are on, where a bottle stands beside them.
+
+**What the actor found in the collection episode** (its own reading of the public record; the operator
+gave it none):
+
+- The second `move_to_pose` (the turn of the gripper) returned `timeout` after 143 steps although the
+  program had asked for 400, with the arm still closing in on its target (0.124 m away at step 140,
+  0.079 m at 160, 0.027 m at 181) and 1,809 of the 2,000 steps unused. It notes that 143 is about the
+  24 steps of the commanded ramp plus the default 120, and that the record does not give the reason.
+- The joints move at no more than about 0.155 to 0.159 rad/s in both moves, so a turn of 1.17 rad
+  needs about 150 to 165 steps however it is asked for.
+- During the turn the hand swung 11 cm down and 7.5 cm toward the cabinet, and between steps 92 and
+  118 the gripper reading fell with the command unchanged: it reads this as a possible contact that
+  the images do not settle.
+- From the mask box and the camera model: the seed program's grasp point is at the robot-side end of
+  the handle bar and 2.5 cm above it; a bottle stands beside the corridor in front of the handle.
+- It says what it could not tell, among other things why the call timed out, and that the record does
+  not say whether the episode counts as a success.
+
+This agrees with the operator's reading of 2026-11-10 on why the call timed out (the arm was still
+moving at the speed cap when the call gave up, and the limit that applied was not the one the program
+asked for). It differs in one point: the actor reads a possible contact during the turn from the
+gripper reading, which the operator's replay had not found.
+The operator's reading was not in the workspace or in the session's context (see the table).
+
+**What the actor handed over.** `program.py` (638 lines, SHA-256 `9b65ec14...`), `analysis.md`,
+`changes.md`; no monitor ("nothing in the record yet tells a monitor reliably when the drawer is
+open"). The revision, by its own list: a motion is judged by the robot's state and the same target is
+asked again after a timeout instead of ending the program; the gripper is turned in free space in
+three steps of 30 degrees; exact orientation targets; a grasp point between the handle's standoffs
+and away from the bottle; a partly open gripper during the approach; the approach and the pull in
+short checked segments; release, retreat and a second segmentation to see what moved; up to four
+grasp attempts; and a result that records every try. Before the reset the host looked at the program
+without running it (`program_refusal`): nothing to refuse.
+
+**The rerun: episode `drawer-dev-0002`** (16:06:44 to 16:12:35 CST, 350 s; `libero_goal_swap:0`,
+`seeded`, seed 1, the same start state as the collection; `collection_only`, no monitor; framework code
+hash `44805f0b9e04`, bundle `62402b82034f`; ledger entry 23, `development_reset`). What the public
+record shows:
+
+| | |
+| --- | --- |
+| Episode | valid, no record failed; 1,137 native steps = 1,127 public + 10 settle; ended `program_end`, nothing declared; 69 tool calls, 21 PyRoki requests (none failed), no LLM call |
+| Perception | **All three `segment_text` calls failed** (`provider_unavailable` after three attempts each, HTTP 500 from the SAM3 service): the handle at the start, the bottle, and the handle again at the end. The program fell back, as the actor had written it, to the handle position it had recovered from the record of episode 0001. The start state is the same, so those numbers were right for this episode; they would not be for another one |
+| Turn | The gripper was turned at the free-space point in three moves of 65, 56 and 75 steps, each `success`; the descent and the pregrasp succeeded too. No timeout before the grasp (the collection episode had ended at this turn) |
+| Grasp | Three approach moves, then `close_gripper` (14 steps); the gripper reading settled at 0.17 with the command closed, which the program takes for holding |
+| Pull | Three segments of 4 cm each, `success` in 15, 15 and 14 steps with the reading unchanged; the fourth gained 2.7 cm and timed out after 121 steps with the reading falling, the fifth timed out with the reading at 0. The program's own measure: the hand moved 0.145 m along +y while it held |
+| After the pull | `set_gripper(0.7)` returned `unsupported` both times it was called (before the approach and for the release), so the gripper was never opened again; the two retreat moves timed out twice each (about 121 to 127 steps a try). The last frames show the hand still at the drawer front, and a bottle that stood beside the handle lying on the table |
+| The program's result | `outcome.done: true`, on its own evidence ("held the handle while the hand moved 0.145 m along +y"); its second look with the camera found nothing, because the request failed. This is the program's statement, not the host's evaluation |
+| Cost | GPU 0 +829 MiB at the peak and back to 27,140 MiB; host 1.9 GB; public record 4.2 GB, host's record 7 MB; no token |
+
+The host's evaluation of this episode, and its measurement against the motion reference (the first
+one made: the registered joint at each of the 1,127 steps), are in `host_only/drawer-dev-0002/`
+(`evaluation.json`, `summary.json`, `motion.json`). They are told to the user and are not written into
+this repository, a commit title or the memory index; the actor is told one bit of the evaluation, and
+only after its own reading of this episode is with the host.
+
+**Why the segmentation failed.** The SAM3 service's log (`~/.cache/cap_sam3.log`) shows a CUDA
+out-of-memory error at each of the nine attempts: GPU 1 holds the other tenant's job (25.3 GiB) and
+the SAM3 process (about 6 GiB during a request), and the 314 MiB a request then asks for were not
+free. Segmentation requests had succeeded at 13:10 and 13:17. This is a shortage of memory on a shared card,
+not a result about perception. The service was not restarted, moved or reconfigured, and nothing of
+the other tenant was touched: that needs the user's word.
+
+**What this cycle shows, and what it does not.**
+
+- It shows the loop working once on the real task: an actor that was handed only the public record
+  of a failed episode, as files and images, found from it why the episode ended where it did, wrote a
+  revision, and the revision, run without any model, went through the stage at which the first
+  episode had stopped and on through a grasp and a pull.
+- It is one episode on one start state. Nothing here is a rate.
+- **It does not show perception in the loop.** The revision ran on coordinates remembered from the
+  first episode, because the segmentation service was out of memory. On another seed those numbers
+  are wrong, and what the program does with a working segmentation was not seen.
+- No monitor ran and nothing was declared. The program's own "done" is a statement of the program.
+- The revision is not clean after the pull: the gripper was not reopened (`set_gripper` with a
+  partial position is `unsupported` on this adapter although `api.md` lists it), the retreat timed
+  out, and a bottle was knocked over. These are in the public record for the next actor session.
+- The actor's session cost 409,726 tokens, about a fifth of the allowance, for one revision.
+
+**In the repository.** `records/2026-11-13-first-development-cycle/`: `drawer-dev-0002.public.json`
+(the summary of the rerun, built by `records/public_summary.py` from the public record only; reviewed:
+no host-only key in a public row, no account, address or credential string) and `actor-session-0001/`
+(the three files the actor handed over, as the host took them; their digests are in the table of the
+hand-over above and in `host_only/dev/0001/session.json`). The session's stream and transcript, the
+workspace, the check codes and the run directories are not in the repository.
+
+**After the first cycle** the second episode of the first batch was used, no second actor session had
+been started, and the segmentation service was out of memory. That was reported to the user at about
+16:30 CST.
+
+### 6. The second cycle
+
+The user's message of 2026-11-13, about 17:15 CST: "Now gpu1 should be fine". Found at 17:17: GPU 1 held
+the SAM3 process only (4.6 GB; the other tenant's job was gone), and two segmentation requests on the
+recorded first frame of the collection episode succeeded with the candidates and scores of 13:17. The
+service was not restarted. Agent A took the message, after its own "I would continue once SAM3 works",
+as the word to go on; notices were given at 17:19 (model session) and 17:43 (PyRoki and rendering).
+
+**What the actor was handed** (`host_only/dev/0002/`, 589 files, 79 MB, 237 images; reviewed): the same
+task text for a later session, the tool documentation and the guide, both episodes exported
+(`episodes/0001/`, `episodes/0002/` with its own first program as `source/program.py`), its hand-over of
+the first session under `previous/`, and `feedback.md` with the one line the protocol releases at this
+point: "Episode 0001: at its end the task was not completed." Its reading of episode 0001 had been
+taken by the host at the end of the first session. Nothing was said of episode 0002.
+
+**The actor session** (ledger session `10380348...`, 17:18:25 to 17:42:39 CST, 24 minutes of its 60):
+`claude-opus-5-5`, effort `xhigh` as sent, Claude Code 2.1.325, the same start-up record as before and
+none of the operator's markers in the client's transcript. Usage: 82 input + 315,548 cache creation +
+150,982 output = **466,612 charged** (estimate 600,000); 7,180,530 cache reads not charged. Ledger after
+it: **1,272,164 of 2,000,000 charged, 727,836 left, eight sessions.** 60 reads, 2 globs, 2 greps, 3 writes,
+3 edits; no permission denied. Images: 26 reads of PNG files, all 26 returned an image block; 25 check
+codes quoted, all of delivered images, none of an image it did not read.
+
+**What it found in episode 0002** (from the public record, with `feedback.md` silent on that episode):
+the turn in free space had removed the first episode's problem; the grasp worked from the fixed numbers
+because the segmentation had failed; hand and handle moved together for about 14.3 cm and the hand then
+stopped within two control steps at step 397; `set_gripper` is unsupported here, so the fingers were
+never opened and the last 494 steps dragged at a clamped handle; a call that is blocked costs about 120
+steps whatever `max_steps` asks for. For the stop it names three candidates -- the end of the drawer's
+travel, the hand against the stove, the bottle -- says that the record does not decide between them, and
+that it cannot tell whether the episode counts as a success.
+
+**What it handed over.** `program.py` (SHA-256 `a1ca8c85...`), `analysis.md`, `changes.md`; again no
+monitor. The revision keeps everything up to the grasp and changes what follows: the fingers are opened
+with `open_gripper` and `set_gripper` is not called; after 7 cm of pull the held hand is pitched 30
+degrees and the pull goes on in 3 cm segments, written as a test between two of its candidates (a stall
+at the same place would mean the drawer's own limit); a segment that gains less than 1 cm ends the
+pull; a re-grasp path; a second look with the camera after the release.
+
+**The rerun: episode `drawer-dev-0003`** (17:43:33 to 17:46:26 CST, 172 s; the same task, seed and start
+state; no monitor; framework code hash `05e40f35f6fc`, bundle `3783a29efb61`; ledger entry 26). The
+third and last episode of the first development batch. What the public record shows:
+
+| | |
+| --- | --- |
+| Episode | valid, no record failed; 817 native steps = 807 public + 10 settle (the second episode: 1,137); ended `program_end`, nothing declared; 72 tool calls, 20 PyRoki requests, none failed; no LLM call |
+| Perception | **Both `segment_text` calls succeeded** (0.40 s and 0.46 s). The handle was located from this episode's own frame (candidate 2, 401 points; the numbers equal the first episode's, as the start state does). After the release the second look found the handle 0.150 m further along +y |
+| Up to the grasp | as in the second episode: the turn in three moves, the approach, `close_gripper`, reading 0.17 |
+| Pull | two level segments of 4 cm, the pitch to 15 and 30 degrees with the bar held, two pitched segments of 3 cm, then two segments that timed out (121 steps each; gains 2.1 cm and 0.2 cm). The program's own measure: the hand moved 0.163 m while it held, and the pull ended `stalled` |
+| Release | `open_gripper` succeeded in 18 steps (reading 0.95); the hand backed off 7 cm and rose; no timeout after the release |
+| Scene | the last frames show the drawer out, the hand clear of it, and the bottle lying on the table as in the second episode |
+| Cost | GPU 0 +829 MiB at the peak and back to 27,132 MiB; GPU 1 unchanged; public record 3.2 GB; no token |
+
+The host's evaluation of this episode and its motion measurement are in `host_only/drawer-dev-0003/`
+and, like those of the second episode, are told to the user and not written here.
+
+**What the second cycle adds, and what is still not shown.**
+
+- Perception was in the loop this time: the program located the handle from the episode's own frame
+  and checked with a second look what had moved.
+- The actor's second revision removed what its own reading had found wrong after the pull (the
+  release, the retreat) and used 320 fewer control steps.
+- Its test gave it something to read next time: the pitched pull stalled again, at a similar place.
+- Still one start state, three episodes, no rate. The bottle was knocked over again; the revision
+  did not address it. No monitor has been written or run, and nothing has been declared: the agent
+  does not yet say for itself when the task is done.
+- The two actor sessions cost 876,338 tokens. What is left (727,836) is about one more actor session
+  and a final report.
+
+**The first development batch is used up** (three episodes with the collection episode). A
+continuation batch of at most three more episodes on seed 1 may follow under the runbook's conditions
+(recorded public progress, no open blocker); it was not started. The window runs to 23:39:59 CST.
+
+**Also done on 2026-11-13 after 17:15, CPU only.** The actor command takes an estimate and a wall
+clock (`--estimate-tokens`, `--wall-clock-s`). An operator's smoke of the monitor path was prepared
+and **not run**: plan `monitor-smoke` (`programs/monitor_smoke.py` and `monitor_smoke_spec.json` on the
+preflight scene: a frame, the calibration and one host feature reach a monitor that only reports what
+it read). It is there so that a monitor's first run on the real simulator need not also be the
+infrastructure's; no actor has handed over a monitor yet. Tests at 17:21 CST: 1501 passed, ruff clean.
+
+**Seen for the first time in episode 0002: the text of a failed provider call.** The result a program
+is given for a failed segmentation carries upstream's error details, among them the address of the
+service on the host (`http://127.0.0.1:8114/segment`). It is in the public record of that episode and
+therefore in what the second session was handed. A role has no tool that opens a connection and a
+program's worker has no network, so nothing can be done with it; it is still a detail of the host in
+a public record, and the gate does not yet reduce a provider's error to its code (limit 1(f)).
+
 ## Framework register
 
 Changes that the framework makes to what a program is given, or to how upstream behaves. Each is a
@@ -457,6 +768,26 @@ a task and none is agent learning.
 | the development clock | It is started by the ledger immediately before the first reset of a plan of purpose `development_collection`, after every refusal that needs no reset. | The user's decision of 2026-11-12, item 4: the earlier of the first offline model call or the first development reset. |
 | the motion reference | A development collection is refused until the host's motion reference (joint, sign, unit, tolerance, public window) is registered, host-only and written once; summaries carry its digest only. | Runbook section 7.2: fixed before the first development trajectory. The values are the operator's, provisional, and are not in this repository. |
 
+Entries of framework version 0.4.0, 2026-11-13, written by Agent A (Claude Fable 5.2) under the user's
+instruction of that day (the five updates of D41). None encodes the identity of a drawer, a success
+criterion or a recovery, and none is agent learning.
+
+| Entry | What | Why |
+| --- | --- | --- |
+| inspection export | A public record is exported for a role with file tools in the layout of ASPIRE v1's recorded runs; keyframes and overlays are written by upstream's own recorder code. No outcome, no evaluation, no depth, no video. | D41 item 1. An actor cannot open the array archives of a record. |
+| caption strip and check code | Every exported image gets a strip below the unchanged frame (keyframe, call, step, simulator time, camera) and a four-character code that exists in the pixels only; the host keeps the codes. | D41 items 1 and 5: step and time references on the images, and a way to tell that an image reached a session that does not rest on what the session says. |
+| call index | Step rows, monitor rows, provider calls and feature requests carry the index of the tool call the host was serving (the index the program's own trace gives the call). | So that an export links steps and requests to calls from the record instead of by their order. |
+| camera calibration as monitor inputs | `camera.<name>.intrinsics` and `camera.<name>.pose`. | D41 item 2: without them a frame cannot be related to the robot's frame. |
+| features computed by the host | A declaration may ask for `segment_text_geometry` on a camera with a text prompt; the host computes it on the frames of that monitor's checks with the program's own perception tools. The prompt is the declaration's, the choice among candidates is the monitor's; the framework chooses neither. | D41 item 2. Runbook section 2 ("low-frequency SAM3 re-localisation and public geometry", computed on frames actually taken). |
+| limits of monitor perception | 200 requests an episode, 5 s a request, 5 control steps between checks that ask for perception; refused before the reset when a declaration asks for more. | D41 item 3 ("within the established resource limits"). The operator's provisional values, from two measured requests (0.62 s, 0.82 s). |
+| array reductions in the workers | Before a source runs, a worker makes the first call of `min`, `max`, `sum`, `mean`, `std`, `var`, `any`, `all`, `prod`, `argmin`, `argmax`, `cumsum`, `cumprod`, `ptp`, `trace`, `nonzero`, `round` and `clip` itself. | A generic engineering problem: in upstream's executor the first such call made by a source fails for want of an import function. Found on 2026-11-13 by the contract test of camera inputs, before any episode had met it. A method that is not listed may still fail. |
+| monitoring parameters | The campaign configuration says that thresholds, windows, confirmation rules and perception schedules are set by the declaration and may be revised, and that the host's reference is not imposed. | D41 item 3. |
+| motion measurement | After a development episode the host reads the registered joint at every step and scores what monitors said of progress, over their own window and over the reference window. Host-only. | D41 item 3 and runbook section 7.2. |
+| development clock, amended | The ledger takes an amendment, a readiness entry and the start of the window; it refuses development sessions and resets outside the window. The campaign configuration records the amendment beside the original rule. | D41 item 4. |
+| a look at the program before a reset | The driver parses a handed-over program, walks it with upstream's validator, compiles it and looks for names nothing gives it, without running any of it. A program that would be rejected is not run, no reset is made, and what is wrong with it goes back to its writer. | So that a program that cannot run does not use up one of the few episodes of a batch. The checks are upstream's own and the name check Friday already makes for monitors. |
+| the operator's smoke of the monitor path | Plan `monitor-smoke` with `programs/monitor_smoke.py` and `monitor_smoke_spec.json`: on the preflight scene a monitor is given a frame, the calibration and one host feature and reports what it read; it asks for nothing. Its parameters carry the origin `human_input`. Prepared, not run. | So that the first run of a monitor on the real simulator can be the operator's and not an actor's. Nothing about a task. |
+| development driver | `development.py`: the workspace of an actor session (task, tool documentation, monitor guide, exported episodes), the session, the host's copy of what was handed over, the plan of the next episode. After an episode an actor gets its public record; one session later one bit, whether the task was completed at the end. | D41 item 5 and runbook section 5, steps 2 to 4. The task text says what to inspect and what to hand over; it names no failure and no remedy (a test keeps the words of the operator's reading out of it). |
+
 ## Known limits
 
 Limits 1, 2, 5, 11 and the launcher part of 12 of version 0.1.0 were closed in 0.2.0; what replaced them
@@ -473,8 +804,10 @@ is listed here. Numbers are kept so that earlier references stay readable.
    reads upstream's `cap_harness` sources and NumPy -- public code, but it is more than the tool
    documentation; (f) on the real simulator (since 0.3.0) the results of SAM3 text segmentation, of
    the point cloud of a mask and of PyRoki's inverse kinematics crossed to a program's worker in three
-   episodes; point prompts, grasps, planners other than interpolation, and a provider that fails were
-   not run.
+   episodes; point prompts, grasps and planners other than interpolation were not run. A provider
+   that fails was seen in the episode of 16:06 (0.4.0): the error a program is given, and the public
+   record with it, carries upstream's details, among them the address of the service on the host. The
+   gate does not reduce a provider's error to its code.
 2. Closed: a program or a monitor that never returns is killed at its deadline (see the register). The
    lifecycle's own wall clock is still checked between steps only; a host tool that never returns (a
    provider that hangs) is not interrupted.
@@ -550,10 +883,12 @@ is listed here. Numbers are kept so that earlier references stay readable.
 
 ## Not in this version
 
-A way for an offline role to look at a public trajectory (frames in a form a session with file tools
-can read, and a restricted replay tool run by the host), camera-based monitor inputs with the
-synchronous perception schedule, the initial-state audit, the scorer of the host's motion reference, a
-batch runner that reads the `batch` section of the campaign, the coordinator's stopping rules, search
-and the skill library. Both approved rehearsals have been run (see above); a further one, and the first
-model session of the development phase, need the user's word. The order is in the first-drawer
-runbook.
+A replay tool with which a role could try a candidate monitor on a recorded episode (the user: only
+when needed); depth and video in the export; features other than a text segmentation with geometry
+(tracking, point prompts); the initial-state audit; a batch runner that reads the `batch` section of
+the campaign; the coordinator's stopping rules and the verifier; search and the skill library. The
+second and later cycles of the driver -- handing an actor back its earlier work and releasing the one
+bit of an earlier episode -- are tested on stand-ins only. No monitor has run on the real simulator,
+so the camera inputs, the features, their limits and the motion scoring of a monitor's judgements are
+untried there. A working segmentation service is needed before the next episode (see "Why the
+segmentation failed"). The order is in the first-drawer runbook.

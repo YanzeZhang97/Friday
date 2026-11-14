@@ -355,13 +355,21 @@ def serve_program(
     tools: Mapping[str, Callable[..., Any]],
     program_s: float,
     limits: ProcessLimits,
+    on_call: Callable[[int | None, str | None], None] | None = None,
 ) -> ProgramOutcome:
-    """Run ``source`` in the program worker and serve its tool calls until it ends."""
+    """Run ``source`` in the program worker and serve its tool calls until it ends.
+
+    ``on_call`` is told the index and the name of each tool call before the
+    host runs it -- the index is the one the program's own trace gives the
+    call -- and ``(None, None)`` when the program has ended.
+    """
     served: list[str] = []
     unsendable: list[str] = []
 
     def outcome(result: ProgramExecutionResult, ending: str) -> ProgramOutcome:
         worker.kill(ending)
+        if on_call is not None:
+            on_call(None, None)
         return ProgramOutcome(result=result, ending=ending, served=tuple(served), unsendable=tuple(unsendable))
 
     deadline = time.monotonic() + program_s
@@ -384,6 +392,8 @@ def serve_program(
                 or any(type(key) is not str for key in kwargs)
             ):
                 raise WorkerProtocolError("not a call of a registered tool")
+            if on_call is not None:
+                on_call(len(served), name)
             served.append(name)
             try:
                 answer: dict[str, Any] = {"op": "return", "value": tools[name](*args, **kwargs)}

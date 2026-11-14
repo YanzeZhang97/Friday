@@ -137,6 +137,18 @@ def test_monitor_inputs_name_each_camera_stream():
     assert inputs["camera.agentview.depth_m"].value.shape == (2, 2)
 
 
+def test_monitor_inputs_carry_the_calibration_of_each_camera():
+    """What turns a pixel and its depth into a point in the robot's frame."""
+    inputs = monitor_inputs(observation(time_s=0.25), velocity_measured=True, commanded_gripper=None)
+
+    for camera in CAMERAS:
+        intrinsics = inputs[f"camera.{camera}.intrinsics"]
+        pose = inputs[f"camera.{camera}.pose"]
+        assert intrinsics.value.shape == (3, 3) and intrinsics.time_s == 0.25 and intrinsics.valid
+        assert set(pose.value) == {"position", "quaternion_wxyz", "frame"} and pose.value["frame"] == "robot_base"
+        assert len(pose.value["position"]) == 3 and len(pose.value["quaternion_wxyz"]) == 4 and pose.time_s == 0.25
+
+
 def test_the_commanded_gripper_is_an_input_only_once_a_command_was_sent():
     without = monitor_inputs(observation(), velocity_measured=True, commanded_gripper=None)
     with_command = monitor_inputs(observation(), velocity_measured=True, commanded_gripper=0.0)

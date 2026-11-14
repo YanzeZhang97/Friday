@@ -21,7 +21,7 @@ from friday_agent.campaign import (
 from support import w0_batch
 
 SHIPPED = Path(__file__).resolve().parents[2] / "configs" / "campaign-w0.yaml"
-PINNED_SECTIONS = ("implementation", "experiment", "access", "budget", "rehearsal", "development_clock")
+PINNED_SECTIONS = ("implementation", "experiment", "access", "budget", "rehearsal", "development_clock", "monitoring")
 
 
 def _shipped() -> dict:
@@ -71,6 +71,8 @@ def _another(value):
         return not value
     if isinstance(value, int):
         return value + 1
+    if isinstance(value, float):
+        return value + 0.5
     if isinstance(value, str):
         return value + "-edited"
     if isinstance(value, list):
@@ -144,6 +146,36 @@ def test_two_rehearsals_are_approved_each_with_its_own_hour_and_none_starts_the_
     assert clock["hours"] == 8
     assert clock["starts_at"] == "earlier_of_first_offline_model_call_or_first_development_reset"
     assert clock["started_by_harness_work"] is False
+
+
+def test_the_clock_amendment_of_2026_11_13_is_recorded_beside_the_original_rule():
+    """The user's instruction of 2026-11-13, item 4: the original rule and start stay, the window starts later."""
+    clock = _shipped()["development_clock"]
+
+    assert clock["starts_at"] == "earlier_of_first_offline_model_call_or_first_development_reset"
+    assert clock["amendment"] == {
+        "date": "2026-11-13",
+        "window_starts_at": "first_development_actor_session_after_interfaces_ready",
+        "original_start_preserved": True,
+        "charges_and_history_retained": True,
+    }
+
+
+def test_monitoring_parameters_are_the_declarations_own_and_the_host_reference_is_not_imposed():
+    """The user's instruction of 2026-11-13, items 2 and 3."""
+    monitoring = _shipped()["monitoring"]
+
+    assert monitoring["parameters_set_by"] == "monitor_declaration"
+    assert monitoring["evolvable"] == ["thresholds", "temporal_windows", "confirmation_rules", "perception_schedules"]
+    assert monitoring["host_reference_imposed_on_monitors"] is False
+    assert monitoring["benchmark_completion_criteria"] == "fixed"
+    assert monitoring["continuous_motion_measurements"] == "retained"
+    assert monitoring["llm_calls_in_monitoring"] == 0
+    assert monitoring["resource_limits"] == {
+        "perception_requests_per_episode": 200,
+        "perception_timeout_s": 5.0,
+        "min_steps_between_perception_requests": 5,
+    }
 
 
 # ----------------------------------------- the file holds the approved values and nothing else

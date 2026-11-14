@@ -7,7 +7,9 @@ It has two parts.
 offline experimental roles run on, how those sessions reach the model, the
 shared token budget, the rehearsal and the clocks. :data:`APPROVED_W0` holds
 the values the user approved for W0 (the budget decision of 2026-11-11, the
-six decisions of 2026-11-12 and the second rehearsal of 2026-11-13).
+six decisions of 2026-11-12, the second rehearsal of 2026-11-13, and the
+instruction of 2026-11-13 that amends the development clock and leaves the
+monitoring parameters to the monitor declarations).
 :func:`validate_campaign` accepts these sections
 only when every entry has exactly the approved value and type and nothing is
 missing or added. Changing a decision therefore means changing
@@ -43,6 +45,8 @@ EFFORTS = ("low", "medium", "high", "xhigh", "max")
 # effort, budget, and rehearsal approval remain as previously decided". "Second rehearsal" is
 # the user's ruling of 2026-11-13 after the first one ("2. Do it", to Agent A's question
 # whether to run a second small rehearsal that tries the corrections of framework 0.2.1).
+# "Instruction of 2026-11-13" is the user's message of about 14:45 CST that day (in full in
+# docs/agents/agent-a.md, A-0053; PROJECT.md D41), items 2 to 4.
 APPROVED_W0: Mapping[str, Any] = MappingProxyType(
     {
         "schema_version": 1,
@@ -103,6 +107,30 @@ APPROVED_W0: Mapping[str, Any] = MappingProxyType(
             "hours": 8,
             "starts_at": "earlier_of_first_offline_model_call_or_first_development_reset",
             "started_by_harness_work": False,
+            # Instruction of 2026-11-13, item 4. The rule above and the start it produced stay
+            # on record; the window of `hours` starts where the amendment says.
+            "amendment": {
+                "date": "2026-11-13",
+                "window_starts_at": "first_development_actor_session_after_interfaces_ready",
+                "original_start_preserved": True,
+                "charges_and_history_retained": True,
+            },
+        },
+        # Instruction of 2026-11-13, items 2 and 3. The resource limits are the operator's
+        # provisional values, set from the two SAM3 text requests measured on 2026-11-13
+        # (0.62 s and 0.82 s); they bound what a declaration may ask for, they are not thresholds.
+        "monitoring": {
+            "parameters_set_by": "monitor_declaration",
+            "evolvable": ["thresholds", "temporal_windows", "confirmation_rules", "perception_schedules"],
+            "host_reference_imposed_on_monitors": False,
+            "benchmark_completion_criteria": "fixed",
+            "continuous_motion_measurements": "retained",
+            "llm_calls_in_monitoring": 0,
+            "resource_limits": {
+                "perception_requests_per_episode": 200,
+                "perception_timeout_s": 5.0,
+                "min_steps_between_perception_requests": 5,
+            },
         },
     }
 )

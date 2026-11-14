@@ -53,8 +53,9 @@ from friday_agent.campaign import load_campaign, validate_campaign
 from friday_agent.host_record import DiskHostSink, evaluate_run
 from friday_agent.ledger import LedgerRefusal, UsageLedger
 from friday_agent.lifecycle import LifecycleLimits
+from friday_agent.libero_episode import spec_from_json
 from friday_agent.monitor_source import declare_monitor
-from friday_agent.monitoring import GOAL_STATUSES, PROGRESS_STATUSES, REQUESTS, MonitorSpec
+from friday_agent.monitoring import GOAL_STATUSES, PROGRESS_STATUSES, REQUESTS
 from friday_agent.recording import DiskPublicRecorder
 from friday_agent.roles import (
     CONFIG,
@@ -430,23 +431,6 @@ def _copy_own_files(source: Path, target: Path) -> list[str]:
             shutil.copyfile(path, target / relative, follow_symlinks=False)
             copied.append(str(relative))
     return copied
-
-
-def spec_from_json(text: str) -> MonitorSpec:
-    """A monitor declaration from the JSON a role wrote; ``ValueError`` when it is not one."""
-    try:
-        mapping = json.loads(text)
-    except ValueError as error:
-        raise ValueError(f"monitor_spec.json is not JSON: {error}") from error
-    if not isinstance(mapping, dict):
-        raise ValueError("monitor_spec.json must be a JSON object")
-    for name in ("required_inputs", "feature_pipeline", "evidence_refs", "counterexamples"):
-        if isinstance(mapping.get(name), list):
-            mapping[name] = tuple(mapping[name])
-    try:
-        return MonitorSpec.from_mapping(mapping)
-    except TypeError as error:
-        raise ValueError(f"monitor_spec.json does not have the fields of a declaration: {error}") from error
 
 
 # --------------------------------------------------------------------------- rehearsal

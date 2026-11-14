@@ -17,6 +17,18 @@ monitor once more, with ``force=True``, before the declaration stands.
 The deadline is checked after the monitor returned. A monitor that never
 returns is not interrupted here; that needs the process-level wall-clock
 limit of the worker.
+
+Every threshold, window, confirmation rule and schedule of a monitor is a
+parameter of its declaration, chosen by whoever wrote the monitor and named
+with its source; a later declaration may choose otherwise. The host's own
+reference for evaluating judgements is not a parameter of any declaration.
+
+``feature_pipeline`` names the features a monitor judges from. An entry that
+is a word names something the monitor computes itself. An entry that is a
+mapping asks the host for a feature (``feature.<name>`` among the required
+inputs): a fixed perception module, a camera and a text prompt, computed on
+the frame of each check of this monitor (:mod:`friday_agent.features`). No
+model is called for it.
 """
 
 from __future__ import annotations
@@ -25,6 +37,7 @@ import copy
 import hashlib
 import json
 import math
+import re
 import time
 from collections.abc import Callable, Mapping
 from dataclasses import dataclass, fields
@@ -36,6 +49,12 @@ GOAL_STATUSES = ("supported", "not_supported", "unknown")
 PROGRESS_STATUSES = ("opening", "no_significant_motion", "closing", "unknown")
 REQUESTS = ("continue", "cancel", "observe", "recover", "declare_done", "stop_unknown")
 SOURCE_ORIGINS = ("actor", "external_knowledge", "human_input")
+# The fixed perception modules a declaration may ask the host for (friday_agent.features).
+FEATURE_MODULES = ("segment_text_geometry",)
+FEATURE_INPUT = "feature."
+_FEATURE_KEYS = ("name", "module", "camera", "prompt", "max_requests")
+_FEATURE_NAME = re.compile(r"[a-z][a-z0-9_]{0,39}")
+_PROMPT_CHARACTERS = 200
 
 # Thresholds live in these fields: each of their numbers needs its own source.
 _THRESHOLD_FIELDS = ("validity_and_freshness", "window_and_conditions", "check_schedule", "progress_window_steps")
@@ -180,11 +199,55 @@ class MonitorSpec:
         for event, recovery in self.recovery_map.items():
             if not isinstance(recovery, str) or not recovery:
                 raise ValueError(f"recovery_map.{event} must name a declared recovery")
+        self._check_features()
+
+    def _check_features(self) -> None:
+        names: list[str] = []
+        for index, entry in enumerate(self.feature_pipeline):
+            where = f"feature_pipeline[{index}]"
+            if isinstance(entry, str):
+                continue  # a word for what the monitor computes itself
+            if not isinstance(entry, dict):
+                raise ValueError(f"{where} must be a word or a mapping that asks the host for a feature")
+            unknown = sorted(set(entry) - set(_FEATURE_KEYS))
+            missing = [key for key in ("name", "module", "camera", "prompt") if key not in entry]
+            if unknown or missing:
+                raise ValueError(f"{where} has the entries {list(_FEATURE_KEYS[:4])} and optionally max_requests")
+            name = entry["name"]
+            if not isinstance(name, str) or _FEATURE_NAME.fullmatch(name) is None:
+                raise ValueError(f"{where}.name must be a lower-case word (letters, digits, underscores)")
+            if entry["module"] not in FEATURE_MODULES:
+                raise ValueError(f"{where}.module must be one of the fixed modules {FEATURE_MODULES}")
+            if not isinstance(entry["camera"], str) or not entry["camera"]:
+                raise ValueError(f"{where}.camera must name a camera")
+            prompt = entry["prompt"]
+            if not isinstance(prompt, str) or not prompt.strip() or len(prompt) > _PROMPT_CHARACTERS:
+                raise ValueError(f"{where}.prompt must be a text of at most {_PROMPT_CHARACTERS} characters")
+            if "max_requests" in entry and not _positive_int(entry["max_requests"]):
+                raise ValueError(f"{where}.max_requests must be a positive integer when it is given")
+            names.append(name)
+        if len(set(names)) != len(names):
+            raise ValueError("feature_pipeline: a feature name is declared more than once")
+        asked = {f"{FEATURE_INPUT}{name}" for name in names}
+        named = {item for item in self.required_inputs if item.startswith(FEATURE_INPUT)}
+        if asked - named:
+            raise ValueError(
+                "feature_pipeline asks the host for features that no required input names: " + ", ".join(sorted(asked - named))
+            )
+        if named - asked:
+            raise ValueError(
+                "required_inputs name features that feature_pipeline does not ask for: " + ", ".join(sorted(named - asked))
+            )
 
     def _check_sources(self) -> None:
         required = list(_CHOICE_FIELDS)
         for name in _THRESHOLD_FIELDS:
             required.extend(_numeric_paths(getattr(self, name), name))
+        for entry in self.feature_requests():
+            # What is asked of the host is a choice, and how often is a number: both have a source.
+            required.append(f"feature_pipeline.{entry['name']}")
+            if "max_requests" in entry:
+                required.append(f"feature_pipeline.{entry['name']}.max_requests")
         missing = [path for path in required if path not in self.parameter_sources]
         if missing:
             raise ValueError(
@@ -205,6 +268,10 @@ class MonitorSpec:
     @classmethod
     def from_mapping(cls, mapping: Mapping[str, Any]) -> MonitorSpec:
         return cls(**mapping)
+
+    def feature_requests(self) -> tuple[dict[str, Any], ...]:
+        """The features this declaration asks the host to compute, in the order they are declared in."""
+        return tuple(copy.deepcopy(entry) for entry in self.feature_pipeline if isinstance(entry, dict))
 
     def parameters(self) -> dict[str, Any]:
         """What the monitor may read from its own declaration (a copy)."""
@@ -265,6 +332,10 @@ class MonitorRunner:
         self._state = ShortTermState(window_steps=spec.progress_window_steps)
         self._consumed: dict[str, float] = {}
 
+    def due(self, step_index: int, force: bool = False) -> bool:
+        """Whether this monitor judges the step: its schedule says so, or a judgement is forced."""
+        return force or step_index % self.spec.check_schedule["every_n_steps"] == 0
+
     def update(
         self,
         *,
@@ -280,7 +351,7 @@ class MonitorRunner:
         ``force=True`` asks for a judgement outside the schedule (the check
         after a declared hold). Every other rule stays in force.
         """
-        if not force and step_index % self.spec.check_schedule["every_n_steps"] != 0:
+        if not self.due(step_index, force):
             return None
         names = self.spec.required_inputs
         usable = {name: inputs[name] for name in names if name in inputs and inputs[name].valid}

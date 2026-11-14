@@ -26,6 +26,18 @@ development phase: the development clock of the cycle's usage ledger is
 started immediately before that reset, and the plan is refused unless the
 host's motion reference was registered before it (runbook, section 7.2).
 
+A plan of purpose ``development_revision`` (framework 0.4.0) runs what an
+actor handed over after a finished episode: its program and, when it wrote
+one, its monitor with the declaration, each named by its SHA-256. It is
+refused outside the development window of the ledger and is entered there as
+a development reset immediately before the reset. With a monitor the episode
+is ``monitored``, and the perception its declaration asks for is bounded by
+the campaign's limits.
+
+After a development episode the host measures it against the motion
+reference (:mod:`friday_agent.motion_score`). That measurement, like the
+evaluation, is the host's.
+
 No LLM is called here, by anything. The host process connects to the two
 provider services and nowhere else; the program's worker has no network.
 
@@ -57,13 +69,18 @@ from friday_agent import FRAMEWORK_VERSION
 from friday_agent.broker import ProcessLimits
 from friday_agent.host_record import HOST_RECORD, DiskHostSink, evaluate_run
 from friday_agent.lifecycle import LifecycleLimits
+from friday_agent.monitor_source import declare_monitor
+from friday_agent.monitoring import MonitorSpec
+from friday_agent.motion_score import score_motion
 from friday_agent.providers import RecordedProvider
 from friday_agent.recording import PUBLIC_RECORD, DiskPublicRecorder
 from friday_agent.rows import read_rows
 from friday_agent.run import RunRefused, run_episode
 from friday_agent.versions import framework_version, upstream_version
 
-PURPOSES = ("deployment_smoke", "host_preflight", "development_collection")
+PURPOSES = ("deployment_smoke", "host_preflight", "development_collection", "development_revision")
+DEVELOPMENT = ("development_collection", "development_revision")
+_MONITOR_FIELDS = ("monitor_spec", "monitor_spec_sha256", "monitor_source", "monitor_source_sha256")
 INIT_MODES = ("saved", "seeded")
 DEFAULT_SAM3_URL = "http://127.0.0.1:8114"
 DEFAULT_PYROKI_URL = "http://127.0.0.1:8116"
@@ -129,10 +146,21 @@ class EpisodePlan:
     camera_width: int = 800
     camera_height: int = 512
     note: str = ""
+    max_recoveries: int = 0
+    # The monitor of the episode: its declaration (JSON) and its source, each with its SHA-256; all four or none.
+    monitor_spec: Path | None = None
+    monitor_spec_sha256: str | None = None
+    monitor_source: Path | None = None
+    monitor_source_sha256: str | None = None
 
     def __post_init__(self) -> None:
         if self.purpose not in PURPOSES:
             raise ValueError(f"purpose must be one of {PURPOSES}")
+        given = [getattr(self, name) is not None for name in _MONITOR_FIELDS]
+        if any(given) and not all(given):
+            raise ValueError("a plan names its monitor by declaration, source and both digests, or names none")
+        if type(self.max_recoveries) is not int or self.max_recoveries < 0:
+            raise ValueError("max_recoveries must be a non-negative integer")
         if self.init_mode not in INIT_MODES:
             raise ValueError(f"init_mode must be one of {INIT_MODES}")
         if not self.name or any(part in self.name for part in ("/", "\\", "..")) or self.name.startswith("."):
@@ -151,12 +179,17 @@ class EpisodePlan:
             native_horizon=self.native_horizon,
             settle_steps=self.settle_steps,
             wall_clock_s=self.wall_clock_s,
-            max_recoveries=0,
+            max_recoveries=self.max_recoveries,
         )
+
+    @property
+    def monitored(self) -> bool:
+        return self.monitor_source is not None
 
     def describe(self) -> dict[str, Any]:
         told = dataclasses.asdict(self)
-        told["program"] = str(self.program)
+        for name in ("program", "monitor_spec", "monitor_source"):
+            told[name] = None if told[name] is None else str(told[name])
         return told
 
 
@@ -185,6 +218,24 @@ def plans() -> dict[str, EpisodePlan]:
             step_budget=150,
             wall_clock_s=600.0,
             note="operator's program on the preflight scene: reads, looks, asks each provider once, turns one joint",
+        ),
+        EpisodePlan(
+            name="monitor-smoke",
+            purpose="deployment_smoke",
+            suite="libero_90",
+            task_id=33,
+            task_name="KITCHEN_SCENE6_close_the_microwave",
+            init_mode="saved",
+            seed=1,
+            program=own / "deployment_smoke.py",
+            program_sha256="81570b3b39aaac7b7cc30642a9b715b36aeb6c718769de5967ffdb58e8db96d7",
+            step_budget=150,
+            wall_clock_s=600.0,
+            monitor_spec=own / "monitor_smoke_spec.json",
+            monitor_spec_sha256="57594ba6537fed7135ed45b94d737529fb34aeb906dfa6a014233e4d0426e119",
+            monitor_source=own / "monitor_smoke.py",
+            monitor_source_sha256="9fe6ee00f08970c4add0ee69e7f20934a8079d58eeacb61b968dceb9b981d408",
+            note="operator's smoke of the monitor path on the preflight scene: a frame, the calibration and a host feature reach a monitor",
         ),
         EpisodePlan(
             name="microwave-preflight",
@@ -381,7 +432,24 @@ def motion_reference_digest(run_root: Path | str) -> str | None:
 
 
 # ------------------------------------------------------------------------- the real builders
-def real_adapter(plan: EpisodePlan, *, sink: Any, recorder: Any) -> tuple[Any, Any]:
+def spec_from_json(text: str) -> MonitorSpec:
+    """A monitor declaration from the JSON a role wrote; ``ValueError`` when it is not one."""
+    try:
+        mapping = json.loads(text)
+    except ValueError as error:
+        raise ValueError(f"monitor_spec.json is not JSON: {error}") from error
+    if not isinstance(mapping, dict):
+        raise ValueError("monitor_spec.json must be a JSON object")
+    for name in ("required_inputs", "feature_pipeline", "evidence_refs", "counterexamples"):
+        if isinstance(mapping.get(name), list):
+            mapping[name] = tuple(mapping[name])
+    try:
+        return MonitorSpec.from_mapping(mapping)
+    except TypeError as error:
+        raise ValueError(f"monitor_spec.json does not have the fields of a declaration: {error}") from error
+
+
+def real_adapter(plan: EpisodePlan, *, sink: Any, recorder: Any, monitors: tuple = ()) -> tuple[Any, Any]:
     """The gated adapter on upstream's ``OffScreenRenderEnv`` and the task of the plan.
 
     Nothing is created here: the simulator is built by the first reset.
@@ -399,7 +467,8 @@ def real_adapter(plan: EpisodePlan, *, sink: Any, recorder: Any) -> tuple[Any, A
         sink=sink,
         limits=plan.limits,
         recorder=recorder,
-        mode="collection_only",
+        monitors=monitors,
+        mode="monitored" if monitors else "collection_only",
         camera_width=plan.camera_width,
         camera_height=plan.camera_height,
         init_mode=plan.init_mode,
@@ -524,6 +593,7 @@ def run_plan(
     environment: Mapping[str, str] | None = None,
     watch: Callable[[], Any] = GpuWatch,
     clock: Callable[[], float] = time.time,
+    feature_limits: Any = None,
 ) -> dict[str, Any]:
     """Run ``plan`` once below ``run_root`` and return the host's summary of it.
 
@@ -559,13 +629,34 @@ def run_plan(
         if not answers(url):
             reasons.append(f"provider_does_not_answer:{name}")
     reference_digest = motion_reference_digest(run_root)
-    if plan.purpose == "development_collection":
+    if plan.purpose in DEVELOPMENT:
         if ledger is None:
             reasons.append("development_needs_the_ledger_of_the_cycle")
         elif ledger.blocked:
             reasons.extend(f"ledger:{reason}" for reason in ledger.blocked)
+        elif plan.purpose == "development_revision":
+            reasons.extend(f"ledger:{reason}" for reason in ledger.development_reset_refusal())
         if reference_digest is None:
             reasons.append("motion_reference_not_registered")
+    monitors: tuple = ()
+    if plan.monitored:
+        try:
+            spec_text = plan.monitor_spec.read_text(encoding="utf-8")
+            monitor_text = plan.monitor_source.read_text(encoding="utf-8")
+        except OSError as error:
+            spec_text = monitor_text = ""
+            reasons.append("monitor_not_readable")
+            notes.append(type(error).__name__)
+        digests = (hashlib.sha256(spec_text.encode()).hexdigest(), hashlib.sha256(monitor_text.encode()).hexdigest())
+        if spec_text and digests != (plan.monitor_spec_sha256, plan.monitor_source_sha256):
+            reasons.append("monitor_is_not_the_one_the_plan_names")
+        elif spec_text:
+            try:
+                monitors = ((spec_from_json(spec_text), declare_monitor(monitor_text)),)
+            except ValueError as error:
+                # What the declaration or the source lacks is the writer's to read: it is told in the notes.
+                reasons.append("monitor_not_usable")
+                notes.append(str(error)[:1500])
     if reasons:
         raise PlanRefused(tuple(reasons), tuple(notes))
 
@@ -580,18 +671,23 @@ def run_plan(
         "motion_reference_sha256": reference_digest,
         "llm_calls": 0,
         "development_clock_started_at": None,
+        "development_window_started_at": None,
     }
     sink, recorder = DiskHostSink(host_dir), DiskPublicRecorder(public_dir)
     adapter: Any = None
     clock_started: list[float] = []
 
+    window_started: list[float] = []
+
     def before_reset() -> None:
         if plan.purpose == "development_collection":
             clock_started.append(ledger.start_development_clock(f"first development reset: plan {plan.name}"))
+        elif plan.purpose == "development_revision":
+            window_started.append(ledger.start_development_reset(f"plan {plan.name}"))
 
     started = clock()
     try:
-        adapter, task_ref = build_adapter(plan, sink=sink, recorder=recorder)
+        adapter, task_ref = build_adapter(plan, sink=sink, recorder=recorder, **({"monitors": monitors} if monitors else {}))
         providers = build_providers(sam3_url, pyroki_url)
         with watch() as gpu:
             try:
@@ -604,6 +700,7 @@ def run_plan(
                     process_limits=ProcessLimits(),
                     worker_log_dir=host_dir,
                     before_reset=before_reset,
+                    feature_limits=feature_limits,
                 )
                 summary.update(
                     valid=report.valid,
@@ -626,10 +723,13 @@ def run_plan(
             sink.close()
     ended = clock()
     summary["development_clock_started_at"] = clock_started[0] if clock_started else None
+    summary["development_window_started_at"] = window_started[0] if window_started else None
     summary["wall"] = {"started": started, "ended": ended, "seconds": ended - started}
     if "refused" not in summary and summary.get("started"):
         summary["evaluation"] = evaluate_run(host_dir, public_dir)  # host-only
         summary["protocol"] = protocol_check(host_dir, public_dir, limits=plan.limits)
+        if plan.purpose in DEVELOPMENT:
+            summary["motion"] = _measured(run_root, host_dir, public_dir, monitors)  # host-only
     own, children = resource.getrusage(resource.RUSAGE_SELF), resource.getrusage(resource.RUSAGE_CHILDREN)
     summary["resources"] = {
         "host_peak_rss_mib": own.ru_maxrss / 1024.0,
@@ -645,6 +745,21 @@ def run_plan(
         json.dump(summary, stream, indent=1, sort_keys=True, default=str)
         stream.write("\n")
     return summary
+
+
+def _measured(run_root: Path, host_dir: Path, public_dir: Path, monitors: tuple) -> dict[str, Any]:
+    """The episode against the host's motion reference; the series stays in ``motion.json``.
+
+    A reference that cannot be measured on this record is told by the type of
+    the error: the episode stands as it was run.
+    """
+    try:
+        reference = json.loads((run_root / "host_only" / MOTION_REFERENCE_FILE).read_text(encoding="utf-8"))
+        windows = {spec.name: spec.progress_window_steps for spec, _ in monitors}
+        score = score_motion(host_dir, public_dir, reference, monitor_windows=windows)
+    except (OSError, ValueError, KeyError, StopIteration) as error:
+        return {"error": type(error).__name__}
+    return {key: value for key, value in score.items() if key not in ("series", "reference")}
 
 
 # ------------------------------------------------------------------------------------- CLI
@@ -666,13 +781,15 @@ def main(arguments: list[str] | None = None) -> int:
         print(json.dumps({"motion_reference_sha256": register_motion_reference(options.run_root, reference)}))
         return 0
 
+    from friday_agent.campaign import load_campaign
+    from friday_agent.features import FeatureLimits
+
+    campaign = load_campaign(options.campaign or Path(__file__).resolve().parents[2] / "configs" / "campaign-w0.yaml")
     ledger = None
     if options.ledger is not None:
-        from friday_agent.campaign import load_campaign
         from friday_agent.ledger import UsageLedger
 
-        default = Path(__file__).resolve().parents[2] / "configs" / "campaign-w0.yaml"
-        ledger = UsageLedger.open(options.ledger, campaign=load_campaign(options.campaign or default))
+        ledger = UsageLedger.open(options.ledger, campaign=campaign)
 
     if not options.launch:
         identity = environment_identity()
@@ -695,7 +812,14 @@ def main(arguments: list[str] | None = None) -> int:
         return 0
 
     try:
-        summary = run_plan(plan, options.run_root, sam3_url=options.sam3_url, pyroki_url=options.pyroki_url, ledger=ledger)
+        summary = run_plan(
+            plan,
+            options.run_root,
+            sam3_url=options.sam3_url,
+            pyroki_url=options.pyroki_url,
+            ledger=ledger,
+            feature_limits=FeatureLimits.of_campaign(campaign) if plan.monitored else None,
+        )
     except PlanRefused as refused:
         print(json.dumps({"refused": list(refused.reasons), "notes": list(refused.notes)}, indent=1))
         return 2

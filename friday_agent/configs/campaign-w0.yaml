@@ -5,7 +5,7 @@
 # It is operator-only: no offline role and no program reads it.
 #
 # friday_agent.campaign loads and checks it. Every entry from `schema_version` down to
-# `development_clock` must have exactly the approved value and type (APPROVED_W0 in that
+# `monitoring` must have exactly the approved value and type (APPROVED_W0 in that
 # module); a changed, missing or added entry is refused at load time. A decision is changed
 # by changing APPROVED_W0, with its source, together with this file. The check is on this
 # file: it does not by itself hold a running session to these values (that is the work of
@@ -23,6 +23,7 @@ recorded:
     - "the user's message of 2026-11-12 ('Please start', decisions 1 to 6)"
     - "the user's budget decision of 2026-11-11, as recorded in plan v0.8.1"
     - "the user's ruling of 2026-11-13 ('2. Do it'): a second small subscription rehearsal, to try the corrections of framework 0.2.1"
+    - "the user's instruction of 2026-11-13, about 14:45 CST (PROJECT.md D41; in full in docs/agents/agent-a.md A-0053), items 2 to 4: the development clock is amended, monitoring parameters are the monitor declarations' own"
 
 # Decision 1. Who builds Friday. Never an experimental role.
 implementation:
@@ -83,6 +84,36 @@ development_clock:
   hours: 8
   starts_at: earlier_of_first_offline_model_call_or_first_development_reset   # of the formal development phase
   started_by_harness_work: false
+  # The user's instruction of 2026-11-13, item 4. The rule above produced a start on
+  # 2026-11-13 13:17:58 CST (the reset of the collection episode); that event and its
+  # timestamps stay in the ledger. The amendment is one more ledger entry: what came before
+  # it is integration and preparation, and the window of `hours` starts at the first
+  # development session of an actor after the interfaces it needs were declared ready.
+  # No charge and no episode is removed. Once the window has started its rules bind.
+  amendment:
+    date: "2026-11-13"
+    window_starts_at: first_development_actor_session_after_interfaces_ready
+    original_start_preserved: true
+    charges_and_history_retained: true
+
+# The user's instruction of 2026-11-13, items 2 and 3. Thresholds, temporal windows,
+# confirmation rules and perception schedules are parameters of a monitor's declaration and
+# may be revised from experience; the host's motion reference is used for the host's
+# evaluation only and is not imposed on a monitor as its threshold or its window. Monitoring
+# during an episode runs programs and fixed perception modules, never an LLM. The resource
+# limits are the operator's provisional values (two measured SAM3 text requests of
+# 2026-11-13: 0.62 s and 0.82 s); they bound what a declaration may ask for.
+monitoring:
+  parameters_set_by: monitor_declaration
+  evolvable: [thresholds, temporal_windows, confirmation_rules, perception_schedules]
+  host_reference_imposed_on_monitors: false
+  benchmark_completion_criteria: fixed
+  continuous_motion_measurements: retained
+  llm_calls_in_monitoring: 0
+  resource_limits:
+    perception_requests_per_episode: 200
+    perception_timeout_s: 5.0
+    min_steps_between_perception_requests: 5
 
 # Decision 6 is the scope of the first implementation; it is recorded in the framework
 # register (friday_agent/README.md) with the framework version.

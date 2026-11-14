@@ -13,7 +13,8 @@ per request, each monitor with the short-term state it keeps here.
 
 Before any of that code runs, the worker takes the pipes away from the
 standard streams (what is printed goes to the host's log, not into the
-channel) and lowers its own limits (:func:`harden`).
+channel), lowers its own limits (:func:`harden`) and makes the first call of
+each reduction of an array itself (:func:`warm_array_methods`).
 """
 
 from __future__ import annotations
@@ -25,6 +26,7 @@ import sys
 import traceback
 from typing import Any
 
+import numpy as np
 from cap_harness.errors import ApiError, ErrorCode
 from cap_harness.registry import ToolRegistry
 from cap_harness.runtime import ProgramExecutionResult, ProgramExecutor
@@ -32,6 +34,26 @@ from cap_harness.runtime import ProgramExecutionResult, ProgramExecutor
 from . import loading, wire
 
 LOG_BYTES = 16 * 1024 * 1024
+# The reductions and selections of an array that are warmed before a source runs.
+ARRAY_METHODS = (
+    "min",
+    "max",
+    "sum",
+    "mean",
+    "std",
+    "var",
+    "any",
+    "all",
+    "prod",
+    "argmin",
+    "argmax",
+    "cumsum",
+    "cumprod",
+    "ptp",
+    "trace",
+    "nonzero",
+    "round",
+)
 
 
 class Channel:
@@ -67,6 +89,30 @@ def harden(*, memory_bytes: int, cpu_seconds: int) -> dict[str, Any]:
     resource.setrlimit(resource.RLIMIT_CPU, (cpu_seconds, cpu_seconds))
     resource.setrlimit(resource.RLIMIT_NPROC, (0, 0))  # no further process and no further thread
     return {"memory_bytes": memory_bytes, "cpu_seconds": cpu_seconds, "processes": 0}
+
+
+def warm_array_methods() -> None:
+    """Make the first call of each reduction of an array here, before any source runs.
+
+    NumPy's reductions (``min``, ``mean``, ``sum`` and the like) fetch a helper
+    through an import on their first call, and CPython takes the import
+    function from the builtins of the calling frame. Upstream's executor gives
+    a source builtins without one, so the first such call made *by a source*
+    fails with ``'mappingproxy' object has no attribute '__import__'`` (seen
+    with NumPy 1.26.4). After one call from this module the helper is cached
+    for the process and a source can reduce the arrays it is given. A method
+    that is not listed here may still fail that way.
+    """
+    for kind in (np.float64, np.uint8, np.bool_):
+        array = np.ones((2, 2), dtype=kind)
+        for name in (*ARRAY_METHODS, "clip"):
+            method = getattr(array, name, None)  # ``ptp`` is not a method in every NumPy
+            if method is None:
+                continue
+            try:
+                method(0, 1) if name == "clip" else method(1) if name == "round" else method()
+            except TypeError:
+                pass  # not defined for this type of element (a difference of booleans)
 
 
 # ----------------------------------------------------------------------------- program
@@ -152,6 +198,7 @@ def serve_monitors(channel: Channel) -> None:
 def main(mode: str, limits: str) -> None:
     channel = Channel()
     applied = harden(**json.loads(limits))
+    warm_array_methods()
     # What this process finds around itself, for the host's record: the host does not take
     # a flag on a command line for an isolation.
     channel.send(

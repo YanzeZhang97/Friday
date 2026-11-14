@@ -58,6 +58,8 @@ from typing import Any
 from cap_harness.registry import ToolRegistry
 from cap_harness.runtime import ProgramExecutionResult
 
+from cap_harness.libero.adapter import CAMERA_NAMES
+
 from friday_agent.adapters.libero_gated import GatedLiberoAdapter
 from friday_agent.adapters.libero_runtime import HostFault, NativeFault
 from friday_agent.api import FridayApi, public_tool_specs
@@ -73,6 +75,7 @@ from friday_agent.broker import (
     serve_program,
     started_workers,
 )
+from friday_agent.features import FeatureHost, FeatureLimits, feature_refusals
 from friday_agent.isolation.wire import NOT_SENT
 from friday_agent.lifecycle import EpisodeLifecycle, TerminationReason
 from friday_agent.monitor_source import MonitorSource
@@ -147,6 +150,7 @@ def run_episode(
     sandbox: Sandbox | None = None,
     worker_log_dir: Path | None = None,
     before_reset: Callable[[], None] | None = None,
+    feature_limits: FeatureLimits | None = None,
 ) -> EpisodeReport:
     """Run one program for one episode on ``adapter``; see the module documentation.
 
@@ -160,6 +164,9 @@ def run_episode(
     by the host once, after every refusal that can be told without a reset and
     immediately before the reset (where a clock that starts at a reset is
     started); what it raises is raised to the caller and nothing is reset.
+    ``feature_limits`` bound the perception the declared monitors may ask the
+    host for (:mod:`friday_agent.features`); a declaration that asks for a
+    feature is refused without them, or when it asks for more than they allow.
 
     ``ValueError`` is raised for a run that cannot be named or set up (a blank
     program, a monitor that is not declared by its source, no wall clock for
@@ -188,6 +195,8 @@ def run_episode(
         refused.extend(
             f"monitor_not_validated:{name}:{state}" for name, state in validation.items() if state != "validated"
         )
+    for spec, _ in adapter.monitors:
+        refused.extend(feature_refusals(spec, feature_limits, cameras=tuple(CAMERA_NAMES)))
     if refused:
         raise RunRefused(tuple(refused), manifest)
     try:
@@ -217,9 +226,12 @@ def run_episode(
             program_s=program_s,
             limits=limits,
             before_reset=before_reset,
+            feature_limits=feature_limits,
         )
     finally:
         adapter.bind_monitor_host(None)
+        adapter.bind_feature_host(None)
+        adapter.serving_call(None, None)
         workers_context.__exit__(None, None, None)
     # Told after the workers were ended: how each of them ended is part of it.
     return dataclasses.replace(report, process=workers.describe())
@@ -238,6 +250,7 @@ def _run_with_workers(
     program_s: float,
     limits: ProcessLimits,
     before_reset: Callable[[], None] | None = None,
+    feature_limits: FeatureLimits | None = None,
 ) -> EpisodeReport:
     failures_before = len(adapter.host_failures)
     if before_reset is not None:
@@ -260,6 +273,7 @@ def _run_with_workers(
                 workers=workers,
                 program_s=program_s,
                 limits=limits,
+                feature_limits=feature_limits,
             )
     except BaseException:
         # An interrupt, or a failure of the entry that it did not account for: whoever
@@ -339,6 +353,7 @@ def _run_open_episode(
     workers: Workers,
     program_s: float,
     limits: ProcessLimits,
+    feature_limits: FeatureLimits | None = None,
 ) -> EpisodeReport:
     program: ProgramExecutionResult | None = None
     outcome: ProgramOutcome | None = None
@@ -351,7 +366,19 @@ def _run_open_episode(
             # Ended from outside during the reset, or the manifest could not be recorded.
             skipped = SKIPPED_ENDED
         else:
-            registry = FridayApi(adapter, **dict(api_options or {})).register_tools(ToolRegistry())
+            api = FridayApi(adapter, **dict(api_options or {}))
+            registry = api.register_tools(ToolRegistry())
+            if feature_limits is not None and any(spec.feature_requests() for spec, _ in adapter.monitors):
+                # The monitors' features come from the same perception tools the program is given.
+                adapter.bind_feature_host(
+                    FeatureHost(
+                        segment_text=api.segment_text,
+                        mask_to_point_cloud=api.mask_to_point_cloud,
+                        estimate_geometry=api.estimate_geometry,
+                        limits=feature_limits,
+                        record=lambda row: adapter.record_event("feature", row),
+                    )
+                )
             registered = tool_entries(registry.all_specs(public_only=True))
             if canonical_hash(registered) != manifest["tool_list_hash"]:
                 # The program would run with other tools than the bundle names.
@@ -365,6 +392,7 @@ def _run_open_episode(
                     tools=host_tools(registry),
                     program_s=program_s,
                     limits=limits,
+                    on_call=adapter.serving_call,
                 )
                 program = outcome.result
                 if outcome.ending == "timeout":
