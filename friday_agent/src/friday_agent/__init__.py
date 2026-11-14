@@ -40,8 +40,20 @@ against its motion reference (``motion_score``); the ledger carries the
 amendment of the development clock and the window it opens; ``development``
 drives one cycle: prepare a workspace, run an actor session, run what it
 handed over.
+
+0.5.0 (2026-11-13): the continuation batch (the user's instruction of that
+evening). Two corrections by the framework, found in the first development
+cycle and not learned by an agent: the documentation of the gripper tools
+says which openings the robot holds (``api``), and a failure of a provider
+reaches the program, the public record and an export without the address of
+the service or the text it answered (``providers``). An actor session can be
+required to hand over a monitor, is handed requirements of the task that the
+user gave, and is told what each request of a monitor does; the one
+continuation batch is activated by a record (``development``). The host
+measures what an episode did to the objects the task does not ask to move
+(``disturbance``), apart from the benchmark's own criterion.
 """
 
-FRAMEWORK_VERSION = "0.4.0"
+FRAMEWORK_VERSION = "0.5.0"
 
 __all__ = ["FRAMEWORK_VERSION"]

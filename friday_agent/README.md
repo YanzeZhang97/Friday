@@ -27,6 +27,15 @@ batch, whose three episodes are now used (see "First development cycle"). **No m
 written by an actor or run on the real simulator.** The fake environment checks
 infrastructure only: no test and no rehearsal says that a real monitor judges a drawer correctly.
 
+**Addition, 2026-11-14 00:30 CST: framework version 0.5.0 (uncommitted; 0.4.0 is commit `50cb7b7`).**
+On the user's instruction of the evening of 2026-11-13 the continuation batch was activated and a third
+actor session wrote a program, a monitor and checks under a requirement about other objects that the
+user gave. The monitored development episode ran inside the development window, the bundle was frozen,
+and three same-layout checks ran on seeds 1 to 3. An actor's monitor has now run on the real simulator
+in four episodes; **in all of them its completion judgement stayed `unknown` and nothing was declared**
+(see "Continuation batch"). The sentence above, "No monitor has been written by an actor or run on the
+real simulator", describes the state before that evening.
+
 ## What is in it
 
 | Module | What it does |
@@ -50,6 +59,8 @@ infrastructure only: no test and no rehearsal says that a real monitor judges a 
 | `trajectory.py` | The export of a public record for inspection (0.4.0), in the layout of ASPIRE v1's recorded runs: keyframes and overlays written by upstream's own recorder code, a trace of spans, the steps, an index; a caption strip and a check code on every image. Reads the public record only. |
 | `features.py` | Features the host computes for a monitor (0.4.0): the fixed module `segment_text_geometry` on the frames of the monitor's checks, within the campaign's limits; every request a public row; a failed, late or over-limit request is not evidence. |
 | `motion_score.py` | The host's motion reference applied to an episode (0.4.0): the registered joint at every control step, labels over a window, a monitor's `progress_status` scored over its own window and over the reference window. Host-only. |
+| `disturbance.py` | What an episode did to the objects the task does not ask to move (0.5.0): tilt, displacement, drop and speed of each at every control step against the pose the program started with; events over the whole execution, an event that was put right included; a relocation that ended upright and at rest told apart. The reference values are the host's. Host-only. |
+| `completion_score.py` | What a monitor said of completion against the benchmark's criterion at every step (0.5.0): declarations and when, premature and withdrawn ones, a criterion that held undeclared, the share and reasons of `unknown`, how the episode stopped. Host-only. |
 | `development.py` | The development cycle (0.4.0): the workspace of an actor session and the host's record of what was handed; the session; the host's copy of what the actor wrote; whether images reached the session (the stream and the check codes); a look at the program before a reset; the plan of the next episode. `python -m friday_agent.development {amend,ready,prepare,actor,plan,episode,status}`. |
 | `rows.py` | Rows of a record on disk: `<name>.jsonl` and `arrays/<row>.npz`; nothing rounded; small arrays in the row, others in the archive with type, shape and SHA-256; a directory is written once; equal rows give equal files. |
 | `recording.py` | Public record: in memory, or `DiskPublicRecorder` (a public directory). |
@@ -66,6 +77,9 @@ infrastructure only: no test and no rehearsal says that a real monitor judges a 
 cd friday_agent
 env -u PYTHONPATH PYTEST_DISABLE_PLUGIN_AUTOLOAD=1 ../../ASPIRE-v1/.venv-libero/bin/python -B -m pytest -q
 ```
+
+2026-11-14 00:21 CST, framework 0.5.0: **1552 passed** (1426 in `tests/unit`, 126 in `tests/contract`), ruff clean;
+2026-11-13 22:49 CST, at commit `50cb7b7` (0.4.0): 1501 passed. Earlier:
 
 2026-11-13 17:21 CST, framework 0.4.0: **1501 passed** (1375 in `tests/unit`, 126 in `tests/contract`), no
 expected failure (15:46 CST, before the monitor smoke plan: 1498); 13:13 CST, framework 0.3.0 at commit `3c999fd`: 1341 passed (1221 + 120); 11:52 CST, framework 0.2.2 at commit `8bdd367`: 1269 passed (1149 + 120); 11:17 CST, framework 0.2.1 at commit `b10db0e`: 1242 passed (1122 + 120); 02:50 CST,
@@ -694,6 +708,204 @@ therefore in what the second session was handed. A role has no tool that opens a
 program's worker has no network, so nothing can be done with it; it is still a detail of the host in
 a public record, and the gate does not yet reduce a provider's error to its code (limit 1(f)).
 
+## Continuation batch, 2026-11-13 evening (framework 0.5.0)
+
+The user's instruction of about 22:45 CST (original text in `docs/agents/agent-a.md`, A-0056; D42 in
+`PROJECT.md`): commit 0.4.0; correct the `set_gripper` documentation and reduce provider errors before
+the next actor session; make a completion monitor a required deliverable; give the actor a requirement
+about other objects, word for word, and evaluate it apart from the benchmark's criterion; prescribe no
+object, place or remedy; turn what was learned into checks that run as code; run the monitored episode
+in the continuation batch and report each outcome separately; freeze the bundle for the checks on seeds
+1 to 3. Model, effort, subscription, the remaining token budget and the development window unchanged.
+
+### 1. What was done before the actor session
+
+- **Commit.** `50cb7b7`: framework 0.4.0, the records of the first two cycles and the supporting
+  documents (44 files). Host evaluations, session transcripts and raw run directories are not in it.
+- **Two corrections by the framework** (register: "gripper openings", "provider failures"). Both were
+  found in the first development cycle; neither is something an agent learned. The workspace of the
+  third session carries no address of a service: the export of episode 0002 tells its three failed
+  segmentation requests as `provider_unavailable` with `http_status: 500`, `attempts: 3` and the
+  withheld field named.
+- **The task of the session** (`development.task_text`, register: "a required monitor", "a requirement
+  of the user", "what a request does"). The user's requirement is in the task word for word:
+
+  > Complete the requested task while avoiding unintended toppling, dropping, or damage to other
+  > objects. Controlled relocation is allowed when needed, provided objects are handled and placed stably.
+
+  The task names no object, place or remedy. It asks the actor to find in the records what the robot's
+  motion did to other things, to give its explanations, to choose a remedy and state the conditions
+  under which it applies and what would refute it (`effects.md`), to write a monitor whose evidence,
+  thresholds, window, confirmation rule and schedule it derives itself, and to turn what it learned
+  into checks that run as code during the episode. `unknown` is a judgement; the monitor is not asked
+  to claim completion.
+- **What the actor was told of outcomes.** Two lines, each one bit of the benchmark's criterion at the
+  end of an episode: episode 0001 not completed, episode 0002 completed. Nothing of episode 0003,
+  whose reading was not yet with the host, and nothing of how the requirement is judged.
+- **The continuation batch** was activated on record at 22:59:33 CST (by the user; trigger evidence
+  from the public records only).
+- **The evaluation of the requirement was registered before any monitored episode** (22:59 CST):
+  `host_only/evaluation-reference.md`, sections 5 and 6, and `host_only/disturbance_reference.json`.
+  The reference values are provisional, Agent A's, and were chosen from no measurement of a
+  development episode. They are not told to an actor and are not a monitor's thresholds. The benchmark's
+  criterion is unchanged. Damage cannot be measured in this simulator and is told as not evaluated.
+- **The smoke of the monitor path** (plan `monitor-smoke`, the operator's monitor on the preflight
+  scene, no model call) ran before any actor's monitor: 23:01:03 to 23:01:20 CST, valid; three checks at
+  steps 5, 10 and 15, each with the camera depth, the calibration and one feature the host computed
+  with SAM3 (about 0.5 s per request), all valid; the monitor asked for nothing, as written. GPU 0
+  +765 MiB at the peak, GPU 1 unchanged. This is the first run of the monitor path on the real
+  simulator; the operator's monitor judges nothing.
+
+### 2. The third actor session
+
+`claude-opus-5-5`, effort `xhigh`, Claude Code 2.1.325, on the subscription login of the isolated
+configuration directory; 23:00:48 to 23:35:00 CST (34 min of a 40-minute wall clock). **590,678 tokens
+charged** (estimate 700,000; cache reads not counted, as before). Ledger: 1,862,842 of 2,000,000 used,
+137,158 left, nine sessions.
+
+- **Handed:** the task, `api.md`, `monitor_guide.md`, the three exported episodes (405 images), its own
+  hand-over of session 0002, and the two feedback lines. 1,040 files, 137 MB.
+- **Image delivery:** 28 PNG reads, each returned an image block. 35 code entries were found quoted; 28
+  are the delivered images, and the other 7 are files of another episode that have the same relative
+  name as a delivered image and therefore the same code. Until this session a check code was unique
+  within an episode only; since then every episode of a hand-over has a key of its own (register:
+  "check codes per episode").
+- **Handed over:** `program.py` (50,290 bytes), `monitor.py` (12,150), `monitor_spec.json` (13,056),
+  `analysis.md`, `changes.md`, `effects.md`. The declaration and the source passed the checks that
+  are made before a reset.
+- **What it found about other things** (`effects.md`, from the public frames and step rows): in both
+  episodes that opened the drawer a bottle that stands in front of the drawer went down, at about the
+  same opening although the hand pose differed (episode 0003: standing at step 447, pushed by 460,
+  down by 480; episode 0002: tipping at 400, lying at 420). It weighed three explanations (the drawer
+  front pushed it; the hand pushed it; it was unstable) and kept the first two open. **Its remedy, by
+  its own choice: relocate the bottle before the drawer moves**, with a top-down grasp at the neck,
+  a carry at 14 cm and a placement on free table, then a look by segmentation before the pull; if the
+  relocation fails or cannot be checked, the pull is capped at 7.5 cm, short of the first contact the
+  records show. It states the conditions under which this applies, what in the next record would
+  refute it, and a rule for reuse ("before a motion that sweeps a volume, find the upright objects
+  whose footprint lies inside that volume ... move each one first ... check by perception ... if that
+  cannot be done or checked, stop the sweep short of the first contact distance the records show").
+- **A second effect it named:** both programs kept pressing on the stopped drawer for hundreds of
+  steps. Its rule: a pull segment that does not reach its target ends the pull.
+- **Its monitor** (`middle_drawer_open_bottle_watch`): the goal is `supported` when the segmented
+  middle handle is at least 0.145 m from where it was first seen closed, the gripper is open and the
+  hand is at least 0.06 m from the handle, on two checks in a row; `not_supported` when the opening is
+  at most 0.03 m with the hand clear; otherwise `unknown`. It judges every 20 control steps from two
+  host features (the handle and the bottle, at most 98 requests each), holds 10 steps before a
+  declaration stands, reports `bottle_lying`, `bottle_displaced`, `bottle_in_drawer_path` and
+  `pull_stalled` as deviation events and asks for `cancel` on them. Each parameter has its source in
+  the records (`analysis.md`, "The monitor"): 0.145 m is just above the 0.143 m the hand travelled in
+  the one episode it was told was completed.
+- **Control integration:** the program retries a cancelled move, ends the pull on a cancelled or
+  timed-out segment, and after the retreat makes up to eight slow moves with the hand open so that
+  control steps keep flowing while the monitor looks.
+
+### 3. The monitored development episode `drawer-dev-0004`
+
+The fourth development episode, the first of the continuation batch, and the first episode in which a
+monitor written by an actor ran on the real simulator. Reset entered in the ledger at 23:35:24 CST,
+inside the development window (which ended at 23:39:59); it ran until 23:45:46 (621 s). Valid; 1,730
+native steps = 1,720 public control steps + 10 settle steps; seed 1; no model call. SAM3 answered 177
+requests (172 for the monitor's two features, 5 for the program), PyRoki 49; none failed. GPU 0 +829
+MiB at the peak; GPU 1 +2,772 MiB at the peak (the SAM3 service's own process, back to 4,137 MiB
+afterwards). What follows is from the public record; the host's evaluation of the episode is in
+`host_only/` and not in the repository.
+
+- **The program** (its own result): the bottle was found by segmentation where the records had it,
+  grasped at the neck from above (gripper reading 0.178), lifted, carried in three legs and released at
+  (0.61, 0.25) (reading 0.951 after the release); a look afterwards found it standing outside the
+  drawer's path, so the pull was not capped. The handle was grasped as in episode 0003; the hand
+  travelled 0.1612 m with the handle held; the last pull segment was ended by the monitor's cancel; the
+  release, the retreat and eight slow watch moves followed, and the program ended by itself at step
+  1720.
+- **The monitor's judgements:** 86 checks, one every 20 control steps, every one with all its inputs
+  (172 feature requests, all valid). **`goal_status` was `unknown` on all 86.** No `declare_done` was
+  asked for, so the episode ended with the program and its declaration is `unknown`.
+  - Why it never said `supported`: after the release (step 1400 onwards) no candidate of the
+    segmentation passed the monitor's own filter for the middle handle, so it had no opening to judge.
+    The last opening it computed was 0.131 m at step 1340, with the hand still on the handle.
+  - Its stall check worked as written: `pull_stalled` at step 1380 with a `cancel`, and the program
+    ended the pull there instead of pressing on.
+  - Its bottle watch looked at the wrong thing. From step 20 to step 380 it reported `bottle_lying` on
+    19 checks and asked for one `cancel` (step 40), before anything had touched the bottle. The
+    candidate it took lay at (0.585, 0.139) with extents 0.09 x 0.05 x 0.03 m and was still there after
+    the program had carried the bottle away; the segmentation's best candidate for the bottle (score
+    0.92) failed the monitor's size filter because its point cloud was 0.26 m long. The program
+    retried the cancelled move. No `bottle_displaced` and no `bottle_in_drawer_path` was reported.
+- **Against what the actor expected** (`changes.md`): the relocation, the pull length, the single
+  stalled segment and the watch moves are as it predicted. Its expectation of `supported` on two checks
+  and an end as `declared_done` did not happen; it named "the handle not found after the release" as
+  the observation that would show the monitor did not work.
+
+The public summaries of this episode and of the smoke episode, and what the actor handed over, are in
+`records/2026-11-13-continuation-batch/`.
+
+### 4. The bundle frozen, and the same-layout checks on seeds 1 to 3
+
+**Frozen** at 23:46:54 CST from `drawer-dev-0004` (`host_only/dev/frozen.json`): bundle hash
+`2f67dc32c85a...`, program `8c317cf8...`, monitor source `f87bf747...`, declaration `e32b522a...`. The
+development window had ended at 23:39:59; nothing of the development phase was started after it.
+
+**The first launch of the checks was refused, three times, before any reset** (`check-seed-1/2/3`,
+23:47:07 to 23:47:14): `bundle_hash_mismatch`. The bundle hash covers the framework's code, and Agent A
+had written the check-code correction into `development.py` while the development episode was running.
+The correction was taken out, the code hash was compared with the development episode's
+(`3885accc...`), the checks were launched under new names, and the correction was put back after the
+last check. The three refused directories are kept; they hold no reset. What follows from it: nothing
+under `src/friday_agent` is edited between a development episode and the checks of the bundle frozen
+from it.
+
+**The checks** (plan purpose `frozen_check`: the frozen bundle, no model call, nothing entered in the
+ledger, not episodes of a batch; one at a time on GPU 0, +829 MiB at the peak each). Same task, same
+layout, same objects. The host's record shows three different start states: that of seed 1 is the start
+state of all development episodes, so that check is a regression on the source state, and it repeated
+`drawer-dev-0004` step for step; seeds 2 and 3 start with the objects one to three centimetres from
+their seed-1 places. From the public records:
+
+| Check | Started (CST) | Control steps | Wall | The program's own record | Monitor: checks, `goal_status`, requests, deviation events |
+| --- | --- | --- | --- | --- | --- |
+| `samelayout-seed-1` | 23:47:58 | 1,720 | 608 s | bottle placed and seen outside the path; hand travel 0.161 m with the handle; pull ended by the monitor's cancel | 86, all `unknown`; 2 cancels (steps 40 and 1380); `bottle_lying` on 19 checks (steps 20 to 380), `pull_stalled` once |
+| `samelayout-seed-2` | 23:58:12 | 1,912 | 678 s | bottle placed and seen outside the path; the pull ended as "lost" at 0.144 m, one re-grasp | 95, all `unknown`; no request; no deviation event |
+| `samelayout-seed-3` | 00:09:34 | 1,700 | 561 s | bottle placed and seen outside the path; 0.156 m; pull ended by the monitor's cancel | 85, all `unknown`; 1 cancel (step 1360); `pull_stalled` once |
+
+Every check was valid, every feature request was answered, and every episode ended with its program:
+no declaration was made in any of them. The host's evaluation of each check (the benchmark's
+criterion, the completion judgements scored against it, what happened to the other objects) is in
+`host_only/` and was told to the user; it is not in the repository. The public summaries are in
+`records/2026-11-13-continuation-batch/`.
+
+### 5. What the continuation batch shows, and what it does not
+
+Shown, from the public records:
+
+- An actor that was given the public records of three episodes, one bit about two of them and a
+  general requirement found by itself what the robot's motion had done to another object, weighed
+  explanations, chose a remedy nobody had named to it, and wrote it as code with its own checks. In the
+  development episode and in the three checks the program's record and the frames agree with what it
+  said would happen.
+- The monitor path works on the real simulator from end to end: declared inputs, two host features per
+  check, judgements in the public record, a `cancel` that the program reacts to. The monitor's stall
+  rule changed what the program did (the pull ended within two checks of the stop).
+
+Not shown:
+
+- **A completion judgement other than `unknown`.** The monitor never found the handle after the
+  release, so `supported`, `declare_done`, the hold, the confirming check and an end as
+  `declared_done` have not happened on the real simulator. The monitor is a deliverable that runs; it
+  does not yet judge completion.
+- **A check of the monitor that detects an unwanted effect.** Its bottle watch was bound to another
+  thing in the seed-1 start (events that were not about the bottle, one needless cancel) and reported
+  nothing in the other two. After the remedy there was no such effect to detect, so neither a hit nor a
+  miss of a real one has been seen.
+- **The remedy and the rule outside this layout.** Three start states of one layout, one object in the
+  way, one task. Whether the rule ("before a motion that sweeps a volume ...") carries to another
+  object, another layout or another task has not been tried.
+- **A second revision.** One development episode ran the bundle before it was frozen. The development
+  window is over and 137,158 tokens are left, less than any actor session so far has used.
+- Of the framework: the reduction of provider failures has not met a failing service since it was
+  written; the reference values of the disturbance measurement are provisional; damage is not
+  evaluated; no coordinator, verifier or final-report session has run in this cycle.
+
 ## Framework register
 
 Changes that the framework makes to what a program is given, or to how upstream behaves. Each is a
@@ -787,6 +999,16 @@ criterion or a recovery, and none is agent learning.
 | a look at the program before a reset | The driver parses a handed-over program, walks it with upstream's validator, compiles it and looks for names nothing gives it, without running any of it. A program that would be rejected is not run, no reset is made, and what is wrong with it goes back to its writer. | So that a program that cannot run does not use up one of the few episodes of a batch. The checks are upstream's own and the name check Friday already makes for monitors. |
 | the operator's smoke of the monitor path | Plan `monitor-smoke` with `programs/monitor_smoke.py` and `monitor_smoke_spec.json`: on the preflight scene a monitor is given a frame, the calibration and one host feature and reports what it read; it asks for nothing. Its parameters carry the origin `human_input`. Prepared, not run. | So that the first run of a monitor on the real simulator can be the operator's and not an actor's. Nothing about a task. |
 | development driver | `development.py`: the workspace of an actor session (task, tool documentation, monitor guide, exported episodes), the session, the host's copy of what was handed over, the plan of the next episode. After an episode an actor gets its public record; one session later one bit, whether the task was completed at the end. | D41 item 5 and runbook section 5, steps 2 to 4. The task text says what to inspect and what to hand over; it names no failure and no remedy (a test keeps the words of the operator's reading out of it). |
+| gripper openings (0.5.0, a correction) | The documentation of `set_gripper` and `set_grippers` that a role is handed says that this robot holds fully open or fully closed only, and that any other position is refused with `unsupported` and without a control step. Upstream's behaviour is unchanged (`CapApi._gripper_target_is_holdable`); the text is added for an adapter that does not hold a partial opening. | Found in the first development cycle: the actor's first program asked for a partial opening (episode `drawer-dev-0002`), was refused, and its second program worked around it. **Provenance: the public record of that episode and the actor's second hand-over; corrected by Agent A on the user's instruction of the evening of 2026-11-13. A correction of inaccurate API documentation, not something an agent learned.** The actor's workaround predates it and stays the actor's. |
+| provider failures (0.5.0, a correction) | A failure of a provider reaches the program and the public record reduced (`providers.public_error`). Kept: the code, whether it is recoverable, every detail that names nothing of the host. Withheld and named in `withheld`: the service's `url` and `response` whatever they hold, and any detail that carries an address, a path, an object address or a traceback. Told from a fixed vocabulary: the kind of the failure (`http_error`, `timeout`, `connection_failed`, `resource_exhausted`, `invalid_response`) and the HTTP status. A message that names the host is rebuilt from the code, the status and the attempts. An exception of a provider is raised again as the same class without the host in its text. A record written before 0.5.0 is reduced when it is exported for a role (`providers.public_row`); the record on disk is not changed. | Found in episode `drawer-dev-0002`: upstream's HTTP client put the address of the SAM3 service into the error it returned, which went to the program, the public record and the export handed to actor session 0002. **Provenance and status as above: a generic engineering correction, not agent learning.** Not covered: a text that a tool builds above the provider from something other than the provider's error. |
+| a required monitor (0.5.0) | `development.prepare_workspace(monitor_required=True)`: the task makes `monitor.py` and `monitor_spec.json` deliverables and says that `unknown` is a judgement; the hand-over records it; no episode is planned from a session that had to hand over a monitor and did not. | The user's instruction of the evening of 2026-11-13, item 1. Evidence, thresholds, windows, confirmation rule and schedule stay the actor's. |
+| a requirement of the user (0.5.0) | `prepare_workspace(requirements=...)`: a requirement of the task that is not the benchmark's is handed word for word under "A requirement given by the user" and recorded in the hand-over with its source (`user`). The task asks what the episodes did to other things, for the explanations, for the remedy with its conditions and what would refute it (`effects.md`), and for checks that run as code. It names no object, no place and no remedy. | Items 2 to 4 of the same instruction. The benchmark's criterion is unchanged; the requirement is evaluated apart (`disturbance.py`). |
+| what a request does (0.5.0) | The monitor guide says what each `request` does, that a monitor is called on control steps of the program only, that `deviation_events` is recorded and does nothing by itself, and that the episodes of this task have no recovery allowance, so that a `recover` request ends the episode. | So that an actor can make a monitor and a program work together from the documentation. A statement of how the framework behaves, read from `adapters/libero_gated.py` and `lifecycle.py`; not agent learning. |
+| the continuation batch (0.5.0) | `development.activate_continuation` writes one record, once: who activated it, the trigger evidence, the object of the change, the expected observation. The driver then allows the episodes of both batches. | Runbook section 4: one continuation of at most three episodes. |
+| other objects, measured (0.5.0) | `disturbance.py`, see "What is in it". Reference values (when a tilt is a toppling, and so on) are in `host_only/disturbance_reference.json`, registered before the first monitored episode. | Items 2 and 5 of the instruction: the requirement is evaluated separately and over the whole execution. The values are provisional and Agent A's. |
+| completion declarations, scored (0.5.0) | `completion_score.py`, see "What is in it". | Item 5 of the instruction. |
+| check codes per episode (0.5.0) | In a hand-over with several episodes each episode's images are coded with a key derived from the host's key and the episode's name. | Found in actor session 0003: images of the same relative name in two episodes had the same code, so a code quoted for one also matched the other, and the delivery report listed seven images as quoted but not read. All seven were namesakes of delivered images. A correction of the framework's own check. |
+| freeze and check (0.5.0) | `development.freeze_bundle` records once the bundle hash and the digests of what a session handed over, as it ran in a valid development episode. `development.check_plan` and the plan purpose `frozen_check` run that bundle on another seed of the same layout: refused before a reset when the bundle is another one, no entry in the ledger, not an episode of a batch, measured like a development episode. | Item 5: the bundle is frozen for the checks on seeds 1 to 3, described as same-layout checks. |
 
 ## Known limits
 
@@ -808,6 +1030,10 @@ is listed here. Numbers are kept so that earlier references stay readable.
    that fails was seen in the episode of 16:06 (0.4.0): the error a program is given, and the public
    record with it, carries upstream's details, among them the address of the service on the host. The
    gate does not reduce a provider's error to its code.
+   **Addition, evening of 2026-11-13 (0.5.0):** the failure is now reduced where the host makes the call
+   (register, "provider failures"). The record of that episode on disk is as it was written; an export
+   of it is reduced when it is made. The documentation of `set_gripper` is corrected (register, "gripper
+   openings").
 2. Closed: a program or a monitor that never returns is killed at its deadline (see the register). The
    lifecycle's own wall clock is still checked between steps only; a host tool that never returns (a
    provider that hangs) is not interrupted.
@@ -892,3 +1118,11 @@ bit of an earlier episode -- are tested on stand-ins only. No monitor has run on
 so the camera inputs, the features, their limits and the motion scoring of a monitor's judgements are
 untried there. A working segmentation service is needed before the next episode (see "Why the
 segmentation failed"). The order is in the first-drawer runbook.
+
+**Addition, 2026-11-14 00:30 CST (0.5.0).** Of the list above, done since: the second and later cycles
+of the driver ran with real sessions; an actor's monitor has run on the real simulator in four
+episodes, with camera-derived features and their limits (see "Continuation batch"). Still not in this
+version: everything else in the list; a completion monitor that reaches a judgement (see "What the
+continuation batch shows, and what it does not"); the disturbance and completion scores are computed
+by their own commands after an episode and are not yet part of the run entry's summary; a frozen bundle
+is named by one record, so a second frozen bundle needs a place of its own.

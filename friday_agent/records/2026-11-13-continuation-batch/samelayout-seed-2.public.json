@@ -1,0 +1,6189 @@
+{
+ "episodes": {
+  "samelayout-seed-2": {
+   "bundle_hash": "2f67dc32c85a4adc5cb4d2f6c00917239d92f06c5cd78a36ed0c6ad625aa4c3b",
+   "cameras": [
+    "agentview",
+    "robot0_eye_in_hand"
+   ],
+   "episode_end": {
+    "charged_steps": 1922,
+    "declaration": "unknown",
+    "recoveries_used": 0,
+    "sent_steps": 1922,
+    "termination_reason": "program_end",
+    "time_s": 95.60000000000001
+   },
+   "framework": {
+    "code_hash": "3885accc00af1a8e0a4a1eabc97384b16141c84952ea269e6c3901f4d4bdf19f",
+    "name": "friday_agent",
+    "version": "0.5.0"
+   },
+   "host_only_keys_found_in_public_rows": [],
+   "limits": {
+    "max_recoveries": 0,
+    "settle_steps": 10,
+    "step_budget": 2000,
+    "wall_clock_s": 1800.0
+   },
+   "mode": "monitored",
+   "monitor_features": {
+    "middle_drawer_open_bottle_watch.bottle": {
+     "requests": 95,
+     "sources": {
+      "perception": 95
+     },
+     "valid": 95
+    },
+    "middle_drawer_open_bottle_watch.handle": {
+     "requests": 95,
+     "sources": {
+      "perception": 95
+     },
+     "valid": 95
+    }
+   },
+   "monitor_judgements": {
+    "middle_drawer_open_bottle_watch": {
+     "checks": 95,
+     "deviation_events": {},
+     "first_supported_step": null,
+     "goal_status": {
+      "unknown": 95
+     },
+     "not_valid": {},
+     "progress_status": {
+      "opening": 1,
+      "unknown": 94
+     },
+     "requests": {
+      "continue": 95
+     }
+    }
+   },
+   "monitor_requests": [],
+   "monitors": [
+    {
+     "code_hash": "f87bf747eeed40e7126d29fc14131a1bb1f2ebc5f18d489d7c448f8813839298",
+     "name": "middle_drawer_open_bottle_watch",
+     "spec_hash": "ee00b59a6570505c5196c0bc4792f7f63d4408a8b4e51cabe7167f66fea01a6e"
+    }
+   ],
+   "program_end": {
+    "ending": "result",
+    "error": null,
+    "ok": true,
+    "result": {
+     "bottle": {
+      "guard": {
+       "checks": [
+        {
+         "relocation": "placed",
+         "status": "clear",
+         "tag": "after-relocation"
+        }
+       ],
+       "clear": true,
+       "why": "bottle seen outside the drawer path after the relocation"
+      },
+      "plan": {
+       "in_sweep": true,
+       "seg_ok": true,
+       "source": "segmentation, within 3 cm of the records",
+       "standing": "yes",
+       "top": 0.152,
+       "xy": [
+        0.4665,
+        -0.0434
+       ]
+      },
+      "relocation": {
+       "place": [
+        0.61,
+        0.25
+       ],
+       "place_at": [
+        0.6097,
+        0.2502,
+        0.1366
+       ],
+       "place_dz": 0.0098,
+       "proprio_ok": true,
+       "reading_before_release": 0.179,
+       "release_reading": 0.951,
+       "result": "placed",
+       "steps_left": 1990,
+       "target": [
+        0.4665,
+        -0.0434
+       ],
+       "top": 0.152,
+       "tries": [
+        {
+         "attempt": 0,
+         "reading": 0.179,
+         "reading_lift1": 0.179,
+         "xy": [
+          0.4665,
+          -0.0434
+         ],
+         "xy_err": 0.0004,
+         "z_at": 0.1273,
+         "z_grip": 0.122
+        }
+       ],
+       "yaw": 90.0,
+       "z_grip_measured": 0.1268
+      },
+      "seen": [
+       {
+        "candidates": [
+         {
+          "box": [
+           363.1,
+           189.1,
+           388.5,
+           272.0
+          ],
+          "index": 0,
+          "lifted": false,
+          "lying": false,
+          "score": 0.914,
+          "standing": true,
+          "stats": {
+           "n": 1381,
+           "x10": 0.4699,
+           "x30": 0.4731,
+           "x50": 0.4785,
+           "x90": 0.486,
+           "y10": -0.058,
+           "y30": -0.0491,
+           "y50": -0.0434,
+           "y90": -0.029,
+           "z10": 0.0065,
+           "z30": 0.0327,
+           "z50": 0.055,
+           "z90": 0.1209,
+           "z98": 0.1459
+          },
+          "xy": [
+           0.4665,
+           -0.0434
+          ]
+         },
+         {
+          "box": [
+           363.0,
+           189.4,
+           388.2,
+           271.8
+          ],
+          "index": 1,
+          "lifted": false,
+          "lying": false,
+          "score": 0.078,
+          "standing": true,
+          "stats": {
+           "n": 1363,
+           "x10": 0.4702,
+           "x30": 0.4733,
+           "x50": 0.4786,
+           "x90": 0.486,
+           "y10": -0.0579,
+           "y30": -0.049,
+           "y50": -0.0434,
+           "y90": -0.029,
+           "z10": 0.0069,
+           "z30": 0.0327,
+           "z50": 0.0549,
+           "z90": 0.1192,
+           "z98": 0.1459
+          },
+          "xy": [
+           0.4666,
+           -0.0434
+          ]
+         },
+         {
+          "box": [
+           458.0,
+           298.1,
+           488.7,
+           340.6
+          ],
+          "index": 2,
+          "lifted": false,
+          "lying": true,
+          "score": 0.078,
+          "standing": false,
+          "stats": {
+           "n": 1128,
+           "x10": 0.5819,
+           "x30": 0.6028,
+           "x50": 0.6212,
+           "x90": 0.65,
+           "y10": 0.0976,
+           "y30": 0.1059,
+           "y50": 0.1144,
+           "y90": 0.1314,
+           "z10": -0.0011,
+           "z30": 0.0068,
+           "z50": 0.0069,
+           "z90": 0.0075,
+           "z98": 0.0076
+          },
+          "xy": [
+           0.6092,
+           0.1144
+          ]
+         },
+         {
+          "box": [
+           475.2,
+           160.1,
+           521.0,
+           203.0
+          ],
+          "index": 3,
+          "score": 0.05,
+          "skip": "outside the table region",
+          "stats": {
+           "n": 1255,
+           "x10": 0.2131,
+           "x30": 0.2377,
+           "x50": 0.2558,
+           "x90": 0.2811,
+           "y10": 0.1676,
+           "y30": 0.1876,
+           "y50": 0.1954,
+           "y90": 0.2308,
+           "z10": 0.0067,
+           "z30": 0.0108,
+           "z50": 0.0108,
+           "z90": 0.0479,
+           "z98": 0.0483
+          }
+         },
+         {
+          "box": [
+           461.3,
+           301.6,
+           483.5,
+           329.7
+          ],
+          "index": 4,
+          "lifted": false,
+          "lying": true,
+          "score": 0.039,
+          "standing": false,
+          "stats": {
+           "n": 423,
+           "x10": 0.5892,
+           "x30": 0.6005,
+           "x50": 0.6097,
+           "x90": 0.6278,
+           "y10": 0.1033,
+           "y30": 0.11,
+           "y50": 0.1157,
+           "y90": 0.1272,
+           "z10": 0.0069,
+           "z30": 0.007,
+           "z50": 0.0071,
+           "z90": 0.0075,
+           "z98": 0.0076
+          },
+          "xy": [
+           0.5977,
+           0.1157
+          ]
+         }
+        ],
+        "ok": true,
+        "tag": "start"
+       },
+       {
+        "candidates": [
+         {
+          "box": [
+           542.3,
+           242.8,
+           577.7,
+           331.2
+          ],
+          "index": 0,
+          "lifted": false,
+          "lying": false,
+          "score": 0.945,
+          "standing": true,
+          "stats": {
+           "n": 1769,
+           "x10": 0.6118,
+           "x30": 0.6162,
+           "x50": 0.6214,
+           "x90": 0.6295,
+           "y10": 0.2324,
+           "y30": 0.2406,
+           "y50": 0.2461,
+           "y90": 0.2603,
+           "z10": 0.0043,
+           "z30": 0.0312,
+           "z50": 0.0551,
+           "z90": 0.1223,
+           "z98": 0.1462
+          },
+          "xy": [
+           0.6094,
+           0.2461
+          ]
+         },
+         {
+          "box": [
+           458.0,
+           297.9,
+           488.7,
+           340.5
+          ],
+          "index": 1,
+          "lifted": false,
+          "lying": true,
+          "score": 0.11,
+          "standing": false,
+          "stats": {
+           "n": 1133,
+           "x10": 0.5819,
+           "x30": 0.6028,
+           "x50": 0.6212,
+           "x90": 0.65,
+           "y10": 0.0976,
+           "y30": 0.1059,
+           "y50": 0.1145,
+           "y90": 0.1315,
+           "z10": -0.0011,
+           "z30": 0.0068,
+           "z50": 0.0069,
+           "z90": 0.0075,
+           "z98": 0.0076
+          },
+          "xy": [
+           0.6092,
+           0.1145
+          ]
+         },
+         {
+          "box": [
+           474.6,
+           160.2,
+           521.3,
+           203.5
+          ],
+          "index": 2,
+          "score": 0.11,
+          "skip": "outside the table region",
+          "stats": {
+           "n": 1251,
+           "x10": 0.2131,
+           "x30": 0.2377,
+           "x50": 0.2564,
+           "x90": 0.2811,
+           "y10": 0.1676,
+           "y30": 0.1876,
+           "y50": 0.1953,
+           "y90": 0.2307,
+           "z10": 0.0067,
+           "z30": 0.0108,
+           "z50": 0.0108,
+           "z90": 0.0479,
+           "z98": 0.0483
+          }
+         },
+         {
+          "box": [
+           542.2,
+           242.9,
+           577.8,
+           330.7
+          ],
+          "index": 3,
+          "lifted": false,
+          "lying": false,
+          "score": 0.07,
+          "standing": true,
+          "stats": {
+           "n": 1742,
+           "x10": 0.6121,
+           "x30": 0.6163,
+           "x50": 0.6216,
+           "x90": 0.6296,
+           "y10": 0.2323,
+           "y30": 0.2405,
+           "y50": 0.246,
+           "y90": 0.2601,
+           "z10": 0.0049,
+           "z30": 0.0312,
+           "z50": 0.055,
+           "z90": 0.1215,
+           "z98": 0.146
+          },
+          "xy": [
+           0.6096,
+           0.246
+          ]
+         },
+         {
+          "box": [
+           490.4,
+           160.6,
+           506.1,
+           202.3
+          ],
+          "index": 4,
+          "score": 0.069,
+          "skip": "outside the table region",
+          "stats": {
+           "n": 567,
+           "x10": 0.2131,
+           "x30": 0.2406,
+           "x50": 0.2637,
+           "x90": 0.2828,
+           "y10": 0.1886,
+           "y30": 0.1916,
+           "y50": 0.197,
+           "y90": 0.2075,
+           "z10": 0.0134,
+           "z30": 0.0239,
+           "z50": 0.0374,
+           "z90": 0.0483,
+           "z98": 0.0483
+          }
+         }
+        ],
+        "ok": true,
+        "tag": "after-relocation"
+       },
+       {
+        "candidates": [
+         {
+          "box": [
+           542.2,
+           242.8,
+           577.7,
+           331.2
+          ],
+          "index": 0,
+          "lifted": false,
+          "lying": false,
+          "score": 0.949,
+          "standing": true,
+          "stats": {
+           "n": 1770,
+           "x10": 0.6118,
+           "x30": 0.6162,
+           "x50": 0.6214,
+           "x90": 0.6295,
+           "y10": 0.2324,
+           "y30": 0.2406,
+           "y50": 0.2461,
+           "y90": 0.2603,
+           "z10": 0.0042,
+           "z30": 0.0312,
+           "z50": 0.0551,
+           "z90": 0.1223,
+           "z98": 0.1462
+          },
+          "xy": [
+           0.6094,
+           0.2461
+          ]
+         },
+         {
+          "box": [
+           457.9,
+           297.9,
+           488.6,
+           340.5
+          ],
+          "index": 1,
+          "lifted": false,
+          "lying": true,
+          "score": 0.107,
+          "standing": false,
+          "stats": {
+           "n": 1137,
+           "x10": 0.5819,
+           "x30": 0.6028,
+           "x50": 0.6212,
+           "x90": 0.65,
+           "y10": 0.0975,
+           "y30": 0.1059,
+           "y50": 0.1145,
+           "y90": 0.1315,
+           "z10": -0.0011,
+           "z30": 0.0068,
+           "z50": 0.0069,
+           "z90": 0.0075,
+           "z98": 0.0076
+          },
+          "xy": [
+           0.6092,
+           0.1145
+          ]
+         },
+         {
+          "box": [
+           474.4,
+           160.3,
+           521.4,
+           203.5
+          ],
+          "index": 2,
+          "score": 0.097,
+          "skip": "outside the table region",
+          "stats": {
+           "n": 1252,
+           "x10": 0.2144,
+           "x30": 0.2377,
+           "x50": 0.2565,
+           "x90": 0.2812,
+           "y10": 0.1677,
+           "y30": 0.1876,
+           "y50": 0.1955,
+           "y90": 0.2308,
+           "z10": 0.0067,
+           "z30": 0.0108,
+           "z50": 0.0108,
+           "z90": 0.0479,
+           "z98": 0.0483
+          }
+         },
+         {
+          "box": [
+           542.2,
+           242.9,
+           577.7,
+           330.7
+          ],
+          "index": 3,
+          "lifted": false,
+          "lying": false,
+          "score": 0.074,
+          "standing": true,
+          "stats": {
+           "n": 1746,
+           "x10": 0.6121,
+           "x30": 0.6163,
+           "x50": 0.6216,
+           "x90": 0.6296,
+           "y10": 0.2323,
+           "y30": 0.2405,
+           "y50": 0.246,
+           "y90": 0.2601,
+           "z10": 0.0046,
+           "z30": 0.0312,
+           "z50": 0.055,
+           "z90": 0.1214,
+           "z98": 0.146
+          },
+          "xy": [
+           0.6096,
+           0.246
+          ]
+         },
+         {
+          "box": [
+           488.6,
+           160.7,
+           506.6,
+           204.9
+          ],
+          "index": 4,
+          "score": 0.061,
+          "skip": "outside the table region",
+          "stats": {
+           "n": 584,
+           "x10": 0.2131,
+           "x30": 0.2417,
+           "x50": 0.2644,
+           "x90": 0.2831,
+           "y10": 0.1882,
+           "y30": 0.1912,
+           "y50": 0.1966,
+           "y90": 0.2073,
+           "z10": 0.0124,
+           "z30": 0.0219,
+           "z50": 0.0359,
+           "z90": 0.0483,
+           "z98": 0.0483
+          }
+         }
+        ],
+        "ok": true,
+        "tag": "end"
+       }
+      ],
+      "yaw_choice": {
+       "chosen": {
+        "margin": 0.564,
+        "place": [
+         0.61,
+         0.25
+        ],
+        "yaw": 90.0
+       },
+       "options": [
+        {
+         "margin": 0.564,
+         "place": [
+          0.61,
+          0.25
+         ],
+         "yaw": 90.0
+        },
+        {
+         "margin": 0.15,
+         "place": [
+          0.61,
+          0.25
+         ],
+         "yaw": -90.0
+        }
+       ]
+      }
+     },
+     "budget": {
+      "at_end": 78,
+      "at_start": 1990
+     },
+     "grasps": [
+      {
+       "at_contact": [
+        0.3997,
+        -0.1549,
+        0.1061
+       ],
+       "contact_y_err": 0.0066,
+       "held": true,
+       "reading": 0.169,
+       "steps_left": 854,
+       "tag": "grasp-0",
+       "target": [
+        0.3999,
+        -0.1615,
+        0.106
+       ]
+      },
+      {
+       "at_contact": [
+        0.3984,
+        -0.02,
+        0.117
+       ],
+       "disp": 0.1436,
+       "held": false,
+       "reading": 0.794,
+       "t": 60.0,
+       "tag": "regrasp-1",
+       "target": [
+        0.3999,
+        -0.0179,
+        0.106
+       ]
+      }
+     ],
+     "gripper": [
+      {
+       "at": [
+        0.4515,
+        0.0,
+        0.2613
+       ],
+       "kind": "open",
+       "label": "bottle-open-0",
+       "reading": 0.968,
+       "result": {
+        "cancelled": false,
+        "ok": true,
+        "status": "ExecutionStatus.SUCCESS",
+        "steps": 0,
+        "truncated": false
+       }
+      },
+      {
+       "at": [
+        0.4661,
+        -0.0435,
+        0.1268
+       ],
+       "kind": "close",
+       "label": "bottle-grip-0",
+       "reading": 0.179,
+       "result": {
+        "cancelled": false,
+        "ok": true,
+        "status": "ExecutionStatus.SUCCESS",
+        "steps": 13,
+        "truncated": false
+       }
+      },
+      {
+       "at": [
+        0.6096,
+        0.2502,
+        0.1358
+       ],
+       "kind": "open",
+       "label": "bottle-release",
+       "reading": 0.951,
+       "result": {
+        "cancelled": false,
+        "ok": true,
+        "status": "ExecutionStatus.SUCCESS",
+        "steps": 12,
+        "truncated": false
+       }
+      },
+      {
+       "at": [
+        0.3997,
+        -0.1555,
+        0.1053
+       ],
+       "kind": "close",
+       "label": "grip-0",
+       "reading": 0.169,
+       "result": {
+        "cancelled": false,
+        "ok": true,
+        "status": "ExecutionStatus.SUCCESS",
+        "steps": 14,
+        "truncated": false
+       }
+      },
+      {
+       "at": [
+        0.4002,
+        0.0166,
+        0.1094
+       ],
+       "kind": "open",
+       "label": "regrasp-1-open",
+       "reading": 0.95,
+       "result": {
+        "cancelled": false,
+        "ok": true,
+        "status": "ExecutionStatus.SUCCESS",
+        "steps": 17,
+        "truncated": false
+       }
+      },
+      {
+       "at": [
+        0.3984,
+        -0.02,
+        0.117
+       ],
+       "kind": "close",
+       "label": "regrasp-1-close",
+       "reading": 0.794,
+       "result": {
+        "cancelled": false,
+        "ok": true,
+        "status": "ExecutionStatus.SUCCESS",
+        "steps": 12,
+        "truncated": false
+       }
+      },
+      {
+       "at": [
+        0.3984,
+        -0.0205,
+        0.1183
+       ],
+       "kind": "open",
+       "label": "release",
+       "reading": 0.951,
+       "result": {
+        "cancelled": false,
+        "ok": true,
+        "status": "ExecutionStatus.SUCCESS",
+        "steps": 17,
+        "truncated": false
+       }
+      }
+     ],
+     "handle": {
+      "candidates": [
+       {
+        "box": [
+         283.1,
+         138.3,
+         308.7,
+         173.4
+        ],
+        "index": 0,
+        "kept": true,
+        "score": 0.766,
+        "stats": {
+         "n": 460,
+         "x10": 0.3702,
+         "x30": 0.3868,
+         "x50": 0.4156,
+         "x90": 0.4462,
+         "y10": -0.1886,
+         "y30": -0.1743,
+         "y50": -0.1688,
+         "y90": -0.1607,
+         "z10": 0.1743,
+         "z30": 0.1798,
+         "z50": 0.183,
+         "z90": 0.1861,
+         "z98": 0.1862
+        }
+       },
+       {
+        "box": [
+         287.6,
+         175.3,
+         312.5,
+         210.6
+        ],
+        "index": 1,
+        "kept": true,
+        "score": 0.75,
+        "stats": {
+         "n": 439,
+         "x10": 0.3711,
+         "x30": 0.3849,
+         "x50": 0.4135,
+         "x90": 0.4461,
+         "y10": -0.1878,
+         "y30": -0.1741,
+         "y50": -0.1688,
+         "y90": -0.1607,
+         "z10": 0.102,
+         "z30": 0.1073,
+         "z50": 0.1094,
+         "z90": 0.1127,
+         "z98": 0.1128
+        }
+       },
+       {
+        "box": [
+         292.9,
+         206.2,
+         314.9,
+         242.4
+        ],
+        "index": 2,
+        "kept": true,
+        "score": 0.742,
+        "stats": {
+         "n": 364,
+         "x10": 0.3717,
+         "x30": 0.3947,
+         "x50": 0.4195,
+         "x90": 0.4461,
+         "y10": -0.1813,
+         "y30": -0.1713,
+         "y50": -0.1675,
+         "y90": -0.1606,
+         "z10": 0.0346,
+         "z30": 0.0393,
+         "z50": 0.0415,
+         "z90": 0.0438,
+         "z98": 0.0439
+        }
+       },
+       {
+        "box": [
+         287.9,
+         141.8,
+         299.9,
+         149.3
+        ],
+        "index": 3,
+        "score": 0.316
+       },
+       {
+        "box": [
+         431.2,
+         44.8,
+         464.7,
+         53.2
+        ],
+        "index": 4,
+        "score": 0.287
+       }
+      ],
+      "chosen": {
+       "index": 1.0,
+       "n": 439,
+       "x10": 0.3711,
+       "x50": 0.4135,
+       "y50": -0.1688,
+       "z50": 0.1094
+      },
+      "delta_to_ep1": [
+       -0.0038,
+       -0.0173,
+       -0.0006
+      ],
+      "distinct_heights": [
+       0.0415,
+       0.1094,
+       0.183
+      ]
+     },
+     "moves": [
+      {
+       "label": "bottle-pre-0",
+       "reached": true,
+       "target": [
+        0.4665,
+        -0.0434,
+        0.232
+       ],
+       "tries": [
+        {
+         "ang_err_deg": 30.72,
+         "at": [
+          0.4664,
+          -0.0433,
+          0.2357
+         ],
+         "cancelled": false,
+         "grip": 1.0,
+         "ok": false,
+         "pos_err": 0.0037,
+         "status": "ExecutionStatus.TIMEOUT",
+         "steps": 152,
+         "truncated": false
+        },
+        {
+         "ang_err_deg": 0.55,
+         "at": [
+          0.4664,
+          -0.0433,
+          0.2356
+         ],
+         "cancelled": false,
+         "grip": 1.0,
+         "ok": true,
+         "pos_err": 0.0036,
+         "status": "ExecutionStatus.SUCCESS",
+         "steps": 75,
+         "truncated": false
+        }
+       ]
+      },
+      {
+       "label": "bottle-near-0",
+       "reached": true,
+       "target": [
+        0.4665,
+        -0.0434,
+        0.172
+       ],
+       "tries": [
+        {
+         "ang_err_deg": 0.34,
+         "at": [
+          0.4655,
+          -0.0432,
+          0.176
+         ],
+         "cancelled": false,
+         "grip": 1.0,
+         "ok": true,
+         "pos_err": 0.0041,
+         "status": "ExecutionStatus.SUCCESS",
+         "steps": 25,
+         "truncated": false
+        }
+       ]
+      },
+      {
+       "label": "bottle-at-0",
+       "reached": true,
+       "target": [
+        0.4665,
+        -0.0434,
+        0.122
+       ],
+       "tries": [
+        {
+         "ang_err_deg": 0.2,
+         "at": [
+          0.4661,
+          -0.0434,
+          0.1273
+         ],
+         "cancelled": false,
+         "grip": 1.0,
+         "ok": false,
+         "pos_err": 0.0053,
+         "status": "ExecutionStatus.CONTROLLER_FAILED",
+         "steps": 21,
+         "truncated": false
+        }
+       ]
+      },
+      {
+       "label": "bottle-lift1-0",
+       "reached": true,
+       "target": [
+        0.4665,
+        -0.0434,
+        0.1468
+       ],
+       "tries": [
+        {
+         "ang_err_deg": 0.1,
+         "at": [
+          0.4664,
+          -0.0432,
+          0.1469
+         ],
+         "cancelled": false,
+         "grip": 0.179,
+         "ok": true,
+         "pos_err": 0.0002,
+         "status": "ExecutionStatus.SUCCESS",
+         "steps": 11,
+         "truncated": false
+        }
+       ]
+      },
+      {
+       "label": "bottle-lift2",
+       "reached": true,
+       "target": [
+        0.4665,
+        -0.0434,
+        0.2668
+       ],
+       "tries": [
+        {
+         "ang_err_deg": 0.47,
+         "at": [
+          0.468,
+          -0.0432,
+          0.2704
+         ],
+         "cancelled": false,
+         "grip": 0.177,
+         "ok": true,
+         "pos_err": 0.0039,
+         "status": "ExecutionStatus.SUCCESS",
+         "steps": 46,
+         "truncated": false
+        }
+       ]
+      },
+      {
+       "label": "bottle-carry-1",
+       "reached": true,
+       "target": [
+        0.5143,
+        0.0544,
+        0.2668
+       ],
+       "tries": [
+        {
+         "ang_err_deg": 0.52,
+         "at": [
+          0.5123,
+          0.053,
+          0.2689
+         ],
+         "cancelled": false,
+         "grip": 0.178,
+         "ok": true,
+         "pos_err": 0.0031,
+         "status": "ExecutionStatus.SUCCESS",
+         "steps": 25,
+         "truncated": false
+        }
+       ]
+      },
+      {
+       "label": "bottle-carry-2",
+       "reached": true,
+       "target": [
+        0.5622,
+        0.1522,
+        0.2668
+       ],
+       "tries": [
+        {
+         "ang_err_deg": 0.41,
+         "at": [
+          0.5596,
+          0.1508,
+          0.2672
+         ],
+         "cancelled": false,
+         "grip": 0.179,
+         "ok": true,
+         "pos_err": 0.0029,
+         "status": "ExecutionStatus.SUCCESS",
+         "steps": 34,
+         "truncated": false
+        }
+       ]
+      },
+      {
+       "label": "bottle-carry-3",
+       "reached": true,
+       "target": [
+        0.61,
+        0.25,
+        0.2668
+       ],
+       "tries": [
+        {
+         "ang_err_deg": 0.52,
+         "at": [
+          0.6072,
+          0.2486,
+          0.2661
+         ],
+         "cancelled": false,
+         "grip": 0.18,
+         "ok": true,
+         "pos_err": 0.0032,
+         "status": "ExecutionStatus.SUCCESS",
+         "steps": 45,
+         "truncated": false
+        }
+       ]
+      },
+      {
+       "label": "bottle-place-high",
+       "reached": true,
+       "target": [
+        0.61,
+        0.25,
+        0.1568
+       ],
+       "tries": [
+        {
+         "ang_err_deg": 0.45,
+         "at": [
+          0.6086,
+          0.2497,
+          0.16
+         ],
+         "cancelled": false,
+         "grip": 0.18,
+         "ok": true,
+         "pos_err": 0.0035,
+         "status": "ExecutionStatus.SUCCESS",
+         "steps": 32,
+         "truncated": false
+        }
+       ]
+      },
+      {
+       "label": "bottle-place",
+       "reached": true,
+       "target": [
+        0.61,
+        0.25,
+        0.1308
+       ],
+       "tries": [
+        {
+         "ang_err_deg": 0.18,
+         "at": [
+          0.6097,
+          0.2502,
+          0.1374
+         ],
+         "cancelled": false,
+         "grip": 0.179,
+         "ok": false,
+         "pos_err": 0.0066,
+         "status": "ExecutionStatus.CONTROLLER_FAILED",
+         "steps": 11,
+         "truncated": false
+        }
+       ]
+      },
+      {
+       "label": "bottle-place-2",
+       "reached": false,
+       "target": [
+        0.61,
+        0.25,
+        0.1298
+       ],
+       "tries": [
+        {
+         "ang_err_deg": 0.18,
+         "at": [
+          0.6097,
+          0.2502,
+          0.1366
+         ],
+         "cancelled": false,
+         "grip": 0.179,
+         "ok": false,
+         "pos_err": 0.0068,
+         "status": "ExecutionStatus.CONTROLLER_FAILED",
+         "steps": 1,
+         "truncated": false
+        }
+       ]
+      },
+      {
+       "label": "bottle-clear",
+       "reached": true,
+       "target": [
+        0.61,
+        0.25,
+        0.2968
+       ],
+       "tries": [
+        {
+         "ang_err_deg": 0.51,
+         "at": [
+          0.6118,
+          0.2504,
+          0.3007
+         ],
+         "cancelled": false,
+         "grip": 0.994,
+         "ok": true,
+         "pos_err": 0.0043,
+         "status": "ExecutionStatus.SUCCESS",
+         "steps": 45,
+         "truncated": false
+        }
+       ]
+      },
+      {
+       "label": "home-via",
+       "reached": true,
+       "target": [
+        0.5,
+        0.1,
+        0.3
+       ],
+       "tries": [
+        {
+         "ang_err_deg": 0.48,
+         "at": [
+          0.503,
+          0.1008,
+          0.3073
+         ],
+         "cancelled": false,
+         "grip": 0.998,
+         "ok": true,
+         "pos_err": 0.0079,
+         "status": "ExecutionStatus.SUCCESS",
+         "steps": 77,
+         "truncated": false
+        }
+       ]
+      },
+      {
+       "label": "home-high",
+       "reached": true,
+       "target": [
+        0.4515,
+        0.0,
+        0.28
+       ],
+       "tries": [
+        {
+         "ang_err_deg": 20.0,
+         "at": [
+          0.4522,
+          0.0005,
+          0.2836
+         ],
+         "cancelled": false,
+         "grip": 1.0,
+         "ok": false,
+         "pos_err": 0.0037,
+         "status": "ExecutionStatus.TIMEOUT",
+         "steps": 147,
+         "truncated": false
+        },
+        {
+         "ang_err_deg": 0.6,
+         "at": [
+          0.4521,
+          -0.0002,
+          0.2837
+         ],
+         "cancelled": false,
+         "grip": 1.0,
+         "ok": true,
+         "pos_err": 0.0038,
+         "status": "ExecutionStatus.SUCCESS",
+         "steps": 49,
+         "truncated": false
+        }
+       ]
+      },
+      {
+       "label": "home",
+       "reached": true,
+       "target": [
+        0.4515,
+        0.0,
+        0.2613
+       ],
+       "tries": [
+        {
+         "ang_err_deg": 0.25,
+         "at": [
+          0.4518,
+          0.0,
+          0.268
+         ],
+         "cancelled": false,
+         "grip": 1.0,
+         "ok": true,
+         "pos_err": 0.0068,
+         "status": "ExecutionStatus.SUCCESS",
+         "steps": 10,
+         "truncated": false
+        }
+       ]
+      },
+      {
+       "ang_err_deg": 0.09,
+       "at": [
+        0.4515,
+        -0.0002,
+        0.2619
+       ],
+       "joint_err": 0.0083,
+       "label": "home-joints",
+       "result": {
+        "cancelled": false,
+        "ok": true,
+        "status": "ExecutionStatus.SUCCESS",
+        "steps": 13,
+        "truncated": false
+       }
+      },
+      {
+       "cancelled": false,
+       "label": "start-settle",
+       "ok": true,
+       "status": "ExecutionStatus.SUCCESS",
+       "steps": 5,
+       "truncated": false
+      },
+      {
+       "label": "lift",
+       "reached": true,
+       "target": [
+        0.3999,
+        0.06,
+        0.3
+       ],
+       "tries": [
+        {
+         "ang_err_deg": 0.47,
+         "at": [
+          0.4,
+          0.0595,
+          0.3003
+         ],
+         "cancelled": false,
+         "grip": 1.0,
+         "ok": true,
+         "pos_err": 0.0006,
+         "status": "ExecutionStatus.SUCCESS",
+         "steps": 32,
+         "truncated": false
+        }
+       ]
+      },
+      {
+       "label": "tilt-30",
+       "reached": true,
+       "target": [
+        0.3999,
+        0.06,
+        0.3
+       ],
+       "tries": [
+        {
+         "ang_err_deg": 0.45,
+         "at": [
+          0.3994,
+          0.0626,
+          0.3024
+         ],
+         "cancelled": false,
+         "grip": 0.99,
+         "ok": true,
+         "pos_err": 0.0036,
+         "status": "ExecutionStatus.SUCCESS",
+         "steps": 65,
+         "truncated": false
+        }
+       ]
+      },
+      {
+       "label": "tilt-60",
+       "reached": true,
+       "target": [
+        0.3999,
+        0.06,
+        0.3
+       ],
+       "tries": [
+        {
+         "ang_err_deg": 0.61,
+         "at": [
+          0.4001,
+          0.0645,
+          0.3004
+         ],
+         "cancelled": false,
+         "grip": 0.98,
+         "ok": true,
+         "pos_err": 0.0045,
+         "status": "ExecutionStatus.SUCCESS",
+         "steps": 56,
+         "truncated": false
+        }
+       ]
+      },
+      {
+       "label": "tilt-90",
+       "reached": true,
+       "target": [
+        0.3999,
+        0.06,
+        0.3
+       ],
+       "tries": [
+        {
+         "ang_err_deg": 0.52,
+         "at": [
+          0.4006,
+          0.0641,
+          0.2984
+         ],
+         "cancelled": false,
+         "grip": 0.974,
+         "ok": true,
+         "pos_err": 0.0044,
+         "status": "ExecutionStatus.SUCCESS",
+         "steps": 75,
+         "truncated": false
+        }
+       ]
+      },
+      {
+       "label": "descend",
+       "reached": true,
+       "target": [
+        0.3999,
+        0.02,
+        0.21
+       ],
+       "tries": [
+        {
+         "ang_err_deg": 0.19,
+         "at": [
+          0.4005,
+          0.0239,
+          0.2131
+         ],
+         "cancelled": false,
+         "grip": 0.973,
+         "ok": true,
+         "pos_err": 0.005,
+         "status": "ExecutionStatus.SUCCESS",
+         "steps": 27,
+         "truncated": false
+        }
+       ]
+      },
+      {
+       "label": "pregrasp",
+       "reached": true,
+       "target": [
+        0.3999,
+        -0.0515,
+        0.106
+       ],
+       "tries": [
+        {
+         "ang_err_deg": 0.31,
+         "at": [
+          0.4012,
+          -0.0478,
+          0.11
+         ],
+         "cancelled": false,
+         "grip": 0.973,
+         "ok": true,
+         "pos_err": 0.0056,
+         "status": "ExecutionStatus.SUCCESS",
+         "steps": 32,
+         "truncated": false
+        }
+       ]
+      },
+      {
+       "label": "approach-0-65",
+       "reached": true,
+       "target": [
+        0.3999,
+        -0.0965,
+        0.106
+       ],
+       "tries": [
+        {
+         "ang_err_deg": 0.21,
+         "at": [
+          0.3994,
+          -0.0902,
+          0.1062
+         ],
+         "cancelled": false,
+         "grip": 0.973,
+         "ok": true,
+         "pos_err": 0.0063,
+         "status": "ExecutionStatus.SUCCESS",
+         "steps": 14,
+         "truncated": false
+        }
+       ]
+      },
+      {
+       "label": "approach-0-30",
+       "reached": true,
+       "target": [
+        0.3999,
+        -0.1315,
+        0.106
+       ],
+       "tries": [
+        {
+         "ang_err_deg": 0.2,
+         "at": [
+          0.3995,
+          -0.1252,
+          0.1061
+         ],
+         "cancelled": false,
+         "grip": 0.973,
+         "ok": true,
+         "pos_err": 0.0063,
+         "status": "ExecutionStatus.SUCCESS",
+         "steps": 13,
+         "truncated": false
+        }
+       ]
+      },
+      {
+       "label": "approach-0-0",
+       "reached": true,
+       "target": [
+        0.3999,
+        -0.1615,
+        0.106
+       ],
+       "tries": [
+        {
+         "ang_err_deg": 0.18,
+         "at": [
+          0.3997,
+          -0.1549,
+          0.1061
+         ],
+         "cancelled": false,
+         "grip": 0.973,
+         "ok": true,
+         "pos_err": 0.0066,
+         "status": "ExecutionStatus.SUCCESS",
+         "steps": 12,
+         "truncated": false
+        }
+       ]
+      },
+      {
+       "label": "regrasp-1-backoff",
+       "reached": true,
+       "target": [
+        0.4002,
+        0.0859,
+        0.1494
+       ],
+       "tries": [
+        {
+         "ang_err_deg": 0.42,
+         "at": [
+          0.4015,
+          0.0881,
+          0.1507
+         ],
+         "cancelled": false,
+         "grip": 0.967,
+         "ok": true,
+         "pos_err": 0.0029,
+         "status": "ExecutionStatus.SUCCESS",
+         "steps": 24,
+         "truncated": false
+        }
+       ]
+      },
+      {
+       "label": "regrasp-1-pre",
+       "reached": true,
+       "target": [
+        0.3999,
+        0.0687,
+        0.156
+       ],
+       "tries": [
+        {
+         "ang_err_deg": 0.13,
+         "at": [
+          0.4005,
+          0.0745,
+          0.1567
+         ],
+         "cancelled": false,
+         "grip": 0.97,
+         "ok": true,
+         "pos_err": 0.0058,
+         "status": "ExecutionStatus.SUCCESS",
+         "steps": 9,
+         "truncated": false
+        }
+       ]
+      },
+      {
+       "label": "regrasp-1-near",
+       "reached": true,
+       "target": [
+        0.3999,
+        0.0167,
+        0.126
+       ],
+       "tries": [
+        {
+         "ang_err_deg": 0.34,
+         "at": [
+          0.3992,
+          0.021,
+          0.1289
+         ],
+         "cancelled": false,
+         "grip": 0.974,
+         "ok": true,
+         "pos_err": 0.0052,
+         "status": "ExecutionStatus.SUCCESS",
+         "steps": 18,
+         "truncated": false
+        }
+       ]
+      },
+      {
+       "label": "regrasp-1-at",
+       "reached": true,
+       "target": [
+        0.3999,
+        -0.0179,
+        0.106
+       ],
+       "tries": [
+        {
+         "ang_err_deg": 0.88,
+         "at": [
+          0.3984,
+          -0.017,
+          0.1103
+         ],
+         "cancelled": false,
+         "grip": 1.0,
+         "ok": false,
+         "pos_err": 0.0046,
+         "status": "ExecutionStatus.TIMEOUT",
+         "steps": 121,
+         "truncated": false
+        }
+       ]
+      },
+      {
+       "label": "retreat",
+       "reached": true,
+       "target": [
+        0.3984,
+        0.0401,
+        0.1533
+       ],
+       "tries": [
+        {
+         "ang_err_deg": 0.43,
+         "at": [
+          0.3997,
+          0.0422,
+          0.1549
+         ],
+         "cancelled": false,
+         "grip": 0.967,
+         "ok": true,
+         "pos_err": 0.0029,
+         "status": "ExecutionStatus.SUCCESS",
+         "steps": 24,
+         "truncated": false
+        }
+       ]
+      },
+      {
+       "label": "raise",
+       "reached": true,
+       "target": [
+        0.3997,
+        0.0422,
+        0.2749
+       ],
+       "tries": [
+        {
+         "ang_err_deg": 0.34,
+         "at": [
+          0.3997,
+          0.0453,
+          0.2736
+         ],
+         "cancelled": false,
+         "grip": 0.976,
+         "ok": true,
+         "pos_err": 0.0033,
+         "status": "ExecutionStatus.SUCCESS",
+         "steps": 51,
+         "truncated": false
+        }
+       ]
+      }
+     ],
+     "notes": [
+      "re-grasp 1 did not hold"
+     ],
+     "outcome": {
+      "episode_ended_during_program": false,
+      "final_pitch_deg": 30.0,
+      "grasped": true,
+      "held_displacement": 0.1436,
+      "monitor_cancels_seen": 0,
+      "phase": "end",
+      "pull_end": "lost",
+      "regrasps": 1
+     },
+     "plan": {
+      "forward_quat": [
+       0.7071,
+       0.7071,
+       0.0,
+       0.0
+      ],
+      "grasp": [
+       0.3999,
+       -0.1615,
+       0.106
+      ],
+      "pitch_at": 0.07,
+      "pitched_quat": [
+       0.5,
+       0.866,
+       0.0,
+       0.0
+      ],
+      "pregrasp": [
+       0.3999,
+       -0.0515,
+       0.106
+      ],
+      "shift": [
+       0.0,
+       0.0,
+       0.0
+      ],
+      "tilt_point": [
+       0.3999,
+       0.06,
+       0.3
+      ]
+     },
+     "pulls": [
+      {
+       "best_disp": 0.1436,
+       "disp_base": 0.0,
+       "end": "lost",
+       "grip_start": 0.169,
+       "guard_clear_at_start": true,
+       "origin": [
+        0.3997,
+        -0.1555,
+        0.1053
+       ],
+       "pitch": [
+        {
+         "ang_err_deg": 0.83,
+         "at": [
+          0.3996,
+          -0.0733,
+          0.1068
+         ],
+         "cancelled": false,
+         "grip": 0.184,
+         "label": "pitch-15",
+         "ok": true,
+         "status": "ExecutionStatus.SUCCESS",
+         "steps": 33,
+         "truncated": false
+        },
+        {
+         "ang_err_deg": 0.96,
+         "at": [
+          0.3998,
+          -0.0717,
+          0.108
+         ],
+         "cancelled": false,
+         "grip": 0.23,
+         "label": "pitch-30",
+         "ok": true,
+         "status": "ExecutionStatus.SUCCESS",
+         "steps": 36,
+         "truncated": false
+        }
+       ],
+       "segments": [
+        {
+         "ang_err_deg": 0.22,
+         "cancelled": false,
+         "gain": 0.0397,
+         "grip": 0.174,
+         "ok": true,
+         "status": "ExecutionStatus.SUCCESS",
+         "steps": 16,
+         "t": 90.0,
+         "target_y": -0.1155,
+         "truncated": false,
+         "y": -0.1158,
+         "z": 0.1051
+        },
+        {
+         "ang_err_deg": 0.26,
+         "cancelled": false,
+         "gain": 0.0399,
+         "grip": 0.176,
+         "ok": true,
+         "status": "ExecutionStatus.SUCCESS",
+         "steps": 16,
+         "t": 90.0,
+         "target_y": -0.0755,
+         "truncated": false,
+         "y": -0.0759,
+         "z": 0.105
+        },
+        {
+         "ang_err_deg": 0.8,
+         "cancelled": false,
+         "gain": 0.0302,
+         "grip": 0.241,
+         "ok": true,
+         "status": "ExecutionStatus.SUCCESS",
+         "steps": 17,
+         "t": 60.0,
+         "target_y": -0.0417,
+         "truncated": false,
+         "y": -0.0415,
+         "z": 0.1077
+        },
+        {
+         "ang_err_deg": 0.79,
+         "cancelled": false,
+         "gain": 0.0296,
+         "grip": 0.246,
+         "ok": true,
+         "status": "ExecutionStatus.SUCCESS",
+         "steps": 16,
+         "t": 60.0,
+         "target_y": -0.0117,
+         "truncated": false,
+         "y": -0.0118,
+         "z": 0.1075
+        },
+        {
+         "ang_err_deg": 0.94,
+         "cancelled": false,
+         "gain": 0.0274,
+         "grip": 0.014,
+         "ok": true,
+         "status": "ExecutionStatus.SUCCESS",
+         "steps": 20,
+         "t": 60.0,
+         "target_y": 0.0183,
+         "truncated": false,
+         "y": 0.0156,
+         "z": 0.1099
+        }
+       ],
+       "t_end": 60.0,
+       "t_start": 90.0,
+       "tag": "pull-0"
+      }
+     ],
+     "release": {
+      "at_release": [
+       0.3984,
+       -0.0205,
+       0.1183
+      ],
+      "final": [
+       0.3997,
+       0.0453,
+       0.2736
+      ],
+      "final_grip": 0.976,
+      "reading": 0.951,
+      "retreat_gain": 0.0726,
+      "t": 60.0
+     },
+     "start": {
+      "g": 0.968,
+      "j": [
+       0.0,
+       -0.161,
+       0.0,
+       -2.4446,
+       0.0,
+       2.2268,
+       0.7854
+      ],
+      "p": [
+       0.4515,
+       0.0,
+       0.2613
+      ],
+      "q": [
+       -0.0,
+       0.9996,
+       0.0002,
+       -0.0284
+      ]
+     },
+     "task": "libero_goal_swap:0",
+     "verify": [
+      {
+       "candidates": [
+        {
+         "box": [
+          283.0,
+          138.5,
+          308.4,
+          173.4
+         ],
+         "index": 0,
+         "x50": 0.4141,
+         "y50": -0.1692,
+         "z50": 0.183
+        },
+        {
+         "box": [
+          377.3,
+          175.0,
+          396.4,
+          210.5
+         ],
+         "index": 1,
+         "x50": 0.4138,
+         "y50": -0.0187,
+         "z50": 0.1098
+        },
+        {
+         "box": [
+          287.5,
+          141.9,
+          300.0,
+          149.0
+         ],
+         "index": 2,
+         "x50": 0.3736,
+         "y50": -0.1835,
+         "z50": 0.1806
+        },
+        {
+         "box": [
+          407.0,
+          56.2,
+          428.6,
+          85.3
+         ],
+         "index": 4,
+         "x50": 0.4078,
+         "y50": 0.0276,
+         "z50": 0.3209
+        }
+       ],
+       "found": true,
+       "index": 1,
+       "moved": 0.1328,
+       "tag": "after-release",
+       "y50": -0.0187
+      }
+     ],
+     "watch": {
+      "moves": [
+       {
+        "at": [
+         0.4005,
+         0.1029,
+         0.3296
+        ],
+        "cancelled": false,
+        "ok": true,
+        "status": "ExecutionStatus.SUCCESS",
+        "steps": 25,
+        "truncated": false
+       },
+       {
+        "at": [
+         0.4006,
+         0.1027,
+         0.2551
+        ],
+        "cancelled": false,
+        "ok": true,
+        "status": "ExecutionStatus.SUCCESS",
+        "steps": 31,
+        "truncated": false
+       },
+       {
+        "at": [
+         0.4003,
+         0.1028,
+         0.3283
+        ],
+        "cancelled": false,
+        "ok": true,
+        "status": "ExecutionStatus.SUCCESS",
+        "steps": 31,
+        "truncated": false
+       },
+       {
+        "at": [
+         0.4005,
+         0.1027,
+         0.2547
+        ],
+        "cancelled": false,
+        "ok": true,
+        "status": "ExecutionStatus.SUCCESS",
+        "steps": 33,
+        "truncated": false
+       },
+       {
+        "at": [
+         0.3999,
+         0.1025,
+         0.3287
+        ],
+        "cancelled": false,
+        "ok": true,
+        "status": "ExecutionStatus.SUCCESS",
+        "steps": 34,
+        "truncated": false
+       },
+       {
+        "at": [
+         0.4007,
+         0.103,
+         0.2541
+        ],
+        "cancelled": false,
+        "ok": true,
+        "status": "ExecutionStatus.SUCCESS",
+        "steps": 37,
+        "truncated": false
+       },
+       {
+        "at": [
+         0.3999,
+         0.1025,
+         0.3295
+        ],
+        "cancelled": false,
+        "ok": true,
+        "status": "ExecutionStatus.SUCCESS",
+        "steps": 40,
+        "truncated": false
+       },
+       {
+        "at": [
+         0.4007,
+         0.1029,
+         0.254
+        ],
+        "cancelled": false,
+        "ok": true,
+        "status": "ExecutionStatus.SUCCESS",
+        "steps": 45,
+        "truncated": false
+       }
+      ],
+      "steps_left_at_end": 78,
+      "steps_left_at_start": 354
+     }
+    }
+   },
+   "program_hash": "8c317cf8ca00fe092d24436d6f1c9ab414e53bf4a8c98ee36c7826c96722346e",
+   "provider_calls": [
+    {
+     "method": "segment_text",
+     "ok": true,
+     "provider": "sam3",
+     "raised": null,
+     "seq": 2,
+     "wall_ms": 791.8
+    },
+    {
+     "method": "segment_text",
+     "ok": true,
+     "provider": "sam3",
+     "raised": null,
+     "seq": 3,
+     "wall_ms": 587.5
+    },
+    {
+     "method": "solve_ik",
+     "ok": true,
+     "provider": "pyroki",
+     "raised": null,
+     "seq": 4,
+     "wall_ms": 3.7
+    },
+    {
+     "method": "solve_ik",
+     "ok": true,
+     "provider": "pyroki",
+     "raised": null,
+     "seq": 5,
+     "wall_ms": 2.7
+    },
+    {
+     "method": "solve_ik",
+     "ok": true,
+     "provider": "pyroki",
+     "raised": null,
+     "seq": 6,
+     "wall_ms": 2.5
+    },
+    {
+     "method": "solve_ik",
+     "ok": true,
+     "provider": "pyroki",
+     "raised": null,
+     "seq": 7,
+     "wall_ms": 2.4
+    },
+    {
+     "method": "solve_ik",
+     "ok": true,
+     "provider": "pyroki",
+     "raised": null,
+     "seq": 8,
+     "wall_ms": 3.3
+    },
+    {
+     "method": "segment_text",
+     "ok": true,
+     "provider": "sam3",
+     "raised": null,
+     "seq": 29,
+     "wall_ms": 819.5
+    },
+    {
+     "method": "segment_text",
+     "ok": true,
+     "provider": "sam3",
+     "raised": null,
+     "seq": 31,
+     "wall_ms": 699.6
+    },
+    {
+     "method": "segment_text",
+     "ok": true,
+     "provider": "sam3",
+     "raised": null,
+     "seq": 54,
+     "wall_ms": 758.9
+    },
+    {
+     "method": "segment_text",
+     "ok": true,
+     "provider": "sam3",
+     "raised": null,
+     "seq": 56,
+     "wall_ms": 749.1
+    },
+    {
+     "method": "segment_text",
+     "ok": true,
+     "provider": "sam3",
+     "raised": null,
+     "seq": 79,
+     "wall_ms": 638.2
+    },
+    {
+     "method": "segment_text",
+     "ok": true,
+     "provider": "sam3",
+     "raised": null,
+     "seq": 81,
+     "wall_ms": 604.6
+    },
+    {
+     "method": "segment_text",
+     "ok": true,
+     "provider": "sam3",
+     "raised": null,
+     "seq": 104,
+     "wall_ms": 689.5
+    },
+    {
+     "method": "segment_text",
+     "ok": true,
+     "provider": "sam3",
+     "raised": null,
+     "seq": 106,
+     "wall_ms": 793.9
+    },
+    {
+     "method": "segment_text",
+     "ok": true,
+     "provider": "sam3",
+     "raised": null,
+     "seq": 129,
+     "wall_ms": 681.4
+    },
+    {
+     "method": "segment_text",
+     "ok": true,
+     "provider": "sam3",
+     "raised": null,
+     "seq": 131,
+     "wall_ms": 809.4
+    },
+    {
+     "method": "segment_text",
+     "ok": true,
+     "provider": "sam3",
+     "raised": null,
+     "seq": 154,
+     "wall_ms": 638.7
+    },
+    {
+     "method": "segment_text",
+     "ok": true,
+     "provider": "sam3",
+     "raised": null,
+     "seq": 156,
+     "wall_ms": 597.9
+    },
+    {
+     "method": "segment_text",
+     "ok": true,
+     "provider": "sam3",
+     "raised": null,
+     "seq": 179,
+     "wall_ms": 749.7
+    },
+    {
+     "method": "segment_text",
+     "ok": true,
+     "provider": "sam3",
+     "raised": null,
+     "seq": 181,
+     "wall_ms": 531.0
+    },
+    {
+     "method": "solve_ik",
+     "ok": true,
+     "provider": "pyroki",
+     "raised": null,
+     "seq": 196,
+     "wall_ms": 3.6
+    },
+    {
+     "method": "segment_text",
+     "ok": true,
+     "provider": "sam3",
+     "raised": null,
+     "seq": 205,
+     "wall_ms": 737.2
+    },
+    {
+     "method": "segment_text",
+     "ok": true,
+     "provider": "sam3",
+     "raised": null,
+     "seq": 207,
+     "wall_ms": 653.9
+    },
+    {
+     "method": "segment_text",
+     "ok": true,
+     "provider": "sam3",
+     "raised": null,
+     "seq": 230,
+     "wall_ms": 814.0
+    },
+    {
+     "method": "segment_text",
+     "ok": true,
+     "provider": "sam3",
+     "raised": null,
+     "seq": 232,
+     "wall_ms": 570.2
+    },
+    {
+     "method": "segment_text",
+     "ok": true,
+     "provider": "sam3",
+     "raised": null,
+     "seq": 255,
+     "wall_ms": 556.1
+    },
+    {
+     "method": "segment_text",
+     "ok": true,
+     "provider": "sam3",
+     "raised": null,
+     "seq": 257,
+     "wall_ms": 709.6
+    },
+    {
+     "method": "segment_text",
+     "ok": true,
+     "provider": "sam3",
+     "raised": null,
+     "seq": 280,
+     "wall_ms": 598.2
+    },
+    {
+     "method": "segment_text",
+     "ok": true,
+     "provider": "sam3",
+     "raised": null,
+     "seq": 282,
+     "wall_ms": 724.0
+    },
+    {
+     "method": "solve_ik",
+     "ok": true,
+     "provider": "pyroki",
+     "raised": null,
+     "seq": 292,
+     "wall_ms": 3.4
+    },
+    {
+     "method": "segment_text",
+     "ok": true,
+     "provider": "sam3",
+     "raised": null,
+     "seq": 306,
+     "wall_ms": 749.9
+    },
+    {
+     "method": "segment_text",
+     "ok": true,
+     "provider": "sam3",
+     "raised": null,
+     "seq": 308,
+     "wall_ms": 853.4
+    },
+    {
+     "method": "solve_ik",
+     "ok": true,
+     "provider": "pyroki",
+     "raised": null,
+     "seq": 323,
+     "wall_ms": 3.7
+    },
+    {
+     "method": "segment_text",
+     "ok": true,
+     "provider": "sam3",
+     "raised": null,
+     "seq": 332,
+     "wall_ms": 1123.7
+    },
+    {
+     "method": "segment_text",
+     "ok": true,
+     "provider": "sam3",
+     "raised": null,
+     "seq": 334,
+     "wall_ms": 1158.2
+    },
+    {
+     "method": "segment_text",
+     "ok": true,
+     "provider": "sam3",
+     "raised": null,
+     "seq": 357,
+     "wall_ms": 709.1
+    },
+    {
+     "method": "segment_text",
+     "ok": true,
+     "provider": "sam3",
+     "raised": null,
+     "seq": 359,
+     "wall_ms": 995.4
+    },
+    {
+     "method": "solve_ik",
+     "ok": true,
+     "provider": "pyroki",
+     "raised": null,
+     "seq": 368,
+     "wall_ms": 5.2
+    },
+    {
+     "method": "solve_ik",
+     "ok": true,
+     "provider": "pyroki",
+     "raised": null,
+     "seq": 380,
+     "wall_ms": 7.3
+    },
+    {
+     "method": "segment_text",
+     "ok": true,
+     "provider": "sam3",
+     "raised": null,
+     "seq": 384,
+     "wall_ms": 1204.7
+    },
+    {
+     "method": "segment_text",
+     "ok": true,
+     "provider": "sam3",
+     "raised": null,
+     "seq": 386,
+     "wall_ms": 827.5
+    },
+    {
+     "method": "segment_text",
+     "ok": true,
+     "provider": "sam3",
+     "raised": null,
+     "seq": 409,
+     "wall_ms": 709.7
+    },
+    {
+     "method": "segment_text",
+     "ok": true,
+     "provider": "sam3",
+     "raised": null,
+     "seq": 411,
+     "wall_ms": 749.2
+    },
+    {
+     "method": "segment_text",
+     "ok": true,
+     "provider": "sam3",
+     "raised": null,
+     "seq": 434,
+     "wall_ms": 802.9
+    },
+    {
+     "method": "segment_text",
+     "ok": true,
+     "provider": "sam3",
+     "raised": null,
+     "seq": 436,
+     "wall_ms": 826.1
+    },
+    {
+     "method": "solve_ik",
+     "ok": true,
+     "provider": "pyroki",
+     "raised": null,
+     "seq": 442,
+     "wall_ms": 6.1
+    },
+    {
+     "method": "segment_text",
+     "ok": true,
+     "provider": "sam3",
+     "raised": null,
+     "seq": 460,
+     "wall_ms": 821.0
+    },
+    {
+     "method": "segment_text",
+     "ok": true,
+     "provider": "sam3",
+     "raised": null,
+     "seq": 462,
+     "wall_ms": 987.7
+    },
+    {
+     "method": "solve_ik",
+     "ok": true,
+     "provider": "pyroki",
+     "raised": null,
+     "seq": 473,
+     "wall_ms": 3.8
+    },
+    {
+     "method": "segment_text",
+     "ok": true,
+     "provider": "sam3",
+     "raised": null,
+     "seq": 486,
+     "wall_ms": 1088.2
+    },
+    {
+     "method": "segment_text",
+     "ok": true,
+     "provider": "sam3",
+     "raised": null,
+     "seq": 488,
+     "wall_ms": 1224.0
+    },
+    {
+     "method": "segment_text",
+     "ok": true,
+     "provider": "sam3",
+     "raised": null,
+     "seq": 511,
+     "wall_ms": 741.7
+    },
+    {
+     "method": "segment_text",
+     "ok": true,
+     "provider": "sam3",
+     "raised": null,
+     "seq": 513,
+     "wall_ms": 959.8
+    },
+    {
+     "method": "solve_ik",
+     "ok": true,
+     "provider": "pyroki",
+     "raised": null,
+     "seq": 518,
+     "wall_ms": 5.4
+    },
+    {
+     "method": "segment_text",
+     "ok": true,
+     "provider": "sam3",
+     "raised": null,
+     "seq": 537,
+     "wall_ms": 1062.0
+    },
+    {
+     "method": "segment_text",
+     "ok": true,
+     "provider": "sam3",
+     "raised": null,
+     "seq": 539,
+     "wall_ms": 881.8
+    },
+    {
+     "method": "segment_text",
+     "ok": true,
+     "provider": "sam3",
+     "raised": null,
+     "seq": 562,
+     "wall_ms": 898.0
+    },
+    {
+     "method": "segment_text",
+     "ok": true,
+     "provider": "sam3",
+     "raised": null,
+     "seq": 564,
+     "wall_ms": 1022.5
+    },
+    {
+     "method": "solve_ik",
+     "ok": true,
+     "provider": "pyroki",
+     "raised": null,
+     "seq": 574,
+     "wall_ms": 12.2
+    },
+    {
+     "method": "segment_text",
+     "ok": true,
+     "provider": "sam3",
+     "raised": null,
+     "seq": 588,
+     "wall_ms": 1069.9
+    },
+    {
+     "method": "segment_text",
+     "ok": true,
+     "provider": "sam3",
+     "raised": null,
+     "seq": 590,
+     "wall_ms": 851.9
+    },
+    {
+     "method": "solve_ik",
+     "ok": true,
+     "provider": "pyroki",
+     "raised": null,
+     "seq": 612,
+     "wall_ms": 7.1
+    },
+    {
+     "method": "segment_text",
+     "ok": true,
+     "provider": "sam3",
+     "raised": null,
+     "seq": 614,
+     "wall_ms": 720.5
+    },
+    {
+     "method": "segment_text",
+     "ok": true,
+     "provider": "sam3",
+     "raised": null,
+     "seq": 616,
+     "wall_ms": 832.5
+    },
+    {
+     "method": "solve_ik",
+     "ok": true,
+     "provider": "pyroki",
+     "raised": null,
+     "seq": 629,
+     "wall_ms": 13.7
+    },
+    {
+     "method": "segment_text",
+     "ok": true,
+     "provider": "sam3",
+     "raised": null,
+     "seq": 640,
+     "wall_ms": 755.2
+    },
+    {
+     "method": "segment_text",
+     "ok": true,
+     "provider": "sam3",
+     "raised": null,
+     "seq": 642,
+     "wall_ms": 649.4
+    },
+    {
+     "method": "solve_ik",
+     "ok": true,
+     "provider": "pyroki",
+     "raised": null,
+     "seq": 648,
+     "wall_ms": 3.9
+    },
+    {
+     "method": "segment_text",
+     "ok": true,
+     "provider": "sam3",
+     "raised": null,
+     "seq": 666,
+     "wall_ms": 888.4
+    },
+    {
+     "method": "segment_text",
+     "ok": true,
+     "provider": "sam3",
+     "raised": null,
+     "seq": 668,
+     "wall_ms": 1086.4
+    },
+    {
+     "method": "segment_text",
+     "ok": true,
+     "provider": "sam3",
+     "raised": null,
+     "seq": 691,
+     "wall_ms": 971.4
+    },
+    {
+     "method": "segment_text",
+     "ok": true,
+     "provider": "sam3",
+     "raised": null,
+     "seq": 693,
+     "wall_ms": 900.3
+    },
+    {
+     "method": "solve_ik",
+     "ok": true,
+     "provider": "pyroki",
+     "raised": null,
+     "seq": 704,
+     "wall_ms": 9.4
+    },
+    {
+     "method": "segment_text",
+     "ok": true,
+     "provider": "sam3",
+     "raised": null,
+     "seq": 717,
+     "wall_ms": 754.1
+    },
+    {
+     "method": "segment_text",
+     "ok": true,
+     "provider": "sam3",
+     "raised": null,
+     "seq": 719,
+     "wall_ms": 1010.7
+    },
+    {
+     "method": "segment_text",
+     "ok": true,
+     "provider": "sam3",
+     "raised": null,
+     "seq": 742,
+     "wall_ms": 1091.4
+    },
+    {
+     "method": "segment_text",
+     "ok": true,
+     "provider": "sam3",
+     "raised": null,
+     "seq": 744,
+     "wall_ms": 1014.7
+    },
+    {
+     "method": "segment_text",
+     "ok": true,
+     "provider": "sam3",
+     "raised": null,
+     "seq": 767,
+     "wall_ms": 947.5
+    },
+    {
+     "method": "segment_text",
+     "ok": true,
+     "provider": "sam3",
+     "raised": null,
+     "seq": 769,
+     "wall_ms": 903.1
+    },
+    {
+     "method": "segment_text",
+     "ok": true,
+     "provider": "sam3",
+     "raised": null,
+     "seq": 792,
+     "wall_ms": 775.4
+    },
+    {
+     "method": "segment_text",
+     "ok": true,
+     "provider": "sam3",
+     "raised": null,
+     "seq": 794,
+     "wall_ms": 851.5
+    },
+    {
+     "method": "solve_ik",
+     "ok": true,
+     "provider": "pyroki",
+     "raised": null,
+     "seq": 802,
+     "wall_ms": 9.5
+    },
+    {
+     "method": "segment_text",
+     "ok": true,
+     "provider": "sam3",
+     "raised": null,
+     "seq": 818,
+     "wall_ms": 875.8
+    },
+    {
+     "method": "segment_text",
+     "ok": true,
+     "provider": "sam3",
+     "raised": null,
+     "seq": 820,
+     "wall_ms": 833.3
+    },
+    {
+     "method": "segment_text",
+     "ok": true,
+     "provider": "sam3",
+     "raised": null,
+     "seq": 843,
+     "wall_ms": 699.7
+    },
+    {
+     "method": "segment_text",
+     "ok": true,
+     "provider": "sam3",
+     "raised": null,
+     "seq": 845,
+     "wall_ms": 651.1
+    },
+    {
+     "method": "segment_text",
+     "ok": true,
+     "provider": "sam3",
+     "raised": null,
+     "seq": 868,
+     "wall_ms": 650.4
+    },
+    {
+     "method": "segment_text",
+     "ok": true,
+     "provider": "sam3",
+     "raised": null,
+     "seq": 870,
+     "wall_ms": 694.1
+    },
+    {
+     "method": "segment_text",
+     "ok": true,
+     "provider": "sam3",
+     "raised": null,
+     "seq": 893,
+     "wall_ms": 645.1
+    },
+    {
+     "method": "segment_text",
+     "ok": true,
+     "provider": "sam3",
+     "raised": null,
+     "seq": 895,
+     "wall_ms": 751.9
+    },
+    {
+     "method": "segment_text",
+     "ok": true,
+     "provider": "sam3",
+     "raised": null,
+     "seq": 918,
+     "wall_ms": 604.8
+    },
+    {
+     "method": "segment_text",
+     "ok": true,
+     "provider": "sam3",
+     "raised": null,
+     "seq": 920,
+     "wall_ms": 1156.0
+    },
+    {
+     "method": "segment_text",
+     "ok": true,
+     "provider": "sam3",
+     "raised": null,
+     "seq": 943,
+     "wall_ms": 634.0
+    },
+    {
+     "method": "segment_text",
+     "ok": true,
+     "provider": "sam3",
+     "raised": null,
+     "seq": 945,
+     "wall_ms": 712.8
+    },
+    {
+     "method": "segment_text",
+     "ok": true,
+     "provider": "sam3",
+     "raised": null,
+     "seq": 968,
+     "wall_ms": 568.7
+    },
+    {
+     "method": "segment_text",
+     "ok": true,
+     "provider": "sam3",
+     "raised": null,
+     "seq": 970,
+     "wall_ms": 624.9
+    },
+    {
+     "method": "solve_ik",
+     "ok": true,
+     "provider": "pyroki",
+     "raised": null,
+     "seq": 985,
+     "wall_ms": 6.7
+    },
+    {
+     "method": "segment_text",
+     "ok": true,
+     "provider": "sam3",
+     "raised": null,
+     "seq": 994,
+     "wall_ms": 579.4
+    },
+    {
+     "method": "segment_text",
+     "ok": true,
+     "provider": "sam3",
+     "raised": null,
+     "seq": 996,
+     "wall_ms": 697.4
+    },
+    {
+     "method": "segment_text",
+     "ok": true,
+     "provider": "sam3",
+     "raised": null,
+     "seq": 1019,
+     "wall_ms": 658.9
+    },
+    {
+     "method": "segment_text",
+     "ok": true,
+     "provider": "sam3",
+     "raised": null,
+     "seq": 1021,
+     "wall_ms": 610.6
+    },
+    {
+     "method": "segment_text",
+     "ok": true,
+     "provider": "sam3",
+     "raised": null,
+     "seq": 1044,
+     "wall_ms": 709.9
+    },
+    {
+     "method": "segment_text",
+     "ok": true,
+     "provider": "sam3",
+     "raised": null,
+     "seq": 1046,
+     "wall_ms": 709.5
+    },
+    {
+     "method": "solve_ik",
+     "ok": true,
+     "provider": "pyroki",
+     "raised": null,
+     "seq": 1050,
+     "wall_ms": 19.7
+    },
+    {
+     "method": "segment_text",
+     "ok": true,
+     "provider": "sam3",
+     "raised": null,
+     "seq": 1070,
+     "wall_ms": 622.6
+    },
+    {
+     "method": "segment_text",
+     "ok": true,
+     "provider": "sam3",
+     "raised": null,
+     "seq": 1072,
+     "wall_ms": 575.8
+    },
+    {
+     "method": "segment_text",
+     "ok": true,
+     "provider": "sam3",
+     "raised": null,
+     "seq": 1079,
+     "wall_ms": 526.8
+    },
+    {
+     "method": "solve_ik",
+     "ok": true,
+     "provider": "pyroki",
+     "raised": null,
+     "seq": 1080,
+     "wall_ms": 3.8
+    },
+    {
+     "method": "solve_ik",
+     "ok": true,
+     "provider": "pyroki",
+     "raised": null,
+     "seq": 1086,
+     "wall_ms": 8.3
+    },
+    {
+     "method": "segment_text",
+     "ok": true,
+     "provider": "sam3",
+     "raised": null,
+     "seq": 1098,
+     "wall_ms": 670.6
+    },
+    {
+     "method": "segment_text",
+     "ok": true,
+     "provider": "sam3",
+     "raised": null,
+     "seq": 1100,
+     "wall_ms": 670.2
+    },
+    {
+     "method": "segment_text",
+     "ok": true,
+     "provider": "sam3",
+     "raised": null,
+     "seq": 1123,
+     "wall_ms": 602.2
+    },
+    {
+     "method": "segment_text",
+     "ok": true,
+     "provider": "sam3",
+     "raised": null,
+     "seq": 1125,
+     "wall_ms": 639.7
+    },
+    {
+     "method": "solve_ik",
+     "ok": true,
+     "provider": "pyroki",
+     "raised": null,
+     "seq": 1129,
+     "wall_ms": 8.6
+    },
+    {
+     "method": "segment_text",
+     "ok": true,
+     "provider": "sam3",
+     "raised": null,
+     "seq": 1149,
+     "wall_ms": 540.2
+    },
+    {
+     "method": "segment_text",
+     "ok": true,
+     "provider": "sam3",
+     "raised": null,
+     "seq": 1151,
+     "wall_ms": 525.2
+    },
+    {
+     "method": "segment_text",
+     "ok": true,
+     "provider": "sam3",
+     "raised": null,
+     "seq": 1174,
+     "wall_ms": 1016.7
+    },
+    {
+     "method": "segment_text",
+     "ok": true,
+     "provider": "sam3",
+     "raised": null,
+     "seq": 1176,
+     "wall_ms": 612.5
+    },
+    {
+     "method": "segment_text",
+     "ok": true,
+     "provider": "sam3",
+     "raised": null,
+     "seq": 1199,
+     "wall_ms": 533.1
+    },
+    {
+     "method": "segment_text",
+     "ok": true,
+     "provider": "sam3",
+     "raised": null,
+     "seq": 1201,
+     "wall_ms": 513.6
+    },
+    {
+     "method": "solve_ik",
+     "ok": true,
+     "provider": "pyroki",
+     "raised": null,
+     "seq": 1210,
+     "wall_ms": 3.7
+    },
+    {
+     "method": "segment_text",
+     "ok": true,
+     "provider": "sam3",
+     "raised": null,
+     "seq": 1225,
+     "wall_ms": 856.5
+    },
+    {
+     "method": "segment_text",
+     "ok": true,
+     "provider": "sam3",
+     "raised": null,
+     "seq": 1227,
+     "wall_ms": 714.5
+    },
+    {
+     "method": "segment_text",
+     "ok": true,
+     "provider": "sam3",
+     "raised": null,
+     "seq": 1250,
+     "wall_ms": 594.0
+    },
+    {
+     "method": "segment_text",
+     "ok": true,
+     "provider": "sam3",
+     "raised": null,
+     "seq": 1252,
+     "wall_ms": 513.3
+    },
+    {
+     "method": "segment_text",
+     "ok": true,
+     "provider": "sam3",
+     "raised": null,
+     "seq": 1275,
+     "wall_ms": 518.9
+    },
+    {
+     "method": "segment_text",
+     "ok": true,
+     "provider": "sam3",
+     "raised": null,
+     "seq": 1277,
+     "wall_ms": 547.8
+    },
+    {
+     "method": "solve_ik",
+     "ok": true,
+     "provider": "pyroki",
+     "raised": null,
+     "seq": 1282,
+     "wall_ms": 3.9
+    },
+    {
+     "method": "segment_text",
+     "ok": true,
+     "provider": "sam3",
+     "raised": null,
+     "seq": 1301,
+     "wall_ms": 599.5
+    },
+    {
+     "method": "segment_text",
+     "ok": true,
+     "provider": "sam3",
+     "raised": null,
+     "seq": 1303,
+     "wall_ms": 571.1
+    },
+    {
+     "method": "segment_text",
+     "ok": true,
+     "provider": "sam3",
+     "raised": null,
+     "seq": 1326,
+     "wall_ms": 1144.6
+    },
+    {
+     "method": "segment_text",
+     "ok": true,
+     "provider": "sam3",
+     "raised": null,
+     "seq": 1328,
+     "wall_ms": 794.5
+    },
+    {
+     "method": "segment_text",
+     "ok": true,
+     "provider": "sam3",
+     "raised": null,
+     "seq": 1351,
+     "wall_ms": 502.3
+    },
+    {
+     "method": "segment_text",
+     "ok": true,
+     "provider": "sam3",
+     "raised": null,
+     "seq": 1353,
+     "wall_ms": 506.5
+    },
+    {
+     "method": "solve_ik",
+     "ok": true,
+     "provider": "pyroki",
+     "raised": null,
+     "seq": 1373,
+     "wall_ms": 3.7
+    },
+    {
+     "method": "segment_text",
+     "ok": true,
+     "provider": "sam3",
+     "raised": null,
+     "seq": 1377,
+     "wall_ms": 483.3
+    },
+    {
+     "method": "segment_text",
+     "ok": true,
+     "provider": "sam3",
+     "raised": null,
+     "seq": 1379,
+     "wall_ms": 520.5
+    },
+    {
+     "method": "segment_text",
+     "ok": true,
+     "provider": "sam3",
+     "raised": null,
+     "seq": 1402,
+     "wall_ms": 501.8
+    },
+    {
+     "method": "segment_text",
+     "ok": true,
+     "provider": "sam3",
+     "raised": null,
+     "seq": 1404,
+     "wall_ms": 505.8
+    },
+    {
+     "method": "solve_ik",
+     "ok": true,
+     "provider": "pyroki",
+     "raised": null,
+     "seq": 1411,
+     "wall_ms": 3.9
+    },
+    {
+     "method": "segment_text",
+     "ok": true,
+     "provider": "sam3",
+     "raised": null,
+     "seq": 1428,
+     "wall_ms": 683.8
+    },
+    {
+     "method": "segment_text",
+     "ok": true,
+     "provider": "sam3",
+     "raised": null,
+     "seq": 1430,
+     "wall_ms": 518.9
+    },
+    {
+     "method": "solve_ik",
+     "ok": true,
+     "provider": "pyroki",
+     "raised": null,
+     "seq": 1449,
+     "wall_ms": 4.0
+    },
+    {
+     "method": "segment_text",
+     "ok": true,
+     "provider": "sam3",
+     "raised": null,
+     "seq": 1454,
+     "wall_ms": 521.9
+    },
+    {
+     "method": "segment_text",
+     "ok": true,
+     "provider": "sam3",
+     "raised": null,
+     "seq": 1456,
+     "wall_ms": 505.1
+    },
+    {
+     "method": "solve_ik",
+     "ok": true,
+     "provider": "pyroki",
+     "raised": null,
+     "seq": 1469,
+     "wall_ms": 3.2
+    },
+    {
+     "method": "segment_text",
+     "ok": true,
+     "provider": "sam3",
+     "raised": null,
+     "seq": 1480,
+     "wall_ms": 546.4
+    },
+    {
+     "method": "segment_text",
+     "ok": true,
+     "provider": "sam3",
+     "raised": null,
+     "seq": 1482,
+     "wall_ms": 567.2
+    },
+    {
+     "method": "solve_ik",
+     "ok": true,
+     "provider": "pyroki",
+     "raised": null,
+     "seq": 1488,
+     "wall_ms": 3.5
+    },
+    {
+     "method": "segment_text",
+     "ok": true,
+     "provider": "sam3",
+     "raised": null,
+     "seq": 1506,
+     "wall_ms": 501.5
+    },
+    {
+     "method": "segment_text",
+     "ok": true,
+     "provider": "sam3",
+     "raised": null,
+     "seq": 1508,
+     "wall_ms": 502.9
+    },
+    {
+     "method": "solve_ik",
+     "ok": true,
+     "provider": "pyroki",
+     "raised": null,
+     "seq": 1520,
+     "wall_ms": 5.9
+    },
+    {
+     "method": "segment_text",
+     "ok": true,
+     "provider": "sam3",
+     "raised": null,
+     "seq": 1532,
+     "wall_ms": 516.6
+    },
+    {
+     "method": "segment_text",
+     "ok": true,
+     "provider": "sam3",
+     "raised": null,
+     "seq": 1534,
+     "wall_ms": 525.0
+    },
+    {
+     "method": "solve_ik",
+     "ok": true,
+     "provider": "pyroki",
+     "raised": null,
+     "seq": 1542,
+     "wall_ms": 2.9
+    },
+    {
+     "method": "segment_text",
+     "ok": true,
+     "provider": "sam3",
+     "raised": null,
+     "seq": 1558,
+     "wall_ms": 487.4
+    },
+    {
+     "method": "segment_text",
+     "ok": true,
+     "provider": "sam3",
+     "raised": null,
+     "seq": 1560,
+     "wall_ms": 524.2
+    },
+    {
+     "method": "solve_ik",
+     "ok": true,
+     "provider": "pyroki",
+     "raised": null,
+     "seq": 1564,
+     "wall_ms": 3.6
+    },
+    {
+     "method": "segment_text",
+     "ok": true,
+     "provider": "sam3",
+     "raised": null,
+     "seq": 1584,
+     "wall_ms": 504.8
+    },
+    {
+     "method": "segment_text",
+     "ok": true,
+     "provider": "sam3",
+     "raised": null,
+     "seq": 1586,
+     "wall_ms": 525.7
+    },
+    {
+     "method": "solve_ik",
+     "ok": true,
+     "provider": "pyroki",
+     "raised": null,
+     "seq": 1603,
+     "wall_ms": 4.8
+    },
+    {
+     "method": "segment_text",
+     "ok": true,
+     "provider": "sam3",
+     "raised": null,
+     "seq": 1610,
+     "wall_ms": 547.0
+    },
+    {
+     "method": "segment_text",
+     "ok": true,
+     "provider": "sam3",
+     "raised": null,
+     "seq": 1612,
+     "wall_ms": 508.4
+    },
+    {
+     "method": "segment_text",
+     "ok": true,
+     "provider": "sam3",
+     "raised": null,
+     "seq": 1635,
+     "wall_ms": 589.8
+    },
+    {
+     "method": "segment_text",
+     "ok": true,
+     "provider": "sam3",
+     "raised": null,
+     "seq": 1637,
+     "wall_ms": 500.8
+    },
+    {
+     "method": "solve_ik",
+     "ok": true,
+     "provider": "pyroki",
+     "raised": null,
+     "seq": 1650,
+     "wall_ms": 3.8
+    },
+    {
+     "method": "segment_text",
+     "ok": true,
+     "provider": "sam3",
+     "raised": null,
+     "seq": 1661,
+     "wall_ms": 500.8
+    },
+    {
+     "method": "segment_text",
+     "ok": true,
+     "provider": "sam3",
+     "raised": null,
+     "seq": 1663,
+     "wall_ms": 540.7
+    },
+    {
+     "method": "solve_ik",
+     "ok": true,
+     "provider": "pyroki",
+     "raised": null,
+     "seq": 1673,
+     "wall_ms": 4.9
+    },
+    {
+     "method": "segment_text",
+     "ok": true,
+     "provider": "sam3",
+     "raised": null,
+     "seq": 1687,
+     "wall_ms": 524.2
+    },
+    {
+     "method": "segment_text",
+     "ok": true,
+     "provider": "sam3",
+     "raised": null,
+     "seq": 1689,
+     "wall_ms": 510.4
+    },
+    {
+     "method": "solve_ik",
+     "ok": true,
+     "provider": "pyroki",
+     "raised": null,
+     "seq": 1695,
+     "wall_ms": 6.5
+    },
+    {
+     "method": "segment_text",
+     "ok": true,
+     "provider": "sam3",
+     "raised": null,
+     "seq": 1713,
+     "wall_ms": 551.1
+    },
+    {
+     "method": "segment_text",
+     "ok": true,
+     "provider": "sam3",
+     "raised": null,
+     "seq": 1715,
+     "wall_ms": 552.2
+    },
+    {
+     "method": "segment_text",
+     "ok": true,
+     "provider": "sam3",
+     "raised": null,
+     "seq": 1738,
+     "wall_ms": 500.4
+    },
+    {
+     "method": "segment_text",
+     "ok": true,
+     "provider": "sam3",
+     "raised": null,
+     "seq": 1740,
+     "wall_ms": 573.1
+    },
+    {
+     "method": "solve_ik",
+     "ok": true,
+     "provider": "pyroki",
+     "raised": null,
+     "seq": 1743,
+     "wall_ms": 11.3
+    },
+    {
+     "method": "segment_text",
+     "ok": true,
+     "provider": "sam3",
+     "raised": null,
+     "seq": 1764,
+     "wall_ms": 536.5
+    },
+    {
+     "method": "segment_text",
+     "ok": true,
+     "provider": "sam3",
+     "raised": null,
+     "seq": 1766,
+     "wall_ms": 577.6
+    },
+    {
+     "method": "solve_ik",
+     "ok": true,
+     "provider": "pyroki",
+     "raised": null,
+     "seq": 1773,
+     "wall_ms": 8.2
+    },
+    {
+     "method": "solve_ik",
+     "ok": true,
+     "provider": "pyroki",
+     "raised": null,
+     "seq": 1783,
+     "wall_ms": 6.0
+    },
+    {
+     "method": "segment_text",
+     "ok": true,
+     "provider": "sam3",
+     "raised": null,
+     "seq": 1791,
+     "wall_ms": 637.5
+    },
+    {
+     "method": "segment_text",
+     "ok": true,
+     "provider": "sam3",
+     "raised": null,
+     "seq": 1793,
+     "wall_ms": 590.5
+    },
+    {
+     "method": "solve_ik",
+     "ok": true,
+     "provider": "pyroki",
+     "raised": null,
+     "seq": 1807,
+     "wall_ms": 7.0
+    },
+    {
+     "method": "segment_text",
+     "ok": true,
+     "provider": "sam3",
+     "raised": null,
+     "seq": 1817,
+     "wall_ms": 690.3
+    },
+    {
+     "method": "segment_text",
+     "ok": true,
+     "provider": "sam3",
+     "raised": null,
+     "seq": 1819,
+     "wall_ms": 671.1
+    },
+    {
+     "method": "segment_text",
+     "ok": true,
+     "provider": "sam3",
+     "raised": null,
+     "seq": 1842,
+     "wall_ms": 599.3
+    },
+    {
+     "method": "segment_text",
+     "ok": true,
+     "provider": "sam3",
+     "raised": null,
+     "seq": 1844,
+     "wall_ms": 641.9
+    },
+    {
+     "method": "segment_text",
+     "ok": true,
+     "provider": "sam3",
+     "raised": null,
+     "seq": 1867,
+     "wall_ms": 620.5
+    },
+    {
+     "method": "segment_text",
+     "ok": true,
+     "provider": "sam3",
+     "raised": null,
+     "seq": 1869,
+     "wall_ms": 666.2
+    },
+    {
+     "method": "segment_text",
+     "ok": true,
+     "provider": "sam3",
+     "raised": null,
+     "seq": 1892,
+     "wall_ms": 701.4
+    },
+    {
+     "method": "segment_text",
+     "ok": true,
+     "provider": "sam3",
+     "raised": null,
+     "seq": 1894,
+     "wall_ms": 591.0
+    },
+    {
+     "method": "segment_text",
+     "ok": true,
+     "provider": "sam3",
+     "raised": null,
+     "seq": 1917,
+     "wall_ms": 679.6
+    },
+    {
+     "method": "segment_text",
+     "ok": true,
+     "provider": "sam3",
+     "raised": null,
+     "seq": 1919,
+     "wall_ms": 636.5
+    },
+    {
+     "method": "segment_text",
+     "ok": true,
+     "provider": "sam3",
+     "raised": null,
+     "seq": 1942,
+     "wall_ms": 643.8
+    },
+    {
+     "method": "segment_text",
+     "ok": true,
+     "provider": "sam3",
+     "raised": null,
+     "seq": 1944,
+     "wall_ms": 620.0
+    },
+    {
+     "method": "segment_text",
+     "ok": true,
+     "provider": "sam3",
+     "raised": null,
+     "seq": 1967,
+     "wall_ms": 537.0
+    },
+    {
+     "method": "segment_text",
+     "ok": true,
+     "provider": "sam3",
+     "raised": null,
+     "seq": 1969,
+     "wall_ms": 601.7
+    },
+    {
+     "method": "segment_text",
+     "ok": true,
+     "provider": "sam3",
+     "raised": null,
+     "seq": 1992,
+     "wall_ms": 617.3
+    },
+    {
+     "method": "segment_text",
+     "ok": true,
+     "provider": "sam3",
+     "raised": null,
+     "seq": 1994,
+     "wall_ms": 663.3
+    },
+    {
+     "method": "solve_ik",
+     "ok": true,
+     "provider": "pyroki",
+     "raised": null,
+     "seq": 1998,
+     "wall_ms": 8.5
+    },
+    {
+     "method": "segment_text",
+     "ok": true,
+     "provider": "sam3",
+     "raised": null,
+     "seq": 2018,
+     "wall_ms": 674.6
+    },
+    {
+     "method": "segment_text",
+     "ok": true,
+     "provider": "sam3",
+     "raised": null,
+     "seq": 2020,
+     "wall_ms": 580.4
+    },
+    {
+     "method": "solve_ik",
+     "ok": true,
+     "provider": "pyroki",
+     "raised": null,
+     "seq": 2028,
+     "wall_ms": 3.8
+    },
+    {
+     "method": "segment_text",
+     "ok": true,
+     "provider": "sam3",
+     "raised": null,
+     "seq": 2044,
+     "wall_ms": 568.0
+    },
+    {
+     "method": "segment_text",
+     "ok": true,
+     "provider": "sam3",
+     "raised": null,
+     "seq": 2046,
+     "wall_ms": 637.4
+    },
+    {
+     "method": "segment_text",
+     "ok": true,
+     "provider": "sam3",
+     "raised": null,
+     "seq": 2069,
+     "wall_ms": 639.2
+    },
+    {
+     "method": "segment_text",
+     "ok": true,
+     "provider": "sam3",
+     "raised": null,
+     "seq": 2071,
+     "wall_ms": 669.2
+    },
+    {
+     "method": "segment_text",
+     "ok": true,
+     "provider": "sam3",
+     "raised": null,
+     "seq": 2090,
+     "wall_ms": 523.2
+    },
+    {
+     "method": "segment_text",
+     "ok": true,
+     "provider": "sam3",
+     "raised": null,
+     "seq": 2091,
+     "wall_ms": 521.1
+    },
+    {
+     "method": "solve_ik",
+     "ok": true,
+     "provider": "pyroki",
+     "raised": null,
+     "seq": 2092,
+     "wall_ms": 3.5
+    },
+    {
+     "method": "segment_text",
+     "ok": true,
+     "provider": "sam3",
+     "raised": null,
+     "seq": 2097,
+     "wall_ms": 527.9
+    },
+    {
+     "method": "segment_text",
+     "ok": true,
+     "provider": "sam3",
+     "raised": null,
+     "seq": 2099,
+     "wall_ms": 545.5
+    },
+    {
+     "method": "segment_text",
+     "ok": true,
+     "provider": "sam3",
+     "raised": null,
+     "seq": 2122,
+     "wall_ms": 584.8
+    },
+    {
+     "method": "segment_text",
+     "ok": true,
+     "provider": "sam3",
+     "raised": null,
+     "seq": 2124,
+     "wall_ms": 562.8
+    },
+    {
+     "method": "solve_ik",
+     "ok": true,
+     "provider": "pyroki",
+     "raised": null,
+     "seq": 2128,
+     "wall_ms": 5.3
+    },
+    {
+     "method": "segment_text",
+     "ok": true,
+     "provider": "sam3",
+     "raised": null,
+     "seq": 2148,
+     "wall_ms": 604.6
+    },
+    {
+     "method": "segment_text",
+     "ok": true,
+     "provider": "sam3",
+     "raised": null,
+     "seq": 2150,
+     "wall_ms": 540.7
+    },
+    {
+     "method": "solve_ik",
+     "ok": true,
+     "provider": "pyroki",
+     "raised": null,
+     "seq": 2165,
+     "wall_ms": 8.9
+    },
+    {
+     "method": "segment_text",
+     "ok": true,
+     "provider": "sam3",
+     "raised": null,
+     "seq": 2174,
+     "wall_ms": 624.9
+    },
+    {
+     "method": "segment_text",
+     "ok": true,
+     "provider": "sam3",
+     "raised": null,
+     "seq": 2176,
+     "wall_ms": 588.9
+    },
+    {
+     "method": "segment_text",
+     "ok": true,
+     "provider": "sam3",
+     "raised": null,
+     "seq": 2199,
+     "wall_ms": 634.0
+    },
+    {
+     "method": "segment_text",
+     "ok": true,
+     "provider": "sam3",
+     "raised": null,
+     "seq": 2201,
+     "wall_ms": 585.0
+    },
+    {
+     "method": "solve_ik",
+     "ok": true,
+     "provider": "pyroki",
+     "raised": null,
+     "seq": 2207,
+     "wall_ms": 4.9
+    },
+    {
+     "method": "segment_text",
+     "ok": true,
+     "provider": "sam3",
+     "raised": null,
+     "seq": 2225,
+     "wall_ms": 581.2
+    },
+    {
+     "method": "segment_text",
+     "ok": true,
+     "provider": "sam3",
+     "raised": null,
+     "seq": 2227,
+     "wall_ms": 552.1
+    },
+    {
+     "method": "solve_ik",
+     "ok": true,
+     "provider": "pyroki",
+     "raised": null,
+     "seq": 2246,
+     "wall_ms": 7.4
+    },
+    {
+     "method": "segment_text",
+     "ok": true,
+     "provider": "sam3",
+     "raised": null,
+     "seq": 2251,
+     "wall_ms": 590.3
+    },
+    {
+     "method": "segment_text",
+     "ok": true,
+     "provider": "sam3",
+     "raised": null,
+     "seq": 2253,
+     "wall_ms": 533.5
+    },
+    {
+     "method": "segment_text",
+     "ok": true,
+     "provider": "sam3",
+     "raised": null,
+     "seq": 2276,
+     "wall_ms": 508.8
+    },
+    {
+     "method": "segment_text",
+     "ok": true,
+     "provider": "sam3",
+     "raised": null,
+     "seq": 2278,
+     "wall_ms": 625.0
+    },
+    {
+     "method": "solve_ik",
+     "ok": true,
+     "provider": "pyroki",
+     "raised": null,
+     "seq": 2291,
+     "wall_ms": 3.6
+    },
+    {
+     "method": "segment_text",
+     "ok": true,
+     "provider": "sam3",
+     "raised": null,
+     "seq": 2302,
+     "wall_ms": 655.2
+    },
+    {
+     "method": "segment_text",
+     "ok": true,
+     "provider": "sam3",
+     "raised": null,
+     "seq": 2304,
+     "wall_ms": 559.4
+    },
+    {
+     "method": "segment_text",
+     "ok": true,
+     "provider": "sam3",
+     "raised": null,
+     "seq": 2327,
+     "wall_ms": 618.7
+    },
+    {
+     "method": "segment_text",
+     "ok": true,
+     "provider": "sam3",
+     "raised": null,
+     "seq": 2329,
+     "wall_ms": 541.0
+    },
+    {
+     "method": "solve_ik",
+     "ok": true,
+     "provider": "pyroki",
+     "raised": null,
+     "seq": 2339,
+     "wall_ms": 3.6
+    },
+    {
+     "method": "segment_text",
+     "ok": true,
+     "provider": "sam3",
+     "raised": null,
+     "seq": 2353,
+     "wall_ms": 1022.0
+    },
+    {
+     "method": "segment_text",
+     "ok": true,
+     "provider": "sam3",
+     "raised": null,
+     "seq": 2355,
+     "wall_ms": 615.6
+    },
+    {
+     "method": "segment_text",
+     "ok": true,
+     "provider": "sam3",
+     "raised": null,
+     "seq": 2378,
+     "wall_ms": 491.2
+    },
+    {
+     "method": "segment_text",
+     "ok": true,
+     "provider": "sam3",
+     "raised": null,
+     "seq": 2380,
+     "wall_ms": 496.8
+    },
+    {
+     "method": "solve_ik",
+     "ok": true,
+     "provider": "pyroki",
+     "raised": null,
+     "seq": 2390,
+     "wall_ms": 3.5
+    },
+    {
+     "method": "segment_text",
+     "ok": true,
+     "provider": "sam3",
+     "raised": null,
+     "seq": 2404,
+     "wall_ms": 500.0
+    },
+    {
+     "method": "segment_text",
+     "ok": true,
+     "provider": "sam3",
+     "raised": null,
+     "seq": 2406,
+     "wall_ms": 506.4
+    },
+    {
+     "method": "segment_text",
+     "ok": true,
+     "provider": "sam3",
+     "raised": null,
+     "seq": 2429,
+     "wall_ms": 576.3
+    },
+    {
+     "method": "segment_text",
+     "ok": true,
+     "provider": "sam3",
+     "raised": null,
+     "seq": 2431,
+     "wall_ms": 536.6
+    }
+   ],
+   "public_steps": 1912,
+   "rows": 2448,
+   "rows_by_kind": {
+    "event:episode_end": 1,
+    "event:feature": 190,
+    "event:program_end": 1,
+    "event:provider_call": 247,
+    "event:run_manifest": 1,
+    "monitor": 95,
+    "reset": 1,
+    "step": 1912
+   },
+   "source": "public record only",
+   "steps_by_action": {
+    "close_gripper": 39,
+    "move_to_joints": 13,
+    "move_to_pose": 1814,
+    "open_gripper": 46
+   },
+   "task": {
+    "init_mode": "seeded",
+    "language": "Open the middle layer of the drawer",
+    "suite": "libero_goal_swap",
+    "task_id": 0,
+    "task_ref": "libero_goal_swap:0"
+   },
+   "tool_calls": [
+    {
+     "duration_s": 0.001,
+     "error_type": null,
+     "failure_code": null,
+     "final_errors": null,
+     "index": 0,
+     "ok": true,
+     "status": null,
+     "steps_executed": null,
+     "tool": "libero.get_task_metadata"
+    },
+    {
+     "duration_s": 0.001,
+     "error_type": null,
+     "failure_code": null,
+     "final_errors": null,
+     "index": 1,
+     "ok": true,
+     "status": null,
+     "steps_executed": null,
+     "tool": "get_robot_state"
+    },
+    {
+     "duration_s": 0.0,
+     "error_type": null,
+     "failure_code": null,
+     "final_errors": null,
+     "index": 2,
+     "ok": true,
+     "status": null,
+     "steps_executed": null,
+     "tool": "get_task_context"
+    },
+    {
+     "duration_s": 0.815,
+     "error_type": null,
+     "failure_code": null,
+     "final_errors": null,
+     "index": 3,
+     "ok": true,
+     "status": null,
+     "steps_executed": null,
+     "tool": "segment_text"
+    },
+    {
+     "duration_s": 0.007,
+     "error_type": null,
+     "failure_code": null,
+     "final_errors": null,
+     "index": 4,
+     "ok": true,
+     "status": null,
+     "steps_executed": null,
+     "tool": "mask_to_point_cloud"
+    },
+    {
+     "duration_s": 0.007,
+     "error_type": null,
+     "failure_code": null,
+     "final_errors": null,
+     "index": 5,
+     "ok": true,
+     "status": null,
+     "steps_executed": null,
+     "tool": "mask_to_point_cloud"
+    },
+    {
+     "duration_s": 0.007,
+     "error_type": null,
+     "failure_code": null,
+     "final_errors": null,
+     "index": 6,
+     "ok": true,
+     "status": null,
+     "steps_executed": null,
+     "tool": "mask_to_point_cloud"
+    },
+    {
+     "duration_s": 0.625,
+     "error_type": null,
+     "failure_code": null,
+     "final_errors": null,
+     "index": 7,
+     "ok": true,
+     "status": null,
+     "steps_executed": null,
+     "tool": "segment_text"
+    },
+    {
+     "duration_s": 0.023,
+     "error_type": null,
+     "failure_code": null,
+     "final_errors": null,
+     "index": 8,
+     "ok": true,
+     "status": null,
+     "steps_executed": null,
+     "tool": "mask_to_point_cloud"
+    },
+    {
+     "duration_s": 0.015,
+     "error_type": null,
+     "failure_code": null,
+     "final_errors": null,
+     "index": 9,
+     "ok": true,
+     "status": null,
+     "steps_executed": null,
+     "tool": "mask_to_point_cloud"
+    },
+    {
+     "duration_s": 0.013,
+     "error_type": null,
+     "failure_code": null,
+     "final_errors": null,
+     "index": 10,
+     "ok": true,
+     "status": null,
+     "steps_executed": null,
+     "tool": "mask_to_point_cloud"
+    },
+    {
+     "duration_s": 0.028,
+     "error_type": null,
+     "failure_code": null,
+     "final_errors": null,
+     "index": 11,
+     "ok": true,
+     "status": null,
+     "steps_executed": null,
+     "tool": "mask_to_point_cloud"
+    },
+    {
+     "duration_s": 0.021,
+     "error_type": null,
+     "failure_code": null,
+     "final_errors": null,
+     "index": 12,
+     "ok": true,
+     "status": null,
+     "steps_executed": null,
+     "tool": "mask_to_point_cloud"
+    },
+    {
+     "duration_s": 0.003,
+     "error_type": null,
+     "failure_code": null,
+     "final_errors": null,
+     "index": 13,
+     "ok": true,
+     "status": null,
+     "steps_executed": null,
+     "tool": "get_task_context"
+    },
+    {
+     "duration_s": 0.0,
+     "error_type": null,
+     "failure_code": null,
+     "final_errors": null,
+     "index": 14,
+     "ok": true,
+     "status": null,
+     "steps_executed": null,
+     "tool": "get_task_context"
+    },
+    {
+     "duration_s": 0.001,
+     "error_type": null,
+     "failure_code": null,
+     "final_errors": null,
+     "index": 15,
+     "ok": true,
+     "status": null,
+     "steps_executed": null,
+     "tool": "get_robot_state"
+    },
+    {
+     "duration_s": 0.006,
+     "error_type": null,
+     "failure_code": null,
+     "final_errors": null,
+     "index": 16,
+     "ok": true,
+     "status": null,
+     "steps_executed": null,
+     "tool": "solve_ik"
+    },
+    {
+     "duration_s": 0.004,
+     "error_type": null,
+     "failure_code": null,
+     "final_errors": null,
+     "index": 17,
+     "ok": true,
+     "status": null,
+     "steps_executed": null,
+     "tool": "solve_ik"
+    },
+    {
+     "duration_s": 0.003,
+     "error_type": null,
+     "failure_code": null,
+     "final_errors": null,
+     "index": 18,
+     "ok": true,
+     "status": null,
+     "steps_executed": null,
+     "tool": "solve_ik"
+    },
+    {
+     "duration_s": 0.003,
+     "error_type": null,
+     "failure_code": null,
+     "final_errors": null,
+     "index": 19,
+     "ok": true,
+     "status": null,
+     "steps_executed": null,
+     "tool": "solve_ik"
+    },
+    {
+     "duration_s": 0.053,
+     "error_type": null,
+     "failure_code": null,
+     "final_errors": {},
+     "index": 20,
+     "ok": true,
+     "status": "success",
+     "steps_executed": 0,
+     "tool": "open_gripper"
+    },
+    {
+     "duration_s": 0.001,
+     "error_type": null,
+     "failure_code": null,
+     "final_errors": null,
+     "index": 21,
+     "ok": true,
+     "status": null,
+     "steps_executed": null,
+     "tool": "get_robot_state"
+    },
+    {
+     "duration_s": 46.49,
+     "error_type": null,
+     "failure_code": "timeout",
+     "final_errors": {},
+     "index": 22,
+     "ok": false,
+     "status": "timeout",
+     "steps_executed": 152,
+     "tool": "move_to_pose"
+    },
+    {
+     "duration_s": 0.001,
+     "error_type": null,
+     "failure_code": null,
+     "final_errors": null,
+     "index": 23,
+     "ok": true,
+     "status": null,
+     "steps_executed": null,
+     "tool": "get_robot_state"
+    },
+    {
+     "duration_s": 22.596,
+     "error_type": null,
+     "failure_code": null,
+     "final_errors": {
+      "primary": 0.0035637806270173715
+     },
+     "index": 24,
+     "ok": true,
+     "status": "success",
+     "steps_executed": 75,
+     "tool": "move_to_pose"
+    },
+    {
+     "duration_s": 0.001,
+     "error_type": null,
+     "failure_code": null,
+     "final_errors": null,
+     "index": 25,
+     "ok": true,
+     "status": null,
+     "steps_executed": null,
+     "tool": "get_robot_state"
+    },
+    {
+     "duration_s": 10.037,
+     "error_type": null,
+     "failure_code": null,
+     "final_errors": {
+      "primary": 0.004082535709175507
+     },
+     "index": 26,
+     "ok": true,
+     "status": "success",
+     "steps_executed": 25,
+     "tool": "move_to_pose"
+    },
+    {
+     "duration_s": 0.001,
+     "error_type": null,
+     "failure_code": null,
+     "final_errors": null,
+     "index": 27,
+     "ok": true,
+     "status": null,
+     "steps_executed": null,
+     "tool": "get_robot_state"
+    },
+    {
+     "duration_s": 9.768,
+     "error_type": null,
+     "failure_code": "controller_failed",
+     "final_errors": {
+      "primary": 0.005294373484749409
+     },
+     "index": 28,
+     "ok": false,
+     "status": "controller_failed",
+     "steps_executed": 21,
+     "tool": "move_to_pose"
+    },
+    {
+     "duration_s": 0.004,
+     "error_type": null,
+     "failure_code": null,
+     "final_errors": null,
+     "index": 29,
+     "ok": true,
+     "status": null,
+     "steps_executed": null,
+     "tool": "get_robot_state"
+    },
+    {
+     "duration_s": 5.294,
+     "error_type": null,
+     "failure_code": null,
+     "final_errors": {},
+     "index": 30,
+     "ok": true,
+     "status": "success",
+     "steps_executed": 13,
+     "tool": "close_gripper"
+    },
+    {
+     "duration_s": 0.001,
+     "error_type": null,
+     "failure_code": null,
+     "final_errors": null,
+     "index": 31,
+     "ok": true,
+     "status": null,
+     "steps_executed": null,
+     "tool": "get_robot_state"
+    },
+    {
+     "duration_s": 2.548,
+     "error_type": null,
+     "failure_code": null,
+     "final_errors": {
+      "primary": 0.0002432263136621347
+     },
+     "index": 32,
+     "ok": true,
+     "status": "success",
+     "steps_executed": 11,
+     "tool": "move_to_pose"
+    },
+    {
+     "duration_s": 0.001,
+     "error_type": null,
+     "failure_code": null,
+     "final_errors": null,
+     "index": 33,
+     "ok": true,
+     "status": null,
+     "steps_executed": null,
+     "tool": "get_robot_state"
+    },
+    {
+     "duration_s": 19.845,
+     "error_type": null,
+     "failure_code": null,
+     "final_errors": {
+      "primary": 0.0039025298813237836
+     },
+     "index": 34,
+     "ok": true,
+     "status": "success",
+     "steps_executed": 46,
+     "tool": "move_to_pose"
+    },
+    {
+     "duration_s": 0.001,
+     "error_type": null,
+     "failure_code": null,
+     "final_errors": null,
+     "index": 35,
+     "ok": true,
+     "status": null,
+     "steps_executed": null,
+     "tool": "get_robot_state"
+    },
+    {
+     "duration_s": 8.071,
+     "error_type": null,
+     "failure_code": null,
+     "final_errors": {
+      "primary": 0.0031415958245302315
+     },
+     "index": 36,
+     "ok": true,
+     "status": "success",
+     "steps_executed": 25,
+     "tool": "move_to_pose"
+    },
+    {
+     "duration_s": 0.003,
+     "error_type": null,
+     "failure_code": null,
+     "final_errors": null,
+     "index": 37,
+     "ok": true,
+     "status": null,
+     "steps_executed": null,
+     "tool": "get_robot_state"
+    },
+    {
+     "duration_s": 13.994,
+     "error_type": null,
+     "failure_code": null,
+     "final_errors": {
+      "primary": 0.0029418685615362305
+     },
+     "index": 38,
+     "ok": true,
+     "status": "success",
+     "steps_executed": 34,
+     "tool": "move_to_pose"
+    },
+    {
+     "duration_s": 0.002,
+     "error_type": null,
+     "failure_code": null,
+     "final_errors": null,
+     "index": 39,
+     "ok": true,
+     "status": null,
+     "steps_executed": null,
+     "tool": "get_robot_state"
+    },
+    {
+     "duration_s": 17.217,
+     "error_type": null,
+     "failure_code": null,
+     "final_errors": {
+      "primary": 0.003198061463180502
+     },
+     "index": 40,
+     "ok": true,
+     "status": "success",
+     "steps_executed": 45,
+     "tool": "move_to_pose"
+    },
+    {
+     "duration_s": 0.001,
+     "error_type": null,
+     "failure_code": null,
+     "final_errors": null,
+     "index": 41,
+     "ok": true,
+     "status": null,
+     "steps_executed": null,
+     "tool": "get_robot_state"
+    },
+    {
+     "duration_s": 12.629,
+     "error_type": null,
+     "failure_code": null,
+     "final_errors": {
+      "primary": 0.0035067909076118083
+     },
+     "index": 42,
+     "ok": true,
+     "status": "success",
+     "steps_executed": 32,
+     "tool": "move_to_pose"
+    },
+    {
+     "duration_s": 0.003,
+     "error_type": null,
+     "failure_code": null,
+     "final_errors": null,
+     "index": 43,
+     "ok": true,
+     "status": null,
+     "steps_executed": null,
+     "tool": "get_robot_state"
+    },
+    {
+     "duration_s": 5.575,
+     "error_type": null,
+     "failure_code": "controller_failed",
+     "final_errors": {
+      "primary": 0.006625198490927534
+     },
+     "index": 44,
+     "ok": false,
+     "status": "controller_failed",
+     "steps_executed": 11,
+     "tool": "move_to_pose"
+    },
+    {
+     "duration_s": 0.005,
+     "error_type": null,
+     "failure_code": null,
+     "final_errors": null,
+     "index": 45,
+     "ok": true,
+     "status": null,
+     "steps_executed": null,
+     "tool": "get_robot_state"
+    },
+    {
+     "duration_s": 0.437,
+     "error_type": null,
+     "failure_code": "controller_failed",
+     "final_errors": {
+      "primary": 0.006841410851555328
+     },
+     "index": 46,
+     "ok": false,
+     "status": "controller_failed",
+     "steps_executed": 1,
+     "tool": "move_to_pose"
+    },
+    {
+     "duration_s": 0.002,
+     "error_type": null,
+     "failure_code": null,
+     "final_errors": null,
+     "index": 47,
+     "ok": true,
+     "status": null,
+     "steps_executed": null,
+     "tool": "get_robot_state"
+    },
+    {
+     "duration_s": 4.943,
+     "error_type": null,
+     "failure_code": null,
+     "final_errors": {},
+     "index": 48,
+     "ok": true,
+     "status": "success",
+     "steps_executed": 12,
+     "tool": "open_gripper"
+    },
+    {
+     "duration_s": 0.004,
+     "error_type": null,
+     "failure_code": null,
+     "final_errors": null,
+     "index": 49,
+     "ok": true,
+     "status": null,
+     "steps_executed": null,
+     "tool": "get_robot_state"
+    },
+    {
+     "duration_s": 19.056,
+     "error_type": null,
+     "failure_code": null,
+     "final_errors": {
+      "primary": 0.004328719807357742
+     },
+     "index": 50,
+     "ok": true,
+     "status": "success",
+     "steps_executed": 45,
+     "tool": "move_to_pose"
+    },
+    {
+     "duration_s": 0.004,
+     "error_type": null,
+     "failure_code": null,
+     "final_errors": null,
+     "index": 51,
+     "ok": true,
+     "status": null,
+     "steps_executed": null,
+     "tool": "get_robot_state"
+    },
+    {
+     "duration_s": 34.439,
+     "error_type": null,
+     "failure_code": null,
+     "final_errors": {
+      "primary": 0.007903027472131105
+     },
+     "index": 52,
+     "ok": true,
+     "status": "success",
+     "steps_executed": 77,
+     "tool": "move_to_pose"
+    },
+    {
+     "duration_s": 0.004,
+     "error_type": null,
+     "failure_code": null,
+     "final_errors": null,
+     "index": 53,
+     "ok": true,
+     "status": null,
+     "steps_executed": null,
+     "tool": "get_robot_state"
+    },
+    {
+     "duration_s": 55.247,
+     "error_type": null,
+     "failure_code": "timeout",
+     "final_errors": {},
+     "index": 54,
+     "ok": false,
+     "status": "timeout",
+     "steps_executed": 147,
+     "tool": "move_to_pose"
+    },
+    {
+     "duration_s": 0.002,
+     "error_type": null,
+     "failure_code": null,
+     "final_errors": null,
+     "index": 55,
+     "ok": true,
+     "status": null,
+     "steps_executed": null,
+     "tool": "get_robot_state"
+    },
+    {
+     "duration_s": 17.304,
+     "error_type": null,
+     "failure_code": null,
+     "final_errors": {
+      "primary": 0.003758966897525076
+     },
+     "index": 56,
+     "ok": true,
+     "status": "success",
+     "steps_executed": 49,
+     "tool": "move_to_pose"
+    },
+    {
+     "duration_s": 0.002,
+     "error_type": null,
+     "failure_code": null,
+     "final_errors": null,
+     "index": 57,
+     "ok": true,
+     "status": null,
+     "steps_executed": null,
+     "tool": "get_robot_state"
+    },
+    {
+     "duration_s": 2.379,
+     "error_type": null,
+     "failure_code": null,
+     "final_errors": {
+      "primary": 0.006761411303549739
+     },
+     "index": 58,
+     "ok": true,
+     "status": "success",
+     "steps_executed": 10,
+     "tool": "move_to_pose"
+    },
+    {
+     "duration_s": 0.001,
+     "error_type": null,
+     "failure_code": null,
+     "final_errors": null,
+     "index": 59,
+     "ok": true,
+     "status": null,
+     "steps_executed": null,
+     "tool": "get_robot_state"
+    },
+    {
+     "duration_s": 4.775,
+     "error_type": null,
+     "failure_code": null,
+     "final_errors": {
+      "primary": 0.008333513548719642
+     },
+     "index": 60,
+     "ok": true,
+     "status": "success",
+     "steps_executed": 13,
+     "tool": "move_to_joints"
+    },
+    {
+     "duration_s": 0.001,
+     "error_type": null,
+     "failure_code": null,
+     "final_errors": null,
+     "index": 61,
+     "ok": true,
+     "status": null,
+     "steps_executed": null,
+     "tool": "get_robot_state"
+    },
+    {
+     "duration_s": 0.551,
+     "error_type": null,
+     "failure_code": null,
+     "final_errors": null,
+     "index": 62,
+     "ok": true,
+     "status": null,
+     "steps_executed": null,
+     "tool": "segment_text"
+    },
+    {
+     "duration_s": 0.009,
+     "error_type": null,
+     "failure_code": null,
+     "final_errors": null,
+     "index": 63,
+     "ok": true,
+     "status": null,
+     "steps_executed": null,
+     "tool": "mask_to_point_cloud"
+    },
+    {
+     "duration_s": 0.009,
+     "error_type": null,
+     "failure_code": null,
+     "final_errors": null,
+     "index": 64,
+     "ok": true,
+     "status": null,
+     "steps_executed": null,
+     "tool": "mask_to_point_cloud"
+    },
+    {
+     "duration_s": 0.013,
+     "error_type": null,
+     "failure_code": null,
+     "final_errors": null,
+     "index": 65,
+     "ok": true,
+     "status": null,
+     "steps_executed": null,
+     "tool": "mask_to_point_cloud"
+    },
+    {
+     "duration_s": 0.01,
+     "error_type": null,
+     "failure_code": null,
+     "final_errors": null,
+     "index": 66,
+     "ok": true,
+     "status": null,
+     "steps_executed": null,
+     "tool": "mask_to_point_cloud"
+    },
+    {
+     "duration_s": 0.012,
+     "error_type": null,
+     "failure_code": null,
+     "final_errors": null,
+     "index": 67,
+     "ok": true,
+     "status": null,
+     "steps_executed": null,
+     "tool": "mask_to_point_cloud"
+    },
+    {
+     "duration_s": 0.003,
+     "error_type": null,
+     "failure_code": null,
+     "final_errors": null,
+     "index": 68,
+     "ok": true,
+     "status": null,
+     "steps_executed": null,
+     "tool": "get_robot_state"
+    },
+    {
+     "duration_s": 1.164,
+     "error_type": null,
+     "failure_code": null,
+     "final_errors": {
+      "primary": 0.000213226209124984
+     },
+     "index": 69,
+     "ok": true,
+     "status": "success",
+     "steps_executed": 5,
+     "tool": "move_to_pose"
+    },
+    {
+     "duration_s": 10.385,
+     "error_type": null,
+     "failure_code": null,
+     "final_errors": {
+      "primary": 0.0006390125599540566
+     },
+     "index": 70,
+     "ok": true,
+     "status": "success",
+     "steps_executed": 32,
+     "tool": "move_to_pose"
+    },
+    {
+     "duration_s": 0.005,
+     "error_type": null,
+     "failure_code": null,
+     "final_errors": null,
+     "index": 71,
+     "ok": true,
+     "status": null,
+     "steps_executed": null,
+     "tool": "get_robot_state"
+    },
+    {
+     "duration_s": 20.852,
+     "error_type": null,
+     "failure_code": null,
+     "final_errors": {
+      "primary": 0.0035643975112308016
+     },
+     "index": 72,
+     "ok": true,
+     "status": "success",
+     "steps_executed": 65,
+     "tool": "move_to_pose"
+    },
+    {
+     "duration_s": 0.002,
+     "error_type": null,
+     "failure_code": null,
+     "final_errors": null,
+     "index": 73,
+     "ok": true,
+     "status": null,
+     "steps_executed": null,
+     "tool": "get_robot_state"
+    },
+    {
+     "duration_s": 20.378,
+     "error_type": null,
+     "failure_code": null,
+     "final_errors": {
+      "primary": 0.004486073800119522
+     },
+     "index": 74,
+     "ok": true,
+     "status": "success",
+     "steps_executed": 56,
+     "tool": "move_to_pose"
+    },
+    {
+     "duration_s": 0.001,
+     "error_type": null,
+     "failure_code": null,
+     "final_errors": null,
+     "index": 75,
+     "ok": true,
+     "status": null,
+     "steps_executed": null,
+     "tool": "get_robot_state"
+    },
+    {
+     "duration_s": 26.064,
+     "error_type": null,
+     "failure_code": null,
+     "final_errors": {
+      "primary": 0.004441610941965149
+     },
+     "index": 76,
+     "ok": true,
+     "status": "success",
+     "steps_executed": 75,
+     "tool": "move_to_pose"
+    },
+    {
+     "duration_s": 0.003,
+     "error_type": null,
+     "failure_code": null,
+     "final_errors": null,
+     "index": 77,
+     "ok": true,
+     "status": null,
+     "steps_executed": null,
+     "tool": "get_robot_state"
+    },
+    {
+     "duration_s": 7.623,
+     "error_type": null,
+     "failure_code": null,
+     "final_errors": {
+      "primary": 0.0049960716635373695
+     },
+     "index": 78,
+     "ok": true,
+     "status": "success",
+     "steps_executed": 27,
+     "tool": "move_to_pose"
+    },
+    {
+     "duration_s": 0.002,
+     "error_type": null,
+     "failure_code": null,
+     "final_errors": null,
+     "index": 79,
+     "ok": true,
+     "status": null,
+     "steps_executed": null,
+     "tool": "get_robot_state"
+    },
+    {
+     "duration_s": 9.306,
+     "error_type": null,
+     "failure_code": null,
+     "final_errors": {
+      "primary": 0.005604557690387996
+     },
+     "index": 80,
+     "ok": true,
+     "status": "success",
+     "steps_executed": 32,
+     "tool": "move_to_pose"
+    },
+    {
+     "duration_s": 0.003,
+     "error_type": null,
+     "failure_code": null,
+     "final_errors": null,
+     "index": 81,
+     "ok": true,
+     "status": null,
+     "steps_executed": null,
+     "tool": "get_robot_state"
+    },
+    {
+     "duration_s": 0.0,
+     "error_type": null,
+     "failure_code": null,
+     "final_errors": null,
+     "index": 82,
+     "ok": true,
+     "status": null,
+     "steps_executed": null,
+     "tool": "get_task_context"
+    },
+    {
+     "duration_s": 4.178,
+     "error_type": null,
+     "failure_code": null,
+     "final_errors": {
+      "primary": 0.006322687066180701
+     },
+     "index": 83,
+     "ok": true,
+     "status": "success",
+     "steps_executed": 14,
+     "tool": "move_to_pose"
+    },
+    {
+     "duration_s": 0.007,
+     "error_type": null,
+     "failure_code": null,
+     "final_errors": null,
+     "index": 84,
+     "ok": true,
+     "status": null,
+     "steps_executed": null,
+     "tool": "get_robot_state"
+    },
+    {
+     "duration_s": 3.792,
+     "error_type": null,
+     "failure_code": null,
+     "final_errors": {
+      "primary": 0.006324966314285268
+     },
+     "index": 85,
+     "ok": true,
+     "status": "success",
+     "steps_executed": 13,
+     "tool": "move_to_pose"
+    },
+    {
+     "duration_s": 0.001,
+     "error_type": null,
+     "failure_code": null,
+     "final_errors": null,
+     "index": 86,
+     "ok": true,
+     "status": null,
+     "steps_executed": null,
+     "tool": "get_robot_state"
+    },
+    {
+     "duration_s": 2.714,
+     "error_type": null,
+     "failure_code": null,
+     "final_errors": {
+      "primary": 0.006648006761455239
+     },
+     "index": 87,
+     "ok": true,
+     "status": "success",
+     "steps_executed": 12,
+     "tool": "move_to_pose"
+    },
+    {
+     "duration_s": 0.001,
+     "error_type": null,
+     "failure_code": null,
+     "final_errors": null,
+     "index": 88,
+     "ok": true,
+     "status": null,
+     "steps_executed": null,
+     "tool": "get_robot_state"
+    },
+    {
+     "duration_s": 0.001,
+     "error_type": null,
+     "failure_code": null,
+     "final_errors": null,
+     "index": 89,
+     "ok": true,
+     "status": null,
+     "steps_executed": null,
+     "tool": "get_robot_state"
+    },
+    {
+     "duration_s": 3.773,
+     "error_type": null,
+     "failure_code": null,
+     "final_errors": {},
+     "index": 90,
+     "ok": true,
+     "status": "success",
+     "steps_executed": 14,
+     "tool": "close_gripper"
+    },
+    {
+     "duration_s": 0.001,
+     "error_type": null,
+     "failure_code": null,
+     "final_errors": null,
+     "index": 91,
+     "ok": true,
+     "status": null,
+     "steps_executed": null,
+     "tool": "get_robot_state"
+    },
+    {
+     "duration_s": 0.001,
+     "error_type": null,
+     "failure_code": null,
+     "final_errors": null,
+     "index": 92,
+     "ok": true,
+     "status": null,
+     "steps_executed": null,
+     "tool": "get_robot_state"
+    },
+    {
+     "duration_s": 0.0,
+     "error_type": null,
+     "failure_code": null,
+     "final_errors": null,
+     "index": 93,
+     "ok": true,
+     "status": null,
+     "steps_executed": null,
+     "tool": "get_task_context"
+    },
+    {
+     "duration_s": 4.624,
+     "error_type": null,
+     "failure_code": null,
+     "final_errors": {
+      "primary": 0.00040140836962314423
+     },
+     "index": 94,
+     "ok": true,
+     "status": "success",
+     "steps_executed": 16,
+     "tool": "move_to_pose"
+    },
+    {
+     "duration_s": 0.001,
+     "error_type": null,
+     "failure_code": null,
+     "final_errors": null,
+     "index": 95,
+     "ok": true,
+     "status": null,
+     "steps_executed": null,
+     "tool": "get_robot_state"
+    },
+    {
+     "duration_s": 0.0,
+     "error_type": null,
+     "failure_code": null,
+     "final_errors": null,
+     "index": 96,
+     "ok": true,
+     "status": null,
+     "steps_executed": null,
+     "tool": "get_task_context"
+    },
+    {
+     "duration_s": 4.672,
+     "error_type": null,
+     "failure_code": null,
+     "final_errors": {
+      "primary": 0.0004978301588493252
+     },
+     "index": 97,
+     "ok": true,
+     "status": "success",
+     "steps_executed": 16,
+     "tool": "move_to_pose"
+    },
+    {
+     "duration_s": 0.002,
+     "error_type": null,
+     "failure_code": null,
+     "final_errors": null,
+     "index": 98,
+     "ok": true,
+     "status": null,
+     "steps_executed": null,
+     "tool": "get_robot_state"
+    },
+    {
+     "duration_s": 0.0,
+     "error_type": null,
+     "failure_code": null,
+     "final_errors": null,
+     "index": 99,
+     "ok": true,
+     "status": null,
+     "steps_executed": null,
+     "tool": "get_task_context"
+    },
+    {
+     "duration_s": 0.002,
+     "error_type": null,
+     "failure_code": null,
+     "final_errors": null,
+     "index": 100,
+     "ok": true,
+     "status": null,
+     "steps_executed": null,
+     "tool": "get_robot_state"
+    },
+    {
+     "duration_s": 9.732,
+     "error_type": null,
+     "failure_code": null,
+     "final_errors": {
+      "primary": 0.0028954754539618857
+     },
+     "index": 101,
+     "ok": true,
+     "status": "success",
+     "steps_executed": 33,
+     "tool": "move_to_pose"
+    },
+    {
+     "duration_s": 0.001,
+     "error_type": null,
+     "failure_code": null,
+     "final_errors": null,
+     "index": 102,
+     "ok": true,
+     "status": null,
+     "steps_executed": null,
+     "tool": "get_robot_state"
+    },
+    {
+     "duration_s": 0.0,
+     "error_type": null,
+     "failure_code": null,
+     "final_errors": null,
+     "index": 103,
+     "ok": true,
+     "status": null,
+     "steps_executed": null,
+     "tool": "get_robot_state"
+    },
+    {
+     "duration_s": 11.889,
+     "error_type": null,
+     "failure_code": null,
+     "final_errors": {
+      "primary": 0.003142064851331754
+     },
+     "index": 104,
+     "ok": true,
+     "status": "success",
+     "steps_executed": 36,
+     "tool": "move_to_pose"
+    },
+    {
+     "duration_s": 0.005,
+     "error_type": null,
+     "failure_code": null,
+     "final_errors": null,
+     "index": 105,
+     "ok": true,
+     "status": null,
+     "steps_executed": null,
+     "tool": "get_robot_state"
+    },
+    {
+     "duration_s": 0.001,
+     "error_type": null,
+     "failure_code": null,
+     "final_errors": null,
+     "index": 106,
+     "ok": true,
+     "status": null,
+     "steps_executed": null,
+     "tool": "get_robot_state"
+    },
+    {
+     "duration_s": 0.0,
+     "error_type": null,
+     "failure_code": null,
+     "final_errors": null,
+     "index": 107,
+     "ok": true,
+     "status": null,
+     "steps_executed": null,
+     "tool": "get_task_context"
+    },
+    {
+     "duration_s": 5.338,
+     "error_type": null,
+     "failure_code": null,
+     "final_errors": {
+      "primary": 0.002362117937877024
+     },
+     "index": 108,
+     "ok": true,
+     "status": "success",
+     "steps_executed": 17,
+     "tool": "move_to_pose"
+    },
+    {
+     "duration_s": 0.001,
+     "error_type": null,
+     "failure_code": null,
+     "final_errors": null,
+     "index": 109,
+     "ok": true,
+     "status": null,
+     "steps_executed": null,
+     "tool": "get_robot_state"
+    },
+    {
+     "duration_s": 0.0,
+     "error_type": null,
+     "failure_code": null,
+     "final_errors": null,
+     "index": 110,
+     "ok": true,
+     "status": null,
+     "steps_executed": null,
+     "tool": "get_task_context"
+    },
+    {
+     "duration_s": 5.074,
+     "error_type": null,
+     "failure_code": null,
+     "final_errors": {
+      "primary": 0.002194807997480982
+     },
+     "index": 111,
+     "ok": true,
+     "status": "success",
+     "steps_executed": 16,
+     "tool": "move_to_pose"
+    },
+    {
+     "duration_s": 0.001,
+     "error_type": null,
+     "failure_code": null,
+     "final_errors": null,
+     "index": 112,
+     "ok": true,
+     "status": null,
+     "steps_executed": null,
+     "tool": "get_robot_state"
+    },
+    {
+     "duration_s": 0.0,
+     "error_type": null,
+     "failure_code": null,
+     "final_errors": null,
+     "index": 113,
+     "ok": true,
+     "status": null,
+     "steps_executed": null,
+     "tool": "get_task_context"
+    },
+    {
+     "duration_s": 6.276,
+     "error_type": null,
+     "failure_code": null,
+     "final_errors": {
+      "primary": 0.005343228288753604
+     },
+     "index": 114,
+     "ok": true,
+     "status": "success",
+     "steps_executed": 20,
+     "tool": "move_to_pose"
+    },
+    {
+     "duration_s": 0.001,
+     "error_type": null,
+     "failure_code": null,
+     "final_errors": null,
+     "index": 115,
+     "ok": true,
+     "status": null,
+     "steps_executed": null,
+     "tool": "get_robot_state"
+    },
+    {
+     "duration_s": 0.0,
+     "error_type": null,
+     "failure_code": null,
+     "final_errors": null,
+     "index": 116,
+     "ok": true,
+     "status": null,
+     "steps_executed": null,
+     "tool": "get_task_context"
+    },
+    {
+     "duration_s": 5.327,
+     "error_type": null,
+     "failure_code": null,
+     "final_errors": {},
+     "index": 117,
+     "ok": true,
+     "status": "success",
+     "steps_executed": 17,
+     "tool": "open_gripper"
+    },
+    {
+     "duration_s": 0.005,
+     "error_type": null,
+     "failure_code": null,
+     "final_errors": null,
+     "index": 118,
+     "ok": true,
+     "status": null,
+     "steps_executed": null,
+     "tool": "get_robot_state"
+    },
+    {
+     "duration_s": 0.003,
+     "error_type": null,
+     "failure_code": null,
+     "final_errors": null,
+     "index": 119,
+     "ok": true,
+     "status": null,
+     "steps_executed": null,
+     "tool": "get_robot_state"
+    },
+    {
+     "duration_s": 7.494,
+     "error_type": null,
+     "failure_code": null,
+     "final_errors": {
+      "primary": 0.0028983032723976466
+     },
+     "index": 120,
+     "ok": true,
+     "status": "success",
+     "steps_executed": 24,
+     "tool": "move_to_pose"
+    },
+    {
+     "duration_s": 0.002,
+     "error_type": null,
+     "failure_code": null,
+     "final_errors": null,
+     "index": 121,
+     "ok": true,
+     "status": null,
+     "steps_executed": null,
+     "tool": "get_robot_state"
+    },
+    {
+     "duration_s": 2.459,
+     "error_type": null,
+     "failure_code": null,
+     "final_errors": {
+      "primary": 0.0058303668914517996
+     },
+     "index": 122,
+     "ok": true,
+     "status": "success",
+     "steps_executed": 9,
+     "tool": "move_to_pose"
+    },
+    {
+     "duration_s": 0.005,
+     "error_type": null,
+     "failure_code": null,
+     "final_errors": null,
+     "index": 123,
+     "ok": true,
+     "status": null,
+     "steps_executed": null,
+     "tool": "get_robot_state"
+    },
+    {
+     "duration_s": 6.12,
+     "error_type": null,
+     "failure_code": null,
+     "final_errors": {
+      "primary": 0.005207270479491124
+     },
+     "index": 124,
+     "ok": true,
+     "status": "success",
+     "steps_executed": 18,
+     "tool": "move_to_pose"
+    },
+    {
+     "duration_s": 0.004,
+     "error_type": null,
+     "failure_code": null,
+     "final_errors": null,
+     "index": 125,
+     "ok": true,
+     "status": null,
+     "steps_executed": null,
+     "tool": "get_robot_state"
+    },
+    {
+     "duration_s": 41.892,
+     "error_type": null,
+     "failure_code": "timeout",
+     "final_errors": {},
+     "index": 126,
+     "ok": false,
+     "status": "timeout",
+     "steps_executed": 121,
+     "tool": "move_to_pose"
+    },
+    {
+     "duration_s": 0.001,
+     "error_type": null,
+     "failure_code": null,
+     "final_errors": null,
+     "index": 127,
+     "ok": true,
+     "status": null,
+     "steps_executed": null,
+     "tool": "get_robot_state"
+    },
+    {
+     "duration_s": 4.394,
+     "error_type": null,
+     "failure_code": null,
+     "final_errors": {},
+     "index": 128,
+     "ok": true,
+     "status": "success",
+     "steps_executed": 12,
+     "tool": "close_gripper"
+    },
+    {
+     "duration_s": 0.001,
+     "error_type": null,
+     "failure_code": null,
+     "final_errors": null,
+     "index": 129,
+     "ok": true,
+     "status": null,
+     "steps_executed": null,
+     "tool": "get_robot_state"
+    },
+    {
+     "duration_s": 6.105,
+     "error_type": null,
+     "failure_code": null,
+     "final_errors": {},
+     "index": 130,
+     "ok": true,
+     "status": "success",
+     "steps_executed": 17,
+     "tool": "open_gripper"
+    },
+    {
+     "duration_s": 0.005,
+     "error_type": null,
+     "failure_code": null,
+     "final_errors": null,
+     "index": 131,
+     "ok": true,
+     "status": null,
+     "steps_executed": null,
+     "tool": "get_robot_state"
+    },
+    {
+     "duration_s": 8.06,
+     "error_type": null,
+     "failure_code": null,
+     "final_errors": {
+      "primary": 0.0029314020000242857
+     },
+     "index": 132,
+     "ok": true,
+     "status": "success",
+     "steps_executed": 24,
+     "tool": "move_to_pose"
+    },
+    {
+     "duration_s": 0.001,
+     "error_type": null,
+     "failure_code": null,
+     "final_errors": null,
+     "index": 133,
+     "ok": true,
+     "status": null,
+     "steps_executed": null,
+     "tool": "get_robot_state"
+    },
+    {
+     "duration_s": 0.001,
+     "error_type": null,
+     "failure_code": null,
+     "final_errors": null,
+     "index": 134,
+     "ok": true,
+     "status": null,
+     "steps_executed": null,
+     "tool": "get_robot_state"
+    },
+    {
+     "duration_s": 16.498,
+     "error_type": null,
+     "failure_code": null,
+     "final_errors": {
+      "primary": 0.0033289564177926647
+     },
+     "index": 135,
+     "ok": true,
+     "status": "success",
+     "steps_executed": 51,
+     "tool": "move_to_pose"
+    },
+    {
+     "duration_s": 0.001,
+     "error_type": null,
+     "failure_code": null,
+     "final_errors": null,
+     "index": 136,
+     "ok": true,
+     "status": null,
+     "steps_executed": null,
+     "tool": "get_robot_state"
+    },
+    {
+     "duration_s": 0.001,
+     "error_type": null,
+     "failure_code": null,
+     "final_errors": null,
+     "index": 137,
+     "ok": true,
+     "status": null,
+     "steps_executed": null,
+     "tool": "get_robot_state"
+    },
+    {
+     "duration_s": 0.545,
+     "error_type": null,
+     "failure_code": null,
+     "final_errors": null,
+     "index": 138,
+     "ok": true,
+     "status": null,
+     "steps_executed": null,
+     "tool": "segment_text"
+    },
+    {
+     "duration_s": 0.006,
+     "error_type": null,
+     "failure_code": null,
+     "final_errors": null,
+     "index": 139,
+     "ok": true,
+     "status": null,
+     "steps_executed": null,
+     "tool": "mask_to_point_cloud"
+    },
+    {
+     "duration_s": 0.005,
+     "error_type": null,
+     "failure_code": null,
+     "final_errors": null,
+     "index": 140,
+     "ok": true,
+     "status": null,
+     "steps_executed": null,
+     "tool": "mask_to_point_cloud"
+    },
+    {
+     "duration_s": 0.005,
+     "error_type": null,
+     "failure_code": null,
+     "final_errors": null,
+     "index": 141,
+     "ok": true,
+     "status": null,
+     "steps_executed": null,
+     "tool": "mask_to_point_cloud"
+    },
+    {
+     "duration_s": 0.011,
+     "error_type": null,
+     "failure_code": null,
+     "final_errors": null,
+     "index": 142,
+     "ok": true,
+     "status": null,
+     "steps_executed": null,
+     "tool": "mask_to_point_cloud"
+    },
+    {
+     "duration_s": 0.547,
+     "error_type": null,
+     "failure_code": null,
+     "final_errors": null,
+     "index": 143,
+     "ok": true,
+     "status": null,
+     "steps_executed": null,
+     "tool": "segment_text"
+    },
+    {
+     "duration_s": 0.01,
+     "error_type": null,
+     "failure_code": null,
+     "final_errors": null,
+     "index": 144,
+     "ok": true,
+     "status": null,
+     "steps_executed": null,
+     "tool": "mask_to_point_cloud"
+    },
+    {
+     "duration_s": 0.008,
+     "error_type": null,
+     "failure_code": null,
+     "final_errors": null,
+     "index": 145,
+     "ok": true,
+     "status": null,
+     "steps_executed": null,
+     "tool": "mask_to_point_cloud"
+    },
+    {
+     "duration_s": 0.005,
+     "error_type": null,
+     "failure_code": null,
+     "final_errors": null,
+     "index": 146,
+     "ok": true,
+     "status": null,
+     "steps_executed": null,
+     "tool": "mask_to_point_cloud"
+    },
+    {
+     "duration_s": 0.01,
+     "error_type": null,
+     "failure_code": null,
+     "final_errors": null,
+     "index": 147,
+     "ok": true,
+     "status": null,
+     "steps_executed": null,
+     "tool": "mask_to_point_cloud"
+    },
+    {
+     "duration_s": 0.01,
+     "error_type": null,
+     "failure_code": null,
+     "final_errors": null,
+     "index": 148,
+     "ok": true,
+     "status": null,
+     "steps_executed": null,
+     "tool": "mask_to_point_cloud"
+    },
+    {
+     "duration_s": 0.0,
+     "error_type": null,
+     "failure_code": null,
+     "final_errors": null,
+     "index": 149,
+     "ok": true,
+     "status": null,
+     "steps_executed": null,
+     "tool": "get_task_context"
+    },
+    {
+     "duration_s": 0.0,
+     "error_type": null,
+     "failure_code": null,
+     "final_errors": null,
+     "index": 150,
+     "ok": true,
+     "status": null,
+     "steps_executed": null,
+     "tool": "get_task_context"
+    },
+    {
+     "duration_s": 9.599,
+     "error_type": null,
+     "failure_code": null,
+     "final_errors": {
+      "primary": 0.0029685220589838984
+     },
+     "index": 151,
+     "ok": true,
+     "status": "success",
+     "steps_executed": 25,
+     "tool": "move_to_pose"
+    },
+    {
+     "duration_s": 0.002,
+     "error_type": null,
+     "failure_code": null,
+     "final_errors": null,
+     "index": 152,
+     "ok": true,
+     "status": null,
+     "steps_executed": null,
+     "tool": "get_robot_state"
+    },
+    {
+     "duration_s": 0.0,
+     "error_type": null,
+     "failure_code": null,
+     "final_errors": null,
+     "index": 153,
+     "ok": true,
+     "status": null,
+     "steps_executed": null,
+     "tool": "get_task_context"
+    },
+    {
+     "duration_s": 9.642,
+     "error_type": null,
+     "failure_code": null,
+     "final_errors": {
+      "primary": 0.005803596307504405
+     },
+     "index": 154,
+     "ok": true,
+     "status": "success",
+     "steps_executed": 31,
+     "tool": "move_to_pose"
+    },
+    {
+     "duration_s": 0.001,
+     "error_type": null,
+     "failure_code": null,
+     "final_errors": null,
+     "index": 155,
+     "ok": true,
+     "status": null,
+     "steps_executed": null,
+     "tool": "get_robot_state"
+    },
+    {
+     "duration_s": 0.0,
+     "error_type": null,
+     "failure_code": null,
+     "final_errors": null,
+     "index": 156,
+     "ok": true,
+     "status": null,
+     "steps_executed": null,
+     "tool": "get_task_context"
+    },
+    {
+     "duration_s": 11.542,
+     "error_type": null,
+     "failure_code": null,
+     "final_errors": {
+      "primary": 0.0032971673592154718
+     },
+     "index": 157,
+     "ok": true,
+     "status": "success",
+     "steps_executed": 31,
+     "tool": "move_to_pose"
+    },
+    {
+     "duration_s": 0.004,
+     "error_type": null,
+     "failure_code": null,
+     "final_errors": null,
+     "index": 158,
+     "ok": true,
+     "status": null,
+     "steps_executed": null,
+     "tool": "get_robot_state"
+    },
+    {
+     "duration_s": 0.0,
+     "error_type": null,
+     "failure_code": null,
+     "final_errors": null,
+     "index": 159,
+     "ok": true,
+     "status": null,
+     "steps_executed": null,
+     "tool": "get_task_context"
+    },
+    {
+     "duration_s": 10.626,
+     "error_type": null,
+     "failure_code": null,
+     "final_errors": {
+      "primary": 0.005452134614624252
+     },
+     "index": 160,
+     "ok": true,
+     "status": "success",
+     "steps_executed": 33,
+     "tool": "move_to_pose"
+    },
+    {
+     "duration_s": 0.003,
+     "error_type": null,
+     "failure_code": null,
+     "final_errors": null,
+     "index": 161,
+     "ok": true,
+     "status": null,
+     "steps_executed": null,
+     "tool": "get_robot_state"
+    },
+    {
+     "duration_s": 0.0,
+     "error_type": null,
+     "failure_code": null,
+     "final_errors": null,
+     "index": 162,
+     "ok": true,
+     "status": null,
+     "steps_executed": null,
+     "tool": "get_task_context"
+    },
+    {
+     "duration_s": 11.084,
+     "error_type": null,
+     "failure_code": null,
+     "final_errors": {
+      "primary": 0.002810596604145196
+     },
+     "index": 163,
+     "ok": true,
+     "status": "success",
+     "steps_executed": 34,
+     "tool": "move_to_pose"
+    },
+    {
+     "duration_s": 0.002,
+     "error_type": null,
+     "failure_code": null,
+     "final_errors": null,
+     "index": 164,
+     "ok": true,
+     "status": null,
+     "steps_executed": null,
+     "tool": "get_robot_state"
+    },
+    {
+     "duration_s": 0.0,
+     "error_type": null,
+     "failure_code": null,
+     "final_errors": null,
+     "index": 165,
+     "ok": true,
+     "status": null,
+     "steps_executed": null,
+     "tool": "get_task_context"
+    },
+    {
+     "duration_s": 13.332,
+     "error_type": null,
+     "failure_code": null,
+     "final_errors": {
+      "primary": 0.005133493424289066
+     },
+     "index": 166,
+     "ok": true,
+     "status": "success",
+     "steps_executed": 37,
+     "tool": "move_to_pose"
+    },
+    {
+     "duration_s": 0.001,
+     "error_type": null,
+     "failure_code": null,
+     "final_errors": null,
+     "index": 167,
+     "ok": true,
+     "status": null,
+     "steps_executed": null,
+     "tool": "get_robot_state"
+    },
+    {
+     "duration_s": 0.0,
+     "error_type": null,
+     "failure_code": null,
+     "final_errors": null,
+     "index": 168,
+     "ok": true,
+     "status": null,
+     "steps_executed": null,
+     "tool": "get_task_context"
+    },
+    {
+     "duration_s": 15.249,
+     "error_type": null,
+     "failure_code": null,
+     "final_errors": {
+      "primary": 0.0025859280701410973
+     },
+     "index": 169,
+     "ok": true,
+     "status": "success",
+     "steps_executed": 40,
+     "tool": "move_to_pose"
+    },
+    {
+     "duration_s": 0.001,
+     "error_type": null,
+     "failure_code": null,
+     "final_errors": null,
+     "index": 170,
+     "ok": true,
+     "status": null,
+     "steps_executed": null,
+     "tool": "get_robot_state"
+    },
+    {
+     "duration_s": 0.0,
+     "error_type": null,
+     "failure_code": null,
+     "final_errors": null,
+     "index": 171,
+     "ok": true,
+     "status": null,
+     "steps_executed": null,
+     "tool": "get_task_context"
+    },
+    {
+     "duration_s": 13.407,
+     "error_type": null,
+     "failure_code": null,
+     "final_errors": {
+      "primary": 0.004928622866077237
+     },
+     "index": 172,
+     "ok": true,
+     "status": "success",
+     "steps_executed": 45,
+     "tool": "move_to_pose"
+    },
+    {
+     "duration_s": 0.001,
+     "error_type": null,
+     "failure_code": null,
+     "final_errors": null,
+     "index": 173,
+     "ok": true,
+     "status": null,
+     "steps_executed": null,
+     "tool": "get_robot_state"
+    },
+    {
+     "duration_s": 0.0,
+     "error_type": null,
+     "failure_code": null,
+     "final_errors": null,
+     "index": 174,
+     "ok": true,
+     "status": null,
+     "steps_executed": null,
+     "tool": "get_task_context"
+    },
+    {
+     "duration_s": 0.0,
+     "error_type": null,
+     "failure_code": null,
+     "final_errors": null,
+     "index": 175,
+     "ok": true,
+     "status": null,
+     "steps_executed": null,
+     "tool": "get_task_context"
+    }
+   ],
+   "tool_list_hash": "26059f45e663beec37e1962bcb023aa185e8c3cdfa75f2d45e7206e7a78ae9d9",
+   "upstream": {
+    "code_hash": "e94230bf8a6e90f7ffd7223aafe53321d45f668d40112498f2b243b17cb6b1ca",
+    "name": "cap_harness",
+    "version": "0.1.0"
+   }
+  }
+ },
+ "run_root": "~/friday-runs/w0-libero (outside the repository)"
+}

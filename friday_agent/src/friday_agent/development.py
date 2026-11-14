@@ -42,10 +42,12 @@ import ast
 import base64
 import dataclasses
 import hashlib
+import hmac
 import json
 import os
 import shutil
 import sys
+import time
 from collections.abc import Mapping, Sequence
 from pathlib import Path
 from typing import Any
@@ -72,6 +74,7 @@ from friday_agent.trajectory import export_trajectory
 ACTOR_WALL_CLOCK_S = 2400.0
 ACTOR_ESTIMATE_TOKENS = 400_000
 FIRST_BATCH_EPISODES = 3  # runbook section 4: seed 1, at most three episodes, the collection episode included
+CONTINUATION_BATCH_EPISODES = 3  # runbook section 4: one continuation of at most three more episodes, activated once
 
 ACTOR_SYSTEM = (
     "You are the actor of Friday, a robot manipulation agent. You work between episodes: you read the "
@@ -94,8 +97,22 @@ class Handover:
 
 
 # ----------------------------------------------------------------------------------- texts
-def task_text(*, language: str, episodes: Sequence[str], limits: Mapping[str, Any], previous: bool, feedback: Sequence[str]) -> str:
-    """The task of an actor session. It says what to do and what to hand over, and nothing an operator found."""
+def task_text(
+    *,
+    language: str,
+    episodes: Sequence[str],
+    limits: Mapping[str, Any],
+    previous: bool,
+    feedback: Sequence[str],
+    monitor_required: bool = False,
+    requirements: Sequence[str] = (),
+) -> str:
+    """The task of an actor session. It says what to do and what to hand over, and nothing an operator found.
+
+    ``requirements`` are requirements of the task that the user gave besides
+    the instruction of the benchmark; they are handed word for word.
+    ``monitor_required`` makes the monitor a deliverable of the session.
+    """
     listed = ", ".join(f"`episodes/{name}/`" for name in episodes)
     newest = episodes[-1]
     lines = [
@@ -114,7 +131,8 @@ def task_text(*, language: str, episodes: Sequence[str], limits: Mapping[str, An
         f"- {listed}: the finished episode{'s, each' if len(episodes) != 1 else ','} exported from its public record. "
         "Read `README.md` there first, then `INDEX.md`. `source/program.py` is the program that ran. The images are "
         "PNG files: your Read tool shows them to you.",
-        "- `monitor_guide.md`: how a monitor is written and declared. A monitor is optional in this session.",
+        "- `monitor_guide.md`: how a monitor is written and declared. A monitor is "
+        f"{'required' if monitor_required else 'optional'} in this session.",
     ]
     if previous:
         lines.append("- `previous/`: what you handed over in your last session (your reading, your changes, your program).")
@@ -125,33 +143,118 @@ def task_text(*, language: str, episodes: Sequence[str], limits: Mapping[str, An
         f"The limits of an episode: {limits['step_budget']} control steps, the {limits['settle_steps']} settle steps of the "
         f"reset included; {int(limits['wall_clock_s'] // 60)} minutes of wall clock; one run of the program.",
         "",
+    ]
+    if requirements:
+        one = len(requirements) == 1
+        lines += [
+            f"## {'A requirement' if one else 'Requirements'} given by the user",
+            "",
+            f"Besides the instruction, the next episode has to meet {'this requirement' if one else 'these requirements'}, "
+            "given by the user:",
+            "",
+            *(f"> {text}" for text in requirements),
+            "",
+            f"{'It was' if one else 'They were'} given after the episodes you are handed were run. Nothing here names a thing "
+            "in the scene, a place or a",
+            "remedy: what it concerns in this scene, and what to do about it, is for you to find in the records.",
+            "",
+        ]
+    lines += [
         "## What to do",
         "",
         f"1. Inspect episode {newest}. Go call by call: what the program asked for, what the robot did (the steps",
         "   file), what the scene looked like before, during and after each motion (the keyframes), what each",
         "   perception request returned (the overlays). Find where the episode stopped getting closer to the",
         "   task, and what the record shows about it. Tie each observation to a call, a step and a time.",
-        "2. From that evidence, decide what to change in the program so that the next episode gets further.",
-        "3. Write into `/work/out`:",
+    ]
+    step = 2
+    if requirements:
+        lines += [
+            f"{step}. Look in the records for what the robot's motion did to anything else than what the task asks to",
+            "   move: when it happened (call, step, time), what changed, and in which images it shows. Give the",
+            "   explanations you consider for each such effect, and the evidence for and against each.",
+            f"{step + 1}. From that evidence, decide what to change so that the next episode completes the task and meets",
+            "   what the user requires. The remedy is yours to choose: a different motion, a controlled relocation,",
+            "   another strategy. For the remedy you choose, state the conditions under which it applies and the",
+            "   observations in the next record that would refute it. A rule you would use again in another",
+            "   episode is written as a rule with its conditions, and it comes from what the records show.",
+        ]
+        step += 2
+    else:
+        lines.append(f"{step}. From that evidence, decide what to change in the program so that the next episode gets further.")
+        step += 1
+    if monitor_required:
+        lines += [
+            f"{step}. Write a monitor that judges, during the episode and from the public observations only, whether the",
+            "   task is complete. Its evidence, every threshold, its observation window, its confirmation rule and",
+            "   its perception schedule are yours to derive from the records you have. `unknown` is a judgement:",
+            "   where the evidence does not carry `supported`, the monitor says `unknown`. It is not asked to claim",
+            "   that the task is complete; it is asked to be right when it does. Make the program and the monitor",
+            "   work together: a monitor is called only while the program sends control steps, so the program has",
+            "   to keep sending control steps while the monitor needs to look, keep in view what the monitor looks",
+            "   at, and deal with the result of an action that the monitor cancelled or that ended with the",
+            "   episode (`api.md`).",
+            f"{step + 1}. Turn what you learned into checks that run during the episode: in the program, with its tools, and",
+            "   in the monitor (`deviation_events` and `cancel`, see the guide) for an effect on something else in",
+            "   the scene that is not wanted. They run as code on the public observations and the fixed perception",
+            "   modules: no model is asked during an episode.",
+        ]
+        step += 2
+    lines += [
+        f"{step}. Write into `/work/out`" + (", the files that run first:" if monitor_required else ":"),
+    ]
+    program = [
+        "   - `program.py`: the complete program of the next episode. It is run exactly as you write it.",
+    ]
+    monitor = (
+        [
+            "   - `monitor.py` and `monitor_spec.json`: required. Both are checked before the episode (the declaration",
+            "     against the guide, the source against the Python a monitor may use), and a monitor that is refused",
+            "     does not run: compare your declaration field by field with the guide.",
+        ]
+        if monitor_required
+        else [
+            "   - optional: `monitor.py` and `monitor_spec.json` (see the guide). Leave them out when you have no",
+            "     monitor you can stand behind yet.",
+        ]
+    )
+    analysis = [
         "   - `analysis.md`: your reading of the episode. Include a table of the images you relied on: the",
         "     file, its check code (four characters at the right end of the strip below the image), the step",
         "     and the call it belongs to, what you see in it, and the result of the action you connect it",
         "     with. Say what you could not tell from the record.",
-        "   - `program.py`: the complete program of the next episode. It is run exactly as you write it.",
+    ]
+    changes = [
         "   - `changes.md`: what you changed against the program that ran, the evidence for each change, what",
         "     you expect to see in the record of the next episode if the change works, and what would show",
         "     that it did not.",
-        "   - optional: `monitor.py` and `monitor_spec.json` (see the guide). Leave them out when you have no",
-        "     monitor you can stand behind yet.",
+    ]
+    effects = [
+        "   - `effects.md`: for each effect on something else in the scene that you found: the evidence (images",
+        "     with their check codes, steps, calls), the explanations you considered, the remedy you chose and",
+        "     why, the conditions under which it applies, the observations that would refute it, and the rule",
+        "     you would use again, if there is one.",
+    ]
+    if monitor_required:
+        lines += program + monitor + analysis + changes
+    else:
+        lines += analysis + program + changes + monitor
+    if requirements:
+        lines += effects
+    lines += [
         "",
         "You are not told whether an episode counts as a success, except for what `feedback.md` says when it is",
         "there, and nothing else in `/work` says it: do not guess it. Report what the record shows.",
-        "",
     ]
+    if requirements:
+        lines += [
+            "You are not told how an episode is judged against what the user requires either.",
+        ]
+    lines.append("")
     return "\n".join(lines)
 
 
-def monitor_guide(limits: FeatureLimits | None = None) -> str:
+def monitor_guide(limits: FeatureLimits | None = None, *, max_recoveries: int | None = None) -> str:
     """How a monitor is written and declared on the real simulator: the rehearsal's guide and what 0.4.0 adds."""
     example = {"name": "block", "module": FEATURE_MODULES[0], "camera": "agentview", "prompt": "red block", "max_requests": 40}
     bounds = (
@@ -162,7 +265,35 @@ def monitor_guide(limits: FeatureLimits | None = None) -> str:
         f"{limits.min_steps_between_perception_requests} control steps; a request that takes longer than "
         f"{limits.perception_timeout_s:g} s is not evidence."
     )
+    if max_recoveries is None:
+        recovery = "Whether an episode grants a recovery is a limit of the episode."
+    elif max_recoveries == 0:
+        recovery = (
+            "The episodes of this task have no recovery allowance: a `recover` request is not granted and ends the "
+            "episode (`recovery_budget`)."
+        )
+    else:
+        recovery = f"An episode grants {max_recoveries} recover{'y' if max_recoveries == 1 else 'ies'}; one more request ends it."
     return f"""{_monitor_guide()}
+
+# What a request does (framework {FRAMEWORK_VERSION})
+
+A monitor is called only while the program sends control steps: on every `check_schedule.every_n_steps`-th
+control step of an action of the program. Between actions, and after the program's last control step, no
+monitor is called. A program that wants its monitor to judge a scene at rest has to keep sending control
+steps while the monitor looks (the tool `step` sends one).
+
+| `request` | What happens |
+| --- | --- |
+| `continue` | nothing: the action goes on |
+| `cancel` and `observe` | the action in flight is cancelled. Its result has `ok=False` with the error code `cancelled`, `error.details["monitor_request"]` names the request and the monitor, and the program goes on with its next statement |
+| `declare_done` | see above: cancel, hold, one more check, then the episode ends as declared done or the declaration is withdrawn |
+| `stop_unknown` | the action is cancelled and the episode ends (`stop_unknown`): no further control step is sent |
+| `recover` | needs an entry of `recovery_map`. {recovery} |
+
+`deviation_events` is a tuple of plain values (texts, numbers, small mappings) that is written to the record
+with the judgement. It is where a monitor says what it saw go wrong, for instance an effect on something
+in the scene that was not wanted; it does nothing by itself, the `request` does.
 
 # What a monitor may judge from (framework {FRAMEWORK_VERSION})
 
@@ -278,6 +409,9 @@ def prepare_workspace(
     check_key: bytes | None = None,
     frame_stride: int = 20,
     tool_names: Sequence[str] = (),
+    monitor_required: bool = False,
+    requirements: Sequence[str] = (),
+    max_recoveries: int | None = None,
 ) -> Handover:
     """Write the workspace of actor session ``session`` and the host's record of what was handed.
 
@@ -285,6 +419,8 @@ def prepare_workspace(
     record and the program that ran. ``previous_out`` is the host's copy of
     what the actor handed over in its last session. ``feedback`` are the
     lines the protocol releases (:func:`end_of_episode_summary`).
+    ``requirements`` are requirements of the task given by the user; the
+    host's record of the hand-over keeps each with its source.
     """
     directory, workspace = _session_dir(where, session), _workspace(where, session)
     workspace.mkdir(parents=True)  # FileExistsError: a session is prepared once
@@ -292,11 +428,19 @@ def prepare_workspace(
     key = check_key if check_key is not None else os.urandom(16)
     (workspace / "out").mkdir()
     (workspace / "task.md").write_text(
-        task_text(language=language, episodes=tuple(episodes), limits=limits, previous=previous_out is not None, feedback=feedback),
+        task_text(
+            language=language,
+            episodes=tuple(episodes),
+            limits=limits,
+            previous=previous_out is not None,
+            feedback=feedback,
+            monitor_required=monitor_required,
+            requirements=tuple(requirements),
+        ),
         encoding="utf-8",
     )
     (workspace / "api.md").write_text(api_text, encoding="utf-8")
-    (workspace / "monitor_guide.md").write_text(monitor_guide(feature_limits), encoding="utf-8")
+    (workspace / "monitor_guide.md").write_text(monitor_guide(feature_limits, max_recoveries=max_recoveries), encoding="utf-8")
     if feedback:
         (workspace / "feedback.md").write_text(
             "# What you are told of earlier episodes besides their records\n\n" + "".join(f"- {line}\n" for line in feedback),
@@ -310,8 +454,10 @@ def prepare_workspace(
     codes: dict[str, str] = {}
     exported: dict[str, Any] = {}
     for name, (public_dir, program) in episodes.items():
+        # A key of its own for every episode: images of the same name in two episodes get different codes.
+        own_key = hmac.new(key, f"episode:{name}".encode(), hashlib.sha256).digest()
         done = export_trajectory(
-            public_dir, workspace / "episodes" / name, program_source=program, frame_stride=frame_stride, check_key=key
+            public_dir, workspace / "episodes" / name, program_source=program, frame_stride=frame_stride, check_key=own_key
         )
         codes.update({f"episodes/{name}/{path}": code for path, code in done.codes.items()})
         exported[name] = {"public_record": str(public_dir), "linking": done.index["linking"], "keyframes": done.index["keyframes"]}
@@ -335,6 +481,9 @@ def prepare_workspace(
         "files": files,
         "images": len(codes),
         "tool_names": list(tool_names),  # the tools a program of this hand-over has, for the check before an episode
+        "monitor_required": bool(monitor_required),
+        # A requirement of the task that is not the benchmark's: the host evaluates it apart from the task's own criterion.
+        "requirements": [{"text": text, "source": "user"} for text in requirements],
     }
     _private_json(directory / "handover.json", manifest)
     _private_json(directory / "check_codes.json", codes)
@@ -534,6 +683,11 @@ def revision_plan(where: Places, *, session: str, name: str, seed_plan: EpisodeP
 
     monitor: dict[str, Any] = {}
     source, declaration = kept / "monitor.py", kept / "monitor_spec.json"
+    handover = _session_dir(where, session) / "handover.json"
+    required = handover.is_file() and json.loads(handover.read_text(encoding="utf-8")).get("monitor_required") is True
+    missing = [path.name for path in (source, declaration) if not path.is_file()]
+    if required and missing:
+        raise ValueError(f"the session had to hand over a monitor and handed over no {' and no '.join(missing)}: no episode is planned")
     if source.is_file() and declaration.is_file():
         monitor = {
             "monitor_source": source,
@@ -549,6 +703,115 @@ def revision_plan(where: Places, *, session: str, name: str, seed_plan: EpisodeP
         program_sha256=digest(program),
         note=f"what the actor of development session {session} handed over",
         **monitor,
+    )
+
+
+# ------------------------------------------------------------------------- the two batches
+def _continuation(where: Places) -> Path:
+    return where.host_only / "dev" / "continuation.json"
+
+
+def activate_continuation(where: Places, *, by: str, note: str, evidence: str, change: str, expected: str) -> dict[str, Any]:
+    """Record that the one continuation batch is activated (runbook, section 4). It is activated once.
+
+    The runbook asks for what triggered it, what is to be changed and what is
+    expected to be seen. The record is the host's.
+    """
+    for name, value in (("by", by), ("note", note), ("evidence", evidence), ("change", change), ("expected", expected)):
+        if not isinstance(value, str) or not value.strip():
+            raise ValueError(f"the activation of the continuation batch needs {name}")
+    told = {
+        "entry": "continuation_batch_activated",
+        "by": by,
+        "note": note,
+        "trigger_evidence": evidence,
+        "object_of_change": change,
+        "expected_observation": expected,
+        "episodes": CONTINUATION_BATCH_EPISODES,
+        "time": time.time(),
+        "framework_version": FRAMEWORK_VERSION,
+    }
+    path = _continuation(where)
+    path.parent.mkdir(parents=True, exist_ok=True, mode=0o700)
+    descriptor = os.open(path, os.O_WRONLY | os.O_CREAT | os.O_EXCL, 0o600)  # FileExistsError: there is no third batch
+    with os.fdopen(descriptor, "w", encoding="utf-8") as stream:
+        json.dump(told, stream, indent=1, sort_keys=True)
+        stream.write("\n")
+    return told
+
+
+def episodes_allowed(where: Places) -> int:
+    """How many development episodes the batches on record allow in all, the collection episode included."""
+    return FIRST_BATCH_EPISODES + (CONTINUATION_BATCH_EPISODES if _continuation(where).is_file() else 0)
+
+
+# ------------------------------------------------------------------ freezing and the checks
+def _frozen(where: Places) -> Path:
+    return where.host_only / "dev" / "frozen.json"
+
+
+def freeze_bundle(where: Places, *, session: str, episode: str, by: str, note: str) -> dict[str, Any]:
+    """Freeze what ``session`` handed over, as it ran in the development episode ``episode``. Done once.
+
+    The record names the bundle hash of that episode and the digests of the
+    program and the monitor. A check on another seed runs the host's copy and
+    is refused when it is not this bundle. Nothing is frozen from an episode
+    that was not valid or that ran something else.
+    """
+    summary_path = where.host_only / episode / "summary.json"
+    if not summary_path.is_file():
+        raise ValueError(f"{episode} has no summary: there is no development episode to freeze from")
+    summary = json.loads(summary_path.read_text(encoding="utf-8"))
+    if summary.get("valid") is not True or not isinstance(summary.get("bundle_hash"), str):
+        raise ValueError(f"{episode} is not a valid episode: nothing is frozen from it")
+    kept = _session_dir(where, session) / "actor_out"
+    digests = {}
+    for field, name in (("program_sha256", "program.py"), ("monitor_source_sha256", "monitor.py"), ("monitor_spec_sha256", "monitor_spec.json")):
+        path = kept / name
+        digests[field] = hashlib.sha256(path.read_bytes()).hexdigest() if path.is_file() else None
+    ran = summary.get("plan") or {}
+    if any(ran.get(field) != digest for field, digest in digests.items()):
+        raise ValueError(f"{episode} did not run what the session handed over: nothing is frozen from it")
+    frozen = {
+        "entry": "bundle_frozen",
+        "session": session,
+        "episode": episode,
+        "bundle_hash": summary["bundle_hash"],
+        **digests,
+        "by": by,
+        "note": note,
+        "time": time.time(),
+        "framework_version": FRAMEWORK_VERSION,
+    }
+    path = _frozen(where)
+    path.parent.mkdir(parents=True, exist_ok=True, mode=0o700)
+    descriptor = os.open(path, os.O_WRONLY | os.O_CREAT | os.O_EXCL, 0o600)  # FileExistsError: frozen once
+    with os.fdopen(descriptor, "w", encoding="utf-8") as stream:
+        json.dump(frozen, stream, indent=1, sort_keys=True)
+        stream.write("\n")
+    return frozen
+
+
+def check_plan(where: Places, *, seed: int, name: str, seed_plan: EpisodePlan) -> EpisodePlan:
+    """The plan of a check of the frozen bundle on ``seed``: the same task and layout, another seed.
+
+    It is not a development episode: it enters nothing in the ledger and is
+    not counted in a batch. The host's copy has to be what was frozen.
+    """
+    path = _frozen(where)
+    if not path.is_file():
+        raise ValueError("no bundle is frozen: a check runs a frozen bundle")
+    frozen = json.loads(path.read_text(encoding="utf-8"))
+    plan = revision_plan(where, session=frozen["session"], name=name, seed_plan=seed_plan)
+    found = (plan.program_sha256, plan.monitor_source_sha256, plan.monitor_spec_sha256)
+    if found != (frozen["program_sha256"], frozen["monitor_source_sha256"], frozen["monitor_spec_sha256"]):
+        raise ValueError("the host's copy of the hand-over is not the frozen bundle: no check is planned")
+    return dataclasses.replace(
+        plan,
+        purpose="frozen_check",
+        seed=seed,
+        expected_bundle_hash=frozen["bundle_hash"],
+        note=f"same-layout check of the bundle frozen from {frozen['episode']} (session {frozen['session']}), seed {seed}",
     )
 
 
@@ -572,7 +835,9 @@ def main(arguments: list[str] | None = None) -> int:
     from friday_agent.campaign import load_campaign
 
     parser = argparse.ArgumentParser(description="The development cycle on the real simulator: prepare, actor, episode")
-    parser.add_argument("command", choices=("amend", "ready", "prepare", "actor", "plan", "episode", "status"))
+    parser.add_argument(
+        "command", choices=("amend", "ready", "continue", "prepare", "actor", "plan", "episode", "freeze", "check", "status")
+    )
     parser.add_argument("--run-root", required=True, type=Path)
     parser.add_argument("--config-dir", required=True, type=Path)
     parser.add_argument("--ledger", required=True, type=Path)
@@ -589,6 +854,12 @@ def main(arguments: list[str] | None = None) -> int:
     parser.add_argument("--estimate-tokens", type=int, default=ACTOR_ESTIMATE_TOKENS, help="what the session is expected to charge")
     parser.add_argument("--wall-clock-s", type=float, default=ACTOR_WALL_CLOCK_S, help="the wall clock of the actor session")
     parser.add_argument("--launch", action="store_true")
+    parser.add_argument("--require-monitor", action="store_true", help="the session has to hand over a monitor")
+    parser.add_argument("--requirement", action="append", default=[], help="a requirement of the task given by the user (repeatable)")
+    parser.add_argument("--seed", type=int, help="check: the seed of the same layout the frozen bundle is run on")
+    parser.add_argument("--evidence", help="continue: what triggered the continuation batch")
+    parser.add_argument("--change", help="continue: what is to be changed")
+    parser.add_argument("--expected", help="continue: what is expected to be seen")
     options = parser.parse_args(arguments)
     campaign = load_campaign(options.campaign)
     where = places(options.run_root, options.config_dir, options.ledger)
@@ -608,6 +879,12 @@ def main(arguments: list[str] | None = None) -> int:
         interfaces = tuple(item.strip() for item in options.interfaces.split(",") if item.strip())
         return out(
             ledger.declare_interfaces_ready(by=options.by, note=options.note, interfaces=interfaces, framework_version=FRAMEWORK_VERSION)
+        )
+    if options.command == "continue":
+        return out(
+            activate_continuation(
+                where, by=options.by, note=options.note, evidence=options.evidence, change=options.change, expected=options.expected
+            )
         )
     if options.command == "prepare":
         programs = dict(item.split("=", 1) for item in options.programs.split(",") if item)
@@ -634,8 +911,14 @@ def main(arguments: list[str] | None = None) -> int:
             feature_limits=FeatureLimits.of_campaign(campaign),
             previous_out=None if options.previous is None else _session_dir(where, options.previous) / "actor_out",
             feedback=tuple(feedback),
+            monitor_required=options.require_monitor,
+            requirements=tuple(options.requirement),
+            max_recoveries=seed_plan.max_recoveries,
         )
-        told = {key: handed.manifest[key] for key in ("session", "workspace", "episodes", "exported", "feedback", "previous", "images")}
+        told = {
+            key: handed.manifest[key]
+            for key in ("session", "workspace", "episodes", "exported", "feedback", "previous", "images", "monitor_required", "requirements")
+        }
         told["files"] = len(handed.manifest["files"])
         told["bytes"] = sum(entry["bytes"] for entry in handed.manifest["files"])
         return out(told)
@@ -650,6 +933,26 @@ def main(arguments: list[str] | None = None) -> int:
         )
         return out({key: value for key, value in told.items() if key != "ledger"} | {"ledger": ledger.summary()})
 
+    if options.command == "freeze":
+        return out(freeze_bundle(where, session=options.session, episode=options.name, by=options.by, note=options.note))
+    if options.command == "check":
+        # A check of the frozen bundle: no model call, no entry in the ledger, not an episode of a batch.
+        check = check_plan(where, seed=options.seed, name=options.name, seed_plan=seed_plan)
+        if not options.launch:
+            return out({"plan": check.describe(), "launched": False})
+        try:
+            summary = run_plan(
+                check,
+                where.root,
+                sam3_url=os.environ.get("CAP_HARNESS_SAM3_URL", DEFAULT_SAM3_URL),
+                pyroki_url=DEFAULT_PYROKI_URL,
+                feature_limits=FeatureLimits.of_campaign(campaign),
+            )
+        except PlanRefused as refused:
+            print(json.dumps({"refused": list(refused.reasons), "notes": list(refused.notes)}, indent=1))
+            return 2
+        return out(summary)
+
     plan = revision_plan(where, session=options.session, name=options.name, seed_plan=seed_plan)
     ran = sorted(path.name for path in where.public.iterdir() if path.name.startswith("drawer-"))
     tool_names = json.loads((_session_dir(where, options.session) / "handover.json").read_text(encoding="utf-8")).get("tool_names")
@@ -663,8 +966,10 @@ def main(arguments: list[str] | None = None) -> int:
         _private_json(_session_dir(where, options.session) / "program_refused.json", {"episode": options.name, "refusal": rejected})
         print(json.dumps({"refused": ["program_rejected_before_the_reset"], "notes": [rejected]}, indent=1))
         return 2
-    if len(ran) >= FIRST_BATCH_EPISODES:
-        return out({"refused": ["first_development_batch_is_used_up"], "development_episodes_on_record": ran}) or 2
+    allowed = episodes_allowed(where)
+    if len(ran) >= allowed:
+        reason = "first_development_batch_is_used_up" if allowed == FIRST_BATCH_EPISODES else "both_development_batches_are_used_up"
+        return out({"refused": [reason], "development_episodes_on_record": ran}) or 2
     try:
         summary = run_plan(
             plan,

@@ -443,3 +443,200 @@ def test_the_names_of_the_tools_are_part_of_what_the_host_records_of_a_hand_over
 
     manifest = json.loads((stage.where.host_only / "dev" / "0001" / "handover.json").read_text())
     assert manifest["tool_names"] == list(TOOLS)
+
+
+# ------------------------------------------------- the continuation batch (framework 0.5.0, user 2026-11-13)
+REQUIREMENT = (
+    "Complete the requested task while avoiding unintended toppling, dropping, or damage to other objects. "
+    "Controlled relocation is allowed when needed, provided objects are handled and placed stably."
+)
+
+
+def _required_task() -> str:
+    return task_text(
+        language=LANGUAGE, episodes=("0001", "0002"), limits=LIMITS, previous=True, feedback=("x",), monitor_required=True, requirements=(REQUIREMENT,)
+    )
+
+
+def test_a_session_can_require_a_monitor_and_still_leaves_unknown_as_a_judgement():
+    text = _required_task()
+
+    assert "`monitor.py` and `monitor_spec.json`: required" in text
+    assert "A monitor is required in this session" in text and "optional" not in text
+    assert "`unknown` is a judgement" in text and "is not asked to claim" in text
+    # The parameters are the actor's: the task gives no number for a threshold, a window or a schedule.
+    for word in ("threshold", "window", "confirmation", "schedule"):
+        assert word in text
+
+
+def test_a_requirement_of_the_user_is_handed_word_for_word():
+    text = _required_task()
+
+    assert REQUIREMENT in " ".join(text.split())
+    assert "given by the user" in text
+
+
+def test_the_task_asks_what_an_episode_did_to_other_things_without_naming_one_or_a_remedy():
+    text = _required_task()
+    own = " ".join(text.split()).replace(REQUIREMENT, "")
+
+    assert "effects.md" in text
+    for asked in ("evidence", "conditions under which", "refute", "rule"):
+        assert asked in own, asked
+    assert "Nothing here names" in own
+    # Nothing the operator saw in the records: no object, no place, no remedy that is preferred.
+    for word in ("bottle", "wine", "bowl", "plate", "cheese", "stove", "rack", "handle", "knock", "toppl", "upright", " cm", "degree"):
+        assert word not in own.lower(), word
+
+
+def test_the_task_asks_for_checks_that_run_as_code_during_the_episode():
+    text = " ".join(_required_task().split())
+
+    assert "deviation_events" in text and "no model is asked during an episode" in text
+    assert "keep sending control steps" in text  # a monitor is called on control steps only
+
+
+def test_a_task_without_the_new_options_is_the_task_of_the_first_cycles():
+    text = task_text(language=LANGUAGE, episodes=("0001",), limits=LIMITS, previous=False, feedback=())
+
+    assert "A monitor is optional in this session." in text and "effects.md" not in text and "given by the user" not in text
+
+
+def test_the_hand_over_records_the_requirement_its_source_and_that_a_monitor_is_required(tmp_path):
+    stage = Stage(tmp_path)
+
+    stage.prepare(monitor_required=True, requirements=(REQUIREMENT,))
+
+    manifest = json.loads((stage.where.host_only / "dev" / "0001" / "handover.json").read_text())
+    assert manifest["monitor_required"] is True
+    assert manifest["requirements"] == [{"text": REQUIREMENT, "source": "user"}]
+
+
+def test_no_episode_is_planned_for_a_required_monitor_that_was_not_handed_over(tmp_path):
+    stage = Stage(tmp_path)
+    out = stage.prepare(monitor_required=True, requirements=(REQUIREMENT,)).workspace / "out"
+    (out / "program.py").write_text(REVISED)
+    (out / "monitor.py").write_text("def monitor(a, b, c, d):\n    return {}\n")
+    take_output(stage.where, "0001")
+
+    with pytest.raises(ValueError, match="monitor_spec.json"):
+        revision_plan(stage.where, session="0001", name="drawer-dev-0004", seed_plan=_seed_plan(stage))
+
+
+def test_the_guide_says_what_each_request_does_in_an_episode_without_a_recovery_allowance():
+    guide = " ".join(development.monitor_guide(max_recoveries=0).split())
+
+    assert "`cancel` and `observe`" in guide and "`stop_unknown`" in guide and "`deviation_events`" in guide
+    assert "no recovery allowance" in guide and "`recovery_budget`" in guide
+    assert "only while the program sends control steps" in guide
+
+
+def test_the_continuation_batch_is_one_more_batch_and_needs_its_activation_on_record(tmp_path):
+    stage = Stage(tmp_path)
+    assert development.episodes_allowed(stage.where) == development.FIRST_BATCH_EPISODES
+
+    told = development.activate_continuation(
+        stage.where, by="user", note="continue", evidence="public progress on record", change="program and monitor", expected="a monitored episode"
+    )
+
+    assert development.episodes_allowed(stage.where) == development.FIRST_BATCH_EPISODES + development.CONTINUATION_BATCH_EPISODES
+    assert told["by"] == "user" and told["episodes"] == development.CONTINUATION_BATCH_EPISODES
+    with pytest.raises(FileExistsError):  # the continuation is activated once: there is no third batch
+        development.activate_continuation(stage.where, by="user", note="again", evidence="e", change="c", expected="x")
+
+
+# ------------------------------------------------------------------ freezing and the checks on other seeds
+def _handed_over_with_monitor(stage, session="0001"):
+    out = stage.prepare(session=session, monitor_required=True).workspace / "out"
+    (out / "program.py").write_text(REVISED)
+    (out / "monitor.py").write_text("def monitor(a, b, c, d):\n    return {}\n")
+    (out / "monitor_spec.json").write_text(json.dumps(valid_spec().to_mapping()))
+    take_output(stage.where, session)
+    return revision_plan(stage.where, session=session, name="drawer-dev-0004", seed_plan=_seed_plan(stage))
+
+
+def _episode_on_record(stage, plan, *, valid=True, bundle="b" * 64, program_sha256=None):
+    directory = stage.where.host_only / plan.name
+    directory.mkdir()
+    told = plan.describe()
+    if program_sha256 is not None:
+        told["program_sha256"] = program_sha256
+    (directory / "summary.json").write_text(json.dumps({"valid": valid, "bundle_hash": bundle, "plan": told}))
+
+
+def test_a_freeze_records_the_bundle_of_the_development_episode_once(tmp_path):
+    stage = Stage(tmp_path)
+    plan = _handed_over_with_monitor(stage)
+    _episode_on_record(stage, plan)
+
+    frozen = development.freeze_bundle(stage.where, session="0001", episode="drawer-dev-0004", by="Agent A", note="after the monitored episode")
+
+    assert frozen["bundle_hash"] == "b" * 64 and frozen["session"] == "0001" and frozen["episode"] == "drawer-dev-0004"
+    assert frozen["program_sha256"] == plan.program_sha256 and frozen["monitor_source_sha256"] == plan.monitor_source_sha256
+    assert json.loads((stage.where.host_only / "dev" / "frozen.json").read_text()) == frozen
+    with pytest.raises(FileExistsError):  # a bundle is frozen once
+        development.freeze_bundle(stage.where, session="0001", episode="drawer-dev-0004", by="Agent A", note="again")
+
+
+@pytest.mark.parametrize(
+    ("record", "said"),
+    [({"valid": False}, "not a valid episode"), ({"program_sha256": "1" * 64}, "did not run what the session handed over")],
+)
+def test_a_bundle_is_frozen_only_from_a_valid_episode_that_ran_it(tmp_path, record, said):
+    stage = Stage(tmp_path)
+    plan = _handed_over_with_monitor(stage)
+    _episode_on_record(stage, plan, **record)
+
+    with pytest.raises(ValueError, match=said):
+        development.freeze_bundle(stage.where, session="0001", episode="drawer-dev-0004", by="Agent A", note="n")
+    assert not (stage.where.host_only / "dev" / "frozen.json").exists()
+
+
+def test_a_check_on_another_seed_runs_the_frozen_bundle_and_nothing_else(tmp_path):
+    stage = Stage(tmp_path)
+    plan = _handed_over_with_monitor(stage)
+    with pytest.raises(ValueError, match="frozen"):
+        development.check_plan(stage.where, seed=2, name="check-seed-2", seed_plan=_seed_plan(stage))
+    _episode_on_record(stage, plan)
+    development.freeze_bundle(stage.where, session="0001", episode="drawer-dev-0004", by="Agent A", note="n")
+
+    check = development.check_plan(stage.where, seed=2, name="check-seed-2", seed_plan=_seed_plan(stage))
+
+    assert check.purpose == "frozen_check" and check.seed == 2 and check.name == "check-seed-2"
+    assert check.expected_bundle_hash == "b" * 64 and check.monitored
+    assert (check.program_sha256, check.monitor_source_sha256, check.monitor_spec_sha256) == (
+        plan.program_sha256, plan.monitor_source_sha256, plan.monitor_spec_sha256,
+    )
+    assert (check.suite, check.task_id, check.init_mode, check.step_budget) == (plan.suite, plan.task_id, plan.init_mode, plan.step_budget)
+
+
+def test_a_check_is_refused_when_the_hosts_copy_is_no_longer_what_was_frozen(tmp_path):
+    stage = Stage(tmp_path)
+    plan = _handed_over_with_monitor(stage)
+    _episode_on_record(stage, plan)
+    development.freeze_bundle(stage.where, session="0001", episode="drawer-dev-0004", by="Agent A", note="n")
+    kept = stage.where.host_only / "dev" / "0001" / "actor_out" / "monitor.py"
+    os.chmod(kept, 0o600)
+    kept.write_text("def monitor(a, b, c, d):\n    return {'changed': True}\n")
+
+    with pytest.raises(ValueError, match="not the frozen bundle"):
+        development.check_plan(stage.where, seed=3, name="check-seed-3", seed_plan=_seed_plan(stage))
+
+
+def test_images_of_the_same_name_in_two_episodes_have_different_check_codes(tmp_path):
+    """Found in the third actor session: a code quoted for one episode's image also matched its namesake in another."""
+    stage = Stage(tmp_path)
+
+    handed = prepare_workspace(
+        stage.where,
+        session="0001",
+        language=LANGUAGE,
+        api_text="# Public tools of a program\n",
+        episodes={"0001": (stage.record, PROGRAM), "0002": (stage.record, PROGRAM)},
+        limits=LIMITS,
+        check_key=KEY,
+    )
+
+    first, second = handed.codes[KEYFRAME], handed.codes[KEYFRAME.replace("episodes/0001/", "episodes/0002/")]
+    assert first != second
+    assert len(set(handed.codes.values())) == len(handed.codes)  # in this hand-over no two images share a code

@@ -706,3 +706,64 @@ def test_a_monitored_plan_without_the_limits_of_the_campaign_is_refused_before_a
     summary = stage.run()
 
     assert summary["refused"] == ["feature_limits_not_given:smoke_look"] and stage.envs == []
+
+
+# ------------------------------------------------------------------ a frozen check (0.5.0)
+def _bundle_of_a_revision(tmp_path) -> str:
+    """The bundle hash of a development episode of the same program: what a freeze records."""
+    stage = _revision(tmp_path / "development")
+    return stage.run(ledger=_in_the_window(stage))["bundle_hash"]
+
+
+def _frozen(tmp_path, bundle_hash, **changes):
+    stage = Stage(tmp_path / "check")
+    register_motion_reference(stage.root, DRAWER)
+    stage.plan = dataclasses.replace(stage.plan, purpose="frozen_check", expected_bundle_hash=bundle_hash, **changes)
+    return stage
+
+
+def test_a_frozen_check_runs_the_frozen_bundle_without_the_ledger_of_the_cycle(tmp_path):
+    stage = _frozen(tmp_path, _bundle_of_a_revision(tmp_path))
+
+    summary = stage.run()
+
+    assert summary["valid"] and "refused" not in summary
+    assert summary["development_window_started_at"] is None and summary["development_clock_started_at"] is None
+    assert summary["motion"]["reference_labels"]  # measured against the motion reference like a development episode
+
+
+def test_a_frozen_check_enters_nothing_in_the_ledger_and_runs_after_the_window(tmp_path):
+    bundle = _bundle_of_a_revision(tmp_path)
+    stage = _frozen(tmp_path, bundle)
+    ledger = _in_the_window(stage)
+    ledger._clock = lambda: ledger.development_window_ends_at + 60.0
+    entries = len(ledger.entries)
+
+    summary = stage.run(ledger=ledger)
+
+    assert summary["valid"] and len(ledger.entries) == entries
+
+
+def test_a_frozen_check_of_another_bundle_than_the_frozen_one_is_refused_before_a_reset(tmp_path):
+    stage = _frozen(tmp_path, "0" * 64)
+
+    summary = stage.run()
+
+    assert summary["refused"] == ["bundle_hash_mismatch"]
+    assert "evaluation" not in summary and summary.get("started") is not True
+
+
+def test_a_frozen_check_has_to_name_the_bundle_it_checks(tmp_path):
+    stage = Stage(tmp_path)
+
+    with pytest.raises(ValueError, match="expected_bundle_hash"):
+        dataclasses.replace(stage.plan, purpose="frozen_check")
+    with pytest.raises(ValueError, match="expected_bundle_hash"):
+        dataclasses.replace(stage.plan, purpose="frozen_check", expected_bundle_hash="not a digest")
+
+
+def test_a_frozen_check_needs_the_motion_reference(tmp_path):
+    stage = Stage(tmp_path, purpose="host_preflight")
+    stage.plan = dataclasses.replace(stage.plan, purpose="frozen_check", expected_bundle_hash="0" * 64)
+
+    assert _refused(stage).reasons == ("motion_reference_not_registered",)

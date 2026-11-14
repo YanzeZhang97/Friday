@@ -227,3 +227,27 @@ def test_the_texts_an_actor_is_handed_carry_the_language(tmp_path):
     # What follows a declaration (asked by the report session of the second rehearsal, 2026-11-13).
     assert "no monitor is called" in guide and "`forced: true`" in guide and "withdrawn" in guide
     assert "once after every control step." not in guide
+
+
+def _section(text: str, tool: str) -> str:
+    start = text.index(f"## {tool}(")
+    return text[start : text.index("\n## ", start + 1)]
+
+
+@pytest.mark.parametrize("tool", ["set_gripper", "set_grippers"])
+def test_the_gripper_tools_say_which_openings_this_robot_holds(tmp_path, tool):
+    """Found in the first development cycle: a partial opening was listed and is refused (framework 0.5.0)."""
+    adapter = build_fake_adapter(tmp_path, sink=_NoSink(), recorder=None, limits=EPISODE_LIMITS)
+    assert adapter.gripper_holds_intermediate is False
+
+    section = _section(public_api_documentation(adapter), tool)
+
+    assert "fully open (`1.0`) or fully closed (`0.0`)" in section
+    assert "`unsupported`" in section and "no control step" in section
+    assert "`open_gripper()`" in section and "`close_gripper()`" in section
+
+
+def test_the_other_tools_carry_no_note_about_the_gripper(tmp_path):
+    adapter = build_fake_adapter(tmp_path, sink=_NoSink(), recorder=None, limits=EPISODE_LIMITS)
+
+    assert "fully closed (`0.0`)" not in _section(public_api_documentation(adapter), "move_to_pose")

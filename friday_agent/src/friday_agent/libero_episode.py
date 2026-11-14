@@ -26,6 +26,12 @@ development phase: the development clock of the cycle's usage ledger is
 started immediately before that reset, and the plan is refused unless the
 host's motion reference was registered before it (runbook, section 7.2).
 
+A plan of purpose ``frozen_check`` (framework 0.5.0) runs a bundle that was
+frozen after development on a seed of the same layout: it names the bundle
+hash it has to be and is refused before any reset when it is another one; it
+enters nothing in the ledger, because the development window does not cover
+it, and is measured like a development episode.
+
 A plan of purpose ``development_revision`` (framework 0.4.0) runs what an
 actor handed over after a finished episode: its program and, when it wrote
 one, its monitor with the declaration, each named by its SHA-256. It is
@@ -78,7 +84,7 @@ from friday_agent.rows import read_rows
 from friday_agent.run import RunRefused, run_episode
 from friday_agent.versions import framework_version, upstream_version
 
-PURPOSES = ("deployment_smoke", "host_preflight", "development_collection", "development_revision")
+PURPOSES = ("deployment_smoke", "host_preflight", "development_collection", "development_revision", "frozen_check")
 DEVELOPMENT = ("development_collection", "development_revision")
 _MONITOR_FIELDS = ("monitor_spec", "monitor_spec_sha256", "monitor_source", "monitor_source_sha256")
 INIT_MODES = ("saved", "seeded")
@@ -152,10 +158,17 @@ class EpisodePlan:
     monitor_spec_sha256: str | None = None
     monitor_source: Path | None = None
     monitor_source_sha256: str | None = None
+    # The bundle a frozen check has to be: the bundle hash of the development episode it was frozen from.
+    expected_bundle_hash: str | None = None
 
     def __post_init__(self) -> None:
         if self.purpose not in PURPOSES:
             raise ValueError(f"purpose must be one of {PURPOSES}")
+        expected = self.expected_bundle_hash
+        if expected is not None and (type(expected) is not str or len(expected) != 64 or any(c not in "0123456789abcdef" for c in expected)):
+            raise ValueError("expected_bundle_hash is 64 lower-case hexadecimal digits")
+        if self.purpose == "frozen_check" and expected is None:
+            raise ValueError("a frozen check names the bundle it checks: expected_bundle_hash")
         given = [getattr(self, name) is not None for name in _MONITOR_FIELDS]
         if any(given) and not all(given):
             raise ValueError("a plan names its monitor by declaration, source and both digests, or names none")
@@ -638,6 +651,9 @@ def run_plan(
             reasons.extend(f"ledger:{reason}" for reason in ledger.development_reset_refusal())
         if reference_digest is None:
             reasons.append("motion_reference_not_registered")
+    elif plan.purpose == "frozen_check" and reference_digest is None:
+        # A check of a frozen bundle is measured like a development episode; it enters nothing in the ledger.
+        reasons.append("motion_reference_not_registered")
     monitors: tuple = ()
     if plan.monitored:
         try:
@@ -701,6 +717,7 @@ def run_plan(
                     worker_log_dir=host_dir,
                     before_reset=before_reset,
                     feature_limits=feature_limits,
+                    expected_bundle_hash=plan.expected_bundle_hash,
                 )
                 summary.update(
                     valid=report.valid,
@@ -728,7 +745,7 @@ def run_plan(
     if "refused" not in summary and summary.get("started"):
         summary["evaluation"] = evaluate_run(host_dir, public_dir)  # host-only
         summary["protocol"] = protocol_check(host_dir, public_dir, limits=plan.limits)
-        if plan.purpose in DEVELOPMENT:
+        if plan.purpose in DEVELOPMENT or plan.purpose == "frozen_check":
             summary["motion"] = _measured(run_root, host_dir, public_dir, monitors)  # host-only
     own, children = resource.getrusage(resource.RUSAGE_SELF), resource.getrusage(resource.RUSAGE_CHILDREN)
     summary["resources"] = {

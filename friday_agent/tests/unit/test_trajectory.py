@@ -27,6 +27,7 @@ from cap_harness.contracts import (
     SegmentationSet,
     TaskContext,
 )
+from cap_harness.errors import ApiError, ErrorCode
 from PIL import Image
 
 from friday_agent.libero_episode import HOST_ONLY_KEYS
@@ -129,7 +130,23 @@ def _segmentation_set(observation: Observation) -> SegmentationSet:
     return SegmentationSet(ok=True, segmentations=tuple(masks), error=None, diagnostics={"provider": "sam3"})
 
 
-def write_record(directory: Path, *, stamped: bool | None = True) -> Path:
+ENDPOINT = "http://127.0.0.1:8114/segment"
+
+
+def _unavailable_set() -> SegmentationSet:
+    """A failed segmentation as upstream's client returned it before framework 0.5.0: it names the service."""
+    return SegmentationSet(
+        ok=False,
+        segmentations=(),
+        error=ApiError(
+            ErrorCode.PROVIDER_UNAVAILABLE,
+            f"Provider unavailable after 3 attempts: {ENDPOINT}",
+            details={"url": ENDPOINT, "attempts": 3, "error": "transient HTTP 500"},
+        ),
+    )
+
+
+def write_record(directory: Path, *, stamped: bool | None = True, unavailable: bool = False) -> Path:
     """Write the public record of the episode of ``SCRIPT`` as the gated adapter and the run entry write it."""
     recorder = DiskPublicRecorder(directory)
     first = _observation(0)
@@ -157,11 +174,11 @@ def write_record(directory: Path, *, stamped: bool | None = True) -> Path:
                     "event": "provider_call",
                     "provider": "sam3",
                     "method": "segment_text",
-                    "ok": True,
+                    "ok": not unavailable,
                     "raised": None,
                     "wall_ms": 620.0,
                     "request": {"args": [_observation(step).cameras["agentview"], "a handle"], "kwargs": {}},
-                    "result": _segmentation_set(_observation(step)),
+                    "result": _unavailable_set() if unavailable else _segmentation_set(_observation(step)),
                     "step_index": step,
                     "time_s": step * 0.05,
                     **stamp,
@@ -209,7 +226,7 @@ def write_record(directory: Path, *, stamped: bool | None = True) -> Path:
             "ok": True,
             "error": None,
             "result": {"attempts": [{"localized": True, "oriented": False}]},
-            "stdout": "",
+            "stdout": f"segment_text failed: Provider unavailable after 3 attempts: {ENDPOINT}\n" if unavailable else "",
             "calls": calls,
             "tools_served": [tool for tool, _, _ in SCRIPT],
             "step_index": step,
@@ -544,3 +561,16 @@ def test_the_readme_says_what_each_part_is_and_what_is_not_there(exported):
     for word in ("media/keyframes", "media/overlays", "trace/events.jsonl", "episode/steps.csv", "check code", "INDEX.md"):
         assert word in text
     assert "whether the task succeeded" in text
+
+
+def test_a_record_of_an_earlier_framework_is_exported_without_the_address_of_a_service(tmp_path):
+    record = write_record(tmp_path / "public" / "episode", unavailable=True)
+    assert ENDPOINT in (record / "record.jsonl").read_text(encoding="utf-8")  # the record keeps what was written
+
+    out = tmp_path / "handover" / "episode-0001"
+    export_trajectory(record, out, program_source=PROGRAM, frame_stride=20, check_key=b"key of the host")
+
+    texts = {path: path.read_text(encoding="utf-8") for path in _text_files(out)}
+    assert not [path for path, text in texts.items() if "127.0.0.1" in text or "8114" in text]
+    told = "\n".join(texts.values())
+    assert '"http_status": 500' in told and "provider_unavailable" in told and "(address withheld)" in told

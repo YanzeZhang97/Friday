@@ -57,6 +57,7 @@ from PIL import Image, ImageDraw, ImageFont
 
 from friday_agent.api import MOTION_TOOLS  # the tools around which upstream's executor takes a keyframe
 from friday_agent.recording import PUBLIC_RECORD
+from friday_agent.providers import public_row
 from friday_agent.rows import load_array, read_rows
 
 STRIP_PX = 28
@@ -125,7 +126,11 @@ class _Record:
 
     def __init__(self, directory: Path) -> None:
         self.directory = directory
-        self.rows = read_rows(directory, PUBLIC_RECORD)
+        # Rows of framework 0.4.0 and earlier can name a service of the host in a failure: told reduced.
+        self.rows = [
+            row if row.get("record") in ("reset", "step") else public_row(row)
+            for row in read_rows(directory, PUBLIC_RECORD)
+        ]
         self.reset = next(row for row in self.rows if row["record"] == "reset")
         self.steps = [row for row in self.rows if row["record"] == "step"]
         self.providers = [row for row in self.rows if row.get("event") == "provider_call"]

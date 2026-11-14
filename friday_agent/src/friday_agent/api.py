@@ -87,6 +87,19 @@ _CONTEXT_NOTE = (
 )
 
 
+# Upstream refuses a partial opening on an embodiment whose gripper command is a velocity (v1.0,
+# ``CapApi._gripper_target_is_holdable``) and its documentation of the two tools does not say so. The
+# note is the framework's correction of the API documentation (framework register: "gripper openings"),
+# found in the first development cycle; it is not something an agent learned.
+_GRIPPER_TOOLS = ("set_gripper", "set_grippers")
+_GRIPPER_NOTE = (
+    "Friday: on this robot the gripper holds two openings only: fully open (`1.0`) or fully closed (`0.0`).\n"
+    "Any other position is refused: the result has ``ok=False`` with the error code `unsupported`,\n"
+    "and no control step is sent. `open_gripper()` and `close_gripper()` command the two openings; how\n"
+    "much room the fingers have during an approach is set by where the hand is, not by a partial opening."
+)
+
+
 def _documented(upstream: Callable[..., Any], note: str) -> str:
     own = inspect.getdoc(upstream)
     return f"{own}\n\n{note}" if own else note
@@ -272,8 +285,12 @@ def public_api_documentation(adapter: GatedLiberoAdapter) -> str:
     or reset.
     """
     parts = [language_documentation(monitor=False), "", "# Public tools of a program", ""]
+    holds_any_opening = getattr(adapter, "gripper_holds_intermediate", True)
     for spec in public_tool_specs(adapter):
-        parts += [f"## {spec.documented_signature}", "", spec.docstring or "(no description)", ""]
+        text = spec.docstring or "(no description)"
+        if spec.name in _GRIPPER_TOOLS and not holds_any_opening:
+            text = f"{_GRIPPER_NOTE}\n\n{text}"
+        parts += [f"## {spec.documented_signature}", "", text, ""]
     return "\n".join(parts)
 
 

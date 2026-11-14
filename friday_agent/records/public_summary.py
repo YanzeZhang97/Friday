@@ -38,7 +38,38 @@ def summarise(public_dir):
             body = {key: value for key, value in row.items() if key not in ("result", "stdout", "calls", "manifest")}
         scan(body, [str(row.get("seq"))], found)
     ctx = reset["observation"]["task_context"]
+    # What the monitors of the episode judged and asked for (public rows; added 2026-11-13 for monitored episodes).
+    judged = {}
+    for r in rows:
+        if r["record"] != "monitor":
+            continue
+        told = judged.setdefault(r["monitor"], {"checks": 0, "goal_status": {}, "progress_status": {}, "requests": {},
+                                                "not_valid": {}, "deviation_events": {}, "first_supported_step": None})
+        told["checks"] += 1
+        for key, field in (("goal_status", "goal_status"), ("progress_status", "progress_status"), ("requests", "request")):
+            told[key][r[field]] = told[key].get(r[field], 0) + 1
+        for reason in (r.get("validity") or {}).get("reasons", []):
+            told["not_valid"][reason] = told["not_valid"].get(reason, 0) + 1
+        for event in r.get("deviation_events") or []:
+            name = event.get("event") if isinstance(event, dict) else str(event)
+            entry = told["deviation_events"].setdefault(str(name), {"checks": 0, "first_step": r["step_index"], "last_step": r["step_index"]})
+            entry["checks"] += 1
+            entry["last_step"] = r["step_index"]
+        if r["goal_status"] == "supported" and told["first_supported_step"] is None:
+            told["first_supported_step"] = r["step_index"]
+    asked = [{k: r.get(k) for k in ("step_index", "monitor", "request", "outcome", "hold_steps_sent", "recovery", "granted")}
+             for r in rows if r.get("event") == "monitor_request"]
+    features = {}
+    for r in rows:
+        if r.get("event") == "feature":
+            entry = features.setdefault(f"{r.get('monitor')}.{r.get('feature')}", {"requests": 0, "valid": 0, "sources": {}})
+            entry["requests"] += 1
+            entry["valid"] += int(bool(r.get("valid")))
+            entry["sources"][str(r.get("source"))] = entry["sources"].get(str(r.get("source")), 0) + 1
     return {
+        "monitor_judgements": judged,
+        "monitor_requests": asked,
+        "monitor_features": features,
         "source": "public record only",
         "framework": manifest["framework"],
         "upstream": manifest["upstream"],
