@@ -100,6 +100,27 @@ _GRIPPER_NOTE = (
 )
 
 
+# Upstream registers ``estimate_geometry`` without a text, and its data class calls the result "an
+# oriented bounding box represented by a pose and positive XYZ extents". The extents are sizes along
+# the box's own axes, in the order of decreasing variance; read as sizes along the frame's x, y and z
+# they are wrong whenever the box is turned or the thing is taller than it is wide. The note is the
+# framework's correction of the API documentation (framework register: "geometry of a candidate"),
+# made with the correction of the monitor features in framework 0.6.0; not something an agent learned.
+_GEOMETRY_TOOLS = ("estimate_geometry",)
+_GEOMETRY_NOTE = (
+    "Friday: the result is an oriented bounding box of the points, in the frame of the point cloud;\n"
+    "lengths are metres. `pose.position` is the centre of the box (the middle of the box, not the mean of\n"
+    "the points). `pose.quaternion_wxyz` is the orientation of the box: the columns of its rotation matrix\n"
+    "are the box's three axes in the frame. `extents` are the three side lengths along the box's own axes,\n"
+    "not sizes along the x, y and z of the frame. The axes are the principal axes of the points, ordered by\n"
+    "decreasing spread of the points along them: `extents[0]` is the length in the direction in which the\n"
+    "points are spread most, wherever that points (for a tall thing standing up it is the height). The\n"
+    "sizes along the frame's x, y and z are the largest minus the smallest coordinate of\n"
+    "`point_cloud.points` on each axis. Every point counts: a few points that are not on the thing\n"
+    "(depth at the edge of a mask) lengthen the box and can turn it. It needs four points that span a volume."
+)
+
+
 def _documented(upstream: Callable[..., Any], note: str) -> str:
     own = inspect.getdoc(upstream)
     return f"{own}\n\n{note}" if own else note
@@ -290,6 +311,8 @@ def public_api_documentation(adapter: GatedLiberoAdapter) -> str:
         text = spec.docstring or "(no description)"
         if spec.name in _GRIPPER_TOOLS and not holds_any_opening:
             text = f"{_GRIPPER_NOTE}\n\n{text}"
+        if spec.name in _GEOMETRY_TOOLS:
+            text = _GEOMETRY_NOTE if not spec.docstring else f"{_GEOMETRY_NOTE}\n\n{text}"
         parts += [f"## {spec.documented_signature}", "", text, ""]
     return "\n".join(parts)
 

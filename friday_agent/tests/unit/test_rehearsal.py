@@ -327,7 +327,9 @@ def _ledger_opened_with_one(path: Path) -> None:
         "time": 1.0,
     }
     started = {"entry": "rehearsal_start", "note": "the first rehearsal", "time": 2.0}
-    path.write_text(json.dumps(head) + "\n" + json.dumps(started) + "\n")
+    # The allowance of that day, and the entry that raised it on 2026-11-14: the first line stays what it was.
+    raised = {"entry": "allowance_amendment", "from_tokens": 2_000_000, "to_tokens": 3_000_000, "charged_before": 0, "by": "user", "note": "n", "time": 3.0}
+    path.write_text("".join(json.dumps(line) + "\n" for line in (head, started, raised)))
 
 
 def test_a_second_rehearsal_starts_only_after_the_approval_is_entered_in_the_ledger(tmp_path, capsys):
@@ -408,7 +410,7 @@ def test_the_preflight_calls_no_model_and_says_what_it_found(tmp_path):
     assert all(value is True for value in found["worker_sandbox"].values())
     assert all(value is True for value in found["role_sandbox"].values())
     assert found["client_version"] == "9.9.9 (Stand-in Client)"
-    assert found["ledger"]["remaining_tokens"] == 2_000_000 and found["ledger"]["rehearsals_started"] == 0
+    assert found["ledger"]["remaining_tokens"] == 3_000_000 and found["ledger"]["rehearsals_started"] == 0
     assert stage.seen() == [] and not (stage.where.config / "last-session.json").exists()
 
 

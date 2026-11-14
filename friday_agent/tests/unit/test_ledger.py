@@ -104,8 +104,8 @@ def test_a_new_ledger_carries_the_allowance_of_the_campaign(tmp_path):
         ledger = _ledger(tmp_path)
         _session(ledger)
 
-    assert ledger.allowance_tokens == 2_000_000
-    assert (ledger.spent_tokens, ledger.remaining_tokens, ledger.blocked) == (150, 2_000_000 - 150, ())
+    assert ledger.allowance_tokens == 3_000_000  # the cumulative limit since the amendment of 2026-11-14
+    assert (ledger.spent_tokens, ledger.remaining_tokens, ledger.blocked) == (150, 3_000_000 - 150, ())
     head = json.loads(ledger.path.read_text().splitlines()[0])
     assert head["entry"] == "open" and head["counting"] == "cache_reads_excluded"
     assert head["campaign"] == "w0-first-drawer" and head["rehearsals_approved"] == 2
@@ -121,7 +121,7 @@ def test_sessions_of_every_role_and_phase_draw_on_the_one_allowance(tmp_path):
     _session(ledger, phase="report", role="final_report", usage=_usage(inp=10, created=0, out=5, read=0))
 
     assert ledger.spent_tokens == 150 + 1500 + 15
-    assert ledger.remaining_tokens == 2_000_000 - 1665
+    assert ledger.remaining_tokens == 3_000_000 - 1665
     summary = ledger.summary()
     assert summary["sessions"] == 3 and summary["full_usage_tokens"] == 1150 + 1509 + 15
     assert summary["blocked"] == [] and summary["sessions_not_reconciled"] == []
@@ -144,7 +144,8 @@ def test_a_ledger_of_another_allowance_or_campaign_is_not_opened(tmp_path):
     lines = ledger.path.read_text().splitlines()
     head = json.loads(lines[0])
 
-    for change in ({"allowance_tokens": 3_000_000}, {"campaign": "other"}, {"counting": "all_tokens"}):
+    # 2,000,000 is the number this campaign had before its amendment: a ledger opened under it is this campaign's.
+    for change in ({"allowance_tokens": 4_000_000}, {"allowance_tokens": 1_000_000}, {"campaign": "other"}, {"counting": "all_tokens"}):
         ledger.path.write_text("\n".join([json.dumps({**head, **change}), *lines[1:]]) + "\n")
         with pytest.raises(ValueError, match="not the ledger of this campaign"):
             _ledger(tmp_path)
@@ -155,7 +156,7 @@ def test_a_ledger_of_another_allowance_or_campaign_is_not_opened(tmp_path):
 
 def test_a_ledger_is_opened_for_the_approved_configuration_only(tmp_path):
     changed = copy.deepcopy(CAMPAIGN)
-    changed["budget"]["shared_tokens"] = 3_000_000
+    changed["budget"]["shared_tokens"] = 4_000_000
 
     with pytest.raises(ValueError, match="budget.shared_tokens"):
         UsageLedger.open(tmp_path / "ledger.jsonl", campaign=changed)
@@ -175,7 +176,7 @@ def test_lines_are_appended_and_never_rewritten(tmp_path):
 # ----------------------------------------------------------------- what may not start
 def test_a_session_whose_estimate_does_not_fit_is_not_started(tmp_path):
     ledger = _ledger(tmp_path)
-    _session(ledger, usage=_usage(inp=1_900_000, created=0, out=0, read=0))
+    _session(ledger, usage=_usage(inp=2_900_000, created=0, out=0, read=0))
 
     with pytest.raises(LedgerRefusal) as refused:
         ledger.start_session(
@@ -200,7 +201,7 @@ def test_a_session_is_not_started_without_an_estimate(tmp_path, estimate):
 
 def test_the_session_that_crosses_the_allowance_is_recorded_as_an_overrun_and_nothing_starts_after_it(tmp_path):
     ledger = _ledger(tmp_path)
-    _session(ledger, usage=_usage(inp=1_999_000, created=0, out=0, read=0))
+    _session(ledger, usage=_usage(inp=2_999_000, created=0, out=0, read=0))
 
     entry = _session(ledger, estimate=1_000, usage=_usage(inp=2_500, created=0, out=0, read=0))
 
@@ -213,7 +214,7 @@ def test_the_session_that_crosses_the_allowance_is_recorded_as_an_overrun_and_no
 
 def test_an_allowance_that_is_used_up_exactly_starts_nothing_more(tmp_path):
     ledger = _ledger(tmp_path)
-    entry = _session(ledger, usage=_usage(inp=2_000_000, created=0, out=0, read=5))
+    entry = _session(ledger, usage=_usage(inp=3_000_000, created=0, out=0, read=5))
 
     assert entry["overrun_tokens"] == 0 and ledger.blocked == ("allowance_used_up",)
 
@@ -375,7 +376,11 @@ def test_a_further_rehearsal_needs_the_configuration_and_the_operators_entry_in_
     with pytest.raises(LedgerRefusal) as refused:
         ledger.start_rehearsal("a second one")
     assert refused.value.reasons == ("rehearsal_approval_differs_from_the_campaign",)
-    assert ledger.blocked == ()  # sessions of other phases are not held up by it
+    # Sessions of other phases are not held up by it. (The ledger was opened under the allowance of that
+    # day and waits for the amendment of 2026-11-14 as well; that is another entry of the operator.)
+    assert ledger.blocked == ("allowance_differs_from_the_campaign",)
+    ledger.amend_allowance(3_000_000, by="operator", note="the user, 2026-11-14, item 4")
+    assert ledger.blocked == ()
 
     ledger.approve_rehearsals(2, by="operator", note="the user, 2026-11-13: '2. Do it'")
 
@@ -494,7 +499,7 @@ def test_a_refused_session_does_not_start_the_development_clock(tmp_path):
 
     with pytest.raises(LedgerRefusal):
         ledger.start_session(
-            role="actor", phase="development", model=MODEL, effort="xhigh", estimate_tokens=3_000_000, claude_code_version=None
+            role="actor", phase="development", model=MODEL, effort="xhigh", estimate_tokens=4_000_000, claude_code_version=None
         )
 
     assert ledger.development_clock_started_at is None

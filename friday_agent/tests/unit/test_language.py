@@ -251,3 +251,21 @@ def test_the_other_tools_carry_no_note_about_the_gripper(tmp_path):
     adapter = build_fake_adapter(tmp_path, sink=_NoSink(), recorder=None, limits=EPISODE_LIMITS)
 
     assert "fully closed (`0.0`)" not in _section(public_api_documentation(adapter), "move_to_pose")
+
+
+def test_the_geometry_tool_says_what_its_box_is_and_what_it_is_not(tmp_path):
+    """Upstream documents `estimate_geometry` with no text; its extents read as sizes along x, y, z (framework 0.6.0)."""
+    adapter = build_fake_adapter(tmp_path, sink=_NoSink(), recorder=None, limits=EPISODE_LIMITS)
+
+    section = " ".join(_section(public_api_documentation(adapter), "estimate_geometry").split())
+
+    assert "oriented bounding box" in section and "`pose.quaternion_wxyz`" in section
+    assert "along the box's own axes" in section and "decreasing spread" in section
+    assert "not sizes along the x, y and z" in section
+    assert "`point_cloud.points`" in section and "metres" in section
+
+
+def test_the_other_tools_carry_no_note_about_the_oriented_box(tmp_path):
+    adapter = build_fake_adapter(tmp_path, sink=_NoSink(), recorder=None, limits=EPISODE_LIMITS)
+
+    assert "decreasing spread" not in _section(public_api_documentation(adapter), "move_to_pose")

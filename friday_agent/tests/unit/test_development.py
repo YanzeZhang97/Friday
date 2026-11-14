@@ -640,3 +640,174 @@ def test_images_of_the_same_name_in_two_episodes_have_different_check_codes(tmp_
     first, second = handed.codes[KEYFRAME], handed.codes[KEYFRAME.replace("episodes/0001/", "episodes/0002/")]
     assert first != second
     assert len(set(handed.codes.values())) == len(handed.codes)  # in this hand-over no two images share a code
+
+
+# ------------------------------------------------------ the geometry of a candidate (framework 0.6.0)
+def test_the_guide_defines_every_field_of_a_candidates_geometry_with_frame_and_unit():
+    from friday_agent.geometry_stats import GEOMETRY_FIELDS
+
+    guide = " ".join(development.monitor_guide().split())
+
+    for name in GEOMETRY_FIELDS:
+        assert f"`{name}`" in guide
+    assert "`geometry_schema`" in guide and "metres" in guide and "`robot_base`" in guide
+    assert "x_min, y_min, x_max, y_max" in guide
+    # The oriented sizes are said to be what they are, and not to be what their old name read as.
+    assert "along its own axes" in guide and "decreasing spread" in guide
+    assert "not sizes along x, y and z" in guide.lower() or "**Not** sizes along x, y, z" in guide
+
+
+def test_the_guide_says_what_the_fields_of_older_records_were():
+    guide = " ".join(development.monitor_guide().split())
+
+    older = guide[guide.index("Records made before framework 0.6.0") :]
+    assert "`center_xyz`" in older and "`extents_xyz`" in older
+    assert "`obb_center_xyz_m`" in older and "`obb_size_m`" in older
+    assert "orientation of the box was not recorded" in older
+    assert "trace/features-recomputed.jsonl" in older
+    # Outside that section the old names are gone: nothing presents them as the interface.
+    assert "extents_xyz" not in guide[: guide.index("Records made before framework 0.6.0")]
+
+
+# --------------------------------------------- the round of 2026-11-14: the monitor is diagnosed and revised
+def _round_task(**options) -> str:
+    return task_text(
+        language=LANGUAGE,
+        episodes=("0001", "0002"),
+        limits=LIMITS,
+        previous=True,
+        feedback=("Episode 0001: ...",),
+        monitor_required=True,
+        requirements=(REQUIREMENT,),
+        monitor_revision=True,
+        **options,
+    )
+
+
+def test_a_round_that_revises_the_monitor_asks_why_it_judged_as_it_did_from_the_record():
+    task = " ".join(_round_task().split())
+
+    assert "`trace/monitors.jsonl`" in task and "`trace/other-events.jsonl`" in task
+    assert "`trace/features-recomputed.jsonl`" in task and "`monitor_guide.md`" in task
+    # What is asked: for every check that was `unknown` and every event it reported, the reason, from the record.
+    assert "every check" in task and "`unknown`" in task and "deviation event" in task
+    assert "Which candidates" in task and "overlay" in task
+    # What it has to end in: a monitor again, and `unknown` stays a judgement.
+    assert "`monitor.py` and `monitor_spec.json`: required" in task and "`unknown` is a judgement" in task
+    assert "`monitor_diagnosis.md`" in task
+
+
+def test_that_task_names_no_thing_no_cause_and_no_fix():
+    task = _round_task().lower()
+
+    # ("handle" is left out of the list: the user's requirement, handed word for word, says "handled".)
+    for word in ("bottle", "drawer", "cheese", "pca", "extent", "filter rejected", "wrong object", "threshold of", "the handle"):
+        assert word not in task, word
+    assert "what was wrong with it, if anything, is for you to find" in " ".join(task.split())
+
+
+def test_the_program_is_to_stay_as_it_is_except_where_the_monitor_or_a_recovery_needs_a_change():
+    task = " ".join(_round_task().split())
+
+    assert "Keep the program of the newest episode as it is" in task
+    assert "except where the monitor or a recovery that is needed requires a change" in task
+    assert "say for each change of the program why it is required" in task
+
+
+def test_a_task_without_the_round_option_does_not_speak_of_a_diagnosis():
+    task = task_text(language=LANGUAGE, episodes=("0001",), limits=LIMITS, previous=False, feedback=(), monitor_required=True)
+
+    assert "monitor_diagnosis.md" not in task and "features-recomputed" not in task
+
+
+def test_a_hand_over_carries_the_feature_requests_of_its_episodes_told_again(tmp_path):
+    import test_replay
+
+    stage = Stage(tmp_path)
+    monitored = test_replay.write_record(stage.where.public / "drawer-dev-0004")
+
+    handed = prepare_workspace(
+        stage.where,
+        session="0004",
+        language=LANGUAGE,
+        api_text="# Public tools of a program\n",
+        episodes={"0001": (stage.record, PROGRAM), "0004": (monitored, PROGRAM)},
+        limits=LIMITS,
+        check_key=KEY,
+        recompute_features=True,
+    )
+
+    told = [json.loads(line) for line in (handed.workspace / "episodes/0004/trace/features-recomputed.jsonl").read_text().splitlines()]
+    assert [row["step_index"] for row in told] == [20, 40] and "aabb_size_xyz_m" in told[0]["candidates"][0]
+    assert "recorded_candidates" not in told[0]
+    assert not (handed.workspace / "episodes/0001/trace/features-recomputed.jsonl").exists()  # an episode without a monitor has none
+    # The host keeps how the recomputation compares with what the record held.
+    assert handed.manifest["features_recomputed"] == {
+        "0004": {"requests": 2, "candidates_compared": 4, "max_center_difference_m": 0.0, "max_size_difference_m": 0.0, "exact": True}
+    }
+
+
+def test_a_bundle_of_a_later_round_is_frozen_beside_the_first_and_checked_by_its_label(tmp_path):
+    stage = Stage(tmp_path)
+    plan = _handed_over_with_monitor(stage)
+    _episode_on_record(stage, plan)
+    first = development.freeze_bundle(stage.where, session="0001", episode="drawer-dev-0004", by="Agent A", note="round 1")
+    kept = (stage.where.host_only / "dev" / "frozen.json").read_bytes()
+
+    second = development.freeze_bundle(stage.where, session="0001", episode="drawer-dev-0004", by="Agent A", note="round 2", label="round-2")
+
+    assert (stage.where.host_only / "dev" / "frozen.json").read_bytes() == kept  # the earlier bundle is not touched
+    assert json.loads((stage.where.host_only / "dev" / "frozen-round-2.json").read_text()) == second
+    assert second["label"] == "round-2" and "label" not in first
+    with pytest.raises(FileExistsError):
+        development.freeze_bundle(stage.where, session="0001", episode="drawer-dev-0004", by="Agent A", note="again", label="round-2")
+    check = development.check_plan(stage.where, seed=2, name="round2-seed-2", seed_plan=_seed_plan(stage), label="round-2")
+    assert check.purpose == "frozen_check" and "round-2" in check.note
+    with pytest.raises(ValueError, match="frozen"):
+        development.check_plan(stage.where, seed=2, name="x", seed_plan=_seed_plan(stage), label="round-3")
+    for label in ("../x", "a b", ""):
+        with pytest.raises(ValueError):
+            development.freeze_bundle(stage.where, session="0001", episode="drawer-dev-0004", by="A", note="n", label=label)
+
+
+# ------------------------------------------------------------------------------ the final report
+def test_the_report_workspace_holds_public_exports_the_hand_overs_and_the_released_feedback_only(tmp_path):
+    stage = Stage(tmp_path)
+    out = stage.prepare().workspace / "out"
+    (out / "program.py").write_text(REVISED)
+    (out / "analysis.md").write_text("what the record shows\n")
+    take_output(stage.where, "0001")
+    replayed = {"monitor": "watch", "checks": 2, "goal_status": {"unknown": 2}, "judgements": [{"step_index": 20}]}
+
+    handed = development.prepare_report(
+        stage.where,
+        label="round-2",
+        language=LANGUAGE,
+        episodes={"0001": (stage.record, PROGRAM)},
+        sessions=("0001",),
+        feedback=("Episode 0001: at its end the task was not completed.",),
+        replays={"0001-session-0001": replayed},
+        check_key=KEY,
+    )
+
+    workspace = handed.workspace
+    assert workspace == stage.where.workspaces / "report-round-2"
+    assert sorted(path.name for path in workspace.iterdir()) == ["episodes", "feedback.md", "handed_over", "monitor_guide.md", "out", "replays", "task.md"]
+    assert (workspace / "handed_over" / "0001" / "program.py").read_text() == REVISED
+    assert json.loads((workspace / "replays" / "0001-session-0001.json").read_text())["checks"] == 2
+    task = " ".join((workspace / "task.md").read_text().split())
+    assert "/work/out/report.md" in task and "do not guess" in task and "open loop" in task
+    texts = "\n".join(stage.texts(workspace).values())
+    assert "a_joint_only_the_host_names" not in texts and "task_success" not in texts and str(stage.where.host_only) not in texts
+    manifest = json.loads((stage.where.host_only / "dev" / "report-round-2" / "handover.json").read_text())
+    assert manifest["episodes"] == ["0001"] and manifest["sessions"] == ["0001"] and manifest["feedback"]
+    with pytest.raises(FileExistsError):  # a report is prepared once
+        development.prepare_report(stage.where, label="round-2", language=LANGUAGE, episodes={}, sessions=(), check_key=KEY)
+
+
+def test_the_task_does_not_claim_that_every_handed_episode_ran_before_the_requirement_was_given():
+    """In a later session some handed episodes ran under the requirement: the task says only what is always true."""
+    task = " ".join(_round_task().split())
+
+    assert "given after the episodes you are handed were run" not in task
+    assert "It applies to the next episode; an episode you are handed may have been run before it was given." in task

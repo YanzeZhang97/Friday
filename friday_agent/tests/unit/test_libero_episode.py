@@ -732,16 +732,36 @@ def test_a_frozen_check_runs_the_frozen_bundle_without_the_ledger_of_the_cycle(t
     assert summary["motion"]["reference_labels"]  # measured against the motion reference like a development episode
 
 
-def test_a_frozen_check_enters_nothing_in_the_ledger_and_runs_after_the_window(tmp_path):
+def test_a_frozen_check_runs_after_the_development_window_and_enters_only_the_stage_of_the_checks(tmp_path):
     bundle = _bundle_of_a_revision(tmp_path)
     stage = _frozen(tmp_path, bundle)
     ledger = _in_the_window(stage)
-    ledger._clock = lambda: ledger.development_window_ends_at + 60.0
+    after = ledger.development_window_ends_at + 60.0
+    ledger._clock = lambda: after
     entries = len(ledger.entries)
 
     summary = stage.run(ledger=ledger)
 
-    assert summary["valid"] and len(ledger.entries) == entries
+    # Not a development reset and not a session: the one entry is the start of the stage, with its window.
+    assert summary["valid"] and len(ledger.entries) == entries + 1
+    entered = ledger.entries[-1]
+    assert entered["entry"] == "stage_start" and entered["stage"] == "frozen_checks"
+    assert (entered["starts_at"], entered["ends_at"]) == (after, after + 120 * 60)
+    assert summary["frozen_checks_window"] == [after, after + 120 * 60]
+    assert summary["development_window_started_at"] is None
+
+
+def test_no_frozen_check_starts_after_the_window_of_the_checks(tmp_path):
+    bundle = _bundle_of_a_revision(tmp_path)
+    stage = _frozen(tmp_path, bundle)
+    ledger = _in_the_window(stage)
+    entered = ledger.enter_stage("frozen_checks", note="the first check of the round")
+    ledger._clock = lambda: entered["ends_at"] + 1.0
+
+    with pytest.raises(PlanRefused) as refused:
+        stage.run(ledger=ledger)
+
+    assert refused.value.reasons == ("ledger:stage_over:frozen_checks",)  # refused before any reset
 
 
 def test_a_frozen_check_of_another_bundle_than_the_frozen_one_is_refused_before_a_reset(tmp_path):
@@ -767,3 +787,17 @@ def test_a_frozen_check_needs_the_motion_reference(tmp_path):
     stage.plan = dataclasses.replace(stage.plan, purpose="frozen_check", expected_bundle_hash="0" * 64)
 
     assert _refused(stage).reasons == ("motion_reference_not_registered",)
+
+
+def test_a_plan_can_be_run_again_under_another_name(tmp_path, capsys):
+    """A record directory is written once: a second run of a smoke plan needs a name of its own."""
+    from friday_agent.libero_episode import main
+
+    code = main(["--plan", "monitor-smoke", "--run-root", str(tmp_path / "run"), "--name", "monitor-smoke-2"])
+
+    told = json.loads(capsys.readouterr().out)
+    assert code == 0 and told["launched"] is False
+    assert told["plan"]["name"] == "monitor-smoke-2" and told["plan"]["purpose"] == "deployment_smoke"
+    assert told["plan"]["program_sha256"] == plans()["monitor-smoke"].program_sha256
+    with pytest.raises(SystemExit):
+        main(["--plan", "monitor-smoke", "--run-root", str(tmp_path / "run"), "--name", "../elsewhere"])

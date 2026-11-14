@@ -7,9 +7,11 @@ It has two parts.
 offline experimental roles run on, how those sessions reach the model, the
 shared token budget, the rehearsal and the clocks. :data:`APPROVED_W0` holds
 the values the user approved for W0 (the budget decision of 2026-11-11, the
-six decisions of 2026-11-12, the second rehearsal of 2026-11-13, and the
+six decisions of 2026-11-12, the second rehearsal of 2026-11-13, the
 instruction of 2026-11-13 that amends the development clock and leaves the
-monitoring parameters to the monitor declarations).
+monitoring parameters to the monitor declarations, and the instruction of
+2026-11-14 that raises the shared allowance and authorizes a second
+development round with its own window).
 :func:`validate_campaign` accepts these sections
 only when every entry has exactly the approved value and type and nothing is
 missing or added. Changing a decision therefore means changing
@@ -46,15 +48,18 @@ EFFORTS = ("low", "medium", "high", "xhigh", "max")
 # the user's ruling of 2026-11-13 after the first one ("2. Do it", to Agent A's question
 # whether to run a second small rehearsal that tries the corrections of framework 0.2.1).
 # "Instruction of 2026-11-13" is the user's message of about 14:45 CST that day (in full in
-# docs/agents/agent-a.md, A-0053; PROJECT.md D41), items 2 to 4.
+# docs/agents/agent-a.md, A-0053; PROJECT.md D41), items 2 to 4. "Instruction of 2026-11-14" is
+# the user's message of about 00:55 CST that day (in full in docs/agents/agent-a.md, A-0057;
+# PROJECT.md D43), item 4 and its last paragraph.
 APPROVED_W0: Mapping[str, Any] = MappingProxyType(
     {
         "schema_version": 1,
         "campaign": "w0-first-drawer",
-        # Decision 1.
+        # Decision 1; the effort is the user's word of 2026-11-14 ("Implementation remains Fable 5.2 at
+        # `xhigh`"). Until then the record said `max` (decision 1 and the confirmation of 2026-11-13).
         "implementation": {
             "model": "claude-fable-5-2",
-            "effort": "max",
+            "effort": "xhigh",
             "usage_ledger": "separate",  # decision 5: implementation usage is recorded apart
         },
         # Decision 2.
@@ -79,7 +84,12 @@ APPROVED_W0: Mapping[str, Any] = MappingProxyType(
         },
         # Decision 5 and the budget decision.
         "budget": {
-            "shared_tokens": 2_000_000,
+            # The cumulative limit of the cycle. Instruction of 2026-11-14, item 4: from 2,000,000 to
+            # 3,000,000; every earlier charge is retained, nothing is refunded.
+            "shared_tokens": 3_000_000,
+            "amendments": [
+                {"date": "2026-11-14", "from_tokens": 2_000_000, "to_tokens": 3_000_000, "earlier_charges": "retained"},
+            ],
             "counting": "cache_reads_excluded",
             "keep_full_usage": True,
             "covers": [
@@ -115,6 +125,30 @@ APPROVED_W0: Mapping[str, Any] = MappingProxyType(
                 "original_start_preserved": True,
                 "charges_and_history_retained": True,
             },
+            # Instruction of 2026-11-14, item 4: a new round with a window of its own. The window of
+            # `hours` above, its start and its end stay on record as they are. Preparation is not in
+            # the round's window; once it has started, waiting is.
+            "rounds": [
+                {
+                    "round": 2,
+                    "date": "2026-11-14",
+                    "hours": 4,
+                    "development_episodes": 3,
+                    "starts_at": "earlier_of_first_actor_session_or_development_reset_after_readiness_checkpoint",
+                    "preparation_counts": False,
+                    "waiting_counts_once_started": True,
+                    "previous_clock_preserved": True,
+                    "charges_and_history_retained": True,
+                },
+            ],
+        },
+        # Runbook, section 4 (the table of limits), kept by the instruction of 2026-11-14, item 4: after
+        # development the frozen checks and the final report each have a window of their own, counted
+        # from entering the stage. An episode keeps its own wall clock (30 minutes, in each plan).
+        "after_development": {
+            "frozen_checks_minutes": 120,
+            "final_report_minutes": 60,
+            "each_starts_at": "entering_the_stage",
         },
         # Instruction of 2026-11-13, items 2 and 3. The resource limits are the operator's
         # provisional values, set from the two SAM3 text requests measured on 2026-11-13
@@ -184,6 +218,12 @@ def _same(approved: Any, actual: Any) -> bool:
             type(actual) is list
             and len(actual) == len(approved)
             and all(_same(a, b) for a, b in zip(approved, actual, strict=True))
+        )
+    if isinstance(approved, Mapping):  # an entry of a list, for instance one amendment
+        return (
+            isinstance(actual, Mapping)
+            and set(actual) == set(approved)
+            and all(_same(value, actual[key]) for key, value in approved.items())
         )
     return type(actual) is type(approved) and actual == approved
 

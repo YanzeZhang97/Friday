@@ -1,0 +1,311 @@
+"""The amendments of 2026-11-14 in the shared ledger: a raised allowance, a new development round, the stages after it.
+
+The user's instruction of 2026-11-14, item 4: the cumulative shared limit goes
+from 2,000,000 to 3,000,000 with every earlier charge retained; a new
+four-hour development window starts at the earlier of the first actor session
+or development reset of the new round, after a readiness checkpoint; up to
+three development episodes; the frozen checks keep 120 minutes and the final
+report 60. Nothing earlier is rewritten, refunded or reset.
+"""
+
+from __future__ import annotations
+
+import json
+from pathlib import Path
+
+import pytest
+
+from friday_agent.campaign import load_campaign
+from friday_agent.ledger import LedgerRefusal, UsageLedger
+
+CAMPAIGN = load_campaign(Path(__file__).resolve().parents[2] / "configs" / "campaign-w0.yaml")
+MODEL = "claude-opus-5-5"
+HOUR = 3600.0
+
+
+class Clock:
+    def __init__(self, now: float = 1000.0) -> None:
+        self.now = now
+
+    def __call__(self) -> float:
+        self.now += 1.0
+        return self.now
+
+
+def _usage(charged: int) -> dict:
+    return {"input_tokens": charged, "cache_creation_input_tokens": 0, "output_tokens": 0, "cache_read_input_tokens": 7}
+
+
+def _session(ledger, *, phase="development", role="actor", estimate=50_000, charged=150):
+    session = ledger.start_session(role=role, phase=phase, model=MODEL, effort="xhigh", estimate_tokens=estimate, claude_code_version="2.1.325")
+    return ledger.end_session(session, status="ok", usage=_usage(charged), reconciled=True, raw={})
+
+
+def _earlier_ledger(tmp_path) -> Path:
+    """A ledger as the cycle left it: opened under 2,000,000, the first window used and over, 1,862,842 charged."""
+    path = tmp_path / "host_only" / "ledger.jsonl"
+    path.parent.mkdir(parents=True)
+    lines = [
+        {"entry": "open", "schema": 1, "campaign": "w0-first-drawer", "allowance_tokens": 2_000_000, "counting": "cache_reads_excluded", "rehearsals_approved": 2, "time": 10.0},
+        {"entry": "development_clock_start", "reason": "first development reset", "time": 20.0},
+        {"entry": "development_clock_amendment", "by": "user", "note": "n", "original_start": 20.0, "window_starts_at": "first_development_actor_session_after_interfaces_ready", "kept": [], "time": 30.0},
+        {"entry": "development_interfaces_ready", "by": "Agent A", "note": "n", "interfaces": ["x"], "framework_version": "0.4.0", "time": 40.0},
+        {"entry": "development_window_start", "reason": "first development actor session after the amendment", "role": "actor", "time": 50.0},
+        {"entry": "session_start", "session": "s1", "role": "actor", "phase": "development", "model_requested": MODEL, "effort_requested": "xhigh", "estimate_tokens": 1_900_000, "claude_code_version": "2.1.325", "time": 51.0},
+        {"entry": "session_end", "session": "s1", "status": "ok", "usage": _usage(1_862_842), "budget_tokens": 1_862_842, "full_usage_tokens": 1_862_849, "reconciled": True, "overrun_tokens": 0, "raw": {}, "time": 60.0},
+        {"entry": "development_reset", "reason": "plan drawer-dev-0004", "time": 70.0},
+    ]
+    path.write_text("".join(json.dumps(line, sort_keys=True) + "\n" for line in lines))
+    return path
+
+
+def _opened(tmp_path, now: float = 50.0 + 9 * HOUR) -> tuple[UsageLedger, Path]:
+    path = _earlier_ledger(tmp_path)
+    return UsageLedger.open(path, campaign=CAMPAIGN, clock=Clock(now)), path
+
+
+def _round(ledger) -> None:
+    ledger.amend_allowance(3_000_000, by="user", note="the user's instruction of 2026-11-14, item 4")
+    ledger.authorize_development_round(2, by="user", note="the user's instruction of 2026-11-14, item 4")
+
+
+def _ready(ledger) -> dict:
+    return ledger.declare_round_ready(
+        by="Agent A", note="CPU corrections ready", checkpoint=("geometry contract", "drop evaluation"), framework_version="0.6.0"
+    )
+
+
+# ------------------------------------------------------------------------------ the allowance
+def test_a_new_ledger_opens_with_the_allowance_the_campaign_now_has(tmp_path):
+    ledger = UsageLedger.open(tmp_path / "ledger.jsonl", campaign=CAMPAIGN, clock=Clock())
+
+    assert ledger.allowance_tokens == 3_000_000 and ledger.blocked == ()
+
+
+def test_the_ledger_of_the_cycle_keeps_its_first_line_and_waits_for_the_amendment_to_be_entered(tmp_path):
+    ledger, path = _opened(tmp_path)
+    first_line = path.read_text().splitlines()[0]
+
+    # The configuration says 3,000,000 and the ledger still says 2,000,000: nothing is charged until they agree.
+    assert ledger.allowance_tokens == 2_000_000 and ledger.blocked == ("allowance_differs_from_the_campaign",)
+    with pytest.raises(LedgerRefusal):
+        _session(ledger, phase="report", role="final_report")
+
+    entry = ledger.amend_allowance(3_000_000, by="user", note="the user's instruction of 2026-11-14, item 4")
+
+    assert entry["entry"] == "allowance_amendment" and (entry["from_tokens"], entry["to_tokens"]) == (2_000_000, 3_000_000)
+    assert entry["charged_before"] == 1_862_842 and entry["by"] == "user"
+    assert ledger.allowance_tokens == 3_000_000 and ledger.spent_tokens == 1_862_842 and ledger.remaining_tokens == 1_137_158
+    assert ledger.blocked == () and path.read_text().splitlines()[0] == first_line  # the first line is what it was
+    again = UsageLedger.open(path, campaign=CAMPAIGN, clock=Clock())
+    assert again.allowance_tokens == 3_000_000 and again.remaining_tokens == 1_137_158
+
+
+def test_an_amendment_raises_the_allowance_to_the_number_of_the_campaign_and_to_no_other(tmp_path):
+    ledger, _ = _opened(tmp_path)
+
+    for tokens in (2_000_000, 1_000_000, 4_000_000, 3_000_000.0):
+        with pytest.raises(ValueError):
+            ledger.amend_allowance(tokens, by="user", note="n")
+    for by, note in (("", "n"), ("user", " ")):
+        with pytest.raises(ValueError):
+            ledger.amend_allowance(3_000_000, by=by, note=note)
+    ledger.amend_allowance(3_000_000, by="user", note="n")
+    with pytest.raises(ValueError):
+        ledger.amend_allowance(3_000_000, by="user", note="again")
+
+
+def test_a_ledger_of_an_allowance_the_campaign_never_had_is_refused(tmp_path):
+    path = _earlier_ledger(tmp_path)
+    lines = path.read_text().splitlines()
+    head = json.loads(lines[0]) | {"allowance_tokens": 1_500_000}
+    path.write_text("\n".join([json.dumps(head, sort_keys=True), *lines[1:]]) + "\n")
+
+    with pytest.raises(ValueError, match="not the ledger of this campaign"):
+        UsageLedger.open(path, campaign=CAMPAIGN, clock=Clock())
+
+
+# ---------------------------------------------------------------------------------- the round
+def test_before_a_round_is_authorized_the_closed_window_still_refuses(tmp_path):
+    ledger, _ = _opened(tmp_path)
+    ledger.amend_allowance(3_000_000, by="user", note="n")
+
+    with pytest.raises(LedgerRefusal) as refused:
+        _session(ledger)
+    assert refused.value.reasons == ("development_window_over",)
+    assert ledger.development_reset_refusal() == ("development_window_over",)
+
+
+def test_a_round_is_authorized_on_the_campaigns_terms_and_waits_for_its_readiness_checkpoint(tmp_path):
+    ledger, _ = _opened(tmp_path)
+    before = list(ledger.entries)
+    _round(ledger)
+
+    entry = ledger.entries[-1]
+    assert entry["entry"] == "development_round" and entry["round"] == 2 and entry["hours"] == 4 and entry["episodes"] == 3
+    assert entry["starts_at"] == "earlier_of_first_actor_session_or_development_reset_after_readiness_checkpoint"
+    assert list(ledger.entries[: len(before)]) == before  # nothing earlier is touched
+    assert ledger.development_window_started_at == 50.0 and ledger.development_clock_started_at == 20.0  # the earlier clock as it was
+    with pytest.raises(LedgerRefusal) as refused:
+        _session(ledger)
+    assert refused.value.reasons == ("development_round_not_declared_ready",)
+    assert ledger.development_reset_refusal() == ("development_round_not_declared_ready",)
+    assert ledger.development_round_started_at is None
+
+
+def test_the_readiness_checkpoint_is_an_entry_with_what_is_ready_and_does_not_start_the_window(tmp_path):
+    ledger, _ = _opened(tmp_path)
+    _round(ledger)
+
+    entry = _ready(ledger)
+
+    assert entry["entry"] == "development_round_ready" and entry["round"] == 2
+    assert entry["checkpoint"] == ["geometry contract", "drop evaluation"] and entry["framework_version"] == "0.6.0"
+    assert ledger.development_round_ready is True and ledger.development_round_started_at is None  # preparation is not the window
+    with pytest.raises(ValueError):
+        _ready(ledger)
+    with pytest.raises(ValueError):
+        ledger.declare_round_ready(by="Agent A", note="n", checkpoint=(), framework_version="0.6.0")
+
+
+def test_the_first_actor_session_of_the_round_starts_its_window_with_absolute_times(tmp_path):
+    ledger, path = _opened(tmp_path)
+    _round(ledger)
+    _ready(ledger)
+    ledger._clock.now += 1234.0  # waiting before the start is not in the window
+
+    _session(ledger)
+
+    start = next(entry for entry in ledger.entries if entry["entry"] == "development_round_start")
+    assert start["round"] == 2 and start["reason"] == "first actor session of the round"
+    assert start["ends_at"] == start["starts_at"] + 4 * HOUR and start["starts_at"] == start["time"]
+    assert (ledger.development_round_started_at, ledger.development_round_ends_at) == (start["starts_at"], start["ends_at"])
+    kinds = [entry["entry"] for entry in ledger.entries]
+    assert kinds.index("development_round_start") < kinds.index("session_start", kinds.index("development_round"))
+    _session(ledger, role="coordinator")  # inside the window another role may work
+    assert kinds.count("development_round_start") == 1
+    told = UsageLedger.open(path, campaign=CAMPAIGN, clock=Clock()).summary()
+    assert told["development_round"] == 2 and told["development_round_started_at"] == start["starts_at"]
+    assert told["development_round_ends_at"] == start["ends_at"] and told["development_window_started_at"] == 50.0
+
+
+def test_a_development_reset_starts_the_window_when_it_comes_first(tmp_path):
+    ledger, _ = _opened(tmp_path)
+    _round(ledger)
+    _ready(ledger)
+
+    started = ledger.start_development_reset("plan drawer-dev-0005")
+
+    start = next(entry for entry in ledger.entries if entry["entry"] == "development_round_start")
+    assert start["reason"] == "first development reset of the round" and started == start["starts_at"]
+    assert ledger.entries[-1]["entry"] == "development_reset" and ledger.entries[-1]["round"] == 2
+
+
+def test_another_role_does_not_open_the_round(tmp_path):
+    ledger, _ = _opened(tmp_path)
+    _round(ledger)
+    _ready(ledger)
+
+    with pytest.raises(LedgerRefusal) as refused:
+        _session(ledger, role="verifier")
+    assert refused.value.reasons == ("development_round_opens_with_an_actor_session_or_a_reset",)
+    assert ledger.development_round_started_at is None
+
+
+def test_once_started_waiting_counts_and_after_four_hours_nothing_of_development_starts(tmp_path):
+    ledger, _ = _opened(tmp_path)
+    _round(ledger)
+    _ready(ledger)
+    _session(ledger)
+    ledger._clock.now += 4 * HOUR - 100.0
+    ledger.start_development_reset("plan drawer-dev-0005")  # still inside
+    ledger._clock.now += 200.0
+
+    with pytest.raises(LedgerRefusal) as refused:
+        _session(ledger)
+    assert refused.value.reasons == ("development_round_over",)
+    with pytest.raises(LedgerRefusal) as refused:
+        ledger.start_development_reset("plan drawer-dev-0006")
+    assert refused.value.reasons == ("development_round_over",) == ledger.development_reset_refusal()
+
+
+def test_a_round_allows_its_number_of_development_episodes_and_no_more(tmp_path):
+    ledger, _ = _opened(tmp_path)
+    _round(ledger)
+    _ready(ledger)
+
+    for name in ("0005", "0006", "0007"):
+        ledger.start_development_reset(f"plan drawer-dev-{name}")
+    assert ledger.development_round_resets == 3
+    with pytest.raises(LedgerRefusal) as refused:
+        ledger.start_development_reset("plan drawer-dev-0008")
+    assert refused.value.reasons == ("development_round_episodes_used_up",) == ledger.development_reset_refusal()
+    # The resets of the earlier window are history: they are neither counted in the round nor removed.
+    assert [entry["reason"] for entry in ledger.entries if entry["entry"] == "development_reset"][0] == "plan drawer-dev-0004"
+
+
+def test_a_round_is_the_campaigns_next_round_and_is_authorized_once(tmp_path):
+    ledger, _ = _opened(tmp_path)
+    ledger.amend_allowance(3_000_000, by="user", note="n")
+
+    with pytest.raises(ValueError):
+        ledger.authorize_development_round(3, by="user", note="n")  # not a round of the campaign
+    with pytest.raises(ValueError):
+        ledger.authorize_development_round(2, by="", note="n")
+    with pytest.raises(ValueError):
+        ledger.declare_round_ready(by="Agent A", note="n", checkpoint=("x",), framework_version="0.6.0")  # no round yet
+    ledger.authorize_development_round(2, by="user", note="n")
+    with pytest.raises(ValueError):
+        ledger.authorize_development_round(2, by="user", note="again")
+
+
+def test_the_charges_of_the_round_draw_on_the_same_balance(tmp_path):
+    ledger, _ = _opened(tmp_path)
+    _round(ledger)
+    _ready(ledger)
+
+    _session(ledger, estimate=600_000, charged=500_000)
+
+    assert ledger.spent_tokens == 1_862_842 + 500_000 and ledger.remaining_tokens == 637_158
+    with pytest.raises(LedgerRefusal) as refused:
+        _session(ledger, estimate=700_000)
+    assert refused.value.reasons == ("estimate_beyond_what_is_left",)
+
+
+# --------------------------------------------------------------------- the stages after development
+def test_the_frozen_checks_have_a_window_of_their_own_that_starts_when_the_stage_is_entered(tmp_path):
+    ledger, _ = _opened(tmp_path)
+    _round(ledger)
+
+    assert ledger.stage_window("frozen_checks") is None and ledger.stage_refusal("frozen_checks") == ()
+    entry = ledger.enter_stage("frozen_checks", note="bundle frozen from drawer-dev-0006")
+
+    assert entry["entry"] == "stage_start" and entry["stage"] == "frozen_checks" and entry["round"] == 2 and entry["minutes"] == 120
+    assert entry["ends_at"] == entry["starts_at"] + 120 * 60
+    assert ledger.enter_stage("frozen_checks", note="second check") == entry  # entered once: the window does not move
+    assert ledger.stage_window("frozen_checks") == (entry["starts_at"], entry["ends_at"])
+    ledger._clock.now += 119 * 60
+    assert ledger.stage_refusal("frozen_checks") == ()
+    ledger._clock.now += 2 * 60
+    assert ledger.stage_refusal("frozen_checks") == ("stage_over:frozen_checks",)
+
+
+def test_the_final_report_has_sixty_minutes_from_its_first_session(tmp_path):
+    ledger, _ = _opened(tmp_path)
+    _round(ledger)
+
+    _session(ledger, phase="report", role="final_report")
+
+    start, end = ledger.stage_window("final_report")
+    assert end == start + 60 * 60
+    ledger._clock.now += 61 * 60
+    with pytest.raises(LedgerRefusal) as refused:
+        _session(ledger, phase="report", role="final_report")
+    assert refused.value.reasons == ("stage_over:final_report",)
+
+
+def test_a_stage_is_one_the_campaign_names(tmp_path):
+    ledger, _ = _opened(tmp_path)
+
+    with pytest.raises(ValueError):
+        ledger.enter_stage("celebration", note="n")

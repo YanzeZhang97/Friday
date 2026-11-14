@@ -52,8 +52,29 @@ user gave, and is told what each request of a monitor does; the one
 continuation batch is activated by a record (``development``). The host
 measures what an episode did to the objects the task does not ask to move
 (``disturbance``), apart from the benchmark's own criterion.
+
+0.6.0 (2026-11-14): the round of the user's instruction of that day. Three
+corrections by the framework, none of them learned by an agent. (1) The
+geometry of a feature candidate (``geometry_stats``, ``features``): until
+now it carried the sizes of a PCA-oriented box along the box's own axes
+under a name and a documentation that read as sizes along the robot frame's
+x, y and z, without the orientation of the box; it now carries sizes along
+the frame's axes, the oriented box with its axes, and the statistics of the
+points, each defined with its frame and unit, and the program documentation
+of ``estimate_geometry`` says what its extents are. (2) The host's
+evaluation of dropping (``disturbance``, version 2): the height below the
+start keeps its measurement under that name; dropping is a descent while
+nothing carries the object; what the record cannot decide is unknown or not
+evaluated; version 1 results are not rewritten. (3) Frozen checks and the
+final report run inside windows of their own in the ledger. New: CPU
+diagnostics from a public record (``replay``): feature requests told again
+from their recorded masks and depth, and a monitor judged again, open loop;
+the ledger carries an amendment of the allowance and a further development
+round with a readiness checkpoint; a later bundle is frozen beside the
+first; an actor session can be scoped to diagnosing and revising the monitor
+that ran; a final-report session of a round (``development``).
 """
 
-FRAMEWORK_VERSION = "0.5.0"
+FRAMEWORK_VERSION = "0.6.0"
 
 __all__ = ["FRAMEWORK_VERSION"]

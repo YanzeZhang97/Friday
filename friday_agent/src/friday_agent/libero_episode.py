@@ -28,9 +28,11 @@ host's motion reference was registered before it (runbook, section 7.2).
 
 A plan of purpose ``frozen_check`` (framework 0.5.0) runs a bundle that was
 frozen after development on a seed of the same layout: it names the bundle
-hash it has to be and is refused before any reset when it is another one; it
-enters nothing in the ledger, because the development window does not cover
-it, and is measured like a development episode.
+hash it has to be and is refused before any reset when it is another one; the
+development window does not cover it, and it is measured like a development
+episode. Given the ledger of the cycle (framework 0.6.0), the first check
+enters the stage of the frozen checks there and no check starts after the
+window of that stage; it is not entered as a development reset.
 
 A plan of purpose ``development_revision`` (framework 0.4.0) runs what an
 actor handed over after a finished episode: its program and, when it wrote
@@ -651,9 +653,13 @@ def run_plan(
             reasons.extend(f"ledger:{reason}" for reason in ledger.development_reset_refusal())
         if reference_digest is None:
             reasons.append("motion_reference_not_registered")
-    elif plan.purpose == "frozen_check" and reference_digest is None:
-        # A check of a frozen bundle is measured like a development episode; it enters nothing in the ledger.
-        reasons.append("motion_reference_not_registered")
+    elif plan.purpose == "frozen_check":
+        # A check of a frozen bundle is measured like a development episode. It is not an episode of the
+        # development window; with the ledger of the cycle it runs inside the window of the frozen checks.
+        if reference_digest is None:
+            reasons.append("motion_reference_not_registered")
+        if ledger is not None:
+            reasons.extend(f"ledger:{reason}" for reason in ledger.stage_refusal("frozen_checks"))
     monitors: tuple = ()
     if plan.monitored:
         try:
@@ -694,12 +700,17 @@ def run_plan(
     clock_started: list[float] = []
 
     window_started: list[float] = []
+    stage_window: list[float] = []
 
     def before_reset() -> None:
         if plan.purpose == "development_collection":
             clock_started.append(ledger.start_development_clock(f"first development reset: plan {plan.name}"))
         elif plan.purpose == "development_revision":
             window_started.append(ledger.start_development_reset(f"plan {plan.name}"))
+        elif plan.purpose == "frozen_check" and ledger is not None:
+            # The first check enters the stage; its window is counted from here.
+            stage = ledger.enter_stage("frozen_checks", note=f"plan {plan.name}")
+            stage_window.extend((stage["starts_at"], stage["ends_at"]))
 
     started = clock()
     try:
@@ -741,6 +752,7 @@ def run_plan(
     ended = clock()
     summary["development_clock_started_at"] = clock_started[0] if clock_started else None
     summary["development_window_started_at"] = window_started[0] if window_started else None
+    summary["frozen_checks_window"] = list(stage_window) or None
     summary["wall"] = {"started": started, "ended": ended, "seconds": ended - started}
     if "refused" not in summary and summary.get("started"):
         summary["evaluation"] = evaluate_run(host_dir, public_dir)  # host-only
@@ -790,8 +802,13 @@ def main(arguments: list[str] | None = None) -> int:
     parser.add_argument("--campaign", type=Path, help="the campaign configuration the ledger belongs to")
     parser.add_argument("--register-motion-reference", type=Path, help="a JSON file of the operator; starts nothing")
     parser.add_argument("--launch", action="store_true", help="run the plan; without it nothing is started")
+    parser.add_argument("--name", help="run the plan under this name: a record directory is written once")
     options = parser.parse_args(arguments)
     plan = plans()[options.plan]
+    if options.name is not None:
+        if not options.name or not all(part.isalnum() for part in options.name.replace(".", "-").split("-")):
+            parser.error("a run is named by letters, digits, '-' and '.'")
+        plan = dataclasses.replace(plan, name=options.name, note=f"{plan.note} (plan {plan.name}, run again as {options.name})")
 
     if options.register_motion_reference is not None:
         reference = json.loads(options.register_motion_reference.read_text(encoding="utf-8"))

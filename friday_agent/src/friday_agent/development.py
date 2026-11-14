@@ -56,6 +56,8 @@ from cap_harness import runtime as upstream_runtime
 
 from friday_agent import FRAMEWORK_VERSION
 from friday_agent.features import FeatureLimits
+from friday_agent import replay
+from friday_agent.geometry_stats import GEOMETRY_SCHEMA
 from friday_agent.isolation.loading import SOURCE_FILE, executor_names, undefined_names
 from friday_agent.ledger import LedgerRefusal, UsageLedger
 from friday_agent.libero_episode import (
@@ -106,12 +108,18 @@ def task_text(
     feedback: Sequence[str],
     monitor_required: bool = False,
     requirements: Sequence[str] = (),
+    monitor_revision: bool = False,
 ) -> str:
     """The task of an actor session. It says what to do and what to hand over, and nothing an operator found.
 
     ``requirements`` are requirements of the task that the user gave besides
     the instruction of the benchmark; they are handed word for word.
     ``monitor_required`` makes the monitor a deliverable of the session.
+    ``monitor_revision`` is the scope of the round of 2026-11-14: the monitor
+    that ran is diagnosed from the record and revised, and the program stays
+    as it is except where the monitor or a needed recovery requires a change.
+    The task says where the evidence is; it names no thing in the scene, no
+    cause and no fix.
     """
     listed = ", ".join(f"`episodes/{name}/`" for name in episodes)
     newest = episodes[-1]
@@ -134,6 +142,17 @@ def task_text(
         "- `monitor_guide.md`: how a monitor is written and declared. A monitor is "
         f"{'required' if monitor_required else 'optional'} in this session.",
     ]
+    if monitor_revision:
+        lines += [
+            "- In each episode that ran with a monitor: `trace/monitors.jsonl` (every judgement of the monitor),",
+            "  `trace/other-events.jsonl` (every feature the host computed for it, with the value the monitor was",
+            "  given, and what its requests did), and under `media/overlays/` the masks of its segmentation",
+            "  requests over the frame they were made on.",
+            "- The description of a candidate's geometry was corrected after those episodes ran. Read \"The geometry",
+            "  of a candidate\" and \"Records made before framework 0.6.0\" in `monitor_guide.md` before you read a",
+            "  recorded feature value. `trace/features-recomputed.jsonl` gives every recorded feature request once",
+            "  more in the corrected form. `api.md` has the matching note at `estimate_geometry`.",
+        ]
     if previous:
         lines.append("- `previous/`: what you handed over in your last session (your reading, your changes, your program).")
     if feedback:
@@ -154,7 +173,8 @@ def task_text(
             "",
             *(f"> {text}" for text in requirements),
             "",
-            f"{'It was' if one else 'They were'} given after the episodes you are handed were run. Nothing here names a thing "
+            f"{'It applies' if one else 'They apply'} to the next episode; an episode you are handed may have been run before "
+            f"{'it was' if one else 'they were'} given. Nothing here names a thing "
             "in the scene, a place or a",
             "remedy: what it concerns in this scene, and what to do about it, is for you to find in the records.",
             "",
@@ -183,6 +203,24 @@ def task_text(
     else:
         lines.append(f"{step}. From that evidence, decide what to change in the program so that the next episode gets further.")
         step += 1
+    if monitor_revision:
+        lines += [
+            f"{step}. Diagnose the monitor that ran in the newest episode. `previous/monitor.py` and",
+            "   `previous/monitor_spec.json` are its source and its declaration. Go through its judgements",
+            "   (`trace/monitors.jsonl`): for every check that was `unknown`, and for every deviation event and",
+            "   every request it made, find from the record why. Which candidates did the feature return on that",
+            "   check (the value in `trace/other-events.jsonl`, the same request in",
+            "   `trace/features-recomputed.jsonl`, the overlay of the request)? Which of them did your code take or",
+            "   pass over, and by which line? What does the frame of that step show? For each deviation event,",
+            "   say whether the frames show what it reported. What was wrong with it, if anything, is for you to",
+            "   find: nothing here says what the monitor should have judged.",
+            f"{step + 1}. Revise the monitor from that diagnosis. How it binds a candidate to the thing it means, what it",
+            "   passes over, its thresholds, its rules over time and when it judges the task complete are yours to",
+            "   change, each from what the records show.",
+            f"{step + 2}. Keep the program of the newest episode as it is, except where the monitor or a recovery that is",
+            "   needed requires a change; say for each change of the program why it is required.",
+        ]
+        step += 3
     if monitor_required:
         lines += [
             f"{step}. Write a monitor that judges, during the episode and from the public observations only, whether the",
@@ -235,10 +273,19 @@ def task_text(
         "     why, the conditions under which it applies, the observations that would refute it, and the rule",
         "     you would use again, if there is one.",
     ]
+    diagnosis = [
+        "   - `monitor_diagnosis.md`: for each way in which the monitor that ran did not judge as you meant it to:",
+        "     the checks it concerns (steps), the evidence (recorded values, overlays and frames with their check",
+        "     codes), the cause in the source or the declaration, what you changed for it, what you expect to see",
+        "     in `trace/monitors.jsonl` of the next episode if the change works, and what would show that it did",
+        "     not. Say also what you could not explain from the record.",
+    ]
     if monitor_required:
         lines += program + monitor + analysis + changes
     else:
         lines += analysis + program + changes + monitor
+    if monitor_revision:
+        lines += diagnosis
     if requirements:
         lines += effects
     lines += [
@@ -328,15 +375,64 @@ for a feature: an entry of `feature_pipeline` that is a mapping, and `feature.<n
 - `module`: `{FEATURE_MODULES[0]}` is the one module there is. It runs the same text segmentation and the same
   geometry a program gets from `segment_text`, `mask_to_point_cloud` and `estimate_geometry`, on the frame
   of the check. No model is asked.
-- The value: `{{"ok": true, "candidates": (...), "request_index": n, "camera": ..., "prompt": ...}}`. Each
-  candidate has `index`, `score`, `box_xyxy` (pixels), `mask_pixels`, `point_count`, `center_xyz` and
-  `extents_xyz` (metres, in `frame`, normally `robot_base`). The candidates are what the segmentation
-  returned for the text, best score first, at most five; which of them is the thing you mean, if any,
-  is the monitor's judgement. No candidate is an answer too (`candidates` is empty).
+- The value: `{{"ok": true, "candidates": (...), "geometry_schema": {GEOMETRY_SCHEMA}, "request_index": n, "camera": ...,
+  "prompt": ...}}`. The candidates are what the segmentation returned for the text, best score first, at
+  most five; which of them is the thing you mean, if any, is the monitor's judgement. No candidate is
+  an answer too (`candidates` is empty). What a candidate carries is defined below.
 - The feature is computed on every check of the monitor (`check_schedule.every_n_steps`), and on the
   check after a hold. `max_requests` is optional and bounds this feature. {bounds}
   A request that failed, took too long or was beyond a limit makes that check `unknown`.
 - Every request is a row of the public record (`trace/events.jsonl` of the exported episode).
+
+## The geometry of a candidate (framework 0.6.0, `geometry_schema` {GEOMETRY_SCHEMA})
+
+A candidate is a mapping. From the segmentation it has `index` (its place in the service's order), `score`,
+`box_xyxy` (x_min, y_min, x_max, y_max in pixels of the camera image; x to the right, y down) and
+`mask_pixels` (the number of pixels of its mask). The rest comes from the depth under the mask: every
+mask pixel with a valid depth is one 3D point. The points are expressed in `frame`, which is `robot_base`,
+the frame of `robot.end_effector_pose`: x points from the robot's base toward the table in front of it,
+y to the robot's left, z up. Every length is in metres.
+
+| Field | What it is |
+| --- | --- |
+| `frame` | the frame every vector below is expressed in |
+| `point_count` | the number of points |
+| `centroid_xyz_m` | the mean of the points (x, y, z) |
+| `median_xyz_m` | the median of the points along each axis of the frame, axis by axis |
+| `aabb_min_xyz_m`, `aabb_max_xyz_m` | the smallest and the largest x, y and z over all points |
+| `aabb_size_xyz_m` | `aabb_max_xyz_m - aabb_min_xyz_m`: the size of the points along the frame's x, y and z; the third number is their vertical extent |
+| `p05_xyz_m`, `p95_xyz_m` | the 5th and the 95th percentile of the points along each axis of the frame |
+| `p05_p95_size_xyz_m` | `p95_xyz_m - p05_xyz_m`: the size along each axis of the frame that leaves out the lowest and the highest twentieth of the points |
+| `obb_center_xyz_m` | the centre of the oriented box: the middle of the box, not the mean of the points |
+| `obb_size_m` | the three side lengths of the oriented box along its own axes 0, 1 and 2. **Not** sizes along x, y, z |
+| `obb_axes_xyz` | the three axes of the oriented box as unit vectors in the frame: `obb_axes_xyz[i]` is the direction of the side `obb_size_m[i]` |
+| `obb_quaternion_wxyz` | the same orientation as a quaternion (w, x, y, z): the rotation whose matrix has the three axes as its columns |
+| `obb_error` | `None`, or why there is no oriented box (it needs four points that span a volume); the four `obb_` fields above are then `None` |
+
+The oriented box is the one `estimate_geometry` gives a program. Its axes are the principal axes of the
+points, ordered by decreasing spread of the points along them: axis 0 is the direction in which the
+points are spread most, wherever that points in the frame. The third component of an axis is the cosine
+of its angle to the vertical. The box is the smallest box with these axes that holds every point.
+
+Every point counts in the mean, in both boxes and in the axes of the oriented box. The mask of a
+candidate can hold pixels whose depth is not on the thing (at its edge, or of something behind it): a few
+such points lengthen both boxes, pull the mean and can turn the axes. The median and the percentiles
+move little with a few such points.
+
+A candidate whose mask has no pixel with a valid depth has `point_count` 0, every field of the table
+`None`, and `geometry_error` with the reason.
+
+### Records made before framework 0.6.0
+
+`run.json` of an exported episode names the framework version that ran it. A feature value recorded by
+framework 0.5.0 or earlier has no `geometry_schema` and carries `center_xyz` and `extents_xyz` in place
+of the table above. The guide of that time described them as "metres, in `frame`", which was wrong in
+what it suggested. `center_xyz` is what is now called `obb_center_xyz_m`. `extents_xyz` is what is now
+called `obb_size_m`: the sides of the oriented box along its own axes, widest spread first, not sizes
+along x, y and z; the orientation of the box was not recorded, so those three numbers cannot be turned
+into sizes along the frame. For such an episode the export has `trace/features-recomputed.jsonl`: every
+recorded feature request once more, in the form of the table above, computed from the mask and the
+depth image that the record keeps of that request. Nothing else of the old record is changed.
 
 ## The parameters are yours
 
@@ -412,6 +508,8 @@ def prepare_workspace(
     monitor_required: bool = False,
     requirements: Sequence[str] = (),
     max_recoveries: int | None = None,
+    monitor_revision: bool = False,
+    recompute_features: bool = False,
 ) -> Handover:
     """Write the workspace of actor session ``session`` and the host's record of what was handed.
 
@@ -421,6 +519,10 @@ def prepare_workspace(
     lines the protocol releases (:func:`end_of_episode_summary`).
     ``requirements`` are requirements of the task given by the user; the
     host's record of the hand-over keeps each with its source.
+    ``recompute_features`` adds to each exported episode its feature requests
+    told again under the present geometry description, computed from the
+    public record of that episode only (:mod:`friday_agent.replay`); how the
+    recomputation compares with what the record kept is in the host's record.
     """
     directory, workspace = _session_dir(where, session), _workspace(where, session)
     workspace.mkdir(parents=True)  # FileExistsError: a session is prepared once
@@ -436,6 +538,7 @@ def prepare_workspace(
             feedback=feedback,
             monitor_required=monitor_required,
             requirements=tuple(requirements),
+            monitor_revision=monitor_revision,
         ),
         encoding="utf-8",
     )
@@ -453,11 +556,20 @@ def prepare_workspace(
             shutil.copyfile(path, target, follow_symlinks=False)
     codes: dict[str, str] = {}
     exported: dict[str, Any] = {}
+    recomputed: dict[str, Any] = {}
     for name, (public_dir, program) in episodes.items():
         # A key of its own for every episode: images of the same name in two episodes get different codes.
         own_key = hmac.new(key, f"episode:{name}".encode(), hashlib.sha256).digest()
+        told_again = replay.recompute_features(public_dir) if recompute_features else []
+        if told_again:
+            recomputed[name] = replay.agreement_with_record(told_again)
         done = export_trajectory(
-            public_dir, workspace / "episodes" / name, program_source=program, frame_stride=frame_stride, check_key=own_key
+            public_dir,
+            workspace / "episodes" / name,
+            program_source=program,
+            frame_stride=frame_stride,
+            check_key=own_key,
+            features_recomputed=replay.for_export(told_again) if told_again else None,
         )
         codes.update({f"episodes/{name}/{path}": code for path, code in done.codes.items()})
         exported[name] = {"public_record": str(public_dir), "linking": done.index["linking"], "keyframes": done.index["keyframes"]}
@@ -484,6 +596,9 @@ def prepare_workspace(
         "monitor_required": bool(monitor_required),
         # A requirement of the task that is not the benchmark's: the host evaluates it apart from the task's own criterion.
         "requirements": [{"text": text, "source": "user"} for text in requirements],
+        "monitor_revision": bool(monitor_revision),
+        # Per episode: how the feature requests told again compare with what its record kept (host-only).
+        "features_recomputed": recomputed,
     }
     _private_json(directory / "handover.json", manifest)
     _private_json(directory / "check_codes.json", codes)
@@ -746,18 +861,26 @@ def episodes_allowed(where: Places) -> int:
 
 
 # ------------------------------------------------------------------ freezing and the checks
-def _frozen(where: Places) -> Path:
-    return where.host_only / "dev" / "frozen.json"
+def _frozen(where: Places, label: str | None = None) -> Path:
+    """The record of a frozen bundle: ``frozen.json`` for the first, ``frozen-<label>.json`` for a later one."""
+    if label is None:
+        return where.host_only / "dev" / "frozen.json"
+    if not isinstance(label, str) or not label or not all(part.isalnum() for part in label.split("-")):
+        raise ValueError("a frozen bundle is labelled by letters, digits and '-'")
+    return where.host_only / "dev" / f"frozen-{label}.json"
 
 
-def freeze_bundle(where: Places, *, session: str, episode: str, by: str, note: str) -> dict[str, Any]:
-    """Freeze what ``session`` handed over, as it ran in the development episode ``episode``. Done once.
+def freeze_bundle(where: Places, *, session: str, episode: str, by: str, note: str, label: str | None = None) -> dict[str, Any]:
+    """Freeze what ``session`` handed over, as it ran in the development episode ``episode``. Done once per label.
 
     The record names the bundle hash of that episode and the digests of the
     program and the monitor. A check on another seed runs the host's copy and
     is refused when it is not this bundle. Nothing is frozen from an episode
-    that was not valid or that ran something else.
+    that was not valid or that ran something else. A later round freezes its
+    bundle under a ``label`` of its own: the record of an earlier bundle is
+    never replaced.
     """
+    record = _frozen(where, label)
     summary_path = where.host_only / episode / "summary.json"
     if not summary_path.is_file():
         raise ValueError(f"{episode} has no summary: there is no development episode to freeze from")
@@ -782,25 +905,27 @@ def freeze_bundle(where: Places, *, session: str, episode: str, by: str, note: s
         "note": note,
         "time": time.time(),
         "framework_version": FRAMEWORK_VERSION,
+        **({} if label is None else {"label": label}),
     }
-    path = _frozen(where)
-    path.parent.mkdir(parents=True, exist_ok=True, mode=0o700)
-    descriptor = os.open(path, os.O_WRONLY | os.O_CREAT | os.O_EXCL, 0o600)  # FileExistsError: frozen once
+    record.parent.mkdir(parents=True, exist_ok=True, mode=0o700)
+    descriptor = os.open(record, os.O_WRONLY | os.O_CREAT | os.O_EXCL, 0o600)  # FileExistsError: frozen once
     with os.fdopen(descriptor, "w", encoding="utf-8") as stream:
         json.dump(frozen, stream, indent=1, sort_keys=True)
         stream.write("\n")
     return frozen
 
 
-def check_plan(where: Places, *, seed: int, name: str, seed_plan: EpisodePlan) -> EpisodePlan:
+def check_plan(where: Places, *, seed: int, name: str, seed_plan: EpisodePlan, label: str | None = None) -> EpisodePlan:
     """The plan of a check of the frozen bundle on ``seed``: the same task and layout, another seed.
 
-    It is not a development episode: it enters nothing in the ledger and is
-    not counted in a batch. The host's copy has to be what was frozen.
+    It is not a development episode: it is not counted in a batch or a
+    round, and what it enters in the ledger is the start of the stage of the
+    frozen checks. The host's copy has to be what was frozen. ``label`` names
+    the bundle of a later round.
     """
-    path = _frozen(where)
+    path = _frozen(where, label)
     if not path.is_file():
-        raise ValueError("no bundle is frozen: a check runs a frozen bundle")
+        raise ValueError("no bundle is frozen under this label: a check runs a frozen bundle")
     frozen = json.loads(path.read_text(encoding="utf-8"))
     plan = revision_plan(where, session=frozen["session"], name=name, seed_plan=seed_plan)
     found = (plan.program_sha256, plan.monitor_source_sha256, plan.monitor_spec_sha256)
@@ -811,8 +936,232 @@ def check_plan(where: Places, *, seed: int, name: str, seed_plan: EpisodePlan) -
         purpose="frozen_check",
         seed=seed,
         expected_bundle_hash=frozen["bundle_hash"],
-        note=f"same-layout check of the bundle frozen from {frozen['episode']} (session {frozen['session']}), seed {seed}",
+        note=f"same-layout check of the bundle frozen from {frozen['episode']} (session {frozen['session']}"
+        + ("" if label is None else f", {label}")
+        + f"), seed {seed}",
     )
+
+
+# ------------------------------------------------------------------------------ the final report
+REPORT_WALL_CLOCK_S = 1800.0
+REPORT_ESTIMATE_TOKENS = 250_000
+REPORT_SYSTEM = (
+    "You write the final report of a development round of Friday, a robot manipulation agent. You have file "
+    "tools only and cannot run code. You report what the public records in /work show and nothing that they "
+    "do not show. Everything you may use is in /work; what you hand over goes to /work/out."
+)
+REPORT_PROMPT = """Read /work/task.md first and follow it. The files it names are in /work.
+When /work/out/report.md is written, stop.
+"""
+
+
+def report_text(*, language: str, episodes: Sequence[str], sessions: Sequence[str], feedback: bool, replays: bool) -> str:
+    """The task of the final-report session of a round. It asks for a summary of public records; it gives no result."""
+    listed = ", ".join(f"`episodes/{name}/`" for name in episodes) or "(none)"
+    handed = ", ".join(f"`handed_over/{name}/`" for name in sessions) or "(none)"
+    lines = [
+        "# Final report of this development round",
+        "",
+        f'A robot arm was told: "{language}". Between episodes an actor read the public record of the finished',
+        "episodes and wrote the program and the monitor of the next one; during an episode no model was asked.",
+        "This round was about the monitor: the one that ran before was diagnosed and revised, and the program was",
+        "to stay as it was except where the monitor or a needed recovery required a change.",
+        "",
+        "## What you are given",
+        "",
+        f"- {listed}: the episodes, each exported from its public record. Read `README.md` there first, then",
+        "  `INDEX.md`. `trace/monitors.jsonl` holds every judgement of the monitor of that episode.",
+        f"- {handed}: what the actor handed over in each of its sessions of this round (its program, its monitor",
+        "  and declaration, its reading of the record, its diagnosis of the monitor, its changes).",
+        "- `monitor_guide.md`: how a monitor is written and declared, and what the fields of a feature are.",
+    ]
+    if replays:
+        lines += [
+            "- `replays/`: a monitor judged again, on the host's CPU, on the public record of a finished episode.",
+            "  This is open loop: the trajectory is the recorded one, so what the monitor asked for there changed",
+            "  nothing, and no hold or confirming check followed a declaration. It shows what a monitor would have",
+            "  judged on that record, not what a run with it does.",
+        ]
+    if feedback:
+        lines.append("- `feedback.md`: what the actor was told of episodes besides their records.")
+    lines += [
+        "",
+        "## What to write",
+        "",
+        "Write `/work/out/report.md`, at most 150 lines, in plain sentences, with these parts:",
+        "",
+        "1. For each episode, in order: what the program did; what the monitor judged, check by check in groups",
+        "   (how many checks, how many of each goal status, why a check was `unknown`); every deviation event",
+        "   and every request it made, with the step, and whether the frames show what the event reported; how",
+        "   the episode ended and what was declared.",
+        "2. What the actor found wrong with the monitor that ran before, on what evidence, and what it changed.",
+        "   Say for each change whether the next record shows what the actor said it expected.",
+        "3. What changed in the program, and the reason the actor gave for each change.",
+        "4. What the records do not show, and what remains untried.",
+        "",
+        "Tie every statement to a file: an episode and a step, a line of `trace/monitors.jsonl`, an image with its",
+        "check code, or a file of a hand-over. You are not told whether an episode counts as a success, except for",
+        "what `feedback.md` says when it is there, and you are not told how an episode is judged against what the",
+        "user requires of other things in the scene: do not guess either. Do not propose new changes: this report",
+        "sums up; it revises nothing.",
+        "",
+    ]
+    return "\n".join(lines)
+
+
+def prepare_report(
+    where: Places,
+    *,
+    label: str,
+    language: str,
+    episodes: Mapping[str, tuple[Path, str | None]],
+    sessions: Sequence[str],
+    feedback: Sequence[str] = (),
+    replays: Mapping[str, Mapping[str, Any]] | None = None,
+    feature_limits: FeatureLimits | None = None,
+    check_key: bytes | None = None,
+    frame_stride: int = 40,
+    max_recoveries: int | None = None,
+) -> Handover:
+    """Write the workspace of the final-report session of the round ``label`` and the host's record of it.
+
+    It holds public exports, the hosts' copies of what actor sessions handed
+    over, the feedback that was released to the actor, and replays made from
+    public records. Nothing of the host's evaluation goes in.
+    """
+    _frozen(where, label)  # the same form of label: letters, digits and '-'
+    directory = where.host_only / "dev" / f"report-{label}"
+    workspace = where.workspaces / f"report-{label}"
+    workspace.mkdir(parents=True)  # FileExistsError: a report is prepared once
+    directory.mkdir(parents=True, exist_ok=True, mode=0o700)
+    key = check_key if check_key is not None else os.urandom(16)
+    (workspace / "out").mkdir()
+    (workspace / "episodes").mkdir()
+    (workspace / "handed_over").mkdir()
+    (workspace / "replays").mkdir()
+    (workspace / "task.md").write_text(
+        report_text(language=language, episodes=tuple(episodes), sessions=tuple(sessions), feedback=bool(feedback), replays=bool(replays)),
+        encoding="utf-8",
+    )
+    (workspace / "monitor_guide.md").write_text(monitor_guide(feature_limits, max_recoveries=max_recoveries), encoding="utf-8")
+    (workspace / "feedback.md").write_text(
+        "# What the actor was told of episodes besides their records\n\n" + "".join(f"- {line}\n" for line in feedback),
+        encoding="utf-8",
+    )
+    codes: dict[str, str] = {}
+    for name, (public_dir, program) in episodes.items():
+        own_key = hmac.new(key, f"episode:{name}".encode(), hashlib.sha256).digest()
+        told_again = replay.recompute_features(public_dir)
+        done = export_trajectory(
+            public_dir,
+            workspace / "episodes" / name,
+            program_source=program,
+            frame_stride=frame_stride,
+            check_key=own_key,
+            features_recomputed=replay.for_export(told_again) if told_again else None,
+        )
+        codes.update({f"episodes/{name}/{path}": code for path, code in done.codes.items()})
+    for session in sessions:
+        kept = _session_dir(where, session) / "actor_out"
+        for path in _own_files(kept):
+            target = workspace / "handed_over" / session / path.relative_to(kept)
+            target.parent.mkdir(parents=True, exist_ok=True)
+            shutil.copyfile(path, target, follow_symlinks=False)
+    for name, told in (replays or {}).items():
+        if not name or not all(part.isalnum() for part in name.split("-")):
+            raise ValueError("a replay is named by letters, digits and '-'")
+        (workspace / "replays" / f"{name}.json").write_text(json.dumps(told, indent=1, sort_keys=True, default=str) + "\n", encoding="utf-8")
+    files = [
+        {"path": str(path.relative_to(workspace)), "sha256": hashlib.sha256(path.read_bytes()).hexdigest(), "bytes": path.stat().st_size}
+        for path in sorted(workspace.rglob("*"))
+        if path.is_file()
+    ]
+    manifest = {
+        "label": label,
+        "framework_version": FRAMEWORK_VERSION,
+        "workspace": str(workspace),
+        "episodes": list(episodes),
+        "sessions": list(sessions),
+        "feedback": list(feedback),
+        "replays": sorted(replays or {}),
+        "files": files,
+        "images": len(codes),
+    }
+    _private_json(directory / "handover.json", manifest)
+    _private_json(directory / "check_codes.json", codes)
+    return Handover(workspace=workspace, manifest=manifest, codes=codes)
+
+
+def run_report(
+    where: Places,
+    campaign: Mapping[str, Any],
+    *,
+    label: str,
+    ledger: UsageLedger,
+    home: RoleHome | None = None,
+    wall_clock_s: float = REPORT_WALL_CLOCK_S,
+    estimate_tokens: int = REPORT_ESTIMATE_TOKENS,
+) -> dict[str, Any]:
+    """Run the final-report session of the round ``label`` (phase ``report``) and take its report. Host-only summary.
+
+    The first report session enters the stage of the final report in the
+    ledger; its window is the campaign's, and the session's own wall clock
+    is cut to what is left of it.
+    """
+    directory = where.host_only / "dev" / f"report-{label}"
+    workspace = where.workspaces / f"report-{label}"
+    home = home if home is not None else RoleHome.discover(config_dir=where.config, host_dir=where.host_only)
+    told: dict[str, Any] = {"label": label, "workspace": str(workspace)}
+    window = ledger.stage_window("final_report")
+    if window is not None:
+        wall_clock_s = min(wall_clock_s, max(1.0, window[1] - time.time()))
+    try:
+        result = run_role_session(
+            RoleRequest(
+                role="final_report",
+                phase="report",
+                prompt=REPORT_PROMPT,
+                system_prompt=REPORT_SYSTEM,
+                workspace=workspace,
+                wall_clock_s=wall_clock_s,
+                estimate_tokens=estimate_tokens,
+            ),
+            campaign=campaign,
+            ledger=ledger,
+            home=home,
+        )
+    except (RoleRefused, LedgerRefusal) as refused:
+        told.update(status="not_started", reasons=list(refused.reasons))
+        _private_json(directory / "session.json", told)
+        return told
+    told.update(
+        status=result.status,
+        ledger_session=result.ledger_session,
+        model_reported=result.model_reported,
+        models_used=list(result.models_used),
+        effort_sent=result.effort_sent,
+        usage=None if result.usage is None else dict(result.usage),
+        reconciled=result.reconciled,
+        permission_denials=list(result.permission_denials),
+        stream=str(result.stream_path),
+        client_transcript=None if result.transcript_path is None else str(result.transcript_path),
+        stage=ledger.stage_window("final_report"),
+        ledger=ledger.summary(),
+    )
+    kept = directory / "report_out"
+    kept.mkdir(parents=True, mode=0o700)
+    taken = []
+    for path in _own_files(workspace / "out"):
+        relative = path.relative_to(workspace / "out")
+        (kept / relative).parent.mkdir(parents=True, exist_ok=True, mode=0o700)
+        data = path.read_bytes()
+        descriptor = os.open(kept / relative, os.O_WRONLY | os.O_CREAT | os.O_EXCL, 0o600)
+        with os.fdopen(descriptor, "wb") as stream:
+            stream.write(data)
+        taken.append({"path": str(relative), "sha256": hashlib.sha256(data).hexdigest(), "bytes": len(data)})
+    told["handed_over"] = sorted(taken, key=lambda entry: entry["path"])
+    _private_json(directory / "session.json", told)
+    return told
 
 
 # ------------------------------------------------------------------------------------- CLI
@@ -836,7 +1185,11 @@ def main(arguments: list[str] | None = None) -> int:
 
     parser = argparse.ArgumentParser(description="The development cycle on the real simulator: prepare, actor, episode")
     parser.add_argument(
-        "command", choices=("amend", "ready", "continue", "prepare", "actor", "plan", "episode", "freeze", "check", "status")
+        "command",
+        choices=(
+            "amend", "ready", "continue", "prepare", "actor", "plan", "episode", "freeze", "check", "status",
+            "allowance", "round", "round-ready", "report-prepare", "report",
+        ),
     )
     parser.add_argument("--run-root", required=True, type=Path)
     parser.add_argument("--config-dir", required=True, type=Path)
@@ -860,6 +1213,14 @@ def main(arguments: list[str] | None = None) -> int:
     parser.add_argument("--evidence", help="continue: what triggered the continuation batch")
     parser.add_argument("--change", help="continue: what is to be changed")
     parser.add_argument("--expected", help="continue: what is expected to be seen")
+    parser.add_argument("--tokens", type=int, help="allowance: the cumulative allowance the campaign now names")
+    parser.add_argument("--round", type=int, help="round: the number of the development round to authorize")
+    parser.add_argument("--checkpoint", default="", help="round-ready: what is ready, separated by ';'")
+    parser.add_argument("--revise-monitor", action="store_true", help="prepare: the session diagnoses and revises the monitor that ran")
+    parser.add_argument("--recompute-features", action="store_true", help="prepare: add the feature requests told again to each export")
+    parser.add_argument("--label", help="freeze, check, report: the label of the bundle or the round")
+    parser.add_argument("--sessions", default="", help="report-prepare: SESSION[,SESSION...] whose hand-overs the report is given")
+    parser.add_argument("--replays", default="", help="report-prepare: NAME=FILE[,...]: replays made from public records")
     options = parser.parse_args(arguments)
     campaign = load_campaign(options.campaign)
     where = places(options.run_root, options.config_dir, options.ledger)
@@ -880,6 +1241,52 @@ def main(arguments: list[str] | None = None) -> int:
         return out(
             ledger.declare_interfaces_ready(by=options.by, note=options.note, interfaces=interfaces, framework_version=FRAMEWORK_VERSION)
         )
+    if options.command == "allowance":
+        return out(ledger.amend_allowance(options.tokens, by=options.by, note=options.note))
+    if options.command == "round":
+        return out(ledger.authorize_development_round(options.round, by=options.by, note=options.note))
+    if options.command == "round-ready":
+        checkpoint = tuple(item.strip() for item in options.checkpoint.split(";") if item.strip())
+        return out(ledger.declare_round_ready(by=options.by, note=options.note, checkpoint=checkpoint, framework_version=FRAMEWORK_VERSION))
+    if options.command in ("report-prepare", "report"):
+        if options.label is None:
+            parser.error("a report names the round by --label")
+        if options.command == "report":
+            told = run_report(
+                where, campaign, label=options.label, ledger=ledger, wall_clock_s=options.wall_clock_s, estimate_tokens=options.estimate_tokens
+            )
+            return out({key: value for key, value in told.items() if key != "ledger"} | {"ledger": ledger.summary()})
+        programs = dict(item.split("=", 1) for item in options.programs.split(",") if item)
+        report_episodes: dict[str, tuple[Path, str | None]] = {}
+        for item in (entry for entry in options.episodes.split(",") if entry):
+            name, record = item.split("=", 1)
+            program = Path(programs[name]).read_text(encoding="utf-8") if name in programs else None
+            report_episodes[name] = (where.public / record, program)
+        released = []
+        for record in (item for item in options.feedback.split(",") if item):
+            evaluation = json.loads((where.host_only / record / "evaluation.json").read_text(encoding="utf-8"))
+            actor_name = next(name for name, (public, _) in report_episodes.items() if public.name == record)
+            released.append(end_of_episode_summary(actor_name, evaluation))
+        replays = {}
+        for item in (entry for entry in options.replays.split(",") if entry):
+            name, file = item.split("=", 1)
+            replays[name] = json.loads(Path(file).read_text(encoding="utf-8"))
+        first = next(iter(report_episodes.values()))[0]
+        handed = prepare_report(
+            where,
+            label=options.label,
+            language=_public_reset(first)["task"]["language"],
+            episodes=report_episodes,
+            sessions=tuple(item for item in options.sessions.split(",") if item),
+            feedback=tuple(released),
+            replays=replays,
+            feature_limits=FeatureLimits.of_campaign(campaign),
+            max_recoveries=seed_plan.max_recoveries,
+        )
+        told = {key: handed.manifest[key] for key in ("label", "workspace", "episodes", "sessions", "feedback", "replays", "images")}
+        told["files"] = len(handed.manifest["files"])
+        told["bytes"] = sum(entry["bytes"] for entry in handed.manifest["files"])
+        return out(told)
     if options.command == "continue":
         return out(
             activate_continuation(
@@ -914,10 +1321,15 @@ def main(arguments: list[str] | None = None) -> int:
             monitor_required=options.require_monitor,
             requirements=tuple(options.requirement),
             max_recoveries=seed_plan.max_recoveries,
+            monitor_revision=options.revise_monitor,
+            recompute_features=options.recompute_features,
         )
         told = {
             key: handed.manifest[key]
-            for key in ("session", "workspace", "episodes", "exported", "feedback", "previous", "images", "monitor_required", "requirements")
+            for key in (
+                "session", "workspace", "episodes", "exported", "feedback", "previous", "images", "monitor_required",
+                "requirements", "monitor_revision", "features_recomputed",
+            )
         }
         told["files"] = len(handed.manifest["files"])
         told["bytes"] = sum(entry["bytes"] for entry in handed.manifest["files"])
@@ -934,18 +1346,20 @@ def main(arguments: list[str] | None = None) -> int:
         return out({key: value for key, value in told.items() if key != "ledger"} | {"ledger": ledger.summary()})
 
     if options.command == "freeze":
-        return out(freeze_bundle(where, session=options.session, episode=options.name, by=options.by, note=options.note))
+        return out(freeze_bundle(where, session=options.session, episode=options.name, by=options.by, note=options.note, label=options.label))
     if options.command == "check":
-        # A check of the frozen bundle: no model call, no entry in the ledger, not an episode of a batch.
-        check = check_plan(where, seed=options.seed, name=options.name, seed_plan=seed_plan)
+        # A check of the frozen bundle: no model call, not an episode of a batch or a round. The first check
+        # enters the stage of the frozen checks in the ledger; none starts after the window of that stage.
+        check = check_plan(where, seed=options.seed, name=options.name, seed_plan=seed_plan, label=options.label)
         if not options.launch:
-            return out({"plan": check.describe(), "launched": False})
+            return out({"plan": check.describe(), "launched": False, "stage": ledger.stage_window("frozen_checks")})
         try:
             summary = run_plan(
                 check,
                 where.root,
                 sam3_url=os.environ.get("CAP_HARNESS_SAM3_URL", DEFAULT_SAM3_URL),
                 pyroki_url=DEFAULT_PYROKI_URL,
+                ledger=ledger,
                 feature_limits=FeatureLimits.of_campaign(campaign),
             )
         except PlanRefused as refused:
@@ -967,7 +1381,8 @@ def main(arguments: list[str] | None = None) -> int:
         print(json.dumps({"refused": ["program_rejected_before_the_reset"], "notes": [rejected]}, indent=1))
         return 2
     allowed = episodes_allowed(where)
-    if len(ran) >= allowed:
+    if ledger.development_round is None and len(ran) >= allowed:
+        # In an authorized round the ledger holds the number of development episodes; run_plan asks it.
         reason = "first_development_batch_is_used_up" if allowed == FIRST_BATCH_EPISODES else "both_development_batches_are_used_up"
         return out({"refused": [reason], "development_episodes_on_record": ran}) or 2
     try:

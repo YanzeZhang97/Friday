@@ -1,0 +1,226 @@
+{
+ "episodes": {
+  "monitor-smoke-060": {
+   "bundle_hash": "ab7c6d771942364c71cd07973c36f1a92f52d14176a25ab6838b3e94f5151ce9",
+   "cameras": [
+    "agentview",
+    "robot0_eye_in_hand"
+   ],
+   "episode_end": {
+    "charged_steps": 25,
+    "declaration": "unknown",
+    "recoveries_used": 0,
+    "sent_steps": 25,
+    "termination_reason": "program_end",
+    "time_s": 0.75
+   },
+   "framework": {
+    "code_hash": "96fbe1db23bc97c0d90ed6d7dacaa44c9513ccaa01b0123e871eba7889fe24ad",
+    "name": "friday_agent",
+    "version": "0.6.0"
+   },
+   "host_only_keys_found_in_public_rows": [],
+   "limits": {
+    "max_recoveries": 0,
+    "settle_steps": 10,
+    "step_budget": 150,
+    "wall_clock_s": 600.0
+   },
+   "mode": "monitored",
+   "monitor_features": {
+    "smoke_look.scene": {
+     "requests": 3,
+     "sources": {
+      "perception": 3
+     },
+     "valid": 3
+    }
+   },
+   "monitor_judgements": {
+    "smoke_look": {
+     "checks": 3,
+     "deviation_events": {},
+     "first_supported_step": null,
+     "goal_status": {
+      "unknown": 3
+     },
+     "not_valid": {},
+     "progress_status": {
+      "unknown": 3
+     },
+     "requests": {
+      "continue": 3
+     }
+    }
+   },
+   "monitor_requests": [],
+   "monitors": [
+    {
+     "code_hash": "9fe6ee00f08970c4add0ee69e7f20934a8079d58eeacb61b968dceb9b981d408",
+     "name": "smoke_look",
+     "spec_hash": "51140913cf7864209cd0c9197dfee2dc7ad6d9a9cfdf70269a382d271def8619"
+    }
+   ],
+   "program_end": {
+    "ending": "result",
+    "error": null,
+    "ok": true,
+    "result": {
+     "cameras": [
+      "agentview",
+      "robot0_eye_in_hand"
+     ],
+     "ik_ok": true,
+     "moved_ok": true,
+     "moved_steps": 15,
+     "segment_ok": true,
+     "segments": 5,
+     "steps_remaining": 125
+    }
+   },
+   "program_hash": "81570b3b39aaac7b7cc30642a9b715b36aeb6c718769de5967ffdb58e8db96d7",
+   "provider_calls": [
+    {
+     "method": "segment_text",
+     "ok": true,
+     "provider": "sam3",
+     "raised": null,
+     "seq": 2,
+     "wall_ms": 664.4
+    },
+    {
+     "method": "solve_ik",
+     "ok": true,
+     "provider": "pyroki",
+     "raised": null,
+     "seq": 3,
+     "wall_ms": 4920.1
+    },
+    {
+     "method": "segment_text",
+     "ok": true,
+     "provider": "sam3",
+     "raised": null,
+     "seq": 9,
+     "wall_ms": 462.5
+    },
+    {
+     "method": "segment_text",
+     "ok": true,
+     "provider": "sam3",
+     "raised": null,
+     "seq": 17,
+     "wall_ms": 495.1
+    },
+    {
+     "method": "segment_text",
+     "ok": true,
+     "provider": "sam3",
+     "raised": null,
+     "seq": 25,
+     "wall_ms": 480.1
+    }
+   ],
+   "public_steps": 15,
+   "rows": 30,
+   "rows_by_kind": {
+    "event:episode_end": 1,
+    "event:feature": 3,
+    "event:program_end": 1,
+    "event:provider_call": 5,
+    "event:run_manifest": 1,
+    "monitor": 3,
+    "reset": 1,
+    "step": 15
+   },
+   "source": "public record only",
+   "steps_by_action": {
+    "move_to_joints": 15
+   },
+   "task": {
+    "init_mode": "saved",
+    "language": "close the microwave",
+    "suite": "libero_90",
+    "task_id": 33,
+    "task_ref": "libero_90:33"
+   },
+   "tool_calls": [
+    {
+     "duration_s": 0.003,
+     "error_type": null,
+     "failure_code": null,
+     "final_errors": null,
+     "index": 0,
+     "ok": true,
+     "status": null,
+     "steps_executed": null,
+     "tool": "get_robot_state"
+    },
+    {
+     "duration_s": 0.053,
+     "error_type": null,
+     "failure_code": null,
+     "final_errors": null,
+     "index": 1,
+     "ok": true,
+     "status": null,
+     "steps_executed": null,
+     "tool": "get_observation"
+    },
+    {
+     "duration_s": 0.705,
+     "error_type": null,
+     "failure_code": null,
+     "final_errors": null,
+     "index": 2,
+     "ok": true,
+     "status": null,
+     "steps_executed": null,
+     "tool": "segment_text"
+    },
+    {
+     "duration_s": 4.924,
+     "error_type": null,
+     "failure_code": null,
+     "final_errors": null,
+     "index": 3,
+     "ok": true,
+     "status": null,
+     "steps_executed": null,
+     "tool": "solve_ik"
+    },
+    {
+     "duration_s": 5.907,
+     "error_type": null,
+     "failure_code": null,
+     "final_errors": {
+      "primary": 0.009067910950426278
+     },
+     "index": 4,
+     "ok": true,
+     "status": "success",
+     "steps_executed": 15,
+     "tool": "move_to_joints"
+    },
+    {
+     "duration_s": 0.0,
+     "error_type": null,
+     "failure_code": null,
+     "final_errors": null,
+     "index": 5,
+     "ok": true,
+     "status": null,
+     "steps_executed": null,
+     "tool": "get_task_context"
+    }
+   ],
+   "tool_list_hash": "26059f45e663beec37e1962bcb023aa185e8c3cdfa75f2d45e7206e7a78ae9d9",
+   "upstream": {
+    "code_hash": "e94230bf8a6e90f7ffd7223aafe53321d45f668d40112498f2b243b17cb6b1ca",
+    "name": "cap_harness",
+    "version": "0.1.0"
+   }
+  }
+ },
+ "run_root": "~/friday-runs/w0-libero (outside the repository)"
+}

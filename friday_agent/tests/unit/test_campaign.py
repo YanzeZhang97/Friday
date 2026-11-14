@@ -21,7 +21,16 @@ from friday_agent.campaign import (
 from support import w0_batch
 
 SHIPPED = Path(__file__).resolve().parents[2] / "configs" / "campaign-w0.yaml"
-PINNED_SECTIONS = ("implementation", "experiment", "access", "budget", "rehearsal", "development_clock", "monitoring")
+PINNED_SECTIONS = (
+    "implementation",
+    "experiment",
+    "access",
+    "budget",
+    "rehearsal",
+    "development_clock",
+    "after_development",
+    "monitoring",
+)
 
 
 def _shipped() -> dict:
@@ -90,7 +99,7 @@ def test_the_implementation_model_and_the_experimental_model_are_recorded_apart(
     campaign = _shipped()
 
     assert campaign["implementation"]["model"] == "claude-fable-5-2"
-    assert campaign["implementation"]["effort"] == "max"
+    assert campaign["implementation"]["effort"] == "xhigh"  # the user's word of 2026-11-14; `max` until then
     assert campaign["implementation"]["usage_ledger"] == "separate"
     experiment = campaign["experiment"]
     assert (experiment["model"], experiment["effort"]) == ("claude-opus-5-5", "xhigh")
@@ -115,7 +124,11 @@ def test_the_route_is_the_team_subscription_and_nothing_falls_back_by_itself():
 def test_the_budget_is_one_shared_allowance_counted_without_cache_reads():
     budget = _shipped()["budget"]
 
-    assert budget["shared_tokens"] == 2_000_000
+    assert budget["shared_tokens"] == 3_000_000
+    # Raised on 2026-11-14 from the 2,000,000 of the budget decision; what was charged before stays charged.
+    assert budget["amendments"] == [
+        {"date": "2026-11-14", "from_tokens": 2_000_000, "to_tokens": 3_000_000, "earlier_charges": "retained"}
+    ]
     assert budget["counting"] == "cache_reads_excluded"
     assert budget["keep_full_usage"] is True
     assert budget["per_session_caps"] is None
@@ -197,12 +210,13 @@ def test_the_shipped_file_holds_exactly_the_approved_values():
         # The three edits the user named on 2026-11-13.
         ("experiment.effort", "low"),
         ("access.route", "api"),
-        ("budget.shared_tokens", 3_000_000),
+        ("budget.shared_tokens", 4_000_000),
+        ("budget.shared_tokens", 2_000_000),  # the number before the amendment of 2026-11-14 is not the limit any more
         # And their neighbours.
         ("experiment.effort", "max"),
         ("experiment.model", "claude-fable-5-2"),
         ("experiment.model", "claude-sonnet-5-5"),
-        ("implementation.effort", "xhigh"),
+        ("implementation.effort", "max"),
         ("implementation.model", "claude-opus-5-5"),
         ("access.client", "agent_sdk"),
         ("access.api_key_required", True),
@@ -242,8 +256,8 @@ def test_every_approved_entry_has_to_be_there(path):
     ("path", "value"),
     [
         # Python compares these equal to the approved value; the file must not.
-        ("budget.shared_tokens", 2_000_000.0),
-        ("budget.shared_tokens", "2000000"),
+        ("budget.shared_tokens", 3_000_000.0),
+        ("budget.shared_tokens", "3000000"),
         ("experiment.llm_calls_during_episodes", False),
         ("experiment.llm_calls_during_episodes", 0.0),
         ("rehearsal.approved_count", 2.0),
@@ -330,7 +344,7 @@ def test_a_configuration_that_is_not_a_mapping_is_refused(campaign):
 def test_every_difference_is_named_in_the_one_refusal():
     campaign = _changed("experiment.effort", "low")
     campaign["access"]["route"] = "api"
-    campaign["budget"]["shared_tokens"] = 3_000_000
+    campaign["budget"]["shared_tokens"] = 4_000_000
 
     with pytest.raises(ValueError) as refused:
         validate_campaign(campaign)

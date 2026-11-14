@@ -36,6 +36,26 @@ actor, and only once the interfaces that session needs were declared ready
 changes none: the original start, every charge and every earlier entry stay.
 Once the window has started it binds: no development session and no
 development reset starts after its end.
+
+The amendments of 2026-11-14 (the user's instruction of that day, item 4) are
+entries too, and change none:
+
+* ``allowance_amendment`` raises the cumulative allowance of the cycle. The
+  first line of the ledger keeps the number it was opened with; every charge
+  stays; what is left is the new allowance minus everything charged so far.
+  The configuration and the ledger have to say the same number before
+  anything more is charged.
+* ``development_round`` authorizes one further development round on the terms
+  the campaign configuration names (hours, number of development episodes).
+  ``development_round_ready`` is the operator's readiness checkpoint;
+  ``development_round_start`` is written at the earlier of the first actor
+  session or the first development reset of the round after that checkpoint,
+  with the absolute start and end of the round's window. Preparation before
+  the start is not in the window; once it has started, waiting is. While a
+  round is authorized its window and its number of resets are what binds
+  development; the earlier clock, its window and its resets stay on record.
+* ``stage_start`` opens the window of a stage after development (the frozen
+  checks, the final report), counted from entering the stage.
 """
 
 from __future__ import annotations
@@ -59,6 +79,7 @@ _MODEL_USAGE_FIELDS = {
     "cache_read_input_tokens": "cacheReadInputTokens",
 }
 PHASES = ("rehearsal", "development", "confirmation", "report")
+STAGES = ("frozen_checks", "final_report")  # the stages after development that have a window of their own
 # How a session can end, as the launcher tells it.
 STATUSES = (
     "ok",
@@ -135,12 +156,18 @@ class UsageLedger:
         clock: Callable[[], float],
         rehearsals_of_campaign: int,
         window_s: float,
+        allowance_of_campaign: int | None = None,
+        rounds_of_campaign: Mapping[int, Mapping[str, Any]] | None = None,
+        stages_of_campaign: Mapping[str, float] | None = None,
     ) -> None:
         self.path = path
         self._entries = entries
         self._clock = clock
         self._rehearsals_of_campaign = rehearsals_of_campaign
         self._window_s = window_s
+        self._allowance_of_campaign = allowance_of_campaign
+        self._rounds_of_campaign = dict(rounds_of_campaign or {})
+        self._stages_of_campaign = dict(stages_of_campaign or {})
 
     # ----------------------------------------------------------------- opening
     @classmethod
@@ -160,23 +187,32 @@ class UsageLedger:
         path = Path(path)
         approved = campaign["rehearsal"]["approved_count"]
         window_s = campaign["development_clock"]["hours"] * 3600.0
+        allowance = campaign["budget"]["shared_tokens"]
+        # The numbers the allowance of this campaign has been: a ledger that was opened under an
+        # earlier one keeps its first line and takes the amendment as an entry.
+        earlier = [amendment["from_tokens"] for amendment in campaign["budget"].get("amendments", ())]
+        rounds = {entry["round"]: entry for entry in campaign["development_clock"].get("rounds", ())}
+        after = campaign.get("after_development", {})
+        stages = {name: float(after[f"{name}_minutes"]) for name in STAGES if f"{name}_minutes" in after}
         head = {
             "entry": "open",
             "schema": SCHEMA,
             "campaign": campaign["campaign"],
-            "allowance_tokens": campaign["budget"]["shared_tokens"],
+            "allowance_tokens": allowance,
             "counting": campaign["budget"]["counting"],
         }
+        options = {"allowance_of_campaign": allowance, "rounds_of_campaign": rounds, "stages_of_campaign": stages}
         if path.exists():
             with open(path, encoding="utf-8") as stream:
                 entries = [json.loads(line) for line in stream if line.strip()]
-            if not entries or {key: entries[0].get(key) for key in head} != head:
+            same = bool(entries) and all(entries[0].get(key) == head[key] for key in head if key != "allowance_tokens")
+            if not same or entries[0].get("allowance_tokens") not in (allowance, *earlier):
                 raise ValueError(f"{path} is not the ledger of this campaign and its allowance")
             if type(entries[0].get("rehearsals_approved")) is not int:
                 raise ValueError(f"{path} does not say how many rehearsals it was opened with")
-            return cls(path, entries, clock, approved, window_s)
+            return cls(path, entries, clock, approved, window_s, **options)
         path.parent.mkdir(parents=True, exist_ok=True, mode=0o700)
-        ledger = cls(path, [], clock, approved, window_s)
+        ledger = cls(path, [], clock, approved, window_s, **options)
         ledger._append({**head, "rehearsals_approved": approved}, create=True)
         return ledger
 
@@ -200,7 +236,12 @@ class UsageLedger:
 
     @property
     def allowance_tokens(self) -> int:
-        return self._entries[0]["allowance_tokens"]
+        """The cumulative allowance: what the ledger was opened with, or what its last amendment raised it to."""
+        allowance = self._entries[0]["allowance_tokens"]
+        for entry in self._entries:
+            if entry["entry"] == "allowance_amendment":
+                allowance = entry["to_tokens"]
+        return allowance
 
     def _ends(self) -> list[dict[str, Any]]:
         return [entry for entry in self._entries if entry["entry"] == "session_end"]
@@ -227,6 +268,9 @@ class UsageLedger:
     def blocked(self) -> tuple[str, ...]:
         """Why no further session may start; empty when one may."""
         reasons: list[str] = []
+        if self._allowance_of_campaign is not None and self.allowance_tokens != self._allowance_of_campaign:
+            # The configuration and the ledger have to say the same before anything more is charged.
+            reasons.append("allowance_differs_from_the_campaign")
         if self.spent_tokens > self.allowance_tokens:
             reasons.append("allowance_overrun")
         elif self.spent_tokens == self.allowance_tokens:
@@ -308,8 +352,82 @@ class UsageLedger:
         started = self.development_window_started_at
         return None if started is None else started + self._window_s
 
+    # ------------------------------------------------------------ a further round
+    @property
+    def _round_entry(self) -> dict[str, Any] | None:
+        """The authorization of the latest development round, or None when none was authorized."""
+        found = None
+        for entry in self._entries:
+            if entry["entry"] == "development_round":
+                found = entry
+        return found
+
+    def _of_round(self, kind: str) -> list[dict[str, Any]]:
+        current = self._round_entry
+        if current is None:
+            return []
+        return [entry for entry in self._entries if entry["entry"] == kind and entry.get("round") == current["round"]]
+
+    @property
+    def development_round(self) -> int | None:
+        current = self._round_entry
+        return None if current is None else current["round"]
+
+    @property
+    def development_round_ready(self) -> bool:
+        return bool(self._of_round("development_round_ready"))
+
+    @property
+    def development_round_started_at(self) -> float | None:
+        started = self._of_round("development_round_start")
+        return started[0]["starts_at"] if started else None
+
+    @property
+    def development_round_ends_at(self) -> float | None:
+        started = self._of_round("development_round_start")
+        return started[0]["ends_at"] if started else None
+
+    @property
+    def development_round_resets(self) -> int:
+        """The development resets of the authorized round; resets of earlier windows are not counted in it."""
+        return len(self._of_round("development_reset"))
+
+    def _start_round(self, reason: str, role: str | None) -> float:
+        current = self._round_entry
+        assert current is not None
+        now = self._clock()
+        entry = {
+            "entry": "development_round_start",
+            "round": current["round"],
+            "reason": reason,
+            "role": role,
+            "starts_at": now,
+            "ends_at": now + current["hours"] * 3600.0,
+        }
+        line = json.dumps({**entry, "time": now}, sort_keys=True, allow_nan=False) + "\n"
+        descriptor = os.open(self.path, os.O_WRONLY | os.O_APPEND, 0o600)
+        try:
+            os.write(descriptor, line.encode("utf-8"))
+            os.fsync(descriptor)
+        finally:
+            os.close(descriptor)
+        self._entries.append({**entry, "time": now})
+        return now
+
     def _development_refusal(self, role: str | None, now: float) -> tuple[str, ...]:
         """Why nothing of the development phase may start now; ``role`` is None for a reset."""
+        if self._round_entry is not None:
+            # A round was authorized: its checkpoint, its window and its number of episodes bind.
+            if not self.development_round_ready:
+                return ("development_round_not_declared_ready",)
+            ends = self.development_round_ends_at
+            if ends is None:
+                if role is not None and role != "actor":
+                    return ("development_round_opens_with_an_actor_session_or_a_reset",)
+                return ()
+            if now >= ends:
+                return ("development_round_over",)
+            return ()
         if self.development_clock_amended and self.development_window_started_at is None:
             if role is None:
                 return ("development_window_not_started",)
@@ -340,6 +458,12 @@ class UsageLedger:
             "development_interfaces_ready": self.development_interfaces_ready,
             "development_window_started_at": self.development_window_started_at,
             "development_window_ends_at": self.development_window_ends_at,
+            "development_round": self.development_round,
+            "development_round_ready": self.development_round_ready,
+            "development_round_started_at": self.development_round_started_at,
+            "development_round_ends_at": self.development_round_ends_at,
+            "development_round_resets": self.development_round_resets,
+            "stages": {stage: self.stage_window(stage) for stage in self._stages_of_campaign},
         }
 
     # ---------------------------------------------------------------- sessions
@@ -418,8 +542,143 @@ class UsageLedger:
             }
         )
 
+    # ------------------------------------------------- the amendments of 2026-11-14
+    def amend_allowance(self, tokens: int, *, by: str, note: str) -> dict[str, Any]:
+        """The operator's entry of a ruling that raises the cumulative allowance of the cycle.
+
+        Nothing is rewritten or refunded: the first line keeps the number the
+        ledger was opened with and every charge stays. The new number has to
+        be the one of the campaign configuration, and is only ever higher.
+        """
+        if type(tokens) is not int or tokens <= self.allowance_tokens:
+            raise ValueError("an amendment raises the allowance")
+        if tokens != self._allowance_of_campaign:
+            raise ValueError("the campaign configuration does not name this allowance")
+        if not all(type(text) is str and text.strip() for text in (by, note)):
+            raise ValueError("an amendment says who gave it and where it is recorded")
+        return self._append(
+            {
+                "entry": "allowance_amendment",
+                "from_tokens": self.allowance_tokens,
+                "to_tokens": tokens,
+                "charged_before": self.spent_tokens,
+                "by": by,
+                "note": note,
+                "kept": ["first_line", "token_charges", "sessions", "episode_history"],
+            }
+        )
+
+    def authorize_development_round(self, number: int, *, by: str, note: str) -> dict[str, Any]:
+        """The operator's entry of a ruling that authorizes a further development round on the campaign's terms.
+
+        The earlier clock, its window, its resets and every charge stay as
+        they are. From this entry on development is bound by the round: its
+        readiness checkpoint, its window and its number of episodes.
+        """
+        terms = self._rounds_of_campaign.get(number)
+        if terms is None:
+            raise ValueError("the campaign configuration does not name this round")
+        if number != (self.development_round or 1) + 1:
+            raise ValueError("a round is authorized once, and it is the next one")
+        if not all(type(text) is str and text.strip() for text in (by, note)):
+            raise ValueError("an authorization says who gave it and where it is recorded")
+        return self._append(
+            {
+                "entry": "development_round",
+                "round": number,
+                "hours": terms["hours"],
+                "episodes": terms["development_episodes"],
+                "starts_at": terms["starts_at"],
+                "by": by,
+                "note": note,
+                "earlier_window": [self.development_window_started_at, self.development_window_ends_at],
+                "kept": ["earlier_clock_and_window", "token_charges", "episode_history"],
+            }
+        )
+
+    def declare_round_ready(
+        self, *, by: str, note: str, checkpoint: tuple[str, ...], framework_version: str
+    ) -> dict[str, Any]:
+        """The operator's readiness checkpoint of the authorized round: what was made ready before its window may start."""
+        current = self._round_entry
+        if current is None:
+            raise ValueError("no round is authorized")
+        if self.development_round_ready:
+            raise ValueError("the round was already declared ready")
+        if not checkpoint or not all(type(name) is str and name.strip() for name in checkpoint):
+            raise ValueError("a readiness checkpoint names what is ready")
+        if not all(type(text) is str and text.strip() for text in (by, note, framework_version)):
+            raise ValueError("a readiness checkpoint says who gave it, where it is recorded and for which framework version")
+        return self._append(
+            {
+                "entry": "development_round_ready",
+                "round": current["round"],
+                "by": by,
+                "note": note,
+                "checkpoint": list(checkpoint),
+                "framework_version": framework_version,
+            }
+        )
+
+    def _round_reset_refusal(self, now: float) -> tuple[str, ...]:
+        current = self._round_entry
+        assert current is not None
+        refusal = self._development_refusal(None, now)
+        if not refusal and self.development_round_resets >= current["episodes"]:
+            return ("development_round_episodes_used_up",)
+        return refusal
+
+    # ------------------------------------------------------- stages after development
+    def stage_window(self, stage: str) -> tuple[float, float] | None:
+        """The start and the end of ``stage`` in the present round, or None when it was not entered."""
+        number = self.development_round or 1
+        for entry in self._entries:
+            if entry["entry"] == "stage_start" and entry["stage"] == stage and entry["round"] == number:
+                return (entry["starts_at"], entry["ends_at"])
+        return None
+
+    def stage_refusal(self, stage: str) -> tuple[str, ...]:
+        """Why nothing of ``stage`` may start now; empty when it may, or when the stage was not entered yet."""
+        window = self.stage_window(stage)
+        if window is not None and self._clock() >= window[1]:
+            return (f"stage_over:{stage}",)
+        return ()
+
+    def enter_stage(self, stage: str, *, note: str) -> dict[str, Any]:
+        """Enter a stage after development: its window of the campaign's minutes starts now. Entered once per round."""
+        if stage not in self._stages_of_campaign:
+            raise ValueError(f"the campaign configuration names no stage {stage!r}")
+        number = self.development_round or 1
+        for entry in self._entries:
+            if entry["entry"] == "stage_start" and entry["stage"] == stage and entry["round"] == number:
+                return entry
+        if type(note) is not str or not note.strip():
+            raise ValueError("entering a stage says what enters it")
+        minutes = self._stages_of_campaign[stage]
+        now = self._clock()
+        entry = {
+            "entry": "stage_start",
+            "stage": stage,
+            "round": number,
+            "minutes": minutes,
+            "starts_at": now,
+            "ends_at": now + minutes * 60.0,
+            "note": note,
+        }
+        line = json.dumps({**entry, "time": now}, sort_keys=True, allow_nan=False) + "\n"
+        descriptor = os.open(self.path, os.O_WRONLY | os.O_APPEND, 0o600)
+        try:
+            os.write(descriptor, line.encode("utf-8"))
+            os.fsync(descriptor)
+        finally:
+            os.close(descriptor)
+        self._entries.append({**entry, "time": now})
+        return self._entries[-1]
+
     def development_reset_refusal(self) -> tuple[str, ...]:
         """Why no reset of the development phase may start now; empty when one may. Nothing is entered."""
+        if self._round_entry is not None:
+            return self._round_reset_refusal(self._clock())
         if not self.development_clock_amended and self.development_clock_started_at is None:
             return ()  # the first reset starts the clock
         return self._development_refusal(None, self._clock())
@@ -431,6 +690,17 @@ class UsageLedger:
         After an amendment a reset does not open the window: an actor session does.
         """
         now = self._clock()
+        current = self._round_entry
+        if current is not None:
+            # In an authorized round a reset may be what starts its window, and is counted in it.
+            refusal = self._round_reset_refusal(now)
+            if refusal:
+                raise LedgerRefusal(refusal)
+            started = self.development_round_started_at
+            if started is None:
+                started = self._start_round("first development reset of the round", None)
+            self._append({"entry": "development_reset", "reason": reason, "round": current["round"]})
+            return started
         if not self.development_clock_amended:
             self.start_development_clock(reason)
         refusal = self._development_refusal(None, now)
@@ -461,9 +731,16 @@ class UsageLedger:
             reasons.append("estimate_beyond_what_is_left")
         if not reasons and phase == "development":
             reasons.extend(self._development_refusal(role, self._clock()))
+        if not reasons and phase == "report" and "final_report" in self._stages_of_campaign:
+            reasons.extend(self.stage_refusal("final_report"))
         if reasons:
             raise LedgerRefusal(tuple(reasons))
-        if phase == "development":
+        if phase == "report" and "final_report" in self._stages_of_campaign:
+            self.enter_stage("final_report", note=f"first report session ({role})")
+        if phase == "development" and self._round_entry is not None:
+            if self.development_round_started_at is None:
+                self._start_round("first actor session of the round", role)
+        elif phase == "development":
             if not self.development_clock_amended:
                 self.start_development_clock("first offline model call of the development phase")
             elif self.development_window_started_at is None:

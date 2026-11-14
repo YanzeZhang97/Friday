@@ -226,8 +226,30 @@ def test_a_feature_is_one_segmentation_with_the_geometry_of_each_candidate():
     first = value["candidates"][0]
     assert first["score"] == pytest.approx(0.9) and first["box_xyxy"] == (0.0, 0.0, 3.0, 2.0) and first["mask_pixels"] == 6
     assert first["point_count"] == 3 and first["frame"] == "robot_base"
-    assert first["center_xyz"] == pytest.approx((0.5333333, 0.1, 0.2333333)) and first["extents_xyz"] == (0.1, 0.02, 0.1)
-    assert value["candidates"][1]["center_xyz"][1] == pytest.approx(0.2)
+    # Along the frame's own axes, from the points: the mean, the smallest and the largest, their difference.
+    assert first["centroid_xyz_m"] == pytest.approx((0.5333333, 0.1, 0.2333333))
+    assert first["aabb_min_xyz_m"] == pytest.approx((0.5, 0.1, 0.2)) and first["aabb_max_xyz_m"] == pytest.approx((0.6, 0.1, 0.3))
+    assert first["aabb_size_xyz_m"] == pytest.approx((0.1, 0.0, 0.1))
+    # The oriented box is the program's `estimate_geometry`: its sizes along its own axes, with those axes.
+    assert first["obb_size_m"] == (0.1, 0.02, 0.1) and first["obb_error"] is None
+    assert first["obb_axes_xyz"] == ((1.0, 0.0, 0.0), (0.0, 1.0, 0.0), (0.0, 0.0, 1.0))
+    assert first["obb_quaternion_wxyz"] == (1.0, 0.0, 0.0, 0.0)
+    assert first["obb_center_xyz_m"] == pytest.approx((0.5333333, 0.1, 0.2333333))
+    assert value["candidates"][1]["centroid_xyz_m"][1] == pytest.approx(0.2)
+
+
+def test_a_feature_says_which_geometry_it_tells_and_no_longer_tells_the_ambiguous_one():
+    from friday_agent.geometry_stats import GEOMETRY_FIELDS, GEOMETRY_SCHEMA
+
+    host, _, rows = _host()
+
+    value = host.compute(_spec(), _frame(1.25))["feature.handle"].value
+
+    assert value["geometry_schema"] == GEOMETRY_SCHEMA == 2 and rows[0]["value"]["geometry_schema"] == 2
+    for candidate in value["candidates"]:
+        assert set(GEOMETRY_FIELDS) <= set(candidate)
+        # Sizes of an oriented box under a name that read as sizes along x, y and z, without the orientation.
+        assert "extents_xyz" not in candidate and "center_xyz" not in candidate
 
 
 def test_what_a_feature_gives_is_plain_data_that_a_monitor_in_its_worker_can_be_sent():
@@ -312,8 +334,25 @@ def test_a_candidate_whose_geometry_cannot_be_computed_is_told_without_it():
 
     value = host.compute(_spec(), _frame(0.25))["feature.handle"].value
 
-    assert value["ok"] is True and value["candidates"][0]["center_xyz"] is None
-    assert value["candidates"][0]["geometry_error"] == "ValueError" and value["candidates"][0]["score"] == pytest.approx(0.9)
+    first = value["candidates"][0]
+    assert value["ok"] is True and first["point_count"] == 0 and first["frame"] is None
+    assert all(first[name] is None for name in ("centroid_xyz_m", "aabb_size_xyz_m", "p05_xyz_m", "obb_size_m", "obb_axes_xyz"))
+    assert first["geometry_error"] == "ValueError" and first["score"] == pytest.approx(0.9)
+
+
+def test_a_candidate_without_a_volume_keeps_its_statistics_along_the_frame():
+    tools = Tools()
+
+    def no_box(cloud):
+        raise ValueError("point cloud is degenerate and has no finite 3D bounding box")
+
+    host, _, _ = _host(tools)
+    host._estimate_geometry = no_box
+
+    first = host.compute(_spec(), _frame(0.25))["feature.handle"].value["candidates"][0]
+
+    assert first["point_count"] == 3 and first["aabb_size_xyz_m"] == pytest.approx((0.1, 0.0, 0.1))
+    assert first["obb_size_m"] is None and first["obb_error"] == "ValueError" and "geometry_error" not in first
 
 
 # ------------------------------------------------------------------- with the monitor runner

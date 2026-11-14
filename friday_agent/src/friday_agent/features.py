@@ -35,6 +35,7 @@ from typing import Any
 import numpy as np
 from cap_harness.errors import ErrorCode
 
+from friday_agent.geometry_stats import GEOMETRY_SCHEMA, NO_GEOMETRY, describe_points
 from friday_agent.monitoring import FEATURE_INPUT, MonitorSpec, PublicInput
 
 MAX_CANDIDATES = 5  # what upstream's recorder keeps of a segmentation, and what its overlay shows
@@ -83,45 +84,63 @@ def _floats(values: Any) -> tuple[float, ...]:
     return tuple(float(item) for item in np.asarray(values, dtype=np.float64).reshape(-1))
 
 
+def candidate_of(
+    index: int,
+    segmentation: Any,
+    *,
+    cloud_of: Callable[[Any], Any],
+    estimate_obb: Callable[[Any], Any],
+) -> dict[str, Any]:
+    """One candidate of a text segmentation, with the geometry of the points under its mask.
+
+    What the segmentation says: ``index`` (its place in the service's order),
+    ``score``, ``box_xyxy`` (x_min, y_min, x_max, y_max in pixels of the
+    camera image) and ``mask_pixels``. What the depth under the mask says:
+    the fields of :func:`friday_agent.geometry_stats.describe_points`, in the
+    frame of the point cloud. A candidate whose mask has no point with a
+    valid depth carries every geometry field as None, ``point_count`` 0 and
+    ``geometry_error`` with the type of the exception.
+
+    The same function serves a check during an episode and the recomputation
+    of a recorded request from its recorded mask and depth
+    (:mod:`friday_agent.replay`).
+    """
+    candidate: dict[str, Any] = {
+        "index": index,
+        "score": float(segmentation.score),
+        "box_xyxy": None if segmentation.box_xyxy is None else _floats(segmentation.box_xyxy),
+        "mask_pixels": int(np.count_nonzero(segmentation.mask)),
+        **NO_GEOMETRY,
+    }
+    try:
+        cloud = cloud_of(segmentation)
+        candidate.update(describe_points(cloud.points, cloud.frame, estimate_obb=estimate_obb))
+    except Exception as error:  # noqa: BLE001 - one candidate without geometry does not fail the feature
+        candidate["geometry_error"] = type(error).__name__
+    return candidate
+
+
 def segment_text_geometry(host: FeatureHost, entry: Mapping[str, Any]) -> dict[str, Any]:
     """One text segmentation of the camera's newest frame, and the geometry of each candidate.
 
-    A candidate: its index in the service's order, its score, its box in
-    pixels, the number of mask pixels, and -- from the depth under the mask --
-    the number of points, their centre and the extents of their box in the
-    robot's base frame. A candidate whose geometry cannot be computed is told
-    without it, with the type of the exception. When the service answered
-    and found nothing for the text, that is an answer: no candidate.
+    The candidates are told by :func:`candidate_of`; ``geometry_schema`` says
+    which description of the geometry the value carries. When the service
+    answered and found nothing for the text, that is an answer: no candidate.
     """
     found = host._segment_text(entry["camera"], entry["prompt"])
     if not found.ok:
         nothing_found = found.error is not None and found.error.code == ErrorCode.NO_SEGMENTATION
-        return {"ok": nothing_found, "candidates": ()}
-    candidates = []
-    for index, segmentation in enumerate(tuple(found.segmentations)[:MAX_CANDIDATES]):
-        candidate: dict[str, Any] = {
-            "index": index,
-            "score": float(segmentation.score),
-            "box_xyxy": None if segmentation.box_xyxy is None else _floats(segmentation.box_xyxy),
-            "mask_pixels": int(np.count_nonzero(segmentation.mask)),
-            "point_count": 0,
-            "center_xyz": None,
-            "extents_xyz": None,
-            "frame": None,
-        }
-        try:
-            cloud = host._mask_to_point_cloud(segmentation, entry["camera"])
-            geometry = host._estimate_geometry(cloud)
-            candidate.update(
-                point_count=int(len(cloud.points)) if geometry.point_count is None else int(geometry.point_count),
-                center_xyz=_floats(geometry.pose.position),
-                extents_xyz=_floats(geometry.extents),
-                frame=geometry.pose.frame,
-            )
-        except Exception as error:  # noqa: BLE001 - one candidate without geometry does not fail the feature
-            candidate["geometry_error"] = type(error).__name__
-        candidates.append(candidate)
-    return {"ok": True, "candidates": tuple(candidates)}
+        return {"ok": nothing_found, "candidates": (), "geometry_schema": GEOMETRY_SCHEMA}
+    candidates = tuple(
+        candidate_of(
+            index,
+            segmentation,
+            cloud_of=lambda found_one: host._mask_to_point_cloud(found_one, entry["camera"]),
+            estimate_obb=host._estimate_geometry,
+        )
+        for index, segmentation in enumerate(tuple(found.segmentations)[:MAX_CANDIDATES])
+    )
+    return {"ok": True, "candidates": candidates, "geometry_schema": GEOMETRY_SCHEMA}
 
 
 # The fixed modules, by the name a declaration uses. Adding one is a change of the framework.
@@ -177,7 +196,7 @@ class FeatureHost:
         elif self._per_feature.get(key, 0) >= entry.get("max_requests", self.limits.perception_requests_per_episode):
             refused = "request_limit:feature"
         if refused is not None:
-            value = {**asked, "ok": False, "candidates": (), "request_index": None}
+            value = {**asked, "ok": False, "candidates": (), "geometry_schema": GEOMETRY_SCHEMA, "request_index": None}
             return self._told(spec, entry, value, time_s, valid=False, source=refused, wall_ms=0.0)
 
         self._requests += 1
@@ -187,7 +206,7 @@ class FeatureHost:
         try:
             computed = MODULES[entry["module"]](self, entry)
         except Exception as error:  # noqa: BLE001 - a failed request is told by its type; its text can name a host endpoint
-            computed = {"ok": False, "candidates": ()}
+            computed = {"ok": False, "candidates": (), "geometry_schema": GEOMETRY_SCHEMA}
             source = f"provider_raised:{type(error).__name__}"
         elapsed = self._clock() - started
         if source == "perception" and not computed["ok"]:

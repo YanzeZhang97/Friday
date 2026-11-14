@@ -36,6 +36,15 @@ in four episodes; **in all of them its completion judgement stayed `unknown` and
 (see "Continuation batch"). The sentence above, "No monitor has been written by an actor or run on the
 real simulator", describes the state before that evening.
 
+**Addition, 2026-11-14 02:00 CST: framework version 0.6.0 (uncommitted; 0.5.0 is commit `94b33f0`).**
+On the user's instruction of 2026-11-14 (about 00:55 CST) a second development round was opened, with
+three corrections by the framework made first on the CPU: the geometry a monitor feature tells of a
+candidate (it carried the sizes of an oriented box under a name that read as sizes along x, y and z,
+without the box's orientation), the host's evaluation of dropping (a height against the start is not a
+drop detector), and windows of their own for the frozen checks and the final report. The cumulative
+token allowance was raised from 2,000,000 to 3,000,000 with every earlier charge retained, and a
+four-hour development window was opened for this round. See "Round 2".
+
 ## What is in it
 
 | Module | What it does |
@@ -77,6 +86,13 @@ real simulator", describes the state before that evening.
 cd friday_agent
 env -u PYTHONPATH PYTEST_DISABLE_PLUGIN_AUTOLOAD=1 ../../ASPIRE-v1/.venv-libero/bin/python -B -m pytest -q
 ```
+
+2026-11-14 01:50 CST, framework 0.6.0 (code hash `e2d04102c2c5...`): **1653 passed** (1527 in `tests/unit`, 126 in
+`tests/contract`), ruff clean. New in 0.6.0: `test_geometry_stats.py` (30, rotated synthetic boxes and cylinders),
+`test_replay.py` (9), `test_disturbance_v2.py` (13), `test_ledger_rounds.py` (17), and additions to the feature,
+documentation, development and episode tests. The geometry, replay, ledger and development tests were written
+before the code and seen to fail first (the geometry and disturbance tests failed at import, the module
+being absent). No mutation run has been made on 0.6.0.
 
 2026-11-14 00:21 CST, framework 0.5.0: **1552 passed** (1426 in `tests/unit`, 126 in `tests/contract`), ruff clean;
 2026-11-13 22:49 CST, at commit `50cb7b7` (0.4.0): 1501 passed. Earlier:
@@ -906,6 +922,312 @@ Not shown:
   written; the reference values of the disturbance measurement are provisional; damage is not
   evaluated; no coordinator, verifier or final-report session has run in this cycle.
 
+## Round 2, 2026-11-14 (framework 0.6.0)
+
+The user's instruction of 2026-11-14, about 00:55 CST (in full in `docs/agents/agent-a.md`, A-0057;
+`PROJECT.md` D43): commit 0.5.0 (done, `94b33f0`); then a new round. First, on the CPU: fix the geometry
+contract of the feature interface and correct the drop evaluation. Then let the experimental agent
+diagnose and improve its monitor from the corrected documentation and the permitted public records,
+without task-specific fixes or hidden-state answers, keeping the control policy largely stable. A new
+budget (cumulative limit 3,000,000) and a new four-hour window after a readiness checkpoint; up to three
+development episodes; freeze; same-layout checks; report each outcome apart; keep every earlier bundle
+and result, and save any rescoring as a separate, versioned result.
+
+### 1. The geometry contract of a feature candidate (a correction by the framework)
+
+**What was wrong.** Until 0.5.0 a candidate of the feature module `segment_text_geometry` carried
+`center_xyz` and `extents_xyz`, documented as "metres, in `frame`, normally `robot_base`". Both came from
+upstream's PCA-oriented bounding box: `center_xyz` is the centre of that box, and `extents_xyz` are its
+three side lengths **along the box's own axes, ordered by decreasing variance of the points**. The
+orientation of the box was not handed over. Read as the name invites, as sizes along the robot frame's
+x, y and z, the three numbers are wrong whenever the box is turned or the thing is taller than it is
+wide: for something tall standing up, the first number is its height. The program-side tool
+`estimate_geometry` returns the same box with its pose, but upstream registers it without any text.
+
+**What a candidate carries now** (`geometry_schema` 2; `geometry_stats.describe_points`, called by
+`features.candidate_of`). From the segmentation: `index`, `score`, `box_xyxy` (x_min, y_min, x_max,
+y_max in pixels), `mask_pixels`. From the points under the mask, in `frame` (`robot_base`), all lengths
+in metres: `point_count`; `centroid_xyz_m` (mean); `median_xyz_m`; `aabb_min_xyz_m`, `aabb_max_xyz_m`,
+`aabb_size_xyz_m` (sizes along the frame's x, y, z); `p05_xyz_m`, `p95_xyz_m`, `p05_p95_size_xyz_m`
+(the 5th and 95th percentile along each axis and their difference); `obb_center_xyz_m`, `obb_size_m`
+(the sides of the oriented box along its own axes), `obb_axes_xyz` (those axes as unit vectors in the
+frame), `obb_quaternion_wxyz`, `obb_error`. The old two names are gone: nothing presents the oriented
+sizes as sizes along the frame. The definitions, the axis order and the statement that every point
+counts in the mean and in both boxes are in the monitor guide; `estimate_geometry` in `api.md` carries
+the matching note. The percentiles are an addition: a mask can hold pixels whose depth is not on the
+thing, and a monitor has no other way to see that (it gets no mask and no point cloud).
+
+**Generic.** The module knows no object, no task, no selector and no threshold; 5 and 95 are fixed
+percentiles of a description, not a parameter of a monitor.
+
+**Validated on the CPU with rotated synthetic shapes** (`tests/unit/test_geometry_stats.py`, 30 tests):
+a flat box (0.20 x 0.10 x 0.04 m) turned about the vertical by 30, 45, 60, 90 and 135 degrees keeps its
+oriented sizes and changes its sizes along the frame as the analytic formula says, and its told axes
+are its own; at 90 degrees its first oriented size is 0.20 while its size along x is 0.10; an upright
+cylinder's height is its first oriented size and its third size along the frame; a cylinder tilted by
+0 to 90 degrees tells its tilt by its first axis; for six random orientations the axes and the
+quaternion are one right-handed orientation and the box holds every point; a shift moves the positions
+and no size; with 2 % far points both boxes grow beyond 1.5 m while the percentile sizes and the median
+stay within a few per cent; points without a volume keep their frame statistics and have no oriented
+box; what is not a set of finite points is refused.
+
+**On the real records.** Recomputed from the recorded masks and depth, the oriented box of every one of
+the 172 feature requests of `drawer-dev-0004` equals what the record kept (860 candidates, largest
+difference 0.0 m). A live smoke on the real simulator with 0.6.0 (`monitor-smoke-060`, 01:38 CST, the
+operator's smoke monitor on the preflight scene; not a development episode) was valid; its three feature
+requests carry `geometry_schema` 2 and every field, and recompute exactly from their record.
+
+### 2. The evaluation of dropping, version 2 (a correction by the framework; host-only)
+
+Version 1 called an object dropped when its height fell a reference distance below its height at the
+start. That is a height against the start: it misses an object that is lifted and falls back onto the
+table, and it flags an object that is lowered in the hand to a lower place. Version 2
+(`disturbance.py`, reference with `evaluation_version: 2`, result in `disturbance.v2.json`):
+
+- the old measurement keeps its series under its own name (`height_below_start`), with an event
+  `below_start_height` that is a measurement, not an effect;
+- an object *moves with the hand* over a control step when it moved and its pose relative to the hand
+  (kept in the host's record) stayed the same within tolerances while within reach;
+- **dropped** = a descent of the reference size inside a run of steps over which the object did not
+  move with the hand, without a tilt during it; a descent while moving with the hand is controlled
+  lowering, whatever its size; an object is *handled* only when it also rose while moving with the hand
+  (something the hand holds can push an object along, which then moves as the hand does);
+- where the evidence does not decide, the answer is not forced: a free descent during a tilt is
+  **unknown** as a drop; without a relative pose dropping is **not evaluated**; an object that moved
+  with the hand without being lifted is reported as that, handling unknown; an object displaced while
+  nothing carried it is an effect, not a relocation;
+- an episode's verdict is `clean`, `effects` or `unknown`; every series is kept (tilt, displacement,
+  height, height below start, moves-with-hand).
+
+It reads poses, not contacts; that limit is stated in the module and in the host's reference. The
+reference values are the host's, registered on 2026-11-14 01:20 CST in the run directory before any
+episode of this round and before any earlier episode was scored under version 2
+(`host_only/evaluation-reference.md`, section 7; `disturbance_reference.v2.json`); none of them is in
+this repository. The seven earlier episodes were scored again into `disturbance.v2.json`; their
+`disturbance.json` (version 1) was verified unchanged. What version 2 says of them is told to the user
+in chat, as before.
+
+### 3. CPU diagnostics from a public record (`replay.py`)
+
+- `recompute_features(public_dir)`: every feature request of a record told again under the present
+  geometry description, from the mask of the recorded segmentation request and the depth, camera matrix
+  and camera pose of the frame of that control step. `agreement_with_record` compares with what the
+  record kept. An export can carry the result as `trace/features-recomputed.jsonl`.
+- `replay_monitor(public_dir, source, spec)`: a monitor judged again on the recorded control steps, in
+  the sandboxed monitor worker and through the same runner as in a run. **Open loop**: a request
+  changes nothing in the recorded trajectory, no hold and no confirming check follow a declaration. A
+  check whose feature the record does not hold is `unknown` and counted as not replayable.
+- Two self-checks on `drawer-dev-0004`: the recomputation is exact (above); and with the candidates as
+  recorded, the monitor that ran reproduces all 86 judgements of the record (19 `bottle_lying`, 1
+  `pull_stalled`, 2 cancels, 86 `unknown`).
+
+No simulator, no service, no model. It is the operator's tool: a role still has file tools only.
+
+### 4. The budget and the clock of the round
+
+Entered in the configuration (`configs/campaign-w0.yaml`, `campaign.APPROVED_W0`) and as entries of the
+append-only ledger; nothing earlier is rewritten (the first 29 lines of the ledger were compared with
+the copy taken before, byte for byte):
+
+| Entry | Time (CST, 2026-11-14) | What it says |
+| --- | --- | --- |
+| `allowance_amendment` | 01:37:47 | cumulative allowance 2,000,000 -> 3,000,000; 1,862,842 charged before, all retained; 1,137,158 left |
+| `development_round` | 01:37:48 | round 2: four hours, at most three development episodes, starts at the earlier of its first actor session or development reset after the readiness checkpoint; the earlier window (2026-11-13 15:39:59 to 23:39:59) stays on record |
+| `development_round_ready` | 01:42:36 | the readiness checkpoint: what was ready (sections 1 to 3, the live smoke, the ledger entries) |
+| `development_round_start` | 01:54:35 | the first actor session of the round: **window 01:54:35 to 05:54:35** |
+
+After the checkpoint and before the window started, one sentence of the actor's task was corrected (it
+said that every handed episode ran before the user's requirement was given; episode 0004 ran under it)
+and the workspace was prepared again; the code hash named in the checkpoint entry (`96fbe1db...`) is the
+one before that correction, the round runs on `e2d04102...`. Waiting counts once the window has started;
+preparation before it does not. An episode keeps its 30 minutes. The frozen checks have 120 minutes
+and the final report 60, each from entering the stage (`stage_start` entries; a check or a report
+session is refused after its window). The implementation effort is recorded as `xhigh` (the user's
+word of 2026-11-14; `max` until then).
+
+### 5. What the actor of the round is handed
+
+Session 0004 (`claude-opus-5-5`, `xhigh`, Team subscription, file tools only): the exports of the four
+development episodes on record (`drawer-collection`, `drawer-dev-0002`, `-0003`, `-0004`; 948 images,
+2,739 files), its own hand-over of session 0003, the one bit of episodes 0001 to 0003 (its reading of
+0004 is not with the host yet, so that bit is not released), the user's requirement word for word, the
+corrected `api.md` and monitor guide, and for episode 0004 `trace/features-recomputed.jsonl`. The task
+asks it to find, for every `unknown` check and every deviation event of the monitor that ran, why --
+from the recorded values, the recomputed ones, the overlays and the frames -- to revise the monitor,
+and to keep the program as it is except where the monitor or a needed recovery requires a change. It
+names no thing in the scene, no cause and no fix; the workspace was searched for the service address,
+host paths, object names of the simulator and words of the evaluation, and holds none.
+
+**Not handed:** the records of the three same-layout checks. Seeds 2 and 3 stay unseen by development,
+so that a later check on them is still a check; seed 1 repeats episode 0004 exactly.
+
+### 6. The fourth actor session (0004)
+
+2026-11-14 01:54:35 to 02:25:10 CST (30.6 minutes), `claude-opus-5-5`, effort `xhigh` sent, Claude Code
+2.1.325, status `ok`, no permission denial. Usage as the session returned it: input 162, cache creation
+508,923, output 192,077, cache read 23,434,624; **charged 701,162** (the estimate was 650,000; the
+session ran over its estimate and inside the allowance). Ledger after it: 2,564,004 of 3,000,000 used,
+**435,996 left**. It read 26 images; all 26 reads returned an image and all 26 quoted check codes belong
+to images that were delivered.
+
+Handed over: `program.py`, `monitor.py`, `monitor_spec.json`, `analysis.md`, `changes.md`,
+`effects.md`, `monitor_diagnosis.md` (kept in `records/2026-11-14-round-2/actor-session-0004/`).
+
+**What it found wrong with the monitor that ran, each from the record** (`monitor_diagnosis.md`; the
+numbering is the actor's):
+
+- **D1, the handle.** At every check where the middle handle was in plain view its candidate was passed
+  over, by the height test and the size test of the old source. The actor compared the recorded value
+  with the same request recomputed: the recorded centre was 10 cm below the median of the points and
+  the recorded longest side 0.28 m against a spread of 0.085 m, "a few depth pixels at the mask edge,
+  behind the bar". It writes that it had read the old guide as giving sizes along x, y, z. Change: the
+  monitor reads the median and the 5th to 95th percentile only and never the oriented box.
+- **D2.** During the pull the old monitor bound fragments of 60 to 71 pixels at the edge of the covered
+  bar. Change: a minimum of mask pixels, points and score; progress from the hand while it holds.
+- **D3, the other object.** The real bottle (score 0.92) was passed over because its oriented box was
+  longer than the old limit; the best remaining score, a flat box with score 0.10, was taken and
+  tracked, and its oriented sizes passed the old "lying" test: 19 false events and one false cancel.
+  The real bottle was never watched. Change: a score floor, posture from the percentiles, tracking
+  among candidates that pass.
+- **D4.** No goal judgement, so no declaration. Change: besides D1, two added conditions for
+  `supported`.
+- **D5.** The stall cancel of episode 0004 was right but came 35 steps after the stop. Change: a second
+  stall rule on joint speed.
+- **D6.** The source and the declaration were written for the old feature form. Change: schema 2 only;
+  a candidate without those fields is skipped.
+
+It also wrote what it could not explain from the record (why oriented boxes changed between checks
+when nothing moved, among others).
+
+**The program** was kept, with two changes (`changes.md`). (1) The place height of the relocated thing:
+the actor found in the record of episode 0004 that the gripper had opened with the hand 8.9 mm above
+the height at which it had closed, and that every downward move had stopped 3 to 7 mm short, and set
+the place target 4 mm below the grasp height instead of 4 mm above, giving the user's requirement as
+the reason. (2) A check at the end that the relocated thing still stands where it was put, which only
+reports. Everything else is listed in `changes.md` as not changed, with the reason.
+
+### 7. The revised monitor judged again on the record of episode 0004 (CPU, before any episode)
+
+Open loop, on the public record of `drawer-dev-0004` with its feature requests told again
+(`records/2026-11-14-round-2/replay-drawer-dev-0004-with-the-monitor-of-session-0004.json`): 86 checks,
+all valid; **55 `not_supported`, 17 `unknown`, 14 `supported`** (the monitor that ran: 86 `unknown`);
+the first `supported` and the first `declare_done` at step 1460; no event about the other object; two
+`pull_stalled` cancels (steps 1360 and 1380; open loop, the recorded pull does not end at the first).
+The static checks of the hand-over (declaration, source, program) passed. This says what the monitor
+would have judged on that record; whether a run with it declares, holds and ends is section 8.
+
+### 8. The monitored development episode `drawer-dev-0005`
+
+Development reset 02:26:15 CST (entered in the ledger as reset 1 of 3 of round 2), 435 s of wall clock,
+valid, GPU 0 peak +829 MiB beside Molmo, no model call. 1,450 public control steps (episode 0004:
+1,720). What the public record shows:
+
+- **Program.** The relocation ran as in episode 0004 (`result: "placed"`); `place_target_dz` -0.004,
+  `release_dz` 0.0016 (episode 0004: the hand 8.9 mm above the grasp height at the release). The grasp
+  of the handle and the pull ran as before, hand travel with the handle 0.1612 m, the pull "cancelled
+  by the monitor". The program's result says `episode_ended_during_program: true`: the release, the
+  retreat and the raise ran, and the episode ended during the raise. The watch moves and the program's
+  new end check were not reached, so the end check has not run.
+- **Monitor.** 73 judgements, all valid (146 feature requests, all valid): **55 `not_supported`, 16
+  `unknown`, 2 `supported`**. The `unknown` checks are steps 100 and 160 and steps 1160 to 1420 (the
+  grasp of the handle, the pull, the release). One deviation event: `pull_stalled` at step 1360 with
+  `why: "joints still"`, with a `cancel`, which ended the pull. No event about the other object.
+- **Declaration.** `supported` at step 1440 (evidence: the handle 0.1464 m from its closed position,
+  the hand clear, 0.1612 m held), request `declare_done`; the action in flight was cancelled, the arm
+  held for 10 steps, the forced check at step 1450 said `supported` again; outcome `confirmed`.
+  **The episode ended `declared_done` with declaration `done`**, 1,460 steps sent.
+
+This is the first time on the real simulator that an actor's monitor judged something else than
+`unknown`, and the first time the path `supported` -> `declare_done` -> hold -> confirming check ->
+end as `declared_done` ran there. Replayed with the candidates as recorded, the monitor reproduces its
+72 scheduled judgements of this record, and the 146 feature requests recompute exactly (730 candidates).
+
+Whether the declaration was right, and what the episode did to the other objects, is the host's
+evaluation: told to the user in chat, not kept here.
+
+### 9. The bundle frozen, and the same-layout checks on seeds 1 to 3
+
+**Frozen** 02:34:09 CST as `host_only/dev/frozen-round-2.json` (label `round-2`): bundle
+`fd4bf4496d2e...`, program `b5e74bc6...`, monitor `f547b696...`, declaration `23109910...`, from session
+0004 as it ran in `drawer-dev-0005`. `frozen.json` of the first bundle has the same digest before and
+after. The round used one of its three development episodes: the 435,996 tokens left after session 0004
+do not cover another actor session and the final report, so no second revision was made.
+
+**The checks** ran the frozen bundle (the bundle hash of each equals the frozen one), each valid, with
+no model call, inside the window of the stage (`stage_start` 02:34:20, window to 04:34:20 CST; the
+last check ended 02:57:19). The start states of seeds 2 and 3 are the ones of the checks of the first
+bundle (`samelayout-seed-2`, `-3`), so the two bundles can be compared on the same starts; seed 1 is
+the start of `drawer-dev-0005`. What the public records show:
+
+| Check | Reset | Steps | Wall | Program | Monitor | End |
+| --- | --- | --- | --- | --- | --- | --- |
+| `round2-seed-1` | 02:34:18 | 1,450 | 428 s | as `drawer-dev-0005`, step for step: placed, 0.1612 m with the handle, pull cancelled by the monitor | 73 checks: 55 `not_supported`, 16 `unknown`, 2 `supported`; `pull_stalled` and cancel at 1360; `declare_done` at 1440, confirmed at 1450 | `declared_done`, `done` |
+| `round2-seed-2` | 02:41:30 | 1,914 | 525 s | placed; the pull ended "lost" at 0.1436 m, the re-grasp did not hold; release, raise, 8 watch moves; the program's end check ran (`standing_near: true`, moved 0.0) | 95 checks: 57 `not_supported`, 38 `unknown`, no `supported`; no event, no request | `program_end`, `unknown` |
+| `round2-seed-3` | 02:50:19 | 1,450 | 418 s | placed; 0.156 m with the handle, pull cancelled by the monitor | 73 checks: 57 `not_supported`, 14 `unknown`, 2 `supported`; `pull_stalled` ("no motion since step 1340") and cancel at 1360; `declare_done` at 1440, confirmed at 1450 | `declared_done`, `done` |
+
+**Why seed 2 stayed `unknown`, as far as the public record tells.** The monitor measures the handle
+against a closed position of y -0.1515, the one of the development start. On seed 2 it saw the closed
+handle at y -0.1688 and read that as an opening of -0.0173; at the end it saw the handle at y -0.0187
+and read 0.1328, under its own 0.14. Against the closed position it saw on that start, the handle had
+moved 0.150 m. On seed 3 the same offset was 0.0154 and the opening read 0.1428: it declared with
+2.8 mm to spare. The reference for "closed" did not follow a start that is shifted by 1.5 to 1.7 cm.
+That is a limit of the actor's monitor as written, found in the checks; the checks were not shown to
+the actor, and nothing was changed after the freeze.
+
+No event about another object was reported in any of the four runs of this bundle; in the first bundle
+the same seed-1 start gave 19 `bottle_lying` events and a cancel.
+
+### 10. The final report of the round: started, interrupted
+
+The final-report session (`final_report`, phase `report`) was handed the public exports of
+`drawer-dev-0005` and the three checks (1,656 images), the hand-over of session 0004 and the replay of
+section 7; the workspace holds nothing of the host's evaluation (searched). It started 03:09:37 CST
+(`stage_start` of the final report and `session_start` in the ledger). The machine went down shortly
+after: the ledger has no end entry for the session, no report was written, and what the session used
+is not recorded there. At the time of this commit the ledger is blocked by that open session; its
+reconciliation and a new report session are the user's instruction of 2026-11-14 about 15:20 CST and
+are recorded after this commit.
+
+### 11. What round 2 shows, and what it does not
+
+**Shows.**
+
+- With the corrected description of a candidate's geometry and the recorded requests told again, one
+  actor session found from the public record why its monitor had judged nothing (it had read the centre
+  and the sides of an oriented box as a position and sizes along x, y, z, and the boxes were stretched by
+  depth at the mask edges) and why it had watched the wrong thing (the right candidate was passed over
+  by a size limit, and the best remaining score was taken without a floor). Nothing told it either
+  cause; the task named no thing in the scene.
+- The revised monitor ran end to end on the real simulator: `not_supported` while the task was not
+  done, `supported` after it, a declaration, the hold, the confirming check, and an episode that ended
+  as declared, in the development episode and in two of the three checks. In those three runs it
+  reported no event about another object, and its one cancel per run ended the pull.
+- The program stayed as it was except for two changes the actor gave reasons for from the record; one
+  of them (the release height of the relocated thing) shows in the next record as the actor said it
+  would (`release_dz` 0.0016 against 8.9 mm).
+- The CPU diagnostics are exact where they can be checked: recorded feature requests recompute to the
+  recorded oriented box, and a replay with the candidates as recorded reproduces the recorded
+  judgements, on the record of the first bundle and on the record of this one.
+
+**Does not show.**
+
+- **A monitor that holds across the same-layout starts.** On seed 2 it declared nothing: its reference
+  for the closed position is the development start's, and on a start shifted by 1.7 cm its reading
+  stayed under its own threshold; on seed 3 it passed by 2.8 mm. Three starts of one layout, one of
+  them the development start, are not a rate.
+- **A declaration that was withdrawn, a premature one, or a monitor that says `not_supported` at the
+  end.** None of these happened; the withdrawal path has run on stand-ins only.
+- **A real effect on another object detected by the monitor.** There was none to detect in these runs;
+  the first bundle's false alerts are gone, which is not the same as a true alert seen.
+- **More than one revision.** The round had tokens for one actor session; two of its three development
+  episodes were not used. The seed-2 miss was found after the freeze and was not fed back.
+- **Anything beyond this task, this layout and this obstructing thing.**
+- **The program's end check** ran once (seed 2); in the other runs the episode ended by the declaration
+  before it.
+- Framework: the reduction of provider failures is still untested against a failing service; damage is
+  not evaluated; the evaluation of dropping reads poses, not contacts; `coordinator` and `verifier`
+  have not been run as roles; no mutation run was made on 0.6.0.
+
 ## Framework register
 
 Changes that the framework makes to what a program is given, or to how upstream behaves. Each is a
@@ -1009,6 +1331,15 @@ criterion or a recovery, and none is agent learning.
 | completion declarations, scored (0.5.0) | `completion_score.py`, see "What is in it". | Item 5 of the instruction. |
 | check codes per episode (0.5.0) | In a hand-over with several episodes each episode's images are coded with a key derived from the host's key and the episode's name. | Found in actor session 0003: images of the same relative name in two episodes had the same code, so a code quoted for one also matched the other, and the delivery report listed seven images as quoted but not read. All seven were namesakes of delivered images. A correction of the framework's own check. |
 | freeze and check (0.5.0) | `development.freeze_bundle` records once the bundle hash and the digests of what a session handed over, as it ran in a valid development episode. `development.check_plan` and the plan purpose `frozen_check` run that bundle on another seed of the same layout: refused before a reset when the bundle is another one, no entry in the ledger, not an episode of a batch, measured like a development episode. | Item 5: the bundle is frozen for the checks on seeds 1 to 3, described as same-layout checks. |
+| geometry of a candidate (0.6.0, a correction) | `geometry_stats.describe_points`: a feature candidate carries the statistics of its points along the frame's axes (mean, median, smallest, largest, size, 5th and 95th percentile) and the oriented box with its centre, its sides along its own axes, those axes and the quaternion, each named with its unit; `geometry_schema` 2 in the value. `center_xyz` and `extents_xyz` are gone. The monitor guide defines every field and says what the two old fields of earlier records were; `api.md` says at `estimate_geometry` that its extents are along the box's own axes in the order of decreasing spread. Upstream's box is unchanged. | The user's instruction of 2026-11-14, item 1. The old name and text presented oriented sizes as sizes along x, y, z without the orientation: found by the operator after the continuation batch, where the actor's notes say it could not tell how the two fields were computed. Generic: no object, no selector, no threshold. |
+| dropping, evaluated as what it is (0.6.0, a correction; host-only) | `disturbance.py` version 2, see "Round 2", section 2. Version 1 stays as it was and its results are not rewritten. | The user's instruction of 2026-11-14, item 2. |
+| CPU diagnostics from a record (0.6.0) | `replay.py`: feature requests told again from their recorded masks and depth; a monitor judged again, open loop, in the sandboxed worker. An export can carry the requests told again. | Item 5 of the instruction ("use recorded public inputs for CPU diagnostics where possible") and item 3 (the actor is given candidate features under the corrected description). |
+| a raised allowance, a further round (0.6.0) | `ledger.amend_allowance`, `authorize_development_round`, `declare_round_ready`: entries; the first line and every charge stay. The configuration and the ledger have to name the same allowance before anything is charged; a round binds development by its checkpoint, its window and its number of resets. | Item 4 of the instruction. |
+| windows of the stages after development (0.6.0, a correction) | `ledger.enter_stage`: the frozen checks (120 minutes) and the final report (60) each have a window from entering the stage; a check or a report session is refused after it. A frozen check given the ledger enters the stage once and is still not a development reset. | The runbook named these allowances; until 0.6.0 no code held a run to them. Item 4 of the instruction keeps them. |
+| a later frozen bundle (0.6.0) | `freeze_bundle(label=...)` and `check_plan(label=...)`: the bundle of a later round is recorded in `frozen-<label>.json`; `frozen.json` of the first is never replaced. | "Preserve all earlier bundles and results." |
+| a session scoped to the monitor (0.6.0) | `prepare_workspace(monitor_revision=True, recompute_features=True)`: the task asks for the reasons of every `unknown` check and every deviation event of the monitor that ran, from the record, for a revised monitor, a `monitor_diagnosis.md`, and a program that stays as it is except where the monitor or a needed recovery requires a change. It names no thing, no cause and no fix (tested). | Item 3 of the instruction. |
+| the final report of a round (0.6.0) | `development.prepare_report` and `run_report`: a session of the role `final_report` (phase `report`) is handed public exports, the hosts' copies of the round's hand-overs, the released feedback and replays; nothing of the host's evaluation. | Item 4: the final report draws on the shared balance and has its own window. |
+| a run under another name (0.6.0) | `libero_episode --name`: a plan can be run again under a name of its own, because a record directory is written once. | To run the monitor smoke again under 0.6.0. |
 
 ## Known limits
 
@@ -1126,3 +1457,11 @@ version: everything else in the list; a completion monitor that reaches a judgem
 continuation batch shows, and what it does not"); the disturbance and completion scores are computed
 by their own commands after an episode and are not yet part of the run entry's summary; a frozen bundle
 is named by one record, so a second frozen bundle needs a place of its own.
+
+**Addition, 2026-11-14 02:00 CST (0.6.0).** Done since: a replay tool exists for the operator (not for
+a role; see "Round 2", section 3). New limits of this version: the corrected geometry description has
+run live in one smoke episode before the round's first development episode; the evaluation of dropping
+reads poses and not contacts (a slow slide in a grasp counts as carried; "handled" needs a lift); the
+replay is open loop and replays only the texts, cameras and steps the record holds; the windows of the
+frozen checks and of the final report are enforced when the ledger is given to the run, which the
+driver's commands do.

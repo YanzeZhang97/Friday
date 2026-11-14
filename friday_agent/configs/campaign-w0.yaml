@@ -17,18 +17,19 @@
 schema_version: 1
 campaign: w0-first-drawer
 recorded:
-  date: "2026-11-13"
+  date: "2026-11-14"
   by: "Agent A"
   sources:
     - "the user's message of 2026-11-12 ('Please start', decisions 1 to 6)"
     - "the user's budget decision of 2026-11-11, as recorded in plan v0.8.1"
     - "the user's ruling of 2026-11-13 ('2. Do it'): a second small subscription rehearsal, to try the corrections of framework 0.2.1"
     - "the user's instruction of 2026-11-13, about 14:45 CST (PROJECT.md D41; in full in docs/agents/agent-a.md A-0053), items 2 to 4: the development clock is amended, monitoring parameters are the monitor declarations' own"
+    - "the user's instruction of 2026-11-14, about 00:55 CST (PROJECT.md D43; in full in docs/agents/agent-a.md A-0057), item 4 and the last paragraph: the shared allowance is raised to 3,000,000 with every earlier charge retained; a second development round of four hours and at most three episodes; the frozen checks keep 120 minutes and the final report 60; implementation effort xhigh"
 
 # Decision 1. Who builds Friday. Never an experimental role.
 implementation:
   model: claude-fable-5-2
-  effort: max            # as ruled; the session's actual setting is told by the user, it cannot be read from inside a session
+  effort: xhigh          # the user's word of 2026-11-14; `max` until then (decision 1). It cannot be read from inside a session
   usage_ledger: separate # implementation usage is recorded apart and is not charged to `budget`
 
 # Decision 2. Every offline experimental LLM role.
@@ -61,7 +62,15 @@ access:
 
 # Decision 5. One allowance for the whole experimental cycle.
 budget:
-  shared_tokens: 2000000
+  # The cumulative limit of the cycle. It was 2,000,000 until the user's instruction of
+  # 2026-11-14 (item 4) raised it to 3,000,000. Every earlier charge is retained: the ledger
+  # keeps its first line with the earlier number and gets one more entry for the amendment.
+  shared_tokens: 3000000
+  amendments:
+    - date: "2026-11-14"
+      from_tokens: 2000000
+      to_tokens: 3000000
+      earlier_charges: retained
   counting: cache_reads_excluded   # the convention of plan v0.8.1
   keep_full_usage: true            # complete usage records are kept beside the counted number
   covers: [rehearsal, offline_analysis, revisions, all_experimental_roles, subcalls, retries, final_report]
@@ -95,6 +104,30 @@ development_clock:
     window_starts_at: first_development_actor_session_after_interfaces_ready
     original_start_preserved: true
     charges_and_history_retained: true
+  # The user's instruction of 2026-11-14, item 4: a second round with a window of its own.
+  # The eight-hour window above ran from 2026-11-13 15:39:59 to 23:39:59 CST and stays in the
+  # ledger as it is. The round's window starts at the earlier of its first actor session or
+  # its first development reset, after the operator's readiness checkpoint (the CPU
+  # corrections are ready); preparation is not in it, and once it has started waiting is.
+  # The ledger records the checkpoint and the absolute start and end.
+  rounds:
+    - round: 2
+      date: "2026-11-14"
+      hours: 4
+      development_episodes: 3
+      starts_at: earlier_of_first_actor_session_or_development_reset_after_readiness_checkpoint
+      preparation_counts: false
+      waiting_counts_once_started: true
+      previous_clock_preserved: true
+      charges_and_history_retained: true
+
+# Runbook, section 4, kept by the user's instruction of 2026-11-14 (item 4): after development
+# the frozen checks have 120 minutes and the final report 60, each counted from entering the
+# stage. An episode keeps its own wall clock of 30 minutes (in each plan).
+after_development:
+  frozen_checks_minutes: 120
+  final_report_minutes: 60
+  each_starts_at: entering_the_stage
 
 # The user's instruction of 2026-11-13, items 2 and 3. Thresholds, temporal windows,
 # confirmation rules and perception schedules are parameters of a monitor's declaration and

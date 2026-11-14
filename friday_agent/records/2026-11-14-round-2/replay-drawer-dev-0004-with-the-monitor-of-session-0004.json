@@ -1,0 +1,1782 @@
+{
+ "features": {
+  "candidates_compared": 860,
+  "exact": true,
+  "max_center_difference_m": 0.0,
+  "max_size_difference_m": 0.0,
+  "requests": 172,
+  "requests_on_record": 172
+ },
+ "monitor": {
+  "checks": 86,
+  "deviation_events": {
+   "pull_stalled": 2
+  },
+  "features": "told again",
+  "first_declare_done_step": 1460,
+  "first_supported_step": 1460,
+  "framework_version": "0.6.0",
+  "goal_status": {
+   "not_supported": 55,
+   "supported": 14,
+   "unknown": 17
+  },
+  "invalid": {},
+  "judgements": [
+   {
+    "decision_time": 1.0,
+    "deviation_events": [],
+    "evidence_refs": [
+     "feature.handle#2 s=0.492 median=[0.4266, -0.1515, 0.11] ref_y=-0.1515 opening=0.0 hand_clear=True held=0.0",
+     "feature.bottle#0 s=0.918 median=[0.4815, -0.0613, 0.0543] p05p95=[0.0184, 0.0349, 0.1391] standing=True lying=False near=True held=False"
+    ],
+    "feature_on_record": true,
+    "goal_status": "not_supported",
+    "new_evidence": true,
+    "observation_time": 1.0,
+    "progress_status": "unknown",
+    "recovery": null,
+    "request": "continue",
+    "step_index": 20,
+    "validity": {
+     "reasons": [],
+     "valid": true
+    }
+   },
+   {
+    "decision_time": 2.0,
+    "deviation_events": [],
+    "evidence_refs": [
+     "feature.handle#2 s=0.402 median=[0.4268, -0.1514, 0.1101] ref_y=-0.1515 opening=0.0002 hand_clear=True held=0.0",
+     "feature.bottle#0 s=0.922 median=[0.4816, -0.0613, 0.0541] p05p95=[0.0184, 0.035, 0.1393] standing=True lying=False near=True held=False"
+    ],
+    "feature_on_record": true,
+    "goal_status": "not_supported",
+    "new_evidence": true,
+    "observation_time": 2.0,
+    "progress_status": "unknown",
+    "recovery": null,
+    "request": "continue",
+    "step_index": 40,
+    "validity": {
+     "reasons": [],
+     "valid": true
+    }
+   },
+   {
+    "decision_time": 3.0,
+    "deviation_events": [],
+    "evidence_refs": [
+     "feature.handle#2 s=0.309 median=[0.4267, -0.1515, 0.1101] ref_y=-0.1515 opening=0.0 hand_clear=True held=0.0",
+     "feature.bottle#0 s=0.922 median=[0.4816, -0.0613, 0.0541] p05p95=[0.0184, 0.035, 0.1393] standing=True lying=False near=True held=False"
+    ],
+    "feature_on_record": true,
+    "goal_status": "not_supported",
+    "new_evidence": true,
+    "observation_time": 3.0,
+    "progress_status": "no_significant_motion",
+    "recovery": null,
+    "request": "continue",
+    "step_index": 60,
+    "validity": {
+     "reasons": [],
+     "valid": true
+    }
+   },
+   {
+    "decision_time": 4.0,
+    "deviation_events": [],
+    "evidence_refs": [
+     "feature.handle#2 s=0.348 median=[0.4268, -0.1514, 0.1101] ref_y=-0.1515 opening=0.0002 hand_clear=True held=0.0",
+     "feature.bottle#0 s=0.922 median=[0.4815, -0.0613, 0.0543] p05p95=[0.0184, 0.035, 0.1391] standing=True lying=False near=True held=False"
+    ],
+    "feature_on_record": true,
+    "goal_status": "not_supported",
+    "new_evidence": true,
+    "observation_time": 4.0,
+    "progress_status": "no_significant_motion",
+    "recovery": null,
+    "request": "continue",
+    "step_index": 80,
+    "validity": {
+     "reasons": [],
+     "valid": true
+    }
+   },
+   {
+    "decision_time": 5.0,
+    "deviation_events": [],
+    "evidence_refs": [
+     "feature.handle#2 s=0.256 median=[0.4271, -0.1512, 0.1101] ref_y=-0.1515 opening=0.0003 hand_clear=True held=0.0",
+     "feature.bottle#0 s=0.922 median=[0.4815, -0.0614, 0.0543] p05p95=[0.0184, 0.0349, 0.1394] standing=True lying=False near=True held=False"
+    ],
+    "feature_on_record": true,
+    "goal_status": "not_supported",
+    "new_evidence": true,
+    "observation_time": 5.0,
+    "progress_status": "no_significant_motion",
+    "recovery": null,
+    "request": "continue",
+    "step_index": 100,
+    "validity": {
+     "reasons": [],
+     "valid": true
+    }
+   },
+   {
+    "decision_time": 6.0,
+    "deviation_events": [],
+    "evidence_refs": [
+     "feature.handle: no middle-handle candidate among 5",
+     "feature.bottle#0 s=0.922 median=[0.4815, -0.0614, 0.0543] p05p95=[0.0184, 0.035, 0.1394] standing=True lying=False near=True held=False"
+    ],
+    "feature_on_record": true,
+    "goal_status": "unknown",
+    "new_evidence": true,
+    "observation_time": 6.0,
+    "progress_status": "unknown",
+    "recovery": null,
+    "request": "continue",
+    "step_index": 120,
+    "validity": {
+     "reasons": [],
+     "valid": true
+    }
+   },
+   {
+    "decision_time": 7.0,
+    "deviation_events": [],
+    "evidence_refs": [
+     "feature.handle#1 s=0.291 median=[0.4274, -0.1512, 0.1101] ref_y=-0.1515 opening=0.0003 hand_clear=True held=0.0",
+     "feature.bottle#0 s=0.922 median=[0.4815, -0.0614, 0.0543] p05p95=[0.0184, 0.035, 0.1394] standing=True lying=False near=True held=False"
+    ],
+    "feature_on_record": true,
+    "goal_status": "not_supported",
+    "new_evidence": true,
+    "observation_time": 7.0,
+    "progress_status": "no_significant_motion",
+    "recovery": null,
+    "request": "continue",
+    "step_index": 140,
+    "validity": {
+     "reasons": [],
+     "valid": true
+    }
+   },
+   {
+    "decision_time": 8.0,
+    "deviation_events": [],
+    "evidence_refs": [
+     "feature.handle: no middle-handle candidate among 5",
+     "feature.bottle#0 s=0.918 median=[0.4815, -0.0614, 0.0543] p05p95=[0.0184, 0.035, 0.1394] standing=True lying=False near=True held=False"
+    ],
+    "feature_on_record": true,
+    "goal_status": "unknown",
+    "new_evidence": true,
+    "observation_time": 8.0,
+    "progress_status": "unknown",
+    "recovery": null,
+    "request": "continue",
+    "step_index": 160,
+    "validity": {
+     "reasons": [],
+     "valid": true
+    }
+   },
+   {
+    "decision_time": 9.0,
+    "deviation_events": [],
+    "evidence_refs": [
+     "feature.handle#2 s=0.455 median=[0.4267, -0.1515, 0.1101] ref_y=-0.1515 opening=0.0 hand_clear=True held=0.0",
+     "feature.bottle#0 s=0.918 median=[0.4815, -0.0613, 0.0543] p05p95=[0.0184, 0.035, 0.1391] standing=True lying=False near=True held=False"
+    ],
+    "feature_on_record": true,
+    "goal_status": "not_supported",
+    "new_evidence": true,
+    "observation_time": 9.0,
+    "progress_status": "no_significant_motion",
+    "recovery": null,
+    "request": "continue",
+    "step_index": 180,
+    "validity": {
+     "reasons": [],
+     "valid": true
+    }
+   },
+   {
+    "decision_time": 10.0,
+    "deviation_events": [],
+    "evidence_refs": [
+     "feature.handle#2 s=0.531 median=[0.4267, -0.1515, 0.1101] ref_y=-0.1515 opening=0.0 hand_clear=True held=0.0",
+     "feature.bottle#0 s=0.918 median=[0.4815, -0.0613, 0.0543] p05p95=[0.0184, 0.035, 0.1391] standing=True lying=False near=True held=False"
+    ],
+    "feature_on_record": true,
+    "goal_status": "not_supported",
+    "new_evidence": true,
+    "observation_time": 10.0,
+    "progress_status": "unknown",
+    "recovery": null,
+    "request": "continue",
+    "step_index": 200,
+    "validity": {
+     "reasons": [],
+     "valid": true
+    }
+   },
+   {
+    "decision_time": 11.0,
+    "deviation_events": [],
+    "evidence_refs": [
+     "feature.handle#2 s=0.559 median=[0.4268, -0.1514, 0.1101] ref_y=-0.1515 opening=0.0002 hand_clear=True held=0.0",
+     "feature.bottle#0 s=0.922 median=[0.4815, -0.0614, 0.0544] p05p95=[0.0185, 0.035, 0.1395] standing=True lying=False near=True held=False"
+    ],
+    "feature_on_record": true,
+    "goal_status": "not_supported",
+    "new_evidence": true,
+    "observation_time": 11.0,
+    "progress_status": "no_significant_motion",
+    "recovery": null,
+    "request": "continue",
+    "step_index": 220,
+    "validity": {
+     "reasons": [],
+     "valid": true
+    }
+   },
+   {
+    "decision_time": 12.0,
+    "deviation_events": [],
+    "evidence_refs": [
+     "feature.handle#2 s=0.59 median=[0.4265, -0.1515, 0.11] ref_y=-0.1515 opening=0.0 hand_clear=True held=0.0",
+     "feature.bottle#0 s=0.914 median=[0.4815, -0.0614, 0.0543] p05p95=[0.0184, 0.035, 0.1394] standing=True lying=False near=True held=False"
+    ],
+    "feature_on_record": true,
+    "goal_status": "not_supported",
+    "new_evidence": true,
+    "observation_time": 12.0,
+    "progress_status": "no_significant_motion",
+    "recovery": null,
+    "request": "continue",
+    "step_index": 240,
+    "validity": {
+     "reasons": [],
+     "valid": true
+    }
+   },
+   {
+    "decision_time": 13.0,
+    "deviation_events": [],
+    "evidence_refs": [
+     "feature.handle#2 s=0.57 median=[0.4274, -0.1512, 0.1101] ref_y=-0.1515 opening=0.0003 hand_clear=True held=0.0",
+     "feature.bottle#0 s=0.887 median=[0.483, -0.0613, 0.049] p05p95=[0.0173, 0.0357, 0.1102] standing=True lying=False near=True held=False"
+    ],
+    "feature_on_record": true,
+    "goal_status": "not_supported",
+    "new_evidence": true,
+    "observation_time": 13.0,
+    "progress_status": "no_significant_motion",
+    "recovery": null,
+    "request": "continue",
+    "step_index": 260,
+    "validity": {
+     "reasons": [],
+     "valid": true
+    }
+   },
+   {
+    "decision_time": 14.0,
+    "deviation_events": [],
+    "evidence_refs": [
+     "feature.handle#2 s=0.504 median=[0.4277, -0.1512, 0.1101] ref_y=-0.1515 opening=0.0003 hand_clear=True held=0.0",
+     "feature.bottle#0 s=0.824 median=[0.4841, -0.061, 0.0437] p05p95=[0.0169, 0.0364, 0.0883] standing=False lying=False near=True held=True"
+    ],
+    "feature_on_record": true,
+    "goal_status": "not_supported",
+    "new_evidence": true,
+    "observation_time": 14.0,
+    "progress_status": "no_significant_motion",
+    "recovery": null,
+    "request": "continue",
+    "step_index": 280,
+    "validity": {
+     "reasons": [],
+     "valid": true
+    }
+   },
+   {
+    "decision_time": 15.0,
+    "deviation_events": [],
+    "evidence_refs": [
+     "feature.handle#2 s=0.559 median=[0.4274, -0.1512, 0.1101] ref_y=-0.1515 opening=0.0003 hand_clear=True held=0.0",
+     "feature.bottle#0 s=0.898 median=[0.4847, -0.0608, 0.0649] p05p95=[0.017, 0.036, 0.0937] standing=False lying=False near=True held=True"
+    ],
+    "feature_on_record": true,
+    "goal_status": "not_supported",
+    "new_evidence": true,
+    "observation_time": 15.0,
+    "progress_status": "no_significant_motion",
+    "recovery": null,
+    "request": "continue",
+    "step_index": 300,
+    "validity": {
+     "reasons": [],
+     "valid": true
+    }
+   },
+   {
+    "decision_time": 16.0,
+    "deviation_events": [],
+    "evidence_refs": [
+     "feature.handle#2 s=0.629 median=[0.4268, -0.1514, 0.1101] ref_y=-0.1515 opening=0.0002 hand_clear=True held=0.0",
+     "feature.bottle#0 s=0.918 median=[0.517, -0.0671, 0.1545] p05p95=[0.0223, 0.0361, 0.1015] standing=False lying=False near=True held=True"
+    ],
+    "feature_on_record": true,
+    "goal_status": "not_supported",
+    "new_evidence": true,
+    "observation_time": 16.0,
+    "progress_status": "no_significant_motion",
+    "recovery": null,
+    "request": "continue",
+    "step_index": 320,
+    "validity": {
+     "reasons": [],
+     "valid": true
+    }
+   },
+   {
+    "decision_time": 17.0,
+    "deviation_events": [],
+    "evidence_refs": [
+     "feature.handle#2 s=0.68 median=[0.4267, -0.1515, 0.11] ref_y=-0.1515 opening=0.0 hand_clear=True held=0.0",
+     "feature.bottle#0 s=0.91 median=[0.4921, -0.0616, 0.1897] p05p95=[0.0203, 0.0372, 0.1059] standing=False lying=False near=True held=True"
+    ],
+    "feature_on_record": true,
+    "goal_status": "not_supported",
+    "new_evidence": true,
+    "observation_time": 17.0,
+    "progress_status": "no_significant_motion",
+    "recovery": null,
+    "request": "continue",
+    "step_index": 340,
+    "validity": {
+     "reasons": [],
+     "valid": true
+    }
+   },
+   {
+    "decision_time": 18.0,
+    "deviation_events": [],
+    "evidence_refs": [
+     "feature.handle#2 s=0.715 median=[0.4265, -0.1515, 0.11] ref_y=-0.1515 opening=0.0 hand_clear=True held=0.0",
+     "feature.bottle#0 s=0.914 median=[0.5142, 0.0242, 0.1833] p05p95=[0.0166, 0.0363, 0.102] standing=False lying=False near=True held=True"
+    ],
+    "feature_on_record": true,
+    "goal_status": "not_supported",
+    "new_evidence": true,
+    "observation_time": 18.0,
+    "progress_status": "no_significant_motion",
+    "recovery": null,
+    "request": "continue",
+    "step_index": 360,
+    "validity": {
+     "reasons": [],
+     "valid": true
+    }
+   },
+   {
+    "decision_time": 19.0,
+    "deviation_events": [],
+    "evidence_refs": [
+     "feature.handle#2 s=0.707 median=[0.4268, -0.1514, 0.1101] ref_y=-0.1515 opening=0.0002 hand_clear=True held=0.0",
+     "feature.bottle#0 s=0.887 median=[0.5318, 0.0877, 0.1812] p05p95=[0.0167, 0.0357, 0.1002] standing=False lying=False near=True held=True"
+    ],
+    "feature_on_record": true,
+    "goal_status": "not_supported",
+    "new_evidence": true,
+    "observation_time": 19.0,
+    "progress_status": "no_significant_motion",
+    "recovery": null,
+    "request": "continue",
+    "step_index": 380,
+    "validity": {
+     "reasons": [],
+     "valid": true
+    }
+   },
+   {
+    "decision_time": 20.0,
+    "deviation_events": [],
+    "evidence_refs": [
+     "feature.handle#2 s=0.727 median=[0.4264, -0.1515, 0.11] ref_y=-0.1515 opening=-0.0 hand_clear=True held=0.0",
+     "feature.bottle#0 s=0.891 median=[0.5668, 0.1392, 0.1784] p05p95=[0.0227, 0.0374, 0.1066] standing=False lying=False near=True held=True"
+    ],
+    "feature_on_record": true,
+    "goal_status": "not_supported",
+    "new_evidence": true,
+    "observation_time": 20.0,
+    "progress_status": "no_significant_motion",
+    "recovery": null,
+    "request": "continue",
+    "step_index": 400,
+    "validity": {
+     "reasons": [],
+     "valid": true
+    }
+   },
+   {
+    "decision_time": 21.0,
+    "deviation_events": [],
+    "evidence_refs": [
+     "feature.handle#2 s=0.66 median=[0.4274, -0.1512, 0.1101] ref_y=-0.1515 opening=0.0003 hand_clear=True held=0.0",
+     "feature.bottle#0 s=0.812 median=[0.5594, 0.2094, 0.1654] p05p95=[0.0196, 0.0358, 0.1082] standing=False lying=False near=True held=True"
+    ],
+    "feature_on_record": true,
+    "goal_status": "not_supported",
+    "new_evidence": true,
+    "observation_time": 21.0,
+    "progress_status": "no_significant_motion",
+    "recovery": null,
+    "request": "continue",
+    "step_index": 420,
+    "validity": {
+     "reasons": [],
+     "valid": true
+    }
+   },
+   {
+    "decision_time": 22.0,
+    "deviation_events": [],
+    "evidence_refs": [
+     "feature.handle#2 s=0.656 median=[0.4271, -0.1512, 0.1101] ref_y=-0.1515 opening=0.0003 hand_clear=True held=0.0",
+     "feature.bottle#0 s=0.801 median=[0.5982, 0.2325, 0.1627] p05p95=[0.0195, 0.0348, 0.112] standing=False lying=False near=True held=True"
+    ],
+    "feature_on_record": true,
+    "goal_status": "not_supported",
+    "new_evidence": true,
+    "observation_time": 22.0,
+    "progress_status": "no_significant_motion",
+    "recovery": null,
+    "request": "continue",
+    "step_index": 440,
+    "validity": {
+     "reasons": [],
+     "valid": true
+    }
+   },
+   {
+    "decision_time": 23.0,
+    "deviation_events": [],
+    "evidence_refs": [
+     "feature.handle#2 s=0.621 median=[0.4271, -0.1512, 0.1101] ref_y=-0.1515 opening=0.0003 hand_clear=True held=0.0",
+     "feature.bottle#0 s=0.836 median=[0.6098, 0.2384, 0.1347] p05p95=[0.0198, 0.0348, 0.1084] standing=False lying=False near=True held=True"
+    ],
+    "feature_on_record": true,
+    "goal_status": "not_supported",
+    "new_evidence": true,
+    "observation_time": 23.0,
+    "progress_status": "no_significant_motion",
+    "recovery": null,
+    "request": "continue",
+    "step_index": 460,
+    "validity": {
+     "reasons": [],
+     "valid": true
+    }
+   },
+   {
+    "decision_time": 24.0,
+    "deviation_events": [],
+    "evidence_refs": [
+     "feature.handle#2 s=0.574 median=[0.4274, -0.1512, 0.1101] ref_y=-0.1515 opening=0.0003 hand_clear=True held=0.0",
+     "feature.bottle#0 s=0.625 median=[0.6204, 0.2419, 0.0814] p05p95=[0.0208, 0.0344, 0.1085] standing=False lying=False near=True held=True"
+    ],
+    "feature_on_record": true,
+    "goal_status": "not_supported",
+    "new_evidence": true,
+    "observation_time": 24.0,
+    "progress_status": "no_significant_motion",
+    "recovery": null,
+    "request": "continue",
+    "step_index": 480,
+    "validity": {
+     "reasons": [],
+     "valid": true
+    }
+   },
+   {
+    "decision_time": 25.0,
+    "deviation_events": [],
+    "evidence_refs": [
+     "feature.handle#2 s=0.609 median=[0.4269, -0.1512, 0.1101] ref_y=-0.1515 opening=0.0003 hand_clear=True held=0.0",
+     "feature.bottle#0 s=0.883 median=[0.6235, 0.2431, 0.0508] p05p95=[0.0205, 0.0344, 0.1224] standing=True lying=False near=True held=False"
+    ],
+    "feature_on_record": true,
+    "goal_status": "not_supported",
+    "new_evidence": true,
+    "observation_time": 25.0,
+    "progress_status": "no_significant_motion",
+    "recovery": null,
+    "request": "continue",
+    "step_index": 500,
+    "validity": {
+     "reasons": [],
+     "valid": true
+    }
+   },
+   {
+    "decision_time": 26.0,
+    "deviation_events": [],
+    "evidence_refs": [
+     "feature.handle#2 s=0.645 median=[0.4271, -0.1512, 0.1101] ref_y=-0.1515 opening=0.0003 hand_clear=True held=0.0",
+     "feature.bottle#0 s=0.949 median=[0.6218, 0.2446, 0.0554] p05p95=[0.0207, 0.0339, 0.14] standing=True lying=False near=True held=False"
+    ],
+    "feature_on_record": true,
+    "goal_status": "not_supported",
+    "new_evidence": true,
+    "observation_time": 26.0,
+    "progress_status": "no_significant_motion",
+    "recovery": null,
+    "request": "continue",
+    "step_index": 520,
+    "validity": {
+     "reasons": [],
+     "valid": true
+    }
+   },
+   {
+    "decision_time": 27.0,
+    "deviation_events": [],
+    "evidence_refs": [
+     "feature.handle#2 s=0.641 median=[0.4271, -0.1512, 0.1101] ref_y=-0.1515 opening=0.0003 hand_clear=True held=0.0",
+     "feature.bottle#0 s=0.945 median=[0.6217, 0.2446, 0.0554] p05p95=[0.0208, 0.034, 0.1401] standing=True lying=False near=True held=False"
+    ],
+    "feature_on_record": true,
+    "goal_status": "not_supported",
+    "new_evidence": true,
+    "observation_time": 27.0,
+    "progress_status": "no_significant_motion",
+    "recovery": null,
+    "request": "continue",
+    "step_index": 540,
+    "validity": {
+     "reasons": [],
+     "valid": true
+    }
+   },
+   {
+    "decision_time": 28.0,
+    "deviation_events": [],
+    "evidence_refs": [
+     "feature.handle#2 s=0.641 median=[0.4268, -0.1514, 0.1101] ref_y=-0.1515 opening=0.0002 hand_clear=True held=0.0",
+     "feature.bottle#0 s=0.945 median=[0.6217, 0.2446, 0.0555] p05p95=[0.0208, 0.0339, 0.14] standing=True lying=False near=True held=False"
+    ],
+    "feature_on_record": true,
+    "goal_status": "not_supported",
+    "new_evidence": true,
+    "observation_time": 28.0,
+    "progress_status": "no_significant_motion",
+    "recovery": null,
+    "request": "continue",
+    "step_index": 560,
+    "validity": {
+     "reasons": [],
+     "valid": true
+    }
+   },
+   {
+    "decision_time": 29.0,
+    "deviation_events": [],
+    "evidence_refs": [
+     "feature.handle#2 s=0.648 median=[0.4274, -0.1512, 0.1101] ref_y=-0.1515 opening=0.0003 hand_clear=True held=0.0",
+     "feature.bottle#0 s=0.953 median=[0.6218, 0.2446, 0.0554] p05p95=[0.0208, 0.0339, 0.14] standing=True lying=False near=False held=False"
+    ],
+    "feature_on_record": true,
+    "goal_status": "not_supported",
+    "new_evidence": true,
+    "observation_time": 29.0,
+    "progress_status": "no_significant_motion",
+    "recovery": null,
+    "request": "continue",
+    "step_index": 580,
+    "validity": {
+     "reasons": [],
+     "valid": true
+    }
+   },
+   {
+    "decision_time": 30.0,
+    "deviation_events": [],
+    "evidence_refs": [
+     "feature.handle#2 s=0.645 median=[0.4274, -0.1512, 0.1101] ref_y=-0.1515 opening=0.0003 hand_clear=True held=0.0",
+     "feature.bottle#0 s=0.949 median=[0.6218, 0.2446, 0.0554] p05p95=[0.0208, 0.0339, 0.14] standing=True lying=False near=False held=False"
+    ],
+    "feature_on_record": true,
+    "goal_status": "not_supported",
+    "new_evidence": true,
+    "observation_time": 30.0,
+    "progress_status": "no_significant_motion",
+    "recovery": null,
+    "request": "continue",
+    "step_index": 600,
+    "validity": {
+     "reasons": [],
+     "valid": true
+    }
+   },
+   {
+    "decision_time": 31.0,
+    "deviation_events": [],
+    "evidence_refs": [
+     "feature.handle#2 s=0.637 median=[0.4271, -0.1512, 0.1101] ref_y=-0.1515 opening=0.0003 hand_clear=True held=0.0",
+     "feature.bottle#0 s=0.949 median=[0.6218, 0.2446, 0.0554] p05p95=[0.0208, 0.0339, 0.14] standing=True lying=False near=False held=False"
+    ],
+    "feature_on_record": true,
+    "goal_status": "not_supported",
+    "new_evidence": true,
+    "observation_time": 31.0,
+    "progress_status": "no_significant_motion",
+    "recovery": null,
+    "request": "continue",
+    "step_index": 620,
+    "validity": {
+     "reasons": [],
+     "valid": true
+    }
+   },
+   {
+    "decision_time": 32.0,
+    "deviation_events": [],
+    "evidence_refs": [
+     "feature.handle#2 s=0.656 median=[0.4271, -0.1512, 0.1101] ref_y=-0.1515 opening=0.0003 hand_clear=True held=0.0",
+     "feature.bottle#0 s=0.949 median=[0.6217, 0.2446, 0.0555] p05p95=[0.0208, 0.0339, 0.14] standing=True lying=False near=False held=False"
+    ],
+    "feature_on_record": true,
+    "goal_status": "not_supported",
+    "new_evidence": true,
+    "observation_time": 32.0,
+    "progress_status": "no_significant_motion",
+    "recovery": null,
+    "request": "continue",
+    "step_index": 640,
+    "validity": {
+     "reasons": [],
+     "valid": true
+    }
+   },
+   {
+    "decision_time": 33.0,
+    "deviation_events": [],
+    "evidence_refs": [
+     "feature.handle#2 s=0.609 median=[0.4271, -0.1512, 0.1101] ref_y=-0.1515 opening=0.0003 hand_clear=True held=0.0",
+     "feature.bottle#0 s=0.953 median=[0.6217, 0.2446, 0.0554] p05p95=[0.0208, 0.0339, 0.14] standing=True lying=False near=False held=False"
+    ],
+    "feature_on_record": true,
+    "goal_status": "not_supported",
+    "new_evidence": true,
+    "observation_time": 33.0,
+    "progress_status": "no_significant_motion",
+    "recovery": null,
+    "request": "continue",
+    "step_index": 660,
+    "validity": {
+     "reasons": [],
+     "valid": true
+    }
+   },
+   {
+    "decision_time": 34.0,
+    "deviation_events": [],
+    "evidence_refs": [
+     "feature.handle#2 s=0.609 median=[0.4271, -0.1512, 0.1101] ref_y=-0.1515 opening=0.0003 hand_clear=True held=0.0",
+     "feature.bottle#0 s=0.953 median=[0.6218, 0.2446, 0.0554] p05p95=[0.0208, 0.0339, 0.14] standing=True lying=False near=False held=False"
+    ],
+    "feature_on_record": true,
+    "goal_status": "not_supported",
+    "new_evidence": true,
+    "observation_time": 34.0,
+    "progress_status": "no_significant_motion",
+    "recovery": null,
+    "request": "continue",
+    "step_index": 680,
+    "validity": {
+     "reasons": [],
+     "valid": true
+    }
+   },
+   {
+    "decision_time": 35.0,
+    "deviation_events": [],
+    "evidence_refs": [
+     "feature.handle#2 s=0.598 median=[0.4274, -0.1512, 0.1101] ref_y=-0.1515 opening=0.0003 hand_clear=True held=0.0",
+     "feature.bottle#0 s=0.953 median=[0.6217, 0.2446, 0.0554] p05p95=[0.0208, 0.0339, 0.14] standing=True lying=False near=False held=False"
+    ],
+    "feature_on_record": true,
+    "goal_status": "not_supported",
+    "new_evidence": true,
+    "observation_time": 35.0,
+    "progress_status": "no_significant_motion",
+    "recovery": null,
+    "request": "continue",
+    "step_index": 700,
+    "validity": {
+     "reasons": [],
+     "valid": true
+    }
+   },
+   {
+    "decision_time": 36.0,
+    "deviation_events": [],
+    "evidence_refs": [
+     "feature.handle#2 s=0.613 median=[0.4274, -0.1512, 0.1101] ref_y=-0.1515 opening=0.0003 hand_clear=True held=0.0",
+     "feature.bottle#0 s=0.953 median=[0.6218, 0.2446, 0.0554] p05p95=[0.0208, 0.0339, 0.14] standing=True lying=False near=False held=False"
+    ],
+    "feature_on_record": true,
+    "goal_status": "not_supported",
+    "new_evidence": true,
+    "observation_time": 36.0,
+    "progress_status": "no_significant_motion",
+    "recovery": null,
+    "request": "continue",
+    "step_index": 720,
+    "validity": {
+     "reasons": [],
+     "valid": true
+    }
+   },
+   {
+    "decision_time": 37.0,
+    "deviation_events": [],
+    "evidence_refs": [
+     "feature.handle#2 s=0.594 median=[0.4274, -0.1512, 0.1101] ref_y=-0.1515 opening=0.0003 hand_clear=True held=0.0",
+     "feature.bottle#0 s=0.953 median=[0.6217, 0.2446, 0.0554] p05p95=[0.0208, 0.0339, 0.14] standing=True lying=False near=False held=False"
+    ],
+    "feature_on_record": true,
+    "goal_status": "not_supported",
+    "new_evidence": true,
+    "observation_time": 37.0,
+    "progress_status": "no_significant_motion",
+    "recovery": null,
+    "request": "continue",
+    "step_index": 740,
+    "validity": {
+     "reasons": [],
+     "valid": true
+    }
+   },
+   {
+    "decision_time": 38.0,
+    "deviation_events": [],
+    "evidence_refs": [
+     "feature.handle#2 s=0.543 median=[0.4274, -0.1512, 0.1101] ref_y=-0.1515 opening=0.0003 hand_clear=True held=0.0",
+     "feature.bottle#0 s=0.953 median=[0.6217, 0.2446, 0.0554] p05p95=[0.0208, 0.0339, 0.14] standing=True lying=False near=False held=False"
+    ],
+    "feature_on_record": true,
+    "goal_status": "not_supported",
+    "new_evidence": true,
+    "observation_time": 38.0,
+    "progress_status": "no_significant_motion",
+    "recovery": null,
+    "request": "continue",
+    "step_index": 760,
+    "validity": {
+     "reasons": [],
+     "valid": true
+    }
+   },
+   {
+    "decision_time": 39.0,
+    "deviation_events": [],
+    "evidence_refs": [
+     "feature.handle#2 s=0.543 median=[0.4269, -0.1512, 0.1101] ref_y=-0.1515 opening=0.0003 hand_clear=True held=0.0",
+     "feature.bottle#0 s=0.953 median=[0.6217, 0.2446, 0.0554] p05p95=[0.0208, 0.0339, 0.14] standing=True lying=False near=False held=False"
+    ],
+    "feature_on_record": true,
+    "goal_status": "not_supported",
+    "new_evidence": true,
+    "observation_time": 39.0,
+    "progress_status": "no_significant_motion",
+    "recovery": null,
+    "request": "continue",
+    "step_index": 780,
+    "validity": {
+     "reasons": [],
+     "valid": true
+    }
+   },
+   {
+    "decision_time": 40.0,
+    "deviation_events": [],
+    "evidence_refs": [
+     "feature.handle#2 s=0.582 median=[0.4271, -0.1512, 0.1101] ref_y=-0.1515 opening=0.0003 hand_clear=True held=0.0",
+     "feature.bottle#0 s=0.953 median=[0.6218, 0.2446, 0.0554] p05p95=[0.0208, 0.0339, 0.14] standing=True lying=False near=False held=False"
+    ],
+    "feature_on_record": true,
+    "goal_status": "not_supported",
+    "new_evidence": true,
+    "observation_time": 40.0,
+    "progress_status": "no_significant_motion",
+    "recovery": null,
+    "request": "continue",
+    "step_index": 800,
+    "validity": {
+     "reasons": [],
+     "valid": true
+    }
+   },
+   {
+    "decision_time": 41.0,
+    "deviation_events": [],
+    "evidence_refs": [
+     "feature.handle#2 s=0.547 median=[0.4277, -0.1512, 0.1101] ref_y=-0.1515 opening=0.0003 hand_clear=True held=0.0",
+     "feature.bottle#0 s=0.953 median=[0.6218, 0.2446, 0.0554] p05p95=[0.0208, 0.0339, 0.14] standing=True lying=False near=False held=False"
+    ],
+    "feature_on_record": true,
+    "goal_status": "not_supported",
+    "new_evidence": true,
+    "observation_time": 41.0,
+    "progress_status": "no_significant_motion",
+    "recovery": null,
+    "request": "continue",
+    "step_index": 820,
+    "validity": {
+     "reasons": [],
+     "valid": true
+    }
+   },
+   {
+    "decision_time": 42.0,
+    "deviation_events": [],
+    "evidence_refs": [
+     "feature.handle#2 s=0.547 median=[0.4277, -0.1512, 0.1101] ref_y=-0.1515 opening=0.0003 hand_clear=True held=0.0",
+     "feature.bottle#0 s=0.953 median=[0.6217, 0.2446, 0.0554] p05p95=[0.0208, 0.0339, 0.14] standing=True lying=False near=False held=False"
+    ],
+    "feature_on_record": true,
+    "goal_status": "not_supported",
+    "new_evidence": true,
+    "observation_time": 42.0,
+    "progress_status": "no_significant_motion",
+    "recovery": null,
+    "request": "continue",
+    "step_index": 840,
+    "validity": {
+     "reasons": [],
+     "valid": true
+    }
+   },
+   {
+    "decision_time": 43.0,
+    "deviation_events": [],
+    "evidence_refs": [
+     "feature.handle#2 s=0.555 median=[0.4274, -0.1512, 0.1101] ref_y=-0.1515 opening=0.0003 hand_clear=True held=0.0",
+     "feature.bottle#0 s=0.953 median=[0.6217, 0.2446, 0.0555] p05p95=[0.0208, 0.0339, 0.14] standing=True lying=False near=False held=False"
+    ],
+    "feature_on_record": true,
+    "goal_status": "not_supported",
+    "new_evidence": true,
+    "observation_time": 43.0,
+    "progress_status": "no_significant_motion",
+    "recovery": null,
+    "request": "continue",
+    "step_index": 860,
+    "validity": {
+     "reasons": [],
+     "valid": true
+    }
+   },
+   {
+    "decision_time": 44.0,
+    "deviation_events": [],
+    "evidence_refs": [
+     "feature.handle#2 s=0.625 median=[0.4277, -0.1512, 0.1101] ref_y=-0.1515 opening=0.0003 hand_clear=True held=0.0",
+     "feature.bottle#0 s=0.953 median=[0.6218, 0.2446, 0.0554] p05p95=[0.0208, 0.0339, 0.14] standing=True lying=False near=False held=False"
+    ],
+    "feature_on_record": true,
+    "goal_status": "not_supported",
+    "new_evidence": true,
+    "observation_time": 44.0,
+    "progress_status": "no_significant_motion",
+    "recovery": null,
+    "request": "continue",
+    "step_index": 880,
+    "validity": {
+     "reasons": [],
+     "valid": true
+    }
+   },
+   {
+    "decision_time": 45.0,
+    "deviation_events": [],
+    "evidence_refs": [
+     "feature.handle#2 s=0.617 median=[0.4269, -0.1512, 0.1101] ref_y=-0.1515 opening=0.0003 hand_clear=True held=0.0",
+     "feature.bottle#0 s=0.949 median=[0.6217, 0.2446, 0.0554] p05p95=[0.0208, 0.0339, 0.14] standing=True lying=False near=False held=False"
+    ],
+    "feature_on_record": true,
+    "goal_status": "not_supported",
+    "new_evidence": true,
+    "observation_time": 45.0,
+    "progress_status": "no_significant_motion",
+    "recovery": null,
+    "request": "continue",
+    "step_index": 900,
+    "validity": {
+     "reasons": [],
+     "valid": true
+    }
+   },
+   {
+    "decision_time": 46.0,
+    "deviation_events": [],
+    "evidence_refs": [
+     "feature.handle#2 s=0.605 median=[0.4277, -0.1512, 0.1101] ref_y=-0.1515 opening=0.0003 hand_clear=True held=0.0",
+     "feature.bottle#0 s=0.949 median=[0.6217, 0.2446, 0.0555] p05p95=[0.0208, 0.0339, 0.14] standing=True lying=False near=False held=False"
+    ],
+    "feature_on_record": true,
+    "goal_status": "not_supported",
+    "new_evidence": true,
+    "observation_time": 46.0,
+    "progress_status": "no_significant_motion",
+    "recovery": null,
+    "request": "continue",
+    "step_index": 920,
+    "validity": {
+     "reasons": [],
+     "valid": true
+    }
+   },
+   {
+    "decision_time": 47.0,
+    "deviation_events": [],
+    "evidence_refs": [
+     "feature.handle#2 s=0.605 median=[0.4277, -0.1512, 0.1101] ref_y=-0.1515 opening=0.0003 hand_clear=True held=0.0",
+     "feature.bottle#0 s=0.949 median=[0.6218, 0.2446, 0.0554] p05p95=[0.0208, 0.0339, 0.14] standing=True lying=False near=False held=False"
+    ],
+    "feature_on_record": true,
+    "goal_status": "not_supported",
+    "new_evidence": true,
+    "observation_time": 47.0,
+    "progress_status": "no_significant_motion",
+    "recovery": null,
+    "request": "continue",
+    "step_index": 940,
+    "validity": {
+     "reasons": [],
+     "valid": true
+    }
+   },
+   {
+    "decision_time": 48.0,
+    "deviation_events": [],
+    "evidence_refs": [
+     "feature.handle#2 s=0.602 median=[0.4277, -0.1512, 0.1101] ref_y=-0.1515 opening=0.0003 hand_clear=True held=0.0",
+     "feature.bottle#0 s=0.953 median=[0.6218, 0.2446, 0.0554] p05p95=[0.0208, 0.0339, 0.14] standing=True lying=False near=False held=False"
+    ],
+    "feature_on_record": true,
+    "goal_status": "not_supported",
+    "new_evidence": true,
+    "observation_time": 48.0,
+    "progress_status": "no_significant_motion",
+    "recovery": null,
+    "request": "continue",
+    "step_index": 960,
+    "validity": {
+     "reasons": [],
+     "valid": true
+    }
+   },
+   {
+    "decision_time": 49.0,
+    "deviation_events": [],
+    "evidence_refs": [
+     "feature.handle#2 s=0.625 median=[0.4268, -0.1514, 0.1101] ref_y=-0.1515 opening=0.0002 hand_clear=True held=0.0",
+     "feature.bottle#0 s=0.949 median=[0.6217, 0.2446, 0.0554] p05p95=[0.0208, 0.0339, 0.14] standing=True lying=False near=False held=False"
+    ],
+    "feature_on_record": true,
+    "goal_status": "not_supported",
+    "new_evidence": true,
+    "observation_time": 49.0,
+    "progress_status": "no_significant_motion",
+    "recovery": null,
+    "request": "continue",
+    "step_index": 980,
+    "validity": {
+     "reasons": [],
+     "valid": true
+    }
+   },
+   {
+    "decision_time": 50.0,
+    "deviation_events": [],
+    "evidence_refs": [
+     "feature.handle#2 s=0.633 median=[0.4269, -0.1512, 0.1101] ref_y=-0.1515 opening=0.0003 hand_clear=True held=0.0",
+     "feature.bottle#0 s=0.949 median=[0.6217, 0.2446, 0.0555] p05p95=[0.0208, 0.0339, 0.14] standing=True lying=False near=False held=False"
+    ],
+    "feature_on_record": true,
+    "goal_status": "not_supported",
+    "new_evidence": true,
+    "observation_time": 50.0,
+    "progress_status": "no_significant_motion",
+    "recovery": null,
+    "request": "continue",
+    "step_index": 1000,
+    "validity": {
+     "reasons": [],
+     "valid": true
+    }
+   },
+   {
+    "decision_time": 51.0,
+    "deviation_events": [],
+    "evidence_refs": [
+     "feature.handle#2 s=0.641 median=[0.4277, -0.1512, 0.1101] ref_y=-0.1515 opening=0.0003 hand_clear=True held=0.0",
+     "feature.bottle#0 s=0.949 median=[0.6217, 0.2446, 0.0555] p05p95=[0.0208, 0.0339, 0.14] standing=True lying=False near=False held=False"
+    ],
+    "feature_on_record": true,
+    "goal_status": "not_supported",
+    "new_evidence": true,
+    "observation_time": 51.0,
+    "progress_status": "no_significant_motion",
+    "recovery": null,
+    "request": "continue",
+    "step_index": 1020,
+    "validity": {
+     "reasons": [],
+     "valid": true
+    }
+   },
+   {
+    "decision_time": 52.0,
+    "deviation_events": [],
+    "evidence_refs": [
+     "feature.handle#2 s=0.578 median=[0.4274, -0.1512, 0.1101] ref_y=-0.1515 opening=0.0003 hand_clear=True held=0.0",
+     "feature.bottle#0 s=0.945 median=[0.6217, 0.2446, 0.0555] p05p95=[0.0208, 0.0339, 0.14] standing=True lying=False near=False held=False"
+    ],
+    "feature_on_record": true,
+    "goal_status": "not_supported",
+    "new_evidence": true,
+    "observation_time": 52.0,
+    "progress_status": "no_significant_motion",
+    "recovery": null,
+    "request": "continue",
+    "step_index": 1040,
+    "validity": {
+     "reasons": [],
+     "valid": true
+    }
+   },
+   {
+    "decision_time": 53.0,
+    "deviation_events": [],
+    "evidence_refs": [
+     "feature.handle#2 s=0.527 median=[0.4271, -0.1512, 0.1101] ref_y=-0.1515 opening=0.0003 hand_clear=True held=0.0",
+     "feature.bottle#0 s=0.949 median=[0.6217, 0.2446, 0.0554] p05p95=[0.0208, 0.034, 0.14] standing=True lying=False near=False held=False"
+    ],
+    "feature_on_record": true,
+    "goal_status": "not_supported",
+    "new_evidence": true,
+    "observation_time": 53.0,
+    "progress_status": "no_significant_motion",
+    "recovery": null,
+    "request": "continue",
+    "step_index": 1060,
+    "validity": {
+     "reasons": [],
+     "valid": true
+    }
+   },
+   {
+    "decision_time": 54.0,
+    "deviation_events": [],
+    "evidence_refs": [
+     "feature.handle#2 s=0.512 median=[0.4271, -0.1512, 0.1101] ref_y=-0.1515 opening=0.0003 hand_clear=True held=0.0",
+     "feature.bottle#0 s=0.949 median=[0.6217, 0.2446, 0.0554] p05p95=[0.0208, 0.0339, 0.14] standing=True lying=False near=False held=False"
+    ],
+    "feature_on_record": true,
+    "goal_status": "not_supported",
+    "new_evidence": true,
+    "observation_time": 54.0,
+    "progress_status": "no_significant_motion",
+    "recovery": null,
+    "request": "continue",
+    "step_index": 1080,
+    "validity": {
+     "reasons": [],
+     "valid": true
+    }
+   },
+   {
+    "decision_time": 55.0,
+    "deviation_events": [],
+    "evidence_refs": [
+     "feature.handle#2 s=0.57 median=[0.4274, -0.1512, 0.1101] ref_y=-0.1515 opening=0.0003 hand_clear=True held=0.0",
+     "feature.bottle#0 s=0.949 median=[0.6217, 0.2446, 0.0554] p05p95=[0.0208, 0.034, 0.14] standing=True lying=False near=False held=False"
+    ],
+    "feature_on_record": true,
+    "goal_status": "not_supported",
+    "new_evidence": true,
+    "observation_time": 55.0,
+    "progress_status": "no_significant_motion",
+    "recovery": null,
+    "request": "continue",
+    "step_index": 1100,
+    "validity": {
+     "reasons": [],
+     "valid": true
+    }
+   },
+   {
+    "decision_time": 56.0,
+    "deviation_events": [],
+    "evidence_refs": [
+     "feature.handle#2 s=0.527 median=[0.428, -0.1512, 0.1101] ref_y=-0.1515 opening=0.0003 hand_clear=True held=0.0",
+     "feature.bottle#0 s=0.953 median=[0.6217, 0.2446, 0.0554] p05p95=[0.0208, 0.034, 0.1401] standing=True lying=False near=False held=False"
+    ],
+    "feature_on_record": true,
+    "goal_status": "not_supported",
+    "new_evidence": true,
+    "observation_time": 56.0,
+    "progress_status": "no_significant_motion",
+    "recovery": null,
+    "request": "continue",
+    "step_index": 1120,
+    "validity": {
+     "reasons": [],
+     "valid": true
+    }
+   },
+   {
+    "decision_time": 57.0,
+    "deviation_events": [],
+    "evidence_refs": [
+     "feature.handle#2 s=0.582 median=[0.4264, -0.1515, 0.11] ref_y=-0.1515 opening=-0.0 hand_clear=True held=0.0",
+     "feature.bottle#0 s=0.949 median=[0.6217, 0.2446, 0.0554] p05p95=[0.0209, 0.034, 0.1401] standing=True lying=False near=False held=False"
+    ],
+    "feature_on_record": true,
+    "goal_status": "not_supported",
+    "new_evidence": true,
+    "observation_time": 57.0,
+    "progress_status": "no_significant_motion",
+    "recovery": null,
+    "request": "continue",
+    "step_index": 1140,
+    "validity": {
+     "reasons": [],
+     "valid": true
+    }
+   },
+   {
+    "decision_time": 58.0,
+    "deviation_events": [],
+    "evidence_refs": [
+     "feature.handle#2 s=0.455 median=[0.4266, -0.1515, 0.11] ref_y=-0.1515 opening=0.0 hand_clear=False held=0.0",
+     "feature.bottle#0 s=0.949 median=[0.6217, 0.2446, 0.0554] p05p95=[0.0208, 0.0339, 0.14] standing=True lying=False near=False held=False"
+    ],
+    "feature_on_record": true,
+    "goal_status": "unknown",
+    "new_evidence": true,
+    "observation_time": 58.0,
+    "progress_status": "no_significant_motion",
+    "recovery": null,
+    "request": "continue",
+    "step_index": 1160,
+    "validity": {
+     "reasons": [],
+     "valid": true
+    }
+   },
+   {
+    "decision_time": 59.0,
+    "deviation_events": [],
+    "evidence_refs": [
+     "feature.handle: no middle-handle candidate among 5",
+     "feature.bottle#0 s=0.949 median=[0.6217, 0.2446, 0.0554] p05p95=[0.0208, 0.0339, 0.14] standing=True lying=False near=False held=False"
+    ],
+    "feature_on_record": true,
+    "goal_status": "unknown",
+    "new_evidence": true,
+    "observation_time": 59.0,
+    "progress_status": "unknown",
+    "recovery": null,
+    "request": "continue",
+    "step_index": 1180,
+    "validity": {
+     "reasons": [],
+     "valid": true
+    }
+   },
+   {
+    "decision_time": 60.0,
+    "deviation_events": [],
+    "evidence_refs": [
+     "feature.handle: no middle-handle candidate among 5",
+     "feature.bottle#0 s=0.949 median=[0.6217, 0.2446, 0.0554] p05p95=[0.0208, 0.0339, 0.14] standing=True lying=False near=False held=False"
+    ],
+    "feature_on_record": true,
+    "goal_status": "unknown",
+    "new_evidence": true,
+    "observation_time": 60.0,
+    "progress_status": "unknown",
+    "recovery": null,
+    "request": "continue",
+    "step_index": 1200,
+    "validity": {
+     "reasons": [],
+     "valid": true
+    }
+   },
+   {
+    "decision_time": 61.0,
+    "deviation_events": [],
+    "evidence_refs": [
+     "feature.handle: no middle-handle candidate among 5",
+     "feature.bottle#0 s=0.949 median=[0.6217, 0.2446, 0.0554] p05p95=[0.0208, 0.0339, 0.14] standing=True lying=False near=False held=False"
+    ],
+    "feature_on_record": true,
+    "goal_status": "unknown",
+    "new_evidence": true,
+    "observation_time": 61.0,
+    "progress_status": "unknown",
+    "recovery": null,
+    "request": "continue",
+    "step_index": 1220,
+    "validity": {
+     "reasons": [],
+     "valid": true
+    }
+   },
+   {
+    "decision_time": 62.0,
+    "deviation_events": [],
+    "evidence_refs": [
+     "feature.handle: no middle-handle candidate among 5",
+     "feature.bottle#0 s=0.949 median=[0.6217, 0.2446, 0.0554] p05p95=[0.0208, 0.0339, 0.14] standing=True lying=False near=False held=False"
+    ],
+    "feature_on_record": true,
+    "goal_status": "unknown",
+    "new_evidence": true,
+    "observation_time": 62.0,
+    "progress_status": "opening",
+    "recovery": null,
+    "request": "continue",
+    "step_index": 1240,
+    "validity": {
+     "reasons": [],
+     "valid": true
+    }
+   },
+   {
+    "decision_time": 63.0,
+    "deviation_events": [],
+    "evidence_refs": [
+     "feature.handle: no middle-handle candidate among 5",
+     "feature.bottle#0 s=0.949 median=[0.6217, 0.2446, 0.0554] p05p95=[0.0208, 0.0339, 0.14] standing=True lying=False near=False held=False"
+    ],
+    "feature_on_record": true,
+    "goal_status": "unknown",
+    "new_evidence": true,
+    "observation_time": 63.0,
+    "progress_status": "opening",
+    "recovery": null,
+    "request": "continue",
+    "step_index": 1260,
+    "validity": {
+     "reasons": [],
+     "valid": true
+    }
+   },
+   {
+    "decision_time": 64.0,
+    "deviation_events": [],
+    "evidence_refs": [
+     "feature.handle: no middle-handle candidate among 5",
+     "feature.bottle#0 s=0.949 median=[0.6217, 0.2446, 0.0554] p05p95=[0.0208, 0.0339, 0.14] standing=True lying=False near=False held=False"
+    ],
+    "feature_on_record": true,
+    "goal_status": "unknown",
+    "new_evidence": true,
+    "observation_time": 64.0,
+    "progress_status": "unknown",
+    "recovery": null,
+    "request": "continue",
+    "step_index": 1280,
+    "validity": {
+     "reasons": [],
+     "valid": true
+    }
+   },
+   {
+    "decision_time": 65.0,
+    "deviation_events": [],
+    "evidence_refs": [
+     "feature.handle: no middle-handle candidate among 5",
+     "feature.bottle#0 s=0.949 median=[0.6217, 0.2446, 0.0554] p05p95=[0.0208, 0.0339, 0.14] standing=True lying=False near=False held=False"
+    ],
+    "feature_on_record": true,
+    "goal_status": "unknown",
+    "new_evidence": true,
+    "observation_time": 65.0,
+    "progress_status": "no_significant_motion",
+    "recovery": null,
+    "request": "continue",
+    "step_index": 1300,
+    "validity": {
+     "reasons": [],
+     "valid": true
+    }
+   },
+   {
+    "decision_time": 66.0,
+    "deviation_events": [],
+    "evidence_refs": [
+     "feature.handle: no middle-handle candidate among 5",
+     "feature.bottle#0 s=0.949 median=[0.6217, 0.2446, 0.0554] p05p95=[0.0208, 0.0339, 0.14] standing=True lying=False near=False held=False"
+    ],
+    "feature_on_record": true,
+    "goal_status": "unknown",
+    "new_evidence": true,
+    "observation_time": 66.0,
+    "progress_status": "unknown",
+    "recovery": null,
+    "request": "continue",
+    "step_index": 1320,
+    "validity": {
+     "reasons": [],
+     "valid": true
+    }
+   },
+   {
+    "decision_time": 67.0,
+    "deviation_events": [],
+    "evidence_refs": [
+     "feature.handle: no middle-handle candidate among 5",
+     "feature.bottle#0 s=0.949 median=[0.6218, 0.2446, 0.0554] p05p95=[0.0207, 0.0339, 0.14] standing=True lying=False near=False held=False"
+    ],
+    "feature_on_record": true,
+    "goal_status": "unknown",
+    "new_evidence": true,
+    "observation_time": 67.0,
+    "progress_status": "opening",
+    "recovery": null,
+    "request": "continue",
+    "step_index": 1340,
+    "validity": {
+     "reasons": [],
+     "valid": true
+    }
+   },
+   {
+    "decision_time": 68.0,
+    "deviation_events": [
+     {
+      "ee_y": 0.0057,
+      "event": "pull_stalled",
+      "held_m": 0.1612,
+      "max_joint_speed": 0.0035,
+      "motion_m": 0.01499,
+      "step": 1360,
+      "why": "joints still"
+     }
+    ],
+    "evidence_refs": [
+     "feature.handle: no middle-handle candidate among 5",
+     "feature.bottle#0 s=0.949 median=[0.6217, 0.2446, 0.0554] p05p95=[0.0208, 0.0339, 0.14] standing=True lying=False near=False held=False"
+    ],
+    "feature_on_record": true,
+    "goal_status": "unknown",
+    "new_evidence": true,
+    "observation_time": 68.0,
+    "progress_status": "opening",
+    "recovery": null,
+    "request": "cancel",
+    "step_index": 1360,
+    "validity": {
+     "reasons": [],
+     "valid": true
+    }
+   },
+   {
+    "decision_time": 69.0,
+    "deviation_events": [
+     {
+      "ee_y": 0.0057,
+      "event": "pull_stalled",
+      "held_m": 0.1613,
+      "max_joint_speed": 0.00179,
+      "motion_m": 9e-05,
+      "step": 1380,
+      "why": "no motion since step 1360"
+     }
+    ],
+    "evidence_refs": [
+     "feature.handle: no middle-handle candidate among 5",
+     "feature.bottle#0 s=0.949 median=[0.6217, 0.2446, 0.0554] p05p95=[0.0208, 0.0339, 0.14] standing=True lying=False near=False held=False"
+    ],
+    "feature_on_record": true,
+    "goal_status": "unknown",
+    "new_evidence": true,
+    "observation_time": 69.0,
+    "progress_status": "opening",
+    "recovery": null,
+    "request": "cancel",
+    "step_index": 1380,
+    "validity": {
+     "reasons": [],
+     "valid": true
+    }
+   },
+   {
+    "decision_time": 70.0,
+    "deviation_events": [],
+    "evidence_refs": [
+     "feature.handle#1 s=0.691 median=[0.4193, -0.0051, 0.1097] ref_y=-0.1515 opening=0.1464 hand_clear=False held=0.1613",
+     "feature.bottle#0 s=0.949 median=[0.6217, 0.2446, 0.0554] p05p95=[0.0208, 0.034, 0.14] standing=True lying=False near=False held=False"
+    ],
+    "feature_on_record": true,
+    "goal_status": "unknown",
+    "new_evidence": true,
+    "observation_time": 70.0,
+    "progress_status": "unknown",
+    "recovery": null,
+    "request": "continue",
+    "step_index": 1400,
+    "validity": {
+     "reasons": [],
+     "valid": true
+    }
+   },
+   {
+    "decision_time": 71.0,
+    "deviation_events": [],
+    "evidence_refs": [
+     "feature.handle#1 s=0.637 median=[0.4194, -0.0051, 0.1097] ref_y=-0.1515 opening=0.1464 hand_clear=False held=0.1613",
+     "feature.bottle#0 s=0.949 median=[0.6217, 0.2446, 0.0554] p05p95=[0.0208, 0.0339, 0.14] standing=True lying=False near=False held=False"
+    ],
+    "feature_on_record": true,
+    "goal_status": "unknown",
+    "new_evidence": true,
+    "observation_time": 71.0,
+    "progress_status": "unknown",
+    "recovery": null,
+    "request": "continue",
+    "step_index": 1420,
+    "validity": {
+     "reasons": [],
+     "valid": true
+    }
+   },
+   {
+    "decision_time": 72.0,
+    "deviation_events": [],
+    "evidence_refs": [
+     "feature.handle#0 s=0.754 median=[0.4194, -0.0051, 0.1097] ref_y=-0.1515 opening=0.1464 hand_clear=True held=0.1613",
+     "feature.bottle#0 s=0.953 median=[0.6217, 0.2446, 0.0554] p05p95=[0.0208, 0.0339, 0.14] standing=True lying=False near=False held=False"
+    ],
+    "feature_on_record": true,
+    "goal_status": "unknown",
+    "new_evidence": true,
+    "observation_time": 72.0,
+    "progress_status": "no_significant_motion",
+    "recovery": null,
+    "request": "continue",
+    "step_index": 1440,
+    "validity": {
+     "reasons": [],
+     "valid": true
+    }
+   },
+   {
+    "decision_time": 73.0,
+    "deviation_events": [],
+    "evidence_refs": [
+     "feature.handle#0 s=0.691 median=[0.4198, -0.0051, 0.1097] ref_y=-0.1515 opening=0.1464 hand_clear=True held=0.1613",
+     "feature.bottle#0 s=0.953 median=[0.6217, 0.2446, 0.0555] p05p95=[0.0208, 0.0339, 0.14] standing=True lying=False near=False held=False"
+    ],
+    "feature_on_record": true,
+    "goal_status": "supported",
+    "new_evidence": true,
+    "observation_time": 73.0,
+    "progress_status": "no_significant_motion",
+    "recovery": null,
+    "request": "declare_done",
+    "step_index": 1460,
+    "validity": {
+     "reasons": [],
+     "valid": true
+    }
+   },
+   {
+    "decision_time": 74.0,
+    "deviation_events": [],
+    "evidence_refs": [
+     "feature.handle#1 s=0.727 median=[0.4198, -0.0051, 0.1097] ref_y=-0.1515 opening=0.1464 hand_clear=True held=0.1613",
+     "feature.bottle#0 s=0.953 median=[0.6217, 0.2446, 0.0555] p05p95=[0.0208, 0.0339, 0.14] standing=True lying=False near=False held=False"
+    ],
+    "feature_on_record": true,
+    "goal_status": "supported",
+    "new_evidence": true,
+    "observation_time": 74.0,
+    "progress_status": "no_significant_motion",
+    "recovery": null,
+    "request": "declare_done",
+    "step_index": 1480,
+    "validity": {
+     "reasons": [],
+     "valid": true
+    }
+   },
+   {
+    "decision_time": 75.0,
+    "deviation_events": [],
+    "evidence_refs": [
+     "feature.handle#1 s=0.711 median=[0.4198, -0.0051, 0.1097] ref_y=-0.1515 opening=0.1464 hand_clear=True held=0.1613",
+     "feature.bottle#0 s=0.949 median=[0.6217, 0.2446, 0.0555] p05p95=[0.0208, 0.0339, 0.14] standing=True lying=False near=False held=False"
+    ],
+    "feature_on_record": true,
+    "goal_status": "supported",
+    "new_evidence": true,
+    "observation_time": 75.0,
+    "progress_status": "no_significant_motion",
+    "recovery": null,
+    "request": "declare_done",
+    "step_index": 1500,
+    "validity": {
+     "reasons": [],
+     "valid": true
+    }
+   },
+   {
+    "decision_time": 76.0,
+    "deviation_events": [],
+    "evidence_refs": [
+     "feature.handle#1 s=0.715 median=[0.4194, -0.0051, 0.1097] ref_y=-0.1515 opening=0.1464 hand_clear=True held=0.1613",
+     "feature.bottle#0 s=0.949 median=[0.6217, 0.2446, 0.0555] p05p95=[0.0208, 0.0339, 0.14] standing=True lying=False near=False held=False"
+    ],
+    "feature_on_record": true,
+    "goal_status": "supported",
+    "new_evidence": true,
+    "observation_time": 76.0,
+    "progress_status": "no_significant_motion",
+    "recovery": null,
+    "request": "declare_done",
+    "step_index": 1520,
+    "validity": {
+     "reasons": [],
+     "valid": true
+    }
+   },
+   {
+    "decision_time": 77.0,
+    "deviation_events": [],
+    "evidence_refs": [
+     "feature.handle#1 s=0.73 median=[0.4198, -0.0051, 0.1097] ref_y=-0.1515 opening=0.1464 hand_clear=True held=0.1613",
+     "feature.bottle#0 s=0.953 median=[0.6218, 0.2446, 0.0554] p05p95=[0.0208, 0.0339, 0.14] standing=True lying=False near=False held=False"
+    ],
+    "feature_on_record": true,
+    "goal_status": "supported",
+    "new_evidence": true,
+    "observation_time": 77.0,
+    "progress_status": "no_significant_motion",
+    "recovery": null,
+    "request": "declare_done",
+    "step_index": 1540,
+    "validity": {
+     "reasons": [],
+     "valid": true
+    }
+   },
+   {
+    "decision_time": 78.0,
+    "deviation_events": [],
+    "evidence_refs": [
+     "feature.handle#0 s=0.695 median=[0.4198, -0.0051, 0.1097] ref_y=-0.1515 opening=0.1464 hand_clear=True held=0.1613",
+     "feature.bottle#0 s=0.949 median=[0.6217, 0.2446, 0.0555] p05p95=[0.0208, 0.0339, 0.14] standing=True lying=False near=False held=False"
+    ],
+    "feature_on_record": true,
+    "goal_status": "supported",
+    "new_evidence": true,
+    "observation_time": 78.0,
+    "progress_status": "no_significant_motion",
+    "recovery": null,
+    "request": "declare_done",
+    "step_index": 1560,
+    "validity": {
+     "reasons": [],
+     "valid": true
+    }
+   },
+   {
+    "decision_time": 79.0,
+    "deviation_events": [],
+    "evidence_refs": [
+     "feature.handle#0 s=0.703 median=[0.4194, -0.0051, 0.1097] ref_y=-0.1515 opening=0.1464 hand_clear=True held=0.1613",
+     "feature.bottle#0 s=0.949 median=[0.6217, 0.2446, 0.0555] p05p95=[0.0208, 0.0339, 0.14] standing=True lying=False near=False held=False"
+    ],
+    "feature_on_record": true,
+    "goal_status": "supported",
+    "new_evidence": true,
+    "observation_time": 79.0,
+    "progress_status": "no_significant_motion",
+    "recovery": null,
+    "request": "declare_done",
+    "step_index": 1580,
+    "validity": {
+     "reasons": [],
+     "valid": true
+    }
+   },
+   {
+    "decision_time": 80.0,
+    "deviation_events": [],
+    "evidence_refs": [
+     "feature.handle#1 s=0.703 median=[0.4198, -0.0051, 0.1097] ref_y=-0.1515 opening=0.1464 hand_clear=True held=0.1613",
+     "feature.bottle#0 s=0.949 median=[0.6217, 0.2446, 0.0555] p05p95=[0.0208, 0.0339, 0.14] standing=True lying=False near=False held=False"
+    ],
+    "feature_on_record": true,
+    "goal_status": "supported",
+    "new_evidence": true,
+    "observation_time": 80.0,
+    "progress_status": "no_significant_motion",
+    "recovery": null,
+    "request": "declare_done",
+    "step_index": 1600,
+    "validity": {
+     "reasons": [],
+     "valid": true
+    }
+   },
+   {
+    "decision_time": 81.0,
+    "deviation_events": [],
+    "evidence_refs": [
+     "feature.handle#1 s=0.727 median=[0.4198, -0.0051, 0.1097] ref_y=-0.1515 opening=0.1464 hand_clear=True held=0.1613",
+     "feature.bottle#0 s=0.949 median=[0.6218, 0.2446, 0.0554] p05p95=[0.0208, 0.0339, 0.14] standing=True lying=False near=False held=False"
+    ],
+    "feature_on_record": true,
+    "goal_status": "supported",
+    "new_evidence": true,
+    "observation_time": 81.0,
+    "progress_status": "no_significant_motion",
+    "recovery": null,
+    "request": "declare_done",
+    "step_index": 1620,
+    "validity": {
+     "reasons": [],
+     "valid": true
+    }
+   },
+   {
+    "decision_time": 82.0,
+    "deviation_events": [],
+    "evidence_refs": [
+     "feature.handle#0 s=0.695 median=[0.4194, -0.0051, 0.1097] ref_y=-0.1515 opening=0.1464 hand_clear=True held=0.1613",
+     "feature.bottle#0 s=0.949 median=[0.6217, 0.2446, 0.0555] p05p95=[0.0208, 0.0339, 0.14] standing=True lying=False near=False held=False"
+    ],
+    "feature_on_record": true,
+    "goal_status": "supported",
+    "new_evidence": true,
+    "observation_time": 82.0,
+    "progress_status": "no_significant_motion",
+    "recovery": null,
+    "request": "declare_done",
+    "step_index": 1640,
+    "validity": {
+     "reasons": [],
+     "valid": true
+    }
+   },
+   {
+    "decision_time": 83.0,
+    "deviation_events": [],
+    "evidence_refs": [
+     "feature.handle#1 s=0.703 median=[0.4198, -0.0051, 0.1097] ref_y=-0.1515 opening=0.1464 hand_clear=True held=0.1613",
+     "feature.bottle#0 s=0.949 median=[0.6218, 0.2446, 0.0554] p05p95=[0.0208, 0.0339, 0.14] standing=True lying=False near=False held=False"
+    ],
+    "feature_on_record": true,
+    "goal_status": "supported",
+    "new_evidence": true,
+    "observation_time": 83.0,
+    "progress_status": "no_significant_motion",
+    "recovery": null,
+    "request": "declare_done",
+    "step_index": 1660,
+    "validity": {
+     "reasons": [],
+     "valid": true
+    }
+   },
+   {
+    "decision_time": 84.0,
+    "deviation_events": [],
+    "evidence_refs": [
+     "feature.handle#0 s=0.695 median=[0.4198, -0.0051, 0.1097] ref_y=-0.1515 opening=0.1464 hand_clear=True held=0.1613",
+     "feature.bottle#0 s=0.949 median=[0.6217, 0.2446, 0.0555] p05p95=[0.0208, 0.0339, 0.14] standing=True lying=False near=False held=False"
+    ],
+    "feature_on_record": true,
+    "goal_status": "supported",
+    "new_evidence": true,
+    "observation_time": 84.0,
+    "progress_status": "no_significant_motion",
+    "recovery": null,
+    "request": "declare_done",
+    "step_index": 1680,
+    "validity": {
+     "reasons": [],
+     "valid": true
+    }
+   },
+   {
+    "decision_time": 85.0,
+    "deviation_events": [],
+    "evidence_refs": [
+     "feature.handle#0 s=0.703 median=[0.4194, -0.0051, 0.1097] ref_y=-0.1515 opening=0.1464 hand_clear=True held=0.1613",
+     "feature.bottle#0 s=0.949 median=[0.6217, 0.2446, 0.0555] p05p95=[0.0208, 0.0339, 0.14] standing=True lying=False near=False held=False"
+    ],
+    "feature_on_record": true,
+    "goal_status": "supported",
+    "new_evidence": true,
+    "observation_time": 85.0,
+    "progress_status": "no_significant_motion",
+    "recovery": null,
+    "request": "declare_done",
+    "step_index": 1700,
+    "validity": {
+     "reasons": [],
+     "valid": true
+    }
+   },
+   {
+    "decision_time": 86.0,
+    "deviation_events": [],
+    "evidence_refs": [
+     "feature.handle#1 s=0.684 median=[0.4194, -0.0051, 0.1097] ref_y=-0.1515 opening=0.1464 hand_clear=True held=0.1613",
+     "feature.bottle#0 s=0.949 median=[0.6217, 0.2446, 0.0555] p05p95=[0.0208, 0.0339, 0.14] standing=True lying=False near=False held=False"
+    ],
+    "feature_on_record": true,
+    "goal_status": "supported",
+    "new_evidence": true,
+    "observation_time": 86.0,
+    "progress_status": "no_significant_motion",
+    "recovery": null,
+    "request": "declare_done",
+    "step_index": 1720,
+    "validity": {
+     "reasons": [],
+     "valid": true
+    }
+   }
+  ],
+  "monitor": "middle_drawer_open_bottle_watch",
+  "monitor_code_hash": "f547b696f1ccc0b2c704f5eb6b4fb6ed54a3895de5e0c129e09b1bac929d6848",
+  "not_replayable": 0,
+  "open_loop": true,
+  "record": "drawer-dev-0004",
+  "requests": {
+   "cancel": 2,
+   "continue": 70,
+   "declare_done": 14
+  },
+  "spec_hash": "d45996caf3ce182c8c631b713b2addfd9d3fed7ee4b7d2e4f57d3aa95bd6b9b0"
+ },
+ "record": "drawer-dev-0004",
+ "source": "public record only",
+ "what": "The monitor handed over by actor session 0004, judged again open loop on the public record of drawer-dev-0004 (recorded before that monitor existed), with the feature requests of the record told again under geometry_schema 2. Made before drawer-dev-0005 ran."
+}

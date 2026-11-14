@@ -1,0 +1,410 @@
+{
+ "name": "middle_drawer_open_bottle_watch",
+ "required_inputs": [
+  "robot.end_effector_pose",
+  "robot.gripper_position",
+  "robot.commanded_gripper_position",
+  "robot.joint_velocities",
+  "feature.handle",
+  "feature.bottle"
+ ],
+ "feature_pipeline": [
+  {
+   "name": "handle",
+   "module": "segment_text_geometry",
+   "camera": "agentview",
+   "prompt": "gray horizontal drawer handle",
+   "max_requests": 100
+  },
+  {
+   "name": "bottle",
+   "module": "segment_text_geometry",
+   "camera": "agentview",
+   "prompt": "wine bottle",
+   "max_requests": 100
+  }
+ ],
+ "target_binding": {
+  "kind": "feature",
+  "name": "handle",
+  "selector": "candidate with score >= handle_min_score, 150-900 mask pixels, median z 0.09-0.13, median x 0.38-0.47, median y -0.18..0.03 and p05-p95 y spread <= 0.04 m; best score"
+ },
+ "validity_and_freshness": {
+  "max_age_s": 3.0
+ },
+ "window_and_conditions": {
+  "handle_min_score": 0.25,
+  "handle_min_points": 100,
+  "handle_min_pixels": 150,
+  "handle_max_pixels": 900,
+  "handle_x_min": 0.38,
+  "handle_x_max": 0.47,
+  "handle_y_min": -0.18,
+  "handle_y_max": 0.03,
+  "handle_z_min": 0.09,
+  "handle_z_max": 0.13,
+  "handle_max_y_spread": 0.04,
+  "closed_y_nominal": -0.1515,
+  "ref_tolerance_m": 0.01,
+  "open_min_m": 0.14,
+  "held_min_m": 0.15,
+  "grasp_ee_y_nominal": -0.1555,
+  "closed_max_m": 0.03,
+  "hand_clear_m": 0.1,
+  "released_min_grip": 0.8,
+  "cmd_split": 0.5,
+  "hold_min_grip": 0.04,
+  "hold_max_grip": 0.65,
+  "stable_m": 0.005,
+  "confirm_checks": 2,
+  "deviation_confirm_checks": 2,
+  "progress_delta_m": 0.01,
+  "pull_x_min": 0.35,
+  "pull_x_max": 0.45,
+  "pull_z_min": 0.07,
+  "pull_z_max": 0.15,
+  "stall_guard_ee_y": -0.035,
+  "stall_motion_m": 0.0015,
+  "stall_rot_deg": 1.0,
+  "stall_joint_speed": 0.006,
+  "bottle_min_score": 0.3,
+  "bottle_min_points": 300,
+  "table_x_min": 0.3,
+  "table_x_max": 0.85,
+  "table_y_min": -0.35,
+  "table_y_max": 0.45,
+  "table_z_min": -0.02,
+  "table_z_max": 0.4,
+  "track_radius_m": 0.15,
+  "near_radius_m": 0.1,
+  "near_max_ee_z": 0.35,
+  "on_table_max_p05z": 0.02,
+  "upright_min_zspan": 0.1,
+  "upright_min_mz": 0.035,
+  "upright_max_mz": 0.09,
+  "upright_max_horiz": 0.06,
+  "lying_max_mz": 0.035,
+  "lying_max_zspan": 0.06,
+  "lying_min_horiz": 0.08,
+  "lifted_min_p05z": 0.03,
+  "displaced_m": 0.03,
+  "unseen_checks": 3,
+  "path_x_min": 0.28,
+  "path_x_max": 0.56,
+  "path_y_min": -0.19,
+  "path_y_max": 0.06,
+  "path_guard_ee_y": -0.09
+ },
+ "check_schedule": {
+  "every_n_steps": 20,
+  "deadline_s": null,
+  "confirm_hold_steps": 10
+ },
+ "progress_window_steps": 40,
+ "recovery_map": {
+  "stalled": "cancel"
+ },
+ "parameter_sources": {
+  "feature_pipeline.handle": {
+   "origin": "actor",
+   "ref": "episodes/0004/trace/features-recomputed.jsonl request 1 (step 20): closed middle handle index 2, score 0.492, median (0.4266, -0.1515, 0.1100); requests 141-171 (steps 1420-1720): open middle handle, score 0.64-0.75, median (0.4194, -0.0051, 0.1097), overlay X6GT"
+  },
+  "feature_pipeline.handle.max_requests": {
+   "origin": "actor",
+   "ref": "monitor_guide.md: 200 monitor requests per episode, two features; at every 20 steps a 2000-step episode has at most 100 checks, the last one forced after the hold; episode 0004 used 172 requests in 1720 steps"
+  },
+  "feature_pipeline.bottle": {
+   "origin": "actor",
+   "ref": "episodes/0004/trace/features-recomputed.jsonl: the wine bottle is candidate 0 at every check (score 0.62-0.95) standing, grasped, carried and placed; the cream-cheese box comes back under this prompt at score 0.10-0.14 (overlay ZQXB)"
+  },
+  "feature_pipeline.bottle.max_requests": {
+   "origin": "actor",
+   "ref": "monitor_guide.md: 100 + 100 = the 200 monitor requests of an episode"
+  },
+  "target_binding": {
+   "origin": "actor",
+   "ref": "monitor_diagnosis.md D1/D2: medians of the recomputed requests; closed middle handle median z 0.1100, open 0.1097, top 0.183, bottom 0.042; merged drawer-face candidate p05-p95 y 0.174; hand fragments 60-71 px or score 0.09-0.25"
+  },
+  "window_and_conditions": {
+   "origin": "actor",
+   "ref": "analysis.md#the-new-monitor and monitor_diagnosis.md (every threshold with its record)"
+  },
+  "window_and_conditions.handle_min_score": {
+   "origin": "actor",
+   "ref": "episodes/0004/trace/features-recomputed.jsonl: closed middle handle scores 0.309-0.715 (requests 1-35, 89, 97), open 0.637-0.754 (141-171); the largest hand fragment that would pass the other filters scored 0.248 (request 131, step 1320)"
+  },
+  "window_and_conditions.handle_min_points": {
+   "origin": "actor",
+   "ref": "episodes/0004/trace/features-recomputed.jsonl: handle clouds 397-470 points; fragments at the hand during the pull 60-71 points (requests 121-133)"
+  },
+  "window_and_conditions.handle_min_pixels": {
+   "origin": "actor",
+   "ref": "episodes/0004/trace/features-recomputed.jsonl: middle handle masks 397-402 px closed, 436-438 px open; fragments 60-71 px (requests 121-133)"
+  },
+  "window_and_conditions.handle_max_pixels": {
+   "origin": "actor",
+   "ref": "episodes/0004/trace/features-recomputed.jsonl: the candidate spanning the drawer face had 876-889 px (requests 141-171), the gripper region 675-728 px; a handle is under 500 px"
+  },
+  "window_and_conditions.handle_x_min": {
+   "origin": "actor",
+   "ref": "episodes/0004/trace/features-recomputed.jsonl: middle handle median x 0.4266 closed, 0.4194 open; top handle junk candidate median x 0.3815"
+  },
+  "window_and_conditions.handle_x_max": {
+   "origin": "actor",
+   "ref": "episodes/0004/trace/features-recomputed.jsonl: middle handle median x 0.4266 closed, 0.4194 open; robot candidate median x 0.461 at z 0.37"
+  },
+  "window_and_conditions.handle_y_min": {
+   "origin": "actor",
+   "ref": "episodes/0004/trace/features-recomputed.jsonl: closed middle handle median y -0.1515; p05 y -0.174"
+  },
+  "window_and_conditions.handle_y_max": {
+   "origin": "actor",
+   "ref": "episodes/0004/trace/features-recomputed.jsonl: open handle median y -0.0051 (episode 0003 program: -0.0017); the hand stopped at EE y 0.0057"
+  },
+  "window_and_conditions.handle_z_min": {
+   "origin": "actor",
+   "ref": "episodes/0004/trace/features-recomputed.jsonl: middle handle median z 0.1097-0.1101; bottom handle 0.042"
+  },
+  "window_and_conditions.handle_z_max": {
+   "origin": "actor",
+   "ref": "episodes/0004/trace/features-recomputed.jsonl: middle handle median z 0.1097-0.1101; top handle 0.183, its junk piece 0.179"
+  },
+  "window_and_conditions.handle_max_y_spread": {
+   "origin": "actor",
+   "ref": "episodes/0004/trace/features-recomputed.jsonl: middle handle p05-p95 y 0.028-0.031; hand fragments 0.042-0.057 (requests 121-131); drawer-face candidate 0.174"
+  },
+  "window_and_conditions.closed_y_nominal": {
+   "origin": "actor",
+   "ref": "episodes/0004/source/program-result.json handle.chosen y50 -0.1515 (same in episodes 0001 and 0003); recomputed median -0.1514 to -0.1515"
+  },
+  "window_and_conditions.ref_tolerance_m": {
+   "origin": "actor",
+   "ref": "episodes/0004/trace/features-recomputed.jsonl: closed middle handle median y -0.15122 to -0.15154 over requests 1-97 (0.3 mm)"
+  },
+  "window_and_conditions.open_min_m": {
+   "origin": "actor",
+   "ref": "analysis.md#the-goal: the drawer stopped at the same place in episodes 0003 and 0004 (EE y 0.0056/0.0057), segmented 0.1498 and 0.1464 from closed; episode 0002, completed (feedback.md), stopped at 0.143 of hand travel"
+  },
+  "window_and_conditions.held_min_m": {
+   "origin": "actor",
+   "ref": "episodes/0004/episode/steps.csv: grasp at EE y -0.1555 (step 1201), stop at 0.0056 (step 1345): 0.161 held, the same stop as episode 0003 (0.161, 144 steps after the grasp in both); 0.15 asks that the hand got within 1.1 cm of that stop. Episode 0002 (completed) held 0.143"
+  },
+  "window_and_conditions.grasp_ee_y_nominal": {
+   "origin": "actor",
+   "ref": "episodes/0004/source/program-result.json pulls[0].origin y -0.1555; episodes 0002/0003 grasped at -0.1549 to -0.1555"
+  },
+  "window_and_conditions.closed_max_m": {
+   "origin": "actor",
+   "ref": "episodes/0004/source/program-result.json: the first 4 cm pull segment gained 0.0398 m; segmentation of the unmoved handle repeats to 0.3 mm"
+  },
+  "window_and_conditions.hand_clear_m": {
+   "origin": "actor",
+   "ref": "episodes/0004/source/program-result.json: after the retreat the EE (0.4005, 0.0708, 0.1382) was 0.083 m from the open handle median, after the raise 0.168 m"
+  },
+  "window_and_conditions.released_min_grip": {
+   "origin": "actor",
+   "ref": "episodes/0004/episode/steps.csv: gripper 0.951-0.976 after open_gripper (steps 1398-1720), 0.168-0.232 while holding the bar"
+  },
+  "window_and_conditions.cmd_split": {
+   "origin": "actor",
+   "ref": "episodes/0004/episode/steps.csv target_gripper: 1.0 when open, 0.0 when closed"
+  },
+  "window_and_conditions.hold_min_grip": {
+   "origin": "actor",
+   "ref": "episode 0002 steps.csv: the reading fell to 0.009 when the bar was lost; holding the bar 0.168-0.232 (episode 0004)"
+  },
+  "window_and_conditions.hold_max_grip": {
+   "origin": "actor",
+   "ref": "episodes/0004/episode/steps.csv: holding the bar 0.168-0.232, the bottle 0.178-0.180; open 0.95-1.0"
+  },
+  "window_and_conditions.stable_m": {
+   "origin": "actor",
+   "ref": "episodes/0004/trace/features-recomputed.jsonl: open handle median y -0.005119 to -0.005131 over 16 checks (steps 1420-1720)"
+  },
+  "window_and_conditions.confirm_checks": {
+   "origin": "actor",
+   "ref": "analysis.md#the-new-monitor: two checks 20 steps apart, then the host's forced check after the 10-step hold"
+  },
+  "window_and_conditions.deviation_confirm_checks": {
+   "origin": "actor",
+   "ref": "monitor_diagnosis.md D3: one wrong binding gave 19 false lying events; two checks in a row before a cancel"
+  },
+  "window_and_conditions.progress_delta_m": {
+   "origin": "actor",
+   "ref": "episodes/0004/source/program-result.json: pull segments gained 0.029-0.040 m; static handle repeats to 0.3 mm"
+  },
+  "window_and_conditions.pull_x_min": {
+   "origin": "actor",
+   "ref": "episodes/0004/episode/steps.csv steps 1202-1380: ee_x 0.3994-0.3997 while pulling"
+  },
+  "window_and_conditions.pull_x_max": {
+   "origin": "actor",
+   "ref": "episodes/0004/episode/steps.csv: ee_x 0.3994-0.3997 while pulling; the bottle was held at x 0.4693-0.61"
+  },
+  "window_and_conditions.pull_z_min": {
+   "origin": "actor",
+   "ref": "episodes/0004/episode/steps.csv steps 1202-1380: ee_z 0.1037-0.1052 while pulling"
+  },
+  "window_and_conditions.pull_z_max": {
+   "origin": "actor",
+   "ref": "episodes/0004/episode/steps.csv: ee_z 0.1037-0.1052 while pulling; the bottle was held at z 0.127-0.27"
+  },
+  "window_and_conditions.stall_guard_ee_y": {
+   "origin": "actor",
+   "ref": "episodes/0004/source/program-result.json: the pitch moves held the EE at y -0.0748/-0.0743; segment 4 ended at -0.0157; the stop was at 0.0056"
+  },
+  "window_and_conditions.stall_motion_m": {
+   "origin": "actor",
+   "ref": "episodes/0004/episode/steps.csv: EE moved 0.09 mm between steps 1360 and 1380 at the stop; a moving pull covers 29-40 mm in 20 steps"
+  },
+  "window_and_conditions.stall_rot_deg": {
+   "origin": "actor",
+   "ref": "episodes/0004/source/program-result.json: the pitch moves turned 15 degrees in 30-41 steps; at the stop the hand turned 0.5 degrees in 35 steps"
+  },
+  "window_and_conditions.stall_joint_speed": {
+   "origin": "actor",
+   "ref": "episodes/0004/episode/steps.csv: largest joint speed 0.0041 rad/s at step 1355 and 0.0035 at 1360 (stopped since 1345); 0.0139 at step 1337 at the end of a successful segment; 0.05-0.12 while pulling"
+  },
+  "window_and_conditions.bottle_min_score": {
+   "origin": "actor",
+   "ref": "episodes/0004/trace/features-recomputed.jsonl: wine bottle 0.62-0.95 standing, grasped, carried and placed; cream-cheese box 0.10-0.14, duplicate bottle masks 0.07-0.10, stove knob 0.05-0.09"
+  },
+  "window_and_conditions.bottle_min_points": {
+   "origin": "actor",
+   "ref": "episodes/0004/trace/features-recomputed.jsonl: bottle clouds 1106-1778 points (1126 with the hand over it at step 280)"
+  },
+  "window_and_conditions.table_x_min": {
+   "origin": "actor",
+   "ref": "episodes/0004/trace/features-recomputed.jsonl: bottle median x 0.4815 at the start, 0.6218 placed; stove knob 0.254 (not a bottle)"
+  },
+  "window_and_conditions.table_x_max": {
+   "origin": "actor",
+   "ref": "analysis.md camera model: the table in front of the robot reaches x 0.85 in agentview"
+  },
+  "window_and_conditions.table_y_min": {
+   "origin": "actor",
+   "ref": "analysis.md camera model: table objects between y -0.3 and 0.4"
+  },
+  "window_and_conditions.table_y_max": {
+   "origin": "actor",
+   "ref": "analysis.md camera model: table objects between y -0.3 and 0.4; bottle placed at y 0.2446"
+  },
+  "window_and_conditions.table_z_min": {
+   "origin": "actor",
+   "ref": "episodes/0004/trace/features-recomputed.jsonl: table-level medians -0.002 to 0.007"
+  },
+  "window_and_conditions.table_z_max": {
+   "origin": "actor",
+   "ref": "episodes/0004/trace/features-recomputed.jsonl: carried bottle median z 0.165-0.178 (steps 400-420); wine-rack top 0.31 is out by score"
+  },
+  "window_and_conditions.track_radius_m": {
+   "origin": "actor",
+   "ref": "episodes/0004/source/program-result.json: carry legs of 0.11 m in 26-46 steps; at most 0.11 m between checks"
+  },
+  "window_and_conditions.near_radius_m": {
+   "origin": "actor",
+   "ref": "episodes/0004/trace/features-recomputed.jsonl: with the hand over the bottle (step 280) its median moved 2.5 mm by occlusion; the hand is 0.2 m long along its finger travel"
+  },
+  "window_and_conditions.near_max_ee_z": {
+   "origin": "actor",
+   "ref": "episodes/0004/source/program-result.json: bottle pre-grasp at EE z 0.235, carry at 0.267-0.270, clear at 0.301"
+  },
+  "window_and_conditions.on_table_max_p05z": {
+   "origin": "actor",
+   "ref": "episodes/0004/trace/features-recomputed.jsonl request 2: standing bottle p05 z -0.0023; table medians -0.002 to 0.007"
+  },
+  "window_and_conditions.upright_min_zspan": {
+   "origin": "actor",
+   "ref": "episodes/0004/trace/features-recomputed.jsonl: standing bottle p05-p95 z 0.139 at the start, 0.140 placed; 0.088 with the hand over it"
+  },
+  "window_and_conditions.upright_min_mz": {
+   "origin": "actor",
+   "ref": "episodes/0004/trace/features-recomputed.jsonl: standing bottle median z 0.0543 at the start, 0.0554 placed"
+  },
+  "window_and_conditions.upright_max_mz": {
+   "origin": "actor",
+   "ref": "episodes/0004/trace/features-recomputed.jsonl: standing bottle median z 0.054-0.055; lifted 2 cm 0.065"
+  },
+  "window_and_conditions.upright_max_horiz": {
+   "origin": "actor",
+   "ref": "episodes/0004/trace/features-recomputed.jsonl: standing bottle p05-p95 x 0.018-0.021, y 0.034-0.035"
+  },
+  "window_and_conditions.lying_max_mz": {
+   "origin": "actor",
+   "ref": "analysis.md: bottle about 0.04 m across (26 px in agentview), so lying its median z is about 0.02"
+  },
+  "window_and_conditions.lying_max_zspan": {
+   "origin": "actor",
+   "ref": "analysis.md: lying bottle about 0.04 m high; standing p05-p95 z 0.139"
+  },
+  "window_and_conditions.lying_min_horiz": {
+   "origin": "actor",
+   "ref": "episodes/0004/trace/features-recomputed.jsonl: bottle p05-p95 length 0.139 standing; cream-cheese box 0.074 x 0.038 x 0.015 (the false lying bottle of episode 0004)"
+  },
+  "window_and_conditions.lifted_min_p05z": {
+   "origin": "actor",
+   "ref": "episodes/0004/trace/features-recomputed.jsonl: standing p05 z -0.0023; carried bottle median z 0.165 (step 420)"
+  },
+  "window_and_conditions.displaced_m": {
+   "origin": "actor",
+   "ref": "episodes/0004/trace/features-recomputed.jsonl: placed bottle median repeats to 0.5 mm over steps 520-1720; occlusion by the hand moved it 2.5 mm; in episode 0003 the bottle was pushed several cm before it fell (2JFM, TZHG)"
+  },
+  "window_and_conditions.unseen_checks": {
+   "origin": "actor",
+   "ref": "episodes/0004/trace/features-recomputed.jsonl: the bottle was found at score >= 0.62 at every one of the 86 checks"
+  },
+  "window_and_conditions.path_x_min": {
+   "origin": "actor",
+   "ref": "previous/analysis.md: drawer from x about 0.30 to 0.50 (projection of XXQS); hand at x 0.37-0.43"
+  },
+  "window_and_conditions.path_x_max": {
+   "origin": "actor",
+   "ref": "previous/analysis.md: drawer front corner at x 0.50-0.51 plus the bottle radius and margin"
+  },
+  "window_and_conditions.path_y_min": {
+   "origin": "actor",
+   "ref": "previous/analysis.md: closed drawer face at y about -0.175"
+  },
+  "window_and_conditions.path_y_max": {
+   "origin": "actor",
+   "ref": "episodes/0004: open handle median y -0.0051, EE stopped at 0.0057"
+  },
+  "window_and_conditions.path_guard_ee_y": {
+   "origin": "actor",
+   "ref": "episodes/0003/episode/steps.csv: bottle untouched with EE y -0.0741 (step 447, 84FR), pushed by EE y -0.047 (step 460, 2JFM)"
+  },
+  "validity_and_freshness.max_age_s": {
+   "origin": "actor",
+   "ref": "episodes/0004/trace/other-events.jsonl: feature requests took 0.96-1.0 s wall time; all 86 checks were valid with 3.0"
+  },
+  "check_schedule.every_n_steps": {
+   "origin": "actor",
+   "ref": "monitor_guide.md: 200 requests / 2 features over at most 2000 steps; episode 0004 drawer stop at step 1345, first check of a stall at 1360"
+  },
+  "check_schedule.confirm_hold_steps": {
+   "origin": "actor",
+   "ref": "episodes/0004/episode/steps.csv: after open_gripper the EE settled within 10 steps (1381-1390); a static handle repeats to 0.1 mm"
+  },
+  "progress_window_steps": {
+   "origin": "actor",
+   "ref": "analysis.md#the-new-monitor: two checks; a 3 cm pull segment takes 16-18 steps"
+  }
+ },
+ "api_and_code_versions": {
+  "friday_agent": "0.6.0"
+ },
+ "evidence_refs": [
+  "episodes/0004/trace/features-recomputed.jsonl",
+  "episodes/0004/trace/monitors.jsonl",
+  "episodes/0004/trace/other-events.jsonl",
+  "episodes/0004/episode/steps.csv",
+  "episodes/0004/source/program-result.json",
+  "episodes/0003/source/program-result.json",
+  "episodes/0002/episode/steps.csv",
+  "feedback.md"
+ ],
+ "counterexamples": [],
+ "validation_status": {
+  "state": "unvalidated"
+ }
+}

@@ -46,7 +46,7 @@ import hashlib
 import hmac
 import io
 import json
-from collections.abc import Mapping
+from collections.abc import Mapping, Sequence
 from pathlib import Path
 from types import SimpleNamespace
 from typing import Any
@@ -248,12 +248,17 @@ def export_trajectory(
     program_source: str | None = None,
     frame_stride: int = 20,
     check_key: bytes | None = None,
+    features_recomputed: Sequence[Mapping[str, Any]] | None = None,
 ) -> Export:
     """Write the inspection export of the public record in ``public_dir`` to the new directory ``out_dir``.
 
     Only ``public_dir`` is read. ``check_key`` is the host's: with it every
     image gets a check code in its caption strip, and the codes are returned
-    for the host and written nowhere in the export.
+    for the host and written nowhere in the export. ``features_recomputed``
+    are the feature requests of the record told again under the present
+    geometry description (:func:`friday_agent.replay.recompute_features`,
+    itself made from ``public_dir`` only); they are written to
+    ``trace/features-recomputed.jsonl``.
     """
     if type(frame_stride) is not int or frame_stride < 1:
         raise ValueError("frame_stride is a positive number of control steps")
@@ -452,6 +457,13 @@ def export_trajectory(
         (out / "trace/monitors.jsonl").write_text(
             "".join(json.dumps(readable(row), sort_keys=True, allow_nan=False) + "\n" for row in record.monitors), encoding="utf-8"
         )
+    recomputed = None if features_recomputed is None else [
+        {key: value for key, value in row.items() if key != "recorded_candidates"} for row in features_recomputed
+    ]
+    if recomputed:
+        (out / "trace/features-recomputed.jsonl").write_text(
+            "".join(json.dumps(item, sort_keys=True, allow_nan=False) + "\n" for item in recomputed), encoding="utf-8"
+        )
     others = [row for row in record.rows if row["record"] == "event" and row.get("event") not in _OTHER_EVENTS]
     if others:
         (out / "trace/other-events.jsonl").write_text(
@@ -508,7 +520,10 @@ def export_trajectory(
     }
     _write_json(out / "index.json", index)
     (out / "INDEX.md").write_text(_index_text(index, run), encoding="utf-8")
-    (out / "README.md").write_text(_readme(run, linking, coded=check_key is not None), encoding="utf-8")
+    (out / "README.md").write_text(
+        _readme(run, linking, coded=check_key is not None, monitored=bool(record.monitors), recomputed=bool(recomputed)),
+        encoding="utf-8",
+    )
     return Export(index=index, codes=codes)
 
 
@@ -599,7 +614,7 @@ def _index_text(index: Mapping[str, Any], run: Mapping[str, Any]) -> str:
     return "\n".join(lines)
 
 
-def _readme(run: Mapping[str, Any], linking: str, *, coded: bool) -> str:
+def _readme(run: Mapping[str, Any], linking: str, *, coded: bool, monitored: bool = False, recomputed: bool = False) -> str:
     height, width = run["camera_size"]
     code = (
         "and a four-character check code at its right end. When you rely on an image, quote its check code "
@@ -613,6 +628,21 @@ def _readme(run: Mapping[str, Any], linking: str, *, coded: bool) -> str:
         else "This record was written before rows carried the index of their tool call: steps and provider "
         "calls are assigned to calls by their order (a motion call takes as many steps as its result says it executed)."
     )
+    monitor_rows = ""
+    if monitored:
+        monitor_rows += (
+            "| `trace/monitors.jsonl` | every judgement of a monitor: the step, what it judged, its deviation events, "
+            "its evidence references, what it asked for, and why a check was not valid |\n"
+            "| `trace/other-events.jsonl` | the other rows of the record, among them every feature the host computed "
+            "for a monitor (`event: feature`, with the value the monitor was given) and what a monitor's request did |\n"
+        )
+    if recomputed:
+        monitor_rows += (
+            "| `trace/features-recomputed.jsonl` | every feature request of this episode once more, with the geometry "
+            "of each candidate as `monitor_guide.md` now defines it, computed from the mask and the depth image the "
+            "record keeps of that request (`recomputed: false` with a reason where that could not be done). The values "
+            "in `trace/other-events.jsonl` are what the monitor was given when the episode ran |\n"
+        )
     return f"""# How to read this episode
 
 This is one finished episode, exported from its public record. It follows the layout of ASPIRE v1's
@@ -631,6 +661,7 @@ recorded runs. Start with `INDEX.md`.
 | `episode/steps.jsonl` | the same steps with every digit |
 | `media/keyframes/NNNNNN-<label>/<camera>.png` | the camera frames immediately before (`before-<tool>`) and after (`after-<tool>`) every motion call, and every {run['capture']['keyframe_stride_steps']} steps inside one (`step-NNNN`); `metadata.json` beside them names the step, the time, the call and how the call ended |
 | `media/overlays/sam3-NNNNNN-<camera>.png` | the masks a segmentation request returned, drawn over the frame it was given, each with its number, label and score; the `.json` beside it lists them |
+{monitor_rows.rstrip()}
 
 Images are PNG files, {width}x{height} pixels plus a caption strip of {STRIP_PX} pixels below the frame. The
 strip names the keyframe, the call, the step, the simulator time and the camera, {code}
