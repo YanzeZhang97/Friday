@@ -80,6 +80,7 @@ from friday_agent.lifecycle import LifecycleLimits
 from friday_agent.monitor_source import declare_monitor
 from friday_agent.monitoring import MonitorSpec
 from friday_agent.motion_score import score_motion
+from friday_agent.perturbation import Perturbation, load_spec
 from friday_agent.providers import RecordedProvider
 from friday_agent.recording import PUBLIC_RECORD, DiskPublicRecorder
 from friday_agent.rows import read_rows
@@ -124,6 +125,9 @@ HOST_ONLY_KEYS = frozenset(
         "scene_variant",
         "scene_variant_sha256",
         "scene_variant_label",
+        "perturbation",
+        "perturbation_sha256",
+        "perturbation_label",
     }
 )
 # Parts of public rows that are the program's own words (built from what it was given).
@@ -179,6 +183,12 @@ class EpisodePlan:
     scene_variant: Path | None = None
     scene_variant_sha256: str | None = None
     scene_variant_label: str | None = None
+    # A registered perturbation of the episode (host-only, framework 0.9.0): the file that describes one thing
+    # the host does to the scene while the program runs (:mod:`friday_agent.perturbation`), with its SHA-256
+    # and the label it was registered under. It is configuration of the run, not part of the bundle.
+    perturbation: Path | None = None
+    perturbation_sha256: str | None = None
+    perturbation_label: str | None = None
 
     def __post_init__(self) -> None:
         if self.purpose not in PURPOSES:
@@ -202,6 +212,9 @@ class EpisodePlan:
         scene = (self.scene_variant, self.scene_variant_sha256, self.scene_variant_label)
         if any(value is not None for value in scene) and any(value is None for value in scene):
             raise ValueError("a plan names a variation of the scene by its file, its digest and its label, or names none")
+        perturbed = (self.perturbation, self.perturbation_sha256, self.perturbation_label)
+        if any(value is not None for value in perturbed) and any(value is None for value in perturbed):
+            raise ValueError("a plan names a perturbation by its file, its digest and its label, or names none")
         if self.init_mode not in INIT_MODES:
             raise ValueError(f"init_mode must be one of {INIT_MODES}")
         if not self.name or any(part in self.name for part in ("/", "\\", "..")) or self.name.startswith("."):
@@ -234,7 +247,7 @@ class EpisodePlan:
 
     def describe(self) -> dict[str, Any]:
         told = dataclasses.asdict(self)
-        for name in ("program", "monitor_spec", "monitor_source", "skill_model", "scene_variant"):
+        for name in ("program", "monitor_spec", "monitor_source", "skill_model", "scene_variant", "perturbation"):
             told[name] = None if told[name] is None else str(told[name])
         return told
 
@@ -544,6 +557,7 @@ def real_adapter(plan: EpisodePlan, *, sink: Any, recorder: Any, monitors: tuple
         camera_width=plan.camera_width,
         camera_height=plan.camera_height,
         init_mode=plan.init_mode,
+        perturbation=None if plan.perturbation is None else Perturbation(load_spec(plan.perturbation), settle_steps=plan.settle_steps),
     )
     return adapter, metadata
 
@@ -719,6 +733,21 @@ def run_plan(
             notes.append(type(error).__name__)
         if scene_digest and scene_digest != plan.scene_variant_sha256:
             reasons.append("scene_variant_is_not_the_one_the_plan_names")
+    if plan.perturbation is not None:
+        try:
+            perturbation_digest = hashlib.sha256(plan.perturbation.read_bytes()).hexdigest()
+        except OSError as error:
+            perturbation_digest = ""
+            reasons.append("perturbation_not_readable")
+            notes.append(type(error).__name__)
+        if perturbation_digest and perturbation_digest != plan.perturbation_sha256:
+            reasons.append("perturbation_is_not_the_one_the_plan_names")
+        elif perturbation_digest:
+            try:
+                load_spec(plan.perturbation)
+            except ValueError as error:
+                reasons.append("perturbation_not_usable")
+                notes.append(str(error)[:500])
     told_identity = dict(identity())
     reasons.extend(upstream_refusals(told_identity))
     if environment.get("MUJOCO_GL") != "egl" or not environment.get("MUJOCO_EGL_DEVICE_ID", "").isdigit():
@@ -825,6 +854,9 @@ def run_plan(
                     host_failures=len(report.host_failures),
                     process=report.process,
                 )
+                if plan.perturbation is not None:
+                    # Host-only: whether the registered perturbation was applied, at which native step, and what it changed.
+                    summary["perturbation"] = {"label": plan.perturbation_label, **(getattr(adapter, "perturbation_told", None) or {})}
             except RunRefused as refused:
                 summary.update(refused=list(refused.reasons), notes=list(refused.notes))
         summary["gpu"] = gpu.describe()

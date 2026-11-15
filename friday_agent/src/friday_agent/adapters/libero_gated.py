@@ -99,8 +99,11 @@ class GatedLiberoAdapter(LiberoAdapter):
         mode: str = "collection_only",
         lifecycle_clock: Callable[[], float] = time.monotonic,
         monitor_clock: Callable[[], float] = time.perf_counter,
+        perturbation: Any = None,
         **adapter_options: Any,
     ) -> None:
+        # A registered perturbation of the episode, or None (:mod:`friday_agent.perturbation`). Host-only.
+        self._perturbation = perturbation
         for name in _FIXED_BY_LIMITS:
             if name in adapter_options:
                 raise TypeError(f"{name} is fixed by the gated adapter and its limits, not by the caller")
@@ -180,6 +183,7 @@ class GatedLiberoAdapter(LiberoAdapter):
                 sink=self._sink,
                 lifecycle=lambda: self._lifecycle,
                 failures=self._host_failures,
+                perturbation=self._perturbation,
             )
 
         return factory
@@ -217,6 +221,13 @@ class GatedLiberoAdapter(LiberoAdapter):
             pass  # kept in the list of failed records
 
     # ----------------------------------------------------------------- records
+    @property
+    def perturbation_told(self) -> dict[str, Any] | None:
+        """What the registered perturbation of the episode did, for the host's summary; None without one."""
+        if self._perturbation is None:
+            return None
+        return {"applied": self._perturbation.applied, "error": self._perturbation.error}
+
     @property
     def host_failures(self) -> tuple[dict[str, Any], ...]:
         """Records that could not be written since the adapter was built, oldest first. Host-only.

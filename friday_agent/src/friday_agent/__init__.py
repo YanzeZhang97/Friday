@@ -128,8 +128,35 @@ plan; host-only), and the cases of a round -- development, validation,
 spares, each a situation and a seed -- are registered once, before any
 episode (``skill_round.register_cases``). A fourth round and the bounds of
 the search are in the configuration; the allowance is unchanged.
+
+0.9.0 (2026-11-15, by Agent B as operator of the round; the user's
+instruction of about 02:35 CST): the round after the first skill model tests
+whether an actor can learn a better searchable and composable model from the
+evidence of its own runs. Nothing of the planner is changed. Generic resource
+limits are raised for a situation with two obstructing objects, registered
+before collection and the same for the earlier and the revised model: an
+episode has 3,000 control steps in place of 2,000 (``episode_limits`` of the
+campaign, applied to every plan of ``development``), its monitors may make
+300 perception requests in place of 200, and four bounds of the search are
+raised (skills in a sequence 3 to 5, generator calls of a pass 24 to 120,
+solver calls 60 to 120, executed skills 4 to 6). Earlier results stay under
+the limits their records name. A situation may carry a registered
+perturbation (``perturbation``; host-only): one thing the host does to the
+scene once, when a condition on the simulator's state holds -- for the
+recovery probe a carried object is set standing below the hand. It is
+configuration of a run, not part of a bundle, and no public row tells of it.
+An actor session can be scoped to revising the skill model it handed over
+before (``skill_round.revision_text``, ``prepare --revision``): it is handed
+the runs of its own model and told truthfully that the number and the
+arrangement of things can vary; no cause, representation or action is given;
+changes of the model and changes of the execution are asked for apart; the
+declaration of the last hand-over is in ``out`` with the code; the limits
+that were raised are named with what they were. The outcome rows tell which
+limits a run reached and what a perturbation did (``outcomes``). The
+allowance is 5,000,000, a fifth round is in the configuration, and the
+effort of the implementation is ``max`` (the user's word of that day).
 """
 
-FRAMEWORK_VERSION = "0.8.0"
+FRAMEWORK_VERSION = "0.9.0"
 
 __all__ = ["FRAMEWORK_VERSION"]

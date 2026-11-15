@@ -22,6 +22,15 @@ record for another object at or before that step. Whether a cancellation was
 warranted is the operator's reading of these, stated with its basis in the
 report; it is not a field of the row.
 
+From framework 0.9.0 (the user's instruction of 2026-11-15, items 4 and 7) a
+row also tells, apart from everything else: the limits the run had and which
+of them it reached (the step budget, a bound of the planner, a pass of a
+search stopped by its bound on generator calls, perception requests of a
+monitor refused by a request limit), so that a failure of a resource limit is
+not read as a failure of a model; and, for a run of a situation that carries
+a registered perturbation, whether the host applied it and at which step, so
+that what the host did to an object is not read as an effect of the program.
+
 Nothing here is public. A table is written once under its label, beside the
 other reports of the host (``host_only/reports/<label>-outcomes.json``): a
 later table gets a label of its own.
@@ -162,6 +171,32 @@ def search_told(public_rows: Sequence[Mapping[str, Any]]) -> dict[str, Any] | No
     }
 
 
+def limits_reached(public_rows: Sequence[Mapping[str, Any]], termination_reason: Any, search: Mapping[str, Any] | None) -> dict[str, Any]:
+    """Which resource limits a run reached, from its public record. Nothing is judged: each is told as what it is.
+
+    ``step_budget``: the episode ended on its budget of control steps.
+    ``planner_bound``: the planner's own words when it ended on a bound (executed skills, revisions).
+    ``search_passes_stopped``: passes of a search that stopped on the bound on generator calls, of how many.
+    ``monitor_requests_refused``: per feature of a monitor, the perception requests that were not made because
+    a request limit was reached (the declaration's own share, or the episode's), with the step of the first.
+    """
+    passes = [told for row in public_rows if row.get("event") == PLANNER_EVENT and isinstance(row.get("planner"), Mapping) and row["planner"].get("kind") == "search" for told in row["planner"].get("passes") or ()]
+    refused: dict[str, dict[str, Any]] = {}
+    for row in public_rows:
+        source = row.get("source")
+        if row.get("event") != "feature" or not isinstance(source, str) or not source.startswith("request_limit"):
+            continue
+        entry = refused.setdefault(f"{row.get('monitor')}.{row.get('feature')}", {"requests": 0, "first_step": row.get("step_index"), "limit": source})
+        entry["requests"] += 1
+    why = None if search is None else search.get("why_it_ended")
+    return {
+        "step_budget": termination_reason == "step_budget",
+        "planner_bound": why if isinstance(why, str) and "bound" in why else None,
+        "search_passes_stopped": {"stopped": sum(1 for told in passes if told.get("stopped_by") is not None), "passes": len(passes)},
+        "monitor_requests_refused": refused,
+    }
+
+
 def outcome_row(host_directory: Path | str, public_directory: Path | str, *, window_steps: int = CANCEL_WINDOW_STEPS) -> dict[str, Any]:
     """What is on record of one run, each thing apart from the others. Nothing is written."""
     host_directory = Path(host_directory)
@@ -171,7 +206,10 @@ def outcome_row(host_directory: Path | str, public_directory: Path | str, *, win
         "run": host_directory.name,
         "purpose": plan.get("purpose"),
         "seed": plan.get("seed"),
-        "situation": plan.get("scene_variant_label"),  # a registered variation of the scene; None: the suite's own
+        # A registered situation: a variation of the scene, a perturbation, or both under one label; None: the suite's own.
+        "situation": plan.get("scene_variant_label") or plan.get("perturbation_label"),
+        # Host-only: the registered perturbation of the run, whether the host applied it and what it changed; None: none.
+        "perturbation": summary.get("perturbation"),
         "search_ordering": plan.get("search_ordering"),  # of a skill model; None: a fixed program
         "bundle_hash": summary.get("bundle_hash"),
         "framework_version": ((summary.get("identity") or {}).get("framework") or {}).get("version"),
@@ -240,6 +278,8 @@ def outcome_row(host_directory: Path | str, public_directory: Path | str, *, win
                 name: (entry.get("descent") or {}).get("largest_free_descent_m") for name, entry in (disturbance.get("objects") or {}).items()
             },
         }
+    row["limits"] = {"step_budget": plan.get("step_budget"), "search_bounds": plan.get("search_bounds")}
+    row["limits_reached"] = limits_reached(public_rows, stopping["termination_reason"], row["search"])
     row["registered_joint"] = None
     if motion is not None:
         row["registered_joint"] = {"largest_displacement": motion.get("max_displacement"), "at_end": motion.get("net_displacement")}

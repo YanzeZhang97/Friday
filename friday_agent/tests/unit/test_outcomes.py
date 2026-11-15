@@ -200,3 +200,61 @@ def test_what_the_planner_of_a_skill_model_did_is_told_from_its_trace():
     assert told["counters"] == {"searches": 2, "execution_attempts": 1}
     assert search_told([{"record": "event", "event": "program_end"}]) is None
     assert search_told(rows[:4])["ran_to_its_end"] is False
+
+
+def test_the_limits_a_run_reached_are_told_apart_from_everything_else():
+    from friday_agent.outcomes import limits_reached, search_told
+
+    def planner(**told):
+        return {"record": "event", "event": "skill_search", "planner": told}
+
+    def feature(name, step, source):
+        return {"record": "event", "event": "feature", "monitor": "m", "feature": name, "step_index": step, "source": source, "valid": source == "perception"}
+
+    rows = [
+        planner(kind="start", ordering="guided"),
+        planner(kind="search", index=0, passes=[{"considered": [], "stopped_by": "max_expansions"}, {"considered": [], "stopped_by": None}], chosen=None),
+        planner(kind="search", index=1, passes=[{"considered": []}], chosen=None),
+        feature("a", 1980, "perception"),
+        feature("a", 2000, "request_limit:feature"),
+        feature("a", 2020, "request_limit:feature"),
+        feature("b", 2020, "request_limit:episode"),
+        planner(kind="end", goal_observed=False, why="the bound on executed steps is reached (6)", counters={}),
+    ]
+
+    told = limits_reached(rows, "step_budget", search_told(rows))
+
+    assert told["step_budget"] is True and told["planner_bound"] == "the bound on executed steps is reached (6)"
+    assert told["search_passes_stopped"] == {"stopped": 1, "passes": 3}
+    assert told["monitor_requests_refused"] == {
+        "m.a": {"requests": 2, "first_step": 2000, "limit": "request_limit:feature"},
+        "m.b": {"requests": 1, "first_step": 2020, "limit": "request_limit:episode"},
+    }
+    # A run that reached none: a fixed program that ended by itself.
+    assert limits_reached([feature("a", 20, "perception")], "program_end", None) == {
+        "step_budget": False,
+        "planner_bound": None,
+        "search_passes_stopped": {"stopped": 0, "passes": 0},
+        "monitor_requests_refused": {},
+    }
+
+
+def test_a_row_names_the_situation_of_a_perturbed_run_and_what_the_host_did_in_it(tmp_path):
+    checks = [check(5, "unknown"), check(10, "not_supported")]
+    host, public = write_episode(tmp_path, steps=12, held_from=None, checks=checks, requests=[], ending="program_end", declaration="unknown")
+    _scores(host, steps=12)
+    summary = json.loads((host / "summary.json").read_text())
+    applied = {"kind": "carried_object_set_down", "object": "a_thing", "native_step": 7}
+    summary["plan"].update(perturbation_label="slip", step_budget=3000, search_bounds={"max_depth": 5})
+    summary["perturbation"] = {"label": "slip", "applied": applied, "error": None}
+    (host / "summary.json").write_text(json.dumps(summary))
+
+    row = outcome_row(host, public)
+
+    assert row["situation"] == "slip" and row["perturbation"] == {"label": "slip", "applied": applied, "error": None}
+    assert row["limits"] == {"step_budget": 3000, "search_bounds": {"max_depth": 5}}
+    assert row["limits_reached"]["step_budget"] is False and row["limits_reached"]["monitor_requests_refused"] == {}
+    # A run without one says so by saying nothing.
+    plain_host, plain_public = write_episode(tmp_path / "plain", steps=12, held_from=None, checks=checks, requests=[], ending="program_end", declaration="unknown")
+    _scores(plain_host, steps=12)
+    assert outcome_row(plain_host, plain_public)["perturbation"] is None and outcome_row(plain_host, plain_public)["situation"] is None

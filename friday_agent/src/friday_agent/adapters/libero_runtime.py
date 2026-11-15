@@ -327,7 +327,7 @@ class GeometryView:
 class GatedNativeEnv:
     """The only handle on the native environment that the adapter receives."""
 
-    __slots__ = ("_cameras", "_failures", "_inner", "_lifecycle", "_native_steps", "_sink", "sim")
+    __slots__ = ("_cameras", "_failures", "_inner", "_lifecycle", "_native_steps", "_perturbation", "_sink", "sim")
 
     def __init__(
         self,
@@ -337,8 +337,12 @@ class GatedNativeEnv:
         sink: HostSink,
         lifecycle: Callable[[], EpisodeLifecycle | None],
         failures: list[dict[str, Any]] | None = None,
+        perturbation: Any = None,
     ) -> None:
         self._inner = inner
+        # A registered perturbation of the episode (:mod:`friday_agent.perturbation`), or None. Host-only:
+        # it looks at the simulator after every native step and may change its state once.
+        self._perturbation = perturbation
         self._cameras = tuple(camera_names)
         self._sink = sink
         self._lifecycle = lifecycle
@@ -407,10 +411,14 @@ class GatedNativeEnv:
     def reset(self) -> dict[str, np.ndarray]:
         raw = self._native("reset", self._inner.reset)
         self._native_steps = 0
+        if self._perturbation is not None:
+            self._perturbation.start_episode()
         return self._publish_reset("reset", raw)
 
     def set_init_state(self, state: Any) -> dict[str, np.ndarray] | None:
         raw = self._native("set_init_state", lambda: self._inner.set_init_state(state))
+        if self._perturbation is not None:
+            self._perturbation.start_episode()
         if raw is None:
             return None
         return self._publish_reset("set_init_state", raw)
@@ -473,6 +481,12 @@ class GatedNativeEnv:
             "withheld_observation": {key: _host_copy(raw[key]) for key in withheld},
             "sim_state": _native_state(self._inner),
         }
+        if self._perturbation is not None:
+            # After the state of the step was kept: the row of this step is what the step did, and what the
+            # host then changed is told beside it. The next step starts from the changed state.
+            changed = self._perturbation.after_step(self._inner, index)
+            if changed is not None:
+                row["perturbation"] = changed
         self._tell("on_step", row)
         return public, 0.0, False, {}
 

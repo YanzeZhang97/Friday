@@ -885,6 +885,34 @@ def test_a_scene_variation_is_named_by_file_digest_and_label_and_checked_before_
     assert "variation.bddl" not in public and "scene_variant" not in public
 
 
+def test_a_perturbation_is_named_by_file_digest_and_label_checked_before_anything_is_built_and_stays_with_the_host(tmp_path):
+    stage = Stage(tmp_path)
+    spec = tmp_path / "slip.json"
+    told = {"kind": "carried_object_set_down", "object": "thing_1", "lifted_m": 0.1, "moved_m": 0.03, "offset_xy": [0.0, 0.0], "note": "a recovery branch"}
+    spec.write_text(json.dumps(told), encoding="utf-8")
+    digest = hashlib.sha256(spec.read_bytes()).hexdigest()
+    with pytest.raises(ValueError, match="perturbation"):
+        dataclasses.replace(stage.plan, perturbation=spec)
+    with pytest.raises(PlanRefused) as refused:
+        stage.run(dataclasses.replace(stage.plan, perturbation=spec, perturbation_sha256="0" * 64, perturbation_label="slip"))
+    assert refused.value.reasons == ("perturbation_is_not_the_one_the_plan_names",) and stage.built == 0
+    broken = tmp_path / "broken.json"
+    broken.write_text(json.dumps({**told, "kind": "push"}), encoding="utf-8")
+    with pytest.raises(PlanRefused) as refused:
+        stage.run(dataclasses.replace(stage.plan, perturbation=broken, perturbation_sha256=hashlib.sha256(broken.read_bytes()).hexdigest(), perturbation_label="slip"))
+    assert refused.value.reasons == ("perturbation_not_usable",) and stage.built == 0
+
+    summary = stage.run(dataclasses.replace(stage.plan, perturbation=spec, perturbation_sha256=digest, perturbation_label="slip"))
+
+    assert summary["valid"] is True and summary["plan"]["perturbation_label"] == "slip" and summary["perturbation"]["label"] == "slip"
+    # It is the host's: neither its file, its label nor its kind is in the public record.
+    public = json.dumps(stage.public(), default=str)
+    assert "slip" not in public and "perturbation" not in public and "carried_object_set_down" not in public
+    # And it is configuration of the run, not part of the bundle: the same bundle with and without it.
+    plain = Stage(tmp_path / "plain")
+    assert plain.run(plain.plan)["bundle_hash"] == summary["bundle_hash"]
+
+
 def test_the_registry_of_a_scene_variation_changes_the_task_definition_and_nothing_else(tmp_path):
     inner = FakeTaskRegistry(tmp_path / "hidden_task_definition.bddl")
     registry = libero_episode.SceneVariantRegistry(inner, tmp_path / "variation.bddl")

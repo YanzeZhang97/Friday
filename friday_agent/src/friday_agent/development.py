@@ -122,8 +122,16 @@ def task_text(
     skill_model: bool = False,
     same_start: Sequence[Sequence[str]] = (),
     out_seeded: bool = False,
+    skill_model_revision: bool = False,
+    limit_changes: Sequence[Sequence[Any]] = (),
 ) -> str:
     """The task of an actor session. It says what to do and what to hand over, and nothing an operator found.
+
+    ``skill_model_revision`` is the scope of the round after the first skill
+    model (the user's instruction of 2026-11-15, item 5): the session is
+    handed the runs of its own model, diagnoses them and revises the model
+    (:func:`friday_agent.skill_round.revision_text`); ``limit_changes`` are
+    the limits of an episode that were raised since its last session.
 
     ``skill_model`` is the scope of the round of 2026-11-14 that follows the
     reliability round (the user's instruction of about 20:55 CST): the
@@ -165,6 +173,8 @@ def task_text(
             same_start=same_start,
             earlier_episodes=earlier_episodes,
             out_seeded=out_seeded,
+            revision=skill_model_revision,
+            limit_changes=limit_changes,
         )
     listed = ", ".join(f"`episodes/{name}/`" for name in episodes)
     newest = episodes[-1]
@@ -661,6 +671,8 @@ def prepare_workspace(
     skill_model: bool = False,
     search_bounds: Bounds | None = None,
     same_start: Sequence[Sequence[str]] = (),
+    skill_model_revision: bool = False,
+    limit_changes: Sequence[Sequence[Any]] = (),
 ) -> Handover:
     """Write the workspace of actor session ``session`` and the host's record of what was handed.
 
@@ -697,6 +709,8 @@ def prepare_workspace(
     same_bundle = [names for names in bundles.values() if len(names) > 1]
     if skill_model and search_bounds is None:
         raise ValueError("a session that hands over a skill model is told the bounds of the search")
+    if skill_model_revision and not (skill_model and previous_out is not None):
+        raise ValueError("a session that revises a skill model is one that hands over a skill model and is given its last hand-over")
     seeded: list[str] = []
     if skill_model and previous_out is not None:
         for name in skill_round.SEEDED_CODE:
@@ -719,6 +733,8 @@ def prepare_workspace(
             skill_model=skill_model,
             same_start=tuple(tuple(group) for group in same_start),
             out_seeded=bool(seeded),
+            skill_model_revision=skill_model_revision,
+            limit_changes=tuple(tuple(change) for change in limit_changes),
         ),
         encoding="utf-8",
     )
@@ -787,6 +803,9 @@ def prepare_workspace(
         # A round that asks for a skill model: what `out` started with, which handed episodes share a start,
         # and the bounds the guide states.
         "skill_model": bool(skill_model),
+        # A session that revises the skill model it handed over before, and the limits it is told were raised.
+        "skill_model_revision": bool(skill_model_revision),
+        "limit_changes": [list(change) for change in limit_changes],
         "out_seeded": seeded,
         "same_start": [list(group) for group in same_start],
         "search_bounds": None if search_bounds is None else search_bounds.to_mapping(),
@@ -1246,7 +1265,7 @@ def freeze_bundle(
 def _plan_of_summary(told: Mapping[str, Any]) -> EpisodePlan:
     """The plan a summary describes, as a plan again (its paths, its bounds)."""
     fields = {field.name: told.get(field.name) for field in dataclasses.fields(EpisodePlan) if field.name in told}
-    for name in ("program", "monitor_spec", "monitor_source", "skill_model", "scene_variant"):
+    for name in ("program", "monitor_spec", "monitor_source", "skill_model", "scene_variant", "perturbation"):
         if fields.get(name) is not None:
             fields[name] = Path(fields[name])
     if fields.get("search_bounds") is not None:
@@ -1562,6 +1581,46 @@ def run_report(
 
 
 # ------------------------------------------------------------------------------------- CLI
+def episode_limits(campaign: Mapping[str, Any]) -> dict[str, Any]:
+    """The limits of one episode as the campaign names them now, as fields of an episode plan."""
+    limits = campaign["episode_limits"]
+    return {"step_budget": limits["step_budget"], "native_horizon": limits["native_horizon"], "wall_clock_s": limits["wall_clock_s"]}
+
+
+_LIMIT_NAMES = {
+    "step_budget": "control steps of an episode, the settle steps of the reset included",
+    "perception_requests_per_episode": "perception requests the monitors of an episode may make in all",
+    "max_depth": "skills in one sequence of the planner",
+    "max_expansions": "generator calls in one pass of a search",
+    "max_solver_calls": "solver calls while observing, searching and checking",
+    "max_execution_attempts": "skills executed in an episode",
+    "max_perception_calls": "perception calls while observing, searching and checking",
+    "max_revisions": "revisions of a plan in an episode",
+    "max_focus_observations": "observations for unknown conditions",
+    "initial_candidates": "candidates asked of a generator in the first pass",
+    "max_candidates": "candidates asked of a generator in the second pass",
+}
+
+
+def limit_changes(campaign: Mapping[str, Any]) -> tuple[tuple[str, Any, Any], ...]:
+    """The limits the newest amendments of the campaign raised, each as (what it bounds, before, now).
+
+    Read from the amendments the campaign lists for the limits of an episode,
+    for the monitors' perception and for the bounds of the search: what an
+    actor that wrote its hand-over under the earlier values is told. A limit
+    an actor never sees (the horizon of the simulator) is left out.
+    """
+    found: list[tuple[str, Any, Any]] = []
+    for section, key in (("episode_limits", "amendments"), ("monitoring", "resource_limits_amendments"), ("skill_search", "bounds_amendments")):
+        amendments = campaign[section].get(key) or ()
+        if not amendments:
+            continue
+        for name, (before, now) in amendments[-1]["changed"].items():
+            if name in _LIMIT_NAMES:
+                found.append((_LIMIT_NAMES[name], before, now))
+    return tuple(found)
+
+
 def _real_documentation(plan: EpisodePlan) -> tuple[str, tuple[str, ...]]:
     """The documentation of the public tools on the real adapter, and their names. Nothing is built or reset."""
     from friday_agent.api import public_api_documentation, public_tool_specs
@@ -1633,11 +1692,14 @@ def main(arguments: list[str] | None = None) -> int:
     parser.add_argument("--cases-file", type=Path, help="cases: a JSON file with `situations` and `cases` to register")
     parser.add_argument("--case", help="plan, episode: a registered development case; check: a registered validation case or spare")
     parser.add_argument("--ordering", default="guided", choices=ORDERINGS, help="plan, episode, check: the ordering of a skill model's search")
+    parser.add_argument("--revision", action="store_true", help="prepare: the session is handed the runs of its skill model and revises it")
     options = parser.parse_args(arguments)
     campaign = load_campaign(options.campaign)
     where = places(options.run_root, options.config_dir, options.ledger)
     ledger = UsageLedger.open(where.ledger, campaign=campaign)
-    seed_plan = plans()["drawer-collection"]
+    # The limits of an episode are the campaign's (`episode_limits`; the user's instruction of 2026-11-15, item 3):
+    # the same for every bundle that is run from here, the earlier one and a revised one alike.
+    seed_plan = dataclasses.replace(plans()["drawer-collection"], **episode_limits(campaign))
     limits = {"step_budget": seed_plan.step_budget, "settle_steps": seed_plan.settle_steps, "wall_clock_s": seed_plan.wall_clock_s}
     search_bounds = Bounds.from_mapping(campaign["skill_search"]["bounds"])
     case = None
@@ -1765,6 +1827,8 @@ def main(arguments: list[str] | None = None) -> int:
             skill_model=options.skill_model,
             search_bounds=search_bounds if options.skill_model else None,
             same_start=tuple(tuple(group.split("+")) for group in options.same_start.split(",") if group),
+            skill_model_revision=options.revision,
+            limit_changes=limit_changes(campaign) if options.revision else (),
         )
         told = {
             key: handed.manifest[key]
@@ -1772,6 +1836,7 @@ def main(arguments: list[str] | None = None) -> int:
                 "session", "workspace", "episodes", "exported", "feedback", "previous", "images", "monitor_required",
                 "requirements", "monitor_revision", "features_recomputed", "reliability_revision", "same_bundle",
                 "earlier_episodes", "learning_records", "skill_model", "out_seeded", "same_start", "search_bounds",
+                "skill_model_revision", "limit_changes",
             )
         }
         told["files"] = len(handed.manifest["files"])

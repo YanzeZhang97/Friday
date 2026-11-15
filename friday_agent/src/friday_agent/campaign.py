@@ -9,9 +9,12 @@ shared token budget, the rehearsal and the clocks. :data:`APPROVED_W0` holds
 the values the user approved for W0 (the budget decision of 2026-11-11, the
 six decisions of 2026-11-12, the second rehearsal of 2026-11-13, the
 instruction of 2026-11-13 that amends the development clock and leaves the
-monitoring parameters to the monitor declarations, and the instruction of
-2026-11-14 that raises the shared allowance and authorizes a second
-development round with its own window).
+monitoring parameters to the monitor declarations, the instructions of
+2026-11-14 that raise the shared allowance and authorize further development
+rounds, each with its own window, and the instruction of 2026-11-15 that
+raises the allowance to 5,000,000, authorizes a fifth round and lets generic
+resource limits be adjusted when the change is registered before collection
+and holds for the earlier and the revised model alike).
 :func:`validate_campaign` accepts these sections
 only when every entry has exactly the approved value and type and nothing is
 missing or added. Changing a decision therefore means changing
@@ -50,16 +53,20 @@ EFFORTS = ("low", "medium", "high", "xhigh", "max")
 # "Instruction of 2026-11-13" is the user's message of about 14:45 CST that day (in full in
 # docs/agents/agent-a.md, A-0053; PROJECT.md D41), items 2 to 4. "Instruction of 2026-11-14" is
 # the user's message of about 00:55 CST that day (in full in docs/agents/agent-a.md, A-0057;
-# PROJECT.md D43), item 4 and its last paragraph.
+# PROJECT.md D43), item 4 and its last paragraph. "Instruction of 2026-11-15" is the user's
+# message of about 02:35 CST that day to Agent B (in full in docs/agents/agent-b.md, B-0067;
+# PROJECT.md D49), items 2, 3 and 6.
 APPROVED_W0: Mapping[str, Any] = MappingProxyType(
     {
         "schema_version": 1,
         "campaign": "w0-first-drawer",
-        # Decision 1; the effort is the user's word of 2026-11-14 ("Implementation remains Fable 5.2 at
-        # `xhigh`"). Until then the record said `max` (decision 1 and the confirmation of 2026-11-13).
+        # Decision 1. The effort is the user's word of 2026-11-15 (instruction of 2026-11-15, item 2:
+        # "Implementation: Fable 5.2 at max effort"). From 2026-11-14 until then the record said `xhigh`
+        # (the user's word of that day: "Implementation remains Fable 5.2 at `xhigh`"), and `max` before
+        # that (decision 1 and the confirmation of 2026-11-13). It cannot be read from inside a session.
         "implementation": {
             "model": "claude-fable-5-2",
-            "effort": "xhigh",
+            "effort": "max",
             "usage_ledger": "separate",  # decision 5: implementation usage is recorded apart
         },
         # Decision 2.
@@ -86,12 +93,14 @@ APPROVED_W0: Mapping[str, Any] = MappingProxyType(
         "budget": {
             # The cumulative limit of the cycle. Instruction of 2026-11-14 (about 00:55 CST), item 4: from
             # 2,000,000 to 3,000,000. Instruction of 2026-11-14 (about 17:30 CST), item 1: from 3,000,000 to
-            # 4,500,000. Every earlier charge is retained, nothing is refunded. The ledger takes each
-            # amendment as an entry of its own, in this order.
-            "shared_tokens": 4_500_000,
+            # 4,500,000. Instruction of 2026-11-15 (about 02:35 CST), item 2: from 4,500,000 to 5,000,000.
+            # Every earlier charge is retained, nothing is refunded. The ledger takes each amendment as
+            # an entry of its own, in this order.
+            "shared_tokens": 5_000_000,
             "amendments": [
                 {"date": "2026-11-14", "from_tokens": 2_000_000, "to_tokens": 3_000_000, "earlier_charges": "retained"},
                 {"date": "2026-11-14", "from_tokens": 3_000_000, "to_tokens": 4_500_000, "earlier_charges": "retained"},
+                {"date": "2026-11-15", "from_tokens": 4_500_000, "to_tokens": 5_000_000, "earlier_charges": "retained"},
             ],
             "counting": "cache_reads_excluded",
             "keep_full_usage": True,
@@ -169,6 +178,21 @@ APPROVED_W0: Mapping[str, Any] = MappingProxyType(
                     "previous_clock_preserved": True,
                     "charges_and_history_retained": True,
                 },
+                # Instruction of 2026-11-15 (about 02:35 CST), item 6: a fifth round on the same terms. Its
+                # three development episodes are one recovery probe of the frozen bundle, one episode of the
+                # frozen model with two obstructing objects and one of the actor's revised bundle; the
+                # probe counts within the round. The windows of validation and reporting stay as they are.
+                {
+                    "round": 5,
+                    "date": "2026-11-15",
+                    "hours": 4,
+                    "development_episodes": 3,
+                    "starts_at": "earlier_of_first_actor_session_or_development_reset_after_readiness_checkpoint",
+                    "preparation_counts": False,
+                    "waiting_counts_once_started": True,
+                    "previous_clock_preserved": True,
+                    "charges_and_history_retained": True,
+                },
             ],
         },
         # Runbook, section 4 (the table of limits), kept by the instruction of 2026-11-14, item 4: after
@@ -191,6 +215,10 @@ APPROVED_W0: Mapping[str, Any] = MappingProxyType(
         # Instruction of 2026-11-13, items 2 and 3. The resource limits are the operator's
         # provisional values, set from the two SAM3 text requests measured on 2026-11-13
         # (0.62 s and 0.82 s); they bound what a declaration may ask for, they are not thresholds.
+        # Instruction of 2026-11-15, item 3: from round 5 an episode may make 300 perception requests
+        # for its monitors in place of 200, in the proportion of the longer step budget (see
+        # `episode_limits`). A declaration states its own share (`max_requests`), and a bundle that was
+        # frozen earlier keeps the share it declared.
         "monitoring": {
             "parameters_set_by": "monitor_declaration",
             "evolvable": ["thresholds", "temporal_windows", "confirmation_rules", "perception_schedules"],
@@ -199,10 +227,20 @@ APPROVED_W0: Mapping[str, Any] = MappingProxyType(
             "continuous_motion_measurements": "retained",
             "llm_calls_in_monitoring": 0,
             "resource_limits": {
-                "perception_requests_per_episode": 200,
+                "perception_requests_per_episode": 300,
                 "perception_timeout_s": 5.0,
                 "min_steps_between_perception_requests": 5,
             },
+            "resource_limits_amendments": [
+                {
+                    "date": "2026-11-15",
+                    "from_round": 5,
+                    "changed": {"perception_requests_per_episode": [200, 300]},
+                    "registered_before_collection": True,
+                    "same_for_earlier_and_revised_models": True,
+                    "earlier_results": "kept_under_their_limits",
+                },
+            ],
         },
         # Instruction of 2026-11-14 (about 20:55 CST), items 3, 4 and 7: an actor hands over a skill model, and a
         # generic, bounded local search of the framework selects bindings, parameters and a short sequence of
@@ -210,6 +248,12 @@ APPROVED_W0: Mapping[str, Any] = MappingProxyType(
         # are the same under both orderings. `neutral` is the ordering of the paired check: the same skills,
         # candidates and bounds, without the estimates a model's records give and without the order in which
         # a model lists its candidates.
+        # Instruction of 2026-11-15, item 3: the bounds are generic resource limits. Round 5 runs a
+        # situation with two obstructing objects, for which a sequence of the present skills has four
+        # steps; the four bounds listed under `bounds_amendments` are raised for it, registered before
+        # any episode of the round, the same for the earlier and the revised model and under both
+        # orderings. The search itself is unchanged, and the results of round 4 stay under the bounds
+        # their records name.
         "skill_search": {
             "mechanism_provided_by": "framework",
             "skills_candidates_conditions_effects_supplied_by": "actor",
@@ -219,18 +263,53 @@ APPROVED_W0: Mapping[str, Any] = MappingProxyType(
             "learned_conditions_exclude_candidates": False,
             "predicted_effects_kept_apart_from_observed_facts": True,
             "bounds": {
-                "max_depth": 3,
+                "max_depth": 5,
                 "initial_candidates": 3,
                 "max_candidates": 6,
-                "max_expansions": 24,
-                "max_solver_calls": 60,
+                "max_expansions": 120,
+                "max_solver_calls": 120,
                 "max_perception_calls": 120,
-                "max_execution_attempts": 4,
+                "max_execution_attempts": 6,
                 "max_revisions": 2,
                 "max_focus_observations": 2,
                 "widen_below": 0.5,
                 "tie_margin": 0.05,
             },
+            "bounds_amendments": [
+                {
+                    "date": "2026-11-15",
+                    "from_round": 5,
+                    "changed": {
+                        "max_depth": [3, 5],
+                        "max_expansions": [24, 120],
+                        "max_solver_calls": [60, 120],
+                        "max_execution_attempts": [4, 6],
+                    },
+                    "registered_before_collection": True,
+                    "same_for_earlier_and_revised_models": True,
+                    "earlier_results": "kept_under_their_bounds",
+                },
+            ],
+        },
+        # Instruction of 2026-11-15, item 3: the limits of one episode of the drawer task from round 5 on.
+        # Until then an episode had 2,000 control steps (runbook, section 4), which the longest sequence on
+        # record used to about three quarters (1,470 steps: one relocation, the grasp, the pull and the
+        # final look). A sequence that handles two objects with the present skills needs about 2,300. The
+        # wall clock of an episode stays 30 minutes and the settle steps of the reset stay 10.
+        "episode_limits": {
+            "step_budget": 3000,
+            "native_horizon": 3000,
+            "wall_clock_s": 1800.0,
+            "amendments": [
+                {
+                    "date": "2026-11-15",
+                    "from_round": 5,
+                    "changed": {"step_budget": [2000, 3000], "native_horizon": [2000, 3000]},
+                    "registered_before_collection": True,
+                    "same_for_earlier_and_revised_models": True,
+                    "earlier_results": "kept_under_their_limits",
+                },
+            ],
         },
     }
 )

@@ -34,14 +34,16 @@ from friday_agent.isolation.planner import (
     SOLVER_TOOLS,
     Bounds,
 )
+from friday_agent.perturbation import load_spec
 from friday_agent.skill_model import EXAMPLE_PROGRAM, MODEL_FILE, example_model
 
 # What a session that hands over a skill model hands over with it (the user's instruction of 2026-11-14,
 # about 20:55 CST, items 2 and 8): its explanations of what the records leave open, its changes, what it
 # expects of the next runs and what it would use again.
 LEARNING_RECORDS = ("diagnosis.md", "changes.md", "expected_outcomes.md", "lessons.md")
-# The code of the last hand-over that a session finds in `/work/out` and changes in place.
-SEEDED_CODE = ("program.py", "monitor.py", "monitor_spec.json")
+# The code of the last hand-over that a session finds in `/work/out` and changes in place: the declaration of
+# the skill model with it when the last hand-over had one (framework 0.9.0).
+SEEDED_CODE = ("program.py", MODEL_FILE, "monitor.py", "monitor_spec.json")
 GROUPS = ("development", "validation", "spare")
 
 
@@ -62,6 +64,8 @@ def task_text(
     same_start: Sequence[Sequence[str]] = (),
     earlier_episodes: Sequence[str] = (),
     out_seeded: bool = False,
+    revision: bool = False,
+    limit_changes: Sequence[Sequence[Any]] = (),
 ) -> str:
     """The task of an actor session that hands over a skill model.
 
@@ -70,7 +74,27 @@ def task_text(
     from one start (the host knows it; the frames show it). The task names no
     thing of the scene, no cause of anything in a record, no skill, no
     condition and no value.
+
+    ``revision`` is the scope of the round after the first skill model (the
+    user's instruction of 2026-11-15, item 5): the session is handed the
+    records of its model's own runs, diagnoses them and revises the model
+    (:func:`revision_text`). ``limit_changes`` are the limits of an episode
+    that were raised since the last session, each as (what, before, now).
     """
+    if revision:
+        return revision_text(
+            language=language,
+            episodes=episodes,
+            limits=limits,
+            previous=previous,
+            feedback=feedback,
+            requirements=requirements,
+            same_bundle=same_bundle,
+            same_start=same_start,
+            earlier_episodes=earlier_episodes,
+            out_seeded=out_seeded,
+            limit_changes=limit_changes,
+        )
     one = len(episodes) == 1
     lines = [
         "# Development task for the actor",
@@ -187,6 +211,194 @@ def task_text(
         "     choose and why, what `trace/search.jsonl` and `digest.md` of that run will show, and which conditions",
         "     you expect to be `unknown`. Say where you expect the model to fail. Write each expectation so that the",
         "     record of the run can show it right or wrong.",
+        "   - `lessons.md`: what you learned in this session that you would use again, each as a rule with the",
+        "     conditions under which it applies, the evidence it comes from and what would refute it.",
+        "",
+        "The session is bounded in time and in what it may use, and it is the only one before the model runs. What",
+        "is in `/work/out` when it ends is what is taken: have the files that run complete before you write the",
+        "documents, and keep the documents short.",
+        "",
+        "In every document keep apart what the records show and what you suppose. Mark a statement **verified**",
+        "when a record shows it, and name the record (file, step, value, or image with its check code). Mark it",
+        "**hypothesis** when the records agree with it and do not show it, and say what observation would confirm",
+        "or refute it. You cannot run code in this session: how what you write now will behave is a hypothesis",
+        "until a run shows it.",
+        "",
+        "You are not told whether an episode counts as a success, except for what `feedback.md` says when it is",
+        "there, and nothing else in `/work` says it: do not guess it. Report what the record shows.",
+    ]
+    if requirements:
+        lines.append("You are not told how an episode is judged against what the user requires either.")
+    lines.append("")
+    return "\n".join(lines)
+
+
+def revision_text(
+    *,
+    language: str,
+    episodes: Sequence[str],
+    limits: Mapping[str, Any],
+    previous: bool,
+    feedback: Sequence[str],
+    requirements: Sequence[str] = (),
+    same_bundle: Sequence[Sequence[str]] = (),
+    same_start: Sequence[Sequence[str]] = (),
+    earlier_episodes: Sequence[str] = (),
+    out_seeded: bool = False,
+    limit_changes: Sequence[Sequence[Any]] = (),
+) -> str:
+    """The task of a session that is handed the runs of its own skill model and revises it.
+
+    The user's instruction of 2026-11-15, item 5: the actor is given the
+    permitted public records, its existing model and its learning records,
+    and is told truthfully that the number of things and their arrangement
+    can vary; it is asked to diagnose the evidence and to revise the model.
+    The text gives no cause, no formula, no representation and no action to
+    take: what a discrepancy concerns (what was perceived, which thing a role
+    was bound to, a condition, a predicted effect, the composition of a
+    sequence, the execution of a skill) is for the actor to find. Changes of
+    the model and changes of the execution are asked for apart.
+    """
+    one = len(episodes) == 1
+    lines = [
+        "# Development task for the actor",
+        "",
+        "The robot is a Franka arm at a table, with one camera that looks at the scene (`agentview`) and one in",
+        f'its hand (`robot0_eye_in_hand`). It is told: "{language}".',
+        "",
+        f"You are given the records of {len(episodes)} finished episode{'' if one else 's'} of this task. What you hand over now will be run,",
+        "unchanged, from several starts of this task, among them starts that are in none of the records you are",
+        "given. Where things stand in the scene differs from start to start, and by more than in the records: a",
+        "thing can stand at a place where no record shows it. The number of things in the scene and how they are",
+        "arranged can differ from start to start as well. A start can therefore call for another sequence of",
+        "actions than any record shows. During an episode nothing calls you or any other model.",
+        "",
+        "## What this session is for",
+        "",
+        "In your last session you handed over a skill model. It has since been run by the planner, unchanged. The",
+        "records you are given are runs of it: for the first time you see what the planner did with your model.",
+        "Each record shows what was observed through your functions, which candidates and bindings your generators",
+        "offered, how each condition was judged and on which facts, what your effects predicted and what was observed",
+        "after each skill, which sequence was chosen and why, and how each executed skill was judged. In this session",
+        "you diagnose that evidence and revise the model.",
+        "",
+        "- A prediction that an observation contradicted is evidence about the model, also when the episode went on",
+        "  and ended well. So is a skill that was judged failed or deviated, a revision of a plan, a search that found",
+        "  no sequence, and a bound or a limit that was reached.",
+        "- For everything that went otherwise than your model said, find out what it concerns: what was perceived,",
+        "  which thing a role was bound to, a condition under which a skill applies, a predicted effect, how skills",
+        "  were composed into a sequence, or how a skill was executed. Nothing here says which. The records decide;",
+        "  where they do not, say so.",
+        "- Revise the model so that what it claims holds for what the records show and for starts that differ from",
+        "  them in the ways the first paragraph names. How the model represents the scene, its skills and its claims",
+        "  is yours to decide.",
+        "- Keep the motions of your skills (what `execute` does) as they are unless a record gives a reason to change",
+        "  one. A change of the model (its facts, roles, parameters, candidates, conditions, effects, checks and the",
+        "  declaration) and a change of how a skill is executed are reported apart, each with its evidence, so that",
+        "  what each of them did can be told from the next runs.",
+        "- The planner can only decide what your model lets it decide. A condition that you learned from records, or",
+        "  that you suppose, ranks candidates and never excludes one. For every claim of the model say which records",
+        "  support it, which speak against it, and where it was never tried: the planner counts them. The runs you are",
+        "  given now are such records.",
+        "- Everything runs as code on the public observations, the public tools and the fixed perception modules.",
+        "",
+        "## What you are given",
+        "",
+        "- `api.md`: the Python a program may use and its public tools, with their signatures and descriptions.",
+        "- `skill_guide.md`: how a skill model is written, checked and run, with an example, and the bounds of the",
+        "  planner as they are now.",
+        "- `monitor_guide.md`: how a monitor is written and declared, with the limits as they are now. A monitor stays",
+        "  required.",
+        f"- {_named(episodes)}: the finished episode{'' if one else 's'}, each exported from its public record. Read `README.md`",
+        "  there first. `digest.md` gives the planner's trace and what the monitor judged in a few lines: start there.",
+        "  `trace/search.jsonl` is the planner's trace in full. `source/program.py` is the program that ran. The images",
+        "  are PNG files: your Read tool shows them to you.",
+    ]
+    for group in same_bundle:
+        lines.append(f"- {_named(group)} ran the same skill model and the same monitor, unchanged.")
+    for group in same_start:
+        lines.append(f"- {_named(group)} started from the same start.")
+    if previous:
+        lines.append("- `previous/`: what you handed over in your last session (your documents, your skill model, your monitor).")
+    if out_seeded:
+        lines += [
+            f"- `/work/out` already holds the code of your last hand-over ({', '.join(f'`{name}`' for name in SEEDED_CODE)}). Change these",
+            "  files in place with your Edit tool; a file you leave as it is is handed over as it is.",
+        ]
+    if feedback:
+        lines.append("- `feedback.md`: what you are told of earlier episodes besides their records.")
+        if earlier_episodes:
+            lines += [
+                f"  It speaks of {', '.join(earlier_episodes)}: episodes you were given in earlier sessions under these names.",
+                "  Their records are not handed again; what you wrote about them is in `previous/`.",
+            ]
+    lines += [
+        "",
+        f"The limits of an episode: {limits['step_budget']} control steps, the {limits['settle_steps']} settle steps of the "
+        f"reset included; {int(limits['wall_clock_s'] // 60)} minutes of wall clock; one run. The bounds of the planner are in",
+        "`skill_guide.md`.",
+    ]
+    if limit_changes:
+        lines += [
+            "",
+            "Since your last session these limits were raised. What you handed over then was written under the earlier",
+            "values, and the runs you are given may have been made under either: each record states its own.",
+            "",
+            *(f"- {what}: {now} (it was {before})." for what, before, now in limit_changes),
+        ]
+    lines.append("")
+    if requirements:
+        single = len(requirements) == 1
+        lines += [
+            f"## {'A requirement' if single else 'Requirements'} given by the user",
+            "",
+            f"Besides the instruction, every episode has to meet {'this requirement' if single else 'these requirements'}, given by the user:",
+            "",
+            *(f"> {text}" for text in requirements),
+            "",
+            "Nothing here names a thing in the scene, a place or a remedy.",
+            "",
+        ]
+    lines += [
+        "## What to do",
+        "",
+        "1. Read the records as evidence. Start from each `digest.md`, then read `trace/search.jsonl`. Compare each run",
+        "   with what your model predicted in it and with what you expected in your last session",
+        "   (`previous/expected_outcomes.md`). Where they differ, do not settle on one cause: give the explanations you",
+        "   consider, the evidence for and against each, and the observation in a later record that would tell them",
+        "   apart. Nothing here says which is right. If the records do not decide, say so; a change you make then names",
+        "   the explanation it rests on.",
+        "2. Revise the skill model: `program.py` with the functions and `skill_model.json` with the declaration",
+        "   (`skill_guide.md`). What worked in the records has to keep working: from a start like those of the records",
+        "   the model should come to do what it did there, unless the records give a reason to do otherwise.",
+        "3. Keep what the model claims apart from what it has seen: an effect is a prediction until an observation",
+        "   confirms it. Bring the support, the counterexamples and the scope of every claim up to date with the runs",
+        "   you are given: a step that did what was predicted is a record for the claim, one that did not is a record",
+        "   against it.",
+        "4. The monitor keeps its contract (`monitor_guide.md`): it judges from the public observations and is not",
+        "   told which skill is running. Keep your monitor as it is unless the records, the limits of an episode as",
+        "   they are now, or the revised model require a change; give the evidence for each change. Checks for an",
+        "   effect on something else in the scene that is not wanted stay part of what you hand over.",
+        "5. Write into `/work/out`, the files that run first:",
+        "   - `program.py`: the functions of the skill model and nothing that runs by itself: no tool is called",
+        "     while the file is loaded. The planner is the only entry.",
+        f"   - `{MODEL_FILE}`: the declaration. It is checked against `program.py` before an episode, and a hand-over",
+        "     that is refused does not run: compare it field by field with the guide.",
+        "   - `monitor.py` and `monitor_spec.json`: required, checked as before.",
+        "   - `diagnosis.md`: item 1. For each thing that went otherwise than the model said: where it is in the",
+        "     records (file, step, value, or image with its check code: four characters at the right end of the strip",
+        "     below the image), what it concerns (what was perceived, a binding, a condition, a predicted effect, the",
+        "     composition, the execution), the explanations you considered with the evidence for and against each,",
+        "     what would tell them apart, and what you could not explain.",
+        "   - `changes.md`, in three parts. **Model**: every change of a fact, role, parameter, candidate generator,",
+        "     condition, effect or check and of the declaration. **Execution**: every change of what a skill's `execute`",
+        "     or `finish` does. **Monitor**: every change of the monitor and its declaration. Each change with the",
+        "     evidence it rests on and with what you expect it to change in the next runs. A part without a change says so.",
+        "   - `expected_outcomes.md`: what you expect when the revised model runs. For a start like each of the records",
+        "     and for starts that differ from them in ways you can think of: which sequence you expect the planner to",
+        "     choose and why, bound to what, what `trace/search.jsonl` and `digest.md` of that run will show, and which",
+        "     conditions you expect to be `unknown`. Say where you expect the model to fail. Write each expectation so",
+        "     that the record of the run can show it right or wrong.",
         "   - `lessons.md`: what you learned in this session that you would use again, each as a rule with the",
         "     conditions under which it applies, the evidence it comes from and what would refute it.",
         "",
@@ -493,7 +705,9 @@ def register_cases(
     ``situations`` maps a label to what the scene is (``variation``: a text),
     what it is meant to test (``intent``: a text) and the registered task
     definition it is built from (``scene``: a file of the host, or ``None``
-    for the suite's own). ``cases`` maps the name of a case to its
+    for the suite's own). A situation may also name a ``perturbation``: a file
+    of the host that describes one thing the host does to the scene while the
+    program runs (:mod:`friday_agent.perturbation`). ``cases`` maps the name of a case to its
     ``situation``, its ``seed`` and its ``group``: ``development``,
     ``validation`` or ``spare``. A start (situation and seed) is in one group
     only: a start that is kept for validation cannot be developed on.
@@ -510,6 +724,10 @@ def register_cases(
         if scene is not None:
             path = Path(scene)
             entry.update(scene=str(path), scene_sha256=hashlib.sha256(path.read_bytes()).hexdigest())
+        if situation.get("perturbation") is not None:
+            path = Path(situation["perturbation"])
+            load_spec(path)  # ValueError: a file that is not a perturbation is not registered
+            entry.update(perturbation=str(path), perturbation_sha256=hashlib.sha256(path.read_bytes()).hexdigest())
         told_situations[name] = entry
     starts: dict[tuple[str, int], str] = {}
     told_cases: dict[str, Any] = {}
@@ -556,5 +774,11 @@ def case_start(host_only: Path, label: str, name: str, *, groups: Sequence[str])
     if situation["scene"] is not None:
         start.update(
             scene_variant=Path(situation["scene"]), scene_variant_sha256=situation["scene_sha256"], scene_variant_label=case["situation"]
+        )
+    if situation.get("perturbation") is not None:
+        start.update(
+            perturbation=Path(situation["perturbation"]),
+            perturbation_sha256=situation["perturbation_sha256"],
+            perturbation_label=case["situation"],
         )
     return {"start": start, "situation": case["situation"], "group": case["group"]}

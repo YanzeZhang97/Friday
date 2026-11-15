@@ -21,6 +21,8 @@ from test_development import LIMITS, Stage, _episode_on_record, _seed_plan
 REQUIREMENT = "Complete the requested task while avoiding unintended effects on other objects."
 # Words that would tell an actor what the operator knows of the first task. None of them is in a text it is handed.
 OPERATOR_WORDS = ("bottle", "wine", "handle", "cabinet", "relocat", "seed", "stall", "bowl", "cheese", "stove", "plate", "rack")
+# And what the operator knows of the round of 2026-11-15: what its situations hold and what the host does in one of them.
+ROUND_5_WORDS = ("obstruct", "perturb", "slip", "drawer", "two things", "second thing", "both things", "another thing in the way", "carried")
 
 
 def _task(**options) -> str:
@@ -66,6 +68,68 @@ def test_the_task_asks_for_a_skill_model_and_names_nothing_of_the_scene_or_of_a_
     assert development.task_text(
         language="Do the task", episodes=("0009",), limits=LIMITS, previous=False, feedback=(), skill_model=True
     ) == skill_round.task_text(language="Do the task", episodes=("0009",), limits=LIMITS, previous=False, feedback=())
+
+
+def test_a_revision_session_is_asked_to_diagnose_the_runs_of_its_model_and_is_given_no_cause_and_no_remedy():
+    """The user's instruction of 2026-11-15, item 5."""
+    changes = (("control steps of an episode", 2000, 3000), ("skills executed in an episode", 4, 6))
+    text = _task(revision=True, limit_changes=changes)
+
+    for words in (
+        "will be run,\nunchanged, from several starts",
+        "The number of things in the scene and how they are\narranged can differ from start to start as well",
+        "It has since been run by the planner, unchanged",
+        "A prediction that an observation contradicted is evidence about the model, also when the episode went on\n  and ended well",
+        "what was perceived,\n  which thing a role was bound to, a condition under which a skill applies, a predicted effect, how skills\n"
+        "  were composed into a sequence, or how a skill was executed. Nothing here says which",
+        "How the model represents the scene, its skills and its claims\n  is yours to decide",
+        "Keep the motions of your skills (what `execute` does) as they are unless a record gives a reason to change\n  one",
+        "are reported apart, each with its evidence",
+        "`changes.md`, in three parts. **Model**",
+        "**Execution**: every change of what a skill's `execute`",
+        "What worked in the records has to keep working",
+        "`/work/out` already holds the code of your last hand-over (`program.py`, `skill_model.json`, `monitor.py`, `monitor_spec.json`)",
+        "Since your last session these limits were raised",
+        "- control steps of an episode: 3000 (it was 2000).",
+        "- skills executed in an episode: 6 (it was 4).",
+        "`episodes/0009/` and `episodes/0010/` ran the same skill model and the same monitor, unchanged.",
+        f"> {REQUIREMENT}",
+        "You are not told whether an episode counts as a success",
+    ):
+        assert words in text, words
+    for name in ("program.py", "skill_model.json", "monitor.py", "monitor_spec.json", *skill_round.LEARNING_RECORDS):
+        assert f"`{name}`" in text
+    lowered = text.lower()
+    assert not [word for word in (*OPERATOR_WORDS, *ROUND_5_WORDS) if word in lowered]
+    # No number of things, no action to take on them and no order: the text does not say what to do with what.
+    assert not [word for word in ("move both", "all of them", "each of them in turn", "one after the other", "count the") if word in lowered]
+    assert "Since your last session" not in _task(revision=True)  # nothing was raised: nothing is said
+    assert _task() != text and "What is new in this session" in _task() and "What is new in this session" not in text
+    assert development.task_text(
+        language="Do the task", episodes=("0009",), limits=LIMITS, previous=True, feedback=(), skill_model=True, skill_model_revision=True, limit_changes=changes
+    ) == skill_round.task_text(language="Do the task", episodes=("0009",), limits=LIMITS, previous=True, feedback=(), revision=True, limit_changes=changes)
+
+
+def test_the_limits_of_an_episode_and_what_was_raised_are_read_from_the_campaign():
+    from pathlib import Path
+
+    from friday_agent.campaign import load_campaign
+
+    campaign = load_campaign(Path(__file__).resolve().parents[2] / "configs" / "campaign-w0.yaml")
+
+    assert development.episode_limits(campaign) == {"step_budget": 3000, "native_horizon": 3000, "wall_clock_s": 1800.0}
+    changes = development.limit_changes(campaign)
+    assert ("control steps of an episode, the settle steps of the reset included", 2000, 3000) in changes
+    assert ("perception requests the monitors of an episode may make in all", 200, 300) in changes
+    assert ("skills in one sequence of the planner", 3, 5) in changes and ("skills executed in an episode", 4, 6) in changes
+    assert ("generator calls in one pass of a search", 24, 120) in changes
+    assert ("solver calls while observing, searching and checking", 60, 120) in changes
+    assert len(changes) == 6  # the horizon of the simulator is no limit an actor sees
+    # A plan made from the campaign's limits is a valid one: the horizon covers the budget.
+    from friday_agent.libero_episode import plans
+
+    limits = dataclasses.replace(plans()["drawer-collection"], **development.episode_limits(campaign)).limits
+    assert (limits.step_budget, limits.native_horizon, limits.settle_steps, limits.wall_clock_s) == (3000, 3000, 10, 1800.0)
 
 
 def test_the_guide_states_the_bounds_and_the_tools_of_the_campaign_and_nothing_of_the_task():
@@ -141,6 +205,35 @@ def test_a_session_for_a_skill_model_is_handed_the_guide_and_the_code_of_its_las
     assert "skill model" in (workspace / "task.md").read_text()
     with pytest.raises(ValueError, match="bounds"):
         stage.prepare(session="0003", skill_model=True)
+
+
+def test_a_revision_session_finds_its_whole_last_hand_over_in_out_the_declaration_with_it(tmp_path):
+    stage = Stage(tmp_path)
+    _handed_over(stage)  # session 0002 handed over a skill model
+    changes = (("skills executed in an episode", 4, 6),)
+
+    handed = stage.prepare(
+        session="0003",
+        previous_out=stage.where.host_only / "dev" / "0002" / "actor_out",
+        monitor_required=True,
+        skill_model=True,
+        search_bounds=Bounds(max_depth=5, max_expansions=120, max_solver_calls=120, max_execution_attempts=6),
+        tool_names=("get_robot_state", "move_to_joints"),
+        skill_model_revision=True,
+        limit_changes=changes,
+    )
+
+    workspace = handed.workspace
+    assert sorted(path.name for path in (workspace / "out").iterdir()) == ["monitor.py", "monitor_spec.json", "program.py", "skill_model.json"]
+    assert (workspace / "out" / "skill_model.json").read_text() == (workspace / "previous" / "skill_model.json").read_text()
+    manifest = handed.manifest
+    assert manifest["out_seeded"] == ["program.py", "skill_model.json", "monitor.py", "monitor_spec.json"]
+    assert manifest["skill_model_revision"] is True and manifest["limit_changes"] == [["skills executed in an episode", 4, 6]]
+    task = (workspace / "task.md").read_text()
+    assert "What this session is for" in task and "- skills executed in an episode: 6 (it was 4)." in task
+    assert "up to 5 skills deep" in " ".join((workspace / "skill_guide.md").read_text().split())
+    with pytest.raises(ValueError, match="revises a skill model"):
+        stage.prepare(session="0004", skill_model=True, search_bounds=Bounds(), skill_model_revision=True)  # no last hand-over
 
 
 def _handed_over(stage: Stage, *, declaration: bool = True):

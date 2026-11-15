@@ -31,6 +31,7 @@ PINNED_SECTIONS = (
     "after_development",
     "monitoring",
     "skill_search",
+    "episode_limits",
 )
 
 
@@ -100,7 +101,7 @@ def test_the_implementation_model_and_the_experimental_model_are_recorded_apart(
     campaign = _shipped()
 
     assert campaign["implementation"]["model"] == "claude-fable-5-2"
-    assert campaign["implementation"]["effort"] == "xhigh"  # the user's word of 2026-11-14; `max` until then
+    assert campaign["implementation"]["effort"] == "max"  # the user's word of 2026-11-15; `xhigh` from 2026-11-14 until then
     assert campaign["implementation"]["usage_ledger"] == "separate"
     experiment = campaign["experiment"]
     assert (experiment["model"], experiment["effort"]) == ("claude-opus-5-5", "xhigh")
@@ -125,11 +126,13 @@ def test_the_route_is_the_team_subscription_and_nothing_falls_back_by_itself():
 def test_the_budget_is_one_shared_allowance_counted_without_cache_reads():
     budget = _shipped()["budget"]
 
-    assert budget["shared_tokens"] == 4_500_000
-    # Raised twice on 2026-11-14 from the 2,000,000 of the budget decision; what was charged before stays charged.
+    assert budget["shared_tokens"] == 5_000_000
+    # Raised twice on 2026-11-14 from the 2,000,000 of the budget decision and once on 2026-11-15; what was charged
+    # before stays charged.
     assert budget["amendments"] == [
         {"date": "2026-11-14", "from_tokens": 2_000_000, "to_tokens": 3_000_000, "earlier_charges": "retained"},
         {"date": "2026-11-14", "from_tokens": 3_000_000, "to_tokens": 4_500_000, "earlier_charges": "retained"},
+        {"date": "2026-11-15", "from_tokens": 4_500_000, "to_tokens": 5_000_000, "earlier_charges": "retained"},
     ]
     assert budget["counting"] == "cache_reads_excluded"
     assert budget["keep_full_usage"] is True
@@ -177,10 +180,12 @@ def test_the_clock_amendment_of_2026_11_13_is_recorded_beside_the_original_rule(
 
 
 def test_the_rounds_of_2026_11_14_each_have_four_hours_and_three_episodes_and_keep_what_came_before():
-    """Round 2: the instruction of about 00:55 CST, item 4. Round 3: of about 17:30 CST, item 1. Round 4: of about 20:55 CST, item 8."""
+    """Round 2: the instruction of about 00:55 CST, item 4. Round 3: of about 17:30 CST, item 1. Round 4: of about 20:55 CST,
+    item 8. Round 5: the instruction of 2026-11-15, about 02:35 CST, item 6, on the same terms."""
     rounds = _shipped()["development_clock"]["rounds"]
 
-    assert [entry["round"] for entry in rounds] == [2, 3, 4]
+    assert [entry["round"] for entry in rounds] == [2, 3, 4, 5]
+    assert [entry["date"] for entry in rounds] == ["2026-11-14", "2026-11-14", "2026-11-14", "2026-11-15"]
     for entry in rounds:
         assert (entry["hours"], entry["development_episodes"]) == (4, 3)
         assert entry["starts_at"] == "earlier_of_first_actor_session_or_development_reset_after_readiness_checkpoint"
@@ -198,8 +203,39 @@ def test_the_search_of_a_skill_model_is_bounded_generic_and_without_a_model_or_t
     assert search["online_model_calls"] == 0 and search["simulator_state_access"] is False
     assert search["learned_conditions_exclude_candidates"] is False and search["predicted_effects_kept_apart_from_observed_facts"] is True
     assert tuple(search["orderings"]) == ORDERINGS
-    assert Bounds.from_mapping(search["bounds"]) == Bounds()  # the planner's defaults are the campaign's values
-    assert _shipped()["budget"]["shared_tokens"] == 4_500_000  # the allowance is not raised for the round
+    # The planner's defaults are the campaign's values until round 4. Four bounds are raised from round 5 on (the
+    # instruction of 2026-11-15, item 3): registered before collection, the same for the earlier and the revised model.
+    earlier, bounds = Bounds(), Bounds.from_mapping(search["bounds"])
+    changed = search["bounds_amendments"][0]["changed"]
+    assert changed == {"max_depth": [3, 5], "max_expansions": [24, 120], "max_solver_calls": [60, 120], "max_execution_attempts": [4, 6]}
+    for name, value in bounds.to_mapping().items():
+        before, now = changed.get(name, [getattr(earlier, name)] * 2)
+        assert (getattr(earlier, name), value) == (before, now)
+    amendment = search["bounds_amendments"][0]
+    assert (amendment["date"], amendment["from_round"]) == ("2026-11-15", 5)
+    assert amendment["registered_before_collection"] is True and amendment["same_for_earlier_and_revised_models"] is True
+    assert amendment["earlier_results"] == "kept_under_their_bounds"
+
+
+def test_the_limits_of_an_episode_from_round_5_on_are_registered_with_what_they_were():
+    """The instruction of 2026-11-15, item 3: generic resource limits, changed before collection and for both models."""
+    limits = _shipped()["episode_limits"]
+
+    assert (limits["step_budget"], limits["native_horizon"], limits["wall_clock_s"]) == (3000, 3000, 1800.0)
+    assert limits["amendments"] == [
+        {
+            "date": "2026-11-15",
+            "from_round": 5,
+            "changed": {"step_budget": [2000, 3000], "native_horizon": [2000, 3000]},
+            "registered_before_collection": True,
+            "same_for_earlier_and_revised_models": True,
+            "earlier_results": "kept_under_their_limits",
+        }
+    ]
+    monitoring = _shipped()["monitoring"]
+    assert monitoring["resource_limits_amendments"][0]["changed"] == {"perception_requests_per_episode": [200, 300]}
+    # The requests a monitor may make keep their proportion to the steps of an episode.
+    assert monitoring["resource_limits"]["perception_requests_per_episode"] * 2000 == 200 * limits["step_budget"]
 
 
 def test_a_report_is_compiled_from_the_actors_learning_records_and_no_full_trace_session_runs_by_default():
@@ -225,7 +261,7 @@ def test_monitoring_parameters_are_the_declarations_own_and_the_host_reference_i
     assert monitoring["continuous_motion_measurements"] == "retained"
     assert monitoring["llm_calls_in_monitoring"] == 0
     assert monitoring["resource_limits"] == {
-        "perception_requests_per_episode": 200,
+        "perception_requests_per_episode": 300,
         "perception_timeout_s": 5.0,
         "min_steps_between_perception_requests": 5,
     }
@@ -253,11 +289,12 @@ def test_the_shipped_file_holds_exactly_the_approved_values():
         ("budget.shared_tokens", 4_000_000),
         ("budget.shared_tokens", 2_000_000),  # the number before the amendments of 2026-11-14 is not the limit any more
         ("budget.shared_tokens", 3_000_000),  # nor is the number between them
+        ("budget.shared_tokens", 4_500_000),  # nor the number before the amendment of 2026-11-15
         # And their neighbours.
         ("experiment.effort", "max"),
         ("experiment.model", "claude-fable-5-2"),
         ("experiment.model", "claude-sonnet-5-5"),
-        ("implementation.effort", "max"),
+        ("implementation.effort", "xhigh"),
         ("implementation.model", "claude-opus-5-5"),
         ("access.client", "agent_sdk"),
         ("access.api_key_required", True),
@@ -297,8 +334,8 @@ def test_every_approved_entry_has_to_be_there(path):
     ("path", "value"),
     [
         # Python compares these equal to the approved value; the file must not.
-        ("budget.shared_tokens", 4_500_000.0),
-        ("budget.shared_tokens", "4500000"),
+        ("budget.shared_tokens", 5_000_000.0),
+        ("budget.shared_tokens", "5000000"),
         ("experiment.llm_calls_during_episodes", False),
         ("experiment.llm_calls_during_episodes", 0.0),
         ("rehearsal.approved_count", 2.0),

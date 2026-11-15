@@ -17,8 +17,8 @@
 schema_version: 1
 campaign: w0-first-drawer
 recorded:
-  date: "2026-11-14"
-  by: "Agent A"
+  date: "2026-11-15"
+  by: "Agent A; the entries of 2026-11-15 by Agent B, operator of round 5"
   sources:
     - "the user's message of 2026-11-12 ('Please start', decisions 1 to 6)"
     - "the user's budget decision of 2026-11-11, as recorded in plan v0.8.1"
@@ -26,12 +26,13 @@ recorded:
     - "the user's instruction of 2026-11-13, about 14:45 CST (PROJECT.md D41; in full in docs/agents/agent-a.md A-0053), items 2 to 4: the development clock is amended, monitoring parameters are the monitor declarations' own"
     - "the user's instruction of 2026-11-14, about 00:55 CST (PROJECT.md D43; in full in docs/agents/agent-a.md A-0057), item 4 and the last paragraph: the shared allowance is raised to 3,000,000 with every earlier charge retained; a second development round of four hours and at most three episodes; the frozen checks keep 120 minutes and the final report 60; implementation effort xhigh"
     - "the user's instruction of 2026-11-14, about 20:55 CST (PROJECT.md D46; in full in docs/agents/agent-a.md A-0061), items 3, 4, 7 and 8: the next milestone is a small, executable demonstration of searchable and composable skill models learned from experience; the framework provides a generic, bounded local search and interface checks, the actor the skills, candidate generators, conditions and effects; a fourth development round of four hours with at most three development episodes; the allowance stays at 4,500,000"
+    - "the user's instruction of 2026-11-15, about 02:35 CST, to Agent B (PROJECT.md D49; in full in docs/agents/agent-b.md B-0067), items 2, 3 and 6: the shared allowance is raised to 5,000,000 with every earlier charge retained; implementation at max effort; a fifth development round of four hours and at most three development episodes (a recovery probe of the frozen bundle, the frozen model with two obstructing objects, the revised bundle); generic resource limits may be adjusted when the change is registered before collection and is the same for the earlier and the revised model, earlier results staying under their original settings"
     - "the user's instruction of 2026-11-14, about 17:30 CST (PROJECT.md D45; in full in docs/agents/agent-a.md A-0059), items 1 and 4: the shared allowance is raised to 4,500,000 with every earlier charge retained; a third development round of four hours and at most three episodes; a report is compiled from the actor's learning records and the structured results, without a full-trace report-only session by default"
 
 # Decision 1. Who builds Friday. Never an experimental role.
 implementation:
   model: claude-fable-5-2
-  effort: xhigh          # the user's word of 2026-11-14; `max` until then (decision 1). It cannot be read from inside a session
+  effort: max            # the user's word of 2026-11-15 (item 2); `xhigh` from 2026-11-14 until then, `max` before that (decision 1). It cannot be read from inside a session
   usage_ledger: separate # implementation usage is recorded apart and is not charged to `budget`
 
 # Decision 2. Every offline experimental LLM role.
@@ -66,10 +67,11 @@ access:
 budget:
   # The cumulative limit of the cycle. It was 2,000,000 until the user's instruction of
   # 2026-11-14, about 00:55 CST (item 4), raised it to 3,000,000, and 3,000,000 until the
-  # instruction of 2026-11-14, about 17:30 CST (item 1), raised it to 4,500,000. Every earlier
-  # charge is retained: the ledger keeps its first line with the first number and gets one
-  # more entry for each amendment, in this order.
-  shared_tokens: 4500000
+  # instruction of 2026-11-14, about 17:30 CST (item 1), raised it to 4,500,000, and 4,500,000
+  # until the instruction of 2026-11-15, about 02:35 CST (item 2), raised it to 5,000,000. Every
+  # earlier charge is retained: the ledger keeps its first line with the first number and gets
+  # one more entry for each amendment, in this order.
+  shared_tokens: 5000000
   amendments:
     - date: "2026-11-14"
       from_tokens: 2000000
@@ -78,6 +80,10 @@ budget:
     - date: "2026-11-14"
       from_tokens: 3000000
       to_tokens: 4500000
+      earlier_charges: retained
+    - date: "2026-11-15"
+      from_tokens: 4500000
+      to_tokens: 5000000
       earlier_charges: retained
   counting: cache_reads_excluded   # the convention of plan v0.8.1
   keep_full_usage: true            # complete usage records are kept beside the counted number
@@ -152,6 +158,20 @@ development_clock:
       waiting_counts_once_started: true
       previous_clock_preserved: true
       charges_and_history_retained: true
+    # The user's instruction of 2026-11-15, about 02:35 CST, item 6: a fifth round on the same
+    # terms. Its three development episodes are one recovery probe of the frozen bundle, one
+    # episode of the frozen model with two obstructing objects and one of the actor's revised
+    # bundle; the probe counts within the round. Round 4's window ran from 2026-11-14 22:13:55
+    # to 2026-11-15 02:13:55 CST and stays in the ledger as it is.
+    - round: 5
+      date: "2026-11-15"
+      hours: 4
+      development_episodes: 3
+      starts_at: earlier_of_first_actor_session_or_development_reset_after_readiness_checkpoint
+      preparation_counts: false
+      waiting_counts_once_started: true
+      previous_clock_preserved: true
+      charges_and_history_retained: true
 
 # Runbook, section 4, kept by the user's instruction of 2026-11-14 (item 4): after development
 # the frozen checks have 120 minutes and the final report 60, each counted from entering the
@@ -185,10 +205,22 @@ monitoring:
   benchmark_completion_criteria: fixed
   continuous_motion_measurements: retained
   llm_calls_in_monitoring: 0
+  # The user's instruction of 2026-11-15, item 3: from round 5 an episode may make 300
+  # perception requests for its monitors in place of 200, in the proportion of the longer step
+  # budget (`episode_limits`). A declaration states its own share (`max_requests`); a bundle
+  # frozen earlier keeps the share it declared.
   resource_limits:
-    perception_requests_per_episode: 200
+    perception_requests_per_episode: 300
     perception_timeout_s: 5.0
     min_steps_between_perception_requests: 5
+  resource_limits_amendments:
+    - date: "2026-11-15"
+      from_round: 5
+      changed:
+        perception_requests_per_episode: [200, 300]
+      registered_before_collection: true
+      same_for_earlier_and_revised_models: true
+      earlier_results: kept_under_their_limits
 
 # The user's instruction of 2026-11-14, about 20:55 CST, items 3, 4 and 7. An actor hands over
 # a skill model (parameterized skills with their candidates, conditions, predicted effects and
@@ -208,18 +240,55 @@ skill_search:
   orderings: [guided, neutral]
   learned_conditions_exclude_candidates: false
   predicted_effects_kept_apart_from_observed_facts: true
+  # The user's instruction of 2026-11-15, item 3: the bounds are generic resource limits. Round
+  # 5 runs a situation with two obstructing objects, for which a sequence of the present skills
+  # has four steps. Four bounds are raised for it (`bounds_amendments`), registered before any
+  # episode of the round, the same for the earlier and the revised model and under both
+  # orderings. The search itself is unchanged; the results of round 4 stay under the bounds
+  # their records name (3, 24, 60, 4).
   bounds:
-    max_depth: 3                 # skills in one sequence
+    max_depth: 5                 # skills in one sequence (3 until round 4)
     initial_candidates: 3        # candidates a generator is asked for in the first pass of a search
     max_candidates: 6            # and in the second pass, when the first leaves doubt
-    max_expansions: 24           # generator calls in one pass
-    max_solver_calls: 60         # per episode, while observing and searching
+    max_expansions: 120          # generator calls in one pass (24 until round 4)
+    max_solver_calls: 120        # per episode, while observing and searching (60 until round 4)
     max_perception_calls: 120    # per episode, while observing and searching
-    max_execution_attempts: 4    # skills executed in one episode
+    max_execution_attempts: 6    # skills executed in one episode (4 until round 4)
     max_revisions: 2             # per episode
     max_focus_observations: 2    # observations made for an unknown condition, per episode
     widen_below: 0.5             # a best estimate below this asks for the longer candidate lists
     tie_margin: 0.05             # estimates this close are taken as equal: the cheaper sequence wins
+  bounds_amendments:
+    - date: "2026-11-15"
+      from_round: 5
+      changed:
+        max_depth: [3, 5]
+        max_expansions: [24, 120]
+        max_solver_calls: [60, 120]
+        max_execution_attempts: [4, 6]
+      registered_before_collection: true
+      same_for_earlier_and_revised_models: true
+      earlier_results: kept_under_their_bounds
+
+# The user's instruction of 2026-11-15, item 3: the limits of one episode of the drawer task
+# from round 5 on. Until then an episode had 2,000 control steps (runbook, section 4), which
+# the longest sequence on record used to about three quarters (1,470 steps: one relocation, the
+# grasp, the pull and the final look). A sequence that handles two objects with the present
+# skills needs about 2,300. The wall clock of an episode stays 30 minutes and the settle steps
+# of the reset stay 10.
+episode_limits:
+  step_budget: 3000
+  native_horizon: 3000
+  wall_clock_s: 1800.0
+  amendments:
+    - date: "2026-11-15"
+      from_round: 5
+      changed:
+        step_budget: [2000, 3000]
+        native_horizon: [2000, 3000]
+      registered_before_collection: true
+      same_for_earlier_and_revised_models: true
+      earlier_results: kept_under_their_limits
 
 # Decision 6 is the scope of the first implementation; it is recorded in the framework
 # register (friday_agent/README.md) with the framework version.
