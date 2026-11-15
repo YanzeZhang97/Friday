@@ -124,10 +124,11 @@ def test_the_route_is_the_team_subscription_and_nothing_falls_back_by_itself():
 def test_the_budget_is_one_shared_allowance_counted_without_cache_reads():
     budget = _shipped()["budget"]
 
-    assert budget["shared_tokens"] == 3_000_000
-    # Raised on 2026-11-14 from the 2,000,000 of the budget decision; what was charged before stays charged.
+    assert budget["shared_tokens"] == 4_500_000
+    # Raised twice on 2026-11-14 from the 2,000,000 of the budget decision; what was charged before stays charged.
     assert budget["amendments"] == [
-        {"date": "2026-11-14", "from_tokens": 2_000_000, "to_tokens": 3_000_000, "earlier_charges": "retained"}
+        {"date": "2026-11-14", "from_tokens": 2_000_000, "to_tokens": 3_000_000, "earlier_charges": "retained"},
+        {"date": "2026-11-14", "from_tokens": 3_000_000, "to_tokens": 4_500_000, "earlier_charges": "retained"},
     ]
     assert budget["counting"] == "cache_reads_excluded"
     assert budget["keep_full_usage"] is True
@@ -174,6 +175,30 @@ def test_the_clock_amendment_of_2026_11_13_is_recorded_beside_the_original_rule(
     }
 
 
+def test_the_rounds_of_2026_11_14_each_have_four_hours_and_three_episodes_and_keep_what_came_before():
+    """Round 2: the instruction of about 00:55 CST, item 4. Round 3: the instruction of about 17:30 CST, item 1."""
+    rounds = _shipped()["development_clock"]["rounds"]
+
+    assert [entry["round"] for entry in rounds] == [2, 3]
+    for entry in rounds:
+        assert (entry["hours"], entry["development_episodes"]) == (4, 3)
+        assert entry["starts_at"] == "earlier_of_first_actor_session_or_development_reset_after_readiness_checkpoint"
+        assert entry["preparation_counts"] is False and entry["waiting_counts_once_started"] is True
+        assert entry["previous_clock_preserved"] is True and entry["charges_and_history_retained"] is True
+
+
+def test_a_report_is_compiled_from_the_actors_learning_records_and_no_full_trace_session_runs_by_default():
+    """The instruction of 2026-11-14, about 17:30 CST, item 4."""
+    after = _shipped()["after_development"]
+
+    assert after["report"] == {
+        "compiled_from": ["actor_learning_records", "structured_results", "detailed_evidence_where_necessary"],
+        "full_trace_report_session_by_default": False,
+        "host_only_evaluation_kept_apart_from_actor_visible_material": True,
+    }
+    assert (after["frozen_checks_minutes"], after["final_report_minutes"]) == (120, 60)  # the windows stay as they were
+
+
 def test_monitoring_parameters_are_the_declarations_own_and_the_host_reference_is_not_imposed():
     """The user's instruction of 2026-11-13, items 2 and 3."""
     monitoring = _shipped()["monitoring"]
@@ -211,7 +236,8 @@ def test_the_shipped_file_holds_exactly_the_approved_values():
         ("experiment.effort", "low"),
         ("access.route", "api"),
         ("budget.shared_tokens", 4_000_000),
-        ("budget.shared_tokens", 2_000_000),  # the number before the amendment of 2026-11-14 is not the limit any more
+        ("budget.shared_tokens", 2_000_000),  # the number before the amendments of 2026-11-14 is not the limit any more
+        ("budget.shared_tokens", 3_000_000),  # nor is the number between them
         # And their neighbours.
         ("experiment.effort", "max"),
         ("experiment.model", "claude-fable-5-2"),
@@ -256,8 +282,8 @@ def test_every_approved_entry_has_to_be_there(path):
     ("path", "value"),
     [
         # Python compares these equal to the approved value; the file must not.
-        ("budget.shared_tokens", 3_000_000.0),
-        ("budget.shared_tokens", "3000000"),
+        ("budget.shared_tokens", 4_500_000.0),
+        ("budget.shared_tokens", "4500000"),
         ("experiment.llm_calls_during_episodes", False),
         ("experiment.llm_calls_during_episodes", 0.0),
         ("rehearsal.approved_count", 2.0),

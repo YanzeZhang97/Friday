@@ -13,6 +13,9 @@ records of one episode and tells, each apart from the others:
   hold), also one that was withdrawn;
 * a criterion that held and was not declared by the end (missed), with the
   number of control steps it held undeclared;
+* the latency of a declaration that was made while the criterion held: the
+  control steps from the step the criterion first held to the request, and to
+  the end of the episode;
 * how much of a monitor's judging was ``unknown``, and why (coverage);
 * how the episode stopped, and how many control steps were sent after the
   criterion first held;
@@ -123,6 +126,15 @@ def score_completion(host_directory: Path | str, public_directory: Path | str, *
     for told in monitors.values():
         told["unknown_share"] = told["goal_status"]["unknown"] / told["checks"]
 
+    # How long a completed task waited for its declaration: from the step the criterion first held to the
+    # first declaration that was asked for while it held. A premature declaration has no latency.
+    in_time = next((entry for entry in declarations if entry["criterion_held_when_asked"]), None)
+    latency = None
+    if in_time is not None and first_held is not None:
+        latency = {
+            "control_steps": in_time["asked_at_public_step"] - first_held,
+            "to_the_end_of_the_episode_control_steps": last_step - first_held,
+        }
     success = None if final is None else bool(final["task_success"])
     declared = None if end is None else end.get("declaration") == "done"
     missed = first_held is not None and declared is False
@@ -135,6 +147,7 @@ def score_completion(host_directory: Path | str, public_directory: Path | str, *
         "declarations": declarations,
         "premature_declarations": sum(1 for entry in declarations if entry["premature"]),
         "withdrawn_declarations": sum(1 for entry in declarations if entry["outcome"] == "withdrawn"),
+        "declaration_latency": latency,
         "missed": missed,
         "control_steps_criterion_held_undeclared": last_step - first_held if missed else None,
         "stopping": {

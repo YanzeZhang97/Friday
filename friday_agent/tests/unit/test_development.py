@@ -21,6 +21,7 @@ import pytest
 from friday_agent import development
 from friday_agent.campaign import load_campaign
 from friday_agent.development import (
+    LEARNING_RECORDS,
     ACTOR_SYSTEM,
     delivery_report,
     image_reads,
@@ -797,6 +798,9 @@ def test_the_report_workspace_holds_public_exports_the_hand_overs_and_the_releas
     assert json.loads((workspace / "replays" / "0001-session-0001.json").read_text())["checks"] == 2
     task = " ".join((workspace / "task.md").read_text().split())
     assert "/work/out/report.md" in task and "do not guess" in task and "open loop" in task
+    # The digest first: the interrupted report session of round 2 spent most of what it used on reading traces whole.
+    assert "Start with `digest.md`" in task and "only where you need a single check" in task
+    assert (workspace / "episodes" / "0001" / "digest.md").is_file()
     texts = "\n".join(stage.texts(workspace).values())
     assert "a_joint_only_the_host_names" not in texts and "task_success" not in texts and str(stage.where.host_only) not in texts
     manifest = json.loads((stage.where.host_only / "dev" / "report-round-2" / "handover.json").read_text())
@@ -811,3 +815,180 @@ def test_the_task_does_not_claim_that_every_handed_episode_ran_before_the_requir
 
     assert "given after the episodes you are handed were run" not in task
     assert "It applies to the next episode; an episode you are handed may have been run before it was given." in task
+
+
+# ------------------------------- the next round: why the monitor declared in some runs and not in others (0.7.0)
+def _reliability_task(**options) -> str:
+    return task_text(
+        language=LANGUAGE,
+        episodes=("0004", "0005", "0006"),
+        limits=LIMITS,
+        previous=True,
+        feedback=("Episode 0004: ...",),
+        monitor_required=True,
+        requirements=(REQUIREMENT,),
+        reliability_revision=True,
+        same_bundle=(("0005", "0006"),),
+        **options,
+    )
+
+
+def test_the_task_no_longer_promises_the_same_start_when_the_bundle_will_run_on_other_starts():
+    """Until 0.6.0 every task said "from the same start"; the frozen bundles were then also run on other starts."""
+    task = " ".join(_reliability_task().split())
+
+    assert "from the same start" not in task
+    assert "will be run, unchanged, from several starts of this task" in task
+    assert "among them starts that are in none of the records you are given" in task
+    assert "Where things stand in the scene differs from start to start" in task
+    earlier = " ".join(task_text(language=LANGUAGE, episodes=("0001",), limits=LIMITS, previous=False, feedback=()).split())
+    assert "from the same start" in earlier  # the tasks of the earlier sessions are told as they were
+
+
+def test_the_task_says_which_runs_ran_the_same_program_and_monitor():
+    task = " ".join(_reliability_task().split())
+
+    assert "`episodes/0005/` and `episodes/0006/` ran the same program and the same monitor, unchanged" in task
+    assert "`digest.md`" in task
+
+
+def test_the_task_asks_why_the_monitor_declared_in_some_runs_and_not_in_others_and_for_a_more_reliable_one():
+    task = " ".join(_reliability_task().split())
+
+    assert "declared the task complete in some of these runs and not in others" in task and "Explain why" in task
+    assert "which of its conditions held and which did not, with the values" in task
+    assert "what differs between the runs" in task
+    assert "so that its judgement holds on starts it has not seen" in task
+    assert "`unknown` is a judgement" in task and "no model is asked during an episode" in task
+    assert "`monitor.py` and `monitor_spec.json`: required" in task and "`monitor_diagnosis.md`" in task and "`changes.md`" in task
+
+
+def test_the_session_hands_over_its_learning_records_with_its_code():
+    """The user's instruction of 2026-11-14, about 17:30 CST, item 4: diagnosis, changes, expected outcomes, lessons."""
+    task = " ".join(_reliability_task().split())
+
+    assert LEARNING_RECORDS == ("monitor_diagnosis.md", "changes.md", "expected_outcomes.md", "lessons.md")
+    for name in LEARNING_RECORDS:
+        assert f"- `{name}`:" in task, name
+    assert "each with the finding it answers and its evidence" in task
+    assert "from a start like the ones in the records, and from a start that is in none of them" in task
+    assert "so that the record of that run can show it right or wrong" in task
+    assert "under which conditions of a start you expect the monitor to stay `unknown`" in task
+    assert "Write each lesson as a rule: the conditions under which it applies, the evidence it comes from, and what would refute it" in task
+    assert "If there is none, say so" in task
+    # The other scopes are told as they were.
+    assert "`lessons.md`" not in _round_task() and "`expected_outcomes.md`" not in _round_task()
+
+
+def test_the_learning_records_keep_apart_what_is_verified_and_what_is_a_hypothesis():
+    task = " ".join(_reliability_task().split())
+
+    assert "keep apart what the records show and what you suppose" in task
+    assert "Mark a statement **verified** when a record shows it, and name the record" in task
+    assert "Mark it **hypothesis** when the records agree with it and do not show it" in task
+    assert "what observation would confirm or refute it" in task
+    assert "how the code you write now will behave is a hypothesis until a run shows it" in task
+
+
+def test_the_task_says_that_the_unchanged_program_and_monitor_run_from_starts_that_are_not_in_the_records():
+    """Item 3 of the same instruction: the bundle runs unchanged from several initial states, unseen ones among them."""
+    task = " ".join(_reliability_task().split())
+
+    assert "What you hand over now will be run, unchanged, from several starts of this task, among them starts that are in none" in task
+    # Earlier episodes were run that are not handed again: the task counts what is handed, not what was run.
+    assert "You are given the records of 3 finished episodes of this task." in task and "of this task have been run" not in task
+    assert "the program and the monitor run alone, once for each start" in task
+
+
+def test_the_task_names_the_episodes_of_earlier_sessions_that_the_feedback_speaks_of():
+    task = " ".join(_reliability_task(earlier_episodes=("0003", "0004")).split())
+
+    assert "It also speaks of 0003, 0004: episodes you were given in earlier sessions under these names" in task
+    assert "Their records are not handed again; what you wrote about them is in `previous/`" in task
+    assert "It also speaks of" not in " ".join(_reliability_task().split())
+
+
+def test_that_task_gives_no_diagnosis_no_parameter_and_no_formula():
+    task = " ".join(_reliability_task().split()).lower()
+
+    for word in (
+        "reference", "closed position", "offset", "nominal", "calibrat", "shift", "re-grasp", "regrasp", "lost", "bottle",
+        "drawer", "the handle", "pca", "threshold of", "tolerance", "centimetre", " cm", " mm", "seed",
+    ):
+        assert word not in task, word
+    assert "nothing here says which" in task
+
+
+def test_the_program_stays_unless_the_records_show_that_a_change_is_needed():
+    task = " ".join(_reliability_task().split())
+
+    assert "The monitor is what this session is about" in task
+    assert "Keep the program as it ran, unless the records show that a change is needed" in task
+    assert "give the evidence for each change" in task
+    # The focused session does not ask again for the full reading of the control and of the effects on other things.
+    assert "`analysis.md`" not in task and "`effects.md`" not in task
+    assert REQUIREMENT in task  # the user's requirement still holds for what is handed over
+
+
+def test_a_hand_over_names_the_groups_of_runs_of_one_bundle_from_their_public_records(tmp_path):
+    import test_replay
+
+    stage = Stage(tmp_path)
+    first = test_replay.write_record(stage.where.public / "drawer-dev-0005", bundle="1" * 64)
+    second = test_replay.write_record(stage.where.public / "round2-seed-2", bundle="1" * 64)
+
+    handed = prepare_workspace(
+        stage.where,
+        session="0005",
+        language=LANGUAGE,
+        api_text="# Public tools of a program\n",
+        episodes={"0001": (stage.record, PROGRAM), "0005": (first, PROGRAM), "0006": (second, PROGRAM)},
+        limits=LIMITS,
+        check_key=KEY,
+        monitor_required=True,
+        reliability_revision=True,
+        recompute_features=True,
+    )
+
+    task = " ".join((handed.workspace / "task.md").read_text().split())
+    assert "`episodes/0005/` and `episodes/0006/` ran the same program and the same monitor, unchanged" in task
+    assert handed.manifest["same_bundle"] == [["0005", "0006"]] and handed.manifest["reliability_revision"] is True
+    assert (handed.workspace / "episodes/0006/digest.md").is_file()
+    assert handed.manifest["learning_records"] == list(LEARNING_RECORDS)
+
+
+def test_a_session_of_another_scope_is_asked_for_no_learning_records(tmp_path):
+    stage = Stage(tmp_path)
+
+    assert stage.prepare().manifest["learning_records"] == []
+
+
+def test_the_host_tells_which_learning_records_came_with_the_code(tmp_path):
+    stage = Stage(tmp_path)
+    stage.prepare(monitor_required=True, reliability_revision=True, earlier_episodes=("0000",), feedback=("Episode 0000: ...",))
+    stage.play(
+        _write("/work/out/program.py", REVISED),
+        _write("/work/out/monitor_diagnosis.md", "**verified** ..."),
+        _write("/work/out/changes.md", "one change"),
+        _write("/work/out/lessons.md", ""),  # an empty file is not a record
+    )
+    ledger = stage.ledger()
+
+    told = run_actor(stage.where, CAMPAIGN, session="0001", ledger=ledger, home=stage.home)
+
+    assert told["status"] == "ok"
+    assert told["learning_records"] == {"asked": list(LEARNING_RECORDS), "missing": ["expected_outcomes.md", "lessons.md"]}
+    kept = json.loads((stage.where.host_only / "dev" / "0001" / "session.json").read_text())
+    assert kept["learning_records"]["missing"] == ["expected_outcomes.md", "lessons.md"]
+    manifest = json.loads((stage.where.host_only / "dev" / "0001" / "handover.json").read_text())
+    assert manifest["earlier_episodes"] == ["0000"]
+
+
+def test_a_session_that_was_asked_for_no_learning_records_misses_none(tmp_path):
+    stage = Stage(tmp_path)
+    stage.prepare()
+    stage.play(_write("/work/out/program.py", REVISED))
+
+    told = run_actor(stage.where, CAMPAIGN, session="0001", ledger=stage.ledger(), home=stage.home)
+
+    assert told["learning_records"] == {"asked": [], "missing": []}

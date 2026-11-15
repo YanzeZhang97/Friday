@@ -73,8 +73,33 @@ the ledger carries an amendment of the allowance and a further development
 round with a readiness checkpoint; a later bundle is frozen beside the
 first; an actor session can be scoped to diagnosing and revising the monitor
 that ran; a final-report session of a round (``development``).
+
+0.7.0 (2026-11-14, afternoon): preparation of the round after it (the user's
+instruction of that day, about 15:20 CST). One correction by the framework,
+not learned by an agent: until 0.6.0 every actor task said that the program
+runs "from the same start", while a frozen bundle was then also run from
+other starts of the task; the task of a session can now say what is true,
+that what is handed over runs from several starts, among them unseen ones
+(``development.task_text(reliability_revision=True)``). New: that session
+scope (why the monitor declared in some runs and not in others, and a
+monitor that holds on unseen starts; no thing, cause, parameter or formula
+is named); the groups of handed episodes that ran one bundle are read from
+their public records; every export has a ``digest.md`` of what its monitors
+judged; the audit of initial states (``init_audit``: resets only, states
+compared within a tolerance); the latency of a declaration in the host's
+completion score; a stage that was interrupted can be given a fresh window
+by an entry of the operator (``ledger.reopen_stage``). Added the same
+evening, before the commit, on the user's instruction of about 17:30 CST:
+the allowance is 4,500,000 and the ledger takes each amendment the
+configuration lists as an entry of its own; a third round on the terms of
+the second; the session hands over its learning records with its code
+(``development.LEARNING_RECORDS``: diagnosis, changes, expected outcomes,
+lessons, each statement marked verified or hypothesis); a report is compiled
+from those and from the host's structured results, with no report-only
+session over the full traces by default; ``outcomes`` puts the host's scores
+of runs side by side for such a report (host-only; it decides nothing).
 """
 
-FRAMEWORK_VERSION = "0.6.0"
+FRAMEWORK_VERSION = "0.7.0"
 
 __all__ = ["FRAMEWORK_VERSION"]

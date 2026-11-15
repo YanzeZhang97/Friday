@@ -45,6 +45,24 @@ drop detector), and windows of their own for the frozen checks and the final rep
 token allowance was raised from 2,000,000 to 3,000,000 with every earlier charge retained, and a
 four-hour development window was opened for this round. See "Round 2".
 
+**Addition, 2026-11-14 16:00 CST: framework version 0.7.0 (uncommitted; 0.6.0 is commit `2a0d816`).**
+The machine stopped at about 03:15:40 CST during the final-report session of round 2 and was up again
+at 14:47. The session's usage was recovered from the client's transcript and entered in the ledger with
+its uncertainty; 92,968 tokens of the 3,000,000 are left, which covers neither a new report session nor
+another actor session, so nothing has been launched. On the user's instruction of about 15:20 CST the
+next round is prepared on the CPU: a session scope in which the actor explains why its monitor declared
+in some runs and not in others, a digest in every export, an audit of new start states (run: seeds 4 to
+10, all distinct), and a correction of the task statement about starts. See "After round 2".
+
+**Addition, 2026-11-14 17:50 CST: the user's instruction of about 17:30 CST (round 3).** The cumulative
+allowance is raised from 3,000,000 to 4,500,000 with every earlier charge retained; a third development
+round has a four-hour window and at most three development episodes; the records of seeds 1 to 3 are
+handed to the actor and those starts become development and regression cases; the actor hands over its
+learning records with its code; reports are compiled from those records and the host's structured
+results, without a report-only session over the full traces by default; validation is on the registered
+starts 4 to 8 after the whole bundle is frozen. Framework 0.7.0 carries these terms and is committed
+before any development run of the round. See "Round 3: terms and preparation".
+
 ## What is in it
 
 | Module | What it does |
@@ -70,6 +88,7 @@ four-hour development window was opened for this round. See "Round 2".
 | `motion_score.py` | The host's motion reference applied to an episode (0.4.0): the registered joint at every control step, labels over a window, a monitor's `progress_status` scored over its own window and over the reference window. Host-only. |
 | `disturbance.py` | What an episode did to the objects the task does not ask to move (0.5.0): tilt, displacement, drop and speed of each at every control step against the pose the program started with; events over the whole execution, an event that was put right included; a relocation that ended upright and at rest told apart. The reference values are the host's. Host-only. |
 | `completion_score.py` | What a monitor said of completion against the benchmark's criterion at every step (0.5.0): declarations and when, premature and withdrawn ones, a criterion that held undeclared, the share and reasons of `unknown`, how the episode stopped. Host-only. |
+| `outcomes.py` | The host's scores of runs side by side for the report of a round (0.7.0, host-only): completion, declarations (correct, premature, withdrawn, missed), latency of the declaration and of the stop, `unknown` judgements, each cancel with what the monitor reported and what the host measured by then, object effects, resources. It decides nothing; a table is written once under its label. |
 | `development.py` | The development cycle (0.4.0): the workspace of an actor session and the host's record of what was handed; the session; the host's copy of what the actor wrote; whether images reached the session (the stream and the check codes); a look at the program before a reset; the plan of the next episode. `python -m friday_agent.development {amend,ready,prepare,actor,plan,episode,status}`. |
 | `rows.py` | Rows of a record on disk: `<name>.jsonl` and `arrays/<row>.npz`; nothing rounded; small arrays in the row, others in the archive with type, shape and SHA-256; a directory is written once; equal rows give equal files. |
 | `recording.py` | Public record: in memory, or `DiskPublicRecorder` (a public directory). |
@@ -1228,6 +1247,207 @@ are recorded after this commit.
   not evaluated; the evaluation of dropping reads poses, not contacts; `coordinator` and `verifier`
   have not been run as roles; no mutation run was made on 0.6.0.
 
+## After round 2: reconciliation and preparation of the next round, 2026-11-14 afternoon (framework 0.7.0)
+
+The user's instruction of 2026-11-14, about 15:20 CST (in full in `docs/agents/agent-a.md`, A-0058;
+`PROJECT.md` D44): commit 0.6.0 (done, `2a0d816`); reconcile the interrupted report session from
+recoverable usage and document what cannot be established; rerun the report in a fresh 60-minute
+window; let the actor diagnose the seed-2 miss itself, without our diagnosis, a named parameter, a
+formula or a repair in the harness; keep the revision on the monitor; validate on new initial states
+that are selected, audited and recorded beforehand and frozen against; keep the 3,000,000 limit unless
+the user raises it, and say what more is needed before launching.
+
+### 1. The stop, and the usage of the interrupted report session
+
+The system's journal of that boot ends 03:09:46 CST, the session's stream was last written 03:15:40,
+and the machine booted again at 14:47:51 (kernel 6.8.0-149). The stream ends in a block of 1,241 zero
+bytes: space the file system had allocated and never filled. Nothing but the report session was
+running for this work at the time (the last simulator run had ended at 02:57). A scan of the
+repository (`git fsck`, no NUL bytes in the files of the last commit) and of 3,987 text files written
+in the run directory since 02:00 found no other damage; both frozen records have their digests.
+
+**How the usage was recovered.** The client's own transcript of a session keeps the final usage of
+every answered request. Summed over the distinct responses it gives, for each of the four finished
+development sessions, exactly the usage their result event reported (409,726; 466,612; 590,678;
+701,162; every field equal). For the interrupted session the same sum over its 46 answered requests is
+input 92, cache creation 302,752, output 35,692, cache read 9,551,214: **338,536 charged tokens**. A
+47th request had been sent four seconds before the stop and was being served (the stream's last whole
+event is a thinking marker); what it used is not on record. It is not counted as zero: its new input
+is 724 tokens by the size of the pending tool results, and its output is counted at the largest output
+of any answered request of the session (3,768). **Charged: 343,028**; the true charge lies between
+338,536 and about that. Ledger entries (appended; the 39 earlier lines byte-identical, a copy kept):
+the session's end with status `error` and no usage, the operator's `settled` entry with the note
+above, and the counted end. The ledger: **2,907,032 of 3,000,000 used, 92,968 left**, not blocked.
+
+**What the interrupted session had done.** In six minutes it had read about 530,000 characters and 16
+images and written nothing: the program's result file and the monitor trace of one episode in full
+(about 170,000 characters), the replay with every judgement (65,000), the hand-over (110,000), search
+results (85,000). At that rate a report over four episodes would have cost well over 600,000 tokens.
+The next report workspace is therefore made lean (section 3, the digest), not rerun as it was.
+
+### 2. Two statements corrected
+
+- **"From the same start."** Every actor task up to session 0004 said: "the program runs alone, once,
+  from the same start". That was true of the next development episode and not of what followed: each
+  frozen bundle was also run from other starts of the task (seeds 2 and 3). The actor of session 0004
+  was never told that its monitor would meet another start, and its monitor measures against the
+  places of the development start. The seed-2 outcome of round 2 (no declaration), and the all-`unknown`
+  results of the first bundle on seeds 2 and 3, have to be read with that in mind: they show what
+  happens off the development start, not a failure to meet something that was asked. From 0.7.0 a
+  task can say what is true (`reliability_revision`): what is handed over runs from several starts,
+  among them unseen ones. A correction of the framework's task text, not something an agent learned.
+- **"None of them is in this repository"** ("Round 2", section 2, of the reference values of the
+  drop evaluation). The registered reference file is not in the repository. But the fixtures of
+  `tests/unit/test_disturbance.py` and `test_disturbance_v2.py` use numbers of which most equal the
+  registered ones (they are not labelled as the host's). The repository is operator-only and no role
+  is given it, so nothing reached an actor; the sentence was still wrong as written.
+
+### 3. What 0.7.0 adds for the next round
+
+- **The session scope** (`development.task_text(reliability_revision=True)`, `prepare --reliability`).
+  The task says that the monitor of the last session declared the task complete in some of the handed
+  runs and not in others, asks for the explanation run by run with the monitor's own values and the
+  frames, asks what differs between the runs "in the scene at the start, in what the program did, in
+  what the features returned, or in how the monitor reads what it is given. Nothing here says which",
+  and asks for a monitor whose judgement holds on starts it has not seen. The program stays unless the
+  records show that a change is needed. Deliverables: `program.py`, `monitor.py`, `monitor_spec.json`,
+  `monitor_diagnosis.md`, `changes.md` (no new full reading of the control). A test holds the text to
+  naming no cause, no parameter, no formula, no thing in the scene, no number and no seed.
+- **Which runs ran one bundle** is read from the manifests of the handed public records and told
+  ("ran the same program and the same monitor, unchanged").
+- **`digest.md` in every export** (`trajectory.digest_text`): how the episode ended and one line for
+  each run of like judgements of a monitor, with the monitor's own first evidence line. It restates
+  rows of the trace; it adds no judgement of the host.
+- **The audit of initial states** (`init_audit.py`): resets only, the simulator's state after the
+  settle steps compared entry by entry within a tolerance (the clock entry left out); a start is
+  accepted when it differs from every used start and from every start accepted before it. At most 40
+  resets and 30 minutes, apart from every batch; nothing is entered in the usage ledger.
+- **Declaration latency** in the host's completion score: the control steps from the step the
+  criterion first held to the request, and to the end of the episode.
+- **A fresh window for an interrupted stage** (`ledger.reopen_stage`): an entry of the operator on the
+  user's word; the first window stays on record.
+
+Tests, 2026-11-14 15:50 CST: **1672 passed**, ruff clean (new: `test_init_audit.py`, and additions to
+the ledger, completion, replay and development tests; each seen to fail first).
+
+### 4. The new start states
+
+Reset-only audit, 2026-11-14 15:53 CST, GPU 0, 16 s, 7 resets, no program, no provider, no model:
+seeds 4 to 10 of the task against the starts already used (seed 1, 2, 3). **All seven are accepted**:
+each differs from every other start by at least 1.3 cm in some entry of the state (tolerance 0.1 mm).
+Registered before any of them is run with a program (`host_only/validation-round-3.json`):
+validation starts **4, 5, 6, 7, 8**; 9 and 10 are spares for a run that is invalid for a reason of the
+infrastructure, never for an outcome.
+
+**What actually varies.** The state of a start differs from the seed-1 start in eight entries: the
+planar positions of the four movable things, which stand 0.6 to 3.9 cm from their seed-1 places, at the
+same heights and in the same orientations. The cabinet is placed differently as well (on seeds 2 and 3
+the closed handle was seen 1.7 and 1.5 cm from its seed-1 place; it is not part of the state vector).
+These are **perturbations of one layout**: the same scene, the same things, the same task. A result on
+them says nothing about another layout, another thing or another task.
+
+**Seeds 1 to 3 from now on.** Seed 1 is the development start. Seed 2 becomes a development and
+regression case when its record is handed to the actor. Seed 3 is the user's to decide (handed as a
+second contrast, or kept unseen by the actor and run again as a regression case reported apart).
+
+### 5. What is needed before anything is launched
+
+| Session | Estimate | Basis |
+| --- | --- | --- |
+| Report of round 2, lean workspace | 250,000 | the two rehearsal reports used 73,000 to 77,000 on small records; here four episodes, the hand-over (about 35,000 tokens if read whole), digests, some traces and images |
+| Actor session of the next round | 650,000 | the four development sessions used 410,000, 467,000, 591,000 and 701,000; this one writes two documents instead of four and has digests, and reads two or three runs closely |
+| Report of the next round | 250,000 | as the first |
+
+About 1,150,000 against 92,968 left: about **1,060,000 more** than the present limit allows, with no
+margin; session 0004 ran 8 % over its estimate. Nothing is launched until the user has set the limit.
+
+## Round 3: terms and preparation, 2026-11-14 evening (framework 0.7.0)
+
+The user's instruction of 2026-11-14 about 17:30 CST (in full in `docs/agents/agent-a.md`, A-0059;
+`PROJECT.md` D45). Its objective: "to test whether the actor can learn from its previous runs and
+produce a monitor that works across unseen initial states". This section records the terms and what
+was prepared before the commit; the round itself is recorded after it has run.
+
+### 1. Budget and window
+
+- **Allowance.** `budget.shared_tokens` 4,500,000, with one more entry under `budget.amendments`
+  (3,000,000 to 4,500,000, earlier charges retained). The ledger takes the amendments the configuration
+  lists as entries of their own, in order (2,000,000 to 3,000,000 to 4,500,000): a step that the
+  configuration does not name from the number the ledger holds is refused, so 2,000,000 cannot be
+  amended to 4,500,000 in one entry. Nothing earlier is rewritten or refunded. The ledger of the cycle
+  stood at 2,907,032 charged before the amendment.
+- **Round 3.** `development_clock.rounds` has a third entry on the terms of the second: four hours,
+  three development episodes, the window starting at the earlier of the first actor session or the
+  first development reset after the operator's readiness checkpoint. The first window and round 2's
+  window (2026-11-14 01:54:35 to 05:54:35 CST) stay in the ledger as they are. The stages after
+  development (frozen checks 120 minutes, final report 60) are keyed by the round, so round 3 has
+  windows of its own.
+- **Estimates.** Session-level, reconciled against the usage a session returns, as before. With
+  1,592,968 left after the amendment: one actor session (estimate 750,000; the four so far used
+  410,000 to 701,000) and room for a second one if the development episodes call for a further revision.
+  No report-only session is planned.
+
+### 2. What the actor is handed, and what it is asked
+
+- **Records:** the public exports of `drawer-dev-0005` and of `round2-seed-1`, `-2`, `-3` (one bundle,
+  four runs, three starts), each with its `digest.md`; its own hand-over of session 0004 under
+  `previous/`. Seeds 1 to 3 are development and regression cases from here on.
+- **Feedback:** unchanged rule. One bit for each episode whose record the actor had read and reported on
+  in an earlier session (the episodes it knew as 0001 to 0004). The bits of `drawer-dev-0005` and of the
+  three checks are not released in this session: it is the first time the actor sees those records. A
+  bit of an earlier episode that is not handed again is given under the name the actor knew it by
+  (`prepare --feedback NAME=RECORD`), and the task says that such names refer to earlier sessions.
+- **The task** (`task_text(reliability_revision=True)`): what is handed over "will be run, unchanged,
+  from several starts of this task, among them starts that are in none of the records you are given";
+  explain, run by run, why the monitor declared in some runs and not in others; improve it so that its
+  judgement holds on starts it has not seen; keep the program unless the records show that a change is
+  needed. No cause, parameter, formula, thing in the scene, number or seed is named (held by a test).
+- **Learning records, handed over with the code** (`development.LEARNING_RECORDS`):
+  `monitor_diagnosis.md`, `changes.md` (each change with the finding it answers), `expected_outcomes.md`
+  (what the record of a run from a start like the recorded ones, and from one that is not, will show,
+  written so that the record can show it right or wrong; when the monitor is expected to stay
+  `unknown`), `lessons.md` (rules it would use again, each with its conditions, its evidence and what
+  would refute it; "if there is none, say so"). In each file every statement is marked **verified** (a
+  record shows it, and which) or **hypothesis** (what would confirm or refute it); the task says that
+  how new code will behave is a hypothesis until a run shows it. The host's summary of the session
+  names the learning records that did not come; a missing one does not keep the code from running.
+
+### 3. Reports
+
+`after_development.report` in the configuration: a report is compiled from the actor's learning
+records and the host's structured results, with the detailed evidence consulted where needed; a
+report-only session over the full traces is not launched by default; what only the host knows stays
+apart from everything an actor can read.
+
+- **Round 2.** Compiled by the operator: `records/2026-11-14-round-2/report.md` (public part; it says
+  how it was made and that it is not the output of the experimental model) and
+  `host_only/reports/round-2-report.md` in the run directory (the host's evaluation; not in this
+  repository). The interrupted report session stays in the ledger as reconciled; no window was reopened.
+- **`outcomes.py`** (host-only). One row per run from what the host's scorers wrote and from the
+  monitor's rows in the public record: task completion, declarations that were correct, premature or
+  withdrawn, a completion that was not declared, the latency of the declaration and of the stop, the
+  monitor's `unknown` judgements, object effects, resources. A cancel is listed with what the monitor
+  reported and what the host measured by then (the registered joint over the ten steps before, the
+  object events on record by that step); whether it was warranted is the operator's reading in the
+  report, with its basis, and not a field of the row. A table is written once under its label
+  (`host_only/reports/<label>-outcomes.json`). Recomputed on the six runs of the two bundles, the rows
+  agree with the table made by hand on 2026-11-14 15:45 CST (which was made with a script lost in the
+  reboot; the table itself is unchanged).
+
+### 4. Validation
+
+After development the whole bundle is frozen (`freeze --label round-3`) and run unchanged on the
+registered starts 4 to 8 (`host_only/validation-round-3.json`, registered 15:54 CST before any of them
+was run with a program). Seeds 9 and 10 replace a run only when it is invalid for a reason of the
+infrastructure, never for an outcome. No record of these runs exists before the freeze, and none
+enters an actor's workspace before validation is complete. They are perturbations of one layout
+(planar shifts of 0.6 to 3.9 cm of four things, the cabinet placed differently): a result on them is
+not a result on another layout. The frozen bundle is also run on seeds 1 to 3 as regression cases,
+reported apart.
+
+Tests, 2026-11-14 17:45 CST: **1701 passed**, ruff clean (new: `test_outcomes.py`; additions to the
+campaign, ledger, role and development tests).
+
 ## Framework register
 
 Changes that the framework makes to what a program is given, or to how upstream behaves. Each is a
@@ -1340,6 +1560,17 @@ criterion or a recovery, and none is agent learning.
 | a session scoped to the monitor (0.6.0) | `prepare_workspace(monitor_revision=True, recompute_features=True)`: the task asks for the reasons of every `unknown` check and every deviation event of the monitor that ran, from the record, for a revised monitor, a `monitor_diagnosis.md`, and a program that stays as it is except where the monitor or a needed recovery requires a change. It names no thing, no cause and no fix (tested). | Item 3 of the instruction. |
 | the final report of a round (0.6.0) | `development.prepare_report` and `run_report`: a session of the role `final_report` (phase `report`) is handed public exports, the hosts' copies of the round's hand-overs, the released feedback and replays; nothing of the host's evaluation. | Item 4: the final report draws on the shared balance and has its own window. |
 | a run under another name (0.6.0) | `libero_episode --name`: a plan can be run again under a name of its own, because a record directory is written once. | To run the monitor smoke again under 0.6.0. |
+| "from the same start" (0.7.0, a correction) | The task of an actor session can say that what is handed over runs from several starts, among them unseen ones (`reliability_revision`). The tasks of sessions 0001 to 0004 said "from the same start". | Found on 2026-11-14 while preparing the next round: the frozen bundles had been run on starts the actor was told would not occur. See "After round 2", section 2. |
+| a session about reliability across runs (0.7.0) | `prepare --reliability`: see "After round 2", section 3. The groups of runs of one bundle are read from the public manifests. | The user's instruction of 2026-11-14 about 15:20 CST, items 3 and 4. |
+| digest of an export (0.7.0) | `digest.md`: runs of like judgements of each monitor with its own evidence line, and what its requests did; from the public record only. | The interrupted report session spent most of its tokens reading traces whole. |
+| audit of initial states (0.7.0) | `init_audit.py`: reset-only, states compared within a tolerance, host-only, bounded at 40 resets. | Runbook sections 4 and 7; item 5 of the instruction. |
+| declaration latency (0.7.0; host-only) | `completion_score`: `declaration_latency`. | Item 2 of the instruction. |
+| a reopened stage (0.7.0) | `ledger.reopen_stage`: a fresh window for a stage that was interrupted, by the operator's entry of the user's word; the first window stays. | Item 2 of the instruction. |
+| a second amendment of the allowance (0.7.0) | 4,500,000; the ledger takes each amendment the configuration lists as its own entry, in order. | The user's instruction of 2026-11-14 about 17:30 CST, item 1. |
+| a third round (0.7.0) | Four hours, three development episodes, a window and stage windows of its own. | Item 1 of that instruction. |
+| learning records with the code (0.7.0) | `development.LEARNING_RECORDS`: diagnosis, changes, expected outcomes, lessons; each statement marked verified or hypothesis; the host tells which did not come. | Item 4 of that instruction. |
+| feedback on an earlier episode that is not handed again (0.7.0) | `prepare --feedback NAME=RECORD`; the task says the name refers to an earlier session. The rule for releasing a bit is unchanged and is the operator's to keep. | Item 3 ("permitted records"), and a lean workspace. |
+| reports without a full-trace session (0.7.0) | `after_development.report` in the configuration; `outcomes.py` puts the host's scores side by side and decides nothing. | Item 4 and item 6 of that instruction. |
 
 ## Known limits
 

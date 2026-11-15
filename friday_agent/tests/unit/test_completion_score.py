@@ -149,3 +149,25 @@ def test_the_score_is_written_beside_the_hosts_record_for_its_owner_only(tmp_pat
     path = host / COMPLETION_FILE
     assert stat.S_IMODE(os.stat(path).st_mode) == 0o600 and json.loads(path.read_text())["judgement"] == "true_not_done"
     assert not (public / COMPLETION_FILE).exists()
+
+
+# ------------------------------------------------------------- how long a completed task waited for its declaration
+def test_the_latency_of_a_declaration_is_counted_from_the_step_the_criterion_first_held(tmp_path):
+    checks = [check(5, "not_supported"), check(10, "supported", "declare_done"), check(12, "supported", "declare_done", forced=True)]
+    requests = [{"request": "declare_done", "monitor": "done_check", "outcome": "confirmed", "hold_steps_sent": 2, "step_index": 12}]
+    host, public = write_episode(tmp_path, steps=12, held_from=6, checks=checks, requests=requests, ending="declared_done", declaration="done")
+
+    score = score_completion(host, public)
+
+    # Asked at step 10, the criterion held from step 6: four control steps; the episode ended two steps later.
+    assert score["declaration_latency"] == {"control_steps": 4, "to_the_end_of_the_episode_control_steps": 6}
+
+
+def test_there_is_no_latency_without_a_declaration_made_while_the_criterion_held(tmp_path):
+    missed, public = write_episode(tmp_path / "missed", steps=20, held_from=8)
+    assert score_completion(missed, public)["declaration_latency"] is None
+
+    checks = [check(4, "supported", "declare_done"), check(6, "supported", "declare_done", forced=True)]
+    requests = [{"request": "declare_done", "monitor": "done_check", "outcome": "confirmed", "hold_steps_sent": 2, "step_index": 6}]
+    early, public = write_episode(tmp_path / "early", steps=6, held_from=None, checks=checks, requests=requests, ending="declared_done", declaration="done")
+    assert score_completion(early, public)["declaration_latency"] is None  # premature: there is nothing it was late for

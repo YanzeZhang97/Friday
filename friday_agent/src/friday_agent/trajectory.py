@@ -16,6 +16,7 @@ inspection workflow carries over::
     media/keyframes/NNNNNN-<label>/ one PNG per camera before and after every motion call
     media/overlays/sam3-NNNNNN-*    the masks of a segmentation call over the frame it saw
     INDEX.md, index.json            which call has which steps, result and images
+    digest.md                       how the episode ended and what its monitors judged, in runs of like judgements
 
 What is reused. Keyframes and overlays are written by upstream's own recorder
 code (``RunRecorder._keyframe`` and ``RunRecorder._segmentation_overlay``,
@@ -520,11 +521,94 @@ def export_trajectory(
     }
     _write_json(out / "index.json", index)
     (out / "INDEX.md").write_text(_index_text(index, run), encoding="utf-8")
+    (out / "digest.md").write_text(digest_text(record, episode), encoding="utf-8")
     (out / "README.md").write_text(
         _readme(run, linking, coded=check_key is not None, monitored=bool(record.monitors), recomputed=bool(recomputed)),
         encoding="utf-8",
     )
     return Export(index=index, codes=codes)
+
+
+def _events_of(row: Mapping[str, Any]) -> str:
+    names = sorted({str(event.get("event")) if isinstance(event, Mapping) else str(event) for event in row.get("deviation_events") or ()})
+    return ", ".join(names) or "-"
+
+
+def _cell(value: Any, limit: int = 220) -> str:
+    text = " ".join(str(value).split()).replace("|", "/")
+    return text if len(text) <= limit else text[: limit - 3] + "..."
+
+
+def digest_text(record: _Record, episode: Mapping[str, Any]) -> str:
+    """A short table of what the monitors of an episode judged, made from its public record.
+
+    Consecutive judgements of one monitor with the same goal status, the same
+    request and the same events are one line: the steps of the first and the
+    last, how many, and the monitor's own first evidence line at the first
+    of them. It restates rows of ``trace/monitors.jsonl``; it adds no
+    judgement of the host and nothing that is not in the record.
+    """
+    lines = [
+        "# Digest of this episode",
+        "",
+        "Made from the public record of the episode by the exporter: a shorter way into the same rows. It is not a",
+        "judgement of the host, and it does not say whether the task succeeded.",
+        "",
+        f"The episode ended by `{episode.get('termination_reason')}`, declaration `{episode.get('declaration')}`, after "
+        f"{episode.get('control_steps')} control steps. The program ended `{(episode.get('program') or {}).get('ending')}`.",
+        "",
+    ]
+    if not record.monitors:
+        lines += ["No monitor judged in this episode.", ""]
+        return "\n".join(lines)
+    by_monitor: dict[str, list[Mapping[str, Any]]] = {}
+    for row in record.monitors:
+        by_monitor.setdefault(row["monitor"], []).append(row)
+    for name, rows in by_monitor.items():
+        lines += [
+            f"## Monitor `{name}`: {len(rows)} judgements",
+            "",
+            "One line for each run of like judgements (same goal status, same request, same events, both forced or not).",
+            "The evidence is the monitor's own first evidence line at the first check of the run; `trace/monitors.jsonl`",
+            "has every check in full.",
+            "",
+            "| steps | checks | goal status | request | events | evidence at the first check |",
+            "| --- | --- | --- | --- | --- | --- |",
+        ]
+        groups: list[dict[str, Any]] = []
+        for row in rows:
+            key = (row["goal_status"], row["request"], _events_of(row), bool(row.get("forced")), bool(row["validity"]["valid"]))
+            if groups and groups[-1]["key"] == key:
+                groups[-1]["last"] = row["step_index"]
+                groups[-1]["count"] += 1
+                continue
+            evidence = list(row.get("evidence_refs") or ())
+            reasons = list(row["validity"].get("reasons") or ())
+            groups.append(
+                {
+                    "key": key,
+                    "first": row["step_index"],
+                    "last": row["step_index"],
+                    "count": 1,
+                    "evidence": _cell(evidence[0]) if evidence else ("not valid: " + ", ".join(map(str, reasons)) if reasons else "-"),
+                }
+            )
+        for group in groups:
+            status, request, events, forced, _valid = group["key"]
+            steps = str(group["first"]) if group["first"] == group["last"] else f"{group['first']}-{group['last']}"
+            lines.append(
+                f"| {steps} | {group['count']} | {status}{' (forced check)' if forced else ''} | {request} | {events} | {group['evidence']} |"
+            )
+        lines.append("")
+    asked = [row for row in record.rows if row.get("event") == "monitor_request"]
+    if asked:
+        lines += ["## What the monitors' requests did", ""]
+        for row in asked:
+            outcome = f": {row['outcome']}" if row.get("outcome") else ""
+            hold = f" (hold {row['hold_steps_sent']})" if row.get("hold_steps_sent") is not None else ""
+            lines.append(f"- `{row.get('monitor')}` {row.get('request')} at step {row.get('step_index')}{outcome}{hold}")
+        lines.append("")
+    return "\n".join(lines)
 
 
 def _step_row(row: Mapping[str, Any], call_index: int | None) -> dict[str, Any]:
@@ -651,6 +735,7 @@ recorded runs. Start with `INDEX.md`.
 | Path | What it is |
 | --- | --- |
 | `INDEX.md`, `index.json` | every tool call of the program with its result, its control steps and its images |
+| `digest.md` | how the episode ended and, in a short table, what its monitors judged: one line for each run of like judgements, with the monitor's own evidence line. Made from the same record; a way in, not a replacement of the trace |
 | `run.json` | the task as the robot was told it, the limits, the cameras, the versions |
 | `episode.json` | how the episode ended: the reason, the number of steps, the declaration |
 | `source/program.py` | the program that ran |

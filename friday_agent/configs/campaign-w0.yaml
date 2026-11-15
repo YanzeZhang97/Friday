@@ -25,6 +25,7 @@ recorded:
     - "the user's ruling of 2026-11-13 ('2. Do it'): a second small subscription rehearsal, to try the corrections of framework 0.2.1"
     - "the user's instruction of 2026-11-13, about 14:45 CST (PROJECT.md D41; in full in docs/agents/agent-a.md A-0053), items 2 to 4: the development clock is amended, monitoring parameters are the monitor declarations' own"
     - "the user's instruction of 2026-11-14, about 00:55 CST (PROJECT.md D43; in full in docs/agents/agent-a.md A-0057), item 4 and the last paragraph: the shared allowance is raised to 3,000,000 with every earlier charge retained; a second development round of four hours and at most three episodes; the frozen checks keep 120 minutes and the final report 60; implementation effort xhigh"
+    - "the user's instruction of 2026-11-14, about 17:30 CST (PROJECT.md D45; in full in docs/agents/agent-a.md A-0059), items 1 and 4: the shared allowance is raised to 4,500,000 with every earlier charge retained; a third development round of four hours and at most three episodes; a report is compiled from the actor's learning records and the structured results, without a full-trace report-only session by default"
 
 # Decision 1. Who builds Friday. Never an experimental role.
 implementation:
@@ -63,13 +64,19 @@ access:
 # Decision 5. One allowance for the whole experimental cycle.
 budget:
   # The cumulative limit of the cycle. It was 2,000,000 until the user's instruction of
-  # 2026-11-14 (item 4) raised it to 3,000,000. Every earlier charge is retained: the ledger
-  # keeps its first line with the earlier number and gets one more entry for the amendment.
-  shared_tokens: 3000000
+  # 2026-11-14, about 00:55 CST (item 4), raised it to 3,000,000, and 3,000,000 until the
+  # instruction of 2026-11-14, about 17:30 CST (item 1), raised it to 4,500,000. Every earlier
+  # charge is retained: the ledger keeps its first line with the first number and gets one
+  # more entry for each amendment, in this order.
+  shared_tokens: 4500000
   amendments:
     - date: "2026-11-14"
       from_tokens: 2000000
       to_tokens: 3000000
+      earlier_charges: retained
+    - date: "2026-11-14"
+      from_tokens: 3000000
+      to_tokens: 4500000
       earlier_charges: retained
   counting: cache_reads_excluded   # the convention of plan v0.8.1
   keep_full_usage: true            # complete usage records are kept beside the counted number
@@ -120,14 +127,36 @@ development_clock:
       waiting_counts_once_started: true
       previous_clock_preserved: true
       charges_and_history_retained: true
+    # The user's instruction of 2026-11-14, about 17:30 CST, item 1: a third round on the same
+    # terms. Round 2's window ran from 2026-11-14 01:54:35 to 05:54:35 CST and stays in the
+    # ledger as it is, like the first window.
+    - round: 3
+      date: "2026-11-14"
+      hours: 4
+      development_episodes: 3
+      starts_at: earlier_of_first_actor_session_or_development_reset_after_readiness_checkpoint
+      preparation_counts: false
+      waiting_counts_once_started: true
+      previous_clock_preserved: true
+      charges_and_history_retained: true
 
 # Runbook, section 4, kept by the user's instruction of 2026-11-14 (item 4): after development
 # the frozen checks have 120 minutes and the final report 60, each counted from entering the
 # stage. An episode keeps its own wall clock of 30 minutes (in each plan).
+# The user's instruction of 2026-11-14, about 17:30 CST, item 4: a report is put together from
+# the learning records the actor hands over with its code (diagnosis, changes, expected
+# outcomes, lessons) and from the host's structured results, consulting the detailed evidence
+# where needed. A report-only session over the full traces is not launched by default; the
+# 60 minutes bind such a session when one is run. What only the host knows stays apart from
+# everything an actor can read.
 after_development:
   frozen_checks_minutes: 120
   final_report_minutes: 60
   each_starts_at: entering_the_stage
+  report:
+    compiled_from: [actor_learning_records, structured_results, detailed_evidence_where_necessary]
+    full_trace_report_session_by_default: false
+    host_only_evaluation_kept_apart_from_actor_visible_material: true
 
 # The user's instruction of 2026-11-13, items 2 and 3. Thresholds, temporal windows,
 # confirmation rules and perception schedules are parameters of a monitor's declaration and

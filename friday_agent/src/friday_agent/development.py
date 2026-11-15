@@ -78,6 +78,10 @@ ACTOR_ESTIMATE_TOKENS = 400_000
 FIRST_BATCH_EPISODES = 3  # runbook section 4: seed 1, at most three episodes, the collection episode included
 CONTINUATION_BATCH_EPISODES = 3  # runbook section 4: one continuation of at most three more episodes, activated once
 
+# What an actor hands over with its code in a session that revises for reliability (the user's instruction
+# of 2026-11-14, about 17:30 CST, item 4): its diagnosis, its changes, what it expects and what it would use again.
+LEARNING_RECORDS = ("monitor_diagnosis.md", "changes.md", "expected_outcomes.md", "lessons.md")
+
 ACTOR_SYSTEM = (
     "You are the actor of Friday, a robot manipulation agent. You work between episodes: you read the "
     "public record of finished episodes and write the code that runs in the next one. You have file "
@@ -109,6 +113,9 @@ def task_text(
     monitor_required: bool = False,
     requirements: Sequence[str] = (),
     monitor_revision: bool = False,
+    reliability_revision: bool = False,
+    same_bundle: Sequence[Sequence[str]] = (),
+    earlier_episodes: Sequence[str] = (),
 ) -> str:
     """The task of an actor session. It says what to do and what to hand over, and nothing an operator found.
 
@@ -120,6 +127,20 @@ def task_text(
     as it is except where the monitor or a needed recovery requires a change.
     The task says where the evidence is; it names no thing in the scene, no
     cause and no fix.
+    ``reliability_revision`` is the scope of the round after it (the user's
+    instruction of 2026-11-14, about 15:20 CST): the monitor declared in some
+    runs and not in others; the actor explains why from the records and
+    makes it hold on starts it has not seen. ``same_bundle`` names the groups
+    of handed episodes that ran one bundle (read from their public records).
+    The task then says truthfully that what is handed over will run from
+    several starts: until 0.6.0 every task said "from the same start", which
+    was not so for the checks of a frozen bundle. The session hands over its
+    learning records with its code (:data:`LEARNING_RECORDS`; the user's
+    instruction of 2026-11-14, about 17:30 CST, item 4): the diagnosis, the
+    changes, what it expects of the next runs and what it would use again,
+    with what the records show kept apart from what it supposes.
+    ``earlier_episodes`` are episodes of earlier sessions that ``feedback``
+    speaks of and that are not handed again.
     """
     listed = ", ".join(f"`episodes/{name}/`" for name in episodes)
     newest = episodes[-1]
@@ -129,9 +150,23 @@ def task_text(
         "The robot is a Franka arm at a table, with one camera that looks at the scene (`agentview`) and one in",
         f'its hand (`robot0_eye_in_hand`). It is told: "{language}".',
         "",
-        f"{len(episodes)} episode{'s' if len(episodes) != 1 else ''} of this task "
-        f"{'have' if len(episodes) != 1 else 'has'} been run. The next episode runs a program that you write now.",
-        "During an episode nothing calls you or any other model: the program runs alone, once, from the same start.",
+        (
+            # Earlier episodes may have been run that are not handed again: the count is of what is handed.
+            f"You are given the records of {len(episodes)} finished episode{'s' if len(episodes) != 1 else ''} of this task. "
+            "What you hand over now will be run, unchanged, from several starts of this task,"
+            if reliability_revision
+            else f"{len(episodes)} episode{'s' if len(episodes) != 1 else ''} of this task "
+            f"{'have' if len(episodes) != 1 else 'has'} been run. The next episode runs a program that you write now."
+        ),
+        *(
+            (
+                "among them starts that are in none of the records you are given. Where things stand in the scene differs from",
+                "start to start. During an episode nothing calls you or any other model: the program and the monitor run alone,",
+                "once for each start.",
+            )
+            if reliability_revision
+            else ("During an episode nothing calls you or any other model: the program runs alone, once, from the same start.",)
+        ),
         "",
         "## What you are given",
         "",
@@ -142,6 +177,19 @@ def task_text(
         "- `monitor_guide.md`: how a monitor is written and declared. A monitor is "
         f"{'required' if monitor_required else 'optional'} in this session.",
     ]
+    if reliability_revision:
+        lines += [
+            "- In each episode: `digest.md`, a short table of what its monitor judged, made from the same record. Start",
+            "  there. `trace/monitors.jsonl` has every judgement in full, `trace/other-events.jsonl` every feature the host",
+            "  computed for the monitor with the value it was given and what its requests did, and `media/overlays/` the",
+            "  masks of its segmentation requests over the frame they were made on.",
+            "- A record made before framework 0.6.0 carries its feature values in an older form; `monitor_guide.md` says",
+            "  how to read it.",
+        ]
+        for group in same_bundle:
+            named = [f"`episodes/{name}/`" for name in group]
+            joined = named[0] if len(named) == 1 else ", ".join(named[:-1]) + " and " + named[-1]
+            lines.append(f"- {joined} ran the same program and the same monitor, unchanged.")
     if monitor_revision:
         lines += [
             "- In each episode that ran with a monitor: `trace/monitors.jsonl` (every judgement of the monitor),",
@@ -157,6 +205,12 @@ def task_text(
         lines.append("- `previous/`: what you handed over in your last session (your reading, your changes, your program).")
     if feedback:
         lines.append("- `feedback.md`: what you are told of earlier episodes besides their records.")
+        if earlier_episodes:
+            named = ", ".join(earlier_episodes)
+            lines += [
+                f"  It also speaks of {named}: episodes you were given in earlier sessions under these names. Their records",
+                "  are not handed again; what you wrote about them is in `previous/`.",
+            ]
     lines += [
         "",
         f"The limits of an episode: {limits['step_budget']} control steps, the {limits['settle_steps']} settle steps of the "
@@ -179,6 +233,61 @@ def task_text(
             "remedy: what it concerns in this scene, and what to do about it, is for you to find in the records.",
             "",
         ]
+    if reliability_revision:
+        lines += [
+            "## What to do",
+            "",
+            "1. The monitor of your last session declared the task complete in some of these runs and not in others.",
+            "   Explain why, from the records. For each run of that monitor: what it judged at its checks from the",
+            "   program's last motion on the task to the end (`digest.md`, then `trace/monitors.jsonl`), which of its",
+            "   conditions held and which did not, with the values it computed, and what the frames of those steps show.",
+            "   Then say what differs between the runs: in the scene at the start, in what the program did, in what the",
+            "   features returned, or in how the monitor reads what it is given. Nothing here says which; give the",
+            "   evidence for and against each explanation you consider.",
+            "2. Improve the monitor so that its judgement holds on starts it has not seen: when the task is complete it",
+            "   should come to say so, and it must not say so when the task is not complete. Which evidence it uses, how it",
+            "   reads what it is given, its conditions, how it deals with what it cannot tell, and its schedule are yours to",
+            "   decide, each from what the records show. `unknown` is a judgement: where the evidence does not carry",
+            "   `supported`, the monitor says `unknown`.",
+            "3. The monitor is what this session is about. Keep the program as it ran, unless the records show that a",
+            "   change is needed; give the evidence for each change.",
+            "4. The program and the monitor still have to work together: a monitor is called only while the program sends",
+            "   control steps (`api.md`, `monitor_guide.md`). Checks for an effect on something else in the scene that is",
+            "   not wanted stay part of what you hand over. Everything runs as code on the public observations and the",
+            "   fixed perception modules: no model is asked during an episode.",
+            "5. Write into `/work/out`:",
+            "   - `program.py`: the complete program. It is run exactly as you write it; if you change nothing, hand over",
+            "     the same program.",
+            "   - `monitor.py` and `monitor_spec.json`: required. Both are checked before an episode (the declaration",
+            "     against the guide, the source against the Python a monitor may use), and a monitor that is refused does",
+            "     not run: compare your declaration field by field with the guide.",
+            "   - `monitor_diagnosis.md`: your explanation of item 1, run by run, with the checks (steps), the recorded",
+            "     values and the images you relied on (file, check code: four characters at the right end of the strip",
+            "     below the image), and what you could not explain.",
+            "   - `changes.md`: every change against what you handed over last time (monitor, declaration, program), each",
+            "     with the finding it answers and its evidence. If you changed nothing in one of them, say so.",
+            "   - `expected_outcomes.md`: what you expect when what you hand over runs: from a start like the ones in the",
+            "     records, and from a start that is in none of them. Write each expectation so that the record of that",
+            "     run can show it right or wrong: what `digest.md` and `trace/monitors.jsonl` will show, at about which",
+            "     steps, with which values or ranges. Say under which conditions of a start you expect the monitor to stay",
+            "     `unknown`, and what in a record would show that a change did not work.",
+            "   - `lessons.md`: what you learned in this session that you would use again, in another episode of this task",
+            "     or in another task. Write each lesson as a rule: the conditions under which it applies, the evidence it",
+            "     comes from, and what would refute it. If there is none, say so.",
+            "",
+            "In every one of these files keep apart what the records show and what you suppose. Mark a statement",
+            "**verified** when a record shows it, and name the record (file, step, value, or image with its check code).",
+            "Mark it **hypothesis** when the records agree with it and do not show it, and say what observation would",
+            "confirm or refute it. You cannot run code in this session: how the code you write now will behave is a",
+            "hypothesis until a run shows it.",
+            "",
+            "You are not told whether an episode counts as a success, except for what `feedback.md` says when it is",
+            "there, and nothing else in `/work` says it: do not guess it. Report what the record shows.",
+        ]
+        if requirements:
+            lines.append("You are not told how an episode is judged against what the user requires either.")
+        lines.append("")
+        return "\n".join(lines)
     lines += [
         "## What to do",
         "",
@@ -490,6 +599,19 @@ def _own_files(source: Path) -> list[Path]:
     return found
 
 
+def _bundle_of(public_dir: Path) -> str | None:
+    """The bundle hash a public record names in its manifest row, or None. Only that row is parsed."""
+    try:
+        with open(Path(public_dir) / "record.jsonl", encoding="utf-8") as stream:
+            for line in stream:
+                if '"run_manifest"' in line:
+                    digest = (json.loads(line).get("manifest") or {}).get("bundle_hash")
+                    return digest if isinstance(digest, str) else None
+    except OSError:
+        return None
+    return None
+
+
 # --------------------------------------------------------------------------------- prepare
 def prepare_workspace(
     where: Places,
@@ -510,6 +632,8 @@ def prepare_workspace(
     max_recoveries: int | None = None,
     monitor_revision: bool = False,
     recompute_features: bool = False,
+    reliability_revision: bool = False,
+    earlier_episodes: Sequence[str] = (),
 ) -> Handover:
     """Write the workspace of actor session ``session`` and the host's record of what was handed.
 
@@ -523,12 +647,21 @@ def prepare_workspace(
     told again under the present geometry description, computed from the
     public record of that episode only (:mod:`friday_agent.replay`); how the
     recomputation compares with what the record kept is in the host's record.
+    ``earlier_episodes`` are the names of episodes of earlier sessions that a
+    line of ``feedback`` speaks of and that are not handed again.
     """
     directory, workspace = _session_dir(where, session), _workspace(where, session)
     workspace.mkdir(parents=True)  # FileExistsError: a session is prepared once
     directory.mkdir(parents=True, exist_ok=True, mode=0o700)
     key = check_key if check_key is not None else os.urandom(16)
     (workspace / "out").mkdir()
+    # Which handed episodes ran one bundle: read from the manifest each public record carries.
+    bundles: dict[str, list[str]] = {}
+    for name, (public_dir, _program) in episodes.items():
+        digest = _bundle_of(public_dir)
+        if digest is not None:
+            bundles.setdefault(digest, []).append(name)
+    same_bundle = [names for names in bundles.values() if len(names) > 1]
     (workspace / "task.md").write_text(
         task_text(
             language=language,
@@ -539,6 +672,9 @@ def prepare_workspace(
             monitor_required=monitor_required,
             requirements=tuple(requirements),
             monitor_revision=monitor_revision,
+            reliability_revision=reliability_revision,
+            same_bundle=same_bundle,
+            earlier_episodes=tuple(earlier_episodes),
         ),
         encoding="utf-8",
     )
@@ -597,6 +733,11 @@ def prepare_workspace(
         # A requirement of the task that is not the benchmark's: the host evaluates it apart from the task's own criterion.
         "requirements": [{"text": text, "source": "user"} for text in requirements],
         "monitor_revision": bool(monitor_revision),
+        "reliability_revision": bool(reliability_revision),
+        "same_bundle": same_bundle,
+        "earlier_episodes": list(earlier_episodes),
+        # The documents the session is asked to hand over with its code (none for a session of another scope).
+        "learning_records": list(LEARNING_RECORDS) if reliability_revision else [],
         # Per episode: how the feature requests told again compare with what its record kept (host-only).
         "features_recomputed": recomputed,
     }
@@ -740,6 +881,11 @@ def run_actor(
         ledger=ledger.summary(),
     )
     told["handed_over"] = take_output(where, session)
+    # The learning records the session was asked for: which came with the code and which did not. A missing
+    # one does not keep the code from running; it is told, so that a report does not pass over it.
+    asked = json.loads((directory / "handover.json").read_text(encoding="utf-8")).get("learning_records") or []
+    handed = {entry["path"] for entry in told["handed_over"] if entry["bytes"] > 0}
+    told["learning_records"] = {"asked": list(asked), "missing": [name for name in asked if name not in handed]}
     codes = json.loads((directory / "check_codes.json").read_text(encoding="utf-8"))
     kept = directory / "actor_out"
     texts = {
@@ -969,8 +1115,10 @@ def report_text(*, language: str, episodes: Sequence[str], sessions: Sequence[st
         "",
         "## What you are given",
         "",
-        f"- {listed}: the episodes, each exported from its public record. Read `README.md` there first, then",
-        "  `INDEX.md`. `trace/monitors.jsonl` holds every judgement of the monitor of that episode.",
+        f"- {listed}: the episodes, each exported from its public record. Start with `digest.md` of each: how the",
+        "  episode ended and, in a short table, what its monitor judged. `README.md` there says what the other files",
+        "  are. `trace/monitors.jsonl` (every judgement in full), `source/program-result.json` and the images are long:",
+        "  open them only where you need a single check, a step or a frame.",
         f"- {handed}: what the actor handed over in each of its sessions of this round (its program, its monitor",
         "  and declaration, its reading of the record, its diagnosis of the monitor, its changes).",
         "- `monitor_guide.md`: how a monitor is written and declared, and what the fields of a feature are.",
@@ -1199,7 +1347,11 @@ def main(arguments: list[str] | None = None) -> int:
     parser.add_argument("--episodes", default="0001=drawer-collection", help="NAME=RECORD[,NAME=RECORD...] the actor is handed")
     parser.add_argument("--programs", default="", help="NAME=FILE[,...]: the program that ran in each handed episode")
     parser.add_argument("--previous", help="the earlier session whose hand-over the actor is given back")
-    parser.add_argument("--feedback", default="", help="RECORD[,RECORD...]: episodes whose end-of-episode bit is released")
+    parser.add_argument(
+        "--feedback",
+        default="",
+        help="RECORD or NAME=RECORD[,...]: episodes whose end-of-episode bit is released; NAME=RECORD for one of an earlier session that is not handed again",
+    )
     parser.add_argument("--name", help="the name of the episode to plan or run")
     parser.add_argument("--by")
     parser.add_argument("--note")
@@ -1218,6 +1370,7 @@ def main(arguments: list[str] | None = None) -> int:
     parser.add_argument("--checkpoint", default="", help="round-ready: what is ready, separated by ';'")
     parser.add_argument("--revise-monitor", action="store_true", help="prepare: the session diagnoses and revises the monitor that ran")
     parser.add_argument("--recompute-features", action="store_true", help="prepare: add the feature requests told again to each export")
+    parser.add_argument("--reliability", action="store_true", help="prepare: the session explains why its monitor declared in some runs and not in others")
     parser.add_argument("--label", help="freeze, check, report: the label of the bundle or the round")
     parser.add_argument("--sessions", default="", help="report-prepare: SESSION[,SESSION...] whose hand-overs the report is given")
     parser.add_argument("--replays", default="", help="report-prepare: NAME=FILE[,...]: replays made from public records")
@@ -1301,9 +1454,19 @@ def main(arguments: list[str] | None = None) -> int:
             program = Path(programs[name]).read_text(encoding="utf-8") if name in programs else None
             episodes[name] = (where.public / record, program)
         feedback = []
-        for record in (item for item in options.feedback.split(",") if item):
+        earlier = []
+        for item in (item for item in options.feedback.split(",") if item):
+            # RECORD: an episode that is handed. NAME=RECORD: an episode of an earlier session that is not
+            # handed again, under the name the actor was given it by then.
+            given, _, record = item.rpartition("=")
             evaluation = json.loads((where.host_only / record / "evaluation.json").read_text(encoding="utf-8"))
-            actor_name = next(name for name, (public, _) in episodes.items() if public.name == record)
+            if given:
+                if given in episodes or any(public.name == record for public, _ in episodes.values()):
+                    parser.error(f"--feedback {item}: NAME=RECORD is for an episode that is not handed in this session")
+                actor_name = given
+                earlier.append(given)
+            else:
+                actor_name = next(name for name, (public, _) in episodes.items() if public.name == record)
             feedback.append(end_of_episode_summary(actor_name, evaluation))
         first = next(iter(episodes.values()))[0]
         api_text, tool_names = _real_documentation(seed_plan)
@@ -1323,12 +1486,15 @@ def main(arguments: list[str] | None = None) -> int:
             max_recoveries=seed_plan.max_recoveries,
             monitor_revision=options.revise_monitor,
             recompute_features=options.recompute_features,
+            reliability_revision=options.reliability,
+            earlier_episodes=tuple(earlier),
         )
         told = {
             key: handed.manifest[key]
             for key in (
                 "session", "workspace", "episodes", "exported", "feedback", "previous", "images", "monitor_required",
-                "requirements", "monitor_revision", "features_recomputed",
+                "requirements", "monitor_revision", "features_recomputed", "reliability_revision", "same_bundle",
+                "earlier_episodes", "learning_records",
             )
         }
         told["files"] = len(handed.manifest["files"])

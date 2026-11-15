@@ -84,11 +84,14 @@ APPROVED_W0: Mapping[str, Any] = MappingProxyType(
         },
         # Decision 5 and the budget decision.
         "budget": {
-            # The cumulative limit of the cycle. Instruction of 2026-11-14, item 4: from 2,000,000 to
-            # 3,000,000; every earlier charge is retained, nothing is refunded.
-            "shared_tokens": 3_000_000,
+            # The cumulative limit of the cycle. Instruction of 2026-11-14 (about 00:55 CST), item 4: from
+            # 2,000,000 to 3,000,000. Instruction of 2026-11-14 (about 17:30 CST), item 1: from 3,000,000 to
+            # 4,500,000. Every earlier charge is retained, nothing is refunded. The ledger takes each
+            # amendment as an entry of its own, in this order.
+            "shared_tokens": 4_500_000,
             "amendments": [
                 {"date": "2026-11-14", "from_tokens": 2_000_000, "to_tokens": 3_000_000, "earlier_charges": "retained"},
+                {"date": "2026-11-14", "from_tokens": 3_000_000, "to_tokens": 4_500_000, "earlier_charges": "retained"},
             ],
             "counting": "cache_reads_excluded",
             "keep_full_usage": True,
@@ -140,15 +143,37 @@ APPROVED_W0: Mapping[str, Any] = MappingProxyType(
                     "previous_clock_preserved": True,
                     "charges_and_history_retained": True,
                 },
+                # Instruction of 2026-11-14 (about 17:30 CST), item 1: a third round on the same terms. The
+                # windows of the first cycle and of round 2 stay on record as they are.
+                {
+                    "round": 3,
+                    "date": "2026-11-14",
+                    "hours": 4,
+                    "development_episodes": 3,
+                    "starts_at": "earlier_of_first_actor_session_or_development_reset_after_readiness_checkpoint",
+                    "preparation_counts": False,
+                    "waiting_counts_once_started": True,
+                    "previous_clock_preserved": True,
+                    "charges_and_history_retained": True,
+                },
             ],
         },
         # Runbook, section 4 (the table of limits), kept by the instruction of 2026-11-14, item 4: after
         # development the frozen checks and the final report each have a window of their own, counted
         # from entering the stage. An episode keeps its own wall clock (30 minutes, in each plan).
+        # Instruction of 2026-11-14 (about 17:30 CST), item 4: a report is put together from the learning
+        # records the actor hands over with its code and from the host's structured results, with the
+        # detailed evidence consulted where needed; a report-only session over the full traces is not
+        # launched by default. The window of the final report binds such a session when one is run.
         "after_development": {
             "frozen_checks_minutes": 120,
             "final_report_minutes": 60,
             "each_starts_at": "entering_the_stage",
+            "report": {
+                "compiled_from": ["actor_learning_records", "structured_results", "detailed_evidence_where_necessary"],
+                "full_trace_report_session_by_default": False,
+                "host_only_evaluation_kept_apart_from_actor_visible_material": True,
+            },
         },
         # Instruction of 2026-11-13, items 2 and 3. The resource limits are the operator's
         # provisional values, set from the two SAM3 text requests measured on 2026-11-13

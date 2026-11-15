@@ -1,0 +1,247 @@
+"""The outcomes of runs side by side, for the report of a round. Host-only.
+
+A report tells each of these apart (the user's instructions of 2026-11-14):
+whether the task was completed; declarations that were right, premature or
+withdrawn; a completion that was not declared; how long a declaration and the
+stop came after the completion; how much of the monitor's judging was
+``unknown``; what the monitor cancelled; what happened to other objects; and
+what the run used.
+
+Nothing about an episode is decided here. A row is put together from what
+the host's scorers already wrote beside the host's record (``summary.json``,
+``disturbance.v2.json``, ``motion.json``), from the completion score, which is
+computed again from the two records so that a run scored before a field was
+added carries it, and from the monitor's rows in the public record.
+
+A cancellation is not judged either. For each ``cancel`` a monitor asked for,
+the row gives what the monitor reported (the names of its deviation events)
+beside what the host measured: the net change of the registered joint over the
+control steps just before the request, the step at which the joint had reached
+its largest displacement by then, and the events the object evaluation has on
+record for another object at or before that step. Whether a cancellation was
+warranted is the operator's reading of these, stated with its basis in the
+report; it is not a field of the row.
+
+Nothing here is public. A table is written once under its label, beside the
+other reports of the host (``host_only/reports/<label>-outcomes.json``): a
+later table gets a label of its own.
+"""
+
+from __future__ import annotations
+
+import json
+import os
+import time
+from collections.abc import Mapping, Sequence
+from pathlib import Path
+from typing import Any
+
+from friday_agent.completion_score import score_completion
+from friday_agent.recording import PUBLIC_RECORD
+from friday_agent.rows import read_rows
+
+CANCEL_WINDOW_STEPS = 10  # the control steps before a cancel over which the registered joint's change is told
+OBJECT_LISTS = (
+    "toppled",
+    "tilted",
+    "dropped",
+    "drop_unknown",
+    "displaced_without_being_carried",
+    "moved_with_the_hand_not_lifted",
+    "carried_and_not_placed_stably",
+    "below_start_height",
+    "relocated_and_placed_stably",
+)
+
+
+def _json(path: Path) -> dict[str, Any] | None:
+    try:
+        return json.loads(path.read_text(encoding="utf-8"))
+    except OSError:
+        return None
+
+
+def cancellations(
+    public: Sequence[Mapping[str, Any]],
+    motion: Mapping[str, Any] | None,
+    disturbance: Mapping[str, Any] | None,
+    *,
+    window_steps: int = CANCEL_WINDOW_STEPS,
+) -> list[dict[str, Any]]:
+    """Every cancel a monitor asked for, with what it reported and what the host measured by then."""
+    series = (motion or {}).get("series") or {}
+    by_step = dict(zip(series.get("public_steps", ()), series.get("displacement", ()), strict=False))
+    objects = (disturbance or {}).get("objects") or {}
+    found = []
+    for row in public:
+        if row.get("record") != "monitor" or row.get("request") != "cancel" or row.get("forced"):
+            continue
+        step = row["step_index"]
+        told: dict[str, Any] = {
+            "monitor": row.get("monitor"),
+            "step": step,
+            "goal_status": row.get("goal_status"),
+            "reported_events": [str(event.get("event")) if isinstance(event, Mapping) else str(event) for event in row.get("deviation_events") or ()],
+            "registered_joint": None,
+            "object_events_by_then": None,
+        }
+        if step in by_step:
+            earlier = {s: value for s, value in by_step.items() if s <= step}
+            start = max(min(earlier), step - window_steps)
+            largest = max(earlier.values())
+            told["registered_joint"] = {
+                "displacement": by_step[step],
+                "change_over_the_steps_before": by_step[step] - by_step[start],
+                "steps_before": step - start,
+                "largest_displacement_by_then": largest,
+                "largest_first_reached_at_step": min(s for s, value in earlier.items() if value == largest),
+                "unit": series.get("unit"),
+            }
+        if disturbance is not None:
+            told["object_events_by_then"] = sorted(
+                (
+                    {"object": name, "event": event, "step": at}
+                    for name, entry in objects.items()
+                    for event, at in (entry.get("events") or {}).items()
+                    if at is not None and at <= step
+                ),
+                key=lambda entry: (entry["step"], entry["object"], entry["event"]),
+            )
+        found.append(told)
+    return found
+
+
+def outcome_row(host_directory: Path | str, public_directory: Path | str, *, window_steps: int = CANCEL_WINDOW_STEPS) -> dict[str, Any]:
+    """What is on record of one run, each thing apart from the others. Nothing is written."""
+    host_directory = Path(host_directory)
+    summary = _json(host_directory / "summary.json") or {}
+    plan, protocol, wall = summary.get("plan") or {}, summary.get("protocol") or {}, summary.get("wall") or {}
+    row: dict[str, Any] = {
+        "run": host_directory.name,
+        "purpose": plan.get("purpose"),
+        "seed": plan.get("seed"),
+        "bundle_hash": summary.get("bundle_hash"),
+        "framework_version": ((summary.get("identity") or {}).get("framework") or {}).get("version"),
+        "valid": summary.get("valid"),
+        "invalid_reasons": list(summary.get("invalid_reasons") or ()),
+    }
+    if summary.get("started") is not True:
+        return row | {"started": False}  # refused before the reset: there is no episode to tell of
+    completion = score_completion(host_directory, public_directory, write=False)
+    disturbance = _json(host_directory / "disturbance.v2.json")
+    motion = _json(host_directory / "motion.json")
+    dt = None if disturbance is None else disturbance.get("control_dt_s")
+
+    def seconds(steps: int | None) -> float | None:
+        return None if steps is None or dt is None else round(steps * dt, 6)
+
+    declarations = completion["declarations"]
+    latency = (completion.get("declaration_latency") or {}).get("control_steps")
+    stopping = completion["stopping"]
+    after = stopping["control_steps_after_criterion_first_held"]
+    row["task"] = {
+        "completed_at_end": completion["task_success_at_end"],
+        "criterion_first_held_at_step": completion["criterion_first_held_at_public_step"],
+    }
+    row["declarations"] = {
+        "declared_done_at_end": completion["declared_done"],
+        "asked": len(declarations),
+        "correct": sum(1 for entry in declarations if entry["criterion_held_when_asked"] and entry["outcome"] == "confirmed"),
+        "premature": completion["premature_declarations"],
+        "withdrawn": completion["withdrawn_declarations"],
+        "each": declarations,
+        "missed": completion["missed"],
+        "steps_completed_and_undeclared": completion["control_steps_criterion_held_undeclared"],
+    }
+    row["latency"] = {
+        "declaration_steps": latency,
+        "declaration_s": seconds(latency),
+        "stop_steps_after_completion": after,
+        "stop_s_after_completion": seconds(after),
+    }
+    row["stopping"] = {"termination_reason": stopping["termination_reason"], "control_steps": stopping["control_steps"]}
+    row["monitors"] = {
+        name: {
+            "checks": told["checks"],
+            "goal_status": told["goal_status"],
+            "unknown_share": told["unknown_share"],
+            "unknown_reasons": told["unknown_reasons"],
+            "unknown_while_criterion_held": told["unknown_while_criterion_held"],
+            "supported_while_criterion_did_not_hold": told["supported_while_criterion_did_not_hold"],
+            "not_supported_while_criterion_held": told["not_supported_while_criterion_held"],
+            "requests": told["requests"],
+        }
+        for name, told in completion["monitors"].items()
+    }
+    row["cancellations"] = cancellations(read_rows(public_directory, PUBLIC_RECORD), motion, disturbance, window_steps=window_steps)
+    row["objects"] = None
+    if disturbance is not None:
+        row["objects"] = {
+            "evaluation_version": disturbance.get("evaluation_version"),
+            "verdict": disturbance.get("verdict"),
+            "damage": disturbance.get("damage"),
+            **{name: list(disturbance.get(name) or ()) for name in OBJECT_LISTS},
+            "largest_free_descent_m": {
+                name: (entry.get("descent") or {}).get("largest_free_descent_m") for name, entry in (disturbance.get("objects") or {}).items()
+            },
+        }
+    row["registered_joint"] = None
+    if motion is not None:
+        row["registered_joint"] = {"largest_displacement": motion.get("max_displacement"), "at_end": motion.get("net_displacement")}
+    row["resources"] = {
+        "wall_s": wall.get("seconds"),
+        "native_steps": protocol.get("native_steps"),
+        "provider_calls": protocol.get("provider_calls"),
+        "gpu_peak_minus_before_mib": (summary.get("gpu") or {}).get("peak_minus_before_mib"),
+        "host_cpu_s": (summary.get("resources") or {}).get("host_cpu_s"),
+        "llm_calls": summary.get("llm_calls"),
+    }
+    return row
+
+
+def outcome_table(run_root: Path | str, runs: Sequence[str], *, label: str, by: str, window_steps: int = CANCEL_WINDOW_STEPS) -> dict[str, Any]:
+    """The rows of ``runs`` under ``label``, written once to the host's reports."""
+    run_root = Path(run_root)
+    if not label or not all(part.isalnum() for part in label.split("-")):
+        raise ValueError("a table is labelled by letters, digits and '-'")
+    if not runs or len(set(runs)) != len(runs):
+        raise ValueError("a table names its runs, each once")
+    table = {
+        "label": label,
+        "written_by": by,
+        "time": time.time(),
+        "cancel_window_steps": window_steps,
+        "runs": {name: outcome_row(run_root / "host_only" / name, run_root / "public" / name, window_steps=window_steps) for name in runs},
+    }
+    directory = run_root / "host_only" / "reports"
+    directory.mkdir(parents=True, exist_ok=True, mode=0o700)
+    path = directory / f"{label}-outcomes.json"
+    descriptor = os.open(path, os.O_WRONLY | os.O_CREAT | os.O_EXCL, 0o600)  # FileExistsError: a table is written once
+    with os.fdopen(descriptor, "w", encoding="utf-8") as stream:
+        os.chmod(path, 0o600)
+        json.dump(table, stream, indent=1, sort_keys=True, allow_nan=False)
+        stream.write("\n")
+    return table
+
+
+def main(arguments: list[str] | None = None) -> int:
+    """``python -m friday_agent.outcomes --run-root ROOT --label LABEL --by WHO --runs A,B,C``."""
+    import argparse
+
+    parser = argparse.ArgumentParser(description="The outcomes of runs side by side (host-only)")
+    parser.add_argument("--run-root", required=True, type=Path)
+    parser.add_argument("--label", required=True)
+    parser.add_argument("--by", required=True)
+    parser.add_argument("--runs", required=True, help="RUN[,RUN...]")
+    parser.add_argument("--window-steps", type=int, default=CANCEL_WINDOW_STEPS)
+    options = parser.parse_args(arguments)
+    runs = [name for name in options.runs.split(",") if name]
+    table = outcome_table(options.run_root, runs, label=options.label, by=options.by, window_steps=options.window_steps)
+    print(json.dumps(table, indent=1, sort_keys=True))
+    return 0
+
+
+if __name__ == "__main__":
+    import sys
+
+    sys.exit(main())

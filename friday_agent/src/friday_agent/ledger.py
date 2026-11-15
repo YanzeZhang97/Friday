@@ -44,7 +44,9 @@ entries too, and change none:
   first line of the ledger keeps the number it was opened with; every charge
   stays; what is left is the new allowance minus everything charged so far.
   The configuration and the ledger have to say the same number before
-  anything more is charged.
+  anything more is charged. A second amendment (the instruction of
+  2026-11-14, about 17:30 CST: 3,000,000 to 4,500,000) is one more entry: the
+  ledger takes the steps the configuration lists, one by one and in order.
 * ``development_round`` authorizes one further development round on the terms
   the campaign configuration names (hours, number of development episodes).
   ``development_round_ready`` is the operator's readiness checkpoint;
@@ -159,6 +161,7 @@ class UsageLedger:
         allowance_of_campaign: int | None = None,
         rounds_of_campaign: Mapping[int, Mapping[str, Any]] | None = None,
         stages_of_campaign: Mapping[str, float] | None = None,
+        amendments_of_campaign: tuple[tuple[int, int], ...] | None = None,
     ) -> None:
         self.path = path
         self._entries = entries
@@ -168,6 +171,8 @@ class UsageLedger:
         self._allowance_of_campaign = allowance_of_campaign
         self._rounds_of_campaign = dict(rounds_of_campaign or {})
         self._stages_of_campaign = dict(stages_of_campaign or {})
+        # The steps by which the campaign's allowance was raised, (from, to); None: one step to the campaign's number.
+        self._amendments_of_campaign = amendments_of_campaign
 
     # ----------------------------------------------------------------- opening
     @classmethod
@@ -191,6 +196,7 @@ class UsageLedger:
         # The numbers the allowance of this campaign has been: a ledger that was opened under an
         # earlier one keeps its first line and takes the amendment as an entry.
         earlier = [amendment["from_tokens"] for amendment in campaign["budget"].get("amendments", ())]
+        steps = tuple((amendment["from_tokens"], amendment["to_tokens"]) for amendment in campaign["budget"].get("amendments", ()))
         rounds = {entry["round"]: entry for entry in campaign["development_clock"].get("rounds", ())}
         after = campaign.get("after_development", {})
         stages = {name: float(after[f"{name}_minutes"]) for name in STAGES if f"{name}_minutes" in after}
@@ -201,7 +207,12 @@ class UsageLedger:
             "allowance_tokens": allowance,
             "counting": campaign["budget"]["counting"],
         }
-        options = {"allowance_of_campaign": allowance, "rounds_of_campaign": rounds, "stages_of_campaign": stages}
+        options = {
+            "allowance_of_campaign": allowance,
+            "rounds_of_campaign": rounds,
+            "stages_of_campaign": stages,
+            "amendments_of_campaign": steps,
+        }
         if path.exists():
             with open(path, encoding="utf-8") as stream:
                 entries = [json.loads(line) for line in stream if line.strip()]
@@ -547,13 +558,18 @@ class UsageLedger:
         """The operator's entry of a ruling that raises the cumulative allowance of the cycle.
 
         Nothing is rewritten or refunded: the first line keeps the number the
-        ledger was opened with and every charge stays. The new number has to
-        be the one of the campaign configuration, and is only ever higher.
+        ledger was opened with and every charge stays. The step has to be one
+        the campaign configuration names, from the number the ledger holds
+        now: each amendment the user gave is an entry of its own, in the
+        order it was given, and the allowance is only ever raised.
         """
         if type(tokens) is not int or tokens <= self.allowance_tokens:
             raise ValueError("an amendment raises the allowance")
-        if tokens != self._allowance_of_campaign:
-            raise ValueError("the campaign configuration does not name this allowance")
+        steps = self._amendments_of_campaign
+        if steps is None:
+            steps = ((self.allowance_tokens, self._allowance_of_campaign),)
+        if (self.allowance_tokens, tokens) not in steps:
+            raise ValueError("the campaign configuration does not name this amendment of the allowance")
         if not all(type(text) is str and text.strip() for text in (by, note)):
             raise ValueError("an amendment says who gave it and where it is recorded")
         return self._append(
@@ -631,11 +647,17 @@ class UsageLedger:
     # ------------------------------------------------------- stages after development
     def stage_window(self, stage: str) -> tuple[float, float] | None:
         """The start and the end of ``stage`` in the present round, or None when it was not entered."""
+        entry = self._stage_entry(stage)
+        return None if entry is None else (entry["starts_at"], entry["ends_at"])
+
+    def _stage_entry(self, stage: str) -> dict[str, Any] | None:
+        """The latest start of ``stage`` in the present round: a reopened stage counts from its reopening."""
         number = self.development_round or 1
+        found = None
         for entry in self._entries:
             if entry["entry"] == "stage_start" and entry["stage"] == stage and entry["round"] == number:
-                return (entry["starts_at"], entry["ends_at"])
-        return None
+                found = entry
+        return found
 
     def stage_refusal(self, stage: str) -> tuple[str, ...]:
         """Why nothing of ``stage`` may start now; empty when it may, or when the stage was not entered yet."""
@@ -649,11 +671,34 @@ class UsageLedger:
         if stage not in self._stages_of_campaign:
             raise ValueError(f"the campaign configuration names no stage {stage!r}")
         number = self.development_round or 1
-        for entry in self._entries:
-            if entry["entry"] == "stage_start" and entry["stage"] == stage and entry["round"] == number:
-                return entry
+        entered = self._stage_entry(stage)
+        if entered is not None:
+            return entered
         if type(note) is not str or not note.strip():
             raise ValueError("entering a stage says what enters it")
+        return self._write_stage(stage, number, {"note": note})
+
+    def reopen_stage(self, stage: str, *, by: str, note: str) -> dict[str, Any]:
+        """The operator's entry of a ruling that gives an interrupted stage a fresh window, counted from now.
+
+        The first window stays on record as it was; what was charged in it
+        stays charged. The stage has to have been entered: a stage that never
+        started is entered, not reopened.
+        """
+        if stage not in self._stages_of_campaign:
+            raise ValueError(f"the campaign configuration names no stage {stage!r}")
+        entered = self._stage_entry(stage)
+        if entered is None:
+            raise ValueError("the stage was not entered: there is nothing to reopen")
+        if not all(type(text) is str and text.strip() for text in (by, note)):
+            raise ValueError("a reopening says who gave it and where it is recorded")
+        return self._write_stage(
+            stage,
+            entered["round"],
+            {"note": note, "by": by, "reopened": True, "previous_window": [entered["starts_at"], entered["ends_at"]]},
+        )
+
+    def _write_stage(self, stage: str, number: int, more: Mapping[str, Any]) -> dict[str, Any]:
         minutes = self._stages_of_campaign[stage]
         now = self._clock()
         entry = {
@@ -663,7 +708,7 @@ class UsageLedger:
             "minutes": minutes,
             "starts_at": now,
             "ends_at": now + minutes * 60.0,
-            "note": note,
+            **more,
         }
         line = json.dumps({**entry, "time": now}, sort_keys=True, allow_nan=False) + "\n"
         descriptor = os.open(self.path, os.O_WRONLY | os.O_APPEND, 0o600)

@@ -35,6 +35,7 @@ from friday_agent.roles import (
 from support import permissive_umask
 
 CAMPAIGN = load_campaign(Path(__file__).resolve().parents[2] / "configs" / "campaign-w0.yaml")
+ALLOWANCE = CAMPAIGN["budget"]["shared_tokens"]  # the cumulative limit the campaign names now
 FAKE = Path(__file__).resolve().parents[1] / "fake_client.py"
 REPOSITORY = Path(__file__).resolve().parents[3]
 MODEL = "claude-opus-5-5"
@@ -533,7 +534,7 @@ def test_a_session_is_stopped_when_the_stream_reaches_what_is_left_of_the_allowa
     spent = place.ledger.start_session(
         role="actor", phase="rehearsal", model=MODEL, effort="xhigh", estimate_tokens=10, claude_code_version=None
     )
-    place.ledger.end_session(spent, status="ok", usage=_usage(inp=2_999_000, created=0, out=0, read=0), reconciled=True, raw={})
+    place.ledger.end_session(spent, status="ok", usage=_usage(inp=ALLOWANCE - 1_000, created=0, out=0, read=0), reconciled=True, raw={})
     started = time.monotonic()
 
     result = place.run(estimate_tokens=1_000)
@@ -751,7 +752,7 @@ def test_a_session_the_ledger_refuses_is_not_started(tmp_path):
     place = Place(tmp_path)
 
     with pytest.raises(RoleRefused) as refused:
-        place.run(estimate_tokens=3_000_001)
+        place.run(estimate_tokens=ALLOWANCE + 1)
 
     assert refused.value.reasons == ("ledger:estimate_beyond_what_is_left",)
     assert not (place.config / "last-session.json").exists()

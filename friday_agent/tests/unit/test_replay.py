@@ -94,7 +94,7 @@ def _old_candidate(step: int, number: int, *, shift: float = 0.0) -> dict:
     }
 
 
-def write_record(directory: Path, *, shift: float = 0.0, failed_at: int | None = None) -> Path:
+def write_record(directory: Path, *, shift: float = 0.0, failed_at: int | None = None, bundle: str | None = None, judged: bool = False) -> Path:
     recorder = DiskPublicRecorder(directory)
     recorder.on_reset(
         {
@@ -108,6 +108,9 @@ def write_record(directory: Path, *, shift: float = 0.0, failed_at: int | None =
             "observation": _observation(0),
         }
     )
+    if bundle is not None:
+        manifest = {"bundle_hash": bundle, "program_hash": "p" * 64, "tool_list_hash": "t" * 64, "monitors": []}
+        recorder.on_event({"event": "run_manifest", "manifest": manifest, "validation": {}, "step_index": 0, "time_s": 0.0})
     request = 0
     for step in range(1, LAST_STEP + 1):
         observation = _observation(step)
@@ -184,6 +187,29 @@ def write_record(directory: Path, *, shift: float = 0.0, failed_at: int | None =
                 **common,
             }
         )
+        if judged:
+            last = step == CHECKS[-1]
+            recorder.on_monitor(
+                {
+                    "monitor": "watch",
+                    "spec_hash": "s" * 64,
+                    "forced": False,
+                    "call_index": 0,
+                    "goal_status": "supported" if last else "not_supported",
+                    "progress_status": "unknown",
+                    "deviation_events": [] if last else [{"event": "slow", "step": step}],
+                    "evidence_refs": [f"reading={0.14 if last else 0.0} at step {step}"],
+                    "validity": {"valid": True, "reasons": []},
+                    "observation_time": step * 0.05,
+                    "decision_time": step * 0.05,
+                    "request": "declare_done" if last else "continue",
+                    "recovery": None,
+                    "new_evidence": True,
+                    "step_index": step,
+                }
+            )
+            if last:
+                recorder.on_event({"event": "monitor_request", "monitor": "watch", "request": "declare_done", "outcome": "confirmed", "hold_steps_sent": 2, "step_index": step, "time_s": step * 0.05})
     recorder.on_event(
         {"event": "program_end", "ending": "result", "ok": True, "error": None, "result": {}, "stdout": "", "calls": [], "step_index": LAST_STEP, "time_s": LAST_STEP * 0.05}
     )
@@ -365,3 +391,29 @@ def test_the_monitor_that_ran_fails_on_the_candidates_told_again_because_the_old
 
     assert told["features"] == "told again" and told["goal_status"] == {"unknown": 2}
     assert told["invalid"] == {"monitor_error:KeyError": 2}
+
+
+# ------------------------------------------------------------------- the digest of an exported episode
+def test_an_export_has_a_digest_of_what_the_monitor_judged_made_from_the_public_record(tmp_path):
+    record = write_record(tmp_path / "episode", judged=True)
+    out = tmp_path / "export"
+
+    export_trajectory(record, out)
+
+    digest = (out / "digest.md").read_text()
+    flat = " ".join(digest.split())
+    assert "Made from the public record" in flat and "not a judgement of the host" in flat
+    assert "ended by `program_end`" in flat and "declaration `unknown`" in flat
+    # One line per run of like judgements: the steps, how many, what was judged, asked and reported, and the evidence.
+    assert "| 20 | 1 | not_supported | continue | slow | reading=0.0 at step 20 |" in digest
+    assert "| 40 | 1 | supported | declare_done | - | reading=0.14 at step 40 |" in digest
+    assert "declare_done at step 40: confirmed (hold 2)" in flat
+    assert "digest.md" in (out / "README.md").read_text()
+
+
+def test_an_episode_without_a_monitor_has_a_digest_that_says_so(tmp_path):
+    out = tmp_path / "export"
+
+    export_trajectory(write_record(tmp_path / "episode"), out)
+
+    assert "No monitor judged in this episode." in (out / "digest.md").read_text()
