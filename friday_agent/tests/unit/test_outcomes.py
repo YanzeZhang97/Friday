@@ -166,3 +166,37 @@ def test_a_table_is_written_once_under_its_label_and_is_private(tmp_path):
 def test_a_table_names_its_runs_once_and_has_a_plain_label(tmp_path, runs, label):
     with pytest.raises(ValueError):
         outcome_table(tmp_path, runs, label=label, by="Agent A")
+
+
+def test_what_the_planner_of_a_skill_model_did_is_told_from_its_trace():
+    from friday_agent.outcomes import search_told
+
+    def row(**planner):
+        return {"record": "event", "event": "skill_search", "planner": planner}
+
+    rows = [
+        row(kind="start", ordering="neutral"),
+        row(kind="search", index=0, passes=[{"considered": [{}, {}], "considered_omitted": 3}, {"considered": [{}]}],
+            chosen={"steps": [{"skill": "a"}, {"skill": "b"}], "estimate": 0.4}),
+        row(kind="step_start", index=0, skill="a", binding={"roles": {"thing": "x"}, "parameters": {}}),
+        row(kind="step", index=0, skill="a", execution={"status": "cancelled", "reason": "r"},
+            effects=[{"fact": "f", "verdict": "contradicted"}], deviations=[{"what": "moved"}], judgement="deviated"),
+        row(kind="revision", index=1, after_judgement="deviated", remainder_of_last_plan=["b"], new_plan=["c"]),
+        row(kind="search", index=1, passes=[{"considered": []}], chosen=None),
+        row(kind="end", goal_observed=False, why="no sequence", counters={"searches": 2, "execution_attempts": 1}),
+        {"record": "event", "event": "program_end"},
+    ]
+
+    told = search_told(rows)
+
+    assert told["ordering"] == "neutral" and told["ran_to_its_end"] is True and told["goal_observed"] is False
+    assert told["plans"] == [["a", "b"], None] and told["estimates"] == [0.4, None] and told["widened"] == [True, False]
+    assert told["candidates_considered"] == 6
+    assert told["steps"] == [
+        {"skill": "a", "binding": {"roles": {"thing": "x"}, "parameters": {}}, "execution": "cancelled", "reason": "r",
+         "effects": {"f": "contradicted"}, "deviations": ["moved"], "judgement": "deviated"}
+    ]
+    assert told["revisions"] == [{"after": "deviated", "from": ["b"], "to": ["c"]}]
+    assert told["counters"] == {"searches": 2, "execution_attempts": 1}
+    assert search_told([{"record": "event", "event": "program_end"}]) is None
+    assert search_told(rows[:4])["ran_to_its_end"] is False

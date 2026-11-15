@@ -356,12 +356,17 @@ def serve_program(
     program_s: float,
     limits: ProcessLimits,
     on_call: Callable[[int | None, str | None], None] | None = None,
+    planner: bool = False,
+    on_note: Callable[[dict[str, Any]], None] | None = None,
 ) -> ProgramOutcome:
     """Run ``source`` in the program worker and serve its tool calls until it ends.
 
     ``on_call`` is told the index and the name of each tool call before the
     host runs it -- the index is the one the program's own trace gives the
-    call -- and ``(None, None)`` when the program has ended.
+    call -- and ``(None, None)`` when the program has ended. With ``planner``
+    the source was composed from a skill model: the worker runs it under its
+    planner, and ``on_note`` is told each row of the planner's trace. A note
+    from a program that has no planner breaks the protocol.
     """
     served: list[str] = []
     unsendable: list[str] = []
@@ -375,7 +380,12 @@ def serve_program(
     deadline = time.monotonic() + program_s
     try:
         worker.send(
-            {"op": "run", "source": source, "tools": [(spec.name, spec.layer, spec.capability) for spec in specs]},
+            {
+                "op": "run",
+                "source": source,
+                "tools": [(spec.name, spec.layer, spec.capability) for spec in specs],
+                **({"planner": True} if planner else {}),
+            },
             min(deadline, time.monotonic() + limits.send_s),
         )
         while True:
@@ -383,6 +393,10 @@ def serve_program(
             operation = message.get("op") if type(message) is dict else None
             if operation == "result" and isinstance(message.get("result"), ProgramExecutionResult):
                 return outcome(message["result"], "result")
+            if operation == "note" and planner and type(message.get("row")) is dict:
+                if on_note is not None:
+                    on_note(message["row"])
+                continue
             name, args, kwargs = (message.get(key) for key in ("tool", "args", "kwargs")) if operation == "call" else (None,) * 3
             if (
                 type(name) is not str

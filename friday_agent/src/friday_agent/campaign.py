@@ -156,6 +156,19 @@ APPROVED_W0: Mapping[str, Any] = MappingProxyType(
                     "previous_clock_preserved": True,
                     "charges_and_history_retained": True,
                 },
+                # Instruction of 2026-11-14 (about 20:55 CST), item 8: a fourth round on the same terms, for the
+                # skill-model milestone. The allowance is not raised for it.
+                {
+                    "round": 4,
+                    "date": "2026-11-14",
+                    "hours": 4,
+                    "development_episodes": 3,
+                    "starts_at": "earlier_of_first_actor_session_or_development_reset_after_readiness_checkpoint",
+                    "preparation_counts": False,
+                    "waiting_counts_once_started": True,
+                    "previous_clock_preserved": True,
+                    "charges_and_history_retained": True,
+                },
             ],
         },
         # Runbook, section 4 (the table of limits), kept by the instruction of 2026-11-14, item 4: after
@@ -189,6 +202,34 @@ APPROVED_W0: Mapping[str, Any] = MappingProxyType(
                 "perception_requests_per_episode": 200,
                 "perception_timeout_s": 5.0,
                 "min_steps_between_perception_requests": 5,
+            },
+        },
+        # Instruction of 2026-11-14 (about 20:55 CST), items 3, 4 and 7: an actor hands over a skill model, and a
+        # generic, bounded local search of the framework selects bindings, parameters and a short sequence of
+        # skills from public observations at run time. The bounds are the operator's provisional values; they
+        # are the same under both orderings. `neutral` is the ordering of the paired check: the same skills,
+        # candidates and bounds, without the estimates a model's records give and without the order in which
+        # a model lists its candidates.
+        "skill_search": {
+            "mechanism_provided_by": "framework",
+            "skills_candidates_conditions_effects_supplied_by": "actor",
+            "online_model_calls": 0,
+            "simulator_state_access": False,
+            "orderings": ["guided", "neutral"],
+            "learned_conditions_exclude_candidates": False,
+            "predicted_effects_kept_apart_from_observed_facts": True,
+            "bounds": {
+                "max_depth": 3,
+                "initial_candidates": 3,
+                "max_candidates": 6,
+                "max_expansions": 24,
+                "max_solver_calls": 60,
+                "max_perception_calls": 120,
+                "max_execution_attempts": 4,
+                "max_revisions": 2,
+                "max_focus_observations": 2,
+                "widen_below": 0.5,
+                "tie_margin": 0.05,
             },
         },
     }

@@ -69,6 +69,9 @@ from friday_agent.libero_episode import (
     run_plan,
 )
 from friday_agent.monitoring import FEATURE_MODULES
+from friday_agent import skill_model as skill_models
+from friday_agent import skill_round
+from friday_agent.isolation.planner import ORDERINGS, Bounds
 from friday_agent.rehearsal import MAX_FILE_BYTES, Places, _monitor_guide, places
 from friday_agent.roles import WORKSPACE, RoleHome, RoleRefused, RoleRequest, run_role_session
 from friday_agent.trajectory import export_trajectory
@@ -116,8 +119,16 @@ def task_text(
     reliability_revision: bool = False,
     same_bundle: Sequence[Sequence[str]] = (),
     earlier_episodes: Sequence[str] = (),
+    skill_model: bool = False,
+    same_start: Sequence[Sequence[str]] = (),
+    out_seeded: bool = False,
 ) -> str:
     """The task of an actor session. It says what to do and what to hand over, and nothing an operator found.
+
+    ``skill_model`` is the scope of the round of 2026-11-14 that follows the
+    reliability round (the user's instruction of about 20:55 CST): the
+    session hands over a skill model in place of a fixed program
+    (:func:`friday_agent.skill_round.task_text`).
 
     ``requirements`` are requirements of the task that the user gave besides
     the instruction of the benchmark; they are handed word for word.
@@ -142,6 +153,19 @@ def task_text(
     ``earlier_episodes`` are episodes of earlier sessions that ``feedback``
     speaks of and that are not handed again.
     """
+    if skill_model:
+        return skill_round.task_text(
+            language=language,
+            episodes=episodes,
+            limits=limits,
+            previous=previous,
+            feedback=feedback,
+            requirements=requirements,
+            same_bundle=same_bundle,
+            same_start=same_start,
+            earlier_episodes=earlier_episodes,
+            out_seeded=out_seeded,
+        )
     listed = ", ".join(f"`episodes/{name}/`" for name in episodes)
     newest = episodes[-1]
     lines = [
@@ -634,8 +658,17 @@ def prepare_workspace(
     recompute_features: bool = False,
     reliability_revision: bool = False,
     earlier_episodes: Sequence[str] = (),
+    skill_model: bool = False,
+    search_bounds: Bounds | None = None,
+    same_start: Sequence[Sequence[str]] = (),
 ) -> Handover:
     """Write the workspace of actor session ``session`` and the host's record of what was handed.
+
+    ``skill_model`` is the scope of a round that asks for a skill model: the
+    workspace gets the guide to the interface with the bounds of the
+    campaign (``search_bounds``), and ``out`` starts with the code of the
+    last hand-over, for the session to change in place. ``same_start`` names
+    groups of handed episodes that started from one start.
 
     ``episodes`` maps the name an episode has for the actor to its public
     record and the program that ran. ``previous_out`` is the host's copy of
@@ -662,6 +695,14 @@ def prepare_workspace(
         if digest is not None:
             bundles.setdefault(digest, []).append(name)
     same_bundle = [names for names in bundles.values() if len(names) > 1]
+    if skill_model and search_bounds is None:
+        raise ValueError("a session that hands over a skill model is told the bounds of the search")
+    seeded: list[str] = []
+    if skill_model and previous_out is not None:
+        for name in skill_round.SEEDED_CODE:
+            if (previous_out / name).is_file():
+                shutil.copyfile(previous_out / name, workspace / "out" / name, follow_symlinks=False)
+                seeded.append(name)
     (workspace / "task.md").write_text(
         task_text(
             language=language,
@@ -675,10 +716,15 @@ def prepare_workspace(
             reliability_revision=reliability_revision,
             same_bundle=same_bundle,
             earlier_episodes=tuple(earlier_episodes),
+            skill_model=skill_model,
+            same_start=tuple(tuple(group) for group in same_start),
+            out_seeded=bool(seeded),
         ),
         encoding="utf-8",
     )
     (workspace / "api.md").write_text(api_text, encoding="utf-8")
+    if skill_model:
+        (workspace / "skill_guide.md").write_text(skill_round.skill_guide(search_bounds), encoding="utf-8")
     (workspace / "monitor_guide.md").write_text(monitor_guide(feature_limits, max_recoveries=max_recoveries), encoding="utf-8")
     if feedback:
         (workspace / "feedback.md").write_text(
@@ -737,7 +783,13 @@ def prepare_workspace(
         "same_bundle": same_bundle,
         "earlier_episodes": list(earlier_episodes),
         # The documents the session is asked to hand over with its code (none for a session of another scope).
-        "learning_records": list(LEARNING_RECORDS) if reliability_revision else [],
+        "learning_records": list(skill_round.LEARNING_RECORDS if skill_model else LEARNING_RECORDS if reliability_revision else ()),
+        # A round that asks for a skill model: what `out` started with, which handed episodes share a start,
+        # and the bounds the guide states.
+        "skill_model": bool(skill_model),
+        "out_seeded": seeded,
+        "same_start": [list(group) for group in same_start],
+        "search_bounds": None if search_bounds is None else search_bounds.to_mapping(),
         # Per episode: how the feature requests told again compare with what its record kept (host-only).
         "features_recomputed": recomputed,
     }
@@ -948,7 +1000,53 @@ def handed_starts(where: Places, session: str) -> dict[int, list[str]]:
     return found
 
 
-def revision_plan(where: Places, *, session: str, name: str, seed_plan: EpisodePlan, seed: int | None = None) -> EpisodePlan:
+def skill_model_fields(where: Places, session: str, *, ordering: str, bounds: Bounds | None) -> dict[str, Any]:
+    """The fields of a plan that name the skill model ``session`` handed over; empty when the session was not asked for one.
+
+    A session that was asked for a skill model and handed over no declaration
+    has nothing that can run: its ``program.py`` holds functions and no
+    entry. ``ValueError`` then, and when the bounds of the campaign are not given.
+    """
+    directory = _session_dir(where, session)
+    handover = directory / "handover.json"
+    asked = handover.is_file() and json.loads(handover.read_text(encoding="utf-8")).get("skill_model") is True
+    if not asked:
+        return {}
+    declaration = directory / "actor_out" / skill_models.MODEL_FILE
+    if not declaration.is_file():
+        raise ValueError(f"the session had to hand over a skill model and handed over no {skill_models.MODEL_FILE}: no episode is planned")
+    if bounds is None:
+        raise ValueError("an episode of a skill model is planned with the bounds of the campaign")
+    if ordering not in ORDERINGS:
+        raise ValueError(f"the ordering of a search is one of: {', '.join(ORDERINGS)}")
+    return {
+        "skill_model": declaration,
+        "skill_model_sha256": hashlib.sha256(declaration.read_bytes()).hexdigest(),
+        "search_ordering": ordering,
+        "search_bounds": bounds,
+    }
+
+
+def hand_over_refusals(plan: EpisodePlan, tool_names: Sequence[str]) -> list[str]:
+    """Why what ``plan`` names cannot run, told without running any of it: the program, or the skill model with it."""
+    source = plan.program.read_text(encoding="utf-8")
+    if plan.planned:
+        return skill_models.check(plan.skill_model.read_text(encoding="utf-8"), source, tool_names)
+    rejected = program_refusal(source, tool_names)
+    return [] if rejected is None else [rejected]
+
+
+def revision_plan(
+    where: Places,
+    *,
+    session: str,
+    name: str,
+    seed_plan: EpisodePlan,
+    seed: int | None = None,
+    case: tuple[str, str] | None = None,
+    ordering: str = "guided",
+    bounds: Bounds | None = None,
+) -> EpisodePlan:
     """The plan of the episode that runs what the actor of ``session`` handed over.
 
     The program -- and the monitor, when both its source and its declaration
@@ -959,10 +1057,25 @@ def revision_plan(where: Places, *, session: str, name: str, seed_plan: EpisodeP
     another start whose record that actor was handed (:func:`handed_starts`):
     a development episode never runs from a start the actor has not seen a
     record of, so a start that is kept for validation cannot become one.
+
+    With ``case`` (the label of a round and the name of a case) it starts
+    from a start that was registered as a development case of that round
+    before any of its episodes (:func:`friday_agent.skill_round.register_cases`):
+    a situation of the scene the actor has no record of, set up by the host.
+    A case that is registered for validation is refused here.
+
+    When the session handed over a skill model, the plan names its
+    declaration, the ordering of the search and the bounds of the campaign.
     """
     start: dict[str, Any] = {}
     origin = ""
-    if seed is not None and seed != seed_plan.seed:
+    if case is not None:
+        if seed is not None:
+            raise ValueError("a development episode starts from a registered case or from a seed, not both")
+        registered = skill_round.case_start(where.host_only, case[0], case[1], groups=("development",))
+        start = registered["start"]
+        origin = f", from the development case {case[1]} of {case[0]} (situation {registered['situation']})"
+    elif seed is not None and seed != seed_plan.seed:
         handed = handed_starts(where, session)
         if type(seed) is not int or seed not in handed:
             raise ValueError(
@@ -1002,6 +1115,7 @@ def revision_plan(where: Places, *, session: str, name: str, seed_plan: EpisodeP
         note=f"what the actor of development session {session} handed over" + origin,
         **monitor,
         **start,
+        **skill_model_fields(where, session, ordering=ordering, bounds=bounds),
     )
 
 
@@ -1054,8 +1168,23 @@ def _frozen(where: Places, label: str | None = None) -> Path:
     return where.host_only / "dev" / f"frozen-{label}.json"
 
 
-def freeze_bundle(where: Places, *, session: str, episode: str, by: str, note: str, label: str | None = None) -> dict[str, Any]:
+def freeze_bundle(
+    where: Places,
+    *,
+    session: str,
+    episode: str,
+    by: str,
+    note: str,
+    label: str | None = None,
+    bundle_hash_of: Any = None,
+) -> dict[str, Any]:
     """Freeze what ``session`` handed over, as it ran in the development episode ``episode``. Done once per label.
+
+    A skill model is frozen with its declaration, and with the bundle hash it
+    has under each ordering of the search: the same hand-over under the
+    neutral ordering is the paired check, and its bundle differs from the
+    frozen one in the one line that names the ordering. ``bundle_hash_of``
+    names the bundle of a plan without running it (:func:`bundle_hash_of_plan`).
 
     The record names the bundle hash of that episode and the digests of the
     program and the monitor. A check on another seed runs the host's copy and
@@ -1073,18 +1202,33 @@ def freeze_bundle(where: Places, *, session: str, episode: str, by: str, note: s
         raise ValueError(f"{episode} is not a valid episode: nothing is frozen from it")
     kept = _session_dir(where, session) / "actor_out"
     digests = {}
-    for field, name in (("program_sha256", "program.py"), ("monitor_source_sha256", "monitor.py"), ("monitor_spec_sha256", "monitor_spec.json")):
+    for field, name in (
+        ("program_sha256", "program.py"),
+        ("monitor_source_sha256", "monitor.py"),
+        ("monitor_spec_sha256", "monitor_spec.json"),
+        ("skill_model_sha256", skill_models.MODEL_FILE),
+    ):
         path = kept / name
         digests[field] = hashlib.sha256(path.read_bytes()).hexdigest() if path.is_file() else None
     ran = summary.get("plan") or {}
     if any(ran.get(field) != digest for field, digest in digests.items()):
         raise ValueError(f"{episode} did not run what the session handed over: nothing is frozen from it")
+    orderings: dict[str, str] = {}
+    if digests["skill_model_sha256"] is not None:
+        if ran.get("search_ordering") != "guided":
+            raise ValueError(f"{episode} ran under the ordering {ran.get('search_ordering')}: a skill model is frozen from a guided episode")
+        orderings["guided"] = summary["bundle_hash"]
+        other = dataclasses.replace(
+            _plan_of_summary(ran), search_ordering="neutral"
+        )
+        orderings["neutral"] = (bundle_hash_of if bundle_hash_of is not None else bundle_hash_of_plan)(other)
     frozen = {
         "entry": "bundle_frozen",
         "session": session,
         "episode": episode,
         "bundle_hash": summary["bundle_hash"],
         **digests,
+        **({"bundle_hash_by_ordering": orderings, "search_bounds": ran.get("search_bounds")} if orderings else {}),
         "by": by,
         "note": note,
         "time": time.time(),
@@ -1099,8 +1243,55 @@ def freeze_bundle(where: Places, *, session: str, episode: str, by: str, note: s
     return frozen
 
 
-def check_plan(where: Places, *, seed: int, name: str, seed_plan: EpisodePlan, label: str | None = None) -> EpisodePlan:
+def _plan_of_summary(told: Mapping[str, Any]) -> EpisodePlan:
+    """The plan a summary describes, as a plan again (its paths, its bounds)."""
+    fields = {field.name: told.get(field.name) for field in dataclasses.fields(EpisodePlan) if field.name in told}
+    for name in ("program", "monitor_spec", "monitor_source", "skill_model", "scene_variant"):
+        if fields.get(name) is not None:
+            fields[name] = Path(fields[name])
+    if fields.get("search_bounds") is not None:
+        fields["search_bounds"] = Bounds.from_mapping(fields["search_bounds"])
+    return EpisodePlan(**fields)
+
+
+def bundle_hash_of_plan(plan: EpisodePlan) -> str:
+    """The bundle hash ``plan`` would run under, told without building or resetting anything."""
+    from friday_agent.libero_episode import real_adapter, spec_from_json
+    from friday_agent.monitor_source import declare_monitor
+    from friday_agent.rehearsal import _NoSink
+    from friday_agent.run import episode_manifest
+
+    monitors: tuple = ()
+    if plan.monitored:
+        monitors = ((spec_from_json(plan.monitor_spec.read_text(encoding="utf-8")), declare_monitor(plan.monitor_source.read_text(encoding="utf-8"))),)
+    adapter, _ = real_adapter(plan, sink=_NoSink(), recorder=None, **({"monitors": monitors} if monitors else {}))
+    source = plan.program.read_text(encoding="utf-8")
+    if plan.planned:
+        source = skill_models.compose(
+            source, plan.skill_model.read_text(encoding="utf-8"), ordering=plan.search_ordering, bounds=plan.search_bounds
+        )
+    return episode_manifest(adapter=adapter, program_source=source)["bundle_hash"]
+
+
+def check_plan(
+    where: Places,
+    *,
+    seed: int | None,
+    name: str,
+    seed_plan: EpisodePlan,
+    label: str | None = None,
+    case: tuple[str, str] | None = None,
+    ordering: str = "guided",
+    bounds: Bounds | None = None,
+) -> EpisodePlan:
     """The plan of a check of the frozen bundle on ``seed``: the same task and layout, another seed.
+
+    With ``case`` the start is a validation case or a spare of a round's
+    registered cases (a development case is refused), which may be a
+    registered variation of the scene. With the ordering ``neutral`` the
+    check is the paired one: the same frozen hand-over, bounds and start, the
+    search without the estimates; its bundle is the one the frozen record
+    names for that ordering.
 
     It is not a development episode: it is not counted in a batch or a
     round, and what it enters in the ledger is the start of the stage of the
@@ -1111,18 +1302,38 @@ def check_plan(where: Places, *, seed: int, name: str, seed_plan: EpisodePlan, l
     if not path.is_file():
         raise ValueError("no bundle is frozen under this label: a check runs a frozen bundle")
     frozen = json.loads(path.read_text(encoding="utf-8"))
-    plan = revision_plan(where, session=frozen["session"], name=name, seed_plan=seed_plan)
-    found = (plan.program_sha256, plan.monitor_source_sha256, plan.monitor_spec_sha256)
-    if found != (frozen["program_sha256"], frozen["monitor_source_sha256"], frozen["monitor_spec_sha256"]):
+    plan = revision_plan(where, session=frozen["session"], name=name, seed_plan=seed_plan, ordering=ordering, bounds=bounds)
+    found = (plan.program_sha256, plan.monitor_source_sha256, plan.monitor_spec_sha256, plan.skill_model_sha256)
+    if found != (frozen["program_sha256"], frozen["monitor_source_sha256"], frozen["monitor_spec_sha256"], frozen.get("skill_model_sha256")):
         raise ValueError("the host's copy of the hand-over is not the frozen bundle: no check is planned")
+    expected = frozen["bundle_hash"]
+    if plan.planned:
+        expected = (frozen.get("bundle_hash_by_ordering") or {}).get(ordering)
+        if expected is None:
+            raise ValueError(f"the frozen record names no bundle for the ordering {ordering}: no check is planned")
+    elif ordering != "guided":
+        raise ValueError("the frozen bundle is a program, not a skill model: it has no ordering of a search")
+    start: dict[str, Any]
+    if case is not None:
+        if seed is not None:
+            raise ValueError("a check starts from a registered case or from a seed, not both")
+        registered = skill_round.case_start(where.host_only, case[0], case[1], groups=("validation", "spare"))
+        start = registered["start"]
+        told = f"{registered['group']} case {case[1]} of {case[0]} (situation {registered['situation']})"
+    elif type(seed) is int:
+        start = {"seed": seed}
+        told = f"seed {seed}"
+    else:
+        raise ValueError("a check names its start: a seed, or a registered case")
     return dataclasses.replace(
         plan,
         purpose="frozen_check",
-        seed=seed,
-        expected_bundle_hash=frozen["bundle_hash"],
-        note=f"same-layout check of the bundle frozen from {frozen['episode']} (session {frozen['session']}"
+        expected_bundle_hash=expected,
+        note=f"check of the bundle frozen from {frozen['episode']} (session {frozen['session']}"
         + ("" if label is None else f", {label}")
-        + f"), seed {seed}",
+        + f"), {told}"
+        + (f", ordering {ordering}" if plan.planned else ""),
+        **start,
     )
 
 
@@ -1374,7 +1585,7 @@ def main(arguments: list[str] | None = None) -> int:
         "command",
         choices=(
             "amend", "ready", "continue", "prepare", "actor", "plan", "episode", "freeze", "check", "status",
-            "allowance", "round", "round-ready", "report-prepare", "report",
+            "allowance", "round", "round-ready", "report-prepare", "report", "cases", "hand-over-check",
         ),
     )
     parser.add_argument("--run-root", required=True, type=Path)
@@ -1416,12 +1627,24 @@ def main(arguments: list[str] | None = None) -> int:
     parser.add_argument("--label", help="freeze, check, report: the label of the bundle or the round")
     parser.add_argument("--sessions", default="", help="report-prepare: SESSION[,SESSION...] whose hand-overs the report is given")
     parser.add_argument("--replays", default="", help="report-prepare: NAME=FILE[,...]: replays made from public records")
+    parser.add_argument("--skill-model", action="store_true", help="prepare: the session hands over a skill model in place of a fixed program")
+    parser.add_argument("--same-start", default="", help="prepare: NAME+NAME[,NAME+NAME...]: handed episodes that started from one start")
+    parser.add_argument("--cases", help="cases: the label of the round; plan, episode, check: the label whose --case is meant")
+    parser.add_argument("--cases-file", type=Path, help="cases: a JSON file with `situations` and `cases` to register")
+    parser.add_argument("--case", help="plan, episode: a registered development case; check: a registered validation case or spare")
+    parser.add_argument("--ordering", default="guided", choices=ORDERINGS, help="plan, episode, check: the ordering of a skill model's search")
     options = parser.parse_args(arguments)
     campaign = load_campaign(options.campaign)
     where = places(options.run_root, options.config_dir, options.ledger)
     ledger = UsageLedger.open(where.ledger, campaign=campaign)
     seed_plan = plans()["drawer-collection"]
     limits = {"step_budget": seed_plan.step_budget, "settle_steps": seed_plan.settle_steps, "wall_clock_s": seed_plan.wall_clock_s}
+    search_bounds = Bounds.from_mapping(campaign["skill_search"]["bounds"])
+    case = None
+    if options.case is not None:
+        if options.cases is None:
+            parser.error("--case names a case of the round given by --cases")
+        case = (options.cases, options.case)
 
     def out(value: Any) -> int:
         print(json.dumps(value, indent=1, sort_keys=True, default=str))
@@ -1429,6 +1652,15 @@ def main(arguments: list[str] | None = None) -> int:
 
     if options.command == "status":
         return out(ledger.summary())
+    if options.command == "cases":
+        if options.cases is None or options.cases_file is None:
+            parser.error("cases: --cases LABEL and --cases-file FILE")
+        given = json.loads(options.cases_file.read_text(encoding="utf-8"))
+        return out(
+            skill_round.register_cases(
+                where.host_only, options.cases, situations=given["situations"], cases=given["cases"], by=options.by, note=options.note
+            )
+        )
     if options.command == "amend":
         return out(ledger.amend_development_clock(by=options.by, note=options.note))
     if options.command == "ready":
@@ -1530,13 +1762,16 @@ def main(arguments: list[str] | None = None) -> int:
             recompute_features=options.recompute_features,
             reliability_revision=options.reliability,
             earlier_episodes=tuple(earlier),
+            skill_model=options.skill_model,
+            search_bounds=search_bounds if options.skill_model else None,
+            same_start=tuple(tuple(group.split("+")) for group in options.same_start.split(",") if group),
         )
         told = {
             key: handed.manifest[key]
             for key in (
                 "session", "workspace", "episodes", "exported", "feedback", "previous", "images", "monitor_required",
                 "requirements", "monitor_revision", "features_recomputed", "reliability_revision", "same_bundle",
-                "earlier_episodes", "learning_records",
+                "earlier_episodes", "learning_records", "skill_model", "out_seeded", "same_start", "search_bounds",
             )
         }
         told["files"] = len(handed.manifest["files"])
@@ -1558,7 +1793,16 @@ def main(arguments: list[str] | None = None) -> int:
     if options.command == "check":
         # A check of the frozen bundle: no model call, not an episode of a batch or a round. The first check
         # enters the stage of the frozen checks in the ledger; none starts after the window of that stage.
-        check = check_plan(where, seed=options.seed, name=options.name, seed_plan=seed_plan, label=options.label)
+        check = check_plan(
+            where,
+            seed=options.seed,
+            name=options.name,
+            seed_plan=seed_plan,
+            label=options.label,
+            case=case,
+            ordering=options.ordering,
+            bounds=search_bounds,
+        )
         if not options.launch:
             return out({"plan": check.describe(), "launched": False, "stage": ledger.stage_window("frozen_checks")})
         try:
@@ -1576,7 +1820,16 @@ def main(arguments: list[str] | None = None) -> int:
         return out(summary)
 
     try:
-        plan = revision_plan(where, session=options.session, name=options.name, seed_plan=seed_plan, seed=options.seed)
+        plan = revision_plan(
+            where,
+            session=options.session,
+            name=options.name if options.name is not None else "hand-over-check",
+            seed_plan=seed_plan,
+            seed=options.seed,
+            case=case,
+            ordering=options.ordering,
+            bounds=search_bounds,
+        )
     except ValueError as refused:
         print(json.dumps({"refused": ["no_development_episode_is_planned"], "notes": [str(refused)]}, indent=1))
         return 2
@@ -1584,13 +1837,18 @@ def main(arguments: list[str] | None = None) -> int:
     tool_names = json.loads((_session_dir(where, options.session) / "handover.json").read_text(encoding="utf-8")).get("tool_names")
     if not tool_names:  # a hand-over that was prepared before the names were recorded
         tool_names = _real_documentation(seed_plan)[1]
-    rejected = program_refusal(plan.program.read_text(encoding="utf-8"), tool_names)
+    refusals = hand_over_refusals(plan, tool_names)
+    rejected = "\n".join(refusals) if refusals else None
+    if options.command == "hand-over-check":
+        # What is wrong with the hand-over as it stands, without planning an episode: texts about the hand-over only.
+        told_notes = skill_models.notes(plan.skill_model.read_text(encoding="utf-8"), plan.program.read_text(encoding="utf-8")) if plan.planned else []
+        return out({"session": options.session, "skill_model": plan.planned, "refusals": refusals, "notes": told_notes})
     if options.command == "plan" or not options.launch:
         return out({"plan": plan.describe(), "development_episodes_on_record": ran, "program_refusal": rejected, "launched": False})
     if rejected is not None:
         # No episode is spent on a program that cannot run; what is wrong with it goes back to its writer.
         _private_json(_session_dir(where, options.session) / "program_refused.json", {"episode": options.name, "refusal": rejected})
-        print(json.dumps({"refused": ["program_rejected_before_the_reset"], "notes": [rejected]}, indent=1))
+        print(json.dumps({"refused": ["program_rejected_before_the_reset"], "notes": refusals}, indent=1))
         return 2
     allowed = episodes_allowed(where)
     if ledger.development_round is None and len(ran) >= allowed:

@@ -105,8 +105,31 @@ that session was handed (``development.handed_starts``, ``episode --seed``):
 the starts of seeds 1 to 3 are development cases since their records are
 handed. A start whose record the actor was not handed is refused, so a start
 kept for validation cannot become a development start.
+
+0.8.0 (2026-11-14, night; the user's instruction of about 20:55 CST): the
+next milestone is a small, executable demonstration of searchable and
+composable skill models learned from experience. An actor hands over a
+skill model (``skill_model``): a declaration of skills with their roles and
+open parameters, candidate generators, conditions, predicted effects and
+checks, each claim with its records and its scope, and the functions it
+names. A generic, bounded local search of the framework
+(``isolation.planner``) is the only entry of such an episode: it observes
+through the model, selects bindings, parameters and a short sequence of
+skills, executes one skill at a time, compares each prediction with what is
+observed and revises the rest within bounds. Predicted facts stay apart
+from observed ones; a learned or uncertain condition lowers an estimate and
+never excludes; no model is called and no state of the simulator is read.
+The ordering ``neutral`` is the paired check: the same skills, candidates,
+bounds and execution checks without the estimates a model's records give.
+The planner's trace is in the public record (event ``skill_search``) and in
+every export (``trace/search.jsonl``, ``digest.md``). The host can build an
+episode from a registered variation of the scene (``scene_variant`` of a
+plan; host-only), and the cases of a round -- development, validation,
+spares, each a situation and a seed -- are registered once, before any
+episode (``skill_round.register_cases``). A fourth round and the bounds of
+the search are in the configuration; the allowance is unchanged.
 """
 
-FRAMEWORK_VERSION = "0.7.1"
+FRAMEWORK_VERSION = "0.8.0"
 
 __all__ = ["FRAMEWORK_VERSION"]

@@ -76,12 +76,14 @@ from friday_agent.broker import (
     started_workers,
 )
 from friday_agent.features import FeatureHost, FeatureLimits, feature_refusals
+from friday_agent.isolation.planner import ENTRY_POINT as PLANNER_ENTRY
 from friday_agent.isolation.wire import NOT_SENT
 from friday_agent.lifecycle import EpisodeLifecycle, TerminationReason
 from friday_agent.monitor_source import MonitorSource
 from friday_agent.sandbox import IsolationUnavailable, Sandbox, verified_sandbox
 from friday_agent.versions import build_manifest, canonical_hash, tool_entries, validation_state
 
+PLANNER_EVENT = "skill_search"  # the event of the public record that carries one row of a planner's trace
 SKIPPED_ENDED = "episode_ended_before_the_program"
 SKIPPED_TOOLS = "tool_list_changed_after_reset"
 
@@ -151,8 +153,14 @@ def run_episode(
     worker_log_dir: Path | None = None,
     before_reset: Callable[[], None] | None = None,
     feature_limits: FeatureLimits | None = None,
+    planner: bool = False,
 ) -> EpisodeReport:
     """Run one program for one episode on ``adapter``; see the module documentation.
+
+    ``planner`` says that ``program_source`` was composed from a skill model
+    (:mod:`friday_agent.skill_model`): its entry is the planner of the program
+    worker, and the rows of the planner's trace are written to the public
+    record as events ``skill_search``.
 
     ``api_options`` are the providers and defaults handed to the public API
     (segmentation, grasping, kinematics, planning); they are called by the
@@ -227,6 +235,7 @@ def run_episode(
             limits=limits,
             before_reset=before_reset,
             feature_limits=feature_limits,
+            planner=planner,
         )
     finally:
         adapter.bind_monitor_host(None)
@@ -251,6 +260,7 @@ def _run_with_workers(
     limits: ProcessLimits,
     before_reset: Callable[[], None] | None = None,
     feature_limits: FeatureLimits | None = None,
+    planner: bool = False,
 ) -> EpisodeReport:
     failures_before = len(adapter.host_failures)
     if before_reset is not None:
@@ -274,6 +284,7 @@ def _run_with_workers(
                 program_s=program_s,
                 limits=limits,
                 feature_limits=feature_limits,
+                planner=planner,
             )
     except BaseException:
         # An interrupt, or a failure of the entry that it did not account for: whoever
@@ -354,6 +365,7 @@ def _run_open_episode(
     program_s: float,
     limits: ProcessLimits,
     feature_limits: FeatureLimits | None = None,
+    planner: bool = False,
 ) -> EpisodeReport:
     program: ProgramExecutionResult | None = None
     outcome: ProgramOutcome | None = None
@@ -393,6 +405,8 @@ def _run_open_episode(
                     program_s=program_s,
                     limits=limits,
                     on_call=adapter.serving_call,
+                    planner=planner,
+                    on_note=lambda row: _record(adapter, PLANNER_EVENT, {"planner": _plain(row)}),
                 )
                 program = outcome.result
                 if outcome.ending == "timeout":
@@ -420,7 +434,7 @@ def _run_open_episode(
         if outcome.ending == "protocol":
             # The process of the program did what upstream's executor never does.
             reasons.append("worker_protocol_violation")
-        elif outcome.ending == "result" and _calls_that_reached_the_host(outcome.result) != outcome.served:
+        elif outcome.ending == "result" and _calls_that_reached_the_host(outcome.result, planner=planner) != outcome.served:
             # The trace the program's process reports is not the calls the host served.
             reasons.append("program_trace_mismatch")
         if outcome.unsendable:
@@ -489,8 +503,12 @@ def _tell_host_fault(adapter: GatedLiberoAdapter, kind: str, exception_type: str
         pass  # kept in the list of failed records
 
 
-def _calls_that_reached_the_host(program: ProgramExecutionResult) -> tuple[str, ...]:
-    """The tools of the program's own trace, without the calls whose arguments could not be sent."""
+def _calls_that_reached_the_host(program: ProgramExecutionResult, *, planner: bool = False) -> tuple[str, ...]:
+    """The tools of the program's own trace, without the calls whose arguments could not be sent.
+
+    Under a planner two more kinds of call never leave the worker: the entry of
+    the planner itself, and a tool the planner's gate refused.
+    """
     return tuple(
         call.tool
         for call in program.calls
@@ -499,6 +517,7 @@ def _calls_that_reached_the_host(program: ProgramExecutionResult) -> tuple[str, 
             and call.error_type == "TypeError"
             and (call.error_message or "").startswith(f"{call.tool}: {NOT_SENT}")
         )
+        and not (planner and (call.tool == PLANNER_ENTRY or (call.ok is False and call.error_type == "ToolRefused")))
     )
 
 

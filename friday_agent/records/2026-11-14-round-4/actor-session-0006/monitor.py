@@ -1,0 +1,695 @@
+import math
+
+# Monitor for "Open the middle layer of the drawer" (framework 0.8.0, geometry_schema 2).
+#
+# Changes against the monitor that ran in episodes 0009-0016 (changes.md of this session):
+#   - stall_guard_rel_m 0.115 -> 0.135 (declaration only). In 0014 the stall rule cancelled at step 1420 a
+#     hand that stood still at its segment target (y -0.0404 for -0.0424) 0.115 past the closed handle,
+#     because the 30 degree pitch had not converged; the drawer's stop lay at 0.157-0.158 in the other
+#     seven runs of the bundle (0009-0013, 0015, 0016).
+#   - "held" is not asked when the drawer was open at the start: the middle handle first seen >= open_min_m
+#     ahead of the top handle and no pulling check. The sequence of actions is now chosen at run time and a
+#     start with the drawer open needs no pull. Never seen in a record.
+#
+# Changes against the monitor that ran in episodes 0005-0008 (previous session):
+#   - The opening is measured from where THIS episode showed the middle handle closed: the median of
+#     the checks made before the hand first came within ref_freeze_radius_m of the handle (or first
+#     pulled). There is no constant fallback. In episodes 0007 and 0008 the cabinet stood 1.7 / 1.5 cm
+#     further toward -y than in 0005/0006. The old monitor fell back to the constant -0.1515 and
+#     under-read every opening by that much (0007: read 0.1328, from its own closed handle 0.1501;
+#     0008: read 0.1428, from its own closed handle 0.1582).
+#   - The top handle (z 0.16-0.21) gives a second closed reference (the cabinet face). It is used when
+#     the middle handle was never seen closed, or when it was first seen more than face_tol_m ahead of
+#     the face (a drawer already open at the start).
+#   - "held" is how far past the closed handle the hand got while holding the bar: the largest EE y at
+#     a pulling check minus the closed y. The bar must be at least held_min_m (0.12). The old rule asked
+#     0.15 of hand travel, measured from a constant grasp y.
+#   - A bar sliding out of the fingers near the stop is a deviation (grip_slipping) and asks cancel:
+#     the grip reading falls by at least slip_drop between two pulling checks past the stall guard
+#     (episode 0007, steps 1320 -> 1340: 0.2459 -> 0.1272).
+#   - The pull band in z is 0.09-0.125, so a hand holding the bottle (EE z 0.127 and above) is never
+#     taken for a hand pulling the drawer.
+#
+# goal        The middle handle (median z 0.09-0.13, one bar wide in y, within same_handle_dx_m in x and
+#             same_handle_dz_m in z of its closed position) is open_min_m..open_max_m along +y from its
+#             closed position. The gripper is commanded open and reads open, the hand is at least
+#             hand_clear_m from the handle, and held >= held_min_m. When confirm_checks checks in a row
+#             agree within stable_m, the monitor says "supported" and asks declare_done.
+#             The handle seen within closed_max_m of closed with the hand away gives "not_supported".
+#             Anything else, among it no closed reference, is "unknown".
+# deviations  The wine bottle seen lying, displaced while nothing handled it, standing in the drawer's
+#             path during the pull, or not seen. A pull that no longer moves. A bar slipping out.
+# requests    declare_done when the goal is supported. cancel for a stalled pull, a slipping bar, a
+#             bottle in the drawer's path during the pull, and once each for a confirmed lying or
+#             displaced bottle.
+
+
+def num(value, default):
+    try:
+        return float(value)
+    except Exception:
+        pass
+    try:
+        return float(value["primary"])
+    except Exception:
+        pass
+    try:
+        return float(value[0])
+    except Exception:
+        return default
+
+
+def vec(value, n):
+    try:
+        out = []
+        for i in range(n):
+            out.append(float(value[i]))
+        return out
+    except Exception:
+        return None
+
+
+def vec_any(value, n):
+    out = vec(value, n)
+    if out is None:
+        try:
+            out = vec(value["primary"], n)
+        except Exception:
+            out = None
+    return out
+
+
+def pose_of(value):
+    holder = value
+    try:
+        holder = value["primary"]
+    except Exception:
+        holder = value
+    pos = None
+    quat = None
+    try:
+        pos = vec(holder["position"], 3)
+    except Exception:
+        pos = None
+    if pos is None:
+        try:
+            pos = vec(holder.position, 3)
+        except Exception:
+            pos = None
+    try:
+        quat = vec(holder["quaternion_wxyz"], 4)
+    except Exception:
+        quat = None
+    if quat is None:
+        try:
+            quat = vec(holder.quaternion_wxyz, 4)
+        except Exception:
+            quat = None
+    return pos, quat
+
+
+def candidates_of(feature):
+    # None: no usable answer (the check says so); a list (maybe empty): what the segmentation returned
+    if feature is None:
+        return None
+    try:
+        if not bool(feature["ok"]):
+            return None
+    except Exception:
+        return None
+    items = []
+    try:
+        items = list(feature["candidates"])
+    except Exception:
+        return None
+    out = []
+    for item in items:
+        med = None
+        lo = None
+        hi = None
+        try:
+            med = vec(item["median_xyz_m"], 3)
+            lo = vec(item["p05_xyz_m"], 3)
+            hi = vec(item["p95_xyz_m"], 3)
+        except Exception:
+            med = None
+        if med is None or lo is None or hi is None:
+            continue
+        score = 0.0
+        try:
+            score = float(item["score"])
+        except Exception:
+            score = 0.0
+        points = 0
+        try:
+            points = int(item["point_count"])
+        except Exception:
+            points = 0
+        pixels = points
+        try:
+            pixels = int(item["mask_pixels"])
+        except Exception:
+            pixels = points
+        index = -1
+        try:
+            index = int(item["index"])
+        except Exception:
+            index = -1
+        out.append({
+            "m": med,
+            "lo": lo,
+            "hi": hi,
+            "sz": [hi[0] - lo[0], hi[1] - lo[1], hi[2] - lo[2]],
+            "s": score,
+            "n": points,
+            "px": pixels,
+            "i": index,
+        })
+    return out
+
+
+def dist3(a, b):
+    return math.sqrt((a[0] - b[0]) ** 2 + (a[1] - b[1]) ** 2 + (a[2] - b[2]) ** 2)
+
+
+def dist2(a, b):
+    return math.sqrt((a[0] - b[0]) ** 2 + (a[1] - b[1]) ** 2)
+
+
+def quat_angle_deg(a, b):
+    na = math.sqrt(sum(v * v for v in a))
+    nb = math.sqrt(sum(v * v for v in b))
+    if na <= 0.0 or nb <= 0.0:
+        return 180.0
+    dot = abs(sum(a[i] * b[i] for i in range(4))) / (na * nb)
+    if dot > 1.0:
+        dot = 1.0
+    return math.degrees(2.0 * math.acos(dot))
+
+
+def r4(values):
+    return [round(float(v), 4) for v in values]
+
+
+def median_of(values):
+    ordered = sorted(values)
+    n = len(ordered)
+    if n == 0:
+        return None
+    half = int(n / 2)
+    if n - 2 * half == 1:
+        return ordered[half]
+    return 0.5 * (ordered[half - 1] + ordered[half])
+
+
+# ------------------------------------------------------------------------------------------------
+# the handles
+# ------------------------------------------------------------------------------------------------
+
+def handle_shape_ok(c, p):
+    if c["s"] < p["handle_min_score"]:
+        return False
+    if c["n"] < p["handle_min_points"]:
+        return False
+    if c["px"] < p["handle_min_pixels"] or c["px"] > p["handle_max_pixels"]:
+        return False
+    x = c["m"][0]
+    y = c["m"][1]
+    if x < p["handle_x_min"] or x > p["handle_x_max"]:
+        return False
+    if y < p["handle_y_min"] or y > p["handle_y_max"]:
+        return False
+    if c["sz"][1] > p["handle_max_y_spread"]:
+        return False
+    return True
+
+
+def pick_top(cands, p):
+    best = None
+    for c in cands:
+        if not handle_shape_ok(c, p):
+            continue
+        z = c["m"][2]
+        if z < p["top_z_min"] or z > p["top_z_max"]:
+            continue
+        if best is None or c["s"] > best["s"]:
+            best = c
+    return best
+
+
+def pick_middle(cands, p, closed):
+    # best-scoring handle-shaped candidate at the middle height; once a closed reference exists, it must
+    # also lie where the middle handle can be (the drawer slides along y only)
+    best = None
+    for c in cands:
+        if not handle_shape_ok(c, p):
+            continue
+        z = c["m"][2]
+        if z < p["mid_z_min"] or z > p["mid_z_max"]:
+            continue
+        if closed is not None:
+            if abs(c["m"][0] - closed[0]) > p["same_handle_dx_m"]:
+                continue
+            if closed[2] is not None and abs(z - closed[2]) > p["same_handle_dz_m"]:
+                continue
+        if best is None or c["s"] > best["s"]:
+            best = c
+    return best
+
+
+def ref_from(obs, p):
+    # per-axis median of the observations whose y agrees with the median y; None without enough of them
+    if obs is None:
+        return None
+    need = int(p["ref_min_obs"])
+    if len(obs) < need:
+        return None
+    my = median_of([o[1] for o in obs])
+    agree = []
+    for o in obs:
+        if abs(o[1] - my) <= p["ref_agree_m"]:
+            agree.append(o)
+    if len(agree) < need:
+        return None
+    return [
+        median_of([o[0] for o in agree]),
+        median_of([o[1] for o in agree]),
+        median_of([o[2] for o in agree]),
+        len(agree),
+    ]
+
+
+def closed_reference(st, p):
+    # returns (closed [x, y, z or None], source text, middle-minus-face y or None)
+    mref = ref_from(st.get("mid_obs"), p)
+    face = ref_from(st.get("top_obs"), p)
+    ahead = None
+    if mref is not None and face is not None:
+        ahead = mref[1] - face[1]
+    if mref is not None:
+        if ahead is not None and ahead > p["face_tol_m"]:
+            return [mref[0], face[1], mref[2]], "top handle (middle first seen " + str(round(ahead, 4)) + " ahead)", ahead
+        return [mref[0], mref[1], mref[2]], "middle closed x" + str(mref[3]), ahead
+    if face is not None:
+        return [face[0], face[1], None], "top handle x" + str(face[3]), ahead
+    return None, "none", ahead
+
+
+# ------------------------------------------------------------------------------------------------
+# the wine bottle (unchanged from the monitor of episodes 0005-0008)
+# ------------------------------------------------------------------------------------------------
+
+def bottle_ok(c, p):
+    if c["s"] < p["bottle_min_score"]:
+        return False
+    if c["n"] < p["bottle_min_points"]:
+        return False
+    m = c["m"]
+    if m[0] < p["table_x_min"] or m[0] > p["table_x_max"]:
+        return False
+    if m[1] < p["table_y_min"] or m[1] > p["table_y_max"]:
+        return False
+    if m[2] < p["table_z_min"] or m[2] > p["table_z_max"]:
+        return False
+    return True
+
+
+def pick_bottle(cands, p, last):
+    near = None
+    best = None
+    for c in cands:
+        if not bottle_ok(c, p):
+            continue
+        if last is not None and dist2(c["m"], last) <= p["track_radius_m"]:
+            if near is None or c["s"] > near["s"]:
+                near = c
+        if best is None or c["s"] > best["s"]:
+            best = c
+    if near is not None:
+        return near
+    return best
+
+
+def posture(c, p):
+    m = c["m"]
+    lo = c["lo"]
+    sz = c["sz"]
+    horiz = max(sz[0], sz[1])
+    on_table = lo[2] <= p["on_table_max_p05z"]
+    standing = (
+        sz[2] >= p["upright_min_zspan"]
+        and m[2] >= p["upright_min_mz"] and m[2] <= p["upright_max_mz"]
+        and on_table and horiz <= p["upright_max_horiz"]
+    )
+    lying = (
+        m[2] <= p["lying_max_mz"] and sz[2] <= p["lying_max_zspan"]
+        and horiz >= p["lying_min_horiz"] and on_table
+    )
+    lifted = lo[2] >= p["lifted_min_p05z"]
+    return standing, lying, lifted
+
+
+def judge_bottle(st, p, bottles, ee, grip_cmd, pulling, step, dev_confirm, events, refs):
+    cancel = False
+    if bottles is None:
+        refs.append("feature.bottle: no answer")
+        return False
+    b = pick_bottle(bottles, p, st.get("b_last"))
+    if b is None:
+        far = True
+        last = st.get("b_last")
+        if last is not None and ee is not None and dist2(ee, last) <= p["near_radius_m"]:
+            far = False
+        if far:
+            st["unseen_n"] = st.get("unseen_n", 0) + 1
+            if st["unseen_n"] >= int(p["unseen_checks"]):
+                events.append({"event": "bottle_not_seen", "step": step, "checks": st["unseen_n"], "last": last})
+        refs.append("feature.bottle: no candidate with score >= " + str(p["bottle_min_score"]) + " on the table")
+        return False
+    st["unseen_n"] = 0
+    m = b["m"]
+    st["b_last"] = m
+    standing, lying, lifted = posture(b, p)
+    near = False
+    if ee is not None:
+        near = dist2(ee, m) <= p["near_radius_m"] and ee[2] <= p["near_max_ee_z"]
+    closed = grip_cmd >= 0.0 and grip_cmd < p["cmd_split"]
+    held = (near and closed) or lifted
+    if held:
+        st["b_handled"] = True
+    refs.append(
+        "feature.bottle#" + str(b["i"]) + " s=" + str(round(b["s"], 3)) + " median=" + str(r4(m))
+        + " p05p95=" + str(r4(b["sz"])) + " standing=" + str(standing) + " lying=" + str(lying)
+        + " near=" + str(near) + " held=" + str(held)
+    )
+
+    # lying, while nothing holds it
+    if lying and not held:
+        st["lying_n"] = st.get("lying_n", 0) + 1
+        if st["lying_n"] >= dev_confirm:
+            events.append({"event": "bottle_lying", "step": step, "median": r4(m), "p05_p95_size": r4(b["sz"]), "checks": st["lying_n"]})
+            if not st.get("lying_cancelled", False):
+                st["lying_cancelled"] = True
+                cancel = True
+    else:
+        st["lying_n"] = 0
+
+    # displaced from where it last stood, while the hand was not near it and had not handled it
+    if standing and not near:
+        rest = st.get("b_rest")
+        if rest is None or st.get("b_handled", False):
+            st["b_rest"] = m
+            st["b_handled"] = False
+            st["moved_n"] = 0
+        else:
+            moved = dist2(m, rest)
+            if moved >= p["displaced_m"]:
+                st["moved_n"] = st.get("moved_n", 0) + 1
+                if st["moved_n"] >= dev_confirm:
+                    events.append({"event": "bottle_displaced", "step": step, "from": r4(rest), "to": r4(m), "moved_m": round(moved, 4)})
+                    st["b_rest"] = m
+                    st["moved_n"] = 0
+                    if not st.get("moved_cancelled", False):
+                        st["moved_cancelled"] = True
+                        cancel = True
+            else:
+                st["moved_n"] = 0
+
+    # standing in the drawer's path while the drawer is being pulled out toward it
+    if standing and pulling and ee is not None and ee[1] >= p["path_guard_ee_y"]:
+        if p["path_x_min"] <= m[0] <= p["path_x_max"] and p["path_y_min"] <= m[1] <= p["path_y_max"]:
+            events.append({"event": "bottle_in_drawer_path", "step": step, "median": r4(m), "ee_y": round(ee[1], 4)})
+            cancel = True
+    return cancel
+
+
+# ------------------------------------------------------------------------------------------------
+# the monitor
+# ------------------------------------------------------------------------------------------------
+
+def monitor(public_observation, action_intent, public_receipt, short_term_state):
+    st = short_term_state.values
+    params = public_observation["parameters"]
+    p = params["window_and_conditions"]
+    inputs = public_observation["inputs"]
+    step = -1
+    try:
+        step = int(public_observation["step_index"])
+    except Exception:
+        step = -1
+    window = None
+    try:
+        window = float(params["progress_window_steps"])
+    except Exception:
+        window = None
+    confirm = int(p["confirm_checks"])
+    dev_confirm = int(p["deviation_confirm_checks"])
+
+    ee, quat = pose_of(inputs.get("robot.end_effector_pose"))
+    grip = num(inputs.get("robot.gripper_position"), -1.0)
+    grip_cmd = num(inputs.get("robot.commanded_gripper_position"), -1.0)
+    qd = vec_any(inputs.get("robot.joint_velocities"), 7)
+    handles = candidates_of(inputs.get("feature.handle"))
+    bottles = candidates_of(inputs.get("feature.bottle"))
+
+    events = []
+    refs = []
+    cancel = False
+
+    # ---------------- the hand: holding the handle and pulling ----------------
+    closed_cmd = grip_cmd >= 0.0 and grip_cmd < p["cmd_split"]
+    holding = closed_cmd and grip >= p["hold_min_grip"] and grip <= p["hold_max_grip"]
+    pulling = False
+    if ee is not None:
+        pulling = (
+            holding
+            and p["pull_x_min"] <= ee[0] <= p["pull_x_max"]
+            and p["pull_z_min"] <= ee[2] <= p["pull_z_max"]
+        )
+    if pulling:
+        last_max = st.get("pull_max_y")
+        if last_max is None or ee[1] > last_max:
+            st["pull_max_y"] = ee[1]
+    released = grip_cmd >= p["cmd_split"] and grip >= p["released_min_grip"]
+
+    # ---------------- the drawer ----------------
+    goal = "unknown"
+    opening = None
+    closed = None
+    ref_src = "none"
+    try:
+        closed, ref_src, ahead = closed_reference(st, p)
+        mid = None
+        top = None
+        if handles is None:
+            refs.append("feature.handle: no answer")
+        else:
+            mid = pick_middle(handles, p, closed)
+            top = pick_top(handles, p)
+
+        # the closed reference is collected until the hand first comes near the middle handle or pulls
+        if not st.get("ref_frozen", False):
+            near_target = None
+            if mid is not None:
+                near_target = mid["m"]
+            elif closed is not None and closed[2] is not None:
+                near_target = closed
+            near = False
+            if ee is not None and near_target is not None:
+                near = dist3(ee, near_target) <= p["ref_freeze_radius_m"]
+            if pulling or near:
+                st["ref_frozen"] = True
+                st["ref_frozen_step"] = step
+            elif ee is not None:
+                keep = int(p["ref_keep"])
+                if mid is not None and dist3(ee, mid["m"]) >= p["hand_clear_m"]:
+                    obs = list(st.get("mid_obs", []))
+                    obs.append(mid["m"])
+                    st["mid_obs"] = obs[-keep:]
+                if top is not None and dist3(ee, top["m"]) >= p["hand_clear_m"]:
+                    tob = list(st.get("top_obs", []))
+                    tob.append(top["m"])
+                    st["top_obs"] = tob[-keep:]
+                closed, ref_src, ahead = closed_reference(st, p)
+
+        if ahead is not None and ahead > p["face_tol_m"] and not st.get("ahead_reported", False):
+            st["ahead_reported"] = True
+            events.append({"event": "middle_handle_ahead_of_face_at_start", "step": step, "ahead_m": round(ahead, 4)})
+
+        held = None
+        if closed is not None and st.get("pull_max_y") is not None:
+            held = st["pull_max_y"] - closed[1]
+        hand_clear = False
+        if mid is not None and closed is not None:
+            opening = mid["m"][1] - closed[1]
+            if ee is not None:
+                hand_clear = dist3(ee, mid["m"]) >= p["hand_clear_m"]
+
+        c_open = opening is not None and opening >= p["open_min_m"] and opening <= p["open_max_m"]
+        c_held = held is not None and held >= p["held_min_m"]
+        # the planner may choose no pull when the drawer is seen open at the start: the middle handle was
+        # first seen at least open_min_m ahead of the top handle and the hand never pulled
+        if not c_held and held is None and ahead is not None and ahead >= p["open_min_m"]:
+            c_held = True
+            held_text_extra = "open-at-start " + str(round(ahead, 4))
+        else:
+            held_text_extra = None
+        ok_now = c_open and released and hand_clear and c_held
+
+        held_text = "none"
+        if held is not None:
+            held_text = str(round(held, 4))
+        elif held_text_extra is not None:
+            held_text = held_text_extra
+        closed_text = "none"
+        if closed is not None:
+            closed_text = str(round(closed[1], 4))
+        if mid is not None:
+            open_text = "none"
+            if opening is not None:
+                open_text = str(round(opening, 4))
+            refs.append(
+                "feature.handle#" + str(mid["i"]) + " s=" + str(round(mid["s"], 3))
+                + " median=" + str(r4(mid["m"])) + " closed_y=" + closed_text
+                + " opening=" + open_text + " hand_clear=" + str(hand_clear)
+                + " held=" + held_text + " released=" + str(released)
+                + " ref=" + ref_src
+            )
+        else:
+            count = 0
+            if handles is not None:
+                count = len(handles)
+            refs.append(
+                "feature.handle: no middle-handle candidate among " + str(count)
+                + " closed_y=" + closed_text + " held=" + held_text + " ref=" + ref_src
+            )
+
+        if ok_now:
+            last = st.get("sup_open")
+            if last is not None and abs(opening - last) > p["stable_m"]:
+                st["sup"] = 1
+            else:
+                st["sup"] = st.get("sup", 0) + 1
+            st["sup_open"] = opening
+        else:
+            st["sup"] = 0
+            st["sup_open"] = None
+        if st["sup"] >= confirm:
+            goal = "supported"
+        elif opening is not None and hand_clear and abs(opening) <= p["closed_max_m"]:
+            goal = "not_supported"
+        if goal != "supported" and opening is not None and opening >= p["open_min_m"] - p["stable_m"]:
+            refs.append(
+                "goal conditions: opening=" + str(c_open) + " released=" + str(released)
+                + " hand_clear=" + str(hand_clear) + " held=" + str(c_held)
+                + " agreeing_checks=" + str(st["sup"])
+            )
+    except Exception as error:
+        st["sup"] = 0
+        st["sup_open"] = None
+        goal = "unknown"
+        refs.append("drawer judgement failed: " + str(error)[:80])
+
+    # ---------------- progress over progress_window_steps ----------------
+    progress = "unknown"
+    try:
+        pull_y = None
+        if pulling:
+            pull_y = ee[1]
+        hist = list(st.get("hist", []))
+        if step >= 0:
+            hist.append([step, opening, pull_y])
+        hist = hist[-12:]
+        st["hist"] = hist
+        if window is not None and step >= 0:
+            older = None
+            for item in hist:
+                if step - item[0] >= window:
+                    older = item
+            if older is not None:
+                delta = None
+                if opening is not None and older[1] is not None:
+                    delta = opening - older[1]
+                elif pull_y is not None and older[2] is not None:
+                    delta = pull_y - older[2]
+                if delta is not None:
+                    if delta > p["progress_delta_m"]:
+                        progress = "opening"
+                    elif delta < -p["progress_delta_m"]:
+                        progress = "closing"
+                    else:
+                        progress = "no_significant_motion"
+    except Exception as error:
+        progress = "unknown"
+        refs.append("progress failed: " + str(error)[:80])
+
+    # ---------------- a pull that no longer moves, a bar that slips out ----------------
+    try:
+        prev = st.get("prev")
+        guard_ok = False
+        rel = None
+        if ee is not None and pulling:
+            if closed is not None:
+                rel = ee[1] - closed[1]
+                guard_ok = rel >= p["stall_guard_rel_m"]
+            else:
+                guard_ok = ee[1] >= p["stall_guard_ee_y"]
+        if guard_ok:
+            why = None
+            speed = None
+            if qd is not None:
+                speed = max(abs(v) for v in qd)
+                if speed <= p["stall_joint_speed"]:
+                    why = "joints still"
+            motion = None
+            if prev is not None and prev["pulling"] and quat is not None and prev["q"] is not None:
+                motion = dist3(ee, prev["p"])
+                turn = quat_angle_deg(quat, prev["q"])
+                if motion <= p["stall_motion_m"] and turn <= p["stall_rot_deg"]:
+                    why = "no motion since step " + str(prev["step"])
+            if why is not None:
+                ev = {"event": "pull_stalled", "step": step, "ee_y": round(ee[1], 4), "why": why}
+                if rel is not None:
+                    ev["past_closed_m"] = round(rel, 4)
+                if speed is not None:
+                    ev["max_joint_speed"] = round(speed, 5)
+                if motion is not None:
+                    ev["motion_m"] = round(motion, 5)
+                events.append(ev)
+                cancel = True
+            if prev is not None and prev["pulling"] and prev.get("g") is not None:
+                drop = prev["g"] - grip
+                if drop >= p["slip_drop"]:
+                    events.append({
+                        "event": "grip_slipping",
+                        "step": step,
+                        "ee_y": round(ee[1], 4),
+                        "grip": round(grip, 4),
+                        "grip_before": round(prev["g"], 4),
+                        "since_step": prev["step"],
+                    })
+                    cancel = True
+        if ee is not None:
+            st["prev"] = {"p": ee, "q": quat, "pulling": pulling, "step": step, "g": grip}
+    except Exception as error:
+        refs.append("stall check failed: " + str(error)[:80])
+
+    # ---------------- the wine bottle ----------------
+    try:
+        if judge_bottle(st, p, bottles, ee, grip_cmd, pulling, step, dev_confirm, events, refs):
+            cancel = True
+    except Exception as error:
+        refs.append("bottle judgement failed: " + str(error)[:80])
+
+    request = "continue"
+    if cancel:
+        request = "cancel"
+    if goal == "supported":
+        request = "declare_done"
+    return {
+        "goal_status": goal,
+        "progress_status": progress,
+        "deviation_events": tuple(events),
+        "evidence_refs": tuple(refs),
+        "request": request,
+    }

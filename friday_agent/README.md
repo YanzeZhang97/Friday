@@ -98,6 +98,9 @@ the same five starts as a baseline. The records of this round are not committed 
 | `completion_score.py` | What a monitor said of completion against the benchmark's criterion at every step (0.5.0): declarations and when, premature and withdrawn ones, a criterion that held undeclared, the share and reasons of `unknown`, how the episode stopped. Host-only. |
 | `outcomes.py` | The host's scores of runs side by side for the report of a round (0.7.0, host-only): completion, declarations (correct, premature, withdrawn, missed), latency of the declaration and of the stop, `unknown` judgements, each cancel with what the monitor reported and what the host measured by then, object effects, resources. It decides nothing; a table is written once under its label. |
 | `development.py` | The development cycle (0.4.0): the workspace of an actor session and the host's record of what was handed; the session; the host's copy of what the actor wrote; whether images reached the session (the stream and the check codes); a look at the program before a reset; the plan of the next episode. `python -m friday_agent.development {amend,ready,prepare,actor,plan,episode,status}`. |
+| `isolation/planner.py` | The planner of a skill model (0.8.0): a generic, bounded local search and the loop that executes what it chooses. Observe; search over the skills' candidates, conditions and predicted effects for a short sequence that is predicted to reach the goal; execute its first skill; observe and compare every prediction with what is observed; search again. Predicted facts stay apart from observed ones. A claim's reliability comes from the number of its supporting records and counterexamples; only a required condition on a geometric, solver or definitional basis excludes a candidate. Orderings `guided` and `neutral`. `ToolGate`: no tool while a source is loaded, no control step outside a skill's execution, bounded solver and perception calls while observing and searching. Runs in the program worker; knows no task. |
+| `skill_model.py` | What an actor hands over in place of a fixed program (0.8.0): `skill_model.json` (the declaration: facts, goal, and per skill its roles, open parameters, candidate generator, conditions, effects, execution, checks, each claim with its records and scope) and the functions it names. `check` refuses, without running anything, what cannot run; `compose` writes the program that runs: the functions, then one call of the planner on the declaration, with the declaration's digest, the ordering and the bounds in it. The example of the guide. |
+| `skill_round.py` | A round that asks for a skill model (0.8.0): the task of the session and the guide to the interface (no thing of a scene, no cause, no skill, no value), and the registration of a round's cases (situations with their scene variation and what each is meant to test; development, validation and spare starts), once, before any episode; host-only. |
 | `rows.py` | Rows of a record on disk: `<name>.jsonl` and `arrays/<row>.npz`; nothing rounded; small arrays in the row, others in the archive with type, shape and SHA-256; a directory is written once; equal rows give equal files. |
 | `recording.py` | Public record: in memory, or `DiskPublicRecorder` (a public directory). |
 | `host_record.py` | `DiskHostSink` (the host's record, owner-only) and `evaluate_run`, the host-only evaluator: task success, first step of success, reward, and the agent's declaration against it (`true_done`, `false_done`, `missed_done`, `true_not_done`), written beside the host's record. |
@@ -1720,6 +1723,425 @@ started 18:43 CST for this round) is still running, as it was kept before the re
 started. Seeds 4 to 8 have now been run with both bundles: once their records are handed to an actor
 they are development cases, and a later validation needs starts of its own.
 
+## Round 4: the skill-model milestone, preparation, 2026-11-14 night (framework 0.8.0)
+
+The user's instruction of 2026-11-14, about 20:55 CST (PROJECT.md D46; in full in
+`docs/agents/agent-a.md` A-0061). Rounds 1 to 3 had an actor repair a whole task program and its
+monitor from the records. The user re-anchored the next round on the original goals (closed-loop
+execution grounded in observations; experience that manages the search over objects, parameters
+and action combinations; fewer hand-specified skill conditions and action models) and set the next
+milestone: a small, executable demonstration of searchable and composable skill models learned from
+experience. The round's question: can experience make existing skills available for
+observation-grounded search and composition, instead of only producing another repaired task
+program?
+
+Everything in this section was done before any collection: on the CPU, plus seven reset-only
+resets of the simulator for the audit of the new starts. No model session was run.
+
+### 1. Round 3 committed
+
+`c267e03`: the public records and documents of round 3 (29 files). What it showed is stated as the
+user asked: a better completion judgement across same-layout perturbations, with physical task
+completion unchanged. The frozen bundles, the host-only evaluations, the transcripts and the raw
+run directories stay outside the repository, as they were.
+
+### 2. What an actor hands over now: a skill model
+
+Two files (`skill_model.py`). `skill_model.json` is the declaration; `program.py` holds the
+functions it names and nothing that runs by itself.
+
+| Part of a skill | What it is | What the planner does with it |
+| --- | --- | --- |
+| roles, parameters | what stays open until run time | bound by a candidate |
+| `candidates(facts, limit, history)` | bindings generated from the facts observed in this episode, and from what was already tried | each is judged, at every point of the search |
+| conditions | claims about when the skill works: `required` or `advisory`; basis geometry, solver, definition, learned or hypothesis; `holds`, `fails` or `unknown` | a required condition on a hard basis excludes when it fails; every other lowers the estimate; an unknown one can name facts to look at again |
+| effects | predictions of facts after the skill, with a tolerance and what depends on them | applied during the search as predicted facts; compared with the observation after the skill ran |
+| `execute(facts, binding)` | the skill's code, with the public tools | run for the first step of the chosen sequence |
+| checks | progress (what is watched while it runs, and what a cancel by the monitor means), completion, deviation | decide how the executed step is judged |
+| support, counterexamples, scope | the records for and against each claim, and where it was never tried | their numbers are the claim's reliability |
+
+The representation is small on purpose: no general planning language, no world model, no skill
+library. The goal of the task and the way an episode is evaluated are not part of it.
+
+A hand-over is checked before an episode without running any of it (`skill_model.check`): the
+declaration field by field, every function it names (defined at the top level of `program.py`,
+with the arguments the planner calls it with), the source against the Python a program may use,
+and that no tool is called at the top level. `compose` then writes the program that runs: the
+functions, and one call of the planner on the declaration. The digest of the declaration, the
+ordering and the bounds are in that program, so the bundle hash names all three.
+
+### 3. The planner: a generic, bounded local search
+
+`isolation/planner.py`, in the program worker (same sandbox, same wire, same lifecycle and
+monitors as before). It contains nothing of a task.
+
+1. `observe` returns the facts of the scene.
+2. If the model's goal check holds on them, the planner ends (after the model's `finish`).
+3. Otherwise it searches from the observed facts: candidates of every skill, their conditions,
+   their predicted effects, up to three skills deep. A sequence whose predicted facts satisfy the
+   goal is complete.
+4. It chooses one complete sequence and executes its first skill only.
+5. It observes again, compares every predicted fact with the observed one (`confirmed`,
+   `contradicted`, `not_observed`), runs the completion and deviation checks, lists the conditions
+   of later steps that had read a prediction which did not come true, and goes back to 2.
+
+- **Predicted and observed facts stay apart.** Predictions exist inside a search, marked with the
+  step that made them; after a step only what `observe` returned counts.
+- **Experience ranks, it does not forbid.** The estimate of a sequence is the product, over the
+  conditions of its steps, of 1 (holds on observed facts), the reliability of the effect that
+  predicted what the condition read (holds on predicted facts), `1 - r` (fails) or `1 - r / 2`
+  (unknown), times the reliability of the effects the goal rests on. A step of the episode that
+  did what it predicted counts as one more record for its skill's effects; one that failed or
+  deviated as one more against them.
+- **Unknown conditions** have named facts observed again before anything is executed, and a best
+  estimate below 0.5 has the candidate lists asked for once more, longer.
+- **Revision is bounded.** A new plan that is not the rest of the last one, or that follows a step
+  that failed or deviated, is a revision.
+- **The ordering `neutral`** is the paired check: the same skills, candidates, bounds and
+  execution checks; the estimates and the order in which a model lists its candidates are not
+  used (the shortest complete sequence, candidates in the order of their keys).
+- **No model is called and no state of the simulator is read.** The planner calls the model's
+  functions; they call the public tools.
+
+Bounds (`configs/campaign-w0.yaml`, `skill_search`; the operator's provisional values, the same
+under both orderings):
+
+| | |
+| --- | --- |
+| skills in one sequence | 3 |
+| candidates asked of a generator | 3, then 6 |
+| generator calls in one pass of a search | 24 |
+| solver calls while observing and searching, per episode | 60 |
+| perception calls while observing and searching, per episode | 120 |
+| skills executed in an episode | 4 |
+| revisions in an episode | 2 |
+| observations made for an unknown condition | 2 |
+
+The trace of the planner is in the public record (event `skill_search`) and in every export
+(`trace/search.jsonl`; a few lines of it in `digest.md`): the facts of each observation, every
+candidate with the status and evidence of each condition and the facts each check read, the
+predicted facts, the estimates, the chosen sequence and why, each executed step with its
+predictions beside the observations, the revisions, the counts.
+
+### 4. Situations and cases, registered before any result
+
+Host-only (`host_only/dev/cases-round-4.json`, `host_only/validation-round-4.json`; registered
+21:44 and 21:46 CST). What can be said here:
+
+- Three situations of the same task with the same goal and the same criterion: the one of every
+  record so far; one in which the preparation that those starts need is not needed; and one in
+  which it is needed with the thing at a place where no record shows it (validation only). A
+  variation is a task definition of the host that differs from the suite's in one start region.
+- One registered development case, five validation cases (two, two and one of the three
+  situations) and three spares, each a situation and a seed. A spare replaces a run that is
+  invalid for a reason of the infrastructure, never an outcome. The code refuses a validation
+  case or a spare as a development start.
+- The paired check: the frozen hand-over under `neutral` on one validation case of each situation.
+- The baseline: the bundle frozen in round 3, unchanged, under its own framework code, on the
+  five validation cases.
+- The acceptance criteria are the user's (item 6); parameter adaptation, composition and recovery
+  are reported apart, and a result without an executed composition is labelled partial.
+
+Every start was audited reset-only (seven resets on GPU 1, about three seconds each, after a
+notice to the user; GPU 0 was full with another user's job and was not used). One audit stopped
+after its first reset on an error of the operator's frame export and was repeated under the same
+label; the stopped one is kept beside it.
+
+### 5. What the actor is told
+
+`skill_round.task_text` and `skill_round.skill_guide`. The task says truthfully that what is
+handed over runs unchanged from several starts, unseen ones among them; that things can stand
+where no record shows them, so that a start can call for other actions or for fewer; that the
+planner can only decide what the model lets it decide; that a learned condition ranks and never
+excludes; and it asks the actor to read the records as evidence: where a run went otherwise than
+the others of its bundle, to give competing explanations, the evidence for and against each, and
+the observation that would tell them apart. It names no thing of the scene, no cause, no skill, no
+condition, no value and no order (a test holds a list of such words against both texts). The
+guide's example is about three joints of an arm. `/work/out` starts with the code of the actor's
+last hand-over, to be changed in place.
+
+### 6. Operator-supplied and actor-generated, kept apart
+
+| Supplied by the operator | Generated by the actor |
+| --- | --- |
+| the planner, its estimate rule, its two orderings, its bounds | every skill, role and parameter |
+| the interface, its check, the guide and its example | every candidate generator, condition, effect and check |
+| the three situations and their starts (scene set-up, not told to the actor) | every claim's records, counterexamples and scope |
+| the user's requirement about other objects, word for word | the monitor and its declaration |
+
+### 7. Budget
+
+1,021,290 of 4,500,000 tokens were left at the last reconciliation, and the limit is not raised.
+That covers one actor session (estimate 900,000). When the hand-over is refused by the check, or a
+development episode shows that it needs a revision, the remaining work and its estimated
+allowance are reported to the user before anything is launched.
+
+### 8. Tests
+
+1830 tests pass on the CPU (2026-11-14 21:50 CST), among them: the planner on a stand-in world
+(the same model chooses the direct sequence where its condition holds and composes a preparation
+where it fails; predictions never stored as observations; a contradicted prediction invalidates
+what rested on it; bounds; both orderings consider the same candidates); the check of a hand-over;
+one episode of the guide's example in the sandboxed worker on the stand-in environment, with the
+planner's trace in the public record; plans, cases, freezing and checks of a skill model.
+Nothing of this says how a skill model of the real task behaves.
+
+## Round 4: the skill-model milestone, 2026-11-14 night to 2026-11-15 (framework 0.8.0)
+
+What was run under the preparation of the section before this one. The host's evaluation is not in
+this file: it is in `host_only/reports/round-4-report.md` in the run directory and was told to the
+user in chat. The public part of the report is `records/2026-11-14-round-4/report.md`; the public
+summary of every run, with the planner's trace, is beside it.
+
+### 1. Ledger, session, window
+
+| | |
+| --- | --- |
+| Round 4 authorized / ready | 21:50:39 / 22:13:42 CST (ledger lines 53, 54; backup of the ledger before them beside it) |
+| Development window | 22:13:55 to 02:13:55 CST, opened by the actor session; three development resets (22:41, 22:47, 22:50) |
+| Actor session 0006 | `claude-opus-5-5`, effort `xhigh` as sent, Claude Code 2.1.325, 22:13:55 to 22:39:27; 523,823 tokens charged (input 114, cache creation 360,661, output 163,048; cache reads 12,666,095 not counted); estimate 900,000 |
+| Allowance | 4,002,533 of 4,500,000 used, 497,467 left; the limit was not raised |
+| Frozen-check stage | 22:56:43 to 00:56:43 CST; the thirteen runs ended 00:04:50 |
+
+The workspace of the session was searched for host-only content before the session (none). The
+session handed over eight files; the static check of the hand-over (`hand-over-check`) refused
+nothing and noted nothing.
+
+### 2. What the actor handed over
+
+A skill model of three skills, `relocate_bottle`, `grasp_handle` and `pull_drawer`, with eleven
+conditions and four effects, an `observe` that returns sixteen facts, a goal check on the opening
+and a `finish` that releases and lets the monitor look (`records/2026-11-14-round-4/actor-session-0006/`).
+
+- **What decides the sequence.** `path_clear` of `grasp_handle` and of `pull_drawer` ("no bottle-like
+  thing stands in the volume the drawer and the pulling hand sweep") is declared `required` on the
+  basis `geometry`. It fails on the observed fact when a bottle stands there and holds on the fact
+  that `relocate_bottle` predicts. `pull_drawer.holding` (required, definition) holds on the fact
+  `grasp_handle` predicts.
+- **One candidate per generator.** The place of the relocation is the first of four that is clear of
+  what is seen and that the solver answers for; the grasp variant is the records' approach at a
+  closed drawer. The actor's fourth lesson: offer the records' choice alone, because the hand-over
+  also runs under the ordering that ignores estimates.
+- **The run of round 3 that had not declared.** Four competing explanations with the evidence for and
+  against each and the observation that would tell the first two apart; "the records do not decide
+  between A and B". Each change names the explanation it rests on.
+- **Changes of motion and monitor**, each with its evidence: the grasp plan follows the seen handle
+  above 2 mm in place of 1 cm; three rules for a pull whose pitch does not converge; a re-grasp
+  aimed at the handle as seen now; the fallback to the bottle position of the records dropped; the
+  monitor's stall guard 0.115 -> 0.135 and a case for a drawer that is open at the start.
+- **Expected outcomes**, written before any run, and six lessons.
+
+### 3. The three development episodes
+
+| Episode | Start | Sequence the planner chose, search by search | Executed skills | Ended |
+| --- | --- | --- | --- | --- |
+| `drawer-dev-0009` | the recorded scene, the first start | relocate > grasp > pull; grasp > pull; pull | 3, each `as_predicted` | the monitor declared at 1440, confirmed; 1450 steps |
+| `drawer-dev-0010` | the registered development case of the second situation | grasp > pull; pull | 2, each `as_predicted` | declared at 580, confirmed; 590 steps |
+| `drawer-dev-0011` | the start of the run that had not declared | relocate > grasp > pull; grasp > pull; pull | 3, each `as_predicted` | declared at 1440, confirmed; 1450 steps |
+
+All three valid, one bundle (`b405fe5b53be...`). In `drawer-dev-0011` the grasp plan was shifted by
+(0.002, -0.0043, -0.0004), the 30-degree pitch ended 0.51 degrees from its target (1.53 in the two
+runs of round 3 from that start) and the pull went to the stop: the observation the actor had named
+for its first explanation. What that start needed was one threshold of the grasp plan.
+
+### 4. Frozen, then the five validation cases
+
+The bundle was frozen at 22:56:22 CST (`host_only/dev/frozen-round-4.json`: the digests of the four
+files, the bounds, and the bundle hash under each ordering). Then, unchanged:
+
+| Case | Situation | Sequence chosen | Bound to | Ended |
+| --- | --- | --- | --- | --- |
+| `round4-val-1` | as recorded | relocate > grasp > pull | bottle seen at (0.4709, -0.0461); handle 8.6 mm from the first episode's, plan shifted | declared, confirmed; 1450 steps |
+| `round4-val-2` | as recorded | relocate > grasp > pull | bottle at (0.4743, -0.0514); handle 9.6 mm off, plan shifted | declared, confirmed; 1450 |
+| `round4-val-3` | no preparation needed | grasp > pull | handle 16.9 mm off, plan shifted | declared, confirmed; 610 |
+| `round4-val-4` | no preparation needed | grasp > pull | handle 9.5 mm off, plan shifted | declared, confirmed; 610 |
+| `round4-val-5` | a situation no development episode shows | relocate > grasp > pull | bottle at (0.4246, -0.0439), its top taken from the cloud (0.1503), margin of the turn 0.428 | declared, confirmed; 1470 |
+
+All valid; no spare used. In every run each executed skill was judged `as_predicted`, every
+predicted fact was confirmed by the next observation, there was no revision, and the monitor
+reported no event about another object. Per episode the search considered 13 candidates (5 where
+no preparation is needed), called the generators 25 times (13), evaluated 47 conditions (17), and
+made 5 or 6 solver calls and 8 perception calls while planning (1 and 6). No bound was reached; a
+sequence of three skills is the bound of the depth.
+
+### 5. The paired check: the neutral ordering changed nothing
+
+`round4-neutral-val-1`, `-3`, `-5` (bundle `664fbe68ecaf...`: the same files, the one line that
+names the ordering differs) repeat the guided runs of the same cases: the same sequences, bindings,
+counts and endings. **This round shows no saving of search by learned guidance, and claims none.**
+Every search had exactly one complete sequence: each generator offers one candidate, and the
+condition that tells the two sequences apart excludes instead of ranking. The estimates (0.364,
+0.441, 0.727) were computed and never had to decide.
+
+### 6. The bundle of round 3 on the same five cases (a baseline)
+
+`r3bundle-r4-val-1` to `-5`: the bundle frozen in round 3 (`50b34fbc5b4b...`), unchanged, under
+framework 0.7.1 from a temporary worktree of commit `3ee6f4e` (removed afterwards). The 0.7.1 code
+has no scene variation; the operator's launcher replaced the task definition file in that process
+and nothing else (`variant_shim.py`, outside the repository), and the bundle hash was the frozen one.
+
+| Case | What the public record shows |
+| --- | --- |
+| `-val-1` | not declared; plan not shifted (handle 8.6 mm off, below its 1 cm rule); the pull was cancelled at 0.114 m held; the monitor read an opening of 0.105 to the end; program ended at 1765 steps |
+| `-val-2` | declared, confirmed; 1450 steps |
+| `-val-3` | declared, confirmed; 1330 steps. Before that the program, which saw no standing bottle in the swept volume, took the bottle's position from its records and closed the gripper twice at that place ("bottle relocation ended: missed") |
+| `-val-4` | the same attempt at the records' position; then not declared: plan not shifted (9.5 mm), pull cancelled at 0.115 m held, opening read 0.105; program ended at 1667 steps |
+| `-val-5` | declared, confirmed; 1470 steps |
+
+Both bundles can express all three situations, so this is a comparison on matching starts and not a
+capability extension. They differ in two things: the threshold of the grasp plan, and the
+preparation that the fixed program attempted from a remembered position where the skill model's
+planner leaves the skill out.
+
+### 7. What round 4 shows, and what it does not
+
+Against the user's acceptance criteria (item 6), by the public record:
+
+| Criterion | Reading |
+| --- | --- |
+| the same frozen skill code and model select different bindings, parameters or plans in different situations | met: two sequences from one bundle; bindings from each episode's observation |
+| an executed plan composes separately represented skills, one establishing a condition a later one needs | met, in a minimal form: the relocation establishes `path_clear` of the grasp and the pull, the grasp establishes `holding` of the pull; read on predicted facts in the search and confirmed after execution; the relocation is left out where it is not needed |
+| the search uses the exported conditions or effects to make an actual choice | **not met under the registered definition.** Registered before collection: "the search uses the exported conditions or effects to make an actual choice (complete sequences with different estimates in one search, the chosen one differing between situations for that reason)". All 29 searches produced exactly one complete plan, so the experiment did not demonstrate selection among multiple complete plans based on differing estimates. **Partial evidence obtained:** the same frozen skill model composed different skill sequences across situations using its conditions and effects; the choice is made by a required condition on observed against predicted facts, never by the estimates. This is evidence, not a pass under a weaker reading |
+| traces show the candidates, the evidence, the chosen plan and the execution checks | met |
+| previously successful behaviour is retained | by the public record yes (declarations at the same steps as in round 3, no event about another object); the host's evaluation is in the host-only report |
+
+*Corrected 2026-11-15 about 02:21 CST by Agent B on the user's decision of about 02:16 CST (in full in
+`docs/agents/agent-b.md`, B-0065): the third row read "met narrowly: the choice is made by a required
+condition on observed against predicted facts, never by the estimates". The criterion stands as it was
+registered before collection, and the weaker reading is not counted as a pass.*
+
+Reported apart:
+
+- **Parameter adaptation:** the threshold of the grasp plan (all that the start of `drawer-dev-0011`
+  needed), and the relocation bound to where the bottle is seen.
+- **Composition:** as in the table. One preparation and one enabling grasp; no choice among
+  competing orders.
+- **Recovery: not exercised.** No step failed, no prediction was contradicted, no revision happened.
+  The re-grasp variant, the three rules for a pull that does not converge and the second monitor
+  change never ran.
+
+What it does not show:
+
+- That learned ranking reduces search (section 5).
+- That a learned condition guided the choice without excluding: the actor classed the decisive
+  condition as geometric and required. It rests on nine records and one observed push; the
+  framework takes the declared basis as given and cannot tell a learned condition labelled as
+  geometry from a geometric one.
+- Anything about the planner under pressure: no bound was reached, no condition was unknown, no
+  candidate list was longer than one, the widened second pass of a search returned the same list.
+- A rate, another layout, another task. Five validation cases of three situations that differ in
+  where one thing starts.
+- That the supports the model counts are independent: they are counted per record, and two of the
+  nine records it names for several claims share a start.
+
+The disclosure of the neutral ordering in the guide shaped the model (the actor's fourth lesson).
+A next round that is to test ranking needs a situation with more than one complete sequence or more
+feasible bindings than a generator is asked for, registered before collection, and a decision on
+whether a generator may offer fewer candidates than it is asked for.
+
+### 8. Services and processes
+
+Rendering on GPU 1 for the seven reset-only audits and the sixteen episodes, each after a notice to
+the user (GPU 0 was full with another user's job throughout and was not used). SAM3 was already
+running on GPU 1 and was neither restarted nor stopped. PyRoki ran on the CPU from 22:41 to 00:06.
+No Molmo. No process of another user or of the user's own jobs was touched. No model was called
+during any episode.
+
+### 9. Tests
+
+1831 tests pass on the CPU and ruff is clean on `src` and `tests` (2026-11-15 00:10 CST; the code
+under `src/` was not changed after 22:07 CST on 2026-11-14, before the session and every episode).
+
+## Operating a round: what an operator needs (as of 0.8.0, 2026-11-15)
+
+Written so that a second operator can continue the work (the user's word of 2026-11-15: Agent B
+should be able to carry on when Agent A is not available). An operator is not an experimental role:
+it reads the host's side, and nothing it knows may reach an actor's workspace.
+
+### Where things are
+
+| What | Where |
+| --- | --- |
+| framework, tests, configuration, public records | `friday_agent/` (this directory) |
+| the user's instructions, word for word | `docs/agents/agent-a.md` (A-0048 onward; D46 is A-0061), summarised in `PROJECT.md` section 4 |
+| plan and runbook (dated notes at their ends) | `docs/research/2026-11-09-friday-aspire-searchable-skills-plan.md`, `docs/research/2026-11-10-friday-first-drawer-runbook.md` |
+| run root | `~/friday-runs/w0-libero/`: `public/<run>/`, `host_only/<run>/`, `workspaces/dev-<session>-actor/`, `host_only/dev/<session>/` (hand-over, `actor_out/`), `host_only/dev/frozen-*.json`, `host_only/dev/cases-*.json`, `host_only/validation-*.json`, `host_only/scenes/`, `host_only/reports/` |
+| usage ledger of the cycle | `~/friday-runs/w0-rehearsal/host_only/ledger.jsonl` (append-only; a copy is kept beside it before operator entries) |
+| the subscription login of the experimental sessions | `~/friday-runs/claude-config/` (never read `.credentials.json`) |
+| operator launchers | `~/friday-runs/operator-tools/` (its `README.md` lists them) |
+| upstream | `../../ASPIRE-v1` (read-only; one registered patch) |
+
+### The steps of a round
+
+`T=~/friday-runs/operator-tools`. Every command that renders takes `GPU=<index>`.
+
+1. **Tests.** `$T/pytest.sh -q` (about 90 s on the CPU); `ruff check src tests`.
+2. **Registration, before any result** (host-only): the starts are audited reset-only
+   (`GPU=<n> $T/audit.sh --label L --seeds ... --used RUN,... [--scene FILE --scene-label NAME] --frames --launch`),
+   then the situations and cases are registered once
+   (`$T/dev.sh cases --cases round-N --cases-file FILE.json --by ... --note ...`) and the validation
+   design is written beside them (`host_only/validation-round-N.json`).
+3. **Ledger.** A new round exists only on the user's instruction: add it to `campaign.APPROVED_W0`
+   and `configs/campaign-w0.yaml` with its source, then `$T/dev.sh round --round N --by user --note ...`
+   and, when everything is ready, `$T/dev.sh round-ready --by ... --note ... --checkpoint "a;b;c"`.
+   `$T/dev.sh status` tells the allowance and the window.
+4. **Workspace.** `$T/dev.sh prepare --session 000N --episodes NAME=RECORD,... --programs NAME=FILE,...
+   --previous 000M --feedback NAME=RECORD,... --require-monitor --skill-model --same-start A+B
+   --requirement "<the user's words>"`. About 2 min 20 s per exported record: run it in the background.
+   Then `$T/scan_workspace.sh ~/friday-runs/w0-libero/workspaces/dev-000N-actor` and read `task.md`.
+5. **Actor session**, after a notice to the user: `$T/dev.sh actor --session 000N --estimate-tokens E
+   --wall-clock-s 3600` (in the background; the ledger refuses an estimate that does not fit).
+   Then `$T/dev.sh hand-over-check --session 000N`: a refused hand-over does not run.
+6. **Development episodes**, after a notice (which GPU, free memory, processes), with SAM3 and PyRoki
+   answering: `GPU=<n> $T/dev.sh episode --session 000N --name drawer-dev-00KK --launch`, with
+   `--seed S` for a start whose record the session was handed, or `--cases round-N --case NAME` for a
+   registered development case. `$T/score.sh RUN`, then `$T/run.sh row4.py RUN`.
+7. **Freeze**, before any validation case: `$T/dev.sh freeze --session 000N --name drawer-dev-00KK
+   --label round-N --by ... --note ...`.
+8. **Frozen checks**: `GPU=<n> $T/dev.sh check --cases round-N --case val-K --name NAME --label round-N
+   [--ordering neutral] --launch` (`$T/checks.sh` runs a list and scores each). A bundle of an earlier
+   framework runs from a temporary worktree of its commit (`git worktree add --detach ../Friday-wt-071
+   3ee6f4e`, `$T/dev071.sh`, remove the worktree afterwards).
+9. **Results.** Host-only: `friday_agent.outcomes.outcome_table(run_root, runs, label=..., by=...)`
+   writes `host_only/reports/<label>-outcomes.json` once; the report of the round goes beside it.
+   Public: `python3 records/public_summary.py ~/friday-runs/w0-libero RUN > records/<round>/RUN.public.json`,
+   the actor's hand-over copied from `host_only/dev/<session>/actor_out/`, and the public part of the
+   report. Then the README section, the message log and `PROJECT.md`.
+
+Services: SAM3 (`pilot/serve_sam3.sh`, tmux `cap-sam3`, GPU 1, port 8114) is left running and is not
+restarted without the user. PyRoki runs on the CPU only for the episodes:
+`tmux new -d -s friday-pyroki "env -i HOME=$HOME PATH=/usr/bin:/bin CUDA_VISIBLE_DEVICES= JAX_PLATFORMS=cpu
+<ASPIRE-v1>/.venv-pyroki/bin/python -m cap_harness.providers.pyroki.service --host 127.0.0.1 --port 8116"`,
+`tmux kill-session -t friday-pyroki` afterwards. Molmo is not a dependency.
+
+### Rules that hold (each from an instruction of the user or from something that went wrong)
+
+- **Notice first.** Tell the user before a model session, a GPU run or a service start: which card,
+  how much memory is free, which processes. The cards are shared: look at `nvidia-smi` each time,
+  use the card that is free, and touch no process of anyone else or of the user's own jobs.
+- **One model, one route.** `claude-opus-5-5`, effort `xhigh`, the Team subscription through the
+  official client from the isolated configuration directory. No other model, no API billing, no
+  extra paid usage. When a limit is reached or the login expires: save progress and report.
+- **The allowance** is one number for the cycle (the ledger). It is raised only on the user's word.
+  A session whose estimate does not fit is not started: report the remaining work and the estimate.
+- **Host-only stays host-only.** Evaluations, scene definitions, registrations, seeds, references,
+  operator documents (`docs/`, this README, reports, literature notes) never enter a workspace, a
+  task text, a guide, a commit title or the memory index. Results are told to the user in chat.
+- **Nothing task-specific from the operator**: no diagnosis, no value, no skill, no object, no order,
+  no remedy in the harness. What the operator supplies is listed in every report.
+- **The bundle hash covers `src/friday_agent/`.** Do not change a file there between the first
+  episode of a bundle and its last check.
+- **Validation cases** are registered before results, are refused as development starts, and their
+  records are handed to no actor until validation is complete. A spare replaces an
+  infrastructure-invalid run only.
+- **Records are corrected by dated additions**, published messages by a new message of type
+  correction. Earlier bundles, records and ledger lines are never rewritten.
+- **Git.** Commit only when the user asks; named files only (never `git add -A`: the tree is shared
+  and the other agent's untracked files are theirs); no rebase, amend or force; `[A]` / `[B]` prefix.
+- **One operator at a time.** The ledger, the run root, the cards and `friday_agent/` are shared.
+  Before an action that writes to any of them, the acting agent says so in its own message log
+  (`docs/agents/agent-a.md`, `agent-b.md`) and reads the other's; it says so again when it hands back.
+
 ## Framework register
 
 Changes that the framework makes to what a program is given, or to how upstream behaves. Each is a
@@ -1743,6 +2165,8 @@ environment and in one docstring that names the runbook.
 | monitors | A monitor is loaded from source text with no tools, and loaded again at every reset. A monitor without source cannot be part of a run. | Its judgement comes from the declared public inputs; nothing it keeps outlives an episode; its code can be versioned. |
 | executor | The run entry calls upstream's `ProgramExecutor.execute_program` on its own `ToolRegistry` instead of `run_program_with_api`. | The entry takes the program as text (hashed into the bundle) and compares the registered tools with the manifest before the program runs. The executor itself is upstream's, unchanged. |
 | declared versions | `MonitorSpec.api_and_code_versions` is recorded and hashed, not enforced. | Enforcement is the bundle hash. |
+| skill model (0.8.0, 2026-11-14) | An episode of a skill model has one entry: the framework's planner, called once at the end of the composed program. The planner, its estimate rule (reliability `(support + 1) / (support + counterexamples + 2)`, product over conditions), its two orderings, its bounds, the interface and its check are the framework's and are the same for every task. Every skill, role, parameter, candidate, condition, effect, check and number of a model is the actor's. The guide's example is about three joints of an arm in which one skill establishes a condition of another: it shows the form, and it is counted as supplied by the operator. | The user's instruction of 2026-11-14 (about 20:55 CST), items 3 and 4: the model has to be consumed by the run-time decision; the harness may provide the generic search and the interface checks. |
+| scene variation (0.8.0, 2026-11-14) | A plan can name a registered variation of the scene: a task definition file of the host that replaces the suite's own for that episode (`SceneVariantRegistry`). The task, its language, its goal and the benchmark's criterion are the suite's. Neither the file nor its label is in a public record. | Item 5 of the same instruction: situations that exercise a real decision, registered before results, set up by the host. |
 | code hashes | `tree_hash` covers `*.py` below a package. Data files (robot descriptions, default configurations) are outside it. | Stated so that the hash is not read as more than it is. |
 | end by record failure | A row that cannot be written, host or public, ends the episode and makes it invalid (`record_failed`). | An episode that cannot be accounted for is not counted. |
 

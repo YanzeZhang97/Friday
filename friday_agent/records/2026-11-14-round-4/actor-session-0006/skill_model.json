@@ -1,0 +1,469 @@
+{
+ "schema": 1,
+ "task": "Open the middle layer of the drawer",
+ "facts": {
+  "ee": "end-effector position [x, y, z], robot_base, metres, measured (get_robot_state)",
+  "joints": "the seven joint angles, radians, measured",
+  "gripper": "gripper reading, 0 closed .. 1 open, measured",
+  "gripper_open": "true when the gripper reading is >= 0.8",
+  "holding_handle": "true when the reading is inside 0.04..0.65 and the hand is still on the line of the grasp made in this episode (EE x and z within 0.03 m of the contact, y not behind it)",
+  "handle": "the middle handle as segmented now under 'gray horizontal drawer handle' in agentview: {x, y, z (medians), x10, spread_y, score, n, how}; the middle of three distinct heights, else the best candidate with median z 0.085..0.135 (and within 0.04 in x / 0.015 in z of the closed reference); null when not seen",
+  "top_handle": "the top handle as segmented now (median z 0.16..0.21): the cabinet face; null when not seen",
+  "closed_y": "y of the middle handle closed in this episode: its median at the first observation with the hand >= 0.10 m away when within 0.015 of the top handle, else the top handle's y (a drawer open at the start); metres",
+  "drawer_opening": "how far the middle drawer is out, metres along +y from closed_y: segmented middle handle minus closed_y; while the hand holds the bar, the EE y minus the bar y seen before the grasp plus the opening at the grasp minus 0.0105 once the hand is pitched; when neither, the last held value of this episode",
+  "opening_source": "'segmented', 'held' or 'last held': where drawer_opening came from",
+  "hand_clear": "true when the EE is >= 0.10 m from the middle handle (seen, or placed at closed_y + opening)",
+  "grasp_depth": "EE y right after the gripper closed on the bar minus the bar's segmented y before the grasp, metres; null before any grasp",
+  "bottle": "the wine bottle segmented now (score >= 0.3, standing or lying posture from the cloud percentiles): {x, y, z90, top, standing, lying, lifted, score}; null when not seen",
+  "bottle_in_sweep": "true when a bottle-like candidate stands or lies inside the volume the drawer and the pulling hand sweep: x from the closed handle's x - 0.145 to + 0.135, y from closed_y - 0.04 to closed_y + 0.30 (constants x 0.28..0.56, y -0.19..0.15 without a closed reference); null when no bottle is seen",
+  "obstacles": "other things the bottle prompt returns (score >= 0.03, >= 200 points, median z < 0.25): [{x, y, half, score}], half = half the diagonal of their p10-p90 spread",
+  "steps_left": "episode steps remaining (get_task_context)"
+ },
+ "observe": "observe",
+ "goal": {
+  "check": "goal_reached",
+  "meaning": "the fact drawer_opening: holds from 0.14 to 0.20 m; fails below 0.14; unknown when not known or above 0.20 (past every stop seen: a wrong binding)"
+ },
+ "finish": "finish",
+ "skills": [
+  {
+   "name": "relocate_bottle",
+   "does": "picks the standing wine bottle by its neck from above (hand turned about the vertical), carries it 0.14 m above its grasp height to a free place, sets it down 4 mm below the grasp height, opens, rises, and returns the arm to its start configuration",
+   "roles": {
+    "bottle": "the fact `bottle`: a standing wine bottle inside the swept volume"
+   },
+   "parameters": {
+    "x": "bottle x (segmented median minus 0.012 toward the camera), metres",
+    "y": "bottle y, metres",
+    "top": "bottle top: 0.152 when within 0.03 of the records' bottle (0.476, -0.060), else cloud z90 + 0.03 within 0.12..0.18",
+    "place_x": "the first of (0.61, 0.25), (0.58, 0.27), (0.66, 0.31), (0.68, 0.22) outside the swept volume, clear of every obstacle, with IK answers; a place whose relocation failed in this episode goes last",
+    "place_y": "as place_x",
+    "yaw": "+90 or -90 degrees: the turn with the larger joint-limit margin at neck and place (> 0.15 rad; +90 unless -90 is better by 0.05)"
+   },
+   "candidates": "relocate_candidates",
+   "conditions": [
+    {
+     "name": "reachable",
+     "claim": "the solver finds joints for the neck grasp and for the place with this turn, at least 0.15 rad from every joint limit",
+     "kind": "required",
+     "basis": "solver",
+     "check": "relocate_reachable",
+     "observe": [
+      "bottle",
+      "joints"
+     ],
+     "support": [
+      "0009 stdout 'bottle yaw choice': +90 margin 0.564, placed",
+      "0010: +90 margin 0.592, placed",
+      "0011: +90 margin 0.581, placed",
+      "0012: +90 margin 0.518, placed",
+      "0013: +90 margin 0.591, placed",
+      "0014: +90 margin 0.556 (-90: 0.15, not taken), placed",
+      "0015: +90 margin 0.533, placed",
+      "0016: +90 margin 0.524, placed",
+      "0017: +90 margin 0.556, placed"
+     ],
+     "counterexamples": [],
+     "scope": "bottles at x 0.450-0.474, y -0.064..-0.043 and the place (0.61, 0.25); the other places and a bottle elsewhere never tried"
+    },
+    {
+     "name": "place_clear",
+     "claim": "the place lies outside the swept volume and at least 0.05 m plus half its spread from every other thing the bottle prompt returns",
+     "kind": "required",
+     "basis": "geometry",
+     "check": "relocate_place_clear",
+     "observe": [
+      "obstacles"
+     ],
+     "support": [
+      "0009: nearest thing (0.609, 0.114), 0.136 m from (0.61, 0.25); bottle stood upright there to the end",
+      "0014: cream-cheese box (0.598, 0.146), 0.105 m; bottle end check moved 0.0001 (stdout 'bottle end check')",
+      "0017: same start as 0014; end check moved 0.0"
+     ],
+     "counterexamples": [],
+     "scope": "only things the bottle prompt returns are seen (box, flat things, stove knob, rack); the bowl, plate or anything the prompt misses is not checked"
+    },
+    {
+     "name": "place_tried",
+     "claim": "the bottle stands upright after a set-down at this place",
+     "kind": "advisory",
+     "basis": "learned",
+     "check": "relocate_place_tried",
+     "support": [
+      "0009 'bottle relocation': placed, release_dz 0.0016",
+      "0010: placed, release_dz 0.0017",
+      "0011: placed, release_dz 0.0016",
+      "0012: placed, release_dz 0.0017",
+      "0013: placed, release_dz 0.0016",
+      "0014: placed, release_dz 0.0016, standing at (0.6094, 0.2457) to the end",
+      "0015: placed, release_dz 0.0017",
+      "0016: placed, release_dz 0.0017",
+      "0017: placed, release_dz 0.0016"
+     ],
+     "counterexamples": [],
+     "scope": "only the place (0.61, 0.25) was ever used (also 0004-0008, previous/changes.md); unknown for every other place"
+    },
+    {
+     "name": "upright",
+     "claim": "a standing bottle is grasped by the neck 0.03 m below its top and held through the carry",
+     "kind": "advisory",
+     "basis": "learned",
+     "check": "relocate_upright",
+     "observe": [
+      "bottle"
+     ],
+     "support": [
+      "0009: grasp reading 0.17-0.18 held through the carry",
+      "0010: held through the carry",
+      "0011: held through the carry",
+      "0012: held through the carry",
+      "0013: held through the carry",
+      "0014: reading 0.179 at the grasp, 0.179 before the release",
+      "0015: held through the carry",
+      "0016: held through the carry",
+      "0017: reading 0.179"
+     ],
+     "counterexamples": [],
+     "scope": "standing bottles with top 0.152; a lying bottle has no candidate"
+    }
+   ],
+   "effects": [
+    {
+     "name": "out_of_sweep",
+     "claim": "after the skill no bottle-like thing is in the swept volume",
+     "predict": "relocate_predict",
+     "tolerance": 0,
+     "needed_by": [
+      "grasp_handle.path_clear",
+      "pull_drawer.path_clear"
+     ],
+     "support": [
+      "0009 'bottle guard': clear after the relocation",
+      "0010: clear after the relocation",
+      "0011: clear after the relocation",
+      "0012: clear after the relocation",
+      "0013: clear after the relocation",
+      "0014: clear after the relocation (bottle at (0.6094, 0.2457))",
+      "0015: clear after the relocation",
+      "0016: clear after the relocation",
+      "0017: clear after the relocation"
+     ],
+     "counterexamples": [],
+     "scope": "one bottle, relocated to (0.61, 0.25); a second bottle-like thing in the volume was never seen"
+    }
+   ],
+   "execute": "relocate_execute",
+   "checks": {
+    "progress": [
+     {
+      "watch": "the wine bottle lying, or displaced while nothing handles it (feature.bottle every 20 steps)",
+      "by": "monitor",
+      "on_cancel": {
+       "reason": "bottle_lying",
+       "then": "failed"
+      }
+     },
+     {
+      "watch": "gripper reading after the close (held 0.04..0.75) and after each carry leg (> 0.04)",
+      "by": "program"
+     }
+    ],
+    "completion": "relocate_completion",
+    "deviation": "relocate_deviation"
+   },
+   "cost_steps": 560
+  },
+  {
+   "name": "grasp_handle",
+   "does": "closes the gripper on the middle handle: 'first' = 3 mm settle, lift to (x, 0.06, 0.30), turn to level in free space, descend, pregrasp 0.11 m in front, approach in 3 steps, close (two offset retries inside); 'regrasp' = open, back off, approach the handle seen now along the gripper axis (level, or 30 degrees tips-down from an opening of 0.06), close",
+   "roles": {
+    "handle": "the fact `handle`: the middle handle as segmented now"
+   },
+   "parameters": {
+    "variant": "'first' when the drawer is closed (opening < 0.03) and the hand >= 0.15 m from the handle and no first grasp failed in this episode; 'regrasp' otherwise",
+    "x": "grasp target x: episode-0001 x10 + 0.025, shifted by the seen handle's difference when that exceeds 0.002 (first); seen x10 + 0.025 (regrasp)",
+    "y": "grasp target y: 1 cm past the bar median, same rule (first); 6 mm past the seen median (regrasp)",
+    "z": "grasp target z: 4 mm below the bar median, plus dz",
+    "t": "orientation: 90 = level, 60 = 30 degrees tips-down",
+    "dz": "0, -0.006 or +0.006: offsets offered after a failed re-grasp"
+   },
+   "candidates": "grasp_candidates",
+   "conditions": [
+    {
+     "name": "path_clear",
+     "claim": "no bottle-like thing stands in the volume the drawer and the pulling hand sweep",
+     "kind": "required",
+     "basis": "geometry",
+     "check": "path_clear",
+     "observe": [
+      "bottle_in_sweep"
+     ],
+     "support": [
+      "0009: bottle relocated first, no bottle event in the monitor trace",
+      "0010: no bottle event",
+      "0011: no bottle event",
+      "0012: no bottle event",
+      "0013: no bottle event",
+      "0014: no bottle event",
+      "0015: no bottle event",
+      "0016: no bottle event",
+      "0017: no bottle event"
+     ],
+     "counterexamples": [],
+     "scope": "geometry of the drawer's travel (0.146-0.158 segmented) and of the hand behind the grasp; in episode 0003 (previous/monitor_spec.json) the hand pushed a bottle left in the path at EE y -0.047"
+    },
+    {
+     "name": "hand_free",
+     "claim": "the hand does not hold the bar already",
+     "kind": "required",
+     "basis": "definition",
+     "check": "hand_free",
+     "observe": [
+      "holding_handle"
+     ],
+     "support": [],
+     "counterexamples": [],
+     "scope": "a definition: a held bar is pulled, not grasped again"
+    },
+    {
+     "name": "reachable",
+     "claim": "the solver finds joints for the grasp target with this orientation",
+     "kind": "advisory",
+     "basis": "solver",
+     "check": "grasp_reachable",
+     "support": [
+      "0009: approach reached its target within 0.0066",
+      "0011: approach-0-0 at (0.3997, -0.1549, 0.1061)",
+      "0014: approach-0-0 at (0.3997, -0.1549, 0.1061)",
+      "0016: approach reached its target"
+     ],
+     "counterexamples": [],
+     "scope": "the IK of the grasp pose was never asked in a record; the moves reached it"
+    },
+    {
+     "name": "variant_tried",
+     "claim": "this variant of the grasp closes on the bar and holds it",
+     "kind": "advisory",
+     "basis": "learned",
+     "check": "grasp_variant_tried",
+     "support": [
+      "0009 'grasp 0': first, reading 0.175, held",
+      "0010: first, reading 0.172",
+      "0011: first, reading 0.168",
+      "0012: first, reading 0.175",
+      "0013: first, reading 0.171",
+      "0014: first, reading 0.168",
+      "0015: first, reading 0.173",
+      "0016: first, reading 0.172",
+      "0017: first, reading 0.168"
+     ],
+     "counterexamples": [
+      "0007 (previous/monitor_diagnosis.md): re-grasp at 0.1436 of travel, aimed from plan numbers, pushed the drawer 8.7 mm back and closed at 0.794 without the bar"
+     ],
+     "scope": "'first' at a closed drawer only; a re-grasp aimed at the handle as seen now was never tried"
+    }
+   ],
+   "effects": [
+    {
+     "name": "holds_bar",
+     "claim": "after the skill the hand holds the bar",
+     "predict": "grasp_predict_hold",
+     "tolerance": 0,
+     "needed_by": [
+      "pull_drawer.holding"
+     ],
+     "support": [
+      "0009: reading 0.175 in the hold band",
+      "0010: 0.172",
+      "0011: 0.168",
+      "0012: 0.175",
+      "0013: 0.171",
+      "0014: 0.168",
+      "0015: 0.173",
+      "0016: 0.172",
+      "0017: 0.168"
+     ],
+     "counterexamples": [
+      "0007 (previous/monitor_diagnosis.md): the re-grasp closed at 0.794"
+     ],
+     "scope": "first grasps at closed drawers in starts with the handle at y -0.169..-0.151"
+    },
+    {
+     "name": "depth",
+     "claim": "the EE closes 3.4 mm past the bar's segmented median (the approach stops 6.6 mm short of a target 1 cm past it)",
+     "predict": "grasp_predict_depth",
+     "tolerance": {
+      "grasp_depth": 0.005
+     },
+     "needed_by": [
+      "pull_drawer.depth_like_records"
+     ],
+     "support": [
+      "0009 'contact_minus_seen_y': -0.0034 (plan shifted)",
+      "0010: -0.0034 (shifted)",
+      "0011: -0.0034 (not shifted, handle at the episode-0001 numbers)",
+      "0012: -0.0034 (shifted)",
+      "0013: -0.0034 (shifted)",
+      "0015: -0.0034 (shifted)",
+      "0016: -0.0041 (shifted)"
+     ],
+     "counterexamples": [
+      "0014: +0.0007: the handle differed by 4.1 mm, below the old 1 cm threshold, plan not shifted",
+      "0017: +0.0007, same start and same reason"
+     ],
+     "scope": "with the shift threshold now 2 mm the claim was never tried in a start that differs by 2-10 mm (0014's start)"
+    }
+   ],
+   "execute": "grasp_execute",
+   "checks": {
+    "progress": [
+     {
+      "watch": "gripper reading after each close: held when inside 0.04..0.65; otherwise the next offset is tried",
+      "by": "program"
+     },
+     {
+      "watch": "the wine bottle lying or displaced (feature.bottle)",
+      "by": "monitor",
+      "on_cancel": {
+       "reason": "bottle_displaced",
+       "then": "failed"
+      }
+     }
+    ],
+    "completion": "grasp_completion",
+    "deviation": "handle_deviation"
+   },
+   "cost_steps": 600
+  },
+  {
+   "name": "pull_drawer",
+   "does": "pulls the held bar along +y from where the hand is: 4 cm level segments, at 0.07 m of opening a 15 then 30 degree tips-down pitch about the grasp point, then 3 cm segments; ends at the first segment that stops short of its target (the drawer's stop), a cancel of the monitor that is not at the target, a lost bar, or 0.24 m",
+   "roles": {
+    "handle": "the held middle handle (fact `holding_handle` true)"
+   },
+   "parameters": {
+    "from_opening": "the opening when the pull starts, metres (fact drawer_opening)",
+    "to": "'stop': until the drawer stops",
+    "path": "level then pitched, or pitched only when the hand is already pitched or the opening >= 0.07"
+   },
+   "candidates": "pull_candidates",
+   "conditions": [
+    {
+     "name": "holding",
+     "claim": "the hand holds the bar",
+     "kind": "required",
+     "basis": "definition",
+     "check": "holding_cond",
+     "observe": [
+      "holding_handle"
+     ],
+     "support": [],
+     "counterexamples": [],
+     "scope": "a definition: without the bar the hand pulls nothing"
+    },
+    {
+     "name": "path_clear",
+     "claim": "no bottle-like thing stands in the volume the drawer and the pulling hand sweep",
+     "kind": "required",
+     "basis": "geometry",
+     "check": "path_clear",
+     "observe": [
+      "bottle_in_sweep"
+     ],
+     "support": [
+      "0009: pulled with the bottle at the place, no bottle event",
+      "0011: no bottle event",
+      "0014: no bottle event, end check moved 0.0001",
+      "0016: no bottle event"
+     ],
+     "counterexamples": [],
+     "scope": "as for grasp_handle.path_clear; with the bottle not seen the pull stops at 0.075 unless a look shows the path clear"
+    },
+    {
+     "name": "depth_like_records",
+     "claim": "a pull from a grasp 0.5-7.5 mm past the bar median reaches the drawer's stop with the bar held",
+     "kind": "advisory",
+     "basis": "learned",
+     "check": "depth_like_records",
+     "observe": [
+      "grasp_depth"
+     ],
+     "support": [
+      "0009: depth -0.0034, stall at 0.1579 past closed (monitors.jsonl step 1360)",
+      "0010: -0.0034, stall at 0.1577",
+      "0011: -0.0034, stall at 0.1569",
+      "0012: -0.0034, stall at 0.158",
+      "0013: -0.0034, stall at 0.158",
+      "0015: -0.0034, stall at 0.158",
+      "0016: -0.0041, stall at 0.1582"
+     ],
+     "counterexamples": [],
+     "scope": "outside the band: 0014/0017 at +0.0007 (30 degree pitch 1.53 degrees short, pull ended at 0.115), 0008 at +0.0121 (reached the stop), 0007 at +0.0139 (reached, bar slipped at the stop)"
+    }
+   ],
+   "effects": [
+    {
+     "name": "opening",
+     "claim": "after the pull the middle drawer is out by about 0.147 m",
+     "predict": "pull_predict",
+     "tolerance": {
+      "drawer_opening": 0.012
+     },
+     "needed_by": [
+      "goal"
+     ],
+     "support": [
+      "0009: segmented opening 0.1477 after the release (digest step 1440)",
+      "0010: 0.1475",
+      "0011: 0.1461",
+      "0012: 0.1475",
+      "0013: 0.1476",
+      "0015: 0.147",
+      "0016: 0.1472"
+     ],
+     "counterexamples": [
+      "0014: 0.1045 (pull cancelled at 0.115 held after a pitch that did not converge)",
+      "0017: verify moved 0.1011 from the episode-0001 numbers, 0.1052 from its own closed handle (same start, ended by its own timeout rule)"
+     ],
+     "scope": "the drawer of these starts; the change P2/P3 for 0014's start was never run"
+    }
+   ],
+   "execute": "pull_execute",
+   "checks": {
+    "progress": [
+     {
+      "watch": "pull_stalled: the hand still while pulling >= 0.135 past the closed handle (the drawer's stop)",
+      "by": "monitor",
+      "on_cancel": {
+       "reason": "pull_stalled",
+       "then": "check"
+      }
+     },
+     {
+      "watch": "grip_slipping: the reading falls by >= 0.05 between two pulling checks",
+      "by": "monitor",
+      "on_cancel": {
+       "reason": "grip_slipping",
+       "then": "check"
+      }
+     },
+     {
+      "watch": "bottle_in_drawer_path while pulling",
+      "by": "monitor",
+      "on_cancel": {
+       "reason": "bottle_in_drawer_path",
+       "then": "failed"
+      }
+     },
+     {
+      "watch": "each segment's gain, whether it reached its target y (3 mm), the reading (lost below 0.04)",
+      "by": "program"
+     }
+    ],
+    "completion": "pull_completion",
+    "deviation": "handle_deviation"
+   },
+   "cost_steps": 220
+  }
+ ]
+}

@@ -801,3 +801,94 @@ def test_a_plan_can_be_run_again_under_another_name(tmp_path, capsys):
     assert told["plan"]["program_sha256"] == plans()["monitor-smoke"].program_sha256
     with pytest.raises(SystemExit):
         main(["--plan", "monitor-smoke", "--run-root", str(tmp_path / "run"), "--name", "../elsewhere"])
+
+
+# ----------------------------------------------------------- skill models and scene variations
+def _planned(stage: Stage, **changes) -> EpisodePlan:
+    """The plan of the stage with the skill model of ``test_skill_model`` (the fake arm: raise, then press)."""
+    from friday_agent.isolation.planner import Bounds
+    from test_skill_model import PROGRAM as FUNCTIONS
+    from test_skill_model import model, text_of
+
+    stage.program.write_text(FUNCTIONS, encoding="utf-8")
+    declaration = stage.program.with_name("skill_model.json")
+    declaration.write_text(text_of(model()), encoding="utf-8")
+    fields = dict(
+        program_sha256=hashlib.sha256(FUNCTIONS.encode()).hexdigest(),
+        skill_model=declaration,
+        skill_model_sha256=hashlib.sha256(declaration.read_bytes()).hexdigest(),
+        search_ordering="guided",
+        search_bounds=Bounds(),
+    )
+    fields.update(changes)
+    return dataclasses.replace(stage.plan, **fields)
+
+
+def test_a_plan_with_a_skill_model_runs_the_composed_program_under_the_planner(tmp_path):
+    stage = Stage(tmp_path)
+
+    summary = stage.run(_planned(stage))
+
+    assert summary["valid"] is True and summary["protocol"]["host_only_keys_in_public_record"] == []
+    assert summary["plan"]["search_ordering"] == "guided" and summary["plan"]["search_bounds"]["max_depth"] == 3
+    rows = [row["planner"] for row in stage.public() if row.get("event") == "skill_search"]
+    assert rows[0]["kind"] == "start" and rows[-1]["kind"] == "end" and rows[-1]["goal_observed"] is True
+    assert [list(plan) for plan in rows[-1]["plans"]] == [["raise_arm", "press"], ["press"]]
+    program = next(row for row in stage.public() if row.get("event") == "program_end")
+    assert program["ok"] is True and program["calls"][-1]["tool"] == "run_skill_model"
+
+
+def test_the_two_orderings_of_one_hand_over_are_two_bundles(tmp_path):
+    first, second = Stage(tmp_path / "a"), Stage(tmp_path / "b")
+    guided = first.run(_planned(first))
+    neutral = second.run(_planned(second, search_ordering="neutral"))
+    assert guided["bundle_hash"] != neutral["bundle_hash"]
+    assert guided["plan"]["skill_model_sha256"] == neutral["plan"]["skill_model_sha256"]
+
+
+def test_a_skill_model_that_is_not_the_named_one_or_cannot_be_composed_is_refused_before_anything_is_built(tmp_path):
+    stage = Stage(tmp_path)
+    with pytest.raises(PlanRefused) as refused:
+        stage.run(_planned(stage, skill_model_sha256="0" * 64))
+    assert refused.value.reasons == ("skill_model_is_not_the_one_the_plan_names",) and stage.built == 0
+    plan = _planned(stage)
+    plan.skill_model.write_text('{"schema": 1}', encoding="utf-8")
+    plan = dataclasses.replace(plan, skill_model_sha256=hashlib.sha256(plan.skill_model.read_bytes()).hexdigest())
+    with pytest.raises(PlanRefused) as refused:
+        stage.run(plan)
+    assert refused.value.reasons == ("skill_model_not_usable",) and stage.built == 0
+
+
+@pytest.mark.parametrize("missing", ["skill_model_sha256", "search_ordering", "search_bounds"])
+def test_a_plan_names_all_of_a_skill_model_or_none(tmp_path, missing):
+    stage = Stage(tmp_path)
+    with pytest.raises(ValueError, match="skill model"):
+        _planned(stage, **{missing: None})
+    with pytest.raises(ValueError, match="search_ordering"):
+        _planned(stage, search_ordering="best")
+
+
+def test_a_scene_variation_is_named_by_file_digest_and_label_and_checked_before_anything_is_built(tmp_path):
+    stage = Stage(tmp_path)
+    scene = tmp_path / "variation.bddl"
+    scene.write_text("(define (problem variation))", encoding="utf-8")
+    digest = hashlib.sha256(scene.read_bytes()).hexdigest()
+    with pytest.raises(ValueError, match="variation of the scene"):
+        dataclasses.replace(stage.plan, scene_variant=scene)
+    with pytest.raises(PlanRefused) as refused:
+        stage.run(dataclasses.replace(stage.plan, scene_variant=scene, scene_variant_sha256="0" * 64, scene_variant_label="clear"))
+    assert refused.value.reasons == ("scene_variant_is_not_the_one_the_plan_names",) and stage.built == 0
+    summary = stage.run(dataclasses.replace(stage.plan, scene_variant=scene, scene_variant_sha256=digest, scene_variant_label="clear"))
+    assert summary["valid"] is True and summary["plan"]["scene_variant_label"] == "clear"
+    # The variation is the host's: neither its file nor its label is in the public record.
+    public = json.dumps(stage.public(), default=str)
+    assert "variation.bddl" not in public and "scene_variant" not in public
+
+
+def test_the_registry_of_a_scene_variation_changes_the_task_definition_and_nothing_else(tmp_path):
+    inner = FakeTaskRegistry(tmp_path / "hidden_task_definition.bddl")
+    registry = libero_episode.SceneVariantRegistry(inner, tmp_path / "variation.bddl")
+    resolved = registry.resolve(inner.metadata.task_ref)
+    assert resolved.bddl_path == tmp_path / "variation.bddl"
+    assert dataclasses.replace(resolved, bddl_path=inner.metadata.bddl_path) == inner.metadata
+    assert registry.metadata is inner.metadata  # everything else is the suite's

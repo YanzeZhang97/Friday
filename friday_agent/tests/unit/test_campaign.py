@@ -30,6 +30,7 @@ PINNED_SECTIONS = (
     "development_clock",
     "after_development",
     "monitoring",
+    "skill_search",
 )
 
 
@@ -176,15 +177,29 @@ def test_the_clock_amendment_of_2026_11_13_is_recorded_beside_the_original_rule(
 
 
 def test_the_rounds_of_2026_11_14_each_have_four_hours_and_three_episodes_and_keep_what_came_before():
-    """Round 2: the instruction of about 00:55 CST, item 4. Round 3: the instruction of about 17:30 CST, item 1."""
+    """Round 2: the instruction of about 00:55 CST, item 4. Round 3: of about 17:30 CST, item 1. Round 4: of about 20:55 CST, item 8."""
     rounds = _shipped()["development_clock"]["rounds"]
 
-    assert [entry["round"] for entry in rounds] == [2, 3]
+    assert [entry["round"] for entry in rounds] == [2, 3, 4]
     for entry in rounds:
         assert (entry["hours"], entry["development_episodes"]) == (4, 3)
         assert entry["starts_at"] == "earlier_of_first_actor_session_or_development_reset_after_readiness_checkpoint"
         assert entry["preparation_counts"] is False and entry["waiting_counts_once_started"] is True
         assert entry["previous_clock_preserved"] is True and entry["charges_and_history_retained"] is True
+
+
+def test_the_search_of_a_skill_model_is_bounded_generic_and_without_a_model_or_the_simulators_state():
+    """The instruction of 2026-11-14, about 20:55 CST, items 3, 4 and 7."""
+    from friday_agent.isolation.planner import ORDERINGS, Bounds
+
+    search = _shipped()["skill_search"]
+
+    assert (search["mechanism_provided_by"], search["skills_candidates_conditions_effects_supplied_by"]) == ("framework", "actor")
+    assert search["online_model_calls"] == 0 and search["simulator_state_access"] is False
+    assert search["learned_conditions_exclude_candidates"] is False and search["predicted_effects_kept_apart_from_observed_facts"] is True
+    assert tuple(search["orderings"]) == ORDERINGS
+    assert Bounds.from_mapping(search["bounds"]) == Bounds()  # the planner's defaults are the campaign's values
+    assert _shipped()["budget"]["shared_tokens"] == 4_500_000  # the allowance is not raised for the round
 
 
 def test_a_report_is_compiled_from_the_actors_learning_records_and_no_full_trace_session_runs_by_default():

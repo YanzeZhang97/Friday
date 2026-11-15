@@ -83,7 +83,9 @@ from friday_agent.motion_score import score_motion
 from friday_agent.providers import RecordedProvider
 from friday_agent.recording import PUBLIC_RECORD, DiskPublicRecorder
 from friday_agent.rows import read_rows
-from friday_agent.run import RunRefused, run_episode
+from friday_agent.isolation.planner import ORDERINGS, Bounds
+from friday_agent.run import PLANNER_EVENT, RunRefused, run_episode
+from friday_agent.skill_model import compose
 from friday_agent.versions import framework_version, upstream_version
 
 PURPOSES = ("deployment_smoke", "host_preflight", "development_collection", "development_revision", "frozen_check")
@@ -119,6 +121,9 @@ HOST_ONLY_KEYS = frozenset(
         "seed",
         "init_state_index",
         "bddl_path",
+        "scene_variant",
+        "scene_variant_sha256",
+        "scene_variant_label",
     }
 )
 # Parts of public rows that are the program's own words (built from what it was given).
@@ -162,6 +167,18 @@ class EpisodePlan:
     monitor_source_sha256: str | None = None
     # The bundle a frozen check has to be: the bundle hash of the development episode it was frozen from.
     expected_bundle_hash: str | None = None
+    # The skill model of the episode (framework 0.8.0): its declaration with its SHA-256, the ordering of its
+    # search and the bounds of the campaign. With one, ``program`` holds the functions the declaration names and
+    # what runs is the program composed from both (:mod:`friday_agent.skill_model`): the planner is its entry.
+    skill_model: Path | None = None
+    skill_model_sha256: str | None = None
+    search_ordering: str | None = None
+    search_bounds: Bounds | None = None
+    # A registered variation of the scene (host-only): the task definition the simulator is built from in place
+    # of the suite's own, with its SHA-256 and the label it was registered under. The task and its criterion stay.
+    scene_variant: Path | None = None
+    scene_variant_sha256: str | None = None
+    scene_variant_label: str | None = None
 
     def __post_init__(self) -> None:
         if self.purpose not in PURPOSES:
@@ -176,6 +193,15 @@ class EpisodePlan:
             raise ValueError("a plan names its monitor by declaration, source and both digests, or names none")
         if type(self.max_recoveries) is not int or self.max_recoveries < 0:
             raise ValueError("max_recoveries must be a non-negative integer")
+        model = (self.skill_model, self.skill_model_sha256, self.search_ordering, self.search_bounds)
+        if any(value is not None for value in model):
+            if any(value is None for value in model):
+                raise ValueError("a plan names its skill model by declaration, digest, ordering and bounds, or names none")
+            if self.search_ordering not in ORDERINGS or not isinstance(self.search_bounds, Bounds):
+                raise ValueError(f"search_ordering is one of {ORDERINGS} and search_bounds the bounds of the campaign")
+        scene = (self.scene_variant, self.scene_variant_sha256, self.scene_variant_label)
+        if any(value is not None for value in scene) and any(value is None for value in scene):
+            raise ValueError("a plan names a variation of the scene by its file, its digest and its label, or names none")
         if self.init_mode not in INIT_MODES:
             raise ValueError(f"init_mode must be one of {INIT_MODES}")
         if not self.name or any(part in self.name for part in ("/", "\\", "..")) or self.name.startswith("."):
@@ -201,9 +227,14 @@ class EpisodePlan:
     def monitored(self) -> bool:
         return self.monitor_source is not None
 
+    @property
+    def planned(self) -> bool:
+        """Whether the episode runs a skill model under the planner."""
+        return self.skill_model is not None
+
     def describe(self) -> dict[str, Any]:
         told = dataclasses.asdict(self)
-        for name in ("program", "monitor_spec", "monitor_source"):
+        for name in ("program", "monitor_spec", "monitor_source", "skill_model", "scene_variant"):
             told[name] = None if told[name] is None else str(told[name])
         return told
 
@@ -464,6 +495,30 @@ def spec_from_json(text: str) -> MonitorSpec:
         raise ValueError(f"monitor_spec.json does not have the fields of a declaration: {error}") from error
 
 
+class SceneVariantRegistry:
+    """Upstream's task registry with the task definition replaced by a registered variation of the scene.
+
+    The variation is a file of the host: the suite's own definition of the
+    task with other initial regions for some things. The task, its language,
+    its goal and its saved states are the suite's; only the file the
+    simulator is built from differs. Upstream is not changed: its adapter
+    takes any registry that resolves a task.
+    """
+
+    def __init__(self, inner: Any, variant: Path) -> None:
+        self._inner = inner
+        self._variant = Path(variant)
+
+    def resolve(self, *arguments: Any, **options: Any) -> Any:
+        return dataclasses.replace(self._inner.resolve(*arguments, **options), bddl_path=self._variant)
+
+    def get_init_states(self, *arguments: Any, **options: Any) -> Any:
+        return self._inner.get_init_states(*arguments, **options)
+
+    def __getattr__(self, name: str) -> Any:
+        return getattr(self._inner, name)
+
+
 def real_adapter(plan: EpisodePlan, *, sink: Any, recorder: Any, monitors: tuple = ()) -> tuple[Any, Any]:
     """The gated adapter on upstream's ``OffScreenRenderEnv`` and the task of the plan.
 
@@ -473,7 +528,9 @@ def real_adapter(plan: EpisodePlan, *, sink: Any, recorder: Any, monitors: tuple
 
     from friday_agent.adapters.libero_gated import GatedLiberoAdapter
 
-    registry = LiberoSuiteRegistry()
+    registry: Any = LiberoSuiteRegistry()
+    if plan.scene_variant is not None:
+        registry = SceneVariantRegistry(registry, plan.scene_variant)
     metadata = registry.resolve(plan.suite, plan.task_id)
     if metadata.task_name != plan.task_name:
         raise PlanRefused((f"task_registry_differs:{metadata.task_name}",))
@@ -544,6 +601,9 @@ def protocol_check(host_directory: Path | str, public_directory: Path | str, *, 
         body = dict(row)
         if row.get("record") == "event" and row.get("event") in ("program_end", "run_manifest"):
             body = {key: value for key, value in row.items() if key not in (*_PROGRAM_OWN, "manifest")}
+        elif row.get("record") == "event" and row.get("event") == PLANNER_EVENT:
+            # A row of the planner's trace: the model's own names for its facts, roles and parameters.
+            body = {key: value for key, value in row.items() if key != "planner"}
         _host_only_keys(body, leaked)
         terminated = terminated or _flag_set(body, "terminated")
 
@@ -634,6 +694,31 @@ def run_plan(
     if source and found_digest != plan.program_sha256:
         reasons.append("program_is_not_the_one_the_plan_names")
         notes.append(f"found {found_digest}")
+    if plan.planned and source:
+        try:
+            model_text = plan.skill_model.read_text(encoding="utf-8")
+        except OSError as error:
+            model_text = ""
+            reasons.append("skill_model_not_readable")
+            notes.append(type(error).__name__)
+        if model_text and hashlib.sha256(model_text.encode()).hexdigest() != plan.skill_model_sha256:
+            reasons.append("skill_model_is_not_the_one_the_plan_names")
+        elif model_text:
+            try:
+                # What runs: the functions of the program and one call of the planner on the declaration.
+                source = compose(source, model_text, ordering=plan.search_ordering, bounds=plan.search_bounds)
+            except (ValueError, KeyError, TypeError, AttributeError) as error:
+                reasons.append("skill_model_not_usable")
+                notes.append(f"{type(error).__name__}: {error}"[:1500])
+    if plan.scene_variant is not None:
+        try:
+            scene_digest = hashlib.sha256(plan.scene_variant.read_bytes()).hexdigest()
+        except OSError as error:
+            scene_digest = ""
+            reasons.append("scene_variant_not_readable")
+            notes.append(type(error).__name__)
+        if scene_digest and scene_digest != plan.scene_variant_sha256:
+            reasons.append("scene_variant_is_not_the_one_the_plan_names")
     told_identity = dict(identity())
     reasons.extend(upstream_refusals(told_identity))
     if environment.get("MUJOCO_GL") != "egl" or not environment.get("MUJOCO_EGL_DEVICE_ID", "").isdigit():
@@ -729,6 +814,7 @@ def run_plan(
                     before_reset=before_reset,
                     feature_limits=feature_limits,
                     expected_bundle_hash=plan.expected_bundle_hash,
+                    planner=plan.planned,
                 )
                 summary.update(
                     valid=report.valid,

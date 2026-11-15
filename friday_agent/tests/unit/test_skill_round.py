@@ -1,0 +1,322 @@
+"""A round that asks for a skill model: what the actor is handed, the registered cases, the plans, the freeze."""
+
+from __future__ import annotations
+
+import dataclasses
+import hashlib
+import json
+
+import pytest
+
+from friday_agent import development, skill_model, skill_round
+from friday_agent.api import MOTION_TOOLS, public_tool_specs
+from friday_agent.development import revision_plan, take_output
+from friday_agent.isolation import planner
+from friday_agent.isolation.planner import Bounds
+from friday_agent.run import PLANNER_EVENT
+from friday_agent.trajectory import PLANNER_EVENT as EXPORTED_EVENT
+from support import Rig, valid_spec
+from test_development import LIMITS, Stage, _episode_on_record, _seed_plan
+
+REQUIREMENT = "Complete the requested task while avoiding unintended effects on other objects."
+# Words that would tell an actor what the operator knows of the first task. None of them is in a text it is handed.
+OPERATOR_WORDS = ("bottle", "wine", "handle", "cabinet", "relocat", "seed", "stall", "bowl", "cheese", "stove", "plate", "rack")
+
+
+def _task(**options) -> str:
+    fields = dict(
+        language="Do the task",
+        episodes=("0009", "0010", "0011"),
+        limits=LIMITS,
+        previous=True,
+        feedback=("Episode 0005: at its end the task was completed.",),
+        requirements=(REQUIREMENT,),
+        same_bundle=(("0009", "0010"),),
+        same_start=(("0010", "0011"),),
+        earlier_episodes=("0005",),
+        out_seeded=True,
+    )
+    fields.update(options)
+    return skill_round.task_text(**fields)
+
+
+# ----------------------------------------------------------------------------- the texts
+def test_the_task_asks_for_a_skill_model_and_names_nothing_of_the_scene_or_of_a_remedy():
+    text = _task()
+
+    for words in (
+        "will be run,\nunchanged, from several starts",
+        "a\nthing can stand at a place where no record shows it",
+        "The planner can only decide what your\n  model lets it decide",
+        "ranks candidates and never excludes",
+        "do\n   not settle on one cause",
+        "Nothing here says which is right",
+        "What worked in the records has to keep working",
+        "`episodes/0010/` and `episodes/0011/` started from the same start.",
+        "`episodes/0009/` and `episodes/0010/` ran the same program and the same monitor, unchanged.",
+        "`/work/out` already holds the code of your last hand-over",
+        f"> {REQUIREMENT}",
+        "You are not told whether an episode counts as a success",
+    ):
+        assert words in text, words
+    for name in ("program.py", "skill_model.json", "monitor.py", "monitor_spec.json", *skill_round.LEARNING_RECORDS):
+        assert f"`{name}`" in text
+    lowered = text.lower()
+    assert not [word for word in OPERATOR_WORDS if word in lowered]
+    assert development.task_text(
+        language="Do the task", episodes=("0009",), limits=LIMITS, previous=False, feedback=(), skill_model=True
+    ) == skill_round.task_text(language="Do the task", episodes=("0009",), limits=LIMITS, previous=False, feedback=())
+
+
+def test_the_guide_states_the_bounds_and_the_tools_of_the_campaign_and_nothing_of_the_task():
+    bounds = Bounds(max_depth=2, max_solver_calls=17, max_perception_calls=33, max_execution_attempts=5)
+    guide = skill_round.skill_guide(bounds)
+
+    flat = " ".join(guide.split())
+    assert "up to 2 skills deep" in flat and "at most 17 are served" in flat and "at most 33" in flat and "| skills executed | 5 |" in flat
+    for tool in (*planner.MOTION_TOOLS, *planner.SOLVER_TOOLS, *planner.PERCEPTION_TOOLS):
+        assert f"`{tool}`" in guide
+    assert "ordering `neutral`" in guide and "never excludes" in guide and "(support + 1) / (support + counterexamples + 2)" in guide
+    lowered = guide.lower()
+    assert not [word for word in OPERATOR_WORDS if word in lowered]
+
+
+def test_the_example_of_the_guide_is_a_hand_over_that_passes_the_check(tmp_path):
+    guide = skill_round.skill_guide(Bounds())
+    declaration = guide.split("```json\n", 1)[1].split("\n```", 1)[0]
+    program = guide.split("```python\n", 1)[1].split("```", 1)[0]
+    names = tuple(spec.name for spec in public_tool_specs(Rig(tmp_path).adapter))
+
+    assert json.loads(declaration) == skill_model.example_model() and program == skill_model.EXAMPLE_PROGRAM
+    assert skill_model.check(declaration, program, names) == []
+
+
+def test_the_tools_the_gate_knows_are_tools_of_the_public_api(tmp_path):
+    names = {spec.name for spec in public_tool_specs(Rig(tmp_path).adapter)}
+
+    assert planner.MOTION_TOOLS == MOTION_TOOLS
+    assert set(planner.MOTION_TOOLS) | set(planner.SOLVER_TOOLS) | set(planner.PERCEPTION_TOOLS) <= names
+    assert planner.ENTRY_POINT not in names  # the planner's entry is no tool of the host
+    assert PLANNER_EVENT == EXPORTED_EVENT
+
+
+# ------------------------------------------------------------------------- the workspace
+def _previous(stage: Stage) -> None:
+    """A session 0001 on record that handed over a program, a monitor and its documents."""
+    out = stage.prepare(session="0001", monitor_required=True).workspace / "out"
+    (out / "program.py").write_text("def run():\n    return 1\n\n\nresult = run()\n")
+    (out / "monitor.py").write_text("def monitor(a, b, c, d):\n    return {}\n")
+    (out / "monitor_spec.json").write_text(json.dumps(valid_spec().to_mapping()))
+    (out / "lessons.md").write_text("# lessons\n")
+    take_output(stage.where, "0001")
+
+
+def _prepared(stage: Stage, **options):
+    _previous(stage)
+    fields = dict(
+        session="0002",
+        previous_out=stage.where.host_only / "dev" / "0001" / "actor_out",
+        monitor_required=True,
+        skill_model=True,
+        search_bounds=Bounds(),
+        tool_names=("get_robot_state", "move_to_joints"),
+    )
+    fields.update(options)
+    return stage.prepare(**fields)
+
+
+def test_a_session_for_a_skill_model_is_handed_the_guide_and_the_code_of_its_last_hand_over_to_change(tmp_path):
+    stage = Stage(tmp_path)
+
+    handed = _prepared(stage)
+
+    workspace = handed.workspace
+    assert (workspace / "skill_guide.md").read_text() == skill_round.skill_guide(Bounds())
+    assert sorted(path.name for path in (workspace / "out").iterdir()) == ["monitor.py", "monitor_spec.json", "program.py"]
+    assert (workspace / "out" / "program.py").read_text() == (workspace / "previous" / "program.py").read_text()
+    assert not (workspace / "out" / "lessons.md").exists()  # the documents are written anew
+    manifest = handed.manifest
+    assert manifest["skill_model"] is True and manifest["out_seeded"] == ["program.py", "monitor.py", "monitor_spec.json"]
+    assert manifest["learning_records"] == list(skill_round.LEARNING_RECORDS) and manifest["search_bounds"] == Bounds().to_mapping()
+    assert "skill model" in (workspace / "task.md").read_text()
+    with pytest.raises(ValueError, match="bounds"):
+        stage.prepare(session="0003", skill_model=True)
+
+
+def _handed_over(stage: Stage, *, declaration: bool = True):
+    workspace = _prepared(stage).workspace
+    (workspace / "out" / "program.py").write_text(skill_model.EXAMPLE_PROGRAM)
+    if declaration:
+        (workspace / "out" / "skill_model.json").write_text(json.dumps(skill_model.example_model()))
+    take_output(stage.where, "0002")
+
+
+# ------------------------------------------------------------------------------ the plans
+def test_the_plan_of_a_skill_model_names_the_declaration_the_ordering_and_the_bounds(tmp_path):
+    stage = Stage(tmp_path)
+    _handed_over(stage)
+
+    plan = revision_plan(stage.where, session="0002", name="drawer-dev-0009", seed_plan=_seed_plan(stage), bounds=Bounds())
+
+    kept = stage.where.host_only / "dev" / "0002" / "actor_out"
+    assert plan.planned and plan.skill_model == kept / "skill_model.json" and plan.search_ordering == "guided"
+    assert plan.skill_model_sha256 == hashlib.sha256((kept / "skill_model.json").read_bytes()).hexdigest()
+    assert plan.search_bounds == Bounds() and plan.monitored
+    assert development.hand_over_refusals(plan, ("get_robot_state", "move_to_joints")) == []
+    neutral = revision_plan(stage.where, session="0002", name="x", seed_plan=_seed_plan(stage), ordering="neutral", bounds=Bounds())
+    assert neutral.search_ordering == "neutral" and neutral.skill_model_sha256 == plan.skill_model_sha256
+    with pytest.raises(ValueError, match="bounds of the campaign"):
+        revision_plan(stage.where, session="0002", name="x", seed_plan=_seed_plan(stage))
+
+
+def test_a_session_that_was_asked_for_a_skill_model_and_handed_over_none_has_nothing_to_run(tmp_path):
+    stage = Stage(tmp_path)
+    _handed_over(stage, declaration=False)
+
+    with pytest.raises(ValueError, match="handed over no skill_model.json"):
+        revision_plan(stage.where, session="0002", name="drawer-dev-0009", seed_plan=_seed_plan(stage), bounds=Bounds())
+
+
+def test_what_is_wrong_with_a_hand_over_is_told_before_an_episode(tmp_path):
+    stage = Stage(tmp_path)
+    _handed_over(stage)
+    kept = stage.where.host_only / "dev" / "0002" / "actor_out"
+    broken = skill_model.example_model()
+    broken["skills"][0]["execute"] = "press_now"
+    (kept / "skill_model.json").write_text(json.dumps(broken))
+    plan = revision_plan(stage.where, session="0002", name="drawer-dev-0009", seed_plan=_seed_plan(stage), bounds=Bounds())
+
+    found = development.hand_over_refusals(plan, ("get_robot_state", "move_to_joints"))
+
+    assert found == ["skill `press`.execute: program.py defines no function `press_now` at its top level"]
+
+
+# ------------------------------------------------------------------------------ the cases
+def _registered(stage: Stage, tmp_path):
+    scene = tmp_path / "clear.bddl"
+    scene.write_text("(define (problem clear))")
+    return skill_round.register_cases(
+        stage.where.host_only,
+        "round-4",
+        situations={
+            "as-recorded": {"variation": "the suite's own definition", "intent": "what the records show still works", "scene": None},
+            "clear": {"variation": "one thing starts elsewhere", "intent": "the direct sequence is chosen", "scene": str(scene)},
+        },
+        cases={
+            "dev-clear": {"situation": "clear", "seed": 1, "group": "development"},
+            "val-1": {"situation": "as-recorded", "seed": 9, "group": "validation"},
+            "val-2": {"situation": "clear", "seed": 11, "group": "validation"},
+            "spare-1": {"situation": "clear", "seed": 14, "group": "spare"},
+        },
+        by="Agent A",
+        note="before any episode of the round",
+        clock=lambda: 100.0,
+    ), scene
+
+
+def test_the_cases_of_a_round_are_registered_once_with_each_start_in_one_group(tmp_path):
+    stage = Stage(tmp_path)
+
+    told, scene = _registered(stage, tmp_path)
+
+    path = stage.where.host_only / "dev" / "cases-round-4.json"
+    assert json.loads(path.read_text()) == told and (path.stat().st_mode & 0o777) == 0o600
+    assert told["situations"]["clear"]["scene_sha256"] == hashlib.sha256(scene.read_bytes()).hexdigest()
+    assert told["situations"]["as-recorded"]["scene"] is None and told["time"] == 100.0
+    with pytest.raises(FileExistsError):
+        _registered(stage, tmp_path)
+    for cases, said in (
+        ({"a": {"situation": "clear", "seed": 1, "group": "development"}, "b": {"situation": "clear", "seed": 1, "group": "validation"}}, "already registered as a"),
+        ({"a": {"situation": "elsewhere", "seed": 1, "group": "development"}}, "a registered situation"),
+        ({"a": {"situation": "clear", "seed": 1, "group": "test"}}, "a group"),
+    ):
+        with pytest.raises(ValueError, match=said):
+            skill_round.register_cases(
+                stage.where.host_only, "round-5", situations={"clear": {"variation": "v", "intent": "i", "scene": None}}, cases=cases, by="A", note="n"
+            )
+
+
+def test_a_development_episode_starts_from_a_development_case_and_never_from_a_validation_case(tmp_path):
+    stage = Stage(tmp_path)
+    _handed_over(stage)
+    _told, scene = _registered(stage, tmp_path)
+
+    plan = revision_plan(
+        stage.where, session="0002", name="drawer-dev-0010", seed_plan=_seed_plan(stage), case=("round-4", "dev-clear"), bounds=Bounds()
+    )
+
+    assert (plan.seed, plan.scene_variant, plan.scene_variant_label) == (1, scene, "clear")
+    assert plan.scene_variant_sha256 == hashlib.sha256(scene.read_bytes()).hexdigest()
+    assert "development case dev-clear of round-4 (situation clear)" in plan.note
+    for name in ("val-2", "spare-1"):
+        with pytest.raises(ValueError, match="it is not run as development"):
+            revision_plan(stage.where, session="0002", name="x", seed_plan=_seed_plan(stage), case=("round-4", name), bounds=Bounds())
+    with pytest.raises(ValueError, match="not a registered case"):
+        revision_plan(stage.where, session="0002", name="x", seed_plan=_seed_plan(stage), case=("round-4", "val-9"), bounds=Bounds())
+    with pytest.raises(ValueError, match="not both"):
+        revision_plan(stage.where, session="0002", name="x", seed_plan=_seed_plan(stage), case=("round-4", "dev-clear"), seed=2, bounds=Bounds())
+
+
+# ------------------------------------------------------------------- freezing and checks
+def _frozen(stage: Stage, tmp_path):
+    _handed_over(stage)
+    _registered(stage, tmp_path)
+    plan = revision_plan(stage.where, session="0002", name="drawer-dev-0009", seed_plan=_seed_plan(stage), bounds=Bounds())
+    _episode_on_record(stage, plan, bundle="a" * 64)
+    asked: list = []
+
+    def named(other):
+        asked.append(other)
+        return "c" * 64
+
+    frozen = development.freeze_bundle(
+        stage.where, session="0002", episode="drawer-dev-0009", by="Agent A", note="n", label="round-4", bundle_hash_of=named
+    )
+    return plan, frozen, asked
+
+
+def test_a_skill_model_is_frozen_with_its_declaration_and_its_bundle_under_each_ordering(tmp_path):
+    stage = Stage(tmp_path)
+
+    plan, frozen, asked = _frozen(stage, tmp_path)
+
+    assert frozen["skill_model_sha256"] == plan.skill_model_sha256 and frozen["bundle_hash"] == "a" * 64
+    assert frozen["bundle_hash_by_ordering"] == {"guided": "a" * 64, "neutral": "c" * 64}
+    assert frozen["search_bounds"] == Bounds().to_mapping()
+    (other,) = asked  # the same plan under the other ordering, and nothing else changed
+    assert other == dataclasses.replace(plan, search_ordering="neutral")
+
+
+def test_a_check_runs_the_frozen_skill_model_on_a_validation_case_under_either_ordering(tmp_path):
+    stage = Stage(tmp_path)
+    plan, _frozen_record, _ = _frozen(stage, tmp_path)
+
+    def check(**options):
+        return development.check_plan(stage.where, name="round4-val", seed_plan=_seed_plan(stage), label="round-4", bounds=Bounds(), **options)
+
+    guided = check(seed=None, case=("round-4", "val-2"))
+    assert guided.purpose == "frozen_check" and guided.expected_bundle_hash == "a" * 64 and guided.search_ordering == "guided"
+    assert (guided.seed, guided.scene_variant_label) == (11, "clear") and guided.skill_model_sha256 == plan.skill_model_sha256
+    neutral = check(seed=None, case=("round-4", "val-2"), ordering="neutral")
+    assert neutral.expected_bundle_hash == "c" * 64 and neutral.search_ordering == "neutral" and neutral.seed == 11
+    spare = check(seed=None, case=("round-4", "spare-1"))
+    assert spare.seed == 14 and "spare case spare-1" in spare.note
+    plain = check(seed=9)
+    assert plain.seed == 9 and plain.scene_variant is None
+    with pytest.raises(ValueError, match="it is not run as validation or spare"):
+        check(seed=None, case=("round-4", "dev-clear"))
+    with pytest.raises(ValueError, match="names its start"):
+        check(seed=None)
+
+
+def test_a_frozen_program_has_no_ordering(tmp_path):
+    stage = Stage(tmp_path)
+    from test_development import _handed_over_with_monitor
+
+    plan = _handed_over_with_monitor(stage)
+    _episode_on_record(stage, plan)
+    development.freeze_bundle(stage.where, session="0001", episode="drawer-dev-0004", by="Agent A", note="n")
+
+    with pytest.raises(ValueError, match="no ordering"):
+        development.check_plan(stage.where, seed=2, name="check", seed_plan=_seed_plan(stage), ordering="neutral")
+    assert development.check_plan(stage.where, seed=2, name="check", seed_plan=_seed_plan(stage)).expected_bundle_hash == "b" * 64

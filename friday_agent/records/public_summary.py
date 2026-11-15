@@ -18,6 +18,59 @@ def scan(value, path, found):
             scan(v, path + [str(i)], found)
 
 
+def planner_summary(rows):
+    """What the planner of a skill model did (framework 0.8.0), from the `skill_search` rows of the public record; None without one."""
+    trace = [(r.get("step_index"), r["planner"]) for r in rows if r.get("event") == "skill_search"]
+    if not trace:
+        return None
+    told = {"start": None, "observations": [], "searches": [], "steps": [], "revisions": [], "goal_observed": None, "end": None}
+    bindings = {}
+    for step, p in trace:
+        kind = p.get("kind")
+        if kind == "start":
+            told["start"] = {key: p.get(key) for key in ("ordering", "bounds", "skills")}
+        elif kind == "observation":
+            told["observations"].append({"step_index": step, "index": p.get("index"), "focus": p.get("focus"), "facts_known": sorted(p.get("facts") or {}),
+                                         "unknown": p.get("unknown"), "error": p.get("error")})
+        elif kind == "search":
+            passes = []
+            for one in p.get("passes") or []:
+                considered = one.get("considered") or []
+                passes.append({
+                    "limit": one.get("limit"), "expansions": one.get("expansions"), "stopped_by": one.get("stopped_by"),
+                    "considered": len(considered) + (one.get("considered_omitted") or 0),
+                    "candidates": [
+                        {"depth": c.get("depth"), "after": len(c.get("after") or []), "skill": c.get("skill"), "key": c.get("key"),
+                         "excluded_by": c.get("excluded_by"), "estimate": c.get("estimate"), "goal": (c.get("goal") or {}).get("status"),
+                         "predicted": c.get("predicted"),
+                         "conditions": [{"name": x["name"], "kind": x["kind"], "basis": x["basis"], "status": x["status"], "weight": x["weight"],
+                                         "evidence": x["evidence"], "reads": x["reads"]} for x in c.get("conditions") or []]}
+                        for c in considered if "generator_error" not in c],
+                    "generator_errors": [{"skill": c.get("skill"), "error": c.get("generator_error")} for c in considered if "generator_error" in c],
+                    "complete": [{"skills": [x["skill"] for x in q["steps"]], "estimate": q["estimate"], "cost_steps": q["cost_steps"]} for q in one.get("complete") or []],
+                    "unknown_names_to_observe": one.get("unknown_names_to_observe"),
+                })
+            chosen = p.get("chosen")
+            told["searches"].append({"step_index": step, "index": p.get("index"), "why": p.get("why"), "solver_calls": p.get("solver_calls"),
+                                     "perception_calls": p.get("perception_calls"), "passes": passes,
+                                     "chosen": None if chosen is None else {"skills": [x["skill"] for x in chosen["steps"]], "estimate": chosen["estimate"],
+                                                                            "cost_steps": chosen["cost_steps"], "bindings": [x["binding"] for x in chosen["steps"]]}})
+        elif kind == "step_start":
+            bindings[p.get("index")] = p.get("binding")
+        elif kind == "step":
+            told["steps"].append({"step_index": step, "index": p.get("index"), "skill": p.get("skill"), "binding": bindings.get(p.get("index")),
+                                  "execution": p.get("execution"), "effects": p.get("effects"), "completion": p.get("completion"),
+                                  "deviations": p.get("deviations"), "invalidated": p.get("invalidated"), "judgement": p.get("judgement"),
+                                  "episode_over": p.get("episode_over")})
+        elif kind == "revision":
+            told["revisions"].append({"step_index": step, **{key: p.get(key) for key in ("index", "after_judgement", "remainder_of_last_plan", "new_plan")}})
+        elif kind == "goal_observed":
+            told["goal_observed"] = {"step_index": step, "evidence": p.get("evidence"), "finish": p.get("finish"), "finish_error": p.get("finish_error")}
+        elif kind == "end":
+            told["end"] = {"step_index": step, **{key: p.get(key) for key in ("goal_observed", "why", "plans", "counters")}}
+    return told
+
+
 def summarise(public_dir):
     rows = [json.loads(l) for l in (public_dir / "record.jsonl").read_text().splitlines()]
     kinds = {}
@@ -36,6 +89,9 @@ def summarise(public_dir):
             # The program's own words (its result, what it printed, its calls) and the manifest are not
             # the host's: a program may call a key of its own "done", as the one of 2026-11-13 16:06 did.
             body = {key: value for key, value in row.items() if key not in ("result", "stdout", "calls", "manifest")}
+        elif row.get("event") == "skill_search":
+            # A row of the planner's trace (framework 0.8.0): the model's own names for its facts and parameters.
+            body = {key: value for key, value in row.items() if key != "planner"}
         scan(body, [str(row.get("seq"))], found)
     ctx = reset["observation"]["task_context"]
     # What the monitors of the episode judged and asked for (public rows; added 2026-11-13 for monitored episodes).
@@ -67,6 +123,7 @@ def summarise(public_dir):
             entry["valid"] += int(bool(r.get("valid")))
             entry["sources"][str(r.get("source"))] = entry["sources"].get(str(r.get("source")), 0) + 1
     return {
+        "planner": planner_summary(rows),
         "monitor_judgements": judged,
         "monitor_requests": asked,
         "monitor_features": features,

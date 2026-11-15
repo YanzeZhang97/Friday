@@ -156,6 +156,21 @@ def _moved(new: np.ndarray, base: np.ndarray, skip_leading: int) -> dict[str, An
     }
 
 
+def _keep_frames(recorder: Any, directory: Path) -> None:
+    """Write the frames of the reset beside the host record of a start: the operator's look at the scene, host-only."""
+    from PIL import Image
+
+    reset = next((row for row in recorder.rows if row.get("record") == "reset"), None)
+    observation = (reset or {}).get("observation")
+    cameras = (observation.get("cameras") if isinstance(observation, Mapping) else getattr(observation, "cameras", None)) or {}
+    for name, camera in cameras.items():
+        rgb = camera.get("rgb") if isinstance(camera, Mapping) else getattr(camera, "rgb", None)
+        if isinstance(rgb, np.ndarray):
+            path = directory / f"start-{name}.png"
+            Image.fromarray(rgb).save(path)
+            os.chmod(path, 0o600)
+
+
 def main(arguments: list[str] | None = None) -> int:
     """``python -m friday_agent.init_audit --run-root R --label L --seeds 4,5 --used NAME[,NAME...] [--launch]``."""
     from friday_agent.libero_episode import plans, real_adapter
@@ -169,7 +184,12 @@ def main(arguments: list[str] | None = None) -> int:
     parser.add_argument("--plan", default="drawer-collection", help="the plan whose task, initial mode and limits the starts are of")
     parser.add_argument("--tolerance", type=float, default=1e-4, help="states closer than this in every entry are one start")
     parser.add_argument("--launch", action="store_true", help="reset the simulator; without it nothing is started")
+    parser.add_argument("--scene", type=Path, help="a variation of the scene: the task definition the starts are built from (host-only)")
+    parser.add_argument("--scene-label", help="the label the variation is to be registered under")
+    parser.add_argument("--frames", action="store_true", help="keep the first frame of each start beside its host record (host-only)")
     options = parser.parse_args(arguments)
+    if (options.scene is None) != (options.scene_label is None):
+        parser.error("a variation of the scene is given by --scene and --scene-label")
     if not options.label or not all(part.isalnum() for part in options.label.split("-")):
         parser.error("an audit is labelled by letters, digits and '-'")
     seeds = [int(item) for item in options.seeds.split(",") if item.strip()]
@@ -181,6 +201,15 @@ def main(arguments: list[str] | None = None) -> int:
         print(json.dumps({"label": options.label, "seeds": seeds, "used": used_names, "directory": str(directory), "launched": False}, indent=1))
         return 0
     plan = plans()[options.plan]
+    if options.scene is not None:
+        import hashlib
+
+        plan = dataclasses.replace(
+            plan,
+            scene_variant=options.scene,
+            scene_variant_sha256=hashlib.sha256(options.scene.read_bytes()).hexdigest(),
+            scene_variant_label=options.scene_label,
+        )
     used = {name: start_state(host_only / name)["sim_state"] for name in used_names}
     directory.mkdir(parents=True, mode=0o700)  # FileExistsError: an audit is made once under its label
     started = time.time()
@@ -191,18 +220,26 @@ def main(arguments: list[str] | None = None) -> int:
             told[f"seed-{seed}"] = {"skipped": "the audit's wall clock was used up"}
             continue
         name = f"seed-{seed}"
+        recorder = MemoryPublicRecorder()
         adapter, metadata = real_adapter(
             dataclasses.replace(plan, seed=seed, name=f"init-audit-{options.label}-{name}", purpose="host_preflight"),
             sink=DiskHostSink(directory / name),
-            recorder=MemoryPublicRecorder(),
+            recorder=recorder,
         )
-        told[name] = reset_only(adapter, metadata, seed)  # the task as the episode runner passes it
+        try:
+            told[name] = reset_only(adapter, metadata, seed)  # the task as the episode runner passes it
+        except Exception as error:  # noqa: BLE001 - a start the simulator cannot build is a finding of the audit
+            told[name] = {"seed": seed, "reset_failed": f"{type(error).__name__}: {error}"[:500]}
+            continue
         new[name] = start_state(directory / name)["sim_state"]
+        if options.frames:
+            _keep_frames(recorder, directory / name)
     result = audit(new, used, tolerance=options.tolerance)
     reference = next(iter(used.values()), None)
     result.update(
         label=options.label,
         plan=options.plan,
+        scene_variant=None if options.scene is None else {"file": str(options.scene), "sha256": plan.scene_variant_sha256, "label": options.scene_label},
         seeds=seeds,
         resets=len(new),
         wall_clock_s=time.time() - started,

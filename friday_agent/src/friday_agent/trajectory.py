@@ -64,7 +64,8 @@ from friday_agent.rows import load_array, read_rows
 STRIP_PX = 28
 CHECK_ALPHABET = "BCDFGHJKLMNPQRSTVWXZ23456789"  # no vowels and no look-alikes: a code is never a word
 PRIMARY = "primary"
-_OTHER_EVENTS = ("run_manifest", "provider_call", "program_end", "episode_end")
+PLANNER_EVENT = "skill_search"  # one row of the trace of the planner that ran a skill model (friday_agent.run)
+_OTHER_EVENTS = ("run_manifest", "provider_call", "program_end", "episode_end", PLANNER_EVENT)
 
 
 @dataclasses.dataclass(frozen=True)
@@ -465,6 +466,11 @@ def export_trajectory(
         (out / "trace/features-recomputed.jsonl").write_text(
             "".join(json.dumps(item, sort_keys=True, allow_nan=False) + "\n" for item in recomputed), encoding="utf-8"
         )
+    planner_rows = _planner_rows(record)
+    if planner_rows:
+        (out / "trace/search.jsonl").write_text(
+            "".join(json.dumps(readable(row), sort_keys=True, allow_nan=False) + "\n" for row in planner_rows), encoding="utf-8"
+        )
     others = [row for row in record.rows if row["record"] == "event" and row.get("event") not in _OTHER_EVENTS]
     if others:
         (out / "trace/other-events.jsonl").write_text(
@@ -523,7 +529,9 @@ def export_trajectory(
     (out / "INDEX.md").write_text(_index_text(index, run), encoding="utf-8")
     (out / "digest.md").write_text(digest_text(record, episode), encoding="utf-8")
     (out / "README.md").write_text(
-        _readme(run, linking, coded=check_key is not None, monitored=bool(record.monitors), recomputed=bool(recomputed)),
+        _readme(
+            run, linking, coded=check_key is not None, monitored=bool(record.monitors), recomputed=bool(recomputed), planned=bool(planner_rows)
+        ),
         encoding="utf-8",
     )
     return Export(index=index, codes=codes)
@@ -537,6 +545,77 @@ def _events_of(row: Mapping[str, Any]) -> str:
 def _cell(value: Any, limit: int = 220) -> str:
     text = " ".join(str(value).split()).replace("|", "/")
     return text if len(text) <= limit else text[: limit - 3] + "..."
+
+
+def _planner_rows(record: _Record) -> list[dict[str, Any]]:
+    """The rows of the planner's trace, each with the control step it was written at."""
+    return [
+        {"step_index": row.get("step_index"), **dict(row.get("planner") or {})}
+        for row in record.rows
+        if row["record"] == "event" and row.get("event") == PLANNER_EVENT
+    ]
+
+
+def _planner_digest(rows: list[dict[str, Any]]) -> list[str]:
+    """What the planner of a skill model did, in a short table; it restates rows of ``trace/search.jsonl``."""
+    if not rows:
+        return []
+    start = next((row for row in rows if row.get("kind") == "start"), {})
+    end = next((row for row in reversed(rows) if row.get("kind") == "end"), None)
+    lines = [
+        "## What the planner did",
+        "",
+        f"Ordering `{start.get('ordering')}`. One line per search, executed skill and revision; `trace/search.jsonl` has every",
+        "candidate, condition, prediction and check in full.",
+        "",
+        "| step | what | detail |",
+        "| --- | --- | --- |",
+    ]
+    for row in rows:
+        kind, step = row.get("kind"), row.get("step_index")
+        if kind == "observation":
+            facts = row.get("facts") or {}
+            lines.append(
+                f"| {step} | observation {row.get('index')}{' (for ' + ', '.join(row['focus']) + ')' if row.get('focus') else ''} | "
+                f"{len(facts)} facts known, unknown: {', '.join(row.get('unknown') or []) or 'none'}"
+                f"{'; error: ' + _cell(row['error']) if row.get('error') else ''} |"
+            )
+        elif kind == "search":
+            passes = row.get("passes") or []
+            considered = sum(len(told.get("considered") or []) + (told.get("considered_omitted") or 0) for told in passes)
+            complete = sum(len(told.get("complete") or []) for told in passes)
+            chosen = row.get("chosen")
+            sequence = "none" if chosen is None else " -> ".join(step_["skill"] for step_ in chosen["steps"])
+            estimate = "" if chosen is None else f" (estimate {chosen['estimate']}, {chosen['cost_steps']:g} steps expected)"
+            lines.append(
+                f"| {step} | search {row.get('index')} | {considered} candidates considered in {len(passes)} pass{'es' if len(passes) != 1 else ''}, "
+                f"{complete} complete sequences; chosen: {sequence}{estimate}; {_cell(row.get('why'))} |"
+            )
+        elif kind == "step":
+            execution = row.get("execution") or {}
+            effects = ", ".join(f"{effect['fact']} {effect['verdict']}" for effect in row.get("effects") or []) or "no predicted fact"
+            deviations = "; deviations: " + "; ".join(_cell(item.get("what"), 80) for item in row["deviations"]) if row.get("deviations") else ""
+            lines.append(
+                f"| {step} | executed `{row.get('skill')}` | execution {execution.get('status')}"
+                f"{' (' + str(execution['reason']) + ')' if execution.get('reason') else ''}; {effects}{deviations}; judged {row.get('judgement')} |"
+            )
+        elif kind == "revision":
+            lines.append(
+                f"| {step} | revision {row.get('index')} | after a step judged {row.get('after_judgement')}: "
+                f"{' -> '.join(row.get('new_plan') or []) or 'nothing'} in place of {' -> '.join(row.get('remainder_of_last_plan') or []) or 'nothing'} |"
+            )
+        elif kind == "goal_observed":
+            lines.append(f"| {step} | goal observed | {_cell(row.get('evidence'))} |")
+    if end is not None:
+        counters = end.get("counters") or {}
+        shown = ", ".join(
+            f"{name} {counters.get(name)}"
+            for name in ("searches", "candidates", "generator_calls", "condition_evaluations", "solver_calls_planning", "perception_calls_planning", "execution_attempts", "revisions")
+        )
+        lines += ["", f"The planner ended: {_cell(end.get('why'))}. Counts: {shown}.", ""]
+    else:
+        lines += ["", "The planner wrote no `end` row: it did not run to its end.", ""]
+    return lines
 
 
 def digest_text(record: _Record, episode: Mapping[str, Any]) -> str:
@@ -558,6 +637,7 @@ def digest_text(record: _Record, episode: Mapping[str, Any]) -> str:
         f"{episode.get('control_steps')} control steps. The program ended `{(episode.get('program') or {}).get('ending')}`.",
         "",
     ]
+    lines += _planner_digest(_planner_rows(record))
     if not record.monitors:
         lines += ["No monitor judged in this episode.", ""]
         return "\n".join(lines)
@@ -698,7 +778,9 @@ def _index_text(index: Mapping[str, Any], run: Mapping[str, Any]) -> str:
     return "\n".join(lines)
 
 
-def _readme(run: Mapping[str, Any], linking: str, *, coded: bool, monitored: bool = False, recomputed: bool = False) -> str:
+def _readme(
+    run: Mapping[str, Any], linking: str, *, coded: bool, monitored: bool = False, recomputed: bool = False, planned: bool = False
+) -> str:
     height, width = run["camera_size"]
     code = (
         "and a four-character check code at its right end. When you rely on an image, quote its check code "
@@ -726,6 +808,16 @@ def _readme(run: Mapping[str, Any], linking: str, *, coded: bool, monitored: boo
             "of each candidate as `monitor_guide.md` now defines it, computed from the mask and the depth image the "
             "record keeps of that request (`recomputed: false` with a reason where that could not be done). The values "
             "in `trace/other-events.jsonl` are what the monitor was given when the episode ran |\n"
+        )
+    if planned:
+        monitor_rows += (
+            "| `trace/search.jsonl` | the trace of the planner that ran the skill model, one row per event with the control "
+            "step it happened at: `start` (the ordering, the bounds, each skill's conditions and effects with their "
+            "reliabilities), `observation` (the facts `observe` returned), `search` (every candidate that was considered "
+            "with the status and evidence of each condition, the facts each check read, the predicted facts, the estimate; "
+            "the complete sequences; the one that was chosen and why), `step_start` and `step` (how the skill's execution "
+            "ended, each predicted fact beside the observed one, the completion and deviation checks, the judgement), "
+            "`revision`, `goal_observed`, `end` (the counts of the episode) |\n"
         )
     return f"""# How to read this episode
 

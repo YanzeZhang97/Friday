@@ -6,7 +6,12 @@ process in sight. It speaks the wire format on the pipes.
 
 ``program`` mode: wait for one program and its tool names, run the program
 with ASPIRE v1's ``ProgramExecutor``, unchanged, on stand-ins that send each
-tool call to the host and return its answer, and send the result back.
+tool call to the host and return its answer, and send the result back. A
+program that was composed from a skill model (``planner`` in the request) is
+given one more name, the entry of the planner (:mod:`.planner`), and its
+stand-ins pass the planner's gate first: no tool while the source is loaded,
+no control step outside a skill's execution. The planner runs here, in this
+process; the rows of its trace go to the host as notes.
 
 ``monitors`` mode: load monitor sources on request and answer one judgement
 per request, each monitor with the short-term state it keeps here.
@@ -28,10 +33,10 @@ from typing import Any
 
 import numpy as np
 from cap_harness.errors import ApiError, ErrorCode
-from cap_harness.registry import ToolRegistry
+from cap_harness.registry import SHARED_PUBLIC_TOOL_NAMES, ToolRegistry
 from cap_harness.runtime import ProgramExecutionResult, ProgramExecutor
 
-from . import loading, wire
+from . import loading, planner, wire
 
 LOG_BYTES = 16 * 1024 * 1024
 # The reductions and selections of an array that are warmed before a source runs.
@@ -134,11 +139,46 @@ def _stand_in(channel: Channel, name: str):
     return tool
 
 
+def _gated(gate: planner.ToolGate, name: str, tool: Any):
+    def gated(*args: Any, **kwargs: Any) -> Any:
+        gate.before(name)  # raises when the present phase of the planner may not call this tool
+        result = tool(*args, **kwargs)
+        gate.after(name, result)
+        return result
+
+    gated.__name__ = tool.__name__
+    return gated
+
+
+def _planner_entry(channel: Channel, gate: planner.ToolGate):
+    started: list[bool] = []
+
+    def note(row: dict[str, Any]) -> None:
+        try:
+            told = wire.frame({"op": "note", "row": row})
+        except wire.WireError:
+            told = wire.frame({"op": "note", "row": {"kind": str(row.get("kind")), "unsendable": True}})
+        channel.send_frame(told)
+
+    def run_skill_model(model: Any, options: Any) -> Any:
+        if started:
+            raise RuntimeError("the planner is the entry of the episode: it runs once")
+        started.append(True)
+        return planner.run_skill_model(model, options, gate=gate, note=note)
+
+    return run_skill_model
+
+
 def serve_program(channel: Channel) -> None:
     request = channel.receive()
-    registry = ToolRegistry()
+    gate = planner.ToolGate() if request.get("planner") is True else None
+    # The entry of the planner is a name of this process only: the host serves no tool of that name.
+    registry = ToolRegistry() if gate is None else ToolRegistry(shared_public_names=(*SHARED_PUBLIC_TOOL_NAMES, planner.ENTRY_POINT))
     for name, layer, capability in request["tools"]:
-        registry.add(name, _stand_in(channel, name), layer=layer, capability=capability, public=True)
+        tool = _stand_in(channel, name)
+        registry.add(name, tool if gate is None else _gated(gate, name, tool), layer=layer, capability=capability, public=True)
+    if gate is not None:
+        registry.add(planner.ENTRY_POINT, _planner_entry(channel, gate), layer="friday", capability="planning", public=True)
     outcome = ProgramExecutor(registry).execute_program(request["source"])
     try:
         answer = wire.frame({"op": "result", "result": outcome})

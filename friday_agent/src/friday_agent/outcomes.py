@@ -39,6 +39,7 @@ from typing import Any
 from friday_agent.completion_score import score_completion
 from friday_agent.recording import PUBLIC_RECORD
 from friday_agent.rows import read_rows
+from friday_agent.trajectory import PLANNER_EVENT
 
 CANCEL_WINDOW_STEPS = 10  # the control steps before a cancel over which the registered joint's change is told
 OBJECT_LISTS = (
@@ -111,6 +112,56 @@ def cancellations(
     return found
 
 
+def search_told(public_rows: Sequence[Mapping[str, Any]]) -> dict[str, Any] | None:
+    """What the planner of a skill model did in a run, from the rows of its trace in the public record; None without one.
+
+    The sequences it chose, each executed skill with its binding, how its
+    execution ended and how it was judged, the revisions, and the counts of
+    the search: candidates, generator calls, condition evaluations, solver
+    and perception calls while observing and searching, executed skills.
+    """
+    rows = [row["planner"] for row in public_rows if row.get("event") == PLANNER_EVENT and isinstance(row.get("planner"), Mapping)]
+    if not rows:
+        return None
+    start = next((row for row in rows if row.get("kind") == "start"), {})
+    end = next((row for row in reversed(rows) if row.get("kind") == "end"), None)
+    searches = [row for row in rows if row.get("kind") == "search"]
+    starts = {row.get("index"): row for row in rows if row.get("kind") == "step_start"}
+    return {
+        "ordering": start.get("ordering"),
+        "ran_to_its_end": end is not None,
+        "goal_observed": None if end is None else end.get("goal_observed"),
+        "why_it_ended": None if end is None else end.get("why"),
+        "plans": [
+            None if row.get("chosen") is None else [step["skill"] for step in row["chosen"]["steps"]] for row in searches
+        ],
+        "estimates": [None if row.get("chosen") is None else row["chosen"].get("estimate") for row in searches],
+        "widened": [len(row.get("passes") or ()) > 1 for row in searches],
+        "candidates_considered": sum(
+            len(told.get("considered") or ()) + (told.get("considered_omitted") or 0) for row in searches for told in row.get("passes") or ()
+        ),
+        "steps": [
+            {
+                "skill": row.get("skill"),
+                "binding": (starts.get(row.get("index")) or {}).get("binding"),
+                "execution": (row.get("execution") or {}).get("status"),
+                "reason": (row.get("execution") or {}).get("reason"),
+                "effects": {effect["fact"]: effect["verdict"] for effect in row.get("effects") or ()},
+                "deviations": [item.get("what") for item in row.get("deviations") or ()],
+                "judgement": row.get("judgement"),
+            }
+            for row in rows
+            if row.get("kind") == "step"
+        ],
+        "revisions": [
+            {"after": row.get("after_judgement"), "from": row.get("remainder_of_last_plan"), "to": row.get("new_plan")}
+            for row in rows
+            if row.get("kind") == "revision"
+        ],
+        "counters": None if end is None else dict(end.get("counters") or {}),
+    }
+
+
 def outcome_row(host_directory: Path | str, public_directory: Path | str, *, window_steps: int = CANCEL_WINDOW_STEPS) -> dict[str, Any]:
     """What is on record of one run, each thing apart from the others. Nothing is written."""
     host_directory = Path(host_directory)
@@ -120,6 +171,8 @@ def outcome_row(host_directory: Path | str, public_directory: Path | str, *, win
         "run": host_directory.name,
         "purpose": plan.get("purpose"),
         "seed": plan.get("seed"),
+        "situation": plan.get("scene_variant_label"),  # a registered variation of the scene; None: the suite's own
+        "search_ordering": plan.get("search_ordering"),  # of a skill model; None: a fixed program
         "bundle_hash": summary.get("bundle_hash"),
         "framework_version": ((summary.get("identity") or {}).get("framework") or {}).get("version"),
         "valid": summary.get("valid"),
@@ -173,7 +226,9 @@ def outcome_row(host_directory: Path | str, public_directory: Path | str, *, win
         }
         for name, told in completion["monitors"].items()
     }
-    row["cancellations"] = cancellations(read_rows(public_directory, PUBLIC_RECORD), motion, disturbance, window_steps=window_steps)
+    public_rows = read_rows(public_directory, PUBLIC_RECORD)
+    row["cancellations"] = cancellations(public_rows, motion, disturbance, window_steps=window_steps)
+    row["search"] = search_told(public_rows)
     row["objects"] = None
     if disturbance is not None:
         row["objects"] = {

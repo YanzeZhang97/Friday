@@ -1,0 +1,560 @@
+"""What an actor is handed in a round that asks for a skill model, and the cases such a round is run on.
+
+The task of the session (:func:`task_text`) and the guide to the interface
+(:func:`skill_guide`) are generic: they say how a skill model is written and
+how the planner uses it, and nothing of what the model of a task should
+contain. No thing of a scene, no cause and no remedy is named. The example
+of the guide is about three joints of an arm (:mod:`friday_agent.skill_model`).
+
+The cases of a round (:func:`register_cases`) are the host's: the starts on
+which what is handed over is developed and the starts that are kept for
+validation, each a seed and, where the scene is varied, the registered
+variation of the task definition. They are registered once, before any
+episode of the round, with the variation of the scene and what each
+situation is meant to test. No role is handed that record.
+"""
+
+from __future__ import annotations
+
+import hashlib
+import json
+import os
+import time
+from collections.abc import Mapping, Sequence
+from pathlib import Path
+from typing import Any
+
+from friday_agent import FRAMEWORK_VERSION
+from friday_agent.isolation.planner import (
+    AFTER_CANCEL,
+    HARD_BASES,
+    MOTION_TOOLS,
+    PERCEPTION_TOOLS,
+    SOFT_BASES,
+    SOLVER_TOOLS,
+    Bounds,
+)
+from friday_agent.skill_model import EXAMPLE_PROGRAM, MODEL_FILE, example_model
+
+# What a session that hands over a skill model hands over with it (the user's instruction of 2026-11-14,
+# about 20:55 CST, items 2 and 8): its explanations of what the records leave open, its changes, what it
+# expects of the next runs and what it would use again.
+LEARNING_RECORDS = ("diagnosis.md", "changes.md", "expected_outcomes.md", "lessons.md")
+# The code of the last hand-over that a session finds in `/work/out` and changes in place.
+SEEDED_CODE = ("program.py", "monitor.py", "monitor_spec.json")
+GROUPS = ("development", "validation", "spare")
+
+
+def _named(names: Sequence[str]) -> str:
+    quoted = [f"`episodes/{name}/`" for name in names]
+    return quoted[0] if len(quoted) == 1 else ", ".join(quoted[:-1]) + " and " + quoted[-1]
+
+
+def task_text(
+    *,
+    language: str,
+    episodes: Sequence[str],
+    limits: Mapping[str, Any],
+    previous: bool,
+    feedback: Sequence[str],
+    requirements: Sequence[str] = (),
+    same_bundle: Sequence[Sequence[str]] = (),
+    same_start: Sequence[Sequence[str]] = (),
+    earlier_episodes: Sequence[str] = (),
+    out_seeded: bool = False,
+) -> str:
+    """The task of an actor session that hands over a skill model.
+
+    It says what a skill model is for, what the session is given and what it
+    hands over. ``same_start`` names groups of handed episodes that started
+    from one start (the host knows it; the frames show it). The task names no
+    thing of the scene, no cause of anything in a record, no skill, no
+    condition and no value.
+    """
+    one = len(episodes) == 1
+    lines = [
+        "# Development task for the actor",
+        "",
+        "The robot is a Franka arm at a table, with one camera that looks at the scene (`agentview`) and one in",
+        f'its hand (`robot0_eye_in_hand`). It is told: "{language}".',
+        "",
+        f"You are given the records of {len(episodes)} finished episode{'' if one else 's'} of this task. What you hand over now will be run,",
+        "unchanged, from several starts of this task, among them starts that are in none of the records you are",
+        "given. Where things stand in the scene differs from start to start, and by more than in the records: a",
+        "thing can stand at a place where no record shows it. A start can therefore call for other actions, or",
+        "for fewer, than the records show. During an episode nothing calls you or any other model.",
+        "",
+        "## What is new in this session",
+        "",
+        "Until now you handed over a program: one sequence of actions, fixed when you wrote it. From now on you",
+        "hand over a **skill model**. Its skills are represented apart from each other, each with the things and",
+        "the parameters it can be bound to at run time, the conditions under which you expect it to work, the",
+        "effects you expect of it, and its checks. A planner that is part of the framework, the same for every",
+        "task, is what runs: it observes through your functions, searches over the candidates, conditions and",
+        "effects of your skills for a short sequence that is predicted to reach the goal, executes it one skill at",
+        "a time and compares each skill with what you predicted. `skill_guide.md` describes all of it and gives a",
+        "complete example. Read it before you write.",
+        "",
+        "- Which skills there are is for you to decide, from your records. The planner can only decide what your",
+        "  model lets it decide. An action that some starts need and others do not, or that can be bound to",
+        "  different things or with different parameters, can be chosen at run time only if it is a skill of its",
+        "  own, with a condition or an effect that tells the cases apart. One skill that does everything leaves the",
+        "  planner nothing to choose, and so does one fixed sequence cut into pieces that always run in one order.",
+        "- A condition that you learned from records, or that you suppose, ranks candidates and never excludes",
+        "  one. For every claim of the model say which records support it, which speak against it, and where it",
+        "  was never tried: the planner counts them.",
+        "- Everything runs as code on the public observations, the public tools and the fixed perception modules.",
+        "",
+        "## What you are given",
+        "",
+        "- `api.md`: the Python a program may use and its public tools, with their signatures and descriptions.",
+        "- `skill_guide.md`: how a skill model is written, checked and run, with an example.",
+        "- `monitor_guide.md`: how a monitor is written and declared. A monitor stays required.",
+        f"- {_named(episodes)}: the finished episode{'' if one else 's'}, each exported from its public record. Read `README.md`",
+        "  there first. `digest.md` is a short table of what the monitor judged: start there. `source/program.py` is",
+        "  the program that ran. The images are PNG files: your Read tool shows them to you.",
+    ]
+    for group in same_bundle:
+        lines.append(f"- {_named(group)} ran the same program and the same monitor, unchanged.")
+    for group in same_start:
+        lines.append(f"- {_named(group)} started from the same start.")
+    if previous:
+        lines.append("- `previous/`: what you handed over in your last session (your documents, your program, your monitor).")
+    if out_seeded:
+        lines += [
+            f"- `/work/out` already holds the code of your last hand-over ({', '.join(f'`{name}`' for name in SEEDED_CODE)}). Change these",
+            "  files in place with your Edit tool; a file you leave as it is is handed over as it is.",
+        ]
+    if feedback:
+        lines.append("- `feedback.md`: what you are told of earlier episodes besides their records.")
+        if earlier_episodes:
+            lines += [
+                f"  It speaks of {', '.join(earlier_episodes)}: episodes you were given in earlier sessions under these names.",
+                "  Their records are not handed again; what you wrote about them is in `previous/`.",
+            ]
+    lines += [
+        "",
+        f"The limits of an episode: {limits['step_budget']} control steps, the {limits['settle_steps']} settle steps of the "
+        f"reset included; {int(limits['wall_clock_s'] // 60)} minutes of wall clock; one run. The bounds of the planner are in",
+        "`skill_guide.md`.",
+        "",
+    ]
+    if requirements:
+        single = len(requirements) == 1
+        lines += [
+            f"## {'A requirement' if single else 'Requirements'} given by the user",
+            "",
+            f"Besides the instruction, every episode has to meet {'this requirement' if single else 'these requirements'}, given by the user:",
+            "",
+            *(f"> {text}" for text in requirements),
+            "",
+            "Nothing here names a thing in the scene, a place or a remedy.",
+            "",
+        ]
+    lines += [
+        "## What to do",
+        "",
+        "1. Read the records as evidence. Start from each `digest.md`. Where a run went otherwise than the other runs",
+        "   of its bundle, or otherwise than you expected in your last session (`previous/expected_outcomes.md`), do",
+        "   not settle on one cause: give the explanations you consider, the evidence for and against each, and the",
+        "   observation in a later record that would tell them apart. Nothing here says which is right. If the",
+        "   records do not decide, say so; a change you make then names the explanation it rests on.",
+        "2. Write the skill model: `program.py` with the functions and `skill_model.json` with the declaration",
+        "   (`skill_guide.md`). The roles and parameters that stay open until run time, the candidates, the",
+        "   conditions (those you cannot judge from an observation say `unknown`), the predicted effects and what",
+        "   depends on them, and the checks of progress, completion and deviation are yours to derive from the",
+        "   records. What worked in the records has to keep working: from a start like those of the records the",
+        "   model should come to do what your last program did, unless the records give a reason to do otherwise.",
+        "3. Keep what the model claims apart from what it has seen: an effect is a prediction until an observation",
+        "   confirms it, and the scope of every claim says where it was never tried.",
+        "4. The monitor keeps its contract (`monitor_guide.md`): it judges from the public observations and is not",
+        "   told which skill is running. Keep your monitor as it is unless the records, or the fact that the",
+        "   sequence of actions is now chosen at run time, require a change; give the evidence for each change.",
+        "   Checks for an effect on something else in the scene that is not wanted stay part of what you hand over.",
+        "5. Write into `/work/out`, the files that run first:",
+        "   - `program.py`: the functions of the skill model and nothing that runs by itself: no tool is called",
+        "     while the file is loaded. The planner is the only entry.",
+        f"   - `{MODEL_FILE}`: the declaration. It is checked against `program.py` before an episode, and a hand-over",
+        "     that is refused does not run: compare it field by field with the guide.",
+        "   - `monitor.py` and `monitor_spec.json`: required, checked as before.",
+        "   - `diagnosis.md`: item 1. The runs you looked at, the explanations you considered for what differs, the",
+        "     evidence for and against each (steps, recorded values, images with their check codes: four characters",
+        "     at the right end of the strip below the image), what would tell them apart, and what you could not explain.",
+        "   - `changes.md`: what became of your last program (which part is now which skill, what was dropped, what",
+        "     is new) and every change of the monitor and its declaration, each with its evidence.",
+        "   - `expected_outcomes.md`: what you expect when the model runs. For a start like those of the records and",
+        "     for starts that differ from them in ways you can think of: which sequence you expect the planner to",
+        "     choose and why, what `trace/search.jsonl` and `digest.md` of that run will show, and which conditions",
+        "     you expect to be `unknown`. Say where you expect the model to fail. Write each expectation so that the",
+        "     record of the run can show it right or wrong.",
+        "   - `lessons.md`: what you learned in this session that you would use again, each as a rule with the",
+        "     conditions under which it applies, the evidence it comes from and what would refute it.",
+        "",
+        "The session is bounded in time and in what it may use, and it is the only one before the model runs. What",
+        "is in `/work/out` when it ends is what is taken: have the files that run complete before you write the",
+        "documents, and keep the documents short.",
+        "",
+        "In every document keep apart what the records show and what you suppose. Mark a statement **verified**",
+        "when a record shows it, and name the record (file, step, value, or image with its check code). Mark it",
+        "**hypothesis** when the records agree with it and do not show it, and say what observation would confirm",
+        "or refute it. You cannot run code in this session: how what you write now will behave is a hypothesis",
+        "until a run shows it.",
+        "",
+        "You are not told whether an episode counts as a success, except for what `feedback.md` says when it is",
+        "there, and nothing else in `/work` says it: do not guess it. Report what the record shows.",
+    ]
+    if requirements:
+        lines.append("You are not told how an episode is judged against what the user requires either.")
+    lines.append("")
+    return "\n".join(lines)
+
+
+def skill_guide(bounds: Bounds) -> str:
+    """How a skill model is written and run: the interface, what the planner does with each part, the bounds, an example."""
+    example = json.dumps(example_model(), indent=1)
+    quoted = lambda names: ", ".join(f"`{name}`" for name in names)  # noqa: E731
+    return f"""# How a skill model is written and how it runs (framework {FRAMEWORK_VERSION})
+
+A skill model is two files: `program.py` (functions) and `{MODEL_FILE}` (the declaration that names them).
+Nothing in the declaration is a comment: every part is read by the planner and changes what runs.
+
+## 1. What runs in an episode
+
+The planner is the only entry of the episode. It is generic code of the framework and knows nothing of the
+task. It calls your functions:
+
+1. `observe` returns the facts of the scene as your code can tell them from the public observations.
+2. If your `goal` check holds on these facts, `finish` runs once (when you declare one) and the planner ends.
+3. Otherwise it searches. From the observed facts it asks every skill for candidates (bindings of its roles
+   and parameters), judges each candidate by the skill's conditions, applies the skill's predicted effects,
+   and goes on from the predicted facts, up to {bounds.max_depth} skills deep. A sequence whose predicted facts
+   satisfy `goal` is complete.
+4. It chooses one complete sequence (section 5) and executes its first skill only.
+5. It observes again, compares what the skill predicted with what is observed (section 6), and goes back to 2.
+
+Every search starts from the newest observation, so a binding is never older than the last executed skill.
+
+What follows from this:
+
+- Which skills run, in which order and bound to what is decided at run time, from the declaration.
+- A skill is put before another only when it predicts a fact that a condition of the later skill, or the goal,
+  reads, and that condition comes out better for it. A skill without a declared effect prepares nothing.
+- A skill is left out when the conditions of the others already hold on the observed facts: a sequence
+  without it then has the same or a better estimate and costs fewer steps.
+
+## 2. `program.py`
+
+Functions and constants only. No tool may be called while the file is loaded: the call is refused and the
+program fails. Each function is called by the planner in one of its phases:
+
+| function | called as | phase | may call |
+| --- | --- | --- | --- |
+| `observe` | `observe(previous, focus)` | observe | every tool that sends no control step |
+| `goal.check` | `check(facts)` | search | the same |
+| a skill's `candidates` | `candidates(facts, limit, history)` | search | the same |
+| a condition's `check` | `check(facts, binding)` | search | the same |
+| an effect's `predict` | `predict(facts, binding)` | search | the same |
+| a skill's `execute` | `execute(facts, binding)` | execute | every tool |
+| `checks.completion`, `checks.deviation` | `f(before, after, binding)` | check | every tool that sends no control step |
+| `finish` | `finish(facts)` | finish | every tool |
+
+- The tools that send control steps are {quoted(MOTION_TOOLS)}. Outside `execute` and `finish` a call of one
+  raises an exception: looking and planning do not move the robot. An observation that needs the arm to move
+  is a skill.
+- While observing, searching and checking, the calls of {quoted(SOLVER_TOOLS)} are counted and at most
+  {bounds.max_solver_calls} are served in an episode; the calls of {quoted(PERCEPTION_TOOLS)} likewise, at most
+  {bounds.max_perception_calls}. One call more raises an exception. Inside `execute` and `finish` they are not bounded.
+- A function that raises does not end the episode. `observe`: no facts. `candidates`: none. A `check`: `unknown`.
+  `predict`: nothing predicted. `execute`: the skill counts as failed. The trace says what was raised.
+- Within one search a `candidates` function is called once for the facts it read; when another point of the
+  search has the same values for them, its result is used again. Work that is the same for every candidate
+  belongs in `candidates`.
+- The names of the module live for the whole episode: a dictionary at the top level keeps what one function
+  wants another to find (as your programs did).
+- `facts` is not a dictionary. `facts.get(name)` returns the value of a fact, or `None` when it is not known
+  (`facts.get(name, default)` returns the default then); `facts.known(name)`; `facts.source(name)` is
+  `"observed"`, `"predicted"` or `None`; `facts.evidence(name)`; `facts.names()`. You cannot change it.
+
+## 3. Facts
+
+`observe(previous, focus)` returns a dictionary: the name of a fact to its value, or to
+`{{"value": ..., "evidence": "..."}}`. A value is plain data: numbers, texts, `True`/`False`, lists and dictionaries
+of these (convert a `Pose` or an array). A value of `None`, or leaving the name out, means **not known**. Do
+not fill in a remembered number for what was not observed in this episode: say `None`.
+
+`previous` holds the facts of the last observation and is read like `facts` in section 2 (`None` at the first
+observation); a fact you carry over from it says so in its evidence. `focus` is `None`, or a list of fact names the planner asks you to look at again (section 5);
+return all facts, as always.
+
+A fact is **observed** (returned by `observe` in this episode) or **predicted** (returned by an effect during a
+search). Predicted facts exist inside a search only and never become observed ones.
+
+## 4. The declaration `{MODEL_FILE}`
+
+```
+{{
+ "schema": 1,
+ "task": "<the instruction, word for word>",
+ "facts": {{"<name>": "<what it means, frame and unit, how it is observed>", ...}},
+ "observe": "<function>",
+ "goal": {{"check": "<function>", "meaning": "<from which facts the goal is judged>"}},
+ "finish": "<function>" or null,
+ "skills": [ <skill>, ... ]
+}}
+```
+
+`goal.check(facts)` returns `{{"status": "holds" | "fails" | "unknown", "evidence": "..."}}`. It judges the goal
+of the task as you can observe it; it does not change the task. During a search it is called on predicted
+facts too. `finish(facts)` runs once when the goal holds on observed facts: use it for whatever has to
+happen then, for instance sending control steps while your monitor looks (a monitor is called only while
+control steps are sent).
+
+A skill:
+
+```
+{{
+ "name": "<lower_case>",
+ "does": "<what it does>",
+ "roles": {{"<role>": "<which observed thing can fill it>", ...}},
+ "parameters": {{"<parameter>": "<what is chosen at run time, and from what>", ...}},
+ "candidates": "<function>",
+ "conditions": [ <condition>, ... ],
+ "effects": [ <effect>, ... ],
+ "execute": "<function>",
+ "checks": {{"progress": [ <watch>, ... ], "completion": "<function>" or null, "deviation": "<function>" or null}},
+ "cost_steps": <the control steps it usually takes>
+}}
+```
+
+- **`candidates(facts, limit, history)`** returns a list of at most `limit` bindings, your best first:
+  `{{"roles": {{...}}, "parameters": {{...}}, "evidence": "..."}}`, plain data. `roles` binds each role to an observed
+  thing (its name among the facts, or its values); `parameters` are the numbers and choices the execution will
+  use. A candidate is identified by its roles and parameters, numbers to four decimals. `history` lists the
+  skills executed so far in this episode, each with its binding, how its execution ended and how it was
+  judged (section 6): use it to offer something else after a failure. Return an empty list when the skill
+  has nothing to act on.
+- **A condition** is a claim about when the skill works:
+
+  ```
+  {{"name": "...", "claim": "<what is claimed>", "kind": "required" | "advisory",
+   "basis": {" | ".join(f'"{basis}"' for basis in HARD_BASES + SOFT_BASES)},
+   "check": "<function>", "observe": ["<fact>", ...],
+   "support": ["<record>", ...], "counterexamples": ["<record>", ...], "scope": "<where it was seen to hold, where it was never tried>"}}
+  ```
+
+  `check(facts, binding)` returns `{{"status": "holds" | "fails" | "unknown", "evidence": "..."}}`. Return `unknown`
+  whenever the facts do not let you tell. Only a `required` condition whose basis is {quoted(HARD_BASES)}
+  excludes a candidate, and only when it `fails` (not when it is `unknown`): use it for what cannot be
+  otherwise, such as a pose the solver finds no joints for. A condition whose basis is {quoted(SOFT_BASES)}
+  never excludes, whatever its `kind`: it lowers the estimate of the candidate (section 5). `support` and
+  `counterexamples` list records ("0007 step 1340: ..."), one entry per record; their numbers set how much the
+  condition weighs. `observe` (optional) names facts to look at again when the condition is `unknown`.
+- **An effect** is a prediction of what is true after the skill:
+
+  ```
+  {{"name": "...", "claim": "...", "predict": "<function>", "tolerance": <number> or {{"<fact>": <number>}},
+   "needed_by": ["goal", "<skill>.<condition>", ...],
+   "support": [...], "counterexamples": [...], "scope": "..."}}
+  ```
+
+  `predict(facts, binding)` returns a dictionary of the facts it predicts with their values (`None`: the fact
+  will not be known afterwards). Predict what the conditions of other skills and the goal read. After the
+  skill ran, each predicted fact is compared with the observed one: numbers (also inside lists and
+  dictionaries) agree within `tolerance`, everything else when equal. `needed_by` says which condition of
+  which skill, or the goal, rests on the effect.
+- **`execute(facts, binding)`** does the skill with the tools and returns
+  `{{"status": "done" | "failed" | "cancelled", "evidence": "...", "reason": "<the monitor's reason when cancelled>"}}`.
+  It deals with the results of its actions as a program does (`api.md`): an action the monitor cancelled, an
+  episode that ended. When the episode has ended it returns; the planner then stops.
+- **`checks`**. `progress` lists what is watched while the skill runs: `{{"watch": "<what, and what it shows>",
+  "by": "monitor" | "program", "on_cancel": {{"reason": "<reason>", "then": {" | ".join(f'"{then}"' for then in AFTER_CANCEL)}}}}}`. When `execute`
+  returns `cancelled` with a `reason`, the planner looks the reason up here: `check` means the skill is judged
+  by its effects and checks like one that returned `done` (a cancel that is the normal end of the skill);
+  `failed`, or a reason that is not listed, means it failed. `completion(before, after, binding)` returns a
+  status like a condition, from the facts before and after the skill. `deviation(before, after, binding)`
+  returns a list of `{{"what": "...", "evidence": "..."}}` for everything that changed and should not have (an
+  empty list when nothing did); this is where a check for an unwanted effect on something else belongs.
+
+## 5. How a sequence is chosen
+
+Every claim has a reliability from its records: `(support + 1) / (support + counterexamples + 2)`. No record:
+0.5. Two for and none against: 0.75. Eight for and one against: 0.82.
+
+The estimate of a sequence is the product of one factor per condition of its steps, times one for the goal:
+
+| the condition | factor |
+| --- | --- |
+| holds, judged on observed facts only | 1 |
+| holds, and read a predicted fact | the reliability of the effect that predicted it |
+| fails (and does not exclude) | 1 - its reliability |
+| unknown | 1 - its reliability / 2 |
+| the goal, reached through predicted facts | the reliability of the effects it read |
+
+A step of this episode that did what it predicted counts as one more record for the effects of its skill; one
+that failed or deviated counts as one more against them.
+
+The complete sequence with the best estimate is chosen. Among sequences within {bounds.tie_margin} of the best, the
+one with the lowest sum of `cost_steps` is taken, then the shorter one, then your order of candidates. A sequence
+that failed in this episode with the same bindings is not chosen again while another is complete.
+
+Unknown conditions do two things besides lowering an estimate. Before anything is executed, the facts that
+unknown conditions of a first step name under `observe` are asked for (`observe(previous, focus)`), at most
+{bounds.max_focus_observations} times in an episode, and the search is repeated. And when the best estimate stays below
+{bounds.widen_below}, the search is repeated once with `limit` = {bounds.max_candidates} in place of {bounds.initial_candidates}.
+
+**The same hand-over is also run with the ordering `neutral`**, as a comparison: the estimates and your order
+of candidates are then not used; the shortest complete sequence is taken, candidates in an arbitrary fixed
+order. Everything else is the same. `required` conditions and the checks after a skill are therefore all
+that protects such a run.
+
+## 6. After a skill ran
+
+The planner observes and writes down, for the step:
+
+- how `execute` ended;
+- each predicted fact beside the observed one: `confirmed`, `contradicted`, or `not_observed`;
+- the `completion` status and the list of `deviation`s;
+- the judgement: `failed` (execution failed or was cancelled for a reason that means failure, a prediction
+  was contradicted, or `completion` fails), `deviated` (a deviation), `unconfirmed` (a predicted fact was not
+  observed, or `completion` is unknown), else `as_predicted`.
+
+Then it searches again from the observed facts. When the new sequence is not the rest of the last one, or the
+step failed or deviated, that is a revision.
+
+## 7. Bounds of an episode
+
+| | |
+| --- | --- |
+| skills in one sequence | {bounds.max_depth} |
+| candidates asked of a generator | {bounds.initial_candidates}, then {bounds.max_candidates} |
+| generator calls in one pass of a search | {bounds.max_expansions} |
+| solver calls while observing, searching and checking | {bounds.max_solver_calls} |
+| perception calls while observing, searching and checking | {bounds.max_perception_calls} |
+| skills executed | {bounds.max_execution_attempts} |
+| revisions | {bounds.max_revisions} |
+| observations for unknown conditions | {bounds.max_focus_observations} |
+
+When a bound on executed skills or revisions is reached the planner ends, whatever is observed. The step budget
+and the wall clock of the episode are as before. `observe` runs once at the start and once after every executed
+skill, so its perception calls add up: {bounds.max_perception_calls} in all.
+
+## 8. What the record of an episode will show
+
+`trace/search.jsonl` holds the planner's trace: the observations, every candidate that was considered with the
+status and the evidence of each condition and the facts each check read, the predicted facts, the estimates,
+the sequence that was chosen and why, each executed step with its predictions beside the observations, the
+revisions and the counts. `digest.md` gives it in a few lines. You will be handed these records.
+
+## 9. Before an episode
+
+The hand-over is checked without running it: the declaration against this guide, every function it names
+against `program.py` (defined at the top level, with the arguments it is called with), the source against the
+Python a program may use (`api.md`), and that no tool is called at the top level. A hand-over that is refused
+does not run.
+
+## 10. An example
+
+It is about three joints of an arm and nothing else: "pressing" (turning a joint) counts only while the arm
+is "raised" (the first joint turned). From a start where the arm is down the planner chooses `raise_arm`, then
+`press` with the joint the records speak for; from a start where it is already raised, `press` alone.
+
+`{MODEL_FILE}`:
+
+```json
+{example}
+```
+
+`program.py`:
+
+```python
+{EXAMPLE_PROGRAM}```
+"""
+
+
+# --------------------------------------------------------------------------------- cases
+def cases_path(host_only: Path, label: str) -> Path:
+    if not isinstance(label, str) or not label or not all(part.isalnum() for part in label.split("-")):
+        raise ValueError("the cases of a round are labelled by letters, digits and '-'")
+    return Path(host_only) / "dev" / f"cases-{label}.json"
+
+
+def register_cases(
+    host_only: Path,
+    label: str,
+    *,
+    situations: Mapping[str, Mapping[str, Any]],
+    cases: Mapping[str, Mapping[str, Any]],
+    by: str,
+    note: str,
+    clock: Any = time.time,
+) -> dict[str, Any]:
+    """Register the cases of a round, once, before any episode of it: the situations and the starts.
+
+    ``situations`` maps a label to what the scene is (``variation``: a text),
+    what it is meant to test (``intent``: a text) and the registered task
+    definition it is built from (``scene``: a file of the host, or ``None``
+    for the suite's own). ``cases`` maps the name of a case to its
+    ``situation``, its ``seed`` and its ``group``: ``development``,
+    ``validation`` or ``spare``. A start (situation and seed) is in one group
+    only: a start that is kept for validation cannot be developed on.
+    """
+    for name, value in (("by", by), ("note", note)):
+        if not isinstance(value, str) or not value.strip():
+            raise ValueError(f"the registration of cases needs {name}")
+    told_situations: dict[str, Any] = {}
+    for name, situation in situations.items():
+        if not all(isinstance(situation.get(key), str) and situation[key].strip() for key in ("variation", "intent")):
+            raise ValueError(f"situation {name}: a variation of the scene and an intent, each a text")
+        scene = situation.get("scene")
+        entry: dict[str, Any] = {"variation": situation["variation"], "intent": situation["intent"], "scene": None, "scene_sha256": None}
+        if scene is not None:
+            path = Path(scene)
+            entry.update(scene=str(path), scene_sha256=hashlib.sha256(path.read_bytes()).hexdigest())
+        told_situations[name] = entry
+    starts: dict[tuple[str, int], str] = {}
+    told_cases: dict[str, Any] = {}
+    for name, case in cases.items():
+        situation, seed, group = case.get("situation"), case.get("seed"), case.get("group")
+        if situation not in told_situations or type(seed) is not int or seed < 0 or group not in GROUPS:
+            raise ValueError(f"case {name}: a registered situation, a seed and a group ({', '.join(GROUPS)})")
+        if (situation, seed) in starts:
+            raise ValueError(f"case {name}: the start is already registered as {starts[(situation, seed)]}")
+        starts[(situation, seed)] = name
+        told_cases[name] = {"situation": situation, "seed": seed, "group": group}
+    told = {
+        "entry": "cases_registered",
+        "label": label,
+        "situations": told_situations,
+        "cases": told_cases,
+        "by": by,
+        "note": note,
+        "time": clock(),
+        "framework_version": FRAMEWORK_VERSION,
+    }
+    path = cases_path(host_only, label)
+    path.parent.mkdir(parents=True, exist_ok=True, mode=0o700)
+    descriptor = os.open(path, os.O_WRONLY | os.O_CREAT | os.O_EXCL, 0o600)  # FileExistsError: registered once
+    with os.fdopen(descriptor, "w", encoding="utf-8") as stream:
+        json.dump(told, stream, indent=1, sort_keys=True)
+        stream.write("\n")
+    return told
+
+
+def case_start(host_only: Path, label: str, name: str, *, groups: Sequence[str]) -> dict[str, Any]:
+    """The start of a registered case as fields of an episode plan; ``ValueError`` when it is not one of ``groups``."""
+    path = cases_path(host_only, label)
+    if not path.is_file():
+        raise ValueError(f"no cases are registered under {label}")
+    registered = json.loads(path.read_text(encoding="utf-8"))
+    case = registered["cases"].get(name)
+    if case is None:
+        raise ValueError(f"{name} is not a registered case of {label}")
+    if case["group"] not in groups:
+        raise ValueError(f"{name} is a {case['group']} case of {label}: it is not run as {' or '.join(groups)}")
+    situation = registered["situations"][case["situation"]]
+    start: dict[str, Any] = {"seed": case["seed"]}
+    if situation["scene"] is not None:
+        start.update(
+            scene_variant=Path(situation["scene"]), scene_variant_sha256=situation["scene_sha256"], scene_variant_label=case["situation"]
+        )
+    return {"start": start, "situation": case["situation"], "group": case["group"]}

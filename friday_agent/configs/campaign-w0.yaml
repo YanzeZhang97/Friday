@@ -25,6 +25,7 @@ recorded:
     - "the user's ruling of 2026-11-13 ('2. Do it'): a second small subscription rehearsal, to try the corrections of framework 0.2.1"
     - "the user's instruction of 2026-11-13, about 14:45 CST (PROJECT.md D41; in full in docs/agents/agent-a.md A-0053), items 2 to 4: the development clock is amended, monitoring parameters are the monitor declarations' own"
     - "the user's instruction of 2026-11-14, about 00:55 CST (PROJECT.md D43; in full in docs/agents/agent-a.md A-0057), item 4 and the last paragraph: the shared allowance is raised to 3,000,000 with every earlier charge retained; a second development round of four hours and at most three episodes; the frozen checks keep 120 minutes and the final report 60; implementation effort xhigh"
+    - "the user's instruction of 2026-11-14, about 20:55 CST (PROJECT.md D46; in full in docs/agents/agent-a.md A-0061), items 3, 4, 7 and 8: the next milestone is a small, executable demonstration of searchable and composable skill models learned from experience; the framework provides a generic, bounded local search and interface checks, the actor the skills, candidate generators, conditions and effects; a fourth development round of four hours with at most three development episodes; the allowance stays at 4,500,000"
     - "the user's instruction of 2026-11-14, about 17:30 CST (PROJECT.md D45; in full in docs/agents/agent-a.md A-0059), items 1 and 4: the shared allowance is raised to 4,500,000 with every earlier charge retained; a third development round of four hours and at most three episodes; a report is compiled from the actor's learning records and the structured results, without a full-trace report-only session by default"
 
 # Decision 1. Who builds Friday. Never an experimental role.
@@ -139,6 +140,18 @@ development_clock:
       waiting_counts_once_started: true
       previous_clock_preserved: true
       charges_and_history_retained: true
+    # The user's instruction of 2026-11-14, about 20:55 CST, item 8: a fourth round on the same
+    # terms, for the skill-model milestone. Round 3's window ran from 2026-11-14 18:16:42 to
+    # 22:16:42 CST and stays in the ledger as it is. The allowance is not raised for this round.
+    - round: 4
+      date: "2026-11-14"
+      hours: 4
+      development_episodes: 3
+      starts_at: earlier_of_first_actor_session_or_development_reset_after_readiness_checkpoint
+      preparation_counts: false
+      waiting_counts_once_started: true
+      previous_clock_preserved: true
+      charges_and_history_retained: true
 
 # Runbook, section 4, kept by the user's instruction of 2026-11-14 (item 4): after development
 # the frozen checks have 120 minutes and the final report 60, each counted from entering the
@@ -176,6 +189,37 @@ monitoring:
     perception_requests_per_episode: 200
     perception_timeout_s: 5.0
     min_steps_between_perception_requests: 5
+
+# The user's instruction of 2026-11-14, about 20:55 CST, items 3, 4 and 7. An actor hands over
+# a skill model (parameterized skills with their candidates, conditions, predicted effects and
+# checks, each claim with its records and its scope); a generic, bounded local search that the
+# framework provides selects bindings, parameters and a short sequence of skills from public
+# observations at run time and revises the rest of a plan, within bounds, when what is observed
+# contradicts what was predicted. No model is called and no state of the simulator is read. A
+# learned or uncertain condition lowers an estimate and never excludes a candidate. The bounds
+# are the operator's provisional values and hold under both orderings; `neutral` is the
+# ordering of the paired check (same skills, candidates and bounds; the estimates a model's
+# records give and the order in which it lists its candidates are not used).
+skill_search:
+  mechanism_provided_by: framework
+  skills_candidates_conditions_effects_supplied_by: actor
+  online_model_calls: 0
+  simulator_state_access: false
+  orderings: [guided, neutral]
+  learned_conditions_exclude_candidates: false
+  predicted_effects_kept_apart_from_observed_facts: true
+  bounds:
+    max_depth: 3                 # skills in one sequence
+    initial_candidates: 3        # candidates a generator is asked for in the first pass of a search
+    max_candidates: 6            # and in the second pass, when the first leaves doubt
+    max_expansions: 24           # generator calls in one pass
+    max_solver_calls: 60         # per episode, while observing and searching
+    max_perception_calls: 120    # per episode, while observing and searching
+    max_execution_attempts: 4    # skills executed in one episode
+    max_revisions: 2             # per episode
+    max_focus_observations: 2    # observations made for an unknown condition, per episode
+    widen_below: 0.5             # a best estimate below this asks for the longer candidate lists
+    tie_margin: 0.05             # estimates this close are taken as equal: the cheaper sequence wins
 
 # Decision 6 is the scope of the first implementation; it is recorded in the framework
 # register (friday_agent/README.md) with the framework version.
