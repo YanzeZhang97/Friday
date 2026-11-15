@@ -63,6 +63,14 @@ results, without a report-only session over the full traces by default; validati
 starts 4 to 8 after the whole bundle is frozen. Framework 0.7.0 carries these terms and is committed
 before any development run of the round. See "Round 3: terms and preparation".
 
+**Addition, 2026-11-14 20:13 CST: round 3 has run (framework 0.7.1, commits `4c183b7` and `3ee6f4e`).**
+One actor session (0005, 571,678 tokens) diagnosed from the public records of four runs why its monitor
+had declared in some and not in others, and handed over a revised monitor and program with its
+learning records. The hand-over ran in the round's three development episodes from the three known
+starts and ended as declared in each; the bundle was frozen and run unchanged on the registered starts
+4 to 8, where it ended as declared on four and undeclared on one. The earlier frozen bundle was run on
+the same five starts as a baseline. The records of this round are not committed yet. See "Round 3".
+
 ## What is in it
 
 | Module | What it does |
@@ -1463,6 +1471,254 @@ frozen checks are as before. This is a rule of the protocol in the harness; it s
 task, the scene or a remedy.
 
 Tests, 2026-11-14 18:10 CST: **1709 passed**, ruff clean.
+
+## Round 3, 2026-11-14 evening (framework 0.7.1)
+
+The user's instruction of 2026-11-14 about 17:30 CST (`docs/agents/agent-a.md` A-0059; `PROJECT.md`
+D45). Terms and preparation are in "Round 3: terms and preparation" above. This section records what
+ran. As before, what only the host knows (the benchmark's criterion, the measurements of the other
+objects, the registered references, the outcome tables) is not in this repository: it is in the run
+directory (`host_only/reports/round-3-report.md` and the `round-3-*-outcomes.json` tables) and was told
+to the user in chat. Public records of the round: `records/2026-11-14-round-3/`.
+
+### 1. Ledger
+
+Appended 2026-11-14 18:06:40 CST, after commit `4c183b7` (backup of the 42 earlier lines:
+`ledger.jsonl.before-2026-11-14-evening-amendments`; the first 42 lines are byte-identical after the
+round): `allowance_amendment` 3,000,000 to 4,500,000 (2,907,032 charged before);
+`development_round` 3. Readiness checkpoint 18:16:32. **Window of round 3: 18:16:42 to 22:16:42 CST**,
+opened by the actor session. Three development resets (18:43:56, 18:50:15, 18:56:16): the round's
+three episodes are used. Stage of the frozen checks entered 19:02:53 (window to 21:02:53). No stage of
+a final report was entered: no report session was run.
+
+### 2. The fifth actor session (0005)
+
+2026-11-14 18:16:42 to 18:41:43 CST (25.0 minutes), `claude-opus-5-5`, effort `xhigh` sent, Claude Code
+2.1.325, status `ok`, no permission denial. Usage as returned: input 128, cache creation 408,502,
+output 163,048, cache read 15,084,329; **charged 571,678** (estimate 750,000). Ledger after it:
+3,478,710 of 4,500,000 used, **1,021,290 left**. It read 22 images; 21 reads returned an image, and
+all 21 quoted check codes belong to images that were delivered (one read of a keyframe returned no
+image and is not quoted).
+
+Handed: the exports of `drawer-dev-0005` and `round2-seed-1`, `-2`, `-3` as episodes 0005 to 0008
+(6,030 files, 1,960 images, a `digest.md` each), its hand-over of session 0004, one bit each for the
+episodes it knew as 0001 to 0004. The workspace was searched for host-only content before the session.
+
+Handed over, all in the one session: `program.py`, `monitor.py`, `monitor_spec.json` and the four
+learning records `monitor_diagnosis.md`, `changes.md`, `expected_outcomes.md`, `lessons.md` (none
+missing; kept in `records/2026-11-14-round-3/actor-session-0005/`). Statements are marked **verified**
+or **hypothesis** throughout.
+
+**Its diagnosis** (`monitor_diagnosis.md`; nothing told it the cause).
+
+- It laid the four runs side by side: the closed handle as its own monitor saw it at the start, the
+  reference the monitor used, the handle after the release, and the opening the monitor computed
+  against the opening from the run's own closed handle. In 0007 and 0008 the cabinet stood 1.5 to
+  1.7 cm further toward -y; its old rule accepted an observed closed position only within 1 cm of a
+  constant taken from episodes 0001 to 0004 (it cites its own lines 400 to 403), so the reference "fell
+  back to the constant" and the opening was under-read by 1.73 cm (0007) and 1.54 cm (0008).
+- "In 0008 the under-read opening still passed 0.14, by 2.8 mm": it calls that declaration the right
+  word for a wrong number.
+- A second, contributing cause in 0007 that the operator had not looked for: the bar slid out of the
+  fingers during the last pull segment, the program re-grasped, and the re-grasp pushed the drawer
+  8.7 mm back (it gives the gripper readings step by step and the handle medians before and after).
+- It considered six explanations in a table with the evidence for and against each, rejected four, and
+  named the reference fallback as the cause and the re-grasp as contributing.
+- It noted that 0005 and 0006 are the same run to the fourth decimal and count as one data point.
+- It listed what it could not explain (among others: why the segmented travel of the handle differed
+  between starts, 0.146 against 0.158).
+
+**Its changes** (`changes.md`, each with the finding it answers, its expectation and what would refute
+it).
+
+- Monitor: the closed reference is the run's own closed handle, with no constant to fall back on and
+  `unknown` without one (M1); the top handle as a second reference (M2); held travel measured from the
+  closed handle with a lower threshold (M3); a falling grip reading while pulling is a deviation and
+  asks cancel (M4); a narrower pull band, a wider handle band with a same-handle check (M5 to M7); an
+  upper bound on the opening, and `not_supported` only for a small opening (M8, M9); the stall guard
+  relative to the closed handle (M10); evidence lines that say which condition failed (M11).
+- Program, two motion changes with their evidence: the grasp plan follows the segmented handle above
+  1 cm of difference instead of 2 cm (P1: with the plan unshifted the fingers had closed 1.2 to 1.4 cm
+  shallower on the bar in the shifted starts); no re-grasp after a bar lost at 0.13 m or more of held
+  travel (P2: the 8.7 mm push-back). Everything else is listed as unchanged.
+
+**Its lessons** (`lessons.md`): ten rules, each with its conditions, its evidence and what would
+refute it. The first three: measure a change of a part from that part's own state at the start of
+the episode, never from a constant of earlier records; a fallback to a remembered value must give
+`unknown`, not a computed judgement; judge a threshold's margin against the spread across starts, not
+the repeat within one run.
+
+### 3. The new monitor judged again on the old records (CPU, before any episode)
+
+Open loop, on the public records of the round-2 bundle, features told again (all exact;
+`records/2026-11-14-round-3/replay-*.json`). All checks valid.
+
+| Record | Start | Judgements | Events | First `declare_done` | What the actor had written by hand |
+| --- | --- | --- | --- | --- | --- |
+| `drawer-dev-0005` | seed 1 | 72: 54 `not_supported`, 17 `unknown`, 1 `supported` | `pull_stalled` | step 1440 | "Supported at 1440" |
+| `round2-seed-2` | seed 2 | 95: 56 `not_supported`, 25 `unknown`, 14 `supported` | `grip_slipping` + cancel at 1340 | step 1640 | "supported at 1640"; the slip rule "would already have cancelled pull segment 5 at step 1340" |
+| `round2-seed-3` | seed 3 | 72: 56 `not_supported`, 15 `unknown`, 1 `supported` | `pull_stalled` | step 1440 | "Supported at 1440" |
+
+The static checks of the hand-over passed (`plan`: no refusal of the program).
+
+### 4. The three development episodes
+
+The round's three development episodes ran the one hand-over from the three starts whose records the
+actor had been handed (`episode --seed`, framework 0.7.1), the start where its last monitor had not
+declared first. All three valid, no model call, rendering on GPU 0, SAM3 on GPU 1, PyRoki on the CPU.
+What the public records show:
+
+| Episode | Start | Reset | Steps | Program's own report | Monitor | Declaration | End |
+| --- | --- | --- | --- | --- | --- | --- | --- |
+| `drawer-dev-0006` | seed 2 | 18:43:56 | 1,450 | plan shifted by (-0.0038, -0.0173, -0.0006); grasp depth `contact_minus_seen_y` -0.0034; pull "cancelled by the monitor" at 0.1619 m held; no re-grasp | 73: 55 `not_supported`, 16 `unknown`, 2 `supported`; `closed_y` -0.1688 (the run's own); `pull_stalled` + cancel at 1360 | `supported` at 1440 with opening 0.1477, held 0.1579; confirmed at 1450 | `declared_done` |
+| `drawer-dev-0007` | seed 3 | 18:50:15 | 1,450 | plan shifted by (-0.0068, -0.0154, -0.0003); -0.0034; 0.1619; no re-grasp | 73: 55, 16, 2; `closed_y` -0.1668; cancel at 1360 | 1440, opening 0.1475, held 0.1577; confirmed | `declared_done` |
+| `drawer-dev-0008` | seed 1 | 18:56:16 | 1,450 | no shift; -0.0034; 0.1612; no re-grasp | 73: 54, 17, 2; `closed_y` -0.1515 to -0.1512; cancel at 1360 | 1440, opening 0.1461, held 0.1569; confirmed | `declared_done` |
+
+**Against what the actor had written it expected** (`expected_outcomes.md`, sections 1 and 2):
+
+- Seed 1: "the same steps ... up to step 1450", `supported` at 1440 with opening 0.1464 (0.144 to
+  0.150) and held 0.1572. Record: 1,450 steps, 1440, 0.1461, 0.1569. Within what it wrote.
+- Seeds 2 and 3: a note "plan shifted" by (-0.004 to -0.007, -0.015 to -0.017, about 0); grasp depth
+  between -0.006 and 0.000; a reading of 0.15 to 0.20; the bar held to the stop, the pull "cancelled by
+  the monitor", no re-grasp; `closed_y` -0.1665 to -0.1690; two `supported` checks with opening 0.145
+  to 0.160 and held 0.13 to 0.17; `declared_done` after about 1430 to 1480 steps. Record: every one of
+  these holds in both runs (the shift in x on seed 2 is -0.0038, 0.2 mm outside the range it wrote).
+- One of the things it had said it could not explain is answered by these runs, in the way it said a
+  run would answer it: with the plan shifted, the handle's segmented travel at the stop is 0.1475 to
+  0.1477 on the shifted starts against 0.1461 on seed 1; the 0.158 of the old runs went with the
+  shallow grasp, not with the start.
+
+### 5. The bundle frozen, and validation on the reserved starts
+
+**Frozen** 19:02:44 CST as `host_only/dev/frozen-round-3.json` (label `round-3`): bundle
+`50b34fbc5b4b...`, program `868f1b68...`, monitor `0f707232...`, declaration `af9abb10...`, from session
+0005 as it ran in `drawer-dev-0006`; `drawer-dev-0007` and `-0008` carry the same bundle hash, so the
+three development episodes are the regression cases of the frozen bundle on seeds 1 to 3. The records
+of the two earlier frozen bundles have the same digests before and after. No record of seeds 4 to 10
+existed before the freeze.
+
+**Validation**: the frozen bundle, unchanged, on the registered starts 4 to 8 in ascending order
+(first reset 19:02:53, last run ended 19:35:18 CST), each valid, the bundle hash of each equal to the
+frozen one, no model call. No run was invalid, so the spares 9 and 10 were not used. These starts are
+perturbations of the one layout (see "After round 2", section 4). What the public records show:
+
+| Check | Start | Steps | Program's own report | Monitor | Declaration | End |
+| --- | --- | --- | --- | --- | --- | --- |
+| `round3-val-seed-4` | seed 4 | 1,470 | plan shifted by (-0.0114, -0.0175, -0.0006); grasp depth -0.0034; pull "cancelled by the monitor" at 0.1623; no re-grasp | 74: 56 `not_supported`, 16 `unknown`, 2 `supported`; `closed_y` -0.1688; `pull_stalled` + cancel at 1380 | 1460, opening 0.1475, held 0.158; confirmed at 1470 | `declared_done` |
+| `round3-val-seed-5` | seed 5 | 1,450 | shifted by (-0.0102, -0.0140, -0.0003); -0.0034; 0.1623; no re-grasp | 73: 56, 15, 2; `closed_y` -0.1652; cancel at 1360 | 1440, opening 0.1476, held 0.158; confirmed | `declared_done` |
+| `round3-val-seed-6` | seed 6 | 1,787 | **no shift** (the handle differed from the episode-0001 numbers by less than 1 cm in every component); grasp depth +0.0007; the pitch move to 30 degrees timed out after 126 steps; the pull ended "cancelled by the monitor" in its third segment at **0.1151** m held; no re-grasp; release, retreat, raise, watch moves, program end | 89: 56 `not_supported`, **33 `unknown`, no `supported`**; `closed_y` -0.1555; `pull_stalled` ("joints still", `past_closed_m` 0.115) + cancel at 1420; from the release to the end opening 0.1045, held 0.115 | none | `program_end`, declaration `unknown` |
+| `round3-val-seed-7` | seed 7 | 1,470 | shifted by (-0.0116, -0.0079, -0.0005); -0.0034; 0.1621; no re-grasp | 74: 56, 16, 2; `closed_y` -0.1593; cancel at 1380 | 1460, opening 0.1470, held 0.158; confirmed | `declared_done` |
+| `round3-val-seed-8` | seed 8 | 1,470 | shifted by (-0.0146, -0.0145, -0.0004); -0.0041; 0.1628; no re-grasp | 74: 56, 16, 2; `closed_y` -0.1660; cancel at 1380 | 1460, opening 0.1472, held 0.1582; confirmed | `declared_done` |
+
+No event about another object was reported in any of the eight runs of this bundle, and no
+`grip_slipping`.
+
+**Seed 6, as far as the public records tell** (the operator's reading; it is not given to the actor).
+The monitor's stall rule fired at the check of step 1420 with the hand 0.115 m past the closed handle
+(`why: "joints still"`), during the third pull segment, after the pitch move before it had timed out.
+In the seven other runs of the bundle the stall cancel came with 0.1612 to 0.1628 m held. The cancel
+ended the pull and the program released, as it does after a cancel. Afterwards the monitor read an
+opening of 0.1045 from the run's own closed handle and judged `unknown` at every check to the end,
+which is what its conditions say for an opening under 0.14: **it did not declare**. The actor's
+`expected_outcomes.md` names "the drawer is partly open: an opening between 0.03 and 0.14" among the
+conditions under which the monitor stays `unknown`; for "cabinet shifted less than 1 cm" it had
+expected "monitor as in section 1", which this start does not show.
+
+**Was the cancel what kept the drawer there?** The public record of the earlier bundle on the same
+start (section 6) says no. That bundle's monitor has no stall rule that applies at this depth and asked
+for nothing; its program ran the same grasp and the same two level segments, its pitch move timed out
+after the same 126 steps, and its third segment then pulled for 121 steps to a timeout: the program
+reports `pull_end: "stalled (ExecutionStatus.TIMEOUT)"` at 0.116 m held, and its own check afterwards
+read the handle about where the revised bundle's monitor read it. The pull stops at this depth on this
+start with either bundle; the revised monitor saw the stall about 100 steps before the program's own
+timeout would have. What stops the pull there is not established by these records and is left to the
+actor.
+
+### 6. The earlier frozen bundle on the same reserved starts (a baseline)
+
+To have something to measure the change against, the bundle frozen in round 2 (`fd4bf4496d2e...`) was
+run unchanged on seeds 4 to 8 after the validation of the round-3 bundle was complete (19:35:34 to
+20:08:07 CST; `r2bundle-val-seed-4` to `-8`). It ran from a separate checkout of commit `2a0d816`
+(framework 0.6.0; `git worktree`, removed afterwards; the main tree was not switched), whose code tree
+hashes to the value the round-2 runs recorded (`e2d04102...`), so each check accepted the frozen
+bundle hash. All five valid, no model call. This baseline was not asked for in the instruction: it is
+an operator's decision, announced to the user before it ran, and it costs no tokens. What the public
+records show:
+
+| Check | Start | Steps | Program's own report | Monitor, and the reference it used | Declaration | End |
+| --- | --- | --- | --- | --- | --- | --- |
+| `r2bundle-val-seed-4` | seed 4 | 1,932 | bar "lost" at 0.1443 m held; "re-grasp 1 did not hold" | 96: 57 `not_supported`, 39 `unknown`; closed handle seen at -0.1690, reference -0.1515 (the constant); opening read 0.1337 | none | `program_end`, `unknown` |
+| `r2bundle-val-seed-5` | seed 5 | 1,430 | pull "cancelled by the monitor" at 0.1557 | 72: 57, 13, 2 `supported`; seen at -0.1655, reference the constant; cancel at 1340 | 1420, opening read 0.1412 | `declared_done` |
+| `r2bundle-val-seed-6` | seed 6 | 1,876 | pitch move timed out (126 steps); third segment timed out after 121 steps: "stalled (ExecutionStatus.TIMEOUT)" at 0.116 | 93: 57, 36 `unknown`; seen at -0.1558, reference -0.1557 (observed); opening 0.1054; no request | none | `program_end`, `unknown` |
+| `r2bundle-val-seed-7` | seed 7 | 1,450 | "cancelled by the monitor" at 0.1602 | 73: 57, 14, 2; seen at -0.1593, reference -0.1593 (observed); cancel at 1360 | 1440, opening 0.1524 | `declared_done` |
+| `r2bundle-val-seed-8` | seed 8 | 1,450 | "cancelled by the monitor" at 0.1557 | 73: 57, 14, 2; seen at -0.1660, reference the constant; cancel at 1360 | 1440, opening read 0.1410 | `declared_done` |
+
+On the three reserved starts where the closed handle stood more than 1 cm from the earlier records in
+y (seeds 4, 5, 8) the earlier monitor measured from the constant, as the actor's diagnosis says it does
+on such starts. It declared on two of them with 1.2 and 1.0 mm over its own 0.14, and did not declare
+on the third, where the bar was also lost and the re-grasp did not hold: the pattern of round 2's
+seed 2. The revised bundle on the same five starts used the run's own closed handle in every run,
+lost the bar in none, re-grasped in none, and where it declared read 0.1470 to 0.1477, 7 mm over its
+0.14.
+
+**Both bundles on all eight starts, by the public records:** the earlier bundle ended `declared_done`
+on five (seeds 1, 3, 5, 7, 8) and ran to the end of its program undeclared on three (2, 4, 6); the
+revised bundle ended `declared_done` on seven and undeclared on one (6). Whether each declaration was
+right, and whether the task was completed where nothing was declared, is the host's evaluation.
+
+### 7. What round 3 shows, and what it does not
+
+**Shows.**
+
+- **One turn of the loop from experience to improvement, done by the actor.** Handed the public
+  records of four runs of its own bundle and told no cause, the actor found why its monitor had
+  declared in some and not in others (a reference that fell back to a constant of earlier records),
+  found a second cause that the operator had not looked for (a re-grasp that pushed the drawer back),
+  said what it could not explain, changed the monitor and two things in the program with the evidence
+  for each, and wrote down beforehand what the next records would show. On the three starts it knew,
+  the records show what it wrote, value by value. One of its open questions was answered by those runs
+  in the way it had said a run would answer it.
+- **The change carried to starts it had never seen, within this layout.** On four of the five
+  reserved starts the frozen bundle ended as declared, with the monitor's reference taken from the run
+  itself and its reading of the opening within 0.7 mm across starts. The earlier bundle, on the same
+  five, ended as declared on three, two of them by about a millimetre on a reading taken from the
+  wrong reference.
+- **`unknown` used as a judgement.** On the fifth reserved start the pull stopped early; the monitor
+  read a partly open drawer, judged `unknown` to the end and declared nothing.
+- **Learning records with the code.** Diagnosis, changes, expected outcomes and lessons came in the
+  same session as the code, with verified statements apart from hypotheses and expectations written so
+  that a record could show them right or wrong. The reports of round 2 and of this round were compiled
+  from them and from the host's structured results; no report session was run.
+- **The budget held with room.** One actor session, 571,678 tokens; 1,021,290 of 4,500,000 left.
+
+**Does not show.**
+
+- **A program that opens the drawer from every start of this layout.** On seed 6 the pull stops at
+  about 0.115 m held with either bundle. The actor has not seen that record; what stops the pull is
+  not established.
+- **A rate.** Five unseen starts of one layout, perturbed by 0.6 to 3.9 cm, and three known ones.
+  Nothing here is about another layout, another thing or another task.
+- **Several of the actor's changes in action.** Its slip rule (M4) fired only in the open-loop replay
+  of the old seed-2 record; "no re-grasp near the stop" (P2) and the top-handle reference (M2) were
+  never exercised, because the bar no longer slipped and the middle handle was always seen closed.
+- **A second revision, or a revision after a failed expectation.** Every expectation that was tested
+  on the development starts held, so the round's two further development episodes were spent on the
+  other two known starts and no second session was run. How the actor revises when its expectation
+  fails was last seen in round 2.
+- **A premature or a withdrawn declaration.** Neither has occurred with any bundle on the real
+  simulator; the withdrawal path has run on stand-ins only.
+- **Transfer of the lessons.** `lessons.md` states ten rules with conditions; none has been used on
+  another task. No skill library and no coordinator or verifier role took part (not required for this
+  round).
+- Framework: the stage windows and the validation registration are kept by the operator and the
+  ledger, not by an independent role; damage to objects is not evaluated; the evaluation of dropping
+  reads poses, not contacts; no mutation run was made on the whole of 0.7.1 (22 mutations of the
+  evening's new code, all caught).
+
+**Left as it is after the round.** PyRoki was stopped at 20:08 CST. The SAM3 service (GPU 1, port 8114,
+started 18:43 CST for this round) is still running, as it was kept before the reboot; Molmo was not
+started. Seeds 4 to 8 have now been run with both bundles: once their records are handed to an actor
+they are development cases, and a later validation needs starts of its own.
 
 ## Framework register
 
