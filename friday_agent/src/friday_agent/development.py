@@ -927,13 +927,50 @@ def program_refusal(source: str, tool_names: Sequence[str]) -> str | None:
     return None
 
 
-def revision_plan(where: Places, *, session: str, name: str, seed_plan: EpisodePlan) -> EpisodePlan:
+def handed_starts(where: Places, session: str) -> dict[int, list[str]]:
+    """The seeds of the starts whose records the actor of ``session`` was handed, each with those records.
+
+    Read from the host's summary of every handed record. These starts are
+    development cases for that actor: it has seen what happened from them. A
+    start whose record it was not handed is not among them, whatever else is
+    on record of it.
+    """
+    handover = json.loads((_session_dir(where, session) / "handover.json").read_text(encoding="utf-8"))
+    found: dict[int, list[str]] = {}
+    for entry in (handover.get("exported") or {}).values():
+        record = Path(entry["public_record"]).name
+        try:
+            seed = json.loads((where.host_only / record / "summary.json").read_text(encoding="utf-8"))["plan"]["seed"]
+        except (OSError, ValueError, KeyError, TypeError):
+            continue
+        if type(seed) is int:
+            found.setdefault(seed, []).append(record)
+    return found
+
+
+def revision_plan(where: Places, *, session: str, name: str, seed_plan: EpisodePlan, seed: int | None = None) -> EpisodePlan:
     """The plan of the episode that runs what the actor of ``session`` handed over.
 
     The program -- and the monitor, when both its source and its declaration
     were handed over -- are the host's copies, named by their digests: what
     the actor's workspace holds afterwards is not what runs.
+
+    The episode starts where the seed plan starts, or, with ``seed``, from
+    another start whose record that actor was handed (:func:`handed_starts`):
+    a development episode never runs from a start the actor has not seen a
+    record of, so a start that is kept for validation cannot become one.
     """
+    start: dict[str, Any] = {}
+    origin = ""
+    if seed is not None and seed != seed_plan.seed:
+        handed = handed_starts(where, session)
+        if type(seed) is not int or seed not in handed:
+            raise ValueError(
+                f"seed {seed} is not a start whose record the actor of session {session} was handed: "
+                "a development episode runs from the seed plan's start or from such a start"
+            )
+        start = {"seed": seed}
+        origin = f", from the start of seed {seed} (handed to that session as {', '.join(handed[seed])})"
     kept = _session_dir(where, session) / "actor_out"
     program = kept / "program.py"
     if not program.is_file():
@@ -962,8 +999,9 @@ def revision_plan(where: Places, *, session: str, name: str, seed_plan: EpisodeP
         purpose="development_revision",
         program=program,
         program_sha256=digest(program),
-        note=f"what the actor of development session {session} handed over",
+        note=f"what the actor of development session {session} handed over" + origin,
         **monitor,
+        **start,
     )
 
 
@@ -1361,7 +1399,11 @@ def main(arguments: list[str] | None = None) -> int:
     parser.add_argument("--launch", action="store_true")
     parser.add_argument("--require-monitor", action="store_true", help="the session has to hand over a monitor")
     parser.add_argument("--requirement", action="append", default=[], help="a requirement of the task given by the user (repeatable)")
-    parser.add_argument("--seed", type=int, help="check: the seed of the same layout the frozen bundle is run on")
+    parser.add_argument(
+        "--seed",
+        type=int,
+        help="check: the seed of the same layout the frozen bundle is run on; plan, episode: another start whose record the session was handed",
+    )
     parser.add_argument("--evidence", help="continue: what triggered the continuation batch")
     parser.add_argument("--change", help="continue: what is to be changed")
     parser.add_argument("--expected", help="continue: what is expected to be seen")
@@ -1533,7 +1575,11 @@ def main(arguments: list[str] | None = None) -> int:
             return 2
         return out(summary)
 
-    plan = revision_plan(where, session=options.session, name=options.name, seed_plan=seed_plan)
+    try:
+        plan = revision_plan(where, session=options.session, name=options.name, seed_plan=seed_plan, seed=options.seed)
+    except ValueError as refused:
+        print(json.dumps({"refused": ["no_development_episode_is_planned"], "notes": [str(refused)]}, indent=1))
+        return 2
     ran = sorted(path.name for path in where.public.iterdir() if path.name.startswith("drawer-"))
     tool_names = json.loads((_session_dir(where, options.session) / "handover.json").read_text(encoding="utf-8")).get("tool_names")
     if not tool_names:  # a hand-over that was prepared before the names were recorded

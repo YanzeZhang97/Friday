@@ -98,8 +98,15 @@ lessons, each statement marked verified or hypothesis); a report is compiled
 from those and from the host's structured results, with no report-only
 session over the full traces by default; ``outcomes`` puts the host's scores
 of runs side by side for such a report (host-only; it decides nothing).
+
+0.7.1 (2026-11-14, evening; before any development run of round 3): a
+development episode can start from another start whose record the actor of
+that session was handed (``development.handed_starts``, ``episode --seed``):
+the starts of seeds 1 to 3 are development cases since their records are
+handed. A start whose record the actor was not handed is refused, so a start
+kept for validation cannot become a development start.
 """
 
-FRAMEWORK_VERSION = "0.7.0"
+FRAMEWORK_VERSION = "0.7.1"
 
 __all__ = ["FRAMEWORK_VERSION"]

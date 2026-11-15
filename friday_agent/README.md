@@ -1448,6 +1448,22 @@ reported apart.
 Tests, 2026-11-14 17:45 CST: **1701 passed**, ruff clean (new: `test_outcomes.py`; additions to the
 campaign, ledger, role and development tests).
 
+### 5. Framework 0.7.1: where a development episode may start
+
+Added 2026-11-14 about 18:10 CST, after commit `4c183b7` and before any development run of the round.
+Until 0.7.0 a development episode always started where the seed plan starts (seed 1). The starts of
+seeds 1 to 3 are development cases now that their records are handed to the actor, so what the actor
+hands over should be tried where its last monitor did not declare, not only where it did.
+`development episode --seed N` (and `plan`) runs the hand-over from the start of seed N **only when a
+record of that start was handed to the actor of that session** (`development.handed_starts`, read from
+the host's summaries of the handed records). Any other seed is refused before anything is planned: a
+start that is kept for validation has never been handed, so it cannot become a development start. The
+number of development episodes of the round is unchanged (three, counted by the ledger), and the
+frozen checks are as before. This is a rule of the protocol in the harness; it says nothing about the
+task, the scene or a remedy.
+
+Tests, 2026-11-14 18:10 CST: **1709 passed**, ruff clean.
+
 ## Framework register
 
 Changes that the framework makes to what a program is given, or to how upstream behaves. Each is a
@@ -1570,6 +1586,7 @@ criterion or a recovery, and none is agent learning.
 | a third round (0.7.0) | Four hours, three development episodes, a window and stage windows of its own. | Item 1 of that instruction. |
 | learning records with the code (0.7.0) | `development.LEARNING_RECORDS`: diagnosis, changes, expected outcomes, lessons; each statement marked verified or hypothesis; the host tells which did not come. | Item 4 of that instruction. |
 | feedback on an earlier episode that is not handed again (0.7.0) | `prepare --feedback NAME=RECORD`; the task says the name refers to an earlier session. The rule for releasing a bit is unchanged and is the operator's to keep. | Item 3 ("permitted records"), and a lean workspace. |
+| a development episode from another handed start (0.7.1) | `episode --seed N`, allowed only for a start whose record the session's actor was handed (`handed_starts`); otherwise refused. | The user's instruction of 2026-11-14 about 17:30 CST, item 3: seeds 1 to 3 "are now development/regression cases". An ordinary implementation decision of the operator. |
 | reports without a full-trace session (0.7.0) | `after_development.report` in the configuration; `outcomes.py` puts the host's scores side by side and decides nothing. | Item 4 and item 6 of that instruction. |
 
 ## Known limits

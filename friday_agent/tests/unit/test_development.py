@@ -24,6 +24,7 @@ from friday_agent.development import (
     LEARNING_RECORDS,
     ACTOR_SYSTEM,
     delivery_report,
+    handed_starts,
     image_reads,
     prepare_workspace,
     revision_plan,
@@ -339,6 +340,64 @@ def test_the_next_episode_runs_the_hosts_copy_of_what_the_actor_wrote(tmp_path):
     assert (plan.suite, plan.task_id, plan.init_mode, plan.seed, plan.step_budget, plan.wall_clock_s) == (
         "libero_goal_swap", 0, "seeded", 1, 2000, 1800.0,
     )
+
+
+def _handed_two_starts(stage):
+    """Session 0001 is handed the record of the stage (seed 1) and a record of another start (seed 2)."""
+    import test_replay
+
+    other = test_replay.write_record(stage.where.public / "check-of-another-start")
+    for record, seed in (("drawer-collection", 1), ("check-of-another-start", 2), ("kept-for-validation", 4)):
+        (stage.where.host_only / record).mkdir(exist_ok=True)
+        (stage.where.host_only / record / "summary.json").write_text(json.dumps({"plan": {"seed": seed}}))
+    handed = prepare_workspace(
+        stage.where,
+        session="0001",
+        language=LANGUAGE,
+        api_text="# Public tools of a program\n",
+        episodes={"0001": (stage.record, PROGRAM), "0002": (other, PROGRAM)},
+        limits=LIMITS,
+        check_key=KEY,
+    )
+    (handed.workspace / "out" / "program.py").write_text(REVISED)
+    take_output(stage.where, "0001")
+
+
+def test_a_development_episode_can_start_from_another_start_whose_record_the_actor_was_handed(tmp_path):
+    """The user's instruction of 2026-11-14, about 17:30 CST, item 3: the handed starts are development cases."""
+    stage = Stage(tmp_path)
+    _handed_two_starts(stage)
+
+    assert handed_starts(stage.where, "0001") == {1: ["drawer-collection"], 2: ["check-of-another-start"]}
+    plan = revision_plan(stage.where, session="0001", name="drawer-dev-0006", seed_plan=_seed_plan(stage), seed=2)
+
+    assert plan.seed == 2 and plan.purpose == "development_revision" and plan.init_mode == "seeded"
+    assert "from the start of seed 2 (handed to that session as check-of-another-start)" in plan.note
+    same = revision_plan(stage.where, session="0001", name="drawer-dev-0006", seed_plan=_seed_plan(stage), seed=1)
+    default = revision_plan(stage.where, session="0001", name="drawer-dev-0006", seed_plan=_seed_plan(stage))
+    assert same == default and default.seed == 1 and "from the start of" not in default.note
+
+
+@pytest.mark.parametrize("seed", [4, 3, 0, -1, 2.0, "2"])
+def test_a_development_episode_never_starts_from_a_start_the_actor_was_not_handed(tmp_path, seed):
+    """Seed 4 has a record of the host on file and was not handed: a start kept for validation stays one."""
+    stage = Stage(tmp_path)
+    _handed_two_starts(stage)
+
+    with pytest.raises(ValueError, match="not a start whose record the actor of session 0001 was handed"):
+        revision_plan(stage.where, session="0001", name="drawer-dev-0006", seed_plan=_seed_plan(stage), seed=seed)
+
+
+def test_a_handed_record_without_a_summary_of_the_host_names_no_start(tmp_path):
+    stage = Stage(tmp_path)
+    stage.prepare()
+
+    assert handed_starts(stage.where, "0001") == {}  # the stage's record has no summary: nothing is assumed of it
+    for odd in ("2", None, 2.0, [2]):  # a summary that does not name its seed as an integer names no start either
+        (stage.where.host_only / "drawer-collection" / "summary.json").write_text(json.dumps({"plan": {"seed": odd}}))
+        assert handed_starts(stage.where, "0001") == {}
+    (stage.where.host_only / "drawer-collection" / "summary.json").write_text("not json")
+    assert handed_starts(stage.where, "0001") == {}
 
 
 def test_a_monitor_runs_only_when_its_source_and_its_declaration_were_both_handed_over(tmp_path):
