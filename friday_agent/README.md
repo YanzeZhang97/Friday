@@ -114,6 +114,28 @@ the episode's end are reported apart; the first two are the host's and stay in t
 commit of this milestone, six more frozen episodes, one carry-height comparison, one focused actor session
 with its validation, the allowance at 6,000,000) is recorded as it is done.
 
+**Addition, 2026-11-15 11:56 CST, by Agent B: the milestone is committed and the frozen extension has run (framework
+0.10.0, uncommitted; the frozen bundles stay those of commit `147f194`).** Commit `147f194` holds framework 0.9.0
+and the records of round 5. The allowance is 6,000,000 (ledger line 72). The two bundles frozen in round 5 ran,
+unchanged and from a worktree of that commit, on three starts selected by a rule written before any of them was
+reset: six runs, all valid, no model session. By the public record the revised bundle selected and composed as
+its own facts call for on all three, had every prediction confirmed and declared each time; the earlier bundle's
+goal check held in none; the revised bundle's monitor raised its unsupported cancel again in two of the three.
+One further run compared the revised bundle with a labelled variant whose carry height is fixed: the plan is
+retained, and keeping the placed thing standing depends on the height adaptation. By the rule registered
+beforehand the next actor session addresses the monitor. See "After round 5" (two sections), "Round 6", and
+`records/2026-11-15-follow-up/report.md`.
+
+**Addition, 2026-11-15 13:29 CST, by Agent B: round 6 has run (framework 0.10.0, uncommitted).** One actor session (0008,
+489,271 tokens) was handed the public records of its bundle's runs and asked what its monitor had judged in them.
+Told no finding, it read all 23 displacement events as unsupported, diagnosed a single tracked thing as the
+cause, and handed over a monitor that keeps one place per standing instance; the skill model and the program are
+unchanged. Judged again on the handed records the revised monitor raised none of those events and reported the
+two falls that had gone unreported. On six new starts it raised the event only in the two positive controls, in
+which the host had moved an object, where round 5's bundle raised it at fourteen checks without one; plans,
+predictions and declarations are the same for both bundles. 1,016,335 tokens of the allowance are left. See
+"Round 6" (two sections) and `records/2026-11-15-round-6/report.md`.
+
 ## What is in it
 
 | Module | What it does |
@@ -144,7 +166,7 @@ with its validation, the allowance at 6,000,000) is recorded as it is done.
 | `isolation/planner.py` | The planner of a skill model (0.8.0): a generic, bounded local search and the loop that executes what it chooses. Observe; search over the skills' candidates, conditions and predicted effects for a short sequence that is predicted to reach the goal; execute its first skill; observe and compare every prediction with what is observed; search again. Predicted facts stay apart from observed ones. A claim's reliability comes from the number of its supporting records and counterexamples; only a required condition on a geometric, solver or definitional basis excludes a candidate. Orderings `guided` and `neutral`. `ToolGate`: no tool while a source is loaded, no control step outside a skill's execution, bounded solver and perception calls while observing and searching. Runs in the program worker; knows no task. |
 | `skill_model.py` | What an actor hands over in place of a fixed program (0.8.0): `skill_model.json` (the declaration: facts, goal, and per skill its roles, open parameters, candidate generator, conditions, effects, execution, checks, each claim with its records and scope) and the functions it names. `check` refuses, without running anything, what cannot run; `compose` writes the program that runs: the functions, then one call of the planner on the declaration, with the declaration's digest, the ordering and the bounds in it. The example of the guide. |
 | `skill_round.py` | A round that asks for a skill model (0.8.0): the task of the session and the guide to the interface (no thing of a scene, no cause, no skill, no value), and the registration of a round's cases (situations with their scene variation and what each is meant to test; development, validation and spare starts), once, before any episode; host-only. |
-| `perturbation.py` | A registered perturbation of an episode (0.9.0, host-only): one thing the host does to the scene once, when a condition on the simulator's state holds. One kind: a carried object is taken out of what carries it and set standing below, at rest. The gate applies it after a native step and tells of it in the host's row only; it is configuration of a run, not part of a bundle. |
+| `perturbation.py` | A registered perturbation of an episode (0.9.0, host-only): one thing the host does to the scene once, when a condition on the simulator's state holds. Two kinds: a carried object is taken out of what carries it and set standing below, at rest; and (0.10.0) a standing object is moved once on the surface it stands on, at a registered step, while nothing lifts it. The gate applies it after a native step and tells of it in the host's row only; it is configuration of a run, not part of a bundle. |
 | `rows.py` | Rows of a record on disk: `<name>.jsonl` and `arrays/<row>.npz`; nothing rounded; small arrays in the row, others in the archive with type, shape and SHA-256; a directory is written once; equal rows give equal files. |
 | `recording.py` | Public record: in memory, or `DiskPublicRecorder` (a public directory). |
 | `host_record.py` | `DiskHostSink` (the host's record, owner-only) and `evaluate_run`, the host-only evaluator: task success, first step of success, reward, and the agent's declaration against it (`true_done`, `false_done`, `missed_done`, `true_not_done`), written beside the host's record. |
@@ -1478,6 +1500,10 @@ apart from everything an actor can read.
   how it was made and that it is not the output of the experimental model) and
   `host_only/reports/round-2-report.md` in the run directory (the host's evaluation; not in this
   repository). The interrupted report session stays in the ledger as reconciled; no window was reopened.
+  *Correction, 2026-11-15 15:10 CST, Agent A (B-0063 (5)(d)):* "as reconciled" is wrong. The ledger holds that
+  session as settled by the operator from the client's own transcript (entries 41 and 42, 343,028 tokens
+  charged), and `status` keeps listing it under `sessions_not_reconciled`. The ledger is right; nothing in it
+  was changed.
 - **`outcomes.py`** (host-only). One row per run from what the host's scorers wrote and from the
   monitor's rows in the public record: task completion, declarations that were correct, premature or
   withdrawn, a completion that was not declared, the latency of the declaration and of the stop, the
@@ -2506,7 +2532,348 @@ any episode.
 between the first development reset (03:34:41) and the last check (06:07:28): one code hash,
 `698f2e4084ac...`, in all fourteen summaries.
 
-## Operating a round: what an operator needs (as of 0.9.0, 2026-11-15)
+## After round 5: the follow-up, preparation, 2026-11-15 (framework 0.10.0; the frozen bundles stay 0.9.0)
+
+Written by Agent B as operator, on the user's follow-up instruction of 2026-11-15, 09:49 CST (`PROJECT.md` D51; in
+full in `docs/agents/agent-b.md` B-0072). The instruction corrects the assessment of round 5 (done: "Round 5",
+subsection 8, and section 11 of both reports), orders the commit of the milestone, and sets the next work in this
+order: six more frozen episodes, one bounded carry-height comparison, one focused actor session, its validation.
+Three-object cases, lying-object cases and an independent replication of the learning are deferred.
+
+### 1. The milestone committed, the allowance raised
+
+- **Commit `147f194`** (10:07 CST): framework 0.9.0 as it ran in round 5, its tests, the public records of round 5
+  and the supporting documents; 48 named files. Not in it: transcripts, run directories, host-only evaluations and
+  unrelated files. Before the commit 1866 tests passed with 1 skipped, ruff was clean, and the code hash was the
+  one stamped in the fourteen records, `698f2e4084ac...`.
+- **Allowance 6,000,000** (ledger line 72, 10:13:56 CST; 4,494,394 charged before it; 1,505,606 left). Every
+  earlier line of the ledger is unchanged. The frozen episodes and the comparison use no model session; what is
+  left is kept for the focused actor session and the retries that task needs. No report session is run.
+- **Models and route unchanged**: implementation `claude-fable-5-2` at `max`; experimental roles `claude-opus-5-5`
+  at `xhigh` through the Team subscription.
+
+### 2. Framework 0.10.0, and why the frozen bundles do not run under it
+
+0.10.0 (uncommitted) holds the allowance, a sixth round and the terms of the follow-up in the configuration
+(`follow_up`), a ledger command that opens a stage once more (`development stage-reopen`), a second kind of
+registered perturbation (a standing object moved once at a registered step), and a session scope for what a
+monitor judged (`prepare --judgement`) with a compact evidence package. The planner, the limits of an episode and
+the bounds of the search are those of round 5.
+
+A bundle hash covers the code under `src/friday_agent/`. The two bundles frozen in round 5 therefore have their
+frozen hashes only under the code of the commit: they are run from a detached worktree of `147f194`
+(`../Friday-wt-090`, operator launchers `dev090.sh`, `audit090.sh`, `score090.sh`), whose code hash is
+`698f2e4084ac...`. A check names the bundle hash it has to be and is refused under any other code. The same
+practice ran the bundle of round 3 in round 4. The worktree is removed afterwards; no branch is made.
+
+### 3. Windows, allocation and stopping rules, registered before anything was launched
+
+In the configuration (`follow_up`, round 6) and, with the starts and the reading rules, on the host side
+(`host_only/follow-up-round-5.json`, 10:21:47 CST; cases `host_only/dev/cases-round-5-extension.json`, 10:19:25).
+
+- **Earlier windows** stay as the ledger holds them.
+- **The frozen extension and the comparison**: the stage of the frozen checks of round 5, opened once more by an
+  operator's entry of the user's ruling (ledger line 73: 10:22:20 to 12:22:20 CST; the first window, 04:42:45 to
+  06:42:45, is kept in the entry). Six frozen episodes and at most one run of a labelled variant; no model
+  session. The registered set and no more: no case is added after a result; a spare replaces only a run that is
+  invalid for a reason of the infrastructure; the stage is not opened again without the user.
+- **The learning step**: round 6 on the terms of rounds 2 to 5 (four hours, at most three development episodes),
+  authorized in the ledger when its turn comes; then its own stage of frozen checks for the validation. One actor
+  session is planned, estimated before launch and reconciled after it.
+- **Limits of an episode**: those registered for round 5, unchanged.
+
+### 4. Three new starts, selected by a rule written before any of them was reset
+
+The user asked for two starts with one obstructing object and one bystander and one start with both obstructing,
+selected by geometric, visibility and reachability criteria, without screening for the earlier bundle's failure
+or for a detection-score ordering. The rule is a script kept on the host side with its output:
+
+- **Obstructing positions** are the two start regions registered as obstructing in round 5. One one-obstructor
+  start has its obstructing object at the first, the other at the second, so both are covered.
+- **A bystander position** is drawn by a fixed-seed random draw from a 1 cm grid of free table that lies inside
+  the area where the public solver answered in the readiness check of round 5, outside the volume the drawer and
+  the hand sweep, and at least 0.10 m from every other movable object.
+- **Visibility** is checked after the reset on the audit's own state and first frame: both objects upright and at
+  rest, apart in the camera image by the rule of round 5, none hidden.
+- **The both-obstructing start** is the registered situation of round 5 from an unused seed.
+- **Nothing of a bundle entered the rule**: no episode, no program, no perception and no solver call was run on
+  any of these starts before registration, and no detection score of any of them was known. A start that fails a
+  check is set aside for the next seed; a position is never moved by hand. All six audited starts (three cases,
+  three spares) passed.
+
+This tests the frozen artifacts across starts. It does not replicate the learning process.
+
+## After round 5: six frozen episodes and one carry-height comparison, 2026-11-15 (the frozen bundles of 0.9.0)
+
+Written 2026-11-15 11:32 CST by Agent B as operator. The public report is `records/2026-11-15-follow-up/report.md`, with
+the public summaries of the seven runs and the two-line difference of the variant. The host's evaluation is in
+`host_only/reports/follow-up-round-5-report.md` and was told to the user in chat. No model session was run.
+
+### 1. What ran
+
+Six frozen checks in the registered order (pairs, the revised bundle first), 10:22:24 to 11:15:34 CST, then one
+run of an operator's labelled variant, 11:15:38 to 11:25:25. All seven valid; every run started from its audited
+start state, under the code hash and the bundle hash of the frozen records, inside the reopened window. No case
+was added and no spare was used.
+
+### 2. The three new starts, by the public record
+
+| Start | Bundle | First search | Predictions | Revisions | Own goal check at the end | Declared | Ended |
+| --- | --- | --- | --- | --- | --- | --- | --- |
+| one obstructs (first position) | revised | relocate > grasp > pull, bound to the candidate its own fact puts in the swept volume | 7 confirmed | 0 | held | 1,500, confirmed | 1,510 |
+| | earlier | relocate > grasp > pull, bound to the top-scoring candidate, outside its own swept volume | 3 contradicted | 2, the bound | never held | no | 2,099 |
+| one obstructs (second position) | revised | relocate > grasp > pull, bound to the candidate in the swept volume | 7 confirmed | 0 | held | 1,460, confirmed | 1,470 |
+| | earlier | relocate > grasp > pull, bound to the top-scoring candidate, outside its own swept volume | 3 contradicted | 2, the bound | never held | no | 2,158 |
+| both obstruct | revised | relocate > relocate > grasp > pull, one relocation bound to each | 11 confirmed | 0 | held | 2,460, confirmed | 2,470 |
+| | earlier | relocate > grasp > pull | 1 contradicted, 3 confirmed | 2, the bound | never held | no | 2,175 |
+
+- In both one-obstructor starts perception scored the candidate outside the swept volume higher (0.953 against
+  0.945). The scores were not known before the runs and no start was chosen for them. The revised model's choice
+  does not follow the score; the earlier model's does, as in round 5's `val-one`.
+- On the both-obstructing start the earlier model failed in a way round 5 did not show: with two standing things
+  in view, its one bottle fact named first the wrong one in its completion check and then changed during the
+  grasp, which its own check reported as a movement. The bound on revisions ended it before the pull.
+- The monitor of the revised bundle raised `bottle_displaced` and asked for a cancel in two of the three runs
+  (steps 620 and 1,620); the earlier one in one (step 1,540). In each event the `from` and `to` positions are the
+  two places at which the bundle's own perception sees a standing candidate. The earlier monitor's requests were
+  refused from step 2,020 in its three runs, which is a resource limit and is kept apart.
+
+### 3. The carry-height comparison, by the public record
+
+One start of round 5 with both obstructing, on which both bundles are on record. The variant is the revised
+bundle with two lines removed, so that the carry is the 0.14 m of every earlier record in the candidate, in the
+solver checks and in the motion. Its first look returned the same candidates as the full bundle's record, so that
+record is used and no further run was made.
+
+- **The plan is retained**: the same sequence and bindings at the first search.
+- **Keeping the placed thing standing depends on the height adaptation**: with the lower carry the variant's own
+  perception sees a thing lying after the second carry; with the raised carry the full bundle sees both standing.
+- **The representation makes the fall noticed**: in the variant an effect of the model is contradicted, a
+  deviation is raised and the monitor reports `bottle_lying` and asks for a cancel. The earlier bundle's record of
+  the same start registered nothing.
+- The raise is computed from the model's facts about standing things near the path, so the two are not
+  independent parts. One start and one variant run: no general claim.
+
+### 4. What it shows, and what it does not
+
+- **Shown on three starts selected by a written rule**: the frozen revised bundle selected and composed as its own
+  facts call for, had every prediction confirmed and declared in all three; the frozen earlier bundle's goal check
+  held in none.
+- **Shown about the revised bundle's monitor**: the cancel of round 5 recurs on new starts. It is the observed
+  shortfall, and it is what the next actor session is asked about: by the rule registered before the runs, a
+  selection or composition failure in two of the three runs would have come first, and there was none.
+- **Not shown**: a rate; anything about another learning session; transfer beyond same-layout starts of one task
+  with a second instance of one object class; any benefit of learned plan estimates. The earlier bundle's three
+  failures have two causes and are not three independent findings.
+- Benchmark completion and completion satisfying the registered object-protection criteria are the host's and are
+  reported in the host-only report, apart from the declaration and the episode's end given here.
+- **Added 2026-11-15, 19:55 CST, after Agent A's review (A-0064) and at the user's word (about 19:28 CST).** This
+  section is the operator's reading; the user has not set its wording. Nothing in a frozen bundle observes the
+  object the hand is carrying; the host's findings on carried objects are in the host-only report (addendum of
+  2026-11-15). Both points are in section 7 of the public report.
+
+### 5. Services and processes
+
+Rendering on GPU 1 for the reset-only audits, the six episodes and the variant run, each kind after a notice to
+the user. GPU 1 also held SAM3, which was not restarted, and a training job of the user's own, which was not
+touched; the perception service answered in about 590 ms where it had taken 371 ms, with no failed call. GPU 0
+was another user's and was not used. PyRoki ran on the CPU from 10:21:59. No model was called.
+
+## Round 6: what a monitor judged, preparation, 2026-11-15 (framework 0.10.0)
+
+Written 2026-11-15 11:45 CST by Agent B as operator, on items 5 to 8 of the user's follow-up instruction of 09:49 CST
+(`PROJECT.md` D51; `docs/agents/agent-b.md` B-0072). One focused actor session for the next learning step, then
+a validation of reliable judgement that includes sensitivity to real events.
+
+### 1. Which problem the session addresses
+
+The user's rule: if the frozen extension exposes repeated failures of the revised model's object selection or
+composition, that comes first; otherwise the monitor's inappropriate cancellations. The reading rule was
+registered before the extension ran: a failure in two or more of the revised bundle's three runs. There was none
+in any of the three ("After round 5", section 2). The session is therefore about the monitor.
+
+### 2. What the actor is handed, and what it is not
+
+`skill_round.judgement_text` (`prepare --judgement`); session 0008, `claude-opus-5-5`, effort `xhigh`, the Team
+subscription.
+
+- **Handed**: the public records of the nine runs of its last bundle under the guided ordering (its development
+  episode, its five validation cases of round 5, its three runs of the frozen extension); two runs of the bundle
+  it handed over the session before, each from the same start as one of the nine; a compact evidence package
+  (`evidence.md`, one line per episode; `evidence/<episode>.md`, one line per check of the monitor), made from the
+  exports only, with the full exports beside it to open on demand; its last hand-over; the end-of-episode bit of
+  the twenty-one episodes of its earlier sessions, which is the protocol's feedback; the user's requirement about
+  other objects, word for word.
+- **Not handed**: the recovery probe, the paired check under the neutral ordering, the operator's variant run;
+  any record of a start registered for this round's validation; any evaluation of the host, scene, seed or
+  registration; and the operator's reading of any event. The task does not say which events the scene supports,
+  what produced the others, how a monitor should decide, or what to repair. A test holds the operator's words
+  against the text.
+- **Asked**: to establish from the records, event by event, whether what the event names happened in the scene;
+  to look for effects that went unreported; to diagnose the judgement errors; to revise the monitoring so that it
+  asks for a cancel only on what the observations support and still reports a real adverse effect on a thing,
+  whatever caused it; and to hand over the evidence, the changes and the expected outcomes before anything runs.
+- **Told, truthfully**: that the revised monitor is run again on every handed record, open loop, before any new
+  episode; that it then runs from starts the actor has not seen, in some of which such an effect happens; and that
+  a monitor that raises fewer events because it no longer watches for them has not done the task.
+- Before the session the workspace was searched for what only the host knows, with the patterns of the earlier
+  rounds and those of the follow-up. The only hits were the actor's own words and the documentation of the public
+  tools.
+
+### 3. Cases and reading rules, registered before the session
+
+Host-only (`host_only/dev/cases-round-6.json`, 11:28:20 CST; `host_only/validation-round-6.json`, 11:28:32 CST).
+What can be said here:
+
+- **Validation cases**: one with a single object; three with two like objects of which neither, one, or both
+  obstruct; and two positive controls, one with several objects and one with a single object, in which the host
+  moves a standing object that nothing handles once, at a registered step (which object, how far and when are
+  host-only). Six spares. Every start is new,
+  audited reset-only, and handed to no actor. Both bundles run on every case: the revised one, and the bundle of
+  round 5 frozen again under this framework.
+- **The positive control** uses the second kind of registered perturbation (register: "shifted object"). Its
+  mechanics were checked on the real simulator with an operator's program on a start that is no case: the object
+  moved by exactly the registered offset, stayed upright, and nothing else moved.
+- **A revision counts as successful only if all of these hold**: no deviation event that the scene does not
+  support in the four cases without a perturbation; in each positive control the displacement reported within 100
+  control steps and no such event before it; every declaration confirmed, none premature; the primary outcome and
+  the first plan not worse than the bundle of round 5's on the same start. **Fewer alarms with a positive control
+  missed is recorded as a failed revision.**
+- **Development**: at most three episodes. The first runs the bundle of round 5 under this framework from a
+  handed start with the positive control's perturbation, and that bundle is frozen again from it; the second runs
+  the revised bundle from the same start; the third is kept in reserve for the bundle of a second session, which
+  is started only if a hand-over is refused or cannot run.
+- **Before the second episode** the revised monitor is judged again on the eleven handed records on the CPU. A
+  replay is read against the actor's expected outcomes and is not a validation result.
+
+### 4. Ledger and readiness
+
+Round 6 authorized (ledger line 74, 11:32 CST) and declared ready (line 75, 11:33): framework 0.10.0, code hash
+`b53de775efd5...`, 1930 tests pass with 1 skipped, ruff clean. No file under `src/friday_agent` is changed from
+there to the last check. The window is 11:33:58 to 15:33:58 CST, opened by the first development reset.
+
+## Round 6: what a monitor judged, 2026-11-15 (framework 0.10.0)
+
+Written 2026-11-15 13:29 CST by Agent B as operator. The public report is `records/2026-11-15-round-6/report.md`, with the
+actor's hand-over (`actor-session-0008/`) and the public summaries of the fourteen runs. The host's evaluation is
+in `host_only/reports/round-6-report.md` and was told to the user in chat. The round's records and framework
+0.10.0 are not committed.
+
+### 1. Ledger, session, windows
+
+| | |
+| --- | --- |
+| Allowance | 6,000,000; 4,494,394 used before the round |
+| Actor session 0008 | 11:41:30 to 12:04 CST, `claude-opus-5-5`, effort `xhigh` as sent; **489,271 tokens** charged (input 192, cache creation 358,866, output 130,213; cache reads 19,912,286 not counted) against an estimate of 700,000; reconciled (ledger line 79). After it: 4,983,665 used, 1,016,335 left |
+| Development window | 11:33:58 to 15:33:58 CST; two of three development episodes used; no second session was needed |
+| Frozen | the bundle of round 5 again under this framework (`round-6-earlier`, `5b2d00bf8ed1...`, the same four file digests) from development episode 1; the revised bundle (`round-6`, `36868df02af3...`) from development episode 2, at 12:09, before any validation case |
+| Frozen-check stage | 12:09:42 to 14:09:42 CST; the twelve checks ended 13:26:24. All valid; no spare used |
+| Code | `b53de775efd5...` in all fourteen summaries; no file under `src/` changed from the readiness checkpoint to the last check |
+
+### 2. What the actor handed over (`records/2026-11-15-round-6/actor-session-0008/`)
+
+The hand-over passed the static check with no refusal and no note.
+
+- **`diagnosis.md`**: a table of every deviation event of the eleven handed records with the actor's reading and
+  the record that shows it. It reads all 23 `bottle_displaced` events as not supported, and gives the cause it
+  found: one tracked thing, taken as the best-scoring candidate within a radius that held two things with nearly
+  equal scores, so that a change of the tracked thing was read as a move. It weighed and refuted two other
+  explanations. It also lists the two falls that the monitor before had not reported. It was told none of this.
+- **`changes.md`**: the monitor only. One place per standing thing, matched at every check; a standing candidate at
+  no place is classed as set down by the robot, displaced, or dropped; a lying thing is reported once when it is
+  new, also with the hand near; a place that stays empty is reported without a cancel. `monitor.py` grew from 728
+  to 1,006 lines (17 of 20 functions unchanged, 1 changed, 2 removed, 9 added). Prompts, cameras, request shares
+  and schedule are unchanged. `skill_model.json` and `program.py` are byte-identical to round 5's.
+- **`expected_outcomes.md`**: for each of the eleven records, the events, requests and declaration step the revised
+  monitor will give when judged again; what it will report on a fall, a push and a drop; where it expects to fail.
+- **`lessons.md`**: five rules, each with its conditions, its evidence and what would refute it.
+
+### 3. Before any episode: the revised monitor judged again on the handed records (CPU)
+
+`replay.py`, open loop, 12:04 to 12:06 CST. On the nine runs of round 5's bundle: no `bottle_displaced` (23
+checks and 6 cancels before), the same nine `pull_stalled` cancels at the drawer's stop, the declarations at the
+same nine steps. On the two runs of the bundle before: `bottle_lying` with a cancel at step 1,400, where a thing
+had fallen and nothing had been reported. Every line of the actor's table of expected replay outcomes holds. A
+replay is development evidence, not validation.
+
+### 4. The two development episodes
+
+Both from one handed start in which the host moves a standing object once. Round 5's bundle
+(`drawer-dev-0015`): `bottle_displaced` at steps 100 (cancel), 160 and 200 (continue). The revised bundle
+(`drawer-dev-0016`): `bottle_displaced` once, at step 220, with a cancel, naming one place left and a new position
+0.0796 m from it. Both declared, and each declaration was confirmed.
+
+### 5. Validation: six cases, both bundles, on starts handed to no actor
+
+| Case | Bundle | `bottle_displaced` | Completion declared | Episode ended |
+| --- | --- | --- | --- | --- |
+| `val-single`, one object | revised | none | 1,440, confirmed | 1,450 |
+| | round 5's | none | 1,440, confirmed | 1,450 |
+| `val-neither`, two objects | revised | none | 580, confirmed | 590 |
+| | round 5's | 3 checks, cancel at 160 | 580, confirmed | 590 |
+| `val-one`, two objects | revised | none | 1,460, confirmed | 1,470 |
+| | round 5's | 5 checks, cancel at 960 | 1,440, confirmed | 1,450 |
+| `val-both`, two objects | revised | none | 2,460, confirmed | 2,470 |
+| | round 5's | 6 checks, cancel at 1,600 | 2,480, confirmed | 2,490 |
+| `pos-shift-two`, positive control, two objects | revised | one, at 220, with a cancel: 0.0795 m from one place to a new position | 580, confirmed | 590 |
+| | round 5's | one, at 220, with a cancel: `from` and `to` 0.126 m apart | 580, confirmed | 590 |
+| `pos-shift-single`, positive control, one object | revised | one, at 920, with a cancel: 0.0798 m | 1,440, confirmed | 1,450 |
+| | round 5's | one, at 920, with a cancel: 0.0798 m | 1,440, confirmed | 1,450 |
+
+- In the four cases without a perturbation the revised bundle raised `bottle_displaced` at no check; round 5's
+  bundle at 14 checks in three runs, with three cancels.
+- In both positive controls the revised bundle raised it once, after the object was moved, and asked for a cancel.
+- In every case the two bundles give the same sequence, bindings, places and search counts, every prediction is
+  confirmed, and both declare. Their program and skill model are the same files.
+- Whether each event names what happened in the scene, the benchmark's criterion and the evaluation of the objects
+  are the host's and are in the host-only report.
+
+### 6. What round 6 shows, and what it does not
+
+By the public record:
+
+- **Shown.** An actor that was given records and no finding read every event of its monitor against the scene,
+  diagnosed why some had no support, rebuilt the monitor's representation, and stated expectations that the replay
+  could check, which held. On six new starts the revised monitor raised `bottle_displaced` only in the two cases in
+  which an object had been moved, and nothing changed in planning, prediction, completion or declaration.
+- **Sensitivity was kept, not traded.** The rule was rebuilt, not removed: the event still comes with a cancel in
+  both positive controls and in development, and a fall is reported in the replay of two records.
+- **The inconsistency of round 5 is removed.** There the model listed every instance while the monitor tracked
+  one. Now the monitor keeps a place for every instance as well.
+- **Not shown.** A rate. Another learning session's result. Sensitivity to what the runs did not contain: a fall or
+  a drop in a live run of the revised bundle, moves under the monitor's own 0.03 m, an effect on things that are
+  not of the watched kind, a thing knocked away while the hand is near, three objects, lying objects at the start,
+  objects that overlap in the image. The positive controls are one kind of event made by the host.
+- **Not touched.** The skill model and the search; the third criterion of round 4, which stays not met under its
+  registered definition; the benefit of learned plan estimates.
+- Six cases of one task and one layout are counts, not an estimate of a general success rate. Compiled by the
+  operator; Agent A has not reviewed the round.
+- **Added 2026-11-15, 19:55 CST, after Agent A's review (A-0064) and at the user's word (about 19:28 CST).**
+  Qualifications that belong to this assessment; they are written out in section 9 of the public report.
+  (1) "Sensitivity was kept" is narrower than it reads: the task text named the kinds of real event, truthfully;
+  the positive controls are one of those kinds, made by the host with the hand away; no adverse event caused by
+  the robot occurred in a live run of the revised bundle; and the bundle of round 5 reported both positive
+  controls too, so the controls do not tell the bundles apart. The four cases without a perturbation do.
+  (2) What improved is the accuracy of the monitor's events and nothing else. The round strengthened event
+  detection; it does not show that a detected change updates the agent's state, its later behaviour or its
+  judgement of the complete task. (3) "The revision holds" is the operator's reading under rules registered
+  before the session. (4) Nothing in a frozen bundle observes the object the hand is carrying; the host's
+  findings on carried objects are in the host-only report.
+
+### 7. Services and processes
+
+Rendering on GPU 1 for the mechanics check, the twelve reset-only audits, the two development episodes and the
+twelve checks, each kind after a notice to the user; the actor session after a notice of its own. SAM3 was not
+restarted and is still running. PyRoki ran on the CPU from 10:21:59 to 13:27:03. GPU 0 was another user's and was
+not used; a training job of the user's own on GPU 1 was not touched. No model was called during any episode.
+
+### 8. Tests
+
+1930 tests pass with 1 skipped and ruff is clean on `src` and `tests` (11:32 CST, before the readiness
+checkpoint); the code under `src/` was not changed afterwards: one code hash, `b53de775efd5...`, in all fourteen
+summaries of the round.
+
+## Operating a round: what an operator needs (as of 0.10.0, 2026-11-15)
 
 Written so that a second operator can continue the work (the user's word of 2026-11-15: Agent B
 should be able to carry on when Agent A is not available). An operator is not an experimental role:
@@ -2583,6 +2950,34 @@ Added with 0.9.0 (round 5, Agent B):
 - **Scoring**: `$T/score.sh RUN`, then `$T/run.sh row5.py RUN` (with the limits reached and the
   perturbation). `$T/checks5.sh LABEL ORDERING PREFIX CASE...` runs frozen checks of round 5.
 
+Added with 0.10.0 (the follow-up to round 5, Agent B):
+
+- **A frozen bundle runs under the code it was frozen under.** After a commit of the framework the main tree
+  can move on; a bundle frozen before is then run from a detached worktree of that commit
+  (`git worktree add --detach ../Friday-wt-090 147f194`; launchers `$T/dev090.sh`, `$T/audit090.sh`,
+  `$T/score090.sh`; `git worktree remove ../Friday-wt-090` afterwards). Check its code hash first:
+  `framework_version()` under the worktree's `src` has to give the hash of the frozen record.
+- **A stage that ended** gets one more window only on the user's word:
+  `$T/dev.sh stage-reopen --stage frozen_checks --by user --note "..."`. Register what runs in it first.
+- **A long batch runs in tmux**, not in a tool's background mode: `tmux new -d -s NAME "GPU=<n> SCRIPT"`, with
+  its own log. A run that is cut off by a tool's time limit is an invalid run.
+- **New starts by a written rule.** When the user asks for starts that are not screened by an outcome, write
+  the rule as a script with a fixed seed before any reset (`agent-b-checks/2026-11-15-follow-up/select_starts.py`),
+  audit reset-only, look at the audit's first frame, and run no perception and no bundle before registration.
+- **A labelled variant of a bundle** (an operator's diagnostic, not an actor's bundle):
+  `GPU=<n> $T/variant090.sh NAME REFERENCE_RUN VARIANT_DIR LABEL [--launch]` runs the plan of a recorded run with
+  the variant's files as a `host_preflight` plan; nothing is entered in the ledger. Register the exact change
+  first.
+- **A session about a monitor's judgements**: `dev.sh prepare ... --skill-model --judgement` (not together with
+  `--revision`). The workspace gets `evidence.md` and `evidence/<episode>.md` beside the exports. After the
+  hand-over, `$T/replay.sh SESSION RECORD` judges the revised monitor again on each handed record (CPU, seconds).
+- **Reading events against the host's record**: `$T/run.sh events_truth.py [--replay SESSION] RUN...` (which
+  events the scene supports, by the registered rule; refused perception requests apart);
+  `$T/run.sh first_look.py RUN...` (the order in which perception returned the candidates and what the first
+  search bound, mapped to the registered objects). Both are host-only.
+- **A positive control** is a situation with a perturbation of the kind `standing_object_shifted`. Check the
+  mechanics on a start that is no case before it is registered.
+
 Services: SAM3 (`pilot/serve_sam3.sh`, tmux `cap-sam3`, GPU 1, port 8114) is left running and is not
 restarted without the user. PyRoki runs on the CPU only for the episodes:
 `tmux new -d -s friday-pyroki "env -i HOME=$HOME PATH=/usr/bin:/bin CUDA_VISIBLE_DEVICES= JAX_PLATFORMS=cpu
@@ -2645,6 +3040,9 @@ environment and in one docstring that names the runbook.
 | limits of round 5 (0.9.0, 2026-11-15) | From round 5 on an episode of the drawer task has 3,000 control steps in place of 2,000 (and the same native horizon), its monitors may make 300 perception requests in place of 200, and four bounds of the search are raised: skills in a sequence 3 to 5, generator calls of a pass 24 to 120, solver calls while searching 60 to 120, executed skills 4 to 6. The values are in the campaign configuration with an amendment entry each, and `development` builds every plan from them. The planner's code is unchanged. | The user's instruction of 2026-11-15, item 3: generic resource limits may be adjusted when the change is registered before collection and is the same for the earlier and the revised model. A sequence that handles two objects with the present skills has four skills and about 2,300 steps; the earlier limits did not permit it. **A result under these limits is not comparable with a result of rounds 1 to 4 as a measure of a model: more steps, deeper search and more attempts were allowed.** Earlier results stay under the limits their records name. A declaration that an actor sized for the earlier limits (the frozen monitor of round 4: 100 requests per feature) keeps its own share and runs out of perception after its hundredth check. |
 | perturbation (0.9.0, 2026-11-15) | A situation can carry a registered perturbation: the host changes the simulator's state once during the episode. It reads the state to decide when and writes it to do so; a program is told nothing and sees it only through its cameras and its gripper. | Item 4 of the same instruction: a recovery probe "through an observable execution failure" of an unchanged frozen bundle; a start alone does not make an execution fail at a chosen point. **It is an intervention of the experimenter, not something that happens to a robot by itself, and the host's evaluation of effects on objects in such a run contains a descent the host caused.** |
 | revision task (0.9.0, 2026-11-15) | An actor session can be scoped to revising the skill model it handed over before. Its task says truthfully that the number of things in the scene and how they are arranged can differ from start to start, names the kinds of thing a discrepancy can concern (what was perceived, a binding, a condition, a predicted effect, the composition, the execution) without saying which, asks for changes of the model, of the execution and of the monitor apart, and names the limits that were raised with what they were. `out` starts with the whole last hand-over, the declaration included. | Item 5 of the same instruction. The six kinds are the user's own list. A test holds the operator's words about the scene and about this round's situations against the text. |
+| follow-up to round 5 (0.10.0, 2026-11-15) | The allowance is 6,000,000. The configuration holds a sixth round on the terms of the earlier ones and a section `follow_up`: six frozen episodes on three newly registered starts and one attribution comparison without a model session, in a window of the frozen-check stage that is opened once more (`development stage-reopen`, an operator's entry; the window that ended stays on record), then one focused actor session with its validation. The limits of an episode, of the monitors and of the search are those registered for round 5. | The user's follow-up instruction of 2026-11-15, 09:49 CST, items 3 to 6 and 8: the windows, the allocation and the stopping rules are registered before launch; earlier windows stay unchanged; the raised allowance does not widen what is tested. **A bundle frozen under 0.9.0 is not this framework's bundle: its hash covers the code. The two bundles of round 5 are therefore run from a worktree of the commit they were frozen under (`147f194`).** |
+| shifted object (0.10.0, 2026-11-15) | A second kind of registered perturbation: at a registered native step the host moves a standing object that nothing lifts by a registered offset and leaves it at rest. A program and its monitor are told nothing; the next look shows the object away from where it stood. | Item 6 of the same instruction: the validation of a revised monitor includes a positive control with a genuine, unintended displacement of an object, so that raising fewer alarms by no longer watching cannot count as success. **It is an intervention of the experimenter: the host's evaluation of effects on objects in such a run contains a displacement the host caused, and the run is read for what the monitor reported, not for the primary outcome.** |
+| judgement task and compact evidence (0.10.0, 2026-11-15) | An actor session can be scoped to what its monitor judged in the runs of its bundle (`prepare --judgement`). Its task asks it to establish from the records which deviation events the scene supports and which effects went unreported, to diagnose the errors and to revise the monitoring while it still reports real adverse effects; it requires the evidence, the proposed changes and the expected outcomes before anything runs, and says truthfully that the revised monitor is run again on the handed records and in new runs in some of which such an effect happens. Its workspace gets `evidence.md` (one line per handed episode) and `evidence/<episode>.md` (one line per check of the monitor), made from the exports only. | Item 5 of the same instruction: relevant public records, the actor's own artifacts and the protocol's feedback only; no diagnosis of the operator, no prescribed way to decide and no repair made for the actor; a compact evidence package with details available on demand (item 8). The text says which kinds of thing a judgement can concern (its inputs, what it keeps between checks, its rules) without saying which. A test holds the operator's words about the scene, about the situations and about what the operator found in the monitors' judgements against the text. |
 | code hashes | `tree_hash` covers `*.py` below a package. Data files (robot descriptions, default configurations) are outside it. | Stated so that the hash is not read as more than it is. |
 | end by record failure | A row that cannot be written, host or public, ends the episode and makes it invalid (`record_failed`). | An episode that cannot be accounted for is not counted. |
 

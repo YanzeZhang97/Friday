@@ -7,14 +7,28 @@ chosen point, so a situation may carry a perturbation: a small specification,
 registered before any result, of one thing the host does once, when a
 condition on the simulator's state holds.
 
-One kind exists, ``carried_object_set_down``. When the named object has risen
-by at least ``lifted_m`` above its height at the start of the episode and has
-moved at least ``moved_m`` horizontally from where it started, it is taken out
-of whatever carries it and set standing on the surface it started on: at its
+Two kinds exist.
+
+``carried_object_set_down``. When the named object has risen by at least
+``lifted_m`` above its height at the start of the episode and has moved at
+least ``moved_m`` horizontally from where it started, it is taken out of
+whatever carries it and set standing on the surface it started on: at its
 height and orientation of the start, at rest, ``offset_xy`` away from the point
 below it. For a program this is a carried object that slipped out of the hand
 and came to stand below: its gripper closes on nothing, and its next look
 shows the object on the table.
+
+``standing_object_shifted`` (framework 0.10.0; the user's follow-up
+instruction of 2026-11-15, item 6: a positive control with a genuine,
+unintended displacement of an object). At the first native step from
+``at_native_step`` on at which the named object stands where nothing lifts it
+(its height within :data:`STANDING_TOLERANCE_M` of the height it started at)
+and is at rest (slower than :data:`REST_SPEED_M_S`), it is moved by
+``offset_xy`` on the surface it stands on, keeping the height and the
+orientation it has at that moment, and left at rest. The object really is
+somewhere else afterwards; no program moved it. For a program and its monitor
+this is a thing that was displaced while nothing handled it: the next look
+shows it away from where it stood.
 
 The condition is read from the simulator's state and the change is made in
 it. Both are the host's. Nothing of a perturbation reaches a role, a program,
@@ -45,31 +59,51 @@ from typing import Any
 
 import numpy as np
 
-KINDS = ("carried_object_set_down",)
+KINDS = ("carried_object_set_down", "standing_object_shifted")
 FREE_JOINT_SUFFIX = "_joint0"  # the name the simulator gives the free joint of a movable object
-_FIELDS = ("kind", "object", "lifted_m", "moved_m", "offset_xy", "note")
+# What a registered file holds, by kind: exactly these entries.
+_FIELDS_OF = {
+    "carried_object_set_down": ("kind", "object", "lifted_m", "moved_m", "offset_xy", "note"),
+    "standing_object_shifted": ("kind", "object", "at_native_step", "offset_xy", "note"),
+}
+STANDING_TOLERANCE_M = 0.01  # a standing object is at the height it started at, within this
+REST_SPEED_M_S = 0.05  # and slower than this
 
 
 @dataclasses.dataclass(frozen=True)
 class PerturbationSpec:
-    """What is registered: the kind, the object, the condition and the offset, with a note of what it is for."""
+    """What is registered: the kind, the object, the condition and the offset, with a note of what it is for.
+
+    The condition is ``lifted_m`` and ``moved_m`` for a carried object that is
+    set down, and ``at_native_step`` for a standing object that is shifted; an
+    entry of the other kind is None.
+    """
 
     kind: str
     object: str
-    lifted_m: float
-    moved_m: float
+    lifted_m: float | None
+    moved_m: float | None
     offset_xy: tuple[float, float]
     note: str
+    at_native_step: int | None = None
 
     def __post_init__(self) -> None:
         if self.kind not in KINDS:
             raise ValueError(f"the kind of a perturbation is one of: {', '.join(KINDS)}")
         if type(self.object) is not str or not self.object or not all(part.isalnum() for part in self.object.split("_")):
             raise ValueError("a perturbation names its object by letters, digits and '_'")
-        for name in ("lifted_m", "moved_m"):
-            value = getattr(self, name)
-            if type(value) not in (int, float) or not math.isfinite(value):
-                raise ValueError(f"{name} is a number of metres")
+        if self.kind == "carried_object_set_down":
+            for name in ("lifted_m", "moved_m"):
+                value = getattr(self, name)
+                if type(value) not in (int, float) or not math.isfinite(value):
+                    raise ValueError(f"{name} is a number of metres")
+            if self.at_native_step is not None:
+                raise ValueError("a carried object is set down on a condition of its pose, not at a step")
+        else:
+            if type(self.at_native_step) is not int or self.at_native_step < 1:
+                raise ValueError("at_native_step is a native step of the episode, an integer of at least 1")
+            if self.lifted_m is not None or self.moved_m is not None:
+                raise ValueError("a standing object is shifted at a step, not on a condition of its pose")
         offset = self.offset_xy
         if len(offset) != 2 or any(type(value) not in (int, float) or not math.isfinite(value) for value in offset):
             raise ValueError("offset_xy is two numbers of metres")
@@ -78,22 +112,32 @@ class PerturbationSpec:
 
     @classmethod
     def from_mapping(cls, mapping: Any) -> PerturbationSpec:
-        if not isinstance(mapping, Mapping) or set(mapping) != set(_FIELDS):
-            raise ValueError(f"a perturbation is exactly: {', '.join(_FIELDS)}")
+        if not isinstance(mapping, Mapping):
+            raise ValueError(f"a perturbation is exactly: {', '.join(_FIELDS_OF[KINDS[0]])}")
+        kind = mapping.get("kind")
+        fields = _FIELDS_OF.get(kind) if isinstance(kind, str) else None
+        if fields is None:
+            if any(set(mapping) == set(names) for names in _FIELDS_OF.values()):
+                raise ValueError(f"the kind of a perturbation is one of: {', '.join(KINDS)}")
+            raise ValueError(f"a perturbation is exactly: {', '.join(_FIELDS_OF[KINDS[0]])}")
+        if set(mapping) != set(fields):
+            raise ValueError(f"a perturbation is exactly: {', '.join(fields)}")
         offset = mapping["offset_xy"]
         if not isinstance(offset, list | tuple):
             raise ValueError("offset_xy is two numbers of metres")
         return cls(
             kind=mapping["kind"],
             object=mapping["object"],
-            lifted_m=mapping["lifted_m"],
-            moved_m=mapping["moved_m"],
+            lifted_m=mapping.get("lifted_m"),
+            moved_m=mapping.get("moved_m"),
             offset_xy=tuple(offset),
             note=mapping["note"],
+            at_native_step=mapping.get("at_native_step"),
         )
 
     def to_mapping(self) -> dict[str, Any]:
-        return {**dataclasses.asdict(self), "offset_xy": list(self.offset_xy)}
+        told = {**dataclasses.asdict(self), "offset_xy": list(self.offset_xy)}
+        return {name: told[name] for name in _FIELDS_OF[self.kind]}
 
 
 def load_spec(path: Path | str) -> PerturbationSpec:
@@ -154,13 +198,21 @@ class Perturbation:
         start = self._start
         rise = float(pose[2] - start[2])
         moved = float(math.hypot(pose[0] - start[0], pose[1] - start[1]))
-        if rise < self.spec.lifted_m or moved < self.spec.moved_m:
-            return None
-        target = start.copy()  # the height and the orientation it started with
-        target[0] = pose[0] + self.spec.offset_xy[0]
-        target[1] = pose[1] + self.spec.offset_xy[1]
         velocity = sim.model.get_joint_qvel_addr(joint)
         v_first, v_end = velocity if isinstance(velocity, tuple) else (velocity, velocity + 1)
+        if self.spec.kind == "standing_object_shifted":
+            if native_step < self.spec.at_native_step:
+                return None
+            speed = float(np.linalg.norm(np.asarray(sim.data.qvel[v_first : v_first + 3], dtype=np.float64)))
+            if abs(rise) > STANDING_TOLERANCE_M or speed > REST_SPEED_M_S:
+                return None  # something lifts it or it moves: the shift waits for a step at which it stands at rest
+            target = pose.copy()  # the height and the orientation it has now
+        else:
+            if rise < self.spec.lifted_m or moved < self.spec.moved_m:
+                return None
+            target = start.copy()  # the height and the orientation it started with
+        target[0] = pose[0] + self.spec.offset_xy[0]
+        target[1] = pose[1] + self.spec.offset_xy[1]
         sim.data.qpos[first:end] = target
         sim.data.qvel[v_first:v_end] = 0.0
         sim.forward()

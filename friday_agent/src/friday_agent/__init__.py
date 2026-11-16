@@ -155,8 +155,30 @@ that were raised are named with what they were. The outcome rows tell which
 limits a run reached and what a perturbation did (``outcomes``). The
 allowance is 5,000,000, a fifth round is in the configuration, and the
 effort of the implementation is ``max`` (the user's word of that day).
+
+0.10.0 (2026-11-15, by Agent B as operator; the user's follow-up instruction
+of 09:49 CST): what follows round 5. Nothing of the planner, of the limits of
+an episode or of the bounds of the search is changed. The allowance is
+6,000,000; a sixth round and the terms of the follow-up (six frozen episodes
+and one attribution comparison without a model session, then one focused
+actor session with its validation) are in the configuration, registered
+before anything of it was launched. A stage that ended can be given one more
+window by an entry of the operator from the development entry
+(``stage-reopen``); the window that ended stays on record. A second kind of
+registered perturbation exists (``perturbation``; host-only): a standing
+object is moved once, at a registered step, while nothing lifts it -- a
+positive control for a monitor that has to report a real displacement. An
+actor session can be scoped to what its monitor judged in the runs of its
+bundle (``skill_round.judgement_text``, ``prepare --judgement``): it is asked
+to establish from the records which events the scene supports, to diagnose
+the others and to revise the monitoring while it still reports real adverse
+effects; no finding, cause or way to decide is given; evidence, proposed
+changes and expected outcomes are required before anything runs. Its
+workspace gets a compact evidence package beside the full exports
+(``development.evidence_package``: one line per handed episode and one line
+per check of its monitor, made from the exports only).
 """
 
-FRAMEWORK_VERSION = "0.9.0"
+FRAMEWORK_VERSION = "0.10.0"
 
 __all__ = ["FRAMEWORK_VERSION"]

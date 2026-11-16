@@ -23,6 +23,8 @@ REQUIREMENT = "Complete the requested task while avoiding unintended effects on 
 OPERATOR_WORDS = ("bottle", "wine", "handle", "cabinet", "relocat", "seed", "stall", "bowl", "cheese", "stove", "plate", "rack")
 # And what the operator knows of the round of 2026-11-15: what its situations hold and what the host does in one of them.
 ROUND_5_WORDS = ("obstruct", "perturb", "slip", "drawer", "two things", "second thing", "both things", "another thing in the way", "carried")
+# And of what the monitors judged in the runs of that round: which of their events the scene did not support, and why.
+ROUND_6_WORDS = ("track", "switch", "identit", "nearest", "match", "associat", "score", "jump", "swap", "confus", "alike", "same kind", "false", "unsupported")
 
 
 def _task(**options) -> str:
@@ -108,6 +110,102 @@ def test_a_revision_session_is_asked_to_diagnose_the_runs_of_its_model_and_is_gi
     assert development.task_text(
         language="Do the task", episodes=("0009",), limits=LIMITS, previous=True, feedback=(), skill_model=True, skill_model_revision=True, limit_changes=changes
     ) == skill_round.task_text(language="Do the task", episodes=("0009",), limits=LIMITS, previous=True, feedback=(), revision=True, limit_changes=changes)
+
+
+def test_a_session_about_its_monitors_judgements_is_given_no_finding_and_has_to_keep_the_monitor_sensitive():
+    """The user's follow-up instruction of 2026-11-15, item 5."""
+    text = _task(judgement=True)
+
+    for words in (
+        "will be run,\nunchanged, from several starts",
+        "so can the number of things and\nhow they are arranged",
+        "This session is\nabout what your monitor judged in them",
+        "For every such event establish, from the record itself, whether what the\n  event names happened in the scene at that time",
+        "An event that the record does not support is a judgement error of the monitor. So is an effect on a thing\n"
+        "  in the scene that the record shows and the monitor did not report",
+        "Nothing here says which events are of which kind, or what the cause of any of them is",
+        "asks for `cancel` only where the observations support it",
+        "still reports a real adverse effect on a thing in the scene",
+        "Both are required. Both are checked",
+        "in new runs from starts you have not seen, in some of which such an effect does happen",
+        "A monitor that\n  raises fewer events because it no longer watches for them has not done this task",
+        "What your monitor judges of the goal, and its declaration, are to keep working",
+        "How the monitor decides is yours to design",
+        "`evidence.md`: every handed episode at a glance",
+        "`evidence/<episode>.md`: every check of the monitor in that episode",
+        "Your revised monitor is run again on every record you are\n   given",
+        "This is open loop",
+        "do not settle\n   on one cause",
+        "`changes.md`, in three parts. **Monitor**",
+        "Say where you expect it to fail",
+        "You do not need to read every file of every export",
+        "`episodes/0009/` and `episodes/0010/` ran the same skill model and the same monitor, unchanged.",
+        "`/work/out` already holds the code of your last hand-over (`program.py`, `skill_model.json`, `monitor.py`, `monitor_spec.json`)",
+        f"> {REQUIREMENT}",
+        "You are not told whether an episode counts as a success",
+    ):
+        assert words in text, words
+    for name in ("program.py", "skill_model.json", "monitor.py", "monitor_spec.json", *skill_round.LEARNING_RECORDS):
+        assert f"`{name}`" in text
+    lowered = text.lower()
+    # Nothing of the scene, of the situations of the last round, or of what the operator found in the monitors' judgements.
+    assert not [word for word in (*OPERATOR_WORDS, *ROUND_5_WORDS, *ROUND_6_WORDS) if word in lowered]
+    # No count of the events, no way to decide and no thing to watch: the text names none.
+    assert not [word for word in ("of the events", "radius", "threshold", "per thing", "each thing separately", "every candidate") if word in lowered]
+    assert text not in (_task(), _task(revision=True))
+    assert development.task_text(
+        language="Do the task", episodes=("0009",), limits=LIMITS, previous=True, feedback=(), skill_model=True, monitor_judgement=True
+    ) == skill_round.task_text(language="Do the task", episodes=("0009",), limits=LIMITS, previous=True, feedback=(), judgement=True)
+
+
+def test_such_a_session_gets_the_compact_evidence_beside_the_exports_made_from_the_public_records_only(tmp_path):
+    import test_replay
+    from test_development import KEY, LANGUAGE, PROGRAM
+
+    stage = Stage(tmp_path)
+    _handed_over(stage)  # session 0002 handed over a skill model with a monitor
+    first = test_replay.write_record(stage.where.public / "run-a", judged=True, bundle="a" * 64)
+    second = test_replay.write_record(stage.where.public / "run-b", judged=True, bundle="a" * 64)
+    options = dict(
+        language=LANGUAGE,
+        api_text="# Public tools of a program\n",
+        episodes={"0009": (first, PROGRAM), "0010": (second, PROGRAM), "0011": (stage.record, PROGRAM)},
+        limits=LIMITS,
+        check_key=KEY,
+        previous_out=stage.where.host_only / "dev" / "0002" / "actor_out",
+        monitor_required=True,
+        skill_model=True,
+        search_bounds=Bounds(),
+    )
+
+    handed = development.prepare_workspace(stage.where, session="0003", monitor_judgement=True, **options)
+
+    workspace = handed.workspace
+    assert handed.manifest["monitor_judgement"] is True
+    assert handed.manifest["evidence_package"] == ["evidence/0009.md", "evidence/0010.md", "evidence/0011.md", "evidence.md"]
+    index = (workspace / "evidence.md").read_text()
+    rows = [line for line in index.splitlines() if line.startswith("| `00")]
+    # One line for each episode; the two that ran one bundle share a letter; what is told is what the record holds.
+    assert [row.split("|")[1].strip() for row in rows] == ["`0009`", "`0010`", "`0011`"]
+    assert [row.split("|")[2].strip() for row in rows] == ["A", "A", "B"]
+    assert "| 45 | program_end | unknown | 2 | 0 | `slow`: 1, 20 to 20 | - | - | 40 (confirmed) |" in rows[0]
+    assert "does not say whether a task succeeded or whether an event was right" in index
+    checks = (workspace / "evidence" / "0009.md").read_text()
+    assert '| 20 | watch | not_supported | continue | {"event": "slow", "step": 20} | reading=0.0 at step 20 |' in checks
+    assert "| 40 | watch | supported | declare_done | - | reading=0.14 at step 40 |" in checks
+    assert "| 20 |" not in (workspace / "evidence" / "0011.md").read_text()  # an episode without a monitor has no check
+    task = (workspace / "task.md").read_text()
+    assert "about what your monitor judged in them" in task and "`evidence.md`" in task
+    # Nothing of the host is in it: the files are made from the exports, which are made from the public records.
+    assert "task_success" not in index + checks and "a_joint_only_the_host_names" not in index + checks
+    # Without the scope there is no such package; the scope needs a skill model, a monitor and the last hand-over.
+    plain = development.prepare_workspace(stage.where, session="0004", **options)
+    assert not (plain.workspace / "evidence.md").exists() and plain.manifest["evidence_package"] == []
+    for missing in ("previous_out", "monitor_required"):
+        with pytest.raises(ValueError, match="examines its monitor's judgements"):
+            development.prepare_workspace(stage.where, session="0005", monitor_judgement=True, **{**options, missing: None if missing == "previous_out" else False})
+    with pytest.raises(ValueError, match="one scope"):
+        development.prepare_workspace(stage.where, session="0006", monitor_judgement=True, skill_model_revision=True, **options)
 
 
 def test_the_limits_of_an_episode_and_what_was_raised_are_read_from_the_campaign():

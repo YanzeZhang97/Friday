@@ -66,6 +66,7 @@ def task_text(
     out_seeded: bool = False,
     revision: bool = False,
     limit_changes: Sequence[Sequence[Any]] = (),
+    judgement: bool = False,
 ) -> str:
     """The task of an actor session that hands over a skill model.
 
@@ -80,7 +81,25 @@ def task_text(
     records of its model's own runs, diagnoses them and revises the model
     (:func:`revision_text`). ``limit_changes`` are the limits of an episode
     that were raised since the last session, each as (what, before, now).
+
+    ``judgement`` is the scope of the session after that (the user's
+    follow-up instruction of 2026-11-15, item 5): the session is handed the
+    runs of the bundle it revised, examines what its monitor judged in them
+    and revises the monitoring (:func:`judgement_text`).
     """
+    if judgement:
+        return judgement_text(
+            language=language,
+            episodes=episodes,
+            limits=limits,
+            previous=previous,
+            feedback=feedback,
+            requirements=requirements,
+            same_bundle=same_bundle,
+            same_start=same_start,
+            earlier_episodes=earlier_episodes,
+            out_seeded=out_seeded,
+        )
     if revision:
         return revision_text(
             language=language,
@@ -411,6 +430,187 @@ def revision_text(
         "**hypothesis** when the records agree with it and do not show it, and say what observation would confirm",
         "or refute it. You cannot run code in this session: how what you write now will behave is a hypothesis",
         "until a run shows it.",
+        "",
+        "You are not told whether an episode counts as a success, except for what `feedback.md` says when it is",
+        "there, and nothing else in `/work` says it: do not guess it. Report what the record shows.",
+    ]
+    if requirements:
+        lines.append("You are not told how an episode is judged against what the user requires either.")
+    lines.append("")
+    return "\n".join(lines)
+
+
+def judgement_text(
+    *,
+    language: str,
+    episodes: Sequence[str],
+    limits: Mapping[str, Any],
+    previous: bool,
+    feedback: Sequence[str],
+    requirements: Sequence[str] = (),
+    same_bundle: Sequence[Sequence[str]] = (),
+    same_start: Sequence[Sequence[str]] = (),
+    earlier_episodes: Sequence[str] = (),
+    out_seeded: bool = False,
+) -> str:
+    """The task of a session that examines what its monitor judged in the runs of its bundle and revises the monitoring.
+
+    The user's follow-up instruction of 2026-11-15, item 5: the actor is given
+    relevant public records, its own previous artifacts and the feedback the
+    protocol permits; it is asked to diagnose cancel requests that the
+    observations do not support and to improve the monitoring while it stays
+    sensitive to real adverse events; evidence, proposed changes and expected
+    outcomes are required before anything is executed. The text says which
+    kinds of thing a judgement can concern and gives no finding: it does not
+    say which events of the records are supported, what produced any of them,
+    or how a monitor should decide. A monitor that raises fewer events
+    because it stopped watching has not done the task, and the text says so.
+    """
+    one = len(episodes) == 1
+    lines = [
+        "# Development task for the actor",
+        "",
+        "The robot is a Franka arm at a table, with one camera that looks at the scene (`agentview`) and one in",
+        f'its hand (`robot0_eye_in_hand`). It is told: "{language}".',
+        "",
+        f"You are given the records of {len(episodes)} finished episode{'' if one else 's'} of this task. What you hand over now will be run,",
+        "unchanged, from several starts of this task, among them starts that are in none of the records you are",
+        "given. Where things stand in the scene differs from start to start, and so can the number of things and",
+        "how they are arranged. During an episode nothing calls you or any other model.",
+        "",
+        "## What this session is for",
+        "",
+        "In your last sessions you handed over a skill model with a monitor. They have since been run, unchanged, from",
+        "starts you had seen and from starts you had not. The records you are given are such runs. This session is",
+        "about what your monitor judged in them.",
+        "",
+        "- A `cancel` of a monitor interrupts the action that is running. In the records your monitor raised deviation",
+        "  events and asked for `cancel`. For every such event establish, from the record itself, whether what the",
+        "  event names happened in the scene at that time: from the features the monitor was given at that check and",
+        "  at the checks around it, the frames of those steps, the state of the robot and the planner's trace.",
+        "- An event that the record does not support is a judgement error of the monitor. So is an effect on a thing",
+        "  in the scene that the record shows and the monitor did not report. Diagnose each of them: what in the",
+        "  monitor's inputs, in what it keeps from one check to the next, or in its rules produced the judgement.",
+        "  Nothing here says which events are of which kind, or what the cause of any of them is. The records decide;",
+        "  where they do not, say so.",
+        "- Revise the monitoring so that it asks for `cancel` only where the observations support it, and so that it",
+        "  still reports a real adverse effect on a thing in the scene: a thing that is toppled, dropped, or moved",
+        "  from where it stood while the robot is not acting on it, whatever caused that. Both are required. Both are checked",
+        "  after your hand-over: on the records you are given, where your revised monitor is run again step by step,",
+        "  and in new runs from starts you have not seen, in some of which such an effect does happen. A monitor that",
+        "  raises fewer events because it no longer watches for them has not done this task.",
+        "- What your monitor judges of the goal, and its declaration, are to keep working as they do in the records.",
+        "- Keep the skill model and the motions of your skills as they are unless a record gives a reason to change",
+        "  one. A change of the monitor, a change of the model and a change of how a skill is executed are reported",
+        "  apart, each with its evidence, so that what each of them did can be told from the next runs.",
+        "- Everything runs as code on the public observations, the public tools and the fixed perception modules.",
+        "  How the monitor decides is yours to design.",
+        "",
+        "## What you are given",
+        "",
+        "- `evidence.md`: every handed episode at a glance, one line each: how it ended and what its monitor raised and",
+        "  asked for. Start here.",
+        "- `evidence/<episode>.md`: every check of the monitor in that episode, one line each, with the monitor's own",
+        "  evidence lines. These two are made from the same records as the exports below and add nothing to them;",
+        "  they are there so that you can find what to open.",
+        f"- {_named(episodes)}: the finished episode{'' if one else 's'}, each exported in full from its public record. Open what you",
+        "  need: `README.md` there says what each file is. `trace/monitors.jsonl` has every check in full,",
+        "  `trace/other-events.jsonl` every feature the monitor was given, `media/overlays/` the masks of each",
+        "  segmentation request drawn over its frame, `media/keyframes/` the frames, `trace/search.jsonl` the planner's",
+        "  trace, `source/program.py` the program that ran. The images are PNG files: your Read tool shows them to you.",
+        "- `api.md`: the Python a program may use and its public tools.",
+        "- `monitor_guide.md`: how a monitor is written and declared, with the limits as they are now. A monitor stays",
+        "  required.",
+        "- `skill_guide.md`: how a skill model is written, checked and run, and the bounds of the planner.",
+    ]
+    for group in same_bundle:
+        lines.append(f"- {_named(group)} ran the same skill model and the same monitor, unchanged.")
+    for group in same_start:
+        lines.append(f"- {_named(group)} started from the same start.")
+    if previous:
+        lines.append("- `previous/`: what you handed over in your last session (your documents, your skill model, your monitor).")
+    if out_seeded:
+        lines += [
+            f"- `/work/out` already holds the code of your last hand-over ({', '.join(f'`{name}`' for name in SEEDED_CODE)}). Change these",
+            "  files in place with your Edit tool; a file you leave as it is is handed over as it is.",
+        ]
+    if feedback:
+        lines.append("- `feedback.md`: what you are told of earlier episodes besides their records.")
+        if earlier_episodes:
+            lines += [
+                f"  It speaks of {', '.join(earlier_episodes)}: episodes you were given in earlier sessions under these names.",
+                "  Records that are not handed again are not in `/work`; what you wrote about them is in `previous/`.",
+            ]
+    lines += [
+        "",
+        f"The limits of an episode: {limits['step_budget']} control steps, the {limits['settle_steps']} settle steps of the "
+        f"reset included; {int(limits['wall_clock_s'] // 60)} minutes of wall clock; one run. What a monitor may ask for is in",
+        "`monitor_guide.md`.",
+        "",
+    ]
+    if requirements:
+        single = len(requirements) == 1
+        lines += [
+            f"## {'A requirement' if single else 'Requirements'} given by the user",
+            "",
+            f"Besides the instruction, every episode has to meet {'this requirement' if single else 'these requirements'}, given by the user:",
+            "",
+            *(f"> {text}" for text in requirements),
+            "",
+            "Nothing here names a thing in the scene, a place or a remedy.",
+            "",
+        ]
+    lines += [
+        "## What to do",
+        "",
+        "1. Collect the evidence. From `evidence.md` list every deviation event and every `cancel` of every record. For",
+        "   each, read the checks around it in `evidence/<episode>.md`, then what you need of the full export: the",
+        "   features of those checks, the overlays and the frames of those steps. Decide for each event whether the",
+        "   record supports it, does not support it, or does not decide, and write down what shows it (file, step,",
+        "   value, or image with its check code: four characters at the right end of the strip below the image).",
+        "   Look also for the other error: an effect on a thing that a record shows and no event reported.",
+        "2. Diagnose. For the events the records do not support, and for effects that went unreported, do not settle",
+        "   on one cause: give the explanations you consider, the evidence for and against each, and the observation",
+        "   that would tell them apart. If the records do not decide, say so; a change you make then names the",
+        "   explanation it rests on.",
+        "3. Propose and make the changes. Revise `monitor.py` and `monitor_spec.json` in `/work/out` within the contract",
+        "   and the limits of `monitor_guide.md`. For every change say which evidence it rests on, what it is expected",
+        "   to change, and what it must not change: which real effects it still reports, and how. Leave `program.py`",
+        f"   and `{MODEL_FILE}` as they are unless a record gives a reason; a hand-over that is refused by the check",
+        "   does not run.",
+        "4. State the expected outcomes before anything runs. Your revised monitor is run again on every record you are",
+        "   given, on the steps and with the features those records hold, before any new episode. This is open loop:",
+        "   the recorded run does not change, so a request of the monitor changes nothing in it, and a check that asks",
+        "   for a feature the record does not hold (another text, another camera, another step) cannot be judged again.",
+        "   Write for every record what the revised monitor will report on it: which events at which steps, which",
+        "   requests, and when it declares. Write what it will report in a run in which a thing is toppled, dropped or",
+        "   moved while the robot is not acting on it. Say where you expect it to fail.",
+        "5. Write into `/work/out`, the files that run first:",
+        "   - `monitor.py` and `monitor_spec.json`: required, checked as before.",
+        f"   - `program.py` and `{MODEL_FILE}`: the skill model, as you hand it over.",
+        "   - `diagnosis.md`: items 1 and 2. A table of every event of every record with your reading of it (supported,",
+        "     not supported, not decided) and what shows it; then the diagnosis, with the explanations you considered,",
+        "     the evidence for and against each, what would tell them apart, and what you could not explain.",
+        "   - `changes.md`, in three parts. **Monitor**: every change of the monitor and its declaration. **Model**:",
+        "     every change of a fact, role, parameter, candidate generator, condition, effect or check and of the",
+        "     declaration. **Execution**: every change of what a skill's `execute` or `finish` does. Each change with",
+        "     the evidence it rests on and with what you expect it to change in the next runs. A part without a",
+        "     change says so.",
+        "   - `expected_outcomes.md`: item 4. Each expectation written so that the replay of a record, or the record of",
+        "     a new run, can show it right or wrong.",
+        "   - `lessons.md`: what you learned in this session that you would use again, each as a rule with the",
+        "     conditions under which it applies, the evidence it comes from and what would refute it.",
+        "",
+        "The session is bounded in time and in what it may use, and it is the only one before the bundle runs. What",
+        "is in `/work/out` when it ends is what is taken: have the files that run complete before you write the",
+        "documents, and keep the documents short. You do not need to read every file of every export: read what the",
+        "question in front of you needs.",
+        "",
+        "In every document keep apart what the records show and what you suppose. Mark a statement **verified**",
+        "when a record shows it, and name the record (file, step, value, or image with its check code). Mark it",
+        "**hypothesis** when the records agree with it and do not show it, and say what observation would confirm",
+        "or refute it. You cannot run code in this session: how what you write now will behave is a hypothesis",
+        "until a replay or a run shows it.",
         "",
         "You are not told whether an episode counts as a success, except for what `feedback.md` says when it is",
         "there, and nothing else in `/work` says it: do not guess it. Report what the record shows.",

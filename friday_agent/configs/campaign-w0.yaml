@@ -5,7 +5,7 @@
 # It is operator-only: no offline role and no program reads it.
 #
 # friday_agent.campaign loads and checks it. Every entry from `schema_version` down to
-# `monitoring` must have exactly the approved value and type (APPROVED_W0 in that
+# `follow_up` must have exactly the approved value and type (APPROVED_W0 in that
 # module); a changed, missing or added entry is refused at load time. A decision is changed
 # by changing APPROVED_W0, with its source, together with this file. The check is on this
 # file: it does not by itself hold a running session to these values (that is the work of
@@ -18,7 +18,7 @@ schema_version: 1
 campaign: w0-first-drawer
 recorded:
   date: "2026-11-15"
-  by: "Agent A; the entries of 2026-11-15 by Agent B, operator of round 5"
+  by: "Agent A; the entries of 2026-11-15 by Agent B, operator of round 5 and of what follows it"
   sources:
     - "the user's message of 2026-11-12 ('Please start', decisions 1 to 6)"
     - "the user's budget decision of 2026-11-11, as recorded in plan v0.8.1"
@@ -27,6 +27,7 @@ recorded:
     - "the user's instruction of 2026-11-14, about 00:55 CST (PROJECT.md D43; in full in docs/agents/agent-a.md A-0057), item 4 and the last paragraph: the shared allowance is raised to 3,000,000 with every earlier charge retained; a second development round of four hours and at most three episodes; the frozen checks keep 120 minutes and the final report 60; implementation effort xhigh"
     - "the user's instruction of 2026-11-14, about 20:55 CST (PROJECT.md D46; in full in docs/agents/agent-a.md A-0061), items 3, 4, 7 and 8: the next milestone is a small, executable demonstration of searchable and composable skill models learned from experience; the framework provides a generic, bounded local search and interface checks, the actor the skills, candidate generators, conditions and effects; a fourth development round of four hours with at most three development episodes; the allowance stays at 4,500,000"
     - "the user's instruction of 2026-11-15, about 02:35 CST, to Agent B (PROJECT.md D49; in full in docs/agents/agent-b.md B-0067), items 2, 3 and 6: the shared allowance is raised to 5,000,000 with every earlier charge retained; implementation at max effort; a fifth development round of four hours and at most three development episodes (a recovery probe of the frozen bundle, the frozen model with two obstructing objects, the revised bundle); generic resource limits may be adjusted when the change is registered before collection and is the same for the earlier and the revised model, earlier results staying under their original settings"
+    - "the user's follow-up instruction of 2026-11-15, 09:49 CST, to Agent B (PROJECT.md D51; in full in docs/agents/agent-b.md B-0072), items 3 to 6 and 8: the shared allowance is raised to 6,000,000 with every earlier charge retained; six frozen episodes on three newly registered starts and one attribution comparison, without a model session; then one focused actor session as a sixth development round on the terms of the earlier ones, with its validation; the windows, the allocation and the stopping rules are registered before launch, the limits of an episode stay as they are and every earlier window stays unchanged"
     - "the user's instruction of 2026-11-14, about 17:30 CST (PROJECT.md D45; in full in docs/agents/agent-a.md A-0059), items 1 and 4: the shared allowance is raised to 4,500,000 with every earlier charge retained; a third development round of four hours and at most three episodes; a report is compiled from the actor's learning records and the structured results, without a full-trace report-only session by default"
 
 # Decision 1. Who builds Friday. Never an experimental role.
@@ -68,10 +69,11 @@ budget:
   # The cumulative limit of the cycle. It was 2,000,000 until the user's instruction of
   # 2026-11-14, about 00:55 CST (item 4), raised it to 3,000,000, and 3,000,000 until the
   # instruction of 2026-11-14, about 17:30 CST (item 1), raised it to 4,500,000, and 4,500,000
-  # until the instruction of 2026-11-15, about 02:35 CST (item 2), raised it to 5,000,000. Every
-  # earlier charge is retained: the ledger keeps its first line with the first number and gets
-  # one more entry for each amendment, in this order.
-  shared_tokens: 5000000
+  # until the instruction of 2026-11-15, about 02:35 CST (item 2), raised it to 5,000,000, and
+  # 5,000,000 until the follow-up instruction of 2026-11-15, 09:49 CST (item 8), raised it to
+  # 6,000,000. Every earlier charge is retained: the ledger keeps its first line with the first
+  # number and gets one more entry for each amendment, in this order.
+  shared_tokens: 6000000
   amendments:
     - date: "2026-11-14"
       from_tokens: 2000000
@@ -84,6 +86,10 @@ budget:
     - date: "2026-11-15"
       from_tokens: 4500000
       to_tokens: 5000000
+      earlier_charges: retained
+    - date: "2026-11-15"
+      from_tokens: 5000000
+      to_tokens: 6000000
       earlier_charges: retained
   counting: cache_reads_excluded   # the convention of plan v0.8.1
   keep_full_usage: true            # complete usage records are kept beside the counted number
@@ -164,6 +170,19 @@ development_clock:
     # bundle; the probe counts within the round. Round 4's window ran from 2026-11-14 22:13:55
     # to 2026-11-15 02:13:55 CST and stays in the ledger as it is.
     - round: 5
+      date: "2026-11-15"
+      hours: 4
+      development_episodes: 3
+      starts_at: earlier_of_first_actor_session_or_development_reset_after_readiness_checkpoint
+      preparation_counts: false
+      waiting_counts_once_started: true
+      previous_clock_preserved: true
+      charges_and_history_retained: true
+    # The user's follow-up instruction of 2026-11-15, 09:49 CST, items 5, 6 and 8: a sixth round on
+    # the same terms, for one focused actor session and its development episodes. It is authorized
+    # in the ledger when its turn comes, after the frozen extension of `follow_up`. Round 5's window
+    # ran from 2026-11-15 03:34:41 to 07:34:41 CST and stays in the ledger as it is.
+    - round: 6
       date: "2026-11-15"
       hours: 4
       development_episodes: 3
@@ -289,6 +308,51 @@ episode_limits:
       registered_before_collection: true
       same_for_earlier_and_revised_models: true
       earlier_results: kept_under_their_limits
+
+# The user's follow-up instruction of 2026-11-15, 09:49 CST, items 3 to 6 and 8: what follows round
+# 5, with its windows, its allocation of the allowance and its stopping rules, registered before
+# anything of it is launched. The limits of an episode, of the monitors and of the search stay as
+# they were registered for round 5; every earlier window stays as the ledger holds it; the raised
+# allowance does not widen what is tested. The starts, the selection criteria and the reading rules
+# are host-only (host_only/follow-up-round-5.json in the run directory).
+follow_up:
+  date: "2026-11-15"
+  of_round: 5
+  per_episode_limits: as_registered_for_round_5
+  previous_windows: unchanged
+  widens_experimental_scope: false
+  deferred: [three_bottle_cases, lying_bottle_cases, independent_learning_replication]
+  # Items 3 and 4: the two bundles frozen in round 5, unchanged, on three newly registered starts
+  # (two with one obstructing object and one bystander, one with both obstructing), and one
+  # comparison of the revised bundle with a labelled variant of it on a start that is on record.
+  # No model session. The stage of the frozen checks of round 5 is opened once more for it, with
+  # the stage's own minutes; its first window (04:42:45 to 06:42:45 CST) stays on record.
+  frozen_extension:
+    new_starts: 3
+    frozen_bundles_on_each_start: 2
+    episodes: 6
+    attribution_comparison_variant_runs: 1
+    model_sessions: 0
+    window: frozen_checks_stage_of_round_5_reopened_once
+    stops_at: the_registered_set
+    spare_replaces: infrastructure_invalid_run_only
+  # Items 5, 6 and 8: one focused actor session as round 6 of `development_clock.rounds`, its
+  # development episodes, then the stage of the frozen checks of that round for the validation.
+  # What is left of the allowance is kept for that session and the retries this task needs; a
+  # session is estimated before it is launched and reconciled afterwards.
+  learning_step:
+    round: 6
+    actor_sessions_planned: 1
+    retries: within_the_remaining_allowance
+    report_session: false
+    evidence_package: compact_with_details_on_demand
+    validation_starts: registered_apart_and_handed_to_no_actor
+    positive_control_required: true
+  token_allocation:
+    frozen_extension: 0
+    attribution_comparison: 0
+    report_session: 0
+    focused_revision_and_retries: the_remaining_allowance
 
 # Decision 6 is the scope of the first implementation; it is recorded in the framework
 # register (friday_agent/README.md) with the framework version.

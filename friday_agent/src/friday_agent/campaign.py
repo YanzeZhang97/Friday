@@ -14,7 +14,11 @@ monitoring parameters to the monitor declarations, the instructions of
 rounds, each with its own window, and the instruction of 2026-11-15 that
 raises the allowance to 5,000,000, authorizes a fifth round and lets generic
 resource limits be adjusted when the change is registered before collection
-and holds for the earlier and the revised model alike).
+and holds for the earlier and the revised model alike, and the follow-up
+instruction of 2026-11-15 that raises the allowance to 6,000,000 and
+registers what follows round 5: six frozen episodes and one attribution
+comparison without a model session, then a sixth round for one focused actor
+session).
 :func:`validate_campaign` accepts these sections
 only when every entry has exactly the approved value and type and nothing is
 missing or added. Changing a decision therefore means changing
@@ -55,7 +59,9 @@ EFFORTS = ("low", "medium", "high", "xhigh", "max")
 # the user's message of about 00:55 CST that day (in full in docs/agents/agent-a.md, A-0057;
 # PROJECT.md D43), item 4 and its last paragraph. "Instruction of 2026-11-15" is the user's
 # message of about 02:35 CST that day to Agent B (in full in docs/agents/agent-b.md, B-0067;
-# PROJECT.md D49), items 2, 3 and 6.
+# PROJECT.md D49), items 2, 3 and 6. "Follow-up instruction of 2026-11-15" is the user's message
+# of 09:49 CST that day to Agent B (in full in docs/agents/agent-b.md, B-0072; PROJECT.md D51),
+# items 3 to 6 and 8.
 APPROVED_W0: Mapping[str, Any] = MappingProxyType(
     {
         "schema_version": 1,
@@ -94,13 +100,15 @@ APPROVED_W0: Mapping[str, Any] = MappingProxyType(
             # The cumulative limit of the cycle. Instruction of 2026-11-14 (about 00:55 CST), item 4: from
             # 2,000,000 to 3,000,000. Instruction of 2026-11-14 (about 17:30 CST), item 1: from 3,000,000 to
             # 4,500,000. Instruction of 2026-11-15 (about 02:35 CST), item 2: from 4,500,000 to 5,000,000.
+            # Follow-up instruction of 2026-11-15 (09:49 CST), item 8: from 5,000,000 to 6,000,000.
             # Every earlier charge is retained, nothing is refunded. The ledger takes each amendment as
             # an entry of its own, in this order.
-            "shared_tokens": 5_000_000,
+            "shared_tokens": 6_000_000,
             "amendments": [
                 {"date": "2026-11-14", "from_tokens": 2_000_000, "to_tokens": 3_000_000, "earlier_charges": "retained"},
                 {"date": "2026-11-14", "from_tokens": 3_000_000, "to_tokens": 4_500_000, "earlier_charges": "retained"},
                 {"date": "2026-11-15", "from_tokens": 4_500_000, "to_tokens": 5_000_000, "earlier_charges": "retained"},
+                {"date": "2026-11-15", "from_tokens": 5_000_000, "to_tokens": 6_000_000, "earlier_charges": "retained"},
             ],
             "counting": "cache_reads_excluded",
             "keep_full_usage": True,
@@ -184,6 +192,21 @@ APPROVED_W0: Mapping[str, Any] = MappingProxyType(
                 # probe counts within the round. The windows of validation and reporting stay as they are.
                 {
                     "round": 5,
+                    "date": "2026-11-15",
+                    "hours": 4,
+                    "development_episodes": 3,
+                    "starts_at": "earlier_of_first_actor_session_or_development_reset_after_readiness_checkpoint",
+                    "preparation_counts": False,
+                    "waiting_counts_once_started": True,
+                    "previous_clock_preserved": True,
+                    "charges_and_history_retained": True,
+                },
+                # Follow-up instruction of 2026-11-15 (09:49 CST), items 5, 6 and 8: a sixth round on the same
+                # terms, for one focused actor session and its development episodes. It is authorized in the
+                # ledger when its turn comes, after the frozen extension of `follow_up`. The windows of
+                # validation and reporting stay as they are.
+                {
+                    "round": 6,
                     "date": "2026-11-15",
                     "hours": 4,
                     "development_episodes": 3,
@@ -310,6 +333,53 @@ APPROVED_W0: Mapping[str, Any] = MappingProxyType(
                     "earlier_results": "kept_under_their_limits",
                 },
             ],
+        },
+        # Follow-up instruction of 2026-11-15 (09:49 CST), items 3 to 6 and 8: what follows round 5, with
+        # its windows, its allocation of the allowance and its stopping rules, registered before anything
+        # of it is launched. The limits of an episode, of the monitors and of the search stay as they
+        # were registered for round 5; every earlier window stays as the ledger holds it; the raised
+        # allowance does not widen what is tested.
+        "follow_up": {
+            "date": "2026-11-15",
+            "of_round": 5,
+            "per_episode_limits": "as_registered_for_round_5",
+            "previous_windows": "unchanged",
+            "widens_experimental_scope": False,
+            "deferred": ["three_bottle_cases", "lying_bottle_cases", "independent_learning_replication"],
+            # Items 3 and 4: the two bundles frozen in round 5, unchanged, on three newly registered
+            # starts (two with one obstructing object and one bystander, one with both obstructing), and
+            # one comparison of the revised bundle with a labelled variant of it on a start that is on
+            # record. No model session. The stage of the frozen checks of round 5 is opened once more for
+            # it, with the stage's own minutes; its first window stays on record.
+            "frozen_extension": {
+                "new_starts": 3,
+                "frozen_bundles_on_each_start": 2,
+                "episodes": 6,
+                "attribution_comparison_variant_runs": 1,
+                "model_sessions": 0,
+                "window": "frozen_checks_stage_of_round_5_reopened_once",
+                "stops_at": "the_registered_set",
+                "spare_replaces": "infrastructure_invalid_run_only",
+            },
+            # Items 5, 6 and 8: one focused actor session as round 6 of `development_clock.rounds`, its
+            # development episodes, then the stage of the frozen checks of that round for the validation.
+            # What is left of the allowance is kept for that session and the retries this task needs; a
+            # session is estimated before it is launched and reconciled afterwards.
+            "learning_step": {
+                "round": 6,
+                "actor_sessions_planned": 1,
+                "retries": "within_the_remaining_allowance",
+                "report_session": False,
+                "evidence_package": "compact_with_details_on_demand",
+                "validation_starts": "registered_apart_and_handed_to_no_actor",
+                "positive_control_required": True,
+            },
+            "token_allocation": {
+                "frozen_extension": 0,
+                "attribution_comparison": 0,
+                "report_session": 0,
+                "focused_revision_and_retries": "the_remaining_allowance",
+            },
         },
     }
 )

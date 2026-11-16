@@ -105,8 +105,8 @@ def test_a_new_ledger_carries_the_allowance_of_the_campaign(tmp_path):
         ledger = _ledger(tmp_path)
         _session(ledger)
 
-    assert ledger.allowance_tokens == 5_000_000  # the cumulative limit since the amendment of 2026-11-15
-    assert (ledger.spent_tokens, ledger.remaining_tokens, ledger.blocked) == (150, 5_000_000 - 150, ())
+    assert ledger.allowance_tokens == 6_000_000  # the cumulative limit since the follow-up amendment of 2026-11-15
+    assert (ledger.spent_tokens, ledger.remaining_tokens, ledger.blocked) == (150, 6_000_000 - 150, ())
     head = json.loads(ledger.path.read_text().splitlines()[0])
     assert head["entry"] == "open" and head["counting"] == "cache_reads_excluded"
     assert head["campaign"] == "w0-first-drawer" and head["rehearsals_approved"] == 2
@@ -122,7 +122,7 @@ def test_sessions_of_every_role_and_phase_draw_on_the_one_allowance(tmp_path):
     _session(ledger, phase="report", role="final_report", usage=_usage(inp=10, created=0, out=5, read=0))
 
     assert ledger.spent_tokens == 150 + 1500 + 15
-    assert ledger.remaining_tokens == 5_000_000 - 1665
+    assert ledger.remaining_tokens == 6_000_000 - 1665
     summary = ledger.summary()
     assert summary["sessions"] == 3 and summary["full_usage_tokens"] == 1150 + 1509 + 15
     assert summary["blocked"] == [] and summary["sessions_not_reconciled"] == []
@@ -385,6 +385,8 @@ def test_a_further_rehearsal_needs_the_configuration_and_the_operators_entry_in_
     ledger.amend_allowance(4_500_000, by="operator", note="the user, 2026-11-14 about 17:30, item 1")
     assert ledger.blocked == ("allowance_differs_from_the_campaign",)
     ledger.amend_allowance(5_000_000, by="operator", note="the user, 2026-11-15 about 02:35, item 2")
+    assert ledger.blocked == ("allowance_differs_from_the_campaign",)
+    ledger.amend_allowance(6_000_000, by="operator", note="the user, 2026-11-15 09:49, item 8")
     assert ledger.blocked == ()
 
     ledger.approve_rehearsals(2, by="operator", note="the user, 2026-11-13: '2. Do it'")

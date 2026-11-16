@@ -92,6 +92,99 @@ def test_a_registered_file_is_read_as_a_specification_or_refused(tmp_path):
         load_spec(path)
 
 
+# ------------------------------------------------- a standing object shifted at a step (framework 0.10.0)
+SHIFT = {
+    "kind": "standing_object_shifted",
+    "object": "thing_1",
+    "at_native_step": 5,
+    "offset_xy": [0.08, 0.0],
+    "note": "a standing thing is displaced once while nothing handles it",
+}
+
+
+def _shift(**changes) -> Perturbation:
+    return Perturbation(PerturbationSpec.from_mapping({**SHIFT, **changes}))
+
+
+def _rest(sim: _Sim) -> None:
+    sim.qvel[11:17] = 0.0
+
+
+def test_the_second_kind_has_its_own_entries_and_the_first_keeps_its_own():
+    spec = PerturbationSpec.from_mapping(SHIFT)
+
+    assert spec.kind in KINDS and spec.at_native_step == 5 and spec.lifted_m is None and spec.moved_m is None
+    assert spec.to_mapping() == SHIFT and PerturbationSpec.from_mapping(SPEC).to_mapping() == SPEC
+    for change in ({"at_native_step": 0}, {"at_native_step": 5.0}, {"at_native_step": "5"}, {"at_native_step": True}, {"offset_xy": [0.08]}, {"note": ""}):
+        with pytest.raises(ValueError):
+            PerturbationSpec.from_mapping({**SHIFT, **change})
+    # The entries of one kind are not those of the other.
+    for mapping in ({**SHIFT, "lifted_m": 0.1}, {**SPEC, "at_native_step": 5}, {**SPEC, "kind": "standing_object_shifted"}):
+        with pytest.raises(ValueError, match="exactly"):
+            PerturbationSpec.from_mapping(mapping)
+    with pytest.raises(ValueError, match="one of"):
+        PerturbationSpec.from_mapping({**SHIFT, "kind": "push"})
+
+
+def test_a_standing_object_is_shifted_once_at_its_step_and_keeps_its_height_and_orientation():
+    sim, perturbation = _Sim(), _shift()
+    inner = SimpleNamespace(sim=sim)
+    _rest(sim)
+
+    assert perturbation.after_step(inner, 1) is None  # the pose it starts from
+    for step in (2, 3, 4):
+        assert perturbation.after_step(inner, step) is None and sim.forwarded == 0  # before its step nothing happens
+
+    told = perturbation.after_step(inner, 5)
+
+    assert told is not None and (told["kind"], told["object"], told["native_step"]) == ("standing_object_shifted", "thing_1", 5)
+    assert sim.qpos[12:19].tolist() == pytest.approx([0.48, -0.05, 0.90, 1.0, 0.0, 0.0, 0.0])
+    assert not sim.qvel[11:17].any() and sim.forwarded == 1
+    assert not sim.qpos[:12].any() and not sim.qpos[19:].any() and not sim.qvel[:11].any() and not sim.qvel[17:].any()
+    assert told["pose_before"][:3] == pytest.approx([0.40, -0.05, 0.90]) and told["pose_after"][:3] == pytest.approx([0.48, -0.05, 0.90])
+    assert perturbation.applied == told
+    assert perturbation.after_step(inner, 6) is None and sim.forwarded == 1  # once
+
+
+def test_the_shift_waits_while_the_object_is_lifted_or_moving_and_takes_the_pose_it_has_then():
+    sim, perturbation = _Sim(), _shift(offset_xy=[0.0, -0.06])
+    inner = SimpleNamespace(sim=sim)
+    _rest(sim)
+    perturbation.after_step(inner, 1)
+    sim.carry(0.45, 0.10, 1.04)  # in a hand at its step: lifted and moving
+
+    assert perturbation.after_step(inner, 5) is None and perturbation.after_step(inner, 6) is None and sim.forwarded == 0
+    sim.qpos[12:15] = (0.50, 0.20, 0.901)  # set down somewhere else, upright about another axis, still settling
+    sim.qpos[15:19] = (np.cos(0.4), 0.0, 0.0, np.sin(0.4))
+    sim.qvel[11:17] = 0.2
+    assert perturbation.after_step(inner, 7) is None and sim.forwarded == 0
+    _rest(sim)
+
+    told = perturbation.after_step(inner, 8)
+
+    # From where it stands now, with the height and the orientation it has now.
+    assert told is not None and told["native_step"] == 8
+    assert sim.qpos[12:19].tolist() == pytest.approx([0.50, 0.14, 0.901, np.cos(0.4), 0.0, 0.0, np.sin(0.4)])
+
+
+def test_a_shift_is_registered_with_a_situation_like_the_first_kind(tmp_path):
+    file = tmp_path / "shift.json"
+    file.write_text(json.dumps(SHIFT), encoding="utf-8")
+
+    told = skill_round.register_cases(
+        tmp_path,
+        "round-x",
+        situations={"shifted": {"variation": "v", "intent": "i", "scene": None, "perturbation": str(file)}},
+        cases={"p-1": {"situation": "shifted", "seed": 3, "group": "validation"}},
+        by="operator",
+        note="n",
+    )
+
+    assert told["situations"]["shifted"]["perturbation_sha256"] == hashlib.sha256(file.read_bytes()).hexdigest()
+    start = skill_round.case_start(tmp_path, "round-x", "p-1", groups=("validation",))["start"]
+    assert start["perturbation"] == file and start["perturbation_label"] == "shifted" and load_spec(start["perturbation"]).at_native_step == 5
+
+
 # ------------------------------------------------------------------------------------ what it does
 def test_nothing_happens_until_the_object_is_lifted_and_moved_and_then_it_stands_below_once():
     sim, perturbation = _Sim(), _perturbation()

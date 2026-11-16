@@ -59,7 +59,7 @@ from friday_agent.features import FeatureLimits
 from friday_agent import replay
 from friday_agent.geometry_stats import GEOMETRY_SCHEMA
 from friday_agent.isolation.loading import SOURCE_FILE, executor_names, undefined_names
-from friday_agent.ledger import LedgerRefusal, UsageLedger
+from friday_agent.ledger import STAGES, LedgerRefusal, UsageLedger
 from friday_agent.libero_episode import (
     DEFAULT_PYROKI_URL,
     DEFAULT_SAM3_URL,
@@ -124,8 +124,14 @@ def task_text(
     out_seeded: bool = False,
     skill_model_revision: bool = False,
     limit_changes: Sequence[Sequence[Any]] = (),
+    monitor_judgement: bool = False,
 ) -> str:
     """The task of an actor session. It says what to do and what to hand over, and nothing an operator found.
+
+    ``monitor_judgement`` is the scope of the session after the revision of a
+    skill model (the user's follow-up instruction of 2026-11-15, item 5): the
+    session examines what its monitor judged in the runs of its bundle and
+    revises the monitoring (:func:`friday_agent.skill_round.judgement_text`).
 
     ``skill_model_revision`` is the scope of the round after the first skill
     model (the user's instruction of 2026-11-15, item 5): the session is
@@ -175,6 +181,7 @@ def task_text(
             out_seeded=out_seeded,
             revision=skill_model_revision,
             limit_changes=limit_changes,
+            judgement=monitor_judgement,
         )
     listed = ", ".join(f"`episodes/{name}/`" for name in episodes)
     newest = episodes[-1]
@@ -647,6 +654,111 @@ def _bundle_of(public_dir: Path) -> str | None:
 
 
 # --------------------------------------------------------------------------------- prepare
+EVIDENCE_INDEX = "evidence.md"
+EVIDENCE_DIR = "evidence"
+
+
+def _jsonl(path: Path) -> list[dict[str, Any]]:
+    if not path.is_file():
+        return []
+    return [json.loads(line) for line in path.read_text(encoding="utf-8").splitlines() if line.strip()]
+
+
+def _table_cell(text: Any) -> str:
+    return str(text).replace("|", "/").replace("\n", " ")
+
+
+def evidence_package(workspace: Path, names: Sequence[str]) -> list[str]:
+    """Write the compact evidence of the handed episodes and return the files written, relative to ``workspace``.
+
+    ``evidence.md`` has one line for each handed episode: how it ended and
+    what its monitors raised and asked for. ``evidence/<name>.md`` has one
+    line for each check of a monitor in that episode, with the monitor's own
+    evidence lines. Both are made from the exports in ``episodes/`` only,
+    which are made from the public records only: they restate rows of
+    ``trace/monitors.jsonl``, ``trace/other-events.jsonl``, ``episode.json``
+    and ``run.json``, add no judgement of the host and do not say whether a
+    task succeeded. They are a way in; the exports hold the detail.
+    """
+    index = [
+        "# The handed episodes at a glance",
+        "",
+        "Made by the exporter from the public records of the episodes, like each `digest.md`: one line for each",
+        "episode, with how it ended and what its monitor raised and asked for. It restates rows of the records. It",
+        "is not a judgement of the host, and it does not say whether a task succeeded or whether an event was right.",
+        "`evidence/<episode>.md` has every check of that episode in one line each; `episodes/<episode>/` has the",
+        "record in full.",
+        "",
+        "Episodes with the same letter under *bundle* ran the same program, skill model and monitor, unchanged.",
+        "",
+        "| episode | bundle | control steps | ended by | declaration | checks | checks without input | events: checks, first to last step | `cancel` asked at step | actions cancelled | `declare_done` asked at step |",
+        "| --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |",
+    ]
+    written: list[str] = []
+    letters: dict[str, str] = {}
+    (workspace / EVIDENCE_DIR).mkdir()
+    for name in names:
+        export = workspace / "episodes" / name
+        episode = json.loads((export / "episode.json").read_text(encoding="utf-8"))
+        run = json.loads((export / "run.json").read_text(encoding="utf-8"))
+        checks = _jsonl(export / "trace" / "monitors.jsonl")
+        others = _jsonl(export / "trace" / "other-events.jsonl")
+        bundle = (run.get("versions") or {}).get("bundle_hash")
+        if isinstance(bundle, str) and bundle:
+            letter = letters.setdefault(bundle, chr(ord("A") + len(letters)) if len(letters) < 26 else bundle[:8])
+        else:
+            letter = "-"  # a record that names no bundle
+        events: dict[str, list[int]] = {}
+        for row in checks:
+            for event in row.get("deviation_events") or ():
+                label = event.get("event") if isinstance(event, Mapping) else str(event)
+                events.setdefault(str(label), []).append(row["step_index"])
+        asked = [row for row in others if row.get("event") == "monitor_request"]
+        cancels = [str(row.get("step_index")) for row in asked if row.get("request") == "cancel"]
+        declares = [
+            f"{row.get('step_index')}" + (f" ({row['outcome']})" if row.get("outcome") else "") for row in asked if row.get("request") == "declare_done"
+        ]
+        cancelled = [
+            f"{', '.join(map(str, event.get('actions') or ()))} at {event.get('step')}"
+            for event in episode.get("lifecycle_events") or ()
+            if event.get("event") == "cancel_action"
+        ]
+        without_input = sum(1 for row in checks if not (row.get("validity") or {}).get("valid", True))
+        told_events = "; ".join(f"`{label}`: {len(steps)}, {min(steps)} to {max(steps)}" for label, steps in events.items()) or "-"
+        index.append(
+            f"| `{name}` | {letter} | {episode.get('control_steps')} | {episode.get('termination_reason')} | {episode.get('declaration')} "
+            f"| {len(checks)} | {without_input} | {told_events} | {', '.join(cancels) or '-'} | {'; '.join(cancelled) or '-'} | {', '.join(declares) or '-'} |"
+        )
+        lines = [
+            f"# Every check of the monitor in episode {name}",
+            "",
+            "One line for each check, from `trace/monitors.jsonl` of this episode: the control step, what the monitor",
+            "judged of the goal, what it asked for, the deviation events it raised with their own fields, and its own",
+            "evidence lines. A check that was not valid says why. Nothing is added to the record.",
+            "",
+            "| step | monitor | goal status | request | events | evidence |",
+            "| --- | --- | --- | --- | --- | --- |",
+        ]
+        for row in checks:
+            validity = row.get("validity") or {}
+            evidence = " ; ".join(map(str, row.get("evidence_refs") or ()))
+            if not validity.get("valid", True):
+                evidence = "not valid: " + ", ".join(map(str, validity.get("reasons") or ())) + (f" ; {evidence}" if evidence else "")
+            raised = " ; ".join(json.dumps(event, sort_keys=True) for event in row.get("deviation_events") or ()) or "-"
+            lines.append(
+                f"| {row.get('step_index')} | {row.get('monitor')} | {row.get('goal_status')} | {row.get('request')} "
+                f"| {_table_cell(raised)} | {_table_cell(evidence) or '-'} |"
+            )
+        lines.append("")
+        target = workspace / EVIDENCE_DIR / f"{name}.md"
+        target.write_text("\n".join(lines), encoding="utf-8")
+        written.append(str(target.relative_to(workspace)))
+    index.append("")
+    (workspace / EVIDENCE_INDEX).write_text("\n".join(index), encoding="utf-8")
+    written.append(EVIDENCE_INDEX)
+    return written
+
+
 def prepare_workspace(
     where: Places,
     *,
@@ -673,8 +785,14 @@ def prepare_workspace(
     same_start: Sequence[Sequence[str]] = (),
     skill_model_revision: bool = False,
     limit_changes: Sequence[Sequence[Any]] = (),
+    monitor_judgement: bool = False,
 ) -> Handover:
     """Write the workspace of actor session ``session`` and the host's record of what was handed.
+
+    ``monitor_judgement`` is the scope of a session that examines what its
+    monitor judged in the runs of its bundle (the user's follow-up
+    instruction of 2026-11-15, item 5). Its workspace gets a compact
+    evidence package beside the full exports (:func:`evidence_package`).
 
     ``skill_model`` is the scope of a round that asks for a skill model: the
     workspace gets the guide to the interface with the bounds of the
@@ -695,6 +813,13 @@ def prepare_workspace(
     ``earlier_episodes`` are the names of episodes of earlier sessions that a
     line of ``feedback`` speaks of and that are not handed again.
     """
+    # Refused before anything is written: a scope that cannot be prepared leaves no workspace behind.
+    if monitor_judgement and not (skill_model and previous_out is not None and monitor_required):
+        raise ValueError(
+            "a session that examines its monitor's judgements hands over a skill model with a monitor and is given its last hand-over"
+        )
+    if monitor_judgement and skill_model_revision:
+        raise ValueError("a session has one scope: the revision of its skill model, or the judgements of its monitor")
     directory, workspace = _session_dir(where, session), _workspace(where, session)
     workspace.mkdir(parents=True)  # FileExistsError: a session is prepared once
     directory.mkdir(parents=True, exist_ok=True, mode=0o700)
@@ -735,6 +860,7 @@ def prepare_workspace(
             out_seeded=bool(seeded),
             skill_model_revision=skill_model_revision,
             limit_changes=tuple(tuple(change) for change in limit_changes),
+            monitor_judgement=monitor_judgement,
         ),
         encoding="utf-8",
     )
@@ -771,6 +897,7 @@ def prepare_workspace(
         )
         codes.update({f"episodes/{name}/{path}": code for path, code in done.codes.items()})
         exported[name] = {"public_record": str(public_dir), "linking": done.index["linking"], "keyframes": done.index["keyframes"]}
+    evidence = evidence_package(workspace, tuple(episodes)) if monitor_judgement else []
     files = [
         {
             "path": str(path.relative_to(workspace)),
@@ -806,6 +933,9 @@ def prepare_workspace(
         # A session that revises the skill model it handed over before, and the limits it is told were raised.
         "skill_model_revision": bool(skill_model_revision),
         "limit_changes": [list(change) for change in limit_changes],
+        # A session that examines what its monitor judged, and the compact evidence it is handed beside the exports.
+        "monitor_judgement": bool(monitor_judgement),
+        "evidence_package": evidence,
         "out_seeded": seeded,
         "same_start": [list(group) for group in same_start],
         "search_bounds": None if search_bounds is None else search_bounds.to_mapping(),
@@ -1645,6 +1775,7 @@ def main(arguments: list[str] | None = None) -> int:
         choices=(
             "amend", "ready", "continue", "prepare", "actor", "plan", "episode", "freeze", "check", "status",
             "allowance", "round", "round-ready", "report-prepare", "report", "cases", "hand-over-check",
+            "stage-reopen",
         ),
     )
     parser.add_argument("--run-root", required=True, type=Path)
@@ -1693,6 +1824,8 @@ def main(arguments: list[str] | None = None) -> int:
     parser.add_argument("--case", help="plan, episode: a registered development case; check: a registered validation case or spare")
     parser.add_argument("--ordering", default="guided", choices=ORDERINGS, help="plan, episode, check: the ordering of a skill model's search")
     parser.add_argument("--revision", action="store_true", help="prepare: the session is handed the runs of its skill model and revises it")
+    parser.add_argument("--stage", choices=STAGES, help="stage-reopen: the stage after development that gets a fresh window")
+    parser.add_argument("--judgement", action="store_true", help="prepare: the session examines what its monitor judged in the runs of its bundle")
     options = parser.parse_args(arguments)
     campaign = load_campaign(options.campaign)
     where = places(options.run_root, options.config_dir, options.ledger)
@@ -1734,6 +1867,12 @@ def main(arguments: list[str] | None = None) -> int:
         return out(ledger.amend_allowance(options.tokens, by=options.by, note=options.note))
     if options.command == "round":
         return out(ledger.authorize_development_round(options.round, by=options.by, note=options.note))
+    if options.command == "stage-reopen":
+        # The operator's entry of a ruling of the user: a stage of the present round that was entered gets a
+        # fresh window of the campaign's minutes, counted from now. Its earlier window stays on record.
+        if options.stage is None:
+            parser.error("stage-reopen: --stage names the stage")
+        return out(ledger.reopen_stage(options.stage, by=options.by, note=options.note))
     if options.command == "round-ready":
         checkpoint = tuple(item.strip() for item in options.checkpoint.split(";") if item.strip())
         return out(ledger.declare_round_ready(by=options.by, note=options.note, checkpoint=checkpoint, framework_version=FRAMEWORK_VERSION))
@@ -1829,6 +1968,7 @@ def main(arguments: list[str] | None = None) -> int:
             same_start=tuple(tuple(group.split("+")) for group in options.same_start.split(",") if group),
             skill_model_revision=options.revision,
             limit_changes=limit_changes(campaign) if options.revision else (),
+            monitor_judgement=options.judgement,
         )
         told = {
             key: handed.manifest[key]
@@ -1836,7 +1976,7 @@ def main(arguments: list[str] | None = None) -> int:
                 "session", "workspace", "episodes", "exported", "feedback", "previous", "images", "monitor_required",
                 "requirements", "monitor_revision", "features_recomputed", "reliability_revision", "same_bundle",
                 "earlier_episodes", "learning_records", "skill_model", "out_seeded", "same_start", "search_bounds",
-                "skill_model_revision", "limit_changes",
+                "skill_model_revision", "limit_changes", "monitor_judgement", "evidence_package",
             )
         }
         told["files"] = len(handed.manifest["files"])

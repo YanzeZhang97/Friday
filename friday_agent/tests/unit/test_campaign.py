@@ -32,6 +32,7 @@ PINNED_SECTIONS = (
     "monitoring",
     "skill_search",
     "episode_limits",
+    "follow_up",
 )
 
 
@@ -126,13 +127,14 @@ def test_the_route_is_the_team_subscription_and_nothing_falls_back_by_itself():
 def test_the_budget_is_one_shared_allowance_counted_without_cache_reads():
     budget = _shipped()["budget"]
 
-    assert budget["shared_tokens"] == 5_000_000
-    # Raised twice on 2026-11-14 from the 2,000,000 of the budget decision and once on 2026-11-15; what was charged
+    assert budget["shared_tokens"] == 6_000_000
+    # Raised twice on 2026-11-14 from the 2,000,000 of the budget decision and twice on 2026-11-15; what was charged
     # before stays charged.
     assert budget["amendments"] == [
         {"date": "2026-11-14", "from_tokens": 2_000_000, "to_tokens": 3_000_000, "earlier_charges": "retained"},
         {"date": "2026-11-14", "from_tokens": 3_000_000, "to_tokens": 4_500_000, "earlier_charges": "retained"},
         {"date": "2026-11-15", "from_tokens": 4_500_000, "to_tokens": 5_000_000, "earlier_charges": "retained"},
+        {"date": "2026-11-15", "from_tokens": 5_000_000, "to_tokens": 6_000_000, "earlier_charges": "retained"},
     ]
     assert budget["counting"] == "cache_reads_excluded"
     assert budget["keep_full_usage"] is True
@@ -181,16 +183,47 @@ def test_the_clock_amendment_of_2026_11_13_is_recorded_beside_the_original_rule(
 
 def test_the_rounds_of_2026_11_14_each_have_four_hours_and_three_episodes_and_keep_what_came_before():
     """Round 2: the instruction of about 00:55 CST, item 4. Round 3: of about 17:30 CST, item 1. Round 4: of about 20:55 CST,
-    item 8. Round 5: the instruction of 2026-11-15, about 02:35 CST, item 6, on the same terms."""
+    item 8. Round 5: the instruction of 2026-11-15, about 02:35 CST, item 6, on the same terms. Round 6: the follow-up
+    instruction of 2026-11-15, 09:49 CST, items 5, 6 and 8, on the same terms again."""
     rounds = _shipped()["development_clock"]["rounds"]
 
-    assert [entry["round"] for entry in rounds] == [2, 3, 4, 5]
-    assert [entry["date"] for entry in rounds] == ["2026-11-14", "2026-11-14", "2026-11-14", "2026-11-15"]
+    assert [entry["round"] for entry in rounds] == [2, 3, 4, 5, 6]
+    assert [entry["date"] for entry in rounds] == ["2026-11-14", "2026-11-14", "2026-11-14", "2026-11-15", "2026-11-15"]
     for entry in rounds:
         assert (entry["hours"], entry["development_episodes"]) == (4, 3)
         assert entry["starts_at"] == "earlier_of_first_actor_session_or_development_reset_after_readiness_checkpoint"
         assert entry["preparation_counts"] is False and entry["waiting_counts_once_started"] is True
         assert entry["previous_clock_preserved"] is True and entry["charges_and_history_retained"] is True
+
+
+def test_what_follows_round_5_is_registered_with_its_windows_its_allocation_and_its_stopping_rules():
+    """The follow-up instruction of 2026-11-15, 09:49 CST, items 3 to 6 and 8."""
+    shipped = _shipped()
+    follow = shipped["follow_up"]
+
+    assert (follow["date"], follow["of_round"]) == ("2026-11-15", 5)
+    # The limits of an episode stay, every earlier window stays, and the raised allowance widens nothing.
+    assert follow["per_episode_limits"] == "as_registered_for_round_5" and follow["previous_windows"] == "unchanged"
+    assert follow["widens_experimental_scope"] is False
+    assert follow["deferred"] == ["three_bottle_cases", "lying_bottle_cases", "independent_learning_replication"]
+    extension = follow["frozen_extension"]
+    # Three starts, both frozen bundles on each, one variant run for the attribution, and no model session.
+    assert extension["new_starts"] * extension["frozen_bundles_on_each_start"] == extension["episodes"] == 6
+    assert (extension["attribution_comparison_variant_runs"], extension["model_sessions"]) == (1, 0)
+    assert extension["window"] == "frozen_checks_stage_of_round_5_reopened_once"
+    assert extension["stops_at"] == "the_registered_set" and extension["spare_replaces"] == "infrastructure_invalid_run_only"
+    step = follow["learning_step"]
+    assert step["round"] == shipped["development_clock"]["rounds"][-1]["round"] == 6
+    assert (step["actor_sessions_planned"], step["report_session"], step["positive_control_required"]) == (1, False, True)
+    assert step["retries"] == "within_the_remaining_allowance"
+    assert step["validation_starts"] == "registered_apart_and_handed_to_no_actor"
+    # No token is set aside for what needs no model: what is left goes to the focused revision and its retries.
+    assert follow["token_allocation"] == {
+        "frozen_extension": 0,
+        "attribution_comparison": 0,
+        "report_session": 0,
+        "focused_revision_and_retries": "the_remaining_allowance",
+    }
 
 
 def test_the_search_of_a_skill_model_is_bounded_generic_and_without_a_model_or_the_simulators_state():
@@ -290,6 +323,7 @@ def test_the_shipped_file_holds_exactly_the_approved_values():
         ("budget.shared_tokens", 2_000_000),  # the number before the amendments of 2026-11-14 is not the limit any more
         ("budget.shared_tokens", 3_000_000),  # nor is the number between them
         ("budget.shared_tokens", 4_500_000),  # nor the number before the amendment of 2026-11-15
+        ("budget.shared_tokens", 5_000_000),  # nor the number before the follow-up amendment of that day
         # And their neighbours.
         ("experiment.effort", "max"),
         ("experiment.model", "claude-fable-5-2"),
@@ -334,8 +368,8 @@ def test_every_approved_entry_has_to_be_there(path):
     ("path", "value"),
     [
         # Python compares these equal to the approved value; the file must not.
-        ("budget.shared_tokens", 5_000_000.0),
-        ("budget.shared_tokens", "5000000"),
+        ("budget.shared_tokens", 6_000_000.0),
+        ("budget.shared_tokens", "6000000"),
         ("experiment.llm_calls_during_episodes", False),
         ("experiment.llm_calls_during_episodes", 0.0),
         ("rehearsal.approved_count", 2.0),

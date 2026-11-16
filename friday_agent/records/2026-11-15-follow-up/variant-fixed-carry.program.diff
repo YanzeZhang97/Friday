@@ -1,0 +1,15 @@
+--- actor-session-0007/program.py	2026-11-15 04:31:08.271185968 -0600
++++ variant-fixed-carry/program.py	2026-11-15 10:25:01.493358824 -0600
+@@ -1195,8 +1195,10 @@
+         if d < CARRY_CLEAR:
+             blockers.append({"xy": rounded(p), "d": round(d, 4), "top": PLACED_TOP})
+     lift = BOTTLE_CARRY_LIFT
+-    for item in blockers:
+-        lift = max(lift, item["top"] + CARRY_MARGIN)
++    # OPERATOR'S VARIANT (Agent B, 2026-11-15; attribution comparison of the follow-up to round 5; not the actor's
++    # code): the two lines that raised the carry above standing things near its path are removed here, so that
++    # the carry height is the records' 0.14 in the candidate, in the solver checks and in the motion alike.
++    # Nothing else of the hand-over of session 0007 is changed.
+     return round(lift, 4), blockers
+ 
+ 
