@@ -70,6 +70,7 @@ def _raised(ledger) -> None:
     ledger.amend_allowance(4_500_000, by="user", note="the user's instruction of 2026-11-14, about 17:30, item 1")
     ledger.amend_allowance(5_000_000, by="user", note="the user's instruction of 2026-11-15, about 02:35, item 2")
     ledger.amend_allowance(6_000_000, by="user", note="the user's follow-up instruction of 2026-11-15, 09:49, item 8")
+    ledger.amend_allowance(10_000_000, by="user", note="the user's instruction of 2026-11-15, about 19:28, item 1")
 
 
 def _round(ledger) -> None:
@@ -87,14 +88,14 @@ def _ready(ledger) -> dict:
 def test_a_new_ledger_opens_with_the_allowance_the_campaign_now_has(tmp_path):
     ledger = UsageLedger.open(tmp_path / "ledger.jsonl", campaign=CAMPAIGN, clock=Clock())
 
-    assert ledger.allowance_tokens == 6_000_000 and ledger.blocked == ()
+    assert ledger.allowance_tokens == 10_000_000 and ledger.blocked == ()
 
 
 def test_the_ledger_of_the_cycle_keeps_its_first_line_and_waits_for_the_amendment_to_be_entered(tmp_path):
     ledger, path = _opened(tmp_path)
     first_line = path.read_text().splitlines()[0]
 
-    # The configuration says 6,000,000 and the ledger still says 2,000,000: nothing is charged until they agree.
+    # The configuration says 10,000,000 and the ledger still says 2,000,000: nothing is charged until they agree.
     assert ledger.allowance_tokens == 2_000_000 and ledger.blocked == ("allowance_differs_from_the_campaign",)
     with pytest.raises(LedgerRefusal):
         _session(ledger, phase="report", role="final_report")
@@ -125,22 +126,31 @@ def test_the_ledger_of_the_cycle_keeps_its_first_line_and_waits_for_the_amendmen
 
     assert (fourth["from_tokens"], fourth["to_tokens"], fourth["charged_before"]) == (5_000_000, 6_000_000, 1_862_842)
     assert ledger.allowance_tokens == 6_000_000 and ledger.spent_tokens == 1_862_842 and ledger.remaining_tokens == 4_137_158
+    # The evening amendment of 2026-11-15 is not entered yet: the ledger still differs from the configuration.
+    assert ledger.blocked == ("allowance_differs_from_the_campaign",)
+
+    fifth = ledger.amend_allowance(10_000_000, by="user", note="the user's instruction of 2026-11-15, about 19:28, item 1")
+
+    # 4,000,000 are added and nothing is reset: what was charged before is charged still.
+    assert (fifth["from_tokens"], fifth["to_tokens"], fifth["charged_before"]) == (6_000_000, 10_000_000, 1_862_842)
+    assert ledger.allowance_tokens == 10_000_000 and ledger.spent_tokens == 1_862_842 and ledger.remaining_tokens == 8_137_158
     assert ledger.blocked == () and path.read_text().splitlines()[0] == first_line  # the first line is what it was
     again = UsageLedger.open(path, campaign=CAMPAIGN, clock=Clock())
-    assert again.allowance_tokens == 6_000_000 and again.remaining_tokens == 4_137_158
+    assert again.allowance_tokens == 10_000_000 and again.remaining_tokens == 8_137_158
     assert [entry["to_tokens"] for entry in again.entries if entry["entry"] == "allowance_amendment"] == [
         3_000_000,
         4_500_000,
         5_000_000,
         6_000_000,
+        10_000_000,
     ]
 
 
 def test_an_amendment_is_a_step_the_campaign_names_from_the_number_the_ledger_holds(tmp_path):
     ledger, _ = _opened(tmp_path)
 
-    # 6,000,000 is the campaign's number, but not in one step from 2,000,000: each amendment is its own entry.
-    for tokens in (2_000_000, 1_000_000, 4_000_000, 3_000_000.0, 4_500_000, 5_000_000, 6_000_000):
+    # 10,000,000 is the campaign's number, but not in one step from 2,000,000: each amendment is its own entry.
+    for tokens in (2_000_000, 1_000_000, 4_000_000, 3_000_000.0, 4_500_000, 5_000_000, 6_000_000, 10_000_000):
         with pytest.raises(ValueError):
             ledger.amend_allowance(tokens, by="user", note="n")
     for by, note in (("", "n"), ("user", " ")):
@@ -159,9 +169,13 @@ def test_an_amendment_is_a_step_the_campaign_names_from_the_number_the_ledger_ho
         with pytest.raises(ValueError):
             ledger.amend_allowance(tokens, by="user", note="again")
     ledger.amend_allowance(6_000_000, by="user", note="n")
+    for tokens in (6_000_000, 7_000_000, 9_000_000, 10_000_000.0, 12_000_000):
+        with pytest.raises(ValueError):
+            ledger.amend_allowance(tokens, by="user", note="again")
+    ledger.amend_allowance(10_000_000, by="user", note="n")
     with pytest.raises(ValueError):
-        ledger.amend_allowance(6_000_000, by="user", note="again")
-    assert ledger.allowance_tokens == 6_000_000
+        ledger.amend_allowance(10_000_000, by="user", note="again")
+    assert ledger.allowance_tokens == 10_000_000
 
 
 def test_a_ledger_without_listed_steps_takes_one_step_to_the_campaigns_number(tmp_path):
@@ -322,6 +336,28 @@ def test_a_round_is_the_campaigns_next_round_and_is_authorized_once(tmp_path):
         ledger.authorize_development_round(2, by="user", note="again")
 
 
+def test_the_seventh_round_comes_after_the_sixth_and_the_eighth_is_the_last_the_campaign_names(tmp_path):
+    """The user's instruction of 2026-11-15, about 19:28 CST, items 4 and 8: one more round on the same terms; items 7
+    and 8: an eighth for the reuse step, with one episode more for the look-only collection of a task without a record."""
+    ledger, _ = _opened(tmp_path)
+    _raised(ledger)
+    for number in (2, 3, 4, 5):
+        ledger.authorize_development_round(number, by="user", note="n")
+    with pytest.raises(ValueError, match="the next one"):
+        ledger.authorize_development_round(7, by="user", note="n")  # the sixth comes first
+    ledger.authorize_development_round(6, by="user", note="n")
+
+    entry = ledger.authorize_development_round(7, by="user", note="the user's instruction of 2026-11-15, about 19:28, items 4 and 8")
+
+    assert entry["round"] == 7 and ledger.development_round == 7 and ledger.development_round_ready is False
+
+    eighth = ledger.authorize_development_round(8, by="user", note="the user's instruction of 2026-11-15, about 19:28, items 7 and 8")
+
+    assert eighth["round"] == 8 and eighth["episodes"] == 4 and ledger.development_round == 8
+    with pytest.raises(ValueError, match="does not name this round"):
+        ledger.authorize_development_round(9, by="user", note="n")
+
+
 def test_the_charges_of_the_round_draw_on_the_same_balance(tmp_path):
     ledger, _ = _opened(tmp_path)
     _round(ledger)
@@ -329,9 +365,9 @@ def test_the_charges_of_the_round_draw_on_the_same_balance(tmp_path):
 
     _session(ledger, estimate=600_000, charged=500_000)
 
-    assert ledger.spent_tokens == 1_862_842 + 500_000 and ledger.remaining_tokens == 3_637_158
+    assert ledger.spent_tokens == 1_862_842 + 500_000 and ledger.remaining_tokens == 7_637_158
     with pytest.raises(LedgerRefusal) as refused:
-        _session(ledger, estimate=3_637_159)
+        _session(ledger, estimate=7_637_159)
     assert refused.value.reasons == ("estimate_beyond_what_is_left",)
 
 

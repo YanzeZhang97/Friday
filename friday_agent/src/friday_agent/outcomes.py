@@ -64,6 +64,15 @@ OBJECT_LISTS = (
 )
 
 
+def _registered_change(perturbation: Any) -> str | None:
+    """Whether the host made the registered change, read from the `perturbation` entry of a summary; None without one."""
+    if not isinstance(perturbation, Mapping):
+        return None
+    if perturbation.get("applied") is not None:
+        return "applied"
+    return f"failed:{perturbation['error']}" if perturbation.get("error") else "not_applied"
+
+
 def _json(path: Path) -> dict[str, Any] | None:
     try:
         return json.loads(path.read_text(encoding="utf-8"))
@@ -125,9 +134,10 @@ def search_told(public_rows: Sequence[Mapping[str, Any]]) -> dict[str, Any] | No
     """What the planner of a skill model did in a run, from the rows of its trace in the public record; None without one.
 
     The sequences it chose, each executed skill with its binding, how its
-    execution ended and how it was judged, the revisions, and the counts of
+    execution ended and how it was judged, the revisions, the counts of
     the search: candidates, generator calls, condition evaluations, solver
-    and perception calls while observing and searching, executed skills.
+    and perception calls while observing and searching, executed skills,
+    and the model's own account at the end when it gave one.
     """
     rows = [row["planner"] for row in public_rows if row.get("event") == PLANNER_EVENT and isinstance(row.get("planner"), Mapping)]
     if not rows:
@@ -136,6 +146,7 @@ def search_told(public_rows: Sequence[Mapping[str, Any]]) -> dict[str, Any] | No
     end = next((row for row in reversed(rows) if row.get("kind") == "end"), None)
     searches = [row for row in rows if row.get("kind") == "search"]
     starts = {row.get("index"): row for row in rows if row.get("kind") == "step_start"}
+    account = next((row for row in reversed(rows) if row.get("kind") == "conclusion"), None)
     return {
         "ordering": start.get("ordering"),
         "ran_to_its_end": end is not None,
@@ -168,6 +179,12 @@ def search_told(public_rows: Sequence[Mapping[str, Any]]) -> dict[str, Any] | No
             if row.get("kind") == "revision"
         ],
         "counters": None if end is None else dict(end.get("counters") or {}),
+        # The model's own account at the end of the episode (framework 0.12.0), as its row holds it: what the model
+        # said of the complete task, of each requirement and of what it would revise. None when it gave none. It is
+        # the model's word, to be read beside the host's evaluation and never in place of it.
+        "own_account": None
+        if account is None
+        else {key: account.get(key) for key in ("task", "requirements", "revision_request", "evidence", "problems", "error")},
     }
 
 
@@ -210,6 +227,9 @@ def outcome_row(host_directory: Path | str, public_directory: Path | str, *, win
         "situation": plan.get("scene_variant_label") or plan.get("perturbation_label"),
         # Host-only: the registered perturbation of the run, whether the host applied it and what it changed; None: none.
         "perturbation": summary.get("perturbation"),
+        # Host-only: "applied", "not_applied" or "failed:<error>" for a run with a registered perturbation (framework
+        # 0.11.0); None without one, and for a run of an earlier framework, whose `perturbation` entry says it.
+        "registered_change": summary.get("registered_change", _registered_change(summary.get("perturbation"))),
         "search_ordering": plan.get("search_ordering"),  # of a skill model; None: a fixed program
         "bundle_hash": summary.get("bundle_hash"),
         "framework_version": ((summary.get("identity") or {}).get("framework") or {}).get("version"),

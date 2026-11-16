@@ -1,0 +1,163 @@
+{
+ "schema": 1,
+ "task": "Put the wine bottle on the top of the drawer",
+ "facts": {
+  "joints": "seven joint angles of the arm, rad, read from the robot state at the observation",
+  "ee": "hand position [x, y, z] in robot_base, m, read from the robot state",
+  "gripper": "gripper reading, 0 closed .. 1 open, read from the robot state",
+  "held": "true when the gripper reading lies between HOLD_MIN 0.04 and 0.75 (closed on something); 0002: 0.175-0.179 while the bottle was held",
+  "bottle": "the wine bottle as seen: best agentview 'wine bottle' mask (score >= 0.30) whose points within 0.06 m of their median look upright or lying; {x, y (median, x less 0.012 when upright), bottom (3rd percentile z), top (98th percentile z), height, spread, upright, lying, score, n}, robot_base, m; null when none",
+  "bottle_where": "where the bottle is: in_hand (held and grasped in this episode), lying, cabinet_top, table (bottom <= 0.05 m), raised, or null",
+  "cabinet_top": "the flat top of the drawer cabinet: the densest 2 cm height band (between 0.10 and 0.50 m) of the agentview mask of 'cabinet' (else 'drawer', 'wooden cabinet', 'black cabinet'); {z, x, y (median), x_lo, x_hi, y_lo, y_hi (5th/95th percentiles), n, frac, prompt, score, grid: {x0, y0, cell 0.02, occ: the 2 cm cells holding >= 2 band points}}, robot_base, m; null when no mask has such a band",
+  "bottle_on_top": "true when the bottle is upright, its bottom within -0.03/+0.05 m of cabinet_top.z and its x, y inside the top's extents widened by 0.03 m; false when the bottle is seen elsewhere; null when not known",
+  "others": "other objects for clearance and unwanted-change checks: the best agentview mask with score >= 0.25 for each of 'bowl', 'plate', 'cream cheese' (tracked) and 'wine rack' (height only); {name, tracked, x, y, z50, top (95th percentile z), h, r (half the larger 5..95 percentile spread in x or y), score, n}",
+  "changes": "tracked others whose median moved more than 0.04 m, or whose height changed, or that were not seen, since the previous observation; with the closest approach of the hand path read in between ('robot' under 0.20 m)"
+ },
+ "observe": "observe",
+ "goal": {
+  "check": "goal_check",
+  "meaning": "holds when bottle_on_top is true and held is not true; unknown when bottle_on_top is null"
+ },
+ "finish": "wb_finish",
+ "conclude": "conclude",
+ "skills": [
+  {
+   "name": "place_bottle_on_cabinet",
+   "does": "grasps the standing wine bottle by its neck from above (or keeps the one already held), lifts it straight up, carries it at a height that passes its bottom 0.07 m over the cabinet top and every measured thing near the path, lowers it over a free place of the top until the hand stops short of a target 12 mm below the expected contact, opens, rises 0.10 m clear and returns the arm to its start pose (the return is cut short when the episode is declared done after the release)",
+   "roles": {
+    "bottle": "the fact `bottle` when it stands (on the table or raised), or the bottle held in the hand",
+    "surface": "the fact `cabinet_top`"
+   },
+   "parameters": {
+    "x": "bottle x, m (from `bottle`, or the hand when held)",
+    "y": "bottle y, m",
+    "top": "bottle top z, m (98th percentile of its points)",
+    "bottom": "bottle bottom z, m (3rd percentile of its points)",
+    "place_x": "place x on the top: the median of the top's points kept 0.05 m inside its 5th..95th percentile extents when no tracked thing is near it and the top is seen around it; else the nearest point of a 3 cm grid inside the top that is clear and seen free",
+    "place_y": "place y on the top, same rule",
+    "surface_z": "height of the top, m",
+    "yaw": "hand turn about the vertical, +90 or -90 degrees: the one with the larger joint-limit margin over grasp, lift, carry end and place (+90 unless -90 is better by 0.05)",
+    "carry_z": "hand height of the carry, m",
+    "grip_dz": "grasp depth below the bottle top, m: 0.03, or 0.038 for the lower alternative",
+    "in_hand": "1 when the bottle is already held, else 0"
+   },
+   "candidates": "place_candidates",
+   "conditions": [
+    {
+     "name": "reachable",
+     "claim": "the solver answers for the hand turned by `yaw` at the neck grasp, straight above it at carry height, above the place at carry height and at the expected place height, each seeded with the previous answer, with a joint-limit margin above 0.10 rad",
+     "kind": "required",
+     "basis": "solver",
+     "check": "place_reachable",
+     "support": [
+      "0002 step 0: holds for yaw 90 (margin 0.692 rad); the run reached every pose it was sent to (stdout pre-0 .. home, placed at step 1145)"
+     ],
+     "counterexamples": [],
+     "scope": "one start (0002: bottle at (0.579, -0.011), place (0.376, -0.245), top z 0.2155); yaw -90 (margin 0.533) held but was not run; other bottle and cabinet positions never tried"
+    },
+    {
+     "name": "inside_top",
+     "claim": "the place lies at least 0.02 m inside the measured extents of the cabinet top, so the measured top is at least 0.06 m across in x and y",
+     "kind": "required",
+     "basis": "geometry",
+     "check": "place_inside_top",
+     "observe": [
+      "cabinet_top"
+     ],
+     "support": [
+      "0002 step 0: holds (place [0.3764, -0.2445] in x [0.2887, 0.4849], y [-0.3462, -0.1781]); the bottle was seen standing on the top at step 1145, bottom 0.2218"
+     ],
+     "counterexamples": [],
+     "scope": "extents are those of the visible top points (0002: 0.196 x 0.168 m); a part of the top hidden from agentview is not counted; one cabinet position seen"
+    },
+    {
+     "name": "bottle_upright",
+     "claim": "the bound bottle is seen upright (height of its points >= 0.09 m, spread <= 0.10 m), so a neck grasp from above can reach it; or it is already held",
+     "kind": "advisory",
+     "basis": "hypothesis",
+     "check": "bottle_upright",
+     "observe": [
+      "bottle"
+     ],
+     "support": [
+      "0002 step 0: holds (height 0.1509, spread [0.0162, 0.029]); the neck grasp held at reading 0.178 on the first attempt"
+     ],
+     "counterexamples": [],
+     "scope": "a standing bottle on the table, once; a lying bottle and a bottle standing on something raised were never tried"
+    },
+    {
+     "name": "place_clear",
+     "claim": "no tracked object (bowl, plate, cream cheese) that reaches the top's height stands within its own half-size + 0.06 m (at least 0.08 m) of the place",
+     "kind": "advisory",
+     "basis": "hypothesis",
+     "check": "place_clear",
+     "observe": [
+      "others"
+     ],
+     "support": [
+      "0002 step 0: holds (bowl top 0.038 and plate top 0.006 are below the top's height); after the placement no tracked object changed (changes [] at step 1145, frames 3ZRZ and TF9G)"
+     ],
+     "counterexamples": [],
+     "scope": "only a free top was seen; a tracked thing on the top never; untracked things (cream cheese scored 0.019, wine rack 0.063 in 0002) are not checked"
+    },
+    {
+     "name": "place_seen_free",
+     "claim": "the top's surface is seen in at least 0.6 of the 2 cm cells within 0.04 m of the place, so nothing stands there, whatever it is",
+     "kind": "advisory",
+     "basis": "hypothesis",
+     "check": "place_seen_free",
+     "observe": [
+      "cabinet_top"
+     ],
+     "support": [],
+     "counterexamples": [],
+     "scope": "new in this hand-over: never computed in a record; occlusion of the top by things in front of it (wine rack) lowers the share without anything standing on the top"
+    }
+   ],
+   "effects": [
+    {
+     "name": "on_top",
+     "claim": "after the skill the bottle is seen upright on the cabinet top and the gripper holds nothing",
+     "predict": "place_predict",
+     "tolerance": 0.01,
+     "needed_by": [
+      "goal"
+     ],
+     "support": [
+      "0002 step 1145: bottle_on_top true, held false, bottle_where cabinet_top all confirmed; completion holds, deviations none; judged as_predicted"
+     ],
+     "counterexamples": [],
+     "scope": "one start (0002): grasp on the first attempt, carry at hand z 0.4115, set-down blocked 0.0134 m short of its target, bottom at release 0.2169 against the top's 0.2155; a missed grasp, a lost bottle, a second attempt and other starts were never run"
+    }
+   ],
+   "execute": "place_execute",
+   "checks": {
+    "progress": [
+     {
+      "watch": "gripper reading after the close (held between 0.04 and 0.75), after the first 2 cm and after each carry leg (lost at <= 0.04)",
+      "by": "program"
+     },
+     {
+      "watch": "hand height against its target during the set-down: stopping more than 6 mm short is taken as contact (0002: 0.0134 short after two tries)",
+      "by": "program"
+     },
+     {
+      "watch": "the monitor cancels on the bottle seen lying while nothing is held, a held thing lost, or the bowl displaced while the hand is near and low",
+      "by": "monitor",
+      "on_cancel": {
+       "reason": "monitor_cancel",
+       "then": "failed"
+      }
+     },
+     {
+      "watch": "the monitor asks for declare_done when the released bottle is seen standing at the top's height on consecutive checks and the hand is clear of it; a declaration that stands ends the episode during the return, and the run then reports the placement as done",
+      "by": "monitor"
+     }
+    ],
+    "completion": "place_completion",
+    "deviation": "place_deviation"
+   },
+   "cost_steps": 1150
+  }
+ ]
+}

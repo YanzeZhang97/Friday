@@ -1,0 +1,156 @@
+[
+ {
+  "claim": "relocate_bottle.reachable",
+  "status": "evidence",
+  "for": ["0034 step 1503", "0035 step 852", "0036 step 852", "0037 step 852", "0038 step 852", "0039 step 852", "0039 step 2502"],
+  "against": [],
+  "not_tried": "Which seed answered for M1's fallback (start configuration, then unseeded) is not in the evidence at hand; the 0039 search at step 1198 records it in search.jsonl. The condition was never judged at 0038 step 1198 (no candidate was offered), so that is not a record against it. Never executed: yaw -90; places (0.58, 0.27), (0.68, 0.22), (0.57, 0.35); a relocation from a pitched hand at an open drawer. The raised-carry end pose is asked only when lift > 0.14: the code gives raised for 0039 step 2502, but the lift is not at hand. Margins and readings in the support list are not at hand."
+ },
+ {
+  "claim": "relocate_bottle.place_clear",
+  "status": "evidence",
+  "for": ["0034 step 1503", "0035 step 852", "0036 step 852", "0037 step 852", "0038 step 852", "0039 step 852", "0039 step 2502"],
+  "against": [],
+  "not_tried": "Places (0.58, 0.27), (0.68, 0.22), (0.57, 0.35). Things the 'wine bottle' prompt does not return (bowl, plate). 0039 step 2502 is the second set-down about 0.082 m from another placed bottle (the first is 0021, not at hand)."
+ },
+ {
+  "claim": "relocate_bottle.place_tried",
+  "status": "evidence",
+  "for": ["0034 step 1503", "0035 step 852", "0036 step 852", "0037 step 852", "0038 step 852", "0039 step 852", "0039 step 2502"],
+  "against": [],
+  "not_tried": "(0.58, 0.27), (0.68, 0.22), (0.57, 0.35): no set-down in any record. The evidence at hand shows (0.61, 0.25) six times and (0.66, 0.31) once (0039 step 2502); release_dz values are not at hand."
+ },
+ {
+  "claim": "relocate_bottle.upright",
+  "status": "evidence",
+  "for": ["0034 step 1503", "0035 step 852", "0036 step 852", "0037 step 852", "0038 step 852", "0039 step 852", "0039 step 2502"],
+  "against": [],
+  "not_tried": "The grip readings through the carry are not in the evidence at hand; the steps show execution done, completion holds and placed confirmed. Never tried: bottle tops outside 0.150-0.153; a bottle lying in the volume (it gets no candidate)."
+ },
+ {
+  "claim": "relocate_bottle.carry_clear",
+  "status": "evidence",
+  "for": ["0034 step 1503", "0035 step 852", "0036 step 852", "0037 step 852", "0038 step 852", "0039 step 852", "0039 step 2502"],
+  "against": [],
+  "not_tried": "An unraised pass between 0.015 and 0.097 m (the band of M4 and lesson 3), and a pass at 0.095-0.097 m, which CARRY_CLEAR leaves unraised. At 0039 step 2502 the first placed bottle was confirmed standing after the second carry (placed confirmed, no robot change); the code raises that carry (0.013 m from the path), but the lift is not in the evidence at hand. The 0022/0023 entries and the 0021 counterexample are not at hand."
+ },
+ {
+  "claim": "relocate_bottle.out_of_sweep",
+  "status": "evidence",
+  "for": ["0034 step 1503", "0035 step 852", "0036 step 852", "0037 step 852", "0038 step 852", "0039 step 852", "0039 step 2502"],
+  "against": [],
+  "not_tried": "Three or more bottles in the volume. A relocation from a pitched hand at an open drawer. The scene putting a bottle into the volume after the step (0034, 0037, 0038, 0039) is a later observation, not this effect."
+ },
+ {
+  "claim": "relocate_bottle.placed_upright",
+  "status": "evidence",
+  "for": ["0034 step 1503", "0035 step 852", "0036 step 852", "0037 step 852", "0038 step 852", "0039 step 852", "0039 step 2502"],
+  "against": [],
+  "not_tried": "A third relocation in one episode. Places other than (0.61, 0.25) and (0.66, 0.31). A set-down 0.03-0.05 m from its place: `placed` would list it (PLACE_TOL 0.05), but the effect compares within 0.03 m. The 0021 counterexample is not at hand."
+ },
+ {
+  "claim": "relocate_bottle.hand_released",
+  "status": "evidence",
+  "for": ["0038 step 852", "0039 step 852", "0039 step 2502"],
+  "against": [],
+  "not_tried": "A relocation from a pitched hand at an open drawer. 0039 step 2502 is the only check that starts from the held bar. The support entries '0034 step 1503' and '0035/0036/0037 step 852' are not checks of this effect: at those steps the records at hand compare neither ee nor holding_handle."
+ },
+ {
+  "claim": "grasp_handle.path_clear",
+  "status": "evidence",
+  "for": ["0032 step 349", "0033 step 349", "0034 step 349", "0034 step 1853", "0035 step 1198", "0036 step 1198", "0037 step 1198", "0038 step 1198", "0039 step 1198", "0039 step 2847"],
+  "against": [],
+  "not_tried": "The scene entering the volume while the hand is within 0.20 m of the bottle: the moves at 0034 step 349 and in 0037-0039 were by the scene with the hand >= 0.26 m away. A bottle lying in the volume. The deviation at 0034 step 349 and 0037 step 1198 came from the scene's move under the old deviation rule; it does not speak against this condition."
+ },
+ {
+  "claim": "grasp_handle.hand_free",
+  "status": "evidence",
+  "for": ["0032 step 349", "0033 step 349", "0034 step 349", "0034 step 1853", "0035 step 1198", "0036 step 1198", "0037 step 1198", "0038 step 1198", "0039 step 1198", "0039 step 2847"],
+  "against": [],
+  "not_tried": "A definition: a grasp with the bar held was never executed. At 0039 step 2847 the composition rested on holding_handle False predicted by hand_released, which was confirmed at 0039 step 2502."
+ },
+ {
+  "claim": "grasp_handle.reachable",
+  "status": "evidence",
+  "for": ["0032 step 349", "0033 step 349", "0034 step 349", "0034 step 1853", "0035 step 1198", "0036 step 1198", "0037 step 1198", "0038 step 1198", "0039 step 1198", "0039 step 2847"],
+  "against": [],
+  "not_tried": "The 'regrasp' poses (level or pitched 30 degrees). Handles outside x10 0.362-0.377. M1 also changed this check (shared ik_cached / fallback); the fallback was never shown answering a grasp pose."
+ },
+ {
+  "claim": "grasp_handle.variant_tried",
+  "status": "evidence",
+  "for": ["0032 step 349", "0033 step 349", "0034 step 349", "0034 step 1853", "0035 step 1198", "0036 step 1198", "0037 step 1198", "0038 step 1198", "0039 step 1198", "0039 step 2847"],
+  "against": [],
+  "not_tried": "The 'regrasp' variant was never executed in 0032-0039; for that variant the claim is a hypothesis. The variant at 0039 step 2847 is not in the evidence at hand: the code gives 'first', and the step took 345 control steps like the first grasps. The 0007 counterexample is not at hand."
+ },
+ {
+  "claim": "grasp_handle.holds_bar",
+  "status": "evidence",
+  "for": ["0032 step 349", "0033 step 349", "0034 step 349", "0034 step 1853", "0035 step 1198", "0036 step 1198", "0037 step 1198", "0038 step 1198", "0039 step 1198", "0039 step 2847"],
+  "against": [],
+  "not_tried": "A re-grasp (the 0007 counterexample is not at hand). Handles outside y -0.168..-0.151."
+ },
+ {
+  "claim": "grasp_handle.depth",
+  "status": "evidence",
+  "for": ["0032 step 349", "0033 step 349", "0034 step 349", "0034 step 1853", "0035 step 1198", "0036 step 1198", "0037 step 1198", "0038 step 1198", "0039 step 1198", "0039 step 2847"],
+  "against": [],
+  "not_tried": "A re-grasp (predicted -0.003). Plan shifts beyond 0.016 m. The observed depth values are not at hand, only 'confirmed' (within 0.005 of -0.0034). The 0014/0017 counterexamples are not at hand."
+ },
+ {
+  "claim": "pull_drawer.holding",
+  "status": "evidence",
+  "for": ["0032 step 520", "0033 step 520", "0034 step 2020", "0035 step 1360", "0036 step 1360", "0039 step 2950"],
+  "against": [],
+  "not_tried": "A definition. A pull from a pitched hand after a re-grasp was never executed. At 0039 step 2950 the bar was still held at the end (account: holding_handle True); that pull failed for its opening, not for holding."
+ },
+ {
+  "claim": "pull_drawer.path_clear",
+  "status": "evidence",
+  "for": ["0032 step 520", "0033 step 520", "0034 step 2020", "0035 step 1360", "0036 step 1360", "0039 step 2950"],
+  "against": [],
+  "not_tried": "A bottle entering the drawer's path during the pull: the monitor raised no bottle_in_drawer_path in 0032-0039. The exclusion at 0037/0038/0039 step 1198 (no pull alone while the scene's bottle stood in the path) is inferred from the plans chosen; the condition statuses are not at hand."
+ },
+ {
+  "claim": "pull_drawer.depth_like_records",
+  "status": "evidence",
+  "for": ["0032 step 520", "0033 step 520", "0034 step 2020", "0035 step 1360", "0036 step 1360"],
+  "against": [],
+  "not_tried": "Depths outside -0.0075..-0.0005 (0007, 0008, 0014, 0017 are not at hand). 0039 step 2950 is neither for nor against: the pull did not reach the stop and was most likely cut by the step guard (inferred), and its depth value is not at hand."
+ },
+ {
+  "claim": "pull_drawer.opening",
+  "status": "contradicted",
+  "for": ["0032 step 520", "0033 step 520", "0034 step 2020", "0035 step 1360", "0036 step 1360"],
+  "against": ["0039 step 2950 (execution index 4)", "0039 step 2950 (execution index 5)"],
+  "not_tried": "The claim as written has no step-budget scope. In 0039 both pulls were judged with drawer_opening contradicted (0.0673 held at the end). The first ran 103 control steps with 143 left; the second sent no control step with 40 left. The cause read from the code is the 90-step guard of pull_drawer, not the drawer. Never tried: a pull from a pitched or open start; P2/P3 (non-converged pitch, segment at target). The 0014/0017 counterexamples are not at hand."
+ },
+ {
+  "claim": "lesson: A solver failure from one seed does not show a pose is unreachable",
+  "status": "hypothesis",
+  "for": ["0038 step 1198", "0039 step 1198", "0039 step 2502"],
+  "against": [],
+  "not_tried": "The evidence at hand shows no sequence at 0038 step 1198, and a relocation offered at 0039 step 1198 and executed from the bar as_predicted at 0039 step 2502. It does not show that the fallback seed answered: the 0038 call 113 and the 0039 'neck IK seeds' text are not at hand, and the solver may simply not be repeatable (diagnosis D1). The refutation case (a fallback-only answer whose motion then fails) never occurred. 0039 also shows that offering the relocation did not recover the episode: it ran out of steps."
+ },
+ {
+  "claim": "lesson: A generator that returns nothing must say why",
+  "status": "hypothesis",
+  "for": ["0038 step 1198"],
+  "against": [],
+  "not_tried": "0038 step 1198 only shows the premise: no sequence, with no reason in the record at hand. In 0039 no generator returned nothing for a bottle in the volume, so the M2 line and its use in conclude never ran. STATE['reloc_none'] is never cleared, so a stale reason can reach the account."
+ },
+ {
+  "claim": "lesson: Set a threshold at the nearest success that was seen",
+  "status": "hypothesis",
+  "for": [],
+  "against": [],
+  "not_tried": "No carry in 0032-0039 passed a standing thing at 0.015-0.097 m unraised. The passes were about 0.108-0.111 m (unraised) and 0.013 m (0039 step 2502, raised by the code). The evidence (0021) is not at hand. CARRY_CLEAR 0.095 lies 2 mm inside the gap the lesson names (nearest success 0.097)."
+ },
+ {
+  "claim": "lesson: Check a fix of the last session against the next record",
+  "status": "hypothesis",
+  "for": ["0038 step 1198"],
+  "against": [],
+  "not_tried": "A procedure, not a model entry. At hand: 0037 step 1198 was judged deviated and 0038 step 1198 as_predicted, which agrees with S1. The search.jsonl lines the diagnosis cites are not at hand. The hand-over's documents do not check 0039."
+ }
+]

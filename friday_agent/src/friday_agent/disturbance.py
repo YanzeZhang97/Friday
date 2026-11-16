@@ -65,6 +65,22 @@ not keep is **not evaluated** for dropping. An object that was displaced
 while nothing carried it is reported as that; it is not a controlled
 relocation. A version 2 result is written to ``disturbance.v2.json``; a
 version 1 result stays in ``disturbance.json`` and is never rewritten by it.
+
+What the host itself changed (framework 0.11.0; the user's instruction of
+2026-11-15, about 19:28 CST, item 6: "host-induced perturbations must remain
+distinguishable from effects caused by the robot"). A registered perturbation
+moves an object once while a program runs. The evaluation above measures an
+object against the pose it started in, so the host's own move shows in it as
+a displacement that nothing carried. :func:`attribute_host_changes` takes
+that move apart: the series of the changed object is cut at the change, the
+part before it is measured against the pose the object started in and the
+part after it against the pose the host left it in, each with the same
+registered reference, and every other object is measured as before. What is
+found in either part is attributable to the robot; the move itself is the
+host's and is told beside it. An effect of the robot that occurred stays an
+effect whatever came after it: nothing here removes one. The result is
+written to ``disturbance.v2.attributed.json`` and rewrites neither of the
+other files.
 """
 
 from __future__ import annotations
@@ -83,6 +99,9 @@ from friday_agent.rows import read_rows, restore
 
 DISTURBANCE_FILE = "disturbance.json"
 DISTURBANCE_FILE_V2 = "disturbance.v2.json"
+DISTURBANCE_FILE_ATTRIBUTED = "disturbance.v2.attributed.json"
+BEFORE_HOST_CHANGE = "before_the_hosts_change"
+AFTER_HOST_CHANGE = "after_the_hosts_change"
 EVENTS = ("toppled", "tilted", "dropped", "displaced")
 EVENTS_V2 = ("toppled", "tilted", "displaced", "below_start_height", "uncontrolled_descent")
 EFFECTS_V2 = ("toppled", "tilted", "displaced", "uncontrolled_descent")  # the height against the start is a measurement
@@ -546,6 +565,111 @@ def _score_disturbance_v2(
     return score
 
 
+def _private_json(path: Path, value: Mapping[str, Any]) -> None:
+    descriptor = os.open(path, os.O_WRONLY | os.O_CREAT | os.O_TRUNC, 0o600)
+    with os.fdopen(descriptor, "w", encoding="utf-8") as stream:
+        os.chmod(path, 0o600)
+        json.dump(value, stream, indent=1, sort_keys=True, allow_nan=False)
+        stream.write("\n")
+
+
+def _first_sample_after(pose: Mapping[str, Any], change: Mapping[str, Any], settle_steps: int) -> int:
+    """The index of the first sample of ``pose`` that shows the object where the host left it.
+
+    The host applies a change after a native step; which row first holds the
+    new pose is read from the record itself: from the sample of the step
+    before the change on, the first one that lies nearer to the pose after
+    the change than to the pose before it.
+    """
+    before = np.asarray(change["pose_before"], dtype=np.float64)[:3]
+    after = np.asarray(change["pose_after"], dtype=np.float64)[:3]
+    if not float(np.linalg.norm(after - before)) > 0.0:
+        raise ValueError("the host's change did not move the object: there is nothing to take apart")
+    public_step = int(change["native_step"]) - settle_steps
+    for index, step in enumerate(pose["public_steps"]):
+        if step < public_step - 1:
+            continue
+        position = np.asarray(pose["position"][index], dtype=np.float64)
+        if np.linalg.norm(position - after) < np.linalg.norm(position - before):
+            return index
+    raise ValueError("the host's record does not show the object where the change left it")
+
+
+def attribute_host_changes(
+    host_directory: Path | str,
+    public_directory: Path | str,
+    reference: Mapping[str, Any],
+    changes: Sequence[Mapping[str, Any]],
+    *,
+    write: bool = True,
+) -> dict[str, Any]:
+    """What the episode did to the other objects, with what the host itself changed taken apart (version 2).
+
+    ``changes`` are the registered perturbations the host applied, as its
+    summary keeps them: the ``object``, the ``native_step``, the
+    ``pose_before`` and the ``pose_after``. Each changed object is measured
+    in two parts, before the change against the pose it started in and after
+    the change against the pose the host left it in; the parts are named
+    ``<object>:before_the_hosts_change`` and ``<object>:after_the_hosts_change``.
+    ``attributable_to_the_robot`` is the version 2 score over these parts and
+    the other objects; ``host_changes`` tells the moves that are the host's.
+    One change per object: a second change of the same object is refused.
+    """
+    if reference.get("evaluation_version", 1) != 2:
+        raise ValueError("the host's changes are taken apart under a version 2 reference")
+    missing = [name for name in REFERENCE_FIELDS_V2 if name not in reference]
+    if missing:
+        raise ValueError(f"the disturbance reference (version 2) lacks: {', '.join(missing)}")
+    host_directory = Path(host_directory)
+    public_reset, dt = _control_dt(read_rows(public_directory, PUBLIC_RECORD))
+    settle_steps = public_reset["steps_charged_at_reset"]
+    poses = object_poses(host_directory, settle_steps=settle_steps, task_objects=tuple(reference["task_objects"]))
+    by_object: dict[str, Mapping[str, Any]] = {}
+    for change in changes:
+        name = change.get("object")
+        if name not in poses:
+            raise ValueError(f"the host's change names {name!r}, which is not an object of the record")
+        if name in by_object:
+            raise ValueError(f"{name} was changed twice: one change per object is taken apart")
+        by_object[name] = change
+    objects: dict[str, dict[str, Any]] = {}
+    told_changes: list[dict[str, Any]] = []
+    for name, pose in poses.items():
+        change = by_object.get(name)
+        if change is None:
+            objects[name] = _measured_v2(pose, reference, dt)
+            continue
+        index = _first_sample_after(pose, change, settle_steps)
+        if index >= 2:
+            # Two samples at least: a single one has nothing to be measured against.
+            objects[f"{name}:{BEFORE_HOST_CHANGE}"] = _measured_v2({key: value[:index] for key, value in pose.items()}, reference, dt)
+        objects[f"{name}:{AFTER_HOST_CHANGE}"] = _measured_v2({key: value[index:] for key, value in pose.items()}, reference, dt)
+        before = np.asarray(change["pose_before"], dtype=np.float64)[:3]
+        after = np.asarray(change["pose_after"], dtype=np.float64)[:3]
+        told_changes.append(
+            {
+                "object": name,
+                "native_step": int(change["native_step"]),
+                "public_step": int(change["native_step"]) - settle_steps,
+                "first_public_step_after": int(pose["public_steps"][index]),
+                "moved_by_the_host_m": float(np.linalg.norm(after - before)),
+                "measured_before": index >= 2,
+            }
+        )
+    score = {
+        "evaluation_version": 2,
+        "reference": dict(reference),
+        "control_steps": max((len(pose["public_steps"]) - 1 for pose in poses.values()), default=0),
+        "control_dt_s": dt,
+        "host_changes": told_changes,
+        "objects": objects,
+        "attributable_to_the_robot": _score_v2(objects, reference),
+    }
+    if write:
+        _private_json(host_directory / DISTURBANCE_FILE_ATTRIBUTED, score)
+    return score
+
+
 def main(arguments: list[str] | None = None) -> int:
     """Measure one episode that is on record: ``python -m friday_agent.disturbance HOST PUBLIC --reference FILE``."""
     import argparse
@@ -554,9 +678,29 @@ def main(arguments: list[str] | None = None) -> int:
     parser.add_argument("host", type=Path)
     parser.add_argument("public", type=Path)
     parser.add_argument("--reference", required=True, type=Path)
+    parser.add_argument(
+        "--host-changes",
+        action="store_true",
+        help="also take apart what the host itself changed (the perturbation its summary says it applied); writes disturbance.v2.attributed.json",
+    )
     options = parser.parse_args(arguments)
     reference = json.loads(options.reference.read_text(encoding="utf-8"))
     score = score_disturbance(options.host, options.public, reference)
+    if options.host_changes:
+        summary = json.loads((options.host / "summary.json").read_text(encoding="utf-8"))
+        applied = (summary.get("perturbation") or {}).get("applied")
+        if applied is None:
+            print(json.dumps({"host_changes": [], "note": "the host's summary names no applied perturbation: nothing to take apart"}, indent=1))
+        else:
+            taken = attribute_host_changes(options.host, options.public, reference, [applied])
+            print(
+                json.dumps(
+                    {"host_changes": taken["host_changes"], "attributable_to_the_robot": taken["attributable_to_the_robot"]},
+                    indent=1,
+                    sort_keys=True,
+                )
+            )
+        return 0
     told = {key: value for key, value in score.items() if key not in ("objects", "reference")}
     told["objects"] = {name: {key: value for key, value in entry.items() if key != "series"} for name, entry in score["objects"].items()}
     print(json.dumps(told, indent=1, sort_keys=True))

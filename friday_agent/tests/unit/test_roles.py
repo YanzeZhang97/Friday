@@ -736,15 +736,16 @@ def test_a_workspace_has_to_be_a_directory_of_its_own(tmp_path):
 def test_every_role_of_the_campaign_can_be_started_and_draws_on_the_same_ledger(tmp_path):
     place = Place(tmp_path)
 
-    for role in ("actor", "coordinator", "verifier", "final_report"):
+    for role in ("actor", "coordinator", "verifier", "final_report", "skill_reviewer"):
         assert place.run(role=role).status == "ok"
 
-    assert place.ledger.spent_tokens == 4 * 300
+    assert place.ledger.spent_tokens == 5 * 300
     assert [entry["role"] for entry in place.ledger.entries if entry["entry"] == "session_start"] == [
         "actor",
         "coordinator",
         "verifier",
         "final_report",
+        "skill_reviewer",
     ]
 
 

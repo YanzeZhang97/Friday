@@ -28,6 +28,8 @@ recorded:
     - "the user's instruction of 2026-11-14, about 20:55 CST (PROJECT.md D46; in full in docs/agents/agent-a.md A-0061), items 3, 4, 7 and 8: the next milestone is a small, executable demonstration of searchable and composable skill models learned from experience; the framework provides a generic, bounded local search and interface checks, the actor the skills, candidate generators, conditions and effects; a fourth development round of four hours with at most three development episodes; the allowance stays at 4,500,000"
     - "the user's instruction of 2026-11-15, about 02:35 CST, to Agent B (PROJECT.md D49; in full in docs/agents/agent-b.md B-0067), items 2, 3 and 6: the shared allowance is raised to 5,000,000 with every earlier charge retained; implementation at max effort; a fifth development round of four hours and at most three development episodes (a recovery probe of the frozen bundle, the frozen model with two obstructing objects, the revised bundle); generic resource limits may be adjusted when the change is registered before collection and is the same for the earlier and the revised model, earlier results staying under their original settings"
     - "the user's follow-up instruction of 2026-11-15, 09:49 CST, to Agent B (PROJECT.md D51; in full in docs/agents/agent-b.md B-0072), items 3 to 6 and 8: the shared allowance is raised to 6,000,000 with every earlier charge retained; six frozen episodes on three newly registered starts and one attribution comparison, without a model session; then one focused actor session as a sixth development round on the terms of the earlier ones, with its validation; the windows, the allocation and the stopping rules are registered before launch, the limits of an episode stay as they are and every earlier window stays unchanged"
+    - "the user's instruction of 2026-11-15, about 19:28 CST, to Agent B (PROJECT.md D54; in full in docs/agents/agent-b.md B-0078), the opening paragraph and item 1: the shared allowance is raised from 6,000,000 to 10,000,000 with every earlier charge retained (4,000,000 added, the ledger is not reset); no per-session allowances; estimate, reconcile, and report to the user again at about 9,000,000 of cumulative use"
+    - "the user's instruction of 2026-11-15, about 19:28 CST, to Agent B (PROJECT.md D54; in full in docs/agents/agent-b.md B-0078), items 3 to 6 and 8: a lightweight offline role that reviews a skill model and curates what can be used again (skill_reviewer), invoked when useful and not after every episode; a probe of the frozen bundle on registered situations (no change, a comparable change that does not affect the remaining task, a change that affects its feasibility), without a model session; when the bundle does not handle them, one actor session that is handed the permitted public records and the task requirements with no diagnosis and no prescribed repair, its revision frozen and validated on fresh starts under matched conditions, as a seventh development round of four hours and at most three development episodes on the terms of the sixth; episode limits and windows registered before collection and apart from the token allowance; reuse on one nearby task (item 7) is registered when its turn comes"
     - "the user's instruction of 2026-11-14, about 17:30 CST (PROJECT.md D45; in full in docs/agents/agent-a.md A-0059), items 1 and 4: the shared allowance is raised to 4,500,000 with every earlier charge retained; a third development round of four hours and at most three episodes; a report is compiled from the actor's learning records and the structured results, without a full-trace report-only session by default"
 
 # Decision 1. Who builds Friday. Never an experimental role.
@@ -40,7 +42,9 @@ implementation:
 experiment:
   model: claude-opus-5-5
   effort: xhigh
-  roles: [actor, coordinator, verifier, final_report]
+  # The last role: the user's instruction of 2026-11-15, about 19:28 CST, item 3 (a lightweight
+  # offline skill-review and curation responsibility, invoked when useful).
+  roles: [actor, coordinator, verifier, final_report, skill_reviewer]
   record_per_session: [model, effort, claude_code_version, usage]
   silent_model_switch: false
   # Generated control, monitoring and recovery programs run without any LLM call between
@@ -71,9 +75,10 @@ budget:
   # instruction of 2026-11-14, about 17:30 CST (item 1), raised it to 4,500,000, and 4,500,000
   # until the instruction of 2026-11-15, about 02:35 CST (item 2), raised it to 5,000,000, and
   # 5,000,000 until the follow-up instruction of 2026-11-15, 09:49 CST (item 8), raised it to
-  # 6,000,000. Every earlier charge is retained: the ledger keeps its first line with the first
+  # 6,000,000, and 6,000,000 until the instruction of 2026-11-15, about 19:28 CST (item 1), raised
+  # it to 10,000,000. Every earlier charge is retained: the ledger keeps its first line with the first
   # number and gets one more entry for each amendment, in this order.
-  shared_tokens: 6000000
+  shared_tokens: 10000000
   amendments:
     - date: "2026-11-14"
       from_tokens: 2000000
@@ -91,6 +96,10 @@ budget:
       from_tokens: 5000000
       to_tokens: 6000000
       earlier_charges: retained
+    - date: "2026-11-15"
+      from_tokens: 6000000
+      to_tokens: 10000000
+      earlier_charges: retained
   counting: cache_reads_excluded   # the convention of plan v0.8.1
   keep_full_usage: true            # complete usage records are kept beside the counted number
   covers: [rehearsal, offline_analysis, revisions, all_experimental_roles, subcalls, retries, final_report]
@@ -98,6 +107,9 @@ budget:
   # With `claude -p`: estimated per session, reconciled against the usage that is returned.
   # Per-request enforcement is not claimed unless it is implemented and verified.
   enforcement: session_estimate_then_reconcile
+  # The user asked for a report "again around 9M cumulative usage"; the allowance is a ceiling, not
+  # a consumption target. Nothing is refused at this number: the ledger's summary says the report is due.
+  report_to_user_at_tokens: 9000000
 
 # Decision 4: one small rehearsal on the subscription (run 2026-11-13). The user's ruling of
 # 2026-11-13 after it: a second one, on the same terms. The usage ledger of the cycle has to
@@ -186,6 +198,34 @@ development_clock:
       date: "2026-11-15"
       hours: 4
       development_episodes: 3
+      starts_at: earlier_of_first_actor_session_or_development_reset_after_readiness_checkpoint
+      preparation_counts: false
+      waiting_counts_once_started: true
+      previous_clock_preserved: true
+      charges_and_history_retained: true
+    # The user's instruction of 2026-11-15, about 19:28 CST, items 4 and 8: a seventh round on the
+    # same terms, for the learning step that follows the probe of `closed_loop` when the frozen bundle
+    # does not handle its situations. It is authorized in the ledger when its turn comes.
+    # Round 6's window ran from 2026-11-15 11:33:58 to 15:33:58 CST and stays in the ledger as it is.
+    - round: 7
+      date: "2026-11-15"
+      hours: 4
+      development_episodes: 3
+      starts_at: earlier_of_first_actor_session_or_development_reset_after_readiness_checkpoint
+      preparation_counts: false
+      waiting_counts_once_started: true
+      previous_clock_preserved: true
+      charges_and_history_retained: true
+    # The same instruction, items 7 and 8: an eighth round for the reuse step of `closed_loop`, on a
+    # second task of the scene family. The terms of the seventh with one episode more: the new task
+    # has no record yet, so its first development reset is the operator's look-only collection, which
+    # attempts nothing; three episodes are left for what the actor hands over, as in every earlier
+    # round. Round 7's window ran from 2026-11-15 20:58:09 to 2026-11-16 00:58:09 CST and stays in the
+    # ledger as it is.
+    - round: 8
+      date: "2026-11-16"
+      hours: 4
+      development_episodes: 4
       starts_at: earlier_of_first_actor_session_or_development_reset_after_readiness_checkpoint
       preparation_counts: false
       waiting_counts_once_started: true
@@ -353,6 +393,81 @@ follow_up:
     attribution_comparison: 0
     report_session: 0
     focused_revision_and_retries: the_remaining_allowance
+
+# What follows round 6 (the user's instruction of 2026-11-15, about 19:28 CST, items 3 to 6 and 8): a
+# probe of the frozen bundle on registered situations in which the host changes the scene once, without
+# a model session; then, by the rule registered before the probe ran, a learning step as round 7 when
+# the bundle does not handle them. Limits of an episode, of the monitors and of the search: those
+# registered for round 5. Windows and numbers of episodes are registered here before collection, apart
+# from the token allowance. Reuse on one nearby task (item 7) was registered when its turn came (`reuse_step`).
+closed_loop:
+  date: "2026-11-15"
+  after_round: 6
+  per_episode_limits: as_registered_for_round_5
+  previous_windows: unchanged
+  deferred: [three_bottle_cases, lying_bottle_cases, independent_learning_replication]
+  three_way_escalation_system: not_a_required_milestone
+  active_perception_branch: not_required
+  self_launching_loop: false
+  reported_apart: [benchmark_completion, object_protection, agent_declaration, episode_termination]
+  host_changes: kept_apart_from_effects_of_the_robot
+  # The bundle frozen in round 6, unchanged, under the framework it was frozen under.
+  frozen_probe:
+    situations: 3
+    contexts: 2
+    episodes: 6
+    model_sessions: 0
+    window: frozen_checks_stage_of_round_6_reopened_once
+    stops_at: the_registered_set
+    spare_replaces: infrastructure_invalid_or_change_not_applied_only
+  # One actor session on the public records of the probe and the task requirements, no diagnosis and no
+  # prescribed repair; one review session that decides nothing; validation on fresh starts under the
+  # conditions of the probe, both bundles under one framework. Sixteen runs do not fit one window of the
+  # frozen checks: one reopening of that stage is registered in advance.
+  learning_step:
+    round: 7
+    condition: the_frozen_bundle_does_not_handle_the_registered_situations
+    actor_sessions_planned: 1
+    diagnosis_or_repair_supplied: false
+    review_sessions_planned: 1
+    review_decides: nothing
+    retries: within_the_remaining_allowance
+    report_session: false
+    validation_starts: fresh_registered_apart_and_handed_to_no_role
+    validation_conditions: matched_to_the_probe
+    validation_cases: 8
+    bundles_on_each_case: 2
+    validation_window: frozen_checks_stage_of_round_7_with_one_reopening_registered_in_advance
+    session_started_by_a_bundle: false
+  # Item 7, registered when its turn came (2026-11-16): reuse on one nearby task. The review role selects
+  # by name what can be used again and the host copies it as it is; a fresh actor is given that package
+  # and the interfaces, and no whole-task solution, record or history of the source task; what it reused,
+  # parameterized, added or rewrote is recorded apart. The limits of an episode stay as registered for
+  # round 5. The number of validation cases is fixed in the host's registration before the actor session.
+  # No comparison without the package is run here.
+  reuse_step:
+    round: 8
+    date: "2026-11-16"
+    task: "libero_goal_swap:2"
+    plan: bottle-on-cabinet-collection
+    source: the_frozen_record_of_round_7
+    curation_sessions_planned: 1
+    package_selected_by: the_review_role_by_function_name
+    package_code_copied_by: the_host_as_it_is
+    actor: fresh
+    actor_sessions_planned: 1
+    whole_task_solution_or_history_supplied: false
+    records_of_the_source_task_supplied: false
+    reusable_skill_code_readable: true
+    recorded_apart: [reused_as_it_is, parameterized, added, rewritten]
+    retries: within_the_remaining_allowance
+    comparison_without_the_package: not_run
+    look_only_collections: 1
+    report_session: false
+    validation_starts: fresh_registered_apart_and_handed_to_no_role
+    validation_cases: fixed_in_the_host_registration_before_the_actor_session
+    validation_window: frozen_checks_stage_of_round_8
+    session_started_by_a_bundle: false
 
 # Decision 6 is the scope of the first implementation; it is recorded in the framework
 # register (friday_agent/README.md) with the framework version.

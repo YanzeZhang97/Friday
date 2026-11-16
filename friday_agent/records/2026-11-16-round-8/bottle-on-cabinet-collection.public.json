@@ -1,0 +1,141 @@
+{
+ "episodes": {
+  "bottle-on-cabinet-collection": {
+   "bundle_hash": "1a1655d4198f369459b1439373cf791c1edd46bc569fe6a9a6567f72b649094c",
+   "cameras": [
+    "agentview",
+    "robot0_eye_in_hand"
+   ],
+   "episode_end": {
+    "charged_steps": 28,
+    "declaration": "unknown",
+    "recoveries_used": 0,
+    "sent_steps": 28,
+    "termination_reason": "program_end",
+    "time_s": 0.9
+   },
+   "framework": {
+    "code_hash": "81da615e0219a5ede023e96f63d5af331f3f3c14f361ced5f90f246dc14594d6",
+    "name": "friday_agent",
+    "version": "0.13.0"
+   },
+   "host_only_keys_found_in_public_rows": [],
+   "limits": {
+    "max_recoveries": 0,
+    "settle_steps": 10,
+    "step_budget": 3000,
+    "wall_clock_s": 1800.0
+   },
+   "mode": "collection_only",
+   "monitor_features": {},
+   "monitor_judgements": {},
+   "monitor_requests": [],
+   "monitors": [],
+   "planner": null,
+   "program_end": {
+    "ending": "result",
+    "error": null,
+    "ok": true,
+    "result": {
+     "back_steps": 9,
+     "cameras": [
+      "agentview",
+      "robot0_eye_in_hand"
+     ],
+     "out_steps": 9,
+     "steps_remaining": 2972
+    }
+   },
+   "program_hash": "b590c1ecb0cb74a212d8e6742bd5fdad12173a878334885187a39f5734c32495",
+   "provider_calls": [],
+   "public_steps": 18,
+   "rows": 22,
+   "rows_by_kind": {
+    "event:episode_end": 1,
+    "event:program_end": 1,
+    "event:run_manifest": 1,
+    "reset": 1,
+    "step": 18
+   },
+   "source": "public record only",
+   "steps_by_action": {
+    "move_to_joints": 18
+   },
+   "task": {
+    "init_mode": "seeded",
+    "language": "Put the wine bottle on the top of the drawer",
+    "suite": "libero_goal_swap",
+    "task_id": 2,
+    "task_ref": "libero_goal_swap:2"
+   },
+   "tool_calls": [
+    {
+     "duration_s": 0.001,
+     "error_type": null,
+     "failure_code": null,
+     "final_errors": null,
+     "index": 0,
+     "ok": true,
+     "status": null,
+     "steps_executed": null,
+     "tool": "get_robot_state"
+    },
+    {
+     "duration_s": 0.032,
+     "error_type": null,
+     "failure_code": null,
+     "final_errors": null,
+     "index": 1,
+     "ok": true,
+     "status": null,
+     "steps_executed": null,
+     "tool": "get_observation"
+    },
+    {
+     "duration_s": 1.518,
+     "error_type": null,
+     "failure_code": null,
+     "final_errors": {
+      "primary": 0.0019680818497417405
+     },
+     "index": 2,
+     "ok": true,
+     "status": "success",
+     "steps_executed": 9,
+     "tool": "move_to_joints"
+    },
+    {
+     "duration_s": 1.522,
+     "error_type": null,
+     "failure_code": null,
+     "final_errors": {
+      "primary": 0.0017816145219275061
+     },
+     "index": 3,
+     "ok": true,
+     "status": "success",
+     "steps_executed": 9,
+     "tool": "move_to_joints"
+    },
+    {
+     "duration_s": 0.0,
+     "error_type": null,
+     "failure_code": null,
+     "final_errors": null,
+     "index": 4,
+     "ok": true,
+     "status": null,
+     "steps_executed": null,
+     "tool": "get_task_context"
+    }
+   ],
+   "tool_list_hash": "26059f45e663beec37e1962bcb023aa185e8c3cdfa75f2d45e7206e7a78ae9d9",
+   "upstream": {
+    "code_hash": "e94230bf8a6e90f7ffd7223aafe53321d45f668d40112498f2b243b17cb6b1ca",
+    "name": "cap_harness",
+    "version": "0.1.0"
+   }
+  }
+ },
+ "run_root": "~/friday-runs/w0-libero (outside the repository)"
+}

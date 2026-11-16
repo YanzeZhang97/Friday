@@ -55,6 +55,20 @@ steps of an episode, the revisions, the observations made for an unknown
 condition. :class:`ToolGate` refuses a tool that sends control steps outside a
 skill's ``execute`` (and ``finish``), and every tool while the source is loaded.
 
+The model's own account (framework 0.12.0). A model may name a function
+``conclude``. When it does, the planner calls it once at every ending of an
+episode -- the goal observed, a bound reached, no sequence found, the episode
+over -- with the last observed facts, the history of the executed steps and
+the planner's own summary of the end, in a phase in which no tool that sends
+control steps is available. What it returns is recorded as a row of kind
+``conclusion`` and under ``conclusion`` in the result: what the model says of
+the complete task (``complete``, ``incomplete``, ``unknown``), of each
+requirement it was given (``held``, ``violated``, ``unknown``, with its
+evidence), and, when it has one, a request for a revision with pointers to
+the evidence. It is an account and nothing more: it declares nothing, it
+repeats nothing, it starts nothing, and no decision of the episode reads it.
+A model without the function runs exactly as before, row for row.
+
 The module imports nothing of Friday outside this package and runs in the
 program worker. The rows it hands to ``note`` are plain data.
 """
@@ -79,6 +93,8 @@ ORDERINGS = ("guided", "neutral")
 EXECUTION_STATUSES = ("done", "failed", "cancelled")
 AFTER_CANCEL = ("check", "failed")
 ENTRY_POINT = "run_skill_model"
+TASK_ACCOUNTS = ("complete", "incomplete", "unknown")  # what a model's `conclude` says of the complete task
+REQUIREMENT_ACCOUNTS = ("held", "violated", "unknown")  # and of each requirement it was given
 
 # The tools of a program by what they do. A contract test compares the first tuple with the
 # motion tools of the public API and all three with the tools a program is given.
@@ -98,6 +114,7 @@ SOLVER_TOOLS = ("solve_ik", "plan_motion", "plan_synchronized_motion")
 PERCEPTION_TOOLS = ("segment_text", "segment_points", "localize_object", "generate_grasps")
 
 TEXT = 400  # characters of a text in a row of the trace
+ACCOUNT_TEXT = 1200  # characters of a text of a model's own account at the end of an episode
 LISTED = 80  # candidates listed in the row of one pass of a search
 _DEPTH = 12
 
@@ -342,6 +359,7 @@ class _Model:
     goal: Callable[..., Any]
     finish: Callable[..., Any] | None
     skills: tuple[_Skill, ...]
+    conclude: Callable[..., Any] | None = None  # the model's own account at the end of an episode (0.12.0)
 
 
 def _count(value: Any) -> int:
@@ -430,6 +448,7 @@ def read_model(mapping: Any) -> _Model:
         goal=_function(mapping.get("goal"), "goal"),
         finish=_function(mapping.get("finish"), "finish", optional=True),
         skills=tuple(skills),
+        conclude=_function(mapping.get("conclude"), "conclude", optional=True),
     )
 
 
@@ -477,6 +496,70 @@ def _agrees(predicted: Any, observed: Any, tolerance: float) -> bool:
     if isinstance(predicted, dict) and isinstance(observed, dict):
         return all(key in observed and _agrees(item, observed[key], tolerance) for key, item in predicted.items())
     return predicted == observed
+
+
+def _long(value: Any) -> str:
+    text = value if isinstance(value, str) else ("" if value is None else repr(value))
+    return " ".join(text.split())[:ACCOUNT_TEXT]
+
+
+def account(value: Any) -> dict[str, Any]:
+    """What a model's ``conclude`` returned, as the bounded plain data that is recorded.
+
+    The form is checked lightly: a status that is not one of the form is
+    recorded as ``unknown`` and told under ``problems``; texts are cut;
+    what is not a mapping is kept as the text of its evidence. Nothing here
+    judges whether the account is right.
+    """
+    problems: list[str] = []
+    if not isinstance(value, Mapping):
+        return {
+            "task": "unknown",
+            "requirements": [],
+            "revision_request": None,
+            "evidence": _long(value),
+            "problems": ["`conclude` returned no mapping: kept as the text of its evidence"],
+        }
+    task = value.get("task")
+    if task not in TASK_ACCOUNTS:
+        problems.append(f"task is one of: {', '.join(TASK_ACCOUNTS)}")
+        task = "unknown"
+    requirements: list[dict[str, Any]] = []
+    listed = value.get("requirements")
+    if listed is not None and not isinstance(listed, list | tuple):
+        problems.append("requirements is a list")
+        listed = ()
+    for index, item in enumerate((listed or ())[:LISTED]):
+        if not isinstance(item, Mapping):
+            problems.append(f"requirements[{index}] is not a mapping")
+            continue
+        status = item.get("status")
+        if status not in REQUIREMENT_ACCOUNTS:
+            problems.append(f"requirements[{index}].status is one of: {', '.join(REQUIREMENT_ACCOUNTS)}")
+            status = "unknown"
+        requirements.append({"name": _text(item.get("name")), "status": status, "evidence": _long(item.get("evidence"))})
+    request = value.get("revision_request")
+    told_request: dict[str, Any] | None = None
+    if isinstance(request, Mapping):
+        pointers = request.get("evidence")
+        if isinstance(pointers, str):
+            pointers = [pointers]
+        elif not isinstance(pointers, list | tuple):
+            pointers = []
+        told_request = {
+            "what": _long(request.get("what")),
+            "why": _long(request.get("why")),
+            "evidence": [_text(item) for item in pointers[:LISTED]],
+        }
+    elif request is not None:
+        problems.append("revision_request is a mapping or nothing")
+    return {
+        "task": task,
+        "requirements": requirements,
+        "revision_request": told_request,
+        "evidence": _long(value.get("evidence")),
+        "problems": problems[:LISTED],
+    }
 
 
 class Planner:
@@ -1054,7 +1137,14 @@ class Planner:
         counters.update({f"{kind}_calls_execution": count for kind, count in self.gate.execution.items()})
         told = {"kind": "end", "goal_observed": goal_observed, "why": why, "plans": self.plans, "counters": counters}
         self.tell(told)
-        return {key: value for key, value in told.items() if key != "kind"}
+        result = {key: value for key, value in told.items() if key != "kind"}
+        if self.model.conclude is not None:
+            # The model's own account of the episode. No decision reads it: the episode is at its end.
+            value, error = self._call("conclude", self.model.conclude, facts, copy.deepcopy(self.history), copy.deepcopy(result))
+            concluded = {**account(value), "error": error} if error is None else {**account(None), "problems": [], "error": error}
+            self.tell({"kind": "conclusion", **concluded})
+            result["conclusion"] = concluded
+        return result
 
 
 def run_skill_model(

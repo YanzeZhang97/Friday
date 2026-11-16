@@ -1,6 +1,6 @@
 """Role launcher: one offline experimental session through the official Claude Code client.
 
-An offline role (actor, coordinator, verifier, final report) is one run of
+An offline role (actor, coordinator, verifier, final report, skill reviewer) is one run of
 ``claude -p`` on the Team subscription, with the model and the effort of the
 campaign configuration. The launcher
 

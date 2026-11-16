@@ -33,6 +33,20 @@ what the session says of itself: the client's stream shows the read returning
 an image block (:func:`image_reads`), and every exported image carries a check
 code in its pixels that is in no text of the workspace
 (:func:`delivery_report`).
+
+Framework 0.12.0 adds three things to the cycle, each of its own command.
+A review (``review-prepare``, ``review``): one session of the role
+``skill_reviewer`` reads what an actor handed over and the compact evidence
+of its runs (:mod:`friday_agent.evidence`), writes findings and validation
+requirements and, when it is asked to curate, selects the code that can be
+used again (:func:`prepare_review`, :func:`run_review`). A skill package
+(``package``): such a selection is checked and kept by the host
+(:func:`register_package`; :mod:`friday_agent.skill_package`). And a session
+that is given a package (``prepare --package``, with ``--reuse`` for a fresh
+actor on a task it has not worked on): what runs for it is the source
+assembled from the registered package and its own program
+(:func:`program_of_session`), and what became of each function of the
+package is written beside it.
 """
 
 from __future__ import annotations
@@ -55,8 +69,10 @@ from typing import Any
 from cap_harness import runtime as upstream_runtime
 
 from friday_agent import FRAMEWORK_VERSION
+from friday_agent import evidence as evidence_digests
 from friday_agent.features import FeatureLimits
 from friday_agent import replay
+from friday_agent import reuse_round, skill_package
 from friday_agent.geometry_stats import GEOMETRY_SCHEMA
 from friday_agent.isolation.loading import SOURCE_FILE, executor_names, undefined_names
 from friday_agent.ledger import STAGES, LedgerRefusal, UsageLedger
@@ -84,6 +100,12 @@ CONTINUATION_BATCH_EPISODES = 3  # runbook section 4: one continuation of at mos
 # What an actor hands over with its code in a session that revises for reliability (the user's instruction
 # of 2026-11-14, about 17:30 CST, item 4): its diagnosis, its changes, what it expects and what it would use again.
 LEARNING_RECORDS = ("monitor_diagnosis.md", "changes.md", "expected_outcomes.md", "lessons.md")
+
+# A review of a hand-over (framework 0.12.0): one bounded session, estimated like a report.
+REVIEW_WALL_CLOCK_S = 1800.0
+REVIEW_ESTIMATE_TOKENS = 250_000
+ASSEMBLED_DIR = "assembled"  # under a session's host directory: the source that runs for a session with a package
+DIGEST_DIR = "evidence/digest"  # in an actor workspace: the compact evidence of its handed episodes
 
 ACTOR_SYSTEM = (
     "You are the actor of Friday, a robot manipulation agent. You work between episodes: you read the "
@@ -125,8 +147,15 @@ def task_text(
     skill_model_revision: bool = False,
     limit_changes: Sequence[Sequence[Any]] = (),
     monitor_judgement: bool = False,
+    scene_changes: bool = False,
+    account_required: bool = False,
 ) -> str:
     """The task of an actor session. It says what to do and what to hand over, and nothing an operator found.
+
+    ``scene_changes`` and ``account_required`` belong to a revision of a skill
+    model (:func:`friday_agent.skill_round.revision_text`): the task says
+    truthfully that a scene can change while the robot works, and the
+    model's own account at the end of an episode is part of the hand-over.
 
     ``monitor_judgement`` is the scope of the session after the revision of a
     skill model (the user's follow-up instruction of 2026-11-15, item 5): the
@@ -182,6 +211,8 @@ def task_text(
             revision=skill_model_revision,
             limit_changes=limit_changes,
             judgement=monitor_judgement,
+            scene_changes=scene_changes,
+            account_required=account_required,
         )
     listed = ", ".join(f"`episodes/{name}/`" for name in episodes)
     newest = episodes[-1]
@@ -653,6 +684,155 @@ def _bundle_of(public_dir: Path) -> str | None:
     return None
 
 
+# ------------------------------------------------------------------------------- packages
+def _package_dir(where: Places, label: str) -> Path:
+    if not isinstance(label, str) or not label or not all(part.isalnum() for part in label.split("-")):
+        raise ValueError("a package is labelled by letters, digits and '-'")
+    return where.host_only / "dev" / "packages" / label
+
+
+def _private_bytes(path: Path, data: bytes) -> None:
+    path.parent.mkdir(parents=True, exist_ok=True, mode=0o700)
+    descriptor = os.open(path, os.O_WRONLY | os.O_CREAT | os.O_TRUNC, 0o600)
+    with os.fdopen(descriptor, "wb") as stream:
+        os.chmod(path, 0o600)
+        stream.write(data)
+
+
+def _handed_tools(where: Places, session: str) -> tuple[str, ...]:
+    """The tools a program of ``session`` has, as the host recorded them when it prepared the session; none when it did not."""
+    handover = _session_dir(where, session) / "handover.json"
+    if not handover.is_file():
+        return ()
+    return tuple(json.loads(handover.read_text(encoding="utf-8")).get("tool_names") or ())
+
+
+def register_package(
+    where: Places,
+    label: str,
+    source_dir: Path | str,
+    *,
+    from_session: str | None = None,
+    by: str,
+    note: str,
+    tool_names: Sequence[str] | None = None,
+) -> dict[str, Any]:
+    """Check the skill package in ``source_dir`` and keep the host's copy of it under ``label``. Done once per label.
+
+    ``from_session`` is the actor session whose hand-over the package was
+    selected from: each function of the package is then told as identical to
+    the function of that name in the program of that hand-over, changed, or
+    new (:func:`friday_agent.skill_package.check_package`), and the tools
+    that session's program had are the tools the package may not call while
+    it is loaded. A package with a problem is not registered; a changed or a
+    new function is not a problem: it is told, and whoever registers the
+    package decides. What is kept is the sources, the README, the entries of
+    a declaration when there are any, and the manifest in full, with the
+    digest and the functions of every file: what a session is handed and
+    what runs is this copy.
+    """
+    if not all(type(text) is str and text.strip() for text in (by, note)):
+        raise ValueError("the registration of a package says who gave it and where it is recorded")
+    target = _package_dir(where, label)
+    if target.exists():
+        raise FileExistsError(f"a package is already registered under {label}: a label names one package")
+    source_dir = Path(source_dir)
+    program_text = None
+    if from_session is not None:
+        program = _session_dir(where, from_session) / "actor_out" / "program.py"
+        if not program.is_file():
+            raise ValueError(f"session {from_session} handed over no program.py: there is nothing the package can be compared with")
+        program_text = program.read_text(encoding="utf-8")
+        if tool_names is None:
+            tool_names = _handed_tools(where, from_session)
+    checked = skill_package.check_package(source_dir, program_text, tuple(tool_names or ()))
+    problems = list(checked["problems"])
+    if from_session is not None and checked["from_session"] not in (None, from_session):
+        problems.append(f"the package says it was selected from session {checked['from_session']}; it is registered as selected from session {from_session}")
+    if problems:
+        raise ValueError("the package is not registered: " + "; ".join(problems))
+    package = dataclasses.replace(skill_package.load_package(source_dir), from_session=from_session if from_session is not None else checked["from_session"])
+    target.mkdir(parents=True, mode=0o700)
+    for file in package.files:
+        _private_bytes(target / file.path, file.text.encode("utf-8"))
+    _private_bytes(target / skill_package.README_FILE, (package.readme or "").encode("utf-8"))
+    if package.model_entries is not None:
+        _private_bytes(target / skill_package.MODEL_ENTRIES_FILE, (source_dir / skill_package.MODEL_ENTRIES_FILE).read_bytes())
+    manifest = (json.dumps(package.manifest(), indent=1, sort_keys=True) + "\n").encode("utf-8")
+    _private_bytes(target / skill_package.PACKAGE_FILE, manifest)
+    told = {
+        "entry": "package_registered",
+        "label": label,
+        "name": package.name,
+        "from_session": package.from_session,
+        "source": str(source_dir),
+        "manifest_sha256": hashlib.sha256(manifest).hexdigest(),
+        "files": [file.path for file in package.files],
+        "check": checked,
+        "by": by,
+        "note": note,
+        "time": time.time(),
+        "framework_version": FRAMEWORK_VERSION,
+    }
+    _private_json(target / "registration.json", told)
+    return told
+
+
+def _handed_package(where: Places, label: str) -> tuple[Path, skill_package.Package, str]:
+    """The registered package ``label``: its directory, what it holds and the digest of its manifest. ``ValueError`` without one."""
+    directory = _package_dir(where, label)
+    manifest = directory / skill_package.PACKAGE_FILE
+    if not manifest.is_file():
+        raise ValueError(f"no package is registered under {label}")
+    # A file that is no longer what the manifest names is refused here: the manifest of a registered package has every digest.
+    return directory, skill_package.load_package(directory), hashlib.sha256(manifest.read_bytes()).hexdigest()
+
+
+def program_of_session(where: Places, session: str) -> Path:
+    """The program that runs for what the actor of ``session`` handed over.
+
+    Its ``program.py`` as the host took it; or, for a session that was given
+    a skill package, the source assembled from the registered package and
+    that program (:func:`friday_agent.skill_package.assemble`). The assembled
+    source is written under the session's host directory, never in a
+    workspace, with what became of each function of the package beside it
+    (:func:`friday_agent.skill_package.reuse_record`). The package has to be
+    the one the session was handed, to the byte of its manifest.
+    """
+    directory = _session_dir(where, session)
+    program = directory / "actor_out" / "program.py"
+    if not program.is_file():
+        raise ValueError("the actor handed over no program.py: there is nothing to run")
+    handover = directory / "handover.json"
+    named = json.loads(handover.read_text(encoding="utf-8")).get("package") if handover.is_file() else None
+    if not named:
+        return program
+    package_dir, _package, digest = _handed_package(where, named["label"])
+    if digest != named["manifest_sha256"]:
+        raise ValueError(f"the package registered under {named['label']} is not the one session {session} was handed: nothing is planned")
+    text = program.read_text(encoding="utf-8")
+    assembled = skill_package.assemble(package_dir, text)
+    target = directory / ASSEMBLED_DIR / "program.py"
+    if not target.is_file() or target.read_text(encoding="utf-8") != assembled:
+        _private_bytes(target, assembled.encode("utf-8"))
+    declaration = directory / "actor_out" / skill_models.MODEL_FILE
+    try:
+        record = skill_package.reuse_record(package_dir, text, declaration.read_text(encoding="utf-8") if declaration.is_file() else None)
+    except ValueError as refused:
+        record = {"error": str(refused)}  # a program that does not parse: the check before an episode says what is wrong with it
+    _private_json(
+        directory / ASSEMBLED_DIR / "reuse_record.json",
+        {
+            "session": session,
+            "package_label": named["label"],
+            "program_sha256": hashlib.sha256(text.encode("utf-8")).hexdigest(),
+            "assembled_sha256": hashlib.sha256(assembled.encode("utf-8")).hexdigest(),
+            **record,
+        },
+    )
+    return target
+
+
 # --------------------------------------------------------------------------------- prepare
 EVIDENCE_INDEX = "evidence.md"
 EVIDENCE_DIR = "evidence"
@@ -786,8 +966,29 @@ def prepare_workspace(
     skill_model_revision: bool = False,
     limit_changes: Sequence[Sequence[Any]] = (),
     monitor_judgement: bool = False,
+    package: str | None = None,
+    reuse: bool = False,
+    digest: bool = False,
+    account: bool = False,
+    scene_changes: bool = False,
+    account_required: bool = False,
 ) -> Handover:
     """Write the workspace of actor session ``session`` and the host's record of what was handed.
+
+    ``package`` is the label of a registered skill package (framework
+    0.12.0; :func:`register_package`): the workspace gets a copy of it under
+    ``package/``, and what runs for the session is the source assembled
+    from the registered package and its own program
+    (:func:`program_of_session`). ``reuse`` is the scope of a fresh actor
+    that is given a package for a task it has not worked on (the user's
+    instruction of 2026-11-15, about 19:28 CST, item 7): it hands over a
+    skill model, is given no last hand-over and no learning records of
+    another task, and hands over with its code what it reused, parameterized,
+    added and rewrote (:func:`friday_agent.reuse_round.reuse_text`).
+    ``digest`` adds the compact evidence of the handed episodes under
+    ``evidence/digest/`` (:mod:`friday_agent.evidence`). ``account`` adds to
+    the guide of a skill model the section on the model's own account at the
+    end of an episode.
 
     ``monitor_judgement`` is the scope of a session that examines what its
     monitor judged in the runs of its bundle (the user's follow-up
@@ -820,6 +1021,21 @@ def prepare_workspace(
         )
     if monitor_judgement and skill_model_revision:
         raise ValueError("a session has one scope: the revision of its skill model, or the judgements of its monitor")
+    if reuse and (
+        package is None or not skill_model or previous_out is not None or skill_model_revision or monitor_judgement or monitor_revision or reliability_revision
+    ):
+        raise ValueError(
+            "a session that reuses a skill package is a fresh one: it is given a registered package, hands over a skill model, "
+            "and is given no last hand-over and no other scope"
+        )
+    if reuse and not monitor_required:
+        raise ValueError("a session that reuses a skill package is told that a monitor is required: it is prepared with monitor_required")
+    account = account or account_required  # a session that has to hand the account over is told of the interface
+    if account and not skill_model:
+        raise ValueError("the model's own account is part of a skill model: the session has to hand one over")
+    if (scene_changes or account_required) and not skill_model_revision:
+        raise ValueError("that a scene can change, and a required account, are told in the task of a revision of a skill model")
+    handed_package = None if package is None else _handed_package(where, package)  # ValueError: no such package, or not what was registered
     directory, workspace = _session_dir(where, session), _workspace(where, session)
     workspace.mkdir(parents=True)  # FileExistsError: a session is prepared once
     directory.mkdir(parents=True, exist_ok=True, mode=0o700)
@@ -828,9 +1044,9 @@ def prepare_workspace(
     # Which handed episodes ran one bundle: read from the manifest each public record carries.
     bundles: dict[str, list[str]] = {}
     for name, (public_dir, _program) in episodes.items():
-        digest = _bundle_of(public_dir)
-        if digest is not None:
-            bundles.setdefault(digest, []).append(name)
+        bundle = _bundle_of(public_dir)
+        if bundle is not None:
+            bundles.setdefault(bundle, []).append(name)
     same_bundle = [names for names in bundles.values() if len(names) > 1]
     if skill_model and search_bounds is None:
         raise ValueError("a session that hands over a skill model is told the bounds of the search")
@@ -842,8 +1058,36 @@ def prepare_workspace(
             if (previous_out / name).is_file():
                 shutil.copyfile(previous_out / name, workspace / "out" / name, follow_symlinks=False)
                 seeded.append(name)
-    (workspace / "task.md").write_text(
-        task_text(
+    package_told: dict[str, Any] | None = None
+    if handed_package is not None:
+        # The host's copy of the package, for the session to read. What runs is the registered copy, not this one.
+        package_dir, read_package, manifest_digest = handed_package
+        names = [file.path for file in read_package.files]
+        for name in (*names, skill_package.README_FILE, skill_package.PACKAGE_FILE, skill_package.MODEL_ENTRIES_FILE):
+            if (package_dir / name).is_file():
+                target = workspace / reuse_round.PACKAGE_DIR / name
+                target.parent.mkdir(parents=True, exist_ok=True)
+                shutil.copyfile(package_dir / name, target, follow_symlinks=False)
+        package_told = {
+            "label": package,
+            "name": read_package.name,
+            "from_session": read_package.from_session,
+            "manifest_sha256": manifest_digest,
+            "files": names,
+        }
+    if reuse:
+        told_task = reuse_round.reuse_text(
+            language=language,
+            episodes=tuple(episodes),
+            limits=limits,
+            package_files=tuple(package_told["files"]),
+            requirements=tuple(requirements),
+            feedback=feedback,
+            digest=digest,
+            account=account,
+        )
+    else:
+        told_task = task_text(
             language=language,
             episodes=tuple(episodes),
             limits=limits,
@@ -861,12 +1105,22 @@ def prepare_workspace(
             skill_model_revision=skill_model_revision,
             limit_changes=tuple(tuple(change) for change in limit_changes),
             monitor_judgement=monitor_judgement,
-        ),
-        encoding="utf-8",
-    )
+            scene_changes=scene_changes,
+            account_required=account_required,
+        )
+        if package_told is not None:
+            # A later session of an actor that was given a package: its task is the task of its scope, and it is
+            # told once more how the package runs with what it hands over.
+            told_task = told_task.rstrip("\n") + "\n\n" + reuse_round.package_note(tuple(package_told["files"]))
+            # And, since 0.13.1, the part of the monitor's contract that the task of a first session with a
+            # package did not state before: the monitor is what declares an episode complete.
+            told_task = told_task.rstrip("\n") + "\n\n" + reuse_round.completion_note()
+        if digest:
+            told_task = told_task.rstrip("\n") + "\n\n" + reuse_round.digest_note()
+    (workspace / "task.md").write_text(told_task, encoding="utf-8")
     (workspace / "api.md").write_text(api_text, encoding="utf-8")
     if skill_model:
-        (workspace / "skill_guide.md").write_text(skill_round.skill_guide(search_bounds), encoding="utf-8")
+        (workspace / "skill_guide.md").write_text(skill_round.skill_guide(search_bounds, account=account), encoding="utf-8")
     (workspace / "monitor_guide.md").write_text(monitor_guide(feature_limits, max_recoveries=max_recoveries), encoding="utf-8")
     if feedback:
         (workspace / "feedback.md").write_text(
@@ -898,6 +1152,11 @@ def prepare_workspace(
         codes.update({f"episodes/{name}/{path}": code for path, code in done.codes.items()})
         exported[name] = {"public_record": str(public_dir), "linking": done.index["linking"], "keyframes": done.index["keyframes"]}
     evidence = evidence_package(workspace, tuple(episodes)) if monitor_judgement else []
+    digests: list[str] = []
+    if digest:
+        # The compact evidence of the handed episodes, made from their exports, which are made from the public records.
+        written = evidence_digests.write_digests(workspace / DIGEST_DIR, {name: workspace / "episodes" / name for name in episodes})
+        digests = [f"{DIGEST_DIR}/{name}" for name in written]
     files = [
         {
             "path": str(path.relative_to(workspace)),
@@ -926,7 +1185,18 @@ def prepare_workspace(
         "same_bundle": same_bundle,
         "earlier_episodes": list(earlier_episodes),
         # The documents the session is asked to hand over with its code (none for a session of another scope).
-        "learning_records": list(skill_round.LEARNING_RECORDS if skill_model else LEARNING_RECORDS if reliability_revision else ()),
+        "learning_records": list(
+            reuse_round.REUSE_RECORDS if reuse else skill_round.LEARNING_RECORDS if skill_model else LEARNING_RECORDS if reliability_revision else ()
+        ),
+        # A session that was given a skill package (framework 0.12.0): which one, by the digest of its manifest; whether
+        # it is a fresh actor that reuses it; the compact evidence it was handed; whether its guide has the section
+        # on the model's own account.
+        "package": package_told,
+        "reuse": bool(reuse),
+        "evidence_digest": digests,
+        "account_interface": bool(account),
+        "account_required": bool(account_required),
+        "scene_changes_told": bool(scene_changes),
         # A round that asks for a skill model: what `out` started with, which handed episodes share a start,
         # and the bounds the guide states.
         "skill_model": bool(skill_model),
@@ -1087,6 +1357,18 @@ def run_actor(
     asked = json.loads((directory / "handover.json").read_text(encoding="utf-8")).get("learning_records") or []
     handed = {entry["path"] for entry in told["handed_over"] if entry["bytes"] > 0}
     told["learning_records"] = {"asked": list(asked), "missing": [name for name in asked if name not in handed]}
+    named = json.loads((directory / "handover.json").read_text(encoding="utf-8")).get("package")
+    if named:
+        # The copy of the package in the workspace is for reading: what runs is the registered one. Told, so that
+        # a session that edited its copy is not taken to have changed what runs.
+        registered, _read_package, _digest = _handed_package(where, named["label"])
+        changed = [
+            name
+            for name in named["files"]
+            if not (workspace / reuse_round.PACKAGE_DIR / name).is_file()
+            or (workspace / reuse_round.PACKAGE_DIR / name).read_bytes() != (registered / name).read_bytes()
+        ]
+        told["package_copy_in_workspace"] = {"label": named["label"], "changed_or_removed": changed}
     codes = json.loads((directory / "check_codes.json").read_text(encoding="utf-8"))
     kept = directory / "actor_out"
     texts = {
@@ -1180,9 +1462,35 @@ def hand_over_refusals(plan: EpisodePlan, tool_names: Sequence[str]) -> list[str
     """Why what ``plan`` names cannot run, told without running any of it: the program, or the skill model with it."""
     source = plan.program.read_text(encoding="utf-8")
     if plan.planned:
-        return skill_models.check(plan.skill_model.read_text(encoding="utf-8"), source, tool_names)
-    rejected = program_refusal(source, tool_names)
-    return [] if rejected is None else [rejected]
+        found = skill_models.check(plan.skill_model.read_text(encoding="utf-8"), source, tool_names)
+    else:
+        rejected = program_refusal(source, tool_names)
+        found = [] if rejected is None else [rejected]
+    if skill_package.is_assembled(source):
+        # A source assembled from a package and the session's program: its writer saw the two, not the one.
+        found = [skill_package.relocate(text, source) for text in found]
+    return found
+
+
+def account_refusals(session_directory: Path, plan: EpisodePlan) -> list[str]:
+    """Why a hand-over cannot run when its session was told that the model's own account is part of it (0.12.0).
+
+    The session's manifest says whether it was told so (``account_required``).
+    A declaration that names no ``conclude`` is then refused before an
+    episode, like any other part of a hand-over that is missing.
+    """
+    manifest = session_directory / "handover.json"
+    if not plan.planned or not manifest.is_file():
+        return []
+    if not json.loads(manifest.read_text(encoding="utf-8")).get("account_required"):
+        return []
+    declared, _problem = skill_models.parse(plan.skill_model.read_text(encoding="utf-8"))
+    if isinstance(declared, Mapping) and declared.get("conclude"):
+        return []
+    return [
+        f"{skill_models.MODEL_FILE}: the declaration names no `conclude`; in this session the model's own account at the "
+        "end of an episode is part of what is handed over (skill_guide.md, section 11)"
+    ]
 
 
 def revision_plan(
@@ -1215,6 +1523,11 @@ def revision_plan(
 
     When the session handed over a skill model, the plan names its
     declaration, the ordering of the search and the bounds of the campaign.
+
+    When the session was given a skill package, the program of the plan is
+    the source assembled from the registered package and the session's own
+    ``program.py`` (:func:`program_of_session`): the digest of what runs
+    names both.
     """
     start: dict[str, Any] = {}
     origin = ""
@@ -1234,9 +1547,10 @@ def revision_plan(
         start = {"seed": seed}
         origin = f", from the start of seed {seed} (handed to that session as {', '.join(handed[seed])})"
     kept = _session_dir(where, session) / "actor_out"
-    program = kept / "program.py"
-    if not program.is_file():
-        raise ValueError("the actor handed over no program.py: there is nothing to run")
+    # Its program.py, or the source assembled from the package it was given and that program (framework 0.12.0).
+    program = program_of_session(where, session)
+    if program.parent.name == ASSEMBLED_DIR:
+        origin += ", assembled with the skill package it was handed"
 
     def digest(path: Path) -> str:
         return hashlib.sha256(path.read_bytes()).hexdigest()
@@ -1358,7 +1672,11 @@ def freeze_bundle(
         ("skill_model_sha256", skill_models.MODEL_FILE),
     ):
         path = kept / name
+        if name == "program.py" and path.is_file():
+            path = program_of_session(where, session)  # with a package: the assembled source, which is what ran
         digests[field] = hashlib.sha256(path.read_bytes()).hexdigest() if path.is_file() else None
+    handover_path = _session_dir(where, session) / "handover.json"
+    package_named = json.loads(handover_path.read_text(encoding="utf-8")).get("package") if handover_path.is_file() else None
     ran = summary.get("plan") or {}
     if any(ran.get(field) != digest for field, digest in digests.items()):
         raise ValueError(f"{episode} did not run what the session handed over: nothing is frozen from it")
@@ -1378,6 +1696,8 @@ def freeze_bundle(
         "bundle_hash": summary["bundle_hash"],
         **digests,
         **({"bundle_hash_by_ordering": orderings, "search_bounds": ran.get("search_bounds")} if orderings else {}),
+        # The skill package the frozen program was assembled with, by its label and the digest of its manifest.
+        **({"package": {key: package_named[key] for key in ("label", "name", "manifest_sha256")}} if package_named else {}),
         "by": by,
         "note": note,
         "time": time.time(),
@@ -1710,6 +2030,182 @@ def run_report(
     return told
 
 
+# ---------------------------------------------------------------------------------- review
+def _review_places(where: Places, label: str) -> tuple[Path, Path]:
+    if not isinstance(label, str) or not label or not all(part.isalnum() for part in label.split("-")):
+        raise ValueError("a review is labelled by letters, digits and '-'")
+    return where.host_only / "dev" / f"review-{label}", where.workspaces / f"review-{label}"
+
+
+def prepare_review(
+    where: Places,
+    *,
+    label: str,
+    session: str,
+    language: str,
+    episodes: Mapping[str, Path],
+    curate: bool = False,
+    api_text: str | None = None,
+    search_bounds: Bounds | None = None,
+    feature_limits: FeatureLimits | None = None,
+    max_recoveries: int | None = None,
+) -> Handover:
+    """Write the workspace of the review ``label`` of what actor session ``session`` handed over, and the host's record of it.
+
+    The workspace holds the host's copy of the hand-over (``handed_over/``),
+    the compact evidence of ``episodes`` made from their public records
+    (``evidence/``; :mod:`friday_agent.evidence`), the task and, to look
+    things up in, the guides to the interface. It holds no export, no
+    image, nothing of the host's evaluation and nothing of another session.
+    With ``curate`` the review is also asked to select, as it is, the code
+    that can be used again (``out/package/``). A review is prepared once.
+    """
+    directory, workspace = _review_places(where, label)
+    kept = _session_dir(where, session) / "actor_out"
+    handed = _own_files(kept) if kept.is_dir() else []
+    if not handed:
+        raise ValueError(f"session {session} handed over nothing: there is nothing to review")
+    workspace.mkdir(parents=True)  # FileExistsError: a review is prepared once
+    directory.mkdir(parents=True, exist_ok=True, mode=0o700)
+    (workspace / "out").mkdir()
+    if curate:
+        (workspace / "out" / reuse_round.PACKAGE_DIR).mkdir()
+    for path in handed:
+        target = workspace / "handed_over" / path.relative_to(kept)
+        target.parent.mkdir(parents=True, exist_ok=True)
+        shutil.copyfile(path, target, follow_symlinks=False)
+    written = evidence_digests.write_digests(workspace / "evidence", dict(episodes))
+    guides: list[str] = []
+    declaration = kept / skill_models.MODEL_FILE
+    if search_bounds is not None:
+        named = declaration.is_file() and '"conclude"' in declaration.read_text(encoding="utf-8", errors="replace")
+        (workspace / "skill_guide.md").write_text(skill_round.skill_guide(search_bounds, account=named), encoding="utf-8")
+        guides.append("skill_guide.md")
+    (workspace / "monitor_guide.md").write_text(monitor_guide(feature_limits, max_recoveries=max_recoveries), encoding="utf-8")
+    guides.append("monitor_guide.md")
+    if api_text is not None:
+        (workspace / "api.md").write_text(api_text, encoding="utf-8")
+        guides.append("api.md")
+    (workspace / "task.md").write_text(
+        reuse_round.review_text(language=language, session=session, episodes=tuple(episodes), curate=curate, guides=tuple(guides)),
+        encoding="utf-8",
+    )
+    files = [
+        {"path": str(path.relative_to(workspace)), "sha256": hashlib.sha256(path.read_bytes()).hexdigest(), "bytes": path.stat().st_size}
+        for path in sorted(workspace.rglob("*"))
+        if path.is_file()
+    ]
+    manifest = {
+        "label": label,
+        "framework_version": FRAMEWORK_VERSION,
+        "workspace": str(workspace),
+        "session": session,
+        "episodes": {name: str(public_dir) for name, public_dir in episodes.items()},
+        "curate": bool(curate),
+        "guides": guides,
+        "evidence": [f"evidence/{name}" for name in written],
+        "tool_names": list(_handed_tools(where, session)),
+        "files": files,
+    }
+    _private_json(directory / "handover.json", manifest)
+    return Handover(workspace=workspace, manifest=manifest, codes={})
+
+
+def run_review(
+    where: Places,
+    campaign: Mapping[str, Any],
+    *,
+    label: str,
+    ledger: UsageLedger,
+    home: RoleHome | None = None,
+    wall_clock_s: float = REVIEW_WALL_CLOCK_S,
+    estimate_tokens: int = REVIEW_ESTIMATE_TOKENS,
+) -> dict[str, Any]:
+    """Run the review ``label`` (role ``skill_reviewer``, phase ``confirmation``) and take what it wrote. Host-only summary.
+
+    A review is not a session of a development round and opens no window:
+    it is charged to the one allowance like every session. What it wrote is
+    kept under ``review_out``. When it handed over a package, a file that
+    its manifest gives as a selection of names is written by the host from
+    the hand-over, as it is (:func:`friday_agent.skill_package.materialize_package`);
+    the package is then looked at without running any of it, against the
+    program of the hand-over it was selected from, and what was found is in
+    the summary. A review registers nothing itself (:func:`register_package`
+    does, as an entry of the operator).
+    """
+    directory, workspace = _review_places(where, label)
+    handover = json.loads((directory / "handover.json").read_text(encoding="utf-8"))
+    home = home if home is not None else RoleHome.discover(config_dir=where.config, host_dir=where.host_only)
+    told: dict[str, Any] = {"label": label, "workspace": str(workspace), "session_reviewed": handover["session"], "curate": handover["curate"]}
+    try:
+        result = run_role_session(
+            RoleRequest(
+                role="skill_reviewer",
+                phase="confirmation",
+                prompt=reuse_round.REVIEW_PROMPT,
+                system_prompt=reuse_round.REVIEW_SYSTEM,
+                workspace=workspace,
+                wall_clock_s=wall_clock_s,
+                estimate_tokens=estimate_tokens,
+            ),
+            campaign=campaign,
+            ledger=ledger,
+            home=home,
+        )
+    except (RoleRefused, LedgerRefusal) as refused:
+        told.update(status="not_started", reasons=list(refused.reasons))
+        _private_json(directory / "session.json", told)
+        return told
+    told.update(
+        status=result.status,
+        ledger_session=result.ledger_session,
+        model_reported=result.model_reported,
+        models_used=list(result.models_used),
+        effort_sent=result.effort_sent,
+        usage=None if result.usage is None else dict(result.usage),
+        reconciled=result.reconciled,
+        permission_denials=list(result.permission_denials),
+        stream=str(result.stream_path),
+        client_transcript=None if result.transcript_path is None else str(result.transcript_path),
+        ledger=ledger.summary(),
+    )
+    kept = directory / "review_out"
+    kept.mkdir(parents=True, mode=0o700)  # FileExistsError: taken once
+    taken = []
+    for path in _own_files(workspace / "out"):
+        relative = path.relative_to(workspace / "out")
+        data = path.read_bytes()
+        (kept / relative).parent.mkdir(parents=True, exist_ok=True, mode=0o700)
+        descriptor = os.open(kept / relative, os.O_WRONLY | os.O_CREAT | os.O_EXCL, 0o600)
+        with os.fdopen(descriptor, "wb") as stream:
+            stream.write(data)
+        taken.append({"path": str(relative), "sha256": hashlib.sha256(data).hexdigest(), "bytes": len(data)})
+    told["handed_over"] = sorted(taken, key=lambda entry: entry["path"])
+    written = {entry["path"] for entry in taken if entry["bytes"] > 0}
+    asked = [*reuse_round.REVIEW_FILES, *([f"{reuse_round.PACKAGE_DIR}/{skill_package.PACKAGE_FILE}"] if handover["curate"] else [])]
+    told["review_files"] = {"asked": asked, "missing": [name for name in asked if name not in written]}
+    told["package"] = None
+    if (kept / reuse_round.PACKAGE_DIR).is_dir() and any((kept / reuse_round.PACKAGE_DIR).iterdir()):
+        # Looked at, not run and not registered: what is wrong with it, and how each function compares with the
+        # program of the hand-over it was selected from.
+        program = _session_dir(where, handover["session"]) / "actor_out" / "program.py"
+        program_text = program.read_text(encoding="utf-8") if program.is_file() else None
+        if program_text is not None:
+            # A file the review gave as a selection of names is written by the host, from the hand-over, as it is:
+            # the review wrote no code for it. Kept beside what the review wrote, and told as what it is.
+            try:
+                written = skill_package.materialize_package(kept / reuse_round.PACKAGE_DIR, program_text)
+            except ValueError as refused:
+                told["package_files_written_by_the_host"] = {"error": str(refused)}
+            else:
+                for name in written:
+                    os.chmod(kept / reuse_round.PACKAGE_DIR / name, 0o600)
+                told["package_files_written_by_the_host"] = written
+        told["package"] = skill_package.check_package(kept / reuse_round.PACKAGE_DIR, program_text, tuple(handover.get("tool_names") or ()))
+    _private_json(directory / "session.json", told)
+    return told
+
+
 # ------------------------------------------------------------------------------------- CLI
 def episode_limits(campaign: Mapping[str, Any]) -> dict[str, Any]:
     """The limits of one episode as the campaign names them now, as fields of an episode plan."""
@@ -1775,7 +2271,7 @@ def main(arguments: list[str] | None = None) -> int:
         choices=(
             "amend", "ready", "continue", "prepare", "actor", "plan", "episode", "freeze", "check", "status",
             "allowance", "round", "round-ready", "report-prepare", "report", "cases", "hand-over-check",
-            "stage-reopen",
+            "stage-reopen", "review-prepare", "review", "package",
         ),
     )
     parser.add_argument("--run-root", required=True, type=Path)
@@ -1826,13 +2322,35 @@ def main(arguments: list[str] | None = None) -> int:
     parser.add_argument("--revision", action="store_true", help="prepare: the session is handed the runs of its skill model and revises it")
     parser.add_argument("--stage", choices=STAGES, help="stage-reopen: the stage after development that gets a fresh window")
     parser.add_argument("--judgement", action="store_true", help="prepare: the session examines what its monitor judged in the runs of its bundle")
+    parser.add_argument(
+        "--plan",
+        default="drawer-collection",
+        help="the plan whose task, initial mode and seed the episodes of this command are of (libero_episode.plans): the task that is worked on",
+    )
+    parser.add_argument("--package", help="prepare: the label of a registered skill package the session is given")
+    parser.add_argument("--reuse", action="store_true", help="prepare: a fresh actor that is given a package for a task it has not worked on (with --package and --skill-model)")
+    parser.add_argument("--digest", action="store_true", help="prepare: add the compact evidence of the handed episodes (evidence/digest/)")
+    parser.add_argument("--account", action="store_true", help="prepare: the guide has the section on the model's own account at the end of an episode")
+    parser.add_argument("--require-account", action="store_true", help="prepare, with --revision: the model's own account (`conclude`) is part of the hand-over")
+    parser.add_argument("--scene-changes", action="store_true", help="prepare, with --revision: the task says truthfully that a scene can change while the robot works")
+    parser.add_argument("--curate", action="store_true", help="review-prepare: the review also selects the code that can be used again (out/package/)")
+    parser.add_argument("--from-review", help="package: the label of the review whose package is registered")
+    parser.add_argument("--source", type=Path, help="package: the directory of the package to register (in place of --from-review)")
     options = parser.parse_args(arguments)
+    told_arguments = list(arguments) if arguments is not None else sys.argv[1:]
+
+    def written(flag: str) -> bool:
+        """Whether ``flag`` was written on the command line, as opposed to holding its default."""
+        return any(item == flag or item.startswith(flag + "=") for item in told_arguments)
+
     campaign = load_campaign(options.campaign)
     where = places(options.run_root, options.config_dir, options.ledger)
     ledger = UsageLedger.open(where.ledger, campaign=campaign)
     # The limits of an episode are the campaign's (`episode_limits`; the user's instruction of 2026-11-15, item 3):
     # the same for every bundle that is run from here, the earlier one and a revised one alike.
-    seed_plan = dataclasses.replace(plans()["drawer-collection"], **episode_limits(campaign))
+    if options.plan not in plans():
+        parser.error(f"--plan names one of: {', '.join(sorted(plans()))}")
+    seed_plan = dataclasses.replace(plans()[options.plan], **episode_limits(campaign))
     limits = {"step_budget": seed_plan.step_budget, "settle_steps": seed_plan.settle_steps, "wall_clock_s": seed_plan.wall_clock_s}
     search_bounds = Bounds.from_mapping(campaign["skill_search"]["bounds"])
     case = None
@@ -1915,6 +2433,59 @@ def main(arguments: list[str] | None = None) -> int:
         told["files"] = len(handed.manifest["files"])
         told["bytes"] = sum(entry["bytes"] for entry in handed.manifest["files"])
         return out(told)
+    if options.command in ("review-prepare", "review"):
+        if options.label is None:
+            parser.error("a review is named by --label")
+        if options.command == "review":
+            told = run_review(
+                where,
+                campaign,
+                label=options.label,
+                ledger=ledger,
+                wall_clock_s=options.wall_clock_s if written("--wall-clock-s") else REVIEW_WALL_CLOCK_S,
+                estimate_tokens=options.estimate_tokens if written("--estimate-tokens") else REVIEW_ESTIMATE_TOKENS,
+            )
+            return out({key: value for key, value in told.items() if key != "ledger"} | {"ledger": ledger.summary()})
+        reviewed: dict[str, Path] = {}
+        for item in (entry for entry in options.episodes.split(",") if entry):
+            name, record = item.split("=", 1)
+            reviewed[name] = where.public / record
+        if not reviewed:
+            parser.error("review-prepare: --episodes NAME=RECORD[,...] names the episodes whose evidence the review is given")
+        api_text, _tool_names = _real_documentation(seed_plan)
+        handed = prepare_review(
+            where,
+            label=options.label,
+            session=options.session,
+            language=_public_reset(next(iter(reviewed.values())))["task"]["language"],
+            episodes=reviewed,
+            curate=options.curate,
+            api_text=api_text,
+            search_bounds=search_bounds,
+            feature_limits=FeatureLimits.of_campaign(campaign),
+            max_recoveries=seed_plan.max_recoveries,
+        )
+        told = {key: handed.manifest[key] for key in ("label", "workspace", "session", "episodes", "curate", "guides", "evidence")}
+        told["files"] = len(handed.manifest["files"])
+        told["bytes"] = sum(entry["bytes"] for entry in handed.manifest["files"])
+        return out(told)
+    if options.command == "package":
+        if options.label is None or (options.from_review is None) == (options.source is None):
+            parser.error("package: --label LABEL and one of --from-review LABEL or --source DIR")
+        from_session = options.session if written("--session") else None
+        source = options.source
+        if options.from_review is not None:
+            review_directory, _review_workspace = _review_places(where, options.from_review)
+            source = review_directory / "review_out" / reuse_round.PACKAGE_DIR
+            if from_session is None:
+                # The session the review was of: the hand-over the package was selected from.
+                from_session = json.loads((review_directory / "handover.json").read_text(encoding="utf-8"))["session"]
+        try:
+            registered = register_package(where, options.label, source, from_session=from_session, by=options.by, note=options.note)
+        except (ValueError, FileExistsError) as refused:
+            print(json.dumps({"refused": ["package_not_registered"], "notes": [str(refused)]}, indent=1))
+            return 2
+        return out(registered)
     if options.command == "continue":
         return out(
             activate_continuation(
@@ -1969,6 +2540,12 @@ def main(arguments: list[str] | None = None) -> int:
             skill_model_revision=options.revision,
             limit_changes=limit_changes(campaign) if options.revision else (),
             monitor_judgement=options.judgement,
+            package=options.package,
+            reuse=options.reuse,
+            digest=options.digest,
+            account=options.account,
+            scene_changes=options.scene_changes,
+            account_required=options.require_account,
         )
         told = {
             key: handed.manifest[key]
@@ -1977,6 +2554,7 @@ def main(arguments: list[str] | None = None) -> int:
                 "requirements", "monitor_revision", "features_recomputed", "reliability_revision", "same_bundle",
                 "earlier_episodes", "learning_records", "skill_model", "out_seeded", "same_start", "search_bounds",
                 "skill_model_revision", "limit_changes", "monitor_judgement", "evidence_package",
+                "package", "reuse", "evidence_digest", "account_interface", "account_required", "scene_changes_told",
             )
         }
         told["files"] = len(handed.manifest["files"])
@@ -2043,6 +2621,7 @@ def main(arguments: list[str] | None = None) -> int:
     if not tool_names:  # a hand-over that was prepared before the names were recorded
         tool_names = _real_documentation(seed_plan)[1]
     refusals = hand_over_refusals(plan, tool_names)
+    refusals += account_refusals(_session_dir(where, options.session), plan)
     rejected = "\n".join(refusals) if refusals else None
     if options.command == "hand-over-check":
         # What is wrong with the hand-over as it stands, without planning an episode: texts about the hand-over only.

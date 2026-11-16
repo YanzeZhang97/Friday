@@ -328,6 +328,99 @@ def test_finish_runs_once_when_the_goal_is_observed():
     assert calls == [True] and rows_of(rows, "goal_observed")[0]["finish"] is True
 
 
+# ------------------------------------------------- the model's own account (framework 0.12.0)
+KINDS_OF_THE_PREPARATION_RUN = [
+    "start", "observation", "search", "step_start", "observation", "step", "search", "step_start", "observation", "step", "goal_observed", "end",
+]
+
+
+def test_a_model_without_an_account_runs_as_before_row_for_row():
+    """The rows of a model that names no `conclude` are what they were before the entry existed: the same kinds in the same order."""
+    summary, rows = run(Lamp(plugged=None))
+
+    assert [row["kind"] for row in rows] == KINDS_OF_THE_PREPARATION_RUN
+    assert "conclusion" not in summary and set(summary) == {"goal_observed", "why", "plans", "counters"}
+    # Naming none is the same as not having the entry.
+    again, again_rows = run(Lamp(plugged=None), model=Lamp(plugged=None).model(conclude=None))
+    assert [row["kind"] for row in again_rows] == KINDS_OF_THE_PREPARATION_RUN and "conclusion" not in again
+
+
+def test_the_account_of_a_model_is_recorded_once_at_the_end_and_decides_nothing():
+    world = Lamp(plugged=None)
+    seen = []
+
+    def conclude(facts, history, end):
+        seen.append((facts.get("lit"), [entry["skill"] for entry in history], dict(end)))
+        history.clear()  # what it is handed is a copy
+        end["plans"].append(["made up"])
+        return {
+            "task": "complete",
+            "requirements": [{"name": "nothing else switched", "status": "held", "evidence": "no other lamp lit at any look"}],
+            "revision_request": {"what": "the condition of plug_in", "why": "socket a was never tried", "evidence": ["step 0", "search 0"]},
+            "evidence": "lit after switch_on",
+        }
+
+    summary, rows = run(world, model=world.model(conclude=conclude))
+
+    assert [row["kind"] for row in rows] == [*KINDS_OF_THE_PREPARATION_RUN, "conclusion"]  # after the planner's own end, once
+    assert len(seen) == 1 and seen[0][0] is True and seen[0][1] == ["plug_in", "switch_on"]
+    assert seen[0][2]["goal_observed"] is True and seen[0][2]["why"] == "the goal is observed"
+    told = rows[-1]
+    assert told["task"] == "complete" and told["error"] is None and told["problems"] == []
+    assert told["requirements"] == [{"name": "nothing else switched", "status": "held", "evidence": "no other lamp lit at any look"}]
+    assert told["revision_request"] == {"what": "the condition of plug_in", "why": "socket a was never tried", "evidence": ["step 0", "search 0"]}
+    assert summary["conclusion"] == {key: value for key, value in told.items() if key != "kind"}
+    # What the function did to its arguments reached nothing, and nothing was executed after it.
+    assert summary["plans"] == [["plug_in", "switch_on"], ["switch_on"]] and world.log == ["plug_in:b", "switch_on"]
+    assert rows_of(rows, "end")[0]["plans"] == [["plug_in", "switch_on"], ["switch_on"]]
+
+
+def test_an_account_is_given_at_every_ending_also_where_the_goal_was_not_reached():
+    world = Lamp(plugged=None, live=())  # no socket is live: nothing reaches the goal
+    summary, rows = run(
+        world,
+        model=world.model(conclude=lambda facts, history, end: {"task": "incomplete", "evidence": end["why"], "revision_request": None}),
+    )
+
+    assert summary["goal_observed"] is False and rows[-1]["kind"] == "conclusion" and rows[-2]["kind"] == "end"
+    assert summary["conclusion"]["task"] == "incomplete" and summary["conclusion"]["evidence"] == summary["why"]
+    assert summary["conclusion"]["requirements"] == [] and summary["conclusion"]["revision_request"] is None
+
+
+def test_an_account_sends_no_control_step_and_one_that_raises_is_told():
+    world = Lamp(plugged="b")
+    gate = ToolGate(Bounds())
+    phases = []
+
+    def moves(facts, history, end):
+        phases.append(gate.phase)
+        gate.before("get_observation")  # looking is allowed
+        gate.before("move_to_pose")  # moving is not
+
+    rows: list[dict] = []
+    summary = Planner(world.model(conclude=moves), {"ordering": "guided", "bounds": BOUNDS}, gate=gate, note=rows.append).run()
+
+    assert phases == ["conclude"] and gate.execution["motion"] == 0 and gate.phase == "idle"
+    told = summary["conclusion"]
+    assert told["task"] == "unknown" and "ToolRefused" in told["error"] and "`conclude` phase" in told["error"]
+    assert summary["goal_observed"] is True  # the episode is what it was
+
+
+def test_an_account_that_is_not_of_the_form_is_kept_as_bounded_text_and_says_so():
+    from friday_agent.isolation.planner import ACCOUNT_TEXT, account
+
+    told = account({"task": "done", "requirements": [{"name": "r", "status": "kept"}, "words"], "revision_request": "later", "evidence": "x" * 5000})
+    assert told["task"] == "unknown" and told["requirements"] == [{"name": "r", "status": "unknown", "evidence": ""}]
+    assert told["revision_request"] is None and len(told["evidence"]) == ACCOUNT_TEXT
+    assert [problem.split(" is ")[0] for problem in told["problems"]] == ["task", "requirements[0].status", "requirements[1]", "revision_request"]
+    words = account("the lamp is lit")
+    assert words["task"] == "unknown" and words["evidence"] == "the lamp is lit" and "no mapping" in words["problems"][0]
+    request = account({"task": "unknown", "revision_request": {"what": "w", "why": "y", "evidence": "one pointer"}})
+    assert request["revision_request"] == {"what": "w", "why": "y", "evidence": ["one pointer"]} and request["problems"] == []
+    with pytest.raises(ValueError, match="conclude is not a function"):
+        Planner(Lamp(plugged="b").model(conclude="conclude"), {"ordering": "guided", "bounds": BOUNDS})
+
+
 # ----------------------------------------------------------------------------- the gate
 def test_the_gate_refuses_motion_outside_execution_and_everything_while_loading():
     gate = ToolGate(Bounds())

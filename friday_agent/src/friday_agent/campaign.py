@@ -18,7 +18,13 @@ and holds for the earlier and the revised model alike, and the follow-up
 instruction of 2026-11-15 that raises the allowance to 6,000,000 and
 registers what follows round 5: six frozen episodes and one attribution
 comparison without a model session, then a sixth round for one focused actor
-session).
+session, and the instruction of the evening of 2026-11-15 that raises the
+allowance to 10,000,000, asks for a report to the user at about 9,000,000
+of cumulative use, adds a lightweight offline role that reviews a skill
+model and curates what can be used again, and registers what follows round
+6: a probe of the frozen bundle on situations in which the scene changes,
+and a seventh round on the terms of the sixth for the learning step that
+follows it).
 :func:`validate_campaign` accepts these sections
 only when every entry has exactly the approved value and type and nothing is
 missing or added. Changing a decision therefore means changing
@@ -61,7 +67,9 @@ EFFORTS = ("low", "medium", "high", "xhigh", "max")
 # message of about 02:35 CST that day to Agent B (in full in docs/agents/agent-b.md, B-0067;
 # PROJECT.md D49), items 2, 3 and 6. "Follow-up instruction of 2026-11-15" is the user's message
 # of 09:49 CST that day to Agent B (in full in docs/agents/agent-b.md, B-0072; PROJECT.md D51),
-# items 3 to 6 and 8.
+# items 3 to 6 and 8. "Evening instruction of 2026-11-15" is the user's message of about 19:28 CST
+# that day to Agent B (in full in docs/agents/agent-b.md, B-0078; PROJECT.md D54), its opening
+# paragraph and items 1, 3, 7 and 8.
 APPROVED_W0: Mapping[str, Any] = MappingProxyType(
     {
         "schema_version": 1,
@@ -75,11 +83,13 @@ APPROVED_W0: Mapping[str, Any] = MappingProxyType(
             "effort": "max",
             "usage_ledger": "separate",  # decision 5: implementation usage is recorded apart
         },
-        # Decision 2.
+        # Decision 2. The last role is the evening instruction of 2026-11-15, item 3: "Add a lightweight offline
+        # skill-review and curation responsibility, invoked when useful". It is one more role on the same model and
+        # effort; it is not a session after every episode, and the actor stays responsible for diagnosis and revisions.
         "experiment": {
             "model": "claude-opus-5-5",
             "effort": "xhigh",
-            "roles": ["actor", "coordinator", "verifier", "final_report"],
+            "roles": ["actor", "coordinator", "verifier", "final_report", "skill_reviewer"],
             "record_per_session": ["model", "effort", "claude_code_version", "usage"],
             "silent_model_switch": False,
             "llm_calls_during_episodes": 0,
@@ -101,14 +111,17 @@ APPROVED_W0: Mapping[str, Any] = MappingProxyType(
             # 2,000,000 to 3,000,000. Instruction of 2026-11-14 (about 17:30 CST), item 1: from 3,000,000 to
             # 4,500,000. Instruction of 2026-11-15 (about 02:35 CST), item 2: from 4,500,000 to 5,000,000.
             # Follow-up instruction of 2026-11-15 (09:49 CST), item 8: from 5,000,000 to 6,000,000.
+            # Evening instruction of 2026-11-15 (about 19:28 CST), item 1: from 6,000,000 to 10,000,000
+            # ("This adds 4M tokens; it does not reset the ledger").
             # Every earlier charge is retained, nothing is refunded. The ledger takes each amendment as
             # an entry of its own, in this order.
-            "shared_tokens": 6_000_000,
+            "shared_tokens": 10_000_000,
             "amendments": [
                 {"date": "2026-11-14", "from_tokens": 2_000_000, "to_tokens": 3_000_000, "earlier_charges": "retained"},
                 {"date": "2026-11-14", "from_tokens": 3_000_000, "to_tokens": 4_500_000, "earlier_charges": "retained"},
                 {"date": "2026-11-15", "from_tokens": 4_500_000, "to_tokens": 5_000_000, "earlier_charges": "retained"},
                 {"date": "2026-11-15", "from_tokens": 5_000_000, "to_tokens": 6_000_000, "earlier_charges": "retained"},
+                {"date": "2026-11-15", "from_tokens": 6_000_000, "to_tokens": 10_000_000, "earlier_charges": "retained"},
             ],
             "counting": "cache_reads_excluded",
             "keep_full_usage": True,
@@ -123,6 +136,10 @@ APPROVED_W0: Mapping[str, Any] = MappingProxyType(
             ],
             "per_session_caps": None,
             "enforcement": "session_estimate_then_reconcile",
+            # Evening instruction of 2026-11-15, item 1: "report again around 9M cumulative usage. The
+            # allowance is a ceiling, not a consumption target." Nothing is refused at this number: the
+            # ledger's summary says that the report is due.
+            "report_to_user_at_tokens": 9_000_000,
         },
         # Decision 4 (one rehearsal) and the second rehearsal: two in all, on the same terms.
         "rehearsal": {
@@ -210,6 +227,38 @@ APPROVED_W0: Mapping[str, Any] = MappingProxyType(
                     "date": "2026-11-15",
                     "hours": 4,
                     "development_episodes": 3,
+                    "starts_at": "earlier_of_first_actor_session_or_development_reset_after_readiness_checkpoint",
+                    "preparation_counts": False,
+                    "waiting_counts_once_started": True,
+                    "previous_clock_preserved": True,
+                    "charges_and_history_retained": True,
+                },
+                # Evening instruction of 2026-11-15 (about 19:28 CST), items 4 and 8: a seventh round on the same
+                # terms, for the learning step that follows the probe of `closed_loop` when the frozen bundle does not
+                # handle its situations ("Register episode limits and the experimental window before
+                # collection, separately from the token allowance"). It is authorized in the ledger when its turn
+                # comes. The windows of validation and reporting stay as they are.
+                {
+                    "round": 7,
+                    "date": "2026-11-15",
+                    "hours": 4,
+                    "development_episodes": 3,
+                    "starts_at": "earlier_of_first_actor_session_or_development_reset_after_readiness_checkpoint",
+                    "preparation_counts": False,
+                    "waiting_counts_once_started": True,
+                    "previous_clock_preserved": True,
+                    "charges_and_history_retained": True,
+                },
+                # The same instruction, items 7 and 8: an eighth round for the reuse step of `closed_loop`, on a
+                # second task of the scene family. Its terms are those of the seventh with one episode more: the
+                # new task has no record yet, so its first development reset is the operator's look-only
+                # collection, which attempts nothing of the task; three episodes are left for what the actor
+                # hands over, as in every earlier round. It is authorized in the ledger when its turn comes.
+                {
+                    "round": 8,
+                    "date": "2026-11-16",
+                    "hours": 4,
+                    "development_episodes": 4,
                     "starts_at": "earlier_of_first_actor_session_or_development_reset_after_readiness_checkpoint",
                     "preparation_counts": False,
                     "waiting_counts_once_started": True,
@@ -379,6 +428,91 @@ APPROVED_W0: Mapping[str, Any] = MappingProxyType(
                 "attribution_comparison": 0,
                 "report_session": 0,
                 "focused_revision_and_retries": "the_remaining_allowance",
+            },
+        },
+        # Evening instruction of 2026-11-15 (about 19:28 CST), items 3 to 6 and 8: what follows round 6. A probe
+        # of the frozen bundle on registered situations in which the host changes the scene once, without a
+        # model session; then, by the rule registered before the probe ran, a learning step (round 7 of
+        # `development_clock.rounds`) when the bundle does not handle them. The limits of an episode, of the
+        # monitors and of the search stay as they were registered for round 5; every earlier window stays as the
+        # ledger holds it. The windows and the numbers of episodes are registered here before collection, apart
+        # from the token allowance. Reuse on one nearby task (item 7) was registered when its turn came (`reuse_step`).
+        "closed_loop": {
+            "date": "2026-11-15",
+            "after_round": 6,
+            "per_episode_limits": "as_registered_for_round_5",
+            "previous_windows": "unchanged",
+            "deferred": ["three_bottle_cases", "lying_bottle_cases", "independent_learning_replication"],
+            "three_way_escalation_system": "not_a_required_milestone",
+            "active_perception_branch": "not_required",
+            "self_launching_loop": False,
+            "reported_apart": ["benchmark_completion", "object_protection", "agent_declaration", "episode_termination"],
+            "host_changes": "kept_apart_from_effects_of_the_robot",
+            # Item 4: the bundle frozen in round 6, unchanged, under the framework it was frozen under. Three
+            # situations (no change; a comparable change that does not affect the remaining task; a change that
+            # affects its feasibility) in two contexts, one start each.
+            "frozen_probe": {
+                "situations": 3,
+                "contexts": 2,
+                "episodes": 6,
+                "model_sessions": 0,
+                "window": "frozen_checks_stage_of_round_6_reopened_once",
+                "stops_at": "the_registered_set",
+                "spare_replaces": "infrastructure_invalid_or_change_not_applied_only",
+            },
+            # Items 3 to 6: one actor session that is handed the public records of the probe and the task
+            # requirements, with no diagnosis and no prescribed repair; one review session (item 3) that gives
+            # findings and validation requirements and decides nothing; the revision frozen and validated on
+            # fresh starts under the conditions of the probe, both bundles under one framework. Sixteen runs do
+            # not fit one window of the frozen checks, so one reopening of that stage is registered in advance.
+            "learning_step": {
+                "round": 7,
+                "condition": "the_frozen_bundle_does_not_handle_the_registered_situations",
+                "actor_sessions_planned": 1,
+                "diagnosis_or_repair_supplied": False,
+                "review_sessions_planned": 1,
+                "review_decides": "nothing",
+                "retries": "within_the_remaining_allowance",
+                "report_session": False,
+                "validation_starts": "fresh_registered_apart_and_handed_to_no_role",
+                "validation_conditions": "matched_to_the_probe",
+                "validation_cases": 8,
+                "bundles_on_each_case": 2,
+                "validation_window": "frozen_checks_stage_of_round_7_with_one_reopening_registered_in_advance",
+                "session_started_by_a_bundle": False,
+            },
+            # Item 7, registered when its turn came (2026-11-16): reuse on one nearby task, after the learning
+            # step and without waiting for it to hold ("Do not wait until every drawer failure mode has been
+            # solved"). The review role selects, by name, the functions of the frozen hand-over that can be used
+            # again, and the host copies them as they are. A fresh actor is given that package and the
+            # interfaces: no whole-task solution of the source task, no record of it and none of its history.
+            # What it reused, parameterized, added or rewrote is recorded apart. The limits of an episode stay
+            # as registered for round 5. The number of validation cases is fixed in the host's registration
+            # before the actor session, after the starts of the new task were audited reset-only. No comparison
+            # without the package is run here (baselines come after the agent is complete).
+            "reuse_step": {
+                "round": 8,
+                "date": "2026-11-16",
+                "task": "libero_goal_swap:2",
+                "plan": "bottle-on-cabinet-collection",
+                "source": "the_frozen_record_of_round_7",
+                "curation_sessions_planned": 1,
+                "package_selected_by": "the_review_role_by_function_name",
+                "package_code_copied_by": "the_host_as_it_is",
+                "actor": "fresh",
+                "actor_sessions_planned": 1,
+                "whole_task_solution_or_history_supplied": False,
+                "records_of_the_source_task_supplied": False,
+                "reusable_skill_code_readable": True,
+                "recorded_apart": ["reused_as_it_is", "parameterized", "added", "rewritten"],
+                "retries": "within_the_remaining_allowance",
+                "comparison_without_the_package": "not_run",
+                "look_only_collections": 1,
+                "report_session": False,
+                "validation_starts": "fresh_registered_apart_and_handed_to_no_role",
+                "validation_cases": "fixed_in_the_host_registration_before_the_actor_session",
+                "validation_window": "frozen_checks_stage_of_round_8",
+                "session_started_by_a_bundle": False,
             },
         },
     }

@@ -33,6 +33,7 @@ PINNED_SECTIONS = (
     "skill_search",
     "episode_limits",
     "follow_up",
+    "closed_loop",
 )
 
 
@@ -106,7 +107,8 @@ def test_the_implementation_model_and_the_experimental_model_are_recorded_apart(
     assert campaign["implementation"]["usage_ledger"] == "separate"
     experiment = campaign["experiment"]
     assert (experiment["model"], experiment["effort"]) == ("claude-opus-5-5", "xhigh")
-    assert experiment["roles"] == ["actor", "coordinator", "verifier", "final_report"]
+    # The last role is the lightweight review and curation of a skill model (the user's instruction of 2026-11-15, about 19:28 CST, item 3).
+    assert experiment["roles"] == ["actor", "coordinator", "verifier", "final_report", "skill_reviewer"]
     assert experiment["llm_calls_during_episodes"] == 0
     assert experiment["silent_model_switch"] is False
     assert experiment["record_per_session"] == ["model", "effort", "claude_code_version", "usage"]
@@ -127,19 +129,22 @@ def test_the_route_is_the_team_subscription_and_nothing_falls_back_by_itself():
 def test_the_budget_is_one_shared_allowance_counted_without_cache_reads():
     budget = _shipped()["budget"]
 
-    assert budget["shared_tokens"] == 6_000_000
-    # Raised twice on 2026-11-14 from the 2,000,000 of the budget decision and twice on 2026-11-15; what was charged
-    # before stays charged.
+    assert budget["shared_tokens"] == 10_000_000
+    # Raised twice on 2026-11-14 from the 2,000,000 of the budget decision and three times on 2026-11-15; what was
+    # charged before stays charged.
     assert budget["amendments"] == [
         {"date": "2026-11-14", "from_tokens": 2_000_000, "to_tokens": 3_000_000, "earlier_charges": "retained"},
         {"date": "2026-11-14", "from_tokens": 3_000_000, "to_tokens": 4_500_000, "earlier_charges": "retained"},
         {"date": "2026-11-15", "from_tokens": 4_500_000, "to_tokens": 5_000_000, "earlier_charges": "retained"},
         {"date": "2026-11-15", "from_tokens": 5_000_000, "to_tokens": 6_000_000, "earlier_charges": "retained"},
+        {"date": "2026-11-15", "from_tokens": 6_000_000, "to_tokens": 10_000_000, "earlier_charges": "retained"},
     ]
     assert budget["counting"] == "cache_reads_excluded"
     assert budget["keep_full_usage"] is True
     assert budget["per_session_caps"] is None
     assert budget["enforcement"] == "session_estimate_then_reconcile"
+    # The user asked to be told again at about this much cumulative use; it is below the ceiling and refuses nothing.
+    assert budget["report_to_user_at_tokens"] == 9_000_000 < budget["shared_tokens"]
     assert budget["covers"] == [
         "rehearsal",
         "offline_analysis",
@@ -184,13 +189,18 @@ def test_the_clock_amendment_of_2026_11_13_is_recorded_beside_the_original_rule(
 def test_the_rounds_of_2026_11_14_each_have_four_hours_and_three_episodes_and_keep_what_came_before():
     """Round 2: the instruction of about 00:55 CST, item 4. Round 3: of about 17:30 CST, item 1. Round 4: of about 20:55 CST,
     item 8. Round 5: the instruction of 2026-11-15, about 02:35 CST, item 6, on the same terms. Round 6: the follow-up
-    instruction of 2026-11-15, 09:49 CST, items 5, 6 and 8, on the same terms again."""
+    instruction of 2026-11-15, 09:49 CST, items 5, 6 and 8, on the same terms again. Round 7: the instruction of
+    2026-11-15, about 19:28 CST, items 4 and 8, on the same terms once more, for the learning step that follows the
+    probe of the closed loop. Round 8: the same instruction, items 7 and 8, for the reuse step: the same terms with one
+    episode more, because the first record of a task that has none is the operator's look-only collection."""
     rounds = _shipped()["development_clock"]["rounds"]
 
-    assert [entry["round"] for entry in rounds] == [2, 3, 4, 5, 6]
-    assert [entry["date"] for entry in rounds] == ["2026-11-14", "2026-11-14", "2026-11-14", "2026-11-15", "2026-11-15"]
+    assert [entry["round"] for entry in rounds] == [2, 3, 4, 5, 6, 7, 8]
+    assert [entry["date"] for entry in rounds] == [
+        "2026-11-14", "2026-11-14", "2026-11-14", "2026-11-15", "2026-11-15", "2026-11-15", "2026-11-16",
+    ]
     for entry in rounds:
-        assert (entry["hours"], entry["development_episodes"]) == (4, 3)
+        assert (entry["hours"], entry["development_episodes"]) == (4, 4 if entry["round"] == 8 else 3)
         assert entry["starts_at"] == "earlier_of_first_actor_session_or_development_reset_after_readiness_checkpoint"
         assert entry["preparation_counts"] is False and entry["waiting_counts_once_started"] is True
         assert entry["previous_clock_preserved"] is True and entry["charges_and_history_retained"] is True
@@ -213,7 +223,8 @@ def test_what_follows_round_5_is_registered_with_its_windows_its_allocation_and_
     assert extension["window"] == "frozen_checks_stage_of_round_5_reopened_once"
     assert extension["stops_at"] == "the_registered_set" and extension["spare_replaces"] == "infrastructure_invalid_run_only"
     step = follow["learning_step"]
-    assert step["round"] == shipped["development_clock"]["rounds"][-1]["round"] == 6
+    # The learning step of that follow-up was round 6; a later round is registered after it and changes nothing of it.
+    assert step["round"] == 6 and 6 in [entry["round"] for entry in shipped["development_clock"]["rounds"]]
     assert (step["actor_sessions_planned"], step["report_session"], step["positive_control_required"]) == (1, False, True)
     assert step["retries"] == "within_the_remaining_allowance"
     assert step["validation_starts"] == "registered_apart_and_handed_to_no_actor"
@@ -368,8 +379,9 @@ def test_every_approved_entry_has_to_be_there(path):
     ("path", "value"),
     [
         # Python compares these equal to the approved value; the file must not.
-        ("budget.shared_tokens", 6_000_000.0),
-        ("budget.shared_tokens", "6000000"),
+        ("budget.shared_tokens", 10_000_000.0),
+        ("budget.shared_tokens", "10000000"),
+        ("budget.report_to_user_at_tokens", 9_000_000.0),
         ("experiment.llm_calls_during_episodes", False),
         ("experiment.llm_calls_during_episodes", 0.0),
         ("rehearsal.approved_count", 2.0),
@@ -394,10 +406,10 @@ def test_a_value_of_another_type_is_not_the_approved_value(path, value):
 @pytest.mark.parametrize(
     ("path", "value"),
     [
-        ("experiment.roles", ["actor", "coordinator", "verifier"]),
-        ("experiment.roles", ["actor", "coordinator", "verifier", "final_report", "planner"]),
-        ("experiment.roles", ["coordinator", "actor", "verifier", "final_report"]),
-        ("experiment.roles", ("actor", "coordinator", "verifier", "final_report")),
+        ("experiment.roles", ["actor", "coordinator", "verifier", "final_report"]),
+        ("experiment.roles", ["actor", "coordinator", "verifier", "final_report", "skill_reviewer", "planner"]),
+        ("experiment.roles", ["coordinator", "actor", "verifier", "final_report", "skill_reviewer"]),
+        ("experiment.roles", ("actor", "coordinator", "verifier", "final_report", "skill_reviewer")),
         ("experiment.roles", "actor"),
         ("experiment.record_per_session", ["model", "effort", "claude_code_version"]),
         ("budget.covers", ["rehearsal"]),
@@ -760,3 +772,66 @@ def test_readiness_checks_the_whole_configuration_first():
     with pytest.raises(ValueError, match="experiment.effort") as refused:
         require_batch_ready(campaign)
     assert not isinstance(refused.value, CampaignNotReady)
+
+
+def test_what_follows_round_6_is_registered_before_collection_a_probe_and_a_conditional_learning_step():
+    """The user's instruction of 2026-11-15, about 19:28 CST, items 3 to 6 and 8."""
+    shipped = _shipped()
+    loop = shipped["closed_loop"]
+
+    assert (loop["date"], loop["after_round"]) == ("2026-11-15", 6)
+    assert loop["per_episode_limits"] == "as_registered_for_round_5" and loop["previous_windows"] == "unchanged"
+    assert loop["deferred"] == ["three_bottle_cases", "lying_bottle_cases", "independent_learning_replication"]
+    # What the instruction rules out as a requirement of this step.
+    assert loop["three_way_escalation_system"] == "not_a_required_milestone" and loop["active_perception_branch"] == "not_required"
+    assert loop["self_launching_loop"] is False
+    # Four things reported apart for every run, and what the host changed kept apart from what the robot did.
+    assert loop["reported_apart"] == ["benchmark_completion", "object_protection", "agent_declaration", "episode_termination"]
+    assert loop["host_changes"] == "kept_apart_from_effects_of_the_robot"
+    probe = loop["frozen_probe"]
+    assert probe["situations"] * probe["contexts"] == probe["episodes"] == 6 and probe["model_sessions"] == 0
+    assert probe["window"] == "frozen_checks_stage_of_round_6_reopened_once" and probe["stops_at"] == "the_registered_set"
+    assert probe["spare_replaces"] == "infrastructure_invalid_or_change_not_applied_only"
+    step = loop["learning_step"]
+    assert step["round"] == 7 and 7 in [entry["round"] for entry in shipped["development_clock"]["rounds"]]
+    assert step["condition"] == "the_frozen_bundle_does_not_handle_the_registered_situations"
+    # The actor decides what needs changing; the review decides nothing; no bundle starts a session.
+    assert (step["actor_sessions_planned"], step["diagnosis_or_repair_supplied"]) == (1, False)
+    assert (step["review_sessions_planned"], step["review_decides"], step["session_started_by_a_bundle"]) == (1, "nothing", False)
+    assert step["retries"] == "within_the_remaining_allowance" and step["report_session"] is False
+    assert step["validation_starts"] == "fresh_registered_apart_and_handed_to_no_role"
+    assert step["validation_conditions"] == "matched_to_the_probe"
+    assert step["validation_cases"] * step["bundles_on_each_case"] == 16
+    assert step["validation_window"] == "frozen_checks_stage_of_round_7_with_one_reopening_registered_in_advance"
+    # The reviewing role of that step is one of the campaign's roles.
+    assert "skill_reviewer" in shipped["experiment"]["roles"]
+
+
+def test_the_reuse_step_is_registered_before_collection_a_fresh_actor_a_package_and_no_solution_of_the_source_task():
+    """The user's instruction of 2026-11-15, about 19:28 CST, items 7 and 8, registered when its turn came (2026-11-16)."""
+    shipped = _shipped()
+    step = shipped["closed_loop"]["reuse_step"]
+
+    assert step["round"] == 8 and 8 in [entry["round"] for entry in shipped["development_clock"]["rounds"]]
+    assert (step["task"], step["plan"], step["source"]) == ("libero_goal_swap:2", "bottle-on-cabinet-collection", "the_frozen_record_of_round_7")
+    # The limits of an episode are those of the loop: nothing is raised for the new task.
+    assert shipped["closed_loop"]["per_episode_limits"] == "as_registered_for_round_5"
+    # Who selects the package and who copies it: the selection writes no code.
+    assert (step["curation_sessions_planned"], step["package_selected_by"]) == (1, "the_review_role_by_function_name")
+    assert step["package_code_copied_by"] == "the_host_as_it_is"
+    # "without the original whole-task solution or debugging history"; "may read the reusable skill code".
+    assert (step["actor"], step["actor_sessions_planned"]) == ("fresh", 1)
+    assert step["whole_task_solution_or_history_supplied"] is False and step["records_of_the_source_task_supplied"] is False
+    assert step["reusable_skill_code_readable"] is True
+    # "Record separately what it reused, parameterized, added, or rewrote."
+    assert step["recorded_apart"] == ["reused_as_it_is", "parameterized", "added", "rewritten"]
+    assert step["retries"] == "within_the_remaining_allowance" and step["report_session"] is False
+    # Baselines come after the agent is complete: none is part of this step.
+    assert step["comparison_without_the_package"] == "not_run"
+    # One look-only collection, which is the episode the round has more than the seventh.
+    eighth = next(entry for entry in shipped["development_clock"]["rounds"] if entry["round"] == 8)
+    assert step["look_only_collections"] == 1 and eighth["development_episodes"] == 3 + step["look_only_collections"]
+    assert step["validation_starts"] == "fresh_registered_apart_and_handed_to_no_role"
+    assert step["validation_cases"] == "fixed_in_the_host_registration_before_the_actor_session"
+    assert step["validation_window"] == "frozen_checks_stage_of_round_8" and step["session_started_by_a_bundle"] is False
+

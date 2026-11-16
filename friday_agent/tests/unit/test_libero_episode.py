@@ -905,12 +905,17 @@ def test_a_perturbation_is_named_by_file_digest_and_label_checked_before_anythin
     summary = stage.run(dataclasses.replace(stage.plan, perturbation=spec, perturbation_sha256=digest, perturbation_label="slip"))
 
     assert summary["valid"] is True and summary["plan"]["perturbation_label"] == "slip" and summary["perturbation"]["label"] == "slip"
+    # The stand-in scene never meets the condition: the run is a valid episode and says that the registered change was not made.
+    assert summary["registered_change"] == ("applied" if summary["perturbation"].get("applied") is not None else "not_applied")
     # It is the host's: neither its file, its label nor its kind is in the public record.
     public = json.dumps(stage.public(), default=str)
     assert "slip" not in public and "perturbation" not in public and "carried_object_set_down" not in public
     # And it is configuration of the run, not part of the bundle: the same bundle with and without it.
     plain = Stage(tmp_path / "plain")
-    assert plain.run(plain.plan)["bundle_hash"] == summary["bundle_hash"]
+    plain_summary = plain.run(plain.plan)
+    assert plain_summary["bundle_hash"] == summary["bundle_hash"]
+    # A run without a registered perturbation says nothing of one.
+    assert "registered_change" not in plain_summary and "perturbation" not in plain_summary
 
 
 def test_the_registry_of_a_scene_variation_changes_the_task_definition_and_nothing_else(tmp_path):

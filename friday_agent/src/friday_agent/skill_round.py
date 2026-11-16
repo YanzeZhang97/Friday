@@ -26,6 +26,7 @@ from typing import Any
 
 from friday_agent import FRAMEWORK_VERSION
 from friday_agent.isolation.planner import (
+    ACCOUNT_TEXT,
     AFTER_CANCEL,
     HARD_BASES,
     MOTION_TOOLS,
@@ -67,6 +68,8 @@ def task_text(
     revision: bool = False,
     limit_changes: Sequence[Sequence[Any]] = (),
     judgement: bool = False,
+    scene_changes: bool = False,
+    account_required: bool = False,
 ) -> str:
     """The task of an actor session that hands over a skill model.
 
@@ -113,6 +116,8 @@ def task_text(
             earlier_episodes=earlier_episodes,
             out_seeded=out_seeded,
             limit_changes=limit_changes,
+            scene_changes=scene_changes,
+            account_required=account_required,
         )
     one = len(episodes) == 1
     lines = [
@@ -265,6 +270,8 @@ def revision_text(
     earlier_episodes: Sequence[str] = (),
     out_seeded: bool = False,
     limit_changes: Sequence[Sequence[Any]] = (),
+    scene_changes: bool = False,
+    account_required: bool = False,
 ) -> str:
     """The task of a session that is handed the runs of its own skill model and revises it.
 
@@ -277,6 +284,17 @@ def revision_text(
     was bound to, a condition, a predicted effect, the composition of a
     sequence, the execution of a skill) is for the actor to find. Changes of
     the model and changes of the execution are asked for apart.
+
+    ``scene_changes`` (framework 0.12.0; the user's instruction of the
+    evening of 2026-11-15, item 4) is for a session whose records hold runs
+    in which the scene changed while the robot worked, and whose hand-over
+    will meet such runs: the task then says so, truthfully and in general.
+    It does not say in which record, what changed, when, or by whom, and it
+    gives no reading of what the bundle did. The records are then no longer
+    the first runs of the model the session sees, and the text says that
+    too. ``account_required`` makes the model's own account at the end of an
+    episode (``conclude``; :func:`account_guide`) part of what is handed
+    over.
     """
     one = len(episodes) == 1
     lines = [
@@ -291,11 +309,30 @@ def revision_text(
         "thing can stand at a place where no record shows it. The number of things in the scene and how they are",
         "arranged can differ from start to start as well. A start can therefore call for another sequence of",
         "actions than any record shows. During an episode nothing calls you or any other model.",
+    ]
+    if scene_changes:
+        lines += [
+            "",
+            "A scene can also change while the robot works: a thing can come to stand somewhere else during an episode",
+            "without the robot having moved it. This is so in some of the records you are given, and it will be so in",
+            "some of the runs of what you hand over. Nothing tells a program when it happens: it shows only in what the",
+            "cameras and the gripper show afterwards.",
+        ]
+    lines += [
         "",
         "## What this session is for",
         "",
-        "In your last session you handed over a skill model. It has since been run by the planner, unchanged. The",
-        "records you are given are runs of it: for the first time you see what the planner did with your model.",
+        *(
+            (
+                "What you handed over in your last session, the skill model and the monitor, has since been run by the",
+                "planner, unchanged. The records you are given are those runs.",
+            )
+            if scene_changes
+            else (
+                "In your last session you handed over a skill model. It has since been run by the planner, unchanged. The",
+                "records you are given are runs of it: for the first time you see what the planner did with your model.",
+            )
+        ),
         "Each record shows what was observed through your functions, which candidates and bindings your generators",
         "offered, how each condition was judged and on which facts, what your effects predicted and what was observed",
         "after each skill, which sequence was chosen and why, and how each executed skill was judged. In this session",
@@ -420,6 +457,17 @@ def revision_text(
         "     that the record of the run can show it right or wrong.",
         "   - `lessons.md`: what you learned in this session that you would use again, each as a rule with the",
         "     conditions under which it applies, the evidence it comes from and what would refute it.",
+    ]
+    if account_required:
+        lines += [
+            "6. Give your model its own account of every episode: name a function `conclude` in the declaration",
+            "   (`skill_guide.md`, section 11). It is called once at every ending of an episode, also when no sequence",
+            "   was found or a bound was reached, and what it returns is recorded: what your model says of the complete",
+            "   task, of each requirement, and, when it has grounds, what of the model it would have revised and on",
+            "   which evidence of the episode. It decides nothing in the episode and starts nothing. In this session it",
+            "   is part of what you hand over: a declaration that names no `conclude` is refused.",
+        ]
+    lines += [
         "",
         "The session is bounded in time and in what it may use, and it is the only one before the model runs. What",
         "is in `/work/out` when it ends is what is taken: have the files that run complete before you write the",
@@ -621,10 +669,65 @@ def judgement_text(
     return "\n".join(lines)
 
 
-def skill_guide(bounds: Bounds) -> str:
-    """How a skill model is written and run: the interface, what the planner does with each part, the bounds, an example."""
+def account_guide() -> str:
+    """The section of the guide on a model's own account at the end of an episode (``conclude``; framework 0.12.0).
+
+    It is added to the guide of a session that is told of the interface
+    (:func:`skill_guide` with ``account``). A first version of the text: it
+    says what the function is called with, what it returns and that nothing
+    is decided by it; it names no thing, no requirement and no remedy.
+    """
+    return f"""
+## 11. Your own account at the end of an episode (optional)
+
+The declaration may name one more function at its top level, beside `finish`:
+
+```
+"conclude": "<function>" or null
+```
+
+`conclude(facts, history, end)` is called once at every ending of an episode: when the goal was observed
+(after `finish`), when a bound was reached, when no sequence was found, when the episode was over. `facts` are
+the facts of the last observation, `history` is the list a `candidates` function is given, and `end` is the
+planner's own summary: `{{"goal_observed": true | false, "why": "...", "plans": [[...], ...], "counters": {{...}}}}`.
+It may call every tool that sends no control step; the calls count like those of a search. It returns
+
+```
+{{"task": "complete" | "incomplete" | "unknown",
+ "requirements": [{{"name": "...", "status": "held" | "violated" | "unknown", "evidence": "..."}}, ...],
+ "revision_request": null or {{"what": "...", "why": "...", "evidence": ["<step, condition, prediction or event>", ...]}},
+ "evidence": "..."}}
+```
+
+- `task` is what your model says of the complete task: the instruction and everything that was required with
+  it, as far as the observations of this episode let it tell. It is not the declaration of your monitor and
+  does not replace it.
+- `requirements` has one entry for each requirement you were given, under a short name of your own: whether
+  the observations of the episode show that it held throughout, that it was violated at some step, or
+  neither. What was violated at a step stays violated when it was put right afterwards. Where the observations
+  let you tell an effect of the robot's own action from a change that came about otherwise, say which it was.
+- `revision_request` says what of the model you would revise after this episode and why, with pointers to
+  what in this episode shows it. `null` when there is nothing. Nothing is started by it.
+
+What is returned is recorded as it is (each text is cut at {ACCOUNT_TEXT} characters) and is part of the public
+record of the episode. It is an account: it changes nothing in the episode and no decision reads it. A
+function that raises is recorded with what it raised.
+"""
+
+
+def skill_guide(bounds: Bounds, *, account: bool = False) -> str:
+    """How a skill model is written and run: the interface, what the planner does with each part, the bounds, an example.
+
+    With ``account`` the guide ends with the section on the model's own
+    account at the end of an episode (:func:`account_guide`); without it the
+    guide is the one of the earlier rounds, to the letter.
+    """
     example = json.dumps(example_model(), indent=1)
     quoted = lambda names: ", ".join(f"`{name}`" for name in names)  # noqa: E731
+    return _skill_guide(bounds, example, quoted) + (account_guide() if account else "")
+
+
+def _skill_guide(bounds: Bounds, example: str, quoted: Any) -> str:
     return f"""# How a skill model is written and how it runs (framework {FRAMEWORK_VERSION})
 
 A skill model is two files: `program.py` (functions) and `{MODEL_FILE}` (the declaration that names them).

@@ -110,6 +110,40 @@ def test_the_composed_program_names_the_declaration_the_ordering_and_the_bounds(
         skill_model.compose(PROGRAM, text, ordering="best", bounds=Bounds())
 
 
+ACCOUNT = PROGRAM + """
+
+def conclude(facts, history, end):
+    return {"task": "complete" if end["goal_observed"] else "incomplete", "requirements": [], "revision_request": None,
+            "evidence": "skills run: " + ", ".join(entry["skill"] for entry in history)}
+"""
+
+
+def test_a_declaration_may_name_the_models_own_account_and_one_without_it_composes_as_before(tmp_path):
+    plain_text = text_of(model())
+    before = skill_model.compose(PROGRAM, plain_text, ordering="guided", bounds=Bounds())
+    assert "conclude" not in before  # no entry is written for a declaration that names none
+    assert skill_model.compose(PROGRAM, text_of({**model(), "conclude": None}), ordering="guided", bounds=Bounds()).splitlines()[-1] == before.splitlines()[-1]
+    named = {**model(), "conclude": "conclude"}
+    assert skill_model.check(text_of(named), ACCOUNT, tools(tmp_path)) == []
+    assert "'conclude': conclude" in skill_model.compose(ACCOUNT, text_of(named), ordering="guided", bounds=Bounds())
+    assert any("defines no function `conclude`" in line for line in skill_model.check(text_of(named), PROGRAM, tools(tmp_path)))
+    wrong = PROGRAM + "\n\ndef conclude(facts):\n    return {}\n"
+    assert any("it is called as `conclude(facts, history, end)`" in line for line in skill_model.check(text_of(named), wrong, tools(tmp_path)))
+
+
+def test_the_account_of_a_model_is_a_row_of_the_public_trace_and_part_of_the_programs_result(tmp_path):
+    rig = Rig(tmp_path)
+
+    report = _run(rig, ACCOUNT, {**model(), "conclude": "conclude"})
+
+    assert report.valid, report.invalid_reasons
+    trace = _trace(rig)
+    assert [row["kind"] for row in trace][-2:] == ["end", "conclusion"]
+    assert trace[-1]["task"] == "complete" and trace[-1]["evidence"] == "skills run: raise_arm, press" and trace[-1]["error"] is None
+    assert dict(report.program.result)["conclusion"]["task"] == "complete"
+    assert report.sealed["sent_steps"] == 2 + 4 + 4  # the account sent no control step
+
+
 def test_the_summary_of_a_declaration_names_no_function():
     told = skill_model.declared_summary(model())
     assert told["skills"][0]["conditions"][0] == {"name": "raised", "kind": "advisory", "basis": "learned", "support": 2, "counterexamples": 0}

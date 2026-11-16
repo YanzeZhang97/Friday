@@ -25,6 +25,11 @@ declared (a ``required`` condition on a learned basis is used as advisory).
 The declaration is small on purpose: no general planning language, no world
 model. The goal of the task and the way an episode is evaluated are not part
 of it and cannot be changed by it.
+
+A declaration may name a function ``conclude`` (framework 0.12.0): the
+model's own account at the end of an episode, of the complete task, of each
+requirement it was given and of what it would have revised. The planner
+records what it returns and decides nothing by it.
 """
 
 from __future__ import annotations
@@ -42,18 +47,19 @@ SCHEMA = 1
 MODEL_FILE = "skill_model.json"
 _NAME = re.compile(r"[a-z][a-z0-9_]{0,59}")
 _IDENTIFIER = re.compile(r"[A-Za-z][A-Za-z0-9_]{0,79}")
-_TOP = ("schema", "task", "facts", "observe", "goal", "finish", "skills")
+_TOP = ("schema", "task", "facts", "observe", "goal", "finish", "conclude", "skills")
 _SKILL = ("name", "does", "roles", "parameters", "candidates", "conditions", "effects", "execute", "checks", "cost_steps")
 _CONDITION = ("name", "claim", "kind", "basis", "check", "observe", "support", "counterexamples", "scope")
 _EFFECT = ("name", "claim", "predict", "tolerance", "needed_by", "support", "counterexamples", "scope")
 _CHECKS = ("progress", "completion", "deviation")
 _PROGRESS = ("watch", "by", "on_cancel")
 # How many positional arguments the planner calls each function with.
-ARITY = {"observe": 2, "goal": 1, "finish": 1, "candidates": 3, "check": 2, "predict": 2, "execute": 2, "completion": 3, "deviation": 3}
+ARITY = {"observe": 2, "goal": 1, "finish": 1, "conclude": 3, "candidates": 3, "check": 2, "predict": 2, "execute": 2, "completion": 3, "deviation": 3}
 SIGNATURES = {
     "observe": "observe(previous, focus)",
     "goal": "check(facts)",
     "finish": "finish(facts)",
+    "conclude": "conclude(facts, history, end)",
     "candidates": "candidates(facts, limit, history)",
     "check": "check(facts, binding)",
     "predict": "predict(facts, binding)",
@@ -148,6 +154,8 @@ class _Checker:
             if not _text(goal.get("meaning")):
                 found.append("goal.meaning: a text that says from which facts the goal is judged")
         self.function(model.get("finish"), "finish", "finish", optional=True)
+        # Optional (framework 0.12.0): the model's own account at the end of an episode. It decides nothing.
+        self.function(model.get("conclude"), "conclude", "conclude", optional=True)
         skills = model.get("skills")
         if not isinstance(skills, list) or not skills or not all(isinstance(skill, dict) for skill in skills):
             found.append("skills: a list of at least one skill, each an object")
@@ -431,12 +439,17 @@ def runtime_form(model: Mapping[str, Any]) -> dict[str, Any]:
                 "cost_steps": skill["cost_steps"],
             }
         )
-    return {
+    told = {
         "observe": _reference(model["observe"]),
         "goal": _reference(model["goal"]["check"]),
         "finish": _reference(model.get("finish")),
         "skills": skills,
     }
+    if model.get("conclude") is not None:
+        # Written only when the declaration names one: the program composed from a declaration without it is,
+        # to the byte, what it was before the entry existed.
+        told["conclude"] = _reference(model["conclude"])
+    return told
 
 
 MARK = "# ---- composed by Friday from skill_model.json: the planner is the entry of the episode"

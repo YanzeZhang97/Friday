@@ -606,6 +606,15 @@ def _planner_digest(rows: list[dict[str, Any]]) -> list[str]:
             )
         elif kind == "goal_observed":
             lines.append(f"| {step} | goal observed | {_cell(row.get('evidence'))} |")
+        elif kind == "conclusion":
+            # The model's own account at the end of the episode (framework 0.12.0): what it said, restated.
+            requirements = "; ".join(f"{_cell(item.get('name'), 60)}: {item.get('status')}" for item in row.get("requirements") or []) or "none named"
+            request = row.get("revision_request")
+            asked = "none" if not request else _cell(request.get("what"), 120)
+            lines.append(
+                f"| {step} | the model's own account | task {row.get('task')}; requirements: {requirements}; revision request: {asked}"
+                f"{'; raised: ' + _cell(row['error']) if row.get('error') else ''} |"
+            )
     if end is not None:
         counters = end.get("counters") or {}
         shown = ", ".join(

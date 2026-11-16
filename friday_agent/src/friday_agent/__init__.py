@@ -177,8 +177,95 @@ changes and expected outcomes are required before anything runs. Its
 workspace gets a compact evidence package beside the full exports
 (``development.evidence_package``: one line per handed episode and one line
 per check of its monitor, made from the exports only).
+
+0.10.1 (2026-11-15, by Agent B as operator; the user's instruction of about
+19:28 CST): the allowance only. It is 10,000,000 (4,000,000 added to
+6,000,000, every earlier charge retained, one more entry in the ledger). The
+campaign names the number of cumulative use at which the user asked to be
+told again (9,000,000); the ledger's summary says when that report is due and
+refuses nothing because of it. No per-session allowance exists or is added.
+
+0.11.0 (2026-11-15, by Agent B as operator; the same instruction, items 4 and
+6): the host's side of a probe of the closed loop. Nothing of the planner, of
+the limits of an episode or of the bounds of the search is changed, and
+``isolation`` is untouched. What the host itself changed in a scene stays
+apart from what the robot did (``disturbance.attribute_host_changes``): the
+series of an object the host moved is cut at the change and each part is
+measured against the pose it started in, under the registered reference; the
+result is written beside the other evaluations and rewrites neither. A run
+with a registered perturbation says at the top of its host summary whether
+the host made the change (``registered_change``: applied, not applied,
+failed), and the outcome rows carry it: a change that did not happen is not
+read as an agent that missed it (Agent A's review, A-0064 (2)(vi)).
+
+0.12.0 (2026-11-15, by Agent B as operator; the same instruction, items 3 to
+8): what the learning step after the probe, a review, a curation and a reuse
+on a nearby task need.
+Nothing of the search, of the limits of an episode or of the bounds is
+changed, and a skill model without the one new optional entry runs as
+before, row for row. A second task of the scene family has plans of its own
+(``libero_episode.plans``: two tasks of the suite, each with the operator's
+look-only program) and the development entry names the task it works on
+(``--plan``). A skill package is reusable skill code selected from a
+hand-over (``skill_package``): a selection can be given by the names of
+functions, and the host then copies them from the hand-over with what they
+reach and read, as they are; a package is checked without being run, each of
+its functions is told as identical to the hand-over's, changed or new, and what
+runs for a session that was given one is the source assembled from the
+registered package and the session's own program, with what became of each
+function of the package (reused unchanged, rewritten, unused, added, called
+by the session's code) written beside it. A lightweight offline role,
+``skill_reviewer``, reviews a hand-over against the compact evidence of its
+runs and curates such a package when asked (``development.prepare_review``,
+``run_review``; phase ``confirmation``, no window of a round); it runs
+nothing and registers nothing. Compact evidence gives an episode in a small
+dictionary made from its public record only (``evidence``). A fresh actor
+can be prepared for a task it has not worked on with a registered package
+and no last hand-over (``prepare --package --reuse``;
+``reuse_round.reuse_text``), and hands over what it reused, parameterized,
+added and rewrote. A skill model may name ``conclude``: its own account at
+the end of an episode, of the complete task, of each requirement and of what
+it would revise, recorded as a row of the planner's trace and deciding
+nothing. The task of a revision of a skill model can say, truthfully and in
+general, that a scene can change while the robot works, and can make the
+model's own account part of the hand-over (``prepare --revision
+--scene-changes --require-account``; a declaration without ``conclude`` is
+then refused before an episode). What follows round 6 is in the
+configuration, registered before collection (``closed_loop``): the probe of
+the frozen bundle and, as a seventh development round on the terms of the
+sixth, the learning step that follows it, with its validation window.
+
+Version 0.13.0 (2026-11-16) registers the reuse step (the same instruction,
+items 7 and 8) and changes nothing else: an eighth development round on the
+terms of the seventh with one episode more, because the first record of a
+task that has none is the operator's look-only collection, and the terms of
+the step under ``closed_loop.reuse_step`` (the task, where the package comes
+from and who selects it, what a fresh actor is and is not given, what is
+recorded apart, and that no comparison without the package is run here). The
+planner, the limits of an episode, the bounds, the interface of a program,
+of a monitor and of a skill model are those of 0.12.0.
+
+Version 0.13.1 (2026-11-16) corrects one omission in what a fresh actor with
+a package is told. Every other first task text says that the monitor judges,
+during the episode, whether the task is complete and is what declares it,
+and that the program has to keep sending control steps while the monitor
+looks; ``reuse_round.reuse_text`` did not. The first such actor handed over
+a monitor that never declares, and its development episode ended with the
+task's criterion met and nothing declared. The sentence is now in that task,
+and a later session of an actor that was given a package is told it once
+more (``reuse_round.completion_note``). Text only: nothing that runs an
+episode, plans, checks or scores is changed.
+
+Version 0.13.2 (2026-11-16, after the last check of round 8) corrects the
+static record of what a session did with a package
+(``skill_package.reuse_record``). It follows names, and it took a local
+variable of a session's function for a use of a package function of that
+name: in round 8 one such variable made it count five functions (50 lines)
+as reused that the session does not use. A function's parameters and the
+names it binds are now its own. Nothing that runs an episode is changed, and
+a package is selected and copied as before.
 """
 
-FRAMEWORK_VERSION = "0.10.0"
+FRAMEWORK_VERSION = "0.13.2"
 
 __all__ = ["FRAMEWORK_VERSION"]

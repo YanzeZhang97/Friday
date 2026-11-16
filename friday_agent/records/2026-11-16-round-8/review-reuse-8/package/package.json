@@ -1,0 +1,44 @@
+{
+ "name": "standing_bottle_relocation",
+ "from_session": "0010",
+ "files": [
+  {
+   "path": "bottle_relocation.py",
+   "select": [
+    "tilted",
+    "yawed_down",
+    "quat_angle_deg",
+    "distance",
+    "horizontal",
+    "past",
+    "read_state",
+    "summarize",
+    "move",
+    "gripper_cmd",
+    "segment_list",
+    "cloud_stats",
+    "joint_margin",
+    "ik_cached",
+    "bottle_view",
+    "best_standing_near",
+    "bottle_list",
+    "seg_dist",
+    "compute_changes",
+    "robot_changes",
+    "best_yaw",
+    "place_things",
+    "carry_plan",
+    "relocate_reachable",
+    "relocate_upright",
+    "relocate_predict_hand",
+    "relocate_predict_placed",
+    "relocate_bottle",
+    "return_to_start",
+    "relocate_execute",
+    "relocate_completion",
+    "relocate_deviation"
+   ]
+  }
+ ],
+ "notes": "One file, functions in the order of program.py. It holds the motion, gripper, perception and solver helpers, change attribution, and the execution, checks and predictions of the skill that moves a standing bottle by its neck to a free place and returns the arm to its start pose. Not selected: the skill's candidate generator (relocate_candidates), its place check (relocate_place_clear / place_clear_text), relocate_predict and relocate_place_tried. They encode this task's drawer volume or its records, so a user writes its own generator from best_yaw, carry_plan and place_things. For the same reason no skill_model.json is included: the declaration entry, as it is, names functions that are not selected. Nothing is called at load. The caller's observe must set STATE['start'] = {'p','q','j','j_raw','g'} at its first observation and must provide the facts joints, bottles (from bottle_list), obstacles (bottle_view(...)['others']), placed, moved and changes (from compute_changes) under these names. steps_left() is copied along with relocate_bottle; it returns 2000 when the task context cannot be read. See README.md."
+}

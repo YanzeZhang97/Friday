@@ -260,7 +260,7 @@ def aspire_root() -> Path:
 
 
 def plans() -> dict[str, EpisodePlan]:
-    """The plans of the first-drawer runbook that run without an offline role."""
+    """The plans that run without an offline role: those of the first-drawer runbook, and the first record of a second task."""
     examples = aspire_root() / "examples" / "libero"
     own = Path(__file__).resolve().parents[2] / "programs"
     listed = (
@@ -323,6 +323,39 @@ def plans() -> dict[str, EpisodePlan]:
             step_budget=2000,
             wall_clock_s=1800.0,
             note="runbook sections 1 and 5: the original seed program, collection_only, first development reset",
+        ),
+        # A second task of the same scene family (framework 0.12.0; the user's instruction of 2026-11-15, about
+        # 19:28 CST, item 7: reuse on one nearby task). Two tasks of the suite are named, so that the choice between
+        # them is the operator's and not the code's. Each plan is the first record of its task: the operator's
+        # look-only program reads, looks and keeps the arm where it is; nothing of the task is attempted. The
+        # development clock of the cycle was started long before: such a plan starts no clock and enters nothing.
+        EpisodePlan(
+            name="bottle-on-cabinet-collection",
+            purpose="development_collection",
+            suite="libero_goal_swap",
+            task_id=2,
+            task_name="put_the_wine_bottle_on_top_of_the_cabinet",
+            init_mode="seeded",
+            seed=1,
+            program=own / "look_only.py",
+            program_sha256="b590c1ecb0cb74a212d8e6742bd5fdad12173a878334885187a39f5734c32495",
+            step_budget=2000,
+            wall_clock_s=1800.0,
+            note="the first record of a second task of the scene family: the operator's look-only program, collection_only, nothing attempted",
+        ),
+        EpisodePlan(
+            name="bowl-in-top-drawer-collection",
+            purpose="development_collection",
+            suite="libero_goal_swap",
+            task_id=3,
+            task_name="open_the_top_drawer_and_put_the_bowl_inside",
+            init_mode="seeded",
+            seed=1,
+            program=own / "look_only.py",
+            program_sha256="b590c1ecb0cb74a212d8e6742bd5fdad12173a878334885187a39f5734c32495",
+            step_budget=2000,
+            wall_clock_s=1800.0,
+            note="the first record of a second task of the scene family: the operator's look-only program, collection_only, nothing attempted",
         ),
     )
     return {plan.name: plan for plan in listed}
@@ -856,7 +889,16 @@ def run_plan(
                 )
                 if plan.perturbation is not None:
                     # Host-only: whether the registered perturbation was applied, at which native step, and what it changed.
-                    summary["perturbation"] = {"label": plan.perturbation_label, **(getattr(adapter, "perturbation_told", None) or {})}
+                    told = getattr(adapter, "perturbation_told", None) or {}
+                    summary["perturbation"] = {"label": plan.perturbation_label, **told}
+                    # Whether the host made the registered change (framework 0.11.0; Agent A's review, A-0064 (2)(vi)).
+                    # A run in which it did not is what it is as an episode and is not a run of its registered
+                    # situation: said at the top of the summary, so that a change that did not happen is never read
+                    # as an agent that missed it. `valid` keeps its meaning; a perturbation that waits for a
+                    # condition of the scene may rightly never be applied.
+                    summary["registered_change"] = (
+                        "applied" if told.get("applied") is not None else (f"failed:{told['error']}" if told.get("error") else "not_applied")
+                    )
             except RunRefused as refused:
                 summary.update(refused=list(refused.reasons), notes=list(refused.notes))
         summary["gpu"] = gpu.describe()

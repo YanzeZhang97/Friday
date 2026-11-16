@@ -1,0 +1,354 @@
+{
+ "added": [
+  "bottle_upright",
+  "conclude",
+  "goal_check",
+  "observe",
+  "place_candidates",
+  "place_clear",
+  "place_completion",
+  "place_deviation",
+  "place_execute",
+  "place_inside_top",
+  "place_predict",
+  "place_reachable",
+  "wb_after_cancel",
+  "wb_axis",
+  "wb_binding",
+  "wb_bottle_scan",
+  "wb_cancelled",
+  "wb_carry_z",
+  "wb_changes",
+  "wb_clear_z",
+  "wb_flat_top",
+  "wb_grasp",
+  "wb_grip",
+  "wb_ik_margin",
+  "wb_inside",
+  "wb_move",
+  "wb_near",
+  "wb_on_top",
+  "wb_others_scan",
+  "wb_params",
+  "wb_pick_and_place",
+  "wb_place_point",
+  "wb_points",
+  "wb_real_change",
+  "wb_return_home",
+  "wb_run_text",
+  "wb_top_scan",
+  "wb_where"
+ ],
+ "called_from_actor_code": {
+  "distance": {
+   "by": [
+    "wb_move"
+   ],
+   "calls": 1
+  },
+  "horizontal": {
+   "by": [
+    "wb_near",
+    "wb_bottle_scan",
+    "wb_flat_top",
+    "wb_others_scan",
+    "wb_changes",
+    "bottle_upright",
+    "place_clear",
+    "wb_grasp",
+    "wb_pick_and_place"
+   ],
+   "calls": 11
+  },
+  "ik_cached": {
+   "by": [
+    "wb_ik_margin"
+   ],
+   "calls": 1
+  },
+  "item_of": {
+   "by": [
+    "wb_changes",
+    "wb_real_change",
+    "place_clear",
+    "place_deviation",
+    "wb_move",
+    "wb_grip",
+    "conclude"
+   ],
+   "calls": 12
+  },
+  "joint_margin": {
+   "by": [
+    "wb_ik_margin"
+   ],
+   "calls": 1
+  },
+  "note": {
+   "by": [
+    "wb_points"
+   ],
+   "calls": 1
+  },
+  "par": {
+   "by": [
+    "wb_params",
+    "place_inside_top",
+    "bottle_upright",
+    "place_clear"
+   ],
+   "calls": 9
+  },
+  "past": {
+   "by": [
+    "place_candidates"
+   ],
+   "calls": 1
+  },
+  "path_dist": {
+   "by": [
+    "wb_changes"
+   ],
+   "calls": 1
+  },
+  "quantile": {
+   "by": [
+    "wb_near",
+    "wb_bottle_scan",
+    "wb_flat_top",
+    "wb_others_scan"
+   ],
+   "calls": 24
+  },
+  "quat_angle_deg": {
+   "by": [
+    "wb_move"
+   ],
+   "calls": 1
+  },
+  "read_state": {
+   "by": [
+    "observe",
+    "wb_move",
+    "wb_grip",
+    "wb_grasp",
+    "wb_pick_and_place",
+    "wb_after_cancel",
+    "wb_return_home"
+   ],
+   "calls": 11
+  },
+  "rounded": {
+   "by": [
+    "wb_bottle_scan",
+    "observe",
+    "wb_ik_margin",
+    "wb_move",
+    "wb_grasp",
+    "wb_pick_and_place",
+    "wb_after_cancel"
+   ],
+   "calls": 10
+  },
+  "seg_dist": {
+   "by": [
+    "wb_carry_z",
+    "wb_clear_z"
+   ],
+   "calls": 2
+  },
+  "segment_list": {
+   "by": [
+    "wb_bottle_scan",
+    "wb_top_scan",
+    "wb_others_scan"
+   ],
+   "calls": 3
+  },
+  "status": {
+   "by": [
+    "goal_check",
+    "place_reachable",
+    "place_inside_top",
+    "bottle_upright",
+    "place_clear",
+    "place_completion"
+   ],
+   "calls": 24
+  },
+  "steps_left": {
+   "by": [
+    "place_execute"
+   ],
+   "calls": 1
+  },
+  "summarize": {
+   "by": [
+    "wb_move",
+    "wb_grip",
+    "wb_return_home"
+   ],
+   "calls": 3
+  },
+  "yawed_down": {
+   "by": [
+    "wb_ik_margin",
+    "wb_pick_and_place"
+   ],
+   "calls": 2
+  }
+ },
+ "file_of": {
+  "attribute": "bottle_relocation.py",
+  "best_standing_near": "bottle_relocation.py",
+  "best_yaw": "bottle_relocation.py",
+  "bottle_like": "bottle_relocation.py",
+  "bottle_list": "bottle_relocation.py",
+  "bottle_top": "bottle_relocation.py",
+  "bottle_view": "bottle_relocation.py",
+  "bound_bottle": "bottle_relocation.py",
+  "carry_plan": "bottle_relocation.py",
+  "cloud_stats": "bottle_relocation.py",
+  "compute_changes": "bottle_relocation.py",
+  "distance": "bottle_relocation.py",
+  "entry_of": "bottle_relocation.py",
+  "exec_status": "bottle_relocation.py",
+  "fget": "bottle_relocation.py",
+  "gripper_cmd": "bottle_relocation.py",
+  "horizontal": "bottle_relocation.py",
+  "ik_cached": "bottle_relocation.py",
+  "ik_joints": "bottle_relocation.py",
+  "ik_seeds": "bottle_relocation.py",
+  "is_moved": "bottle_relocation.py",
+  "item_of": "bottle_relocation.py",
+  "joint_margin": "bottle_relocation.py",
+  "move": "bottle_relocation.py",
+  "near_any": "bottle_relocation.py",
+  "note": "bottle_relocation.py",
+  "par": "bottle_relocation.py",
+  "past": "bottle_relocation.py",
+  "path_dist": "bottle_relocation.py",
+  "place_things": "bottle_relocation.py",
+  "posture": "bottle_relocation.py",
+  "qmul": "bottle_relocation.py",
+  "qnormalize": "bottle_relocation.py",
+  "quantile": "bottle_relocation.py",
+  "quat_angle_deg": "bottle_relocation.py",
+  "read_state": "bottle_relocation.py",
+  "relocate_bottle": "bottle_relocation.py",
+  "relocate_completion": "bottle_relocation.py",
+  "relocate_deviation": "bottle_relocation.py",
+  "relocate_execute": "bottle_relocation.py",
+  "relocate_predict_hand": "bottle_relocation.py",
+  "relocate_predict_placed": "bottle_relocation.py",
+  "relocate_reachable": "bottle_relocation.py",
+  "relocate_upright": "bottle_relocation.py",
+  "return_to_start": "bottle_relocation.py",
+  "robot_changes": "bottle_relocation.py",
+  "rounded": "bottle_relocation.py",
+  "rounded_stats": "bottle_relocation.py",
+  "same_joints": "bottle_relocation.py",
+  "score_key": "bottle_relocation.py",
+  "seg_dist": "bottle_relocation.py",
+  "segment_list": "bottle_relocation.py",
+  "status": "bottle_relocation.py",
+  "steps_left": "bottle_relocation.py",
+  "summarize": "bottle_relocation.py",
+  "tilted": "bottle_relocation.py",
+  "xy_of": "bottle_relocation.py",
+  "yaw_margin": "bottle_relocation.py",
+  "yawed_down": "bottle_relocation.py"
+ },
+ "framework_version": "0.13.2",
+ "from_session": "0010",
+ "functions_the_declaration_names": {
+  "bottle_upright": "added",
+  "conclude": "added",
+  "goal_check": "added",
+  "observe": "added",
+  "place_candidates": "added",
+  "place_clear": "added",
+  "place_completion": "added",
+  "place_deviation": "added",
+  "place_execute": "added",
+  "place_inside_top": "added",
+  "place_predict": "added",
+  "place_reachable": "added"
+ },
+ "lines": {
+  "added": 980,
+  "package_in_all": 1202,
+  "program_of_the_session_in_all": 1142,
+  "reused_unchanged": 330,
+  "rewritten_by_the_session": 0,
+  "rewritten_in_the_package": 0,
+  "unused": 651
+ },
+ "package": "standing_bottle_relocation",
+ "package_label": "reuse-8",
+ "reused_unchanged": [
+  "distance",
+  "entry_of",
+  "exec_status",
+  "horizontal",
+  "ik_cached",
+  "ik_joints",
+  "ik_seeds",
+  "item_of",
+  "joint_margin",
+  "note",
+  "par",
+  "past",
+  "path_dist",
+  "qmul",
+  "qnormalize",
+  "quantile",
+  "quat_angle_deg",
+  "read_state",
+  "rounded",
+  "same_joints",
+  "score_key",
+  "seg_dist",
+  "segment_list",
+  "status",
+  "steps_left",
+  "summarize",
+  "yawed_down"
+ ],
+ "rewritten": [],
+ "session": "0011",
+ "unused": [
+  "attribute",
+  "best_standing_near",
+  "best_yaw",
+  "bottle_like",
+  "bottle_list",
+  "bottle_top",
+  "bottle_view",
+  "bound_bottle",
+  "carry_plan",
+  "cloud_stats",
+  "compute_changes",
+  "fget",
+  "gripper_cmd",
+  "is_moved",
+  "move",
+  "near_any",
+  "place_things",
+  "posture",
+  "relocate_bottle",
+  "relocate_completion",
+  "relocate_deviation",
+  "relocate_execute",
+  "relocate_predict_hand",
+  "relocate_predict_placed",
+  "relocate_reachable",
+  "relocate_upright",
+  "return_to_start",
+  "robot_changes",
+  "rounded_stats",
+  "tilted",
+  "xy_of",
+  "yaw_margin"
+ ]
+}

@@ -162,6 +162,7 @@ class UsageLedger:
         rounds_of_campaign: Mapping[int, Mapping[str, Any]] | None = None,
         stages_of_campaign: Mapping[str, float] | None = None,
         amendments_of_campaign: tuple[tuple[int, int], ...] | None = None,
+        report_at_of_campaign: int | None = None,
     ) -> None:
         self.path = path
         self._entries = entries
@@ -173,6 +174,8 @@ class UsageLedger:
         self._stages_of_campaign = dict(stages_of_campaign or {})
         # The steps by which the campaign's allowance was raised, (from, to); None: one step to the campaign's number.
         self._amendments_of_campaign = amendments_of_campaign
+        # The cumulative use at which the user asked to be told again; None: no such number. It refuses nothing.
+        self._report_at_of_campaign = report_at_of_campaign
 
     # ----------------------------------------------------------------- opening
     @classmethod
@@ -212,6 +215,7 @@ class UsageLedger:
             "rounds_of_campaign": rounds,
             "stages_of_campaign": stages,
             "amendments_of_campaign": steps,
+            "report_at_of_campaign": campaign["budget"].get("report_to_user_at_tokens"),
         }
         if path.exists():
             with open(path, encoding="utf-8") as stream:
@@ -458,6 +462,8 @@ class UsageLedger:
             "allowance_tokens": self.allowance_tokens,
             "spent_tokens": self.spent_tokens,
             "remaining_tokens": self.remaining_tokens,
+            "report_to_user_at_tokens": self._report_at_of_campaign,
+            "report_to_user_due": self._report_at_of_campaign is not None and self.spent_tokens >= self._report_at_of_campaign,
             "full_usage_tokens": sum(entry["full_usage_tokens"] or 0 for entry in ends),
             "sessions": len(ends),
             "sessions_not_reconciled": [entry["session"] for entry in ends if not entry["reconciled"]],

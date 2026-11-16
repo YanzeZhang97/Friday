@@ -199,6 +199,11 @@ def test_what_the_planner_of_a_skill_model_did_is_told_from_its_trace():
     assert told["revisions"] == [{"after": "deviated", "from": ["b"], "to": ["c"]}]
     assert told["counters"] == {"searches": 2, "execution_attempts": 1}
     assert search_told([{"record": "event", "event": "program_end"}]) is None
+    # The model's own account, when it gave one, is told as its row holds it; without one the row says so by None.
+    assert told["own_account"] is None
+    said = {"kind": "conclusion", "task": "incomplete", "requirements": [{"name": "r", "status": "violated", "evidence": "step 3"}],
+            "revision_request": None, "evidence": "e", "problems": [], "error": None}
+    assert search_told([*rows, row(**said)])["own_account"] == {key: value for key, value in said.items() if key != "kind"}
     assert search_told(rows[:4])["ran_to_its_end"] is False
 
 
@@ -252,9 +257,17 @@ def test_a_row_names_the_situation_of_a_perturbed_run_and_what_the_host_did_in_i
     row = outcome_row(host, public)
 
     assert row["situation"] == "slip" and row["perturbation"] == {"label": "slip", "applied": applied, "error": None}
+    # Whether the host made the registered change is told at the top of the row, also for a summary of an earlier framework.
+    assert row["registered_change"] == "applied"
+    for told, expected in (({"label": "slip", "applied": None, "error": None}, "not_applied"), ({"label": "slip", "applied": None, "error": "KeyError"}, "failed:KeyError")):
+        (host / "summary.json").write_text(json.dumps({**summary, "perturbation": told}))
+        assert outcome_row(host, public)["registered_change"] == expected
+    (host / "summary.json").write_text(json.dumps({**summary, "perturbation": {"label": "slip", "applied": None, "error": None}, "registered_change": "not_applied"}))
+    assert outcome_row(host, public)["registered_change"] == "not_applied"
     assert row["limits"] == {"step_budget": 3000, "search_bounds": {"max_depth": 5}}
     assert row["limits_reached"]["step_budget"] is False and row["limits_reached"]["monitor_requests_refused"] == {}
     # A run without one says so by saying nothing.
     plain_host, plain_public = write_episode(tmp_path / "plain", steps=12, held_from=None, checks=checks, requests=[], ending="program_end", declaration="unknown")
     _scores(plain_host, steps=12)
     assert outcome_row(plain_host, plain_public)["perturbation"] is None and outcome_row(plain_host, plain_public)["situation"] is None
+    assert outcome_row(plain_host, plain_public)["registered_change"] is None

@@ -1,0 +1,156 @@
+[
+ {
+  "claim": "relocate_bottle.reachable",
+  "status": "evidence",
+  "for": ["0034 step 1503", "0035 step 852", "0036 step 852", "0037 step 852", "0038 step 852", "0039 step 852", "0039 step 2502", "0042 step 1499", "0043 step 854", "0044 step 854", "0045 step 854", "0045 step 2553", "0046 step 884", "0046 step 1897", "0047 step 856"],
+  "against": [],
+  "not_tried": "Bound bottles only at x 0.398-0.466, y -0.065..0.014; places (0.61, 0.25) and (0.66, 0.31) only; from the start pose and from the bar held at a closed drawer (0034 1503, 0039 2502, 0042 1499, 0045 2553), never from a pitched hand at an open drawer. Which seed answered (observed, start, none) is not in the /work records. 0038 step 1198 offered no candidate, so there the condition was never judged."
+ },
+ {
+  "claim": "relocate_bottle.place_clear",
+  "status": "evidence",
+  "for": ["0034 step 1503", "0035 step 852", "0036 step 852", "0037 step 852", "0038 step 852", "0039 step 852", "0039 step 2502", "0042 step 1499", "0043 step 854", "0044 step 854", "0045 step 854", "0045 step 2553", "0046 step 884", "0046 step 1897", "0047 step 856"],
+  "against": [],
+  "not_tried": "Places (0.58, 0.27), (0.68, 0.22), (0.57, 0.35); things the 'wine bottle' prompt does not return; the obstacle distances are not in the /work records (only that the bottle was placed and nothing was attributed to the robot)."
+ },
+ {
+  "claim": "relocate_bottle.place_tried",
+  "status": "evidence",
+  "for": ["0034 step 1503", "0035 step 852", "0036 step 852", "0037 step 852", "0038 step 852", "0039 step 852", "0039 step 2502", "0042 step 1499", "0043 step 854", "0044 step 854", "0045 step 854", "0045 step 2553", "0046 step 884", "0046 step 1897", "0047 step 856"],
+  "against": [],
+  "not_tried": "Places named by the /work accounts (0038-0047): (0.61, 0.25) 8 set-downs, (0.66, 0.31) 3 (0039 2502, 0045 2553, 0046 1897); the four bundle-A relocations (0034 1503, 0035-0037 852) do not name their place in /work. (0.58, 0.27), (0.68, 0.22), (0.57, 0.35) never."
+ },
+ {
+  "claim": "relocate_bottle.upright",
+  "status": "evidence",
+  "for": ["0034 step 1503", "0035 step 852", "0036 step 852", "0037 step 852", "0038 step 852", "0039 step 852", "0039 step 2502", "0042 step 1499", "0043 step 854", "0044 step 854", "0045 step 854", "0045 step 2553", "0046 step 884", "0046 step 1897", "0047 step 856"],
+  "against": [],
+  "not_tried": "Lying bottles (0047: one lay in the volume and was never offered); bottle tops are not in the /work records; only the 'wine bottle' of these scenes."
+ },
+ {
+  "claim": "relocate_bottle.carry_clear",
+  "status": "evidence",
+  "for": ["0034 step 1503", "0035 step 852", "0036 step 852", "0037 step 852", "0038 step 852", "0039 step 852", "0039 step 2502", "0042 step 1499", "0043 step 854", "0044 step 854", "0045 step 854", "0045 step 2553", "0046 step 884", "0046 step 1897", "0047 step 856"],
+  "against": [],
+  "not_tried": "The lift is not in the /work records. That 0039 2502, 0045 2553, 0046 1897 (placed bottle 0.005-0.013 m from the path) and 0046 884 (standing bottle 0.084 m) were raised is inferred from carry_plan. Never tried: an unraised pass between 0.015 and 0.097 m; a raised carry from a pitched hand; the carry end of the raised carry at (0.68, 0.22) or (0.57, 0.35)."
+ },
+ {
+  "claim": "relocate_bottle.out_of_sweep",
+  "status": "evidence",
+  "for": ["0034 step 1503", "0035 step 852", "0036 step 852", "0037 step 852", "0038 step 852", "0039 step 852", "0039 step 2502", "0042 step 1499", "0043 step 854", "0044 step 854", "0045 step 854", "0045 step 2553", "0046 step 884", "0046 step 1897", "0047 step 856"],
+  "against": [],
+  "not_tried": "Three or more bottles in the volume; two in the volume only in 0046 (884: one left, confirmed). A lying bottle in the volume has no relocation (0047)."
+ },
+ {
+  "claim": "relocate_bottle.placed_upright",
+  "status": "evidence",
+  "for": ["0034 step 1503", "0035 step 852", "0036 step 852", "0037 step 852", "0038 step 852", "0039 step 852", "0039 step 2502", "0042 step 1499", "0043 step 854", "0044 step 854", "0045 step 854", "0045 step 2553", "0046 step 884", "0046 step 1897", "0047 step 856"],
+  "against": [],
+  "not_tried": "Second set-downs only at (0.66, 0.31) beside a bottle at (0.61, 0.25) (0039 2502, 0045 2553, 0046 1897); other places never."
+ },
+ {
+  "claim": "relocate_bottle.hand_released",
+  "status": "evidence",
+  "for": ["0038 step 852", "0039 step 852", "0039 step 2502", "0042 step 1499", "0043 step 854", "0044 step 854", "0045 step 854", "0045 step 2553", "0046 step 884", "0046 step 1897", "0047 step 856"],
+  "against": [],
+  "not_tried": "From a pitched hand at an open drawer, never. From the bar held at a closed drawer: 0039 2502, 0042 1499, 0045 2553 (holding_handle and ee confirmed). The hand-over's support entries 0034 step 1503 and 0035-0037 step 852 carry no hand_released prediction in /work (bundle A had no such effect). joints are not predicted."
+ },
+ {
+  "claim": "grasp_handle.path_clear",
+  "status": "evidence",
+  "for": ["0032 step 349", "0033 step 349", "0034 step 1853", "0035 step 1198", "0036 step 1198", "0038 step 1198", "0039 step 1198", "0039 step 2847", "0040 step 351", "0041 step 351", "0042 step 351", "0042 step 1849", "0043 step 1205", "0044 step 1205", "0045 step 1205", "0045 step 2911", "0046 step 2243", "0047 step 1252", "0048 step 346"],
+  "against": [],
+  "not_tried": "A grasp with a bottle (standing or lying) in the volume; whether it would be disturbed is untested (excluded at 0037/0038 step 1198 and 0047 step 1252 for the pull). 0034 step 349 and 0037 step 1198 were judged deviated for a bottle that appeared; /work does not show who moved it."
+ },
+ {
+  "claim": "grasp_handle.hand_free",
+  "status": "evidence",
+  "for": ["0034 step 1853", "0039 step 2847", "0042 step 1849", "0045 step 2911"],
+  "against": [],
+  "not_tried": "A definition; the steps listed are grasps chosen after a relocation released the held bar. A grasp with the bar held was never offered."
+ },
+ {
+  "claim": "grasp_handle.reachable",
+  "status": "evidence",
+  "for": ["0032 step 349", "0033 step 349", "0034 step 349", "0034 step 1853", "0035 step 1198", "0036 step 1198", "0037 step 1198", "0038 step 1198", "0039 step 1198", "0039 step 2847", "0040 step 351", "0041 step 351", "0042 step 351", "0042 step 1849", "0043 step 1205", "0044 step 1205", "0045 step 1205", "0045 step 2911", "0046 step 2243", "0047 step 1252", "0048 step 346"],
+  "against": [],
+  "not_tried": "Handle positions are not in the /work records; the hand-over's scope (x10 0.362-0.377, y -0.168..-0.151) is from records outside /work. A pitched (t=60) target, never."
+ },
+ {
+  "claim": "grasp_handle.variant_tried",
+  "status": "evidence",
+  "for": ["0032 step 349", "0033 step 349", "0034 step 349", "0034 step 1853", "0035 step 1198", "0036 step 1198", "0037 step 1198", "0038 step 1198", "0039 step 1198", "0039 step 2847", "0040 step 351", "0041 step 351", "0042 step 351", "0042 step 1849", "0043 step 1205", "0044 step 1205", "0045 step 1205", "0045 step 2911", "0046 step 2243", "0047 step 1252", "0048 step 346"],
+  "against": [],
+  "not_tried": "Only 'first', and that follows from grasp_candidates (closed drawer, hand at its start pose, no failed first grasp); the variant is not in the /work records. 'regrasp' (level or pitched) never ran."
+ },
+ {
+  "claim": "grasp_handle.holds_bar",
+  "status": "evidence",
+  "for": ["0032 step 349", "0033 step 349", "0034 step 349", "0034 step 1853", "0035 step 1198", "0036 step 1198", "0037 step 1198", "0038 step 1198", "0039 step 1198", "0039 step 2847", "0040 step 351", "0041 step 351", "0042 step 351", "0042 step 1849", "0043 step 1205", "0044 step 1205", "0045 step 1205", "0045 step 2911", "0046 step 2243", "0047 step 1252", "0048 step 346"],
+  "against": [],
+  "not_tried": "Re-grasps; grasps at an open drawer. 0048 step 346 held although the monitor cancelled an action of the grasp at step 220 (bottle_displaced)."
+ },
+ {
+  "claim": "grasp_handle.depth",
+  "status": "evidence",
+  "for": ["0032 step 349", "0033 step 349", "0034 step 349", "0034 step 1853", "0035 step 1198", "0036 step 1198", "0037 step 1198", "0038 step 1198", "0039 step 1198", "0039 step 2847", "0040 step 351", "0041 step 351", "0042 step 351", "0042 step 1849", "0043 step 1205", "0044 step 1205", "0045 step 1205", "0045 step 2911", "0046 step 2243", "0047 step 1252", "0048 step 346"],
+  "against": [],
+  "not_tried": "The regrasp prediction (-0.003) never checked; the plan shifts are not in the /work records."
+ },
+ {
+  "claim": "pull_drawer.holding",
+  "status": "evidence",
+  "for": ["0032 step 520", "0033 step 520", "0034 step 2020", "0035 step 1360", "0036 step 1360", "0040 step 520", "0041 step 520", "0042 step 2020", "0043 step 1380", "0044 step 1380", "0046 step 2400", "0048 step 500"],
+  "against": [],
+  "not_tried": "A definition; no pull was composed after a relocation in bundle C (0034 search 1, bundle A, was)."
+ },
+ {
+  "claim": "pull_drawer.path_clear",
+  "status": "evidence",
+  "for": ["0032 step 520", "0033 step 520", "0034 step 2020", "0035 step 1360", "0036 step 1360", "0040 step 520", "0041 step 520", "0042 step 2020", "0043 step 1380", "0044 step 1380", "0046 step 2400", "0048 step 500"],
+  "against": [],
+  "not_tried": "A pull with a bottle in the volume (excluded at 0037 step 1198, 0038 step 1198, 0047 step 1252); a bottle entering the path during a pull; the monitor's bottle_in_drawer_path never raised."
+ },
+ {
+  "claim": "pull_drawer.depth_like_records",
+  "status": "evidence",
+  "for": ["0032 step 520", "0033 step 520", "0034 step 2020", "0035 step 1360", "0036 step 1360", "0040 step 520", "0041 step 520", "0042 step 2020", "0043 step 1380", "0044 step 1380", "0046 step 2400", "0048 step 500"],
+  "against": [],
+  "not_tried": "Depths outside -0.0075..-0.0005 not seen in /work. 0039 step 2950 and 0045 step 2911 had the depth in the band, but the pull was stopped by its 90-step guard, so they do not test this claim."
+ },
+ {
+  "claim": "pull_drawer.opening",
+  "status": "contradicted",
+  "for": ["0032 step 520", "0033 step 520", "0034 step 2020", "0035 step 1360", "0036 step 1360", "0040 step 520", "0041 step 520", "0042 step 2020", "0043 step 1380", "0044 step 1380", "0046 step 2400", "0048 step 500"],
+  "against": ["0039 step 2950", "0045 step 2911"],
+  "not_tried": "Each 'against' episode has two contradicted pull steps at that control step (step indexes 4 and 5); all four had fewer than about 150 steps left, and the pulls ended on the 90-step guard (0039: 0.0673, 0045: -0.0036). The claim names no budget. Pulls from an open drawer or a pitched hand (P2/P3) never ran."
+ },
+ {
+  "claim": "lesson: A solver failure from one seed",
+  "status": "hypothesis",
+  "for": ["0039 step 2502", "0045 step 2553"],
+  "against": [],
+  "not_tried": "Which seed answered at 0039 step 1198 / 0045 step 1205 is not in the /work records (the 'neck IK seeds' evidence of search.jsonl would show it); 0038's ik_failed call is cited from INDEX.md, not in /work. The lesson's 'refuted by' case (fallback answer, then the motion fails) is not seen: the motions from the bar reached the bottle in 0039 and 0045."
+ },
+ {
+  "claim": "lesson: A generator that returns nothing",
+  "status": "hypothesis",
+  "for": [],
+  "against": [],
+  "not_tried": "No /work record shows the printed reason (M2) used. 0047 step 1252: relocate_candidates returned nothing for a lying bottle in the volume and gave no reason; the filter before the place loop is not covered by the lesson as implemented."
+ },
+ {
+  "claim": "lesson: Set a threshold at the nearest success",
+  "status": "hypothesis",
+  "for": ["0046 step 884"],
+  "against": [],
+  "not_tried": "0046 step 884: a pass at 0.084 m (computed from the account's coordinates), raised by the 0.095 rule (inferred from carry_plan), left the bottle standing. An unraised pass in 0.015-0.097 m was never made, so the lesson's refutation (a raised carry failing where an unraised one would have worked) cannot be tested from these records."
+ },
+ {
+  "claim": "lesson: Check a fix of the last session",
+  "status": "evidence",
+  "for": ["0038 step 1198", "0039 step 2950", "0045 step 2911"],
+  "against": [],
+  "not_tried": "A practice, not a model entry. 0038: S1/S4/S5 held (moved [], scene attribution, ee confirmed at 852) and still no sequence. 0039/0045: once the relocation was offered, the step budget became the next limit."
+ }
+]

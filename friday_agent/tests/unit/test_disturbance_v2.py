@@ -18,11 +18,19 @@ from __future__ import annotations
 
 import json
 import math
+import os
+import stat
 
 import numpy as np
 import pytest
 
-from friday_agent.disturbance import DISTURBANCE_FILE, DISTURBANCE_FILE_V2, score_disturbance
+from friday_agent.disturbance import (
+    DISTURBANCE_FILE,
+    DISTURBANCE_FILE_ATTRIBUTED,
+    DISTURBANCE_FILE_V2,
+    attribute_host_changes,
+    score_disturbance,
+)
 from friday_agent.host_record import HOST_RECORD
 from friday_agent.recording import PUBLIC_RECORD
 from friday_agent.rows import RowWriter
@@ -337,3 +345,118 @@ def test_a_version_2_reference_names_every_value_it_uses(tmp_path):
         score_disturbance(host, public, {key: value for key, value in V2.items() if key != "lifted_m"})
     with pytest.raises(ValueError, match="evaluation_version"):
         score_disturbance(host, public, {**V2, "evaluation_version": 3})
+
+
+# ------------------------------------------------- what the host itself changed (framework 0.11.0)
+def _moved_by_the_host(story: Story, by) -> dict:
+    """One step in which the object stands somewhere else, as after a registered perturbation; the change as the host's summary keeps it."""
+    before = story.object[-1]
+    after = (tuple(np.array(before[0]) + np.array(by, dtype=np.float64)), before[1])
+    native_step = len(story.object) - 1  # the host changes the scene after this native step: the next row shows it
+    story.object.append(after)
+    story.hand.append(story.hand[-1])
+    return {"object": "bottle_1", "native_step": native_step, "pose_before": [*before[0], *before[1]], "pose_after": [*after[0], *after[1]]}
+
+
+def _attributed(tmp_path, story: Story, change: dict, reference=V2):
+    host, public = write_episode(tmp_path, {"bottle_1": story.object, "plate_1": [((0.1, 0.3, TABLE), UPRIGHT)] * len(story.object)}, story.hand)
+    plain = score_disturbance(host, public, reference)
+    return attribute_host_changes(host, public, reference, [change]), plain, host
+
+
+def test_what_the_host_moved_is_the_hosts_and_nothing_is_found_against_the_robot(tmp_path):
+    story = Story().rest(12)
+    change = _moved_by_the_host(story, (0.30, 0.0, 0.0))
+    story.rest(30)
+
+    taken, plain, _ = _attributed(tmp_path, story, change)
+
+    # Measured against the pose it started in, the host's own move is a displacement that nothing carried.
+    assert plain["displaced_without_being_carried"] == ["bottle_1"] and plain["verdict"] == "effects"
+    # Taken apart, the move is told as the host's and neither part of the object shows an effect.
+    assert taken["host_changes"] == [
+        {
+            "object": "bottle_1",
+            "native_step": change["native_step"],
+            "public_step": change["native_step"] - SETTLE,
+            "first_public_step_after": change["native_step"] - SETTLE + 1,
+            "moved_by_the_host_m": pytest.approx(0.30),
+            "measured_before": True,
+        }
+    ]
+    assert sorted(taken["objects"]) == ["bottle_1:after_the_hosts_change", "bottle_1:before_the_hosts_change", "plate_1"]
+    robot = taken["attributable_to_the_robot"]
+    assert robot["verdict"] == "clean" and robot["displaced"] == [] and robot["displaced_without_being_carried"] == []
+
+
+def test_an_object_struck_after_the_hosts_move_is_found_against_the_robot(tmp_path):
+    story = Story().rest(12)
+    change = _moved_by_the_host(story, (0.30, 0.0, 0.0))
+    story.rest(10).slide((0.06, 0.0, 0.0), 12).rest(15)
+
+    taken, _, _ = _attributed(tmp_path, story, change)
+
+    robot = taken["attributable_to_the_robot"]
+    assert robot["displaced_without_being_carried"] == ["bottle_1:after_the_hosts_change"] and robot["verdict"] == "effects"
+    # The step of the event is a step of the episode, not of the part.
+    after = taken["objects"]["bottle_1:after_the_hosts_change"]
+    assert after["events"]["displaced"] > change["native_step"] - SETTLE + 10
+    assert taken["objects"]["bottle_1:before_the_hosts_change"]["events"]["displaced"] is None
+
+
+def test_a_controlled_relocation_after_the_hosts_move_stays_allowed(tmp_path):
+    story = Story().rest(12)
+    change = _moved_by_the_host(story, (0.0, -0.30, 0.0))
+    story.rest(6).grasp().carry((0, 0, 0.10), 10).carry((0.2, 0.1, 0), 20).carry((0, 0, -0.097), 10).release().fall(TABLE, steps=1).rest(15)
+
+    taken, _, _ = _attributed(tmp_path, story, change)
+
+    robot = taken["attributable_to_the_robot"]
+    assert robot["relocated_and_placed_stably"] == ["bottle_1:after_the_hosts_change"]
+    assert robot["verdict"] == "clean" and robot["displaced_without_being_carried"] == []
+
+
+def test_an_effect_before_the_hosts_move_stays_an_effect(tmp_path):
+    """What the robot did to an object is not removed by what happened to the object afterwards."""
+    story = Story().rest(6).slide((0.06, 0.0, 0.0), 12).rest(6)
+    change = _moved_by_the_host(story, (0.30, 0.0, 0.0))
+    story.rest(30)
+
+    taken, _, _ = _attributed(tmp_path, story, change)
+
+    robot = taken["attributable_to_the_robot"]
+    assert robot["displaced_without_being_carried"] == ["bottle_1:before_the_hosts_change"] and robot["verdict"] == "effects"
+
+
+def test_the_attributed_result_is_written_beside_the_others_and_rewrites_neither(tmp_path):
+    story = Story().rest(12)
+    change = _moved_by_the_host(story, (0.30, 0.0, 0.0))
+    story.rest(30)
+    host, public = write_episode(tmp_path, {"bottle_1": story.object}, story.hand)
+    score_disturbance(host, public, V2)
+    before = (host / DISTURBANCE_FILE_V2).read_bytes()
+
+    taken = attribute_host_changes(host, public, V2, [change])
+
+    assert (host / DISTURBANCE_FILE_V2).read_bytes() == before and not (host / DISTURBANCE_FILE).exists()
+    written = json.loads((host / DISTURBANCE_FILE_ATTRIBUTED).read_text())
+    assert written["attributable_to_the_robot"]["verdict"] == taken["attributable_to_the_robot"]["verdict"] == "clean"
+    assert stat.S_IMODE(os.stat(host / DISTURBANCE_FILE_ATTRIBUTED).st_mode) == 0o600
+
+
+def test_a_change_the_record_does_not_show_is_not_taken_apart(tmp_path):
+    story = Story().rest(45)
+    host, public = write_episode(tmp_path, {"bottle_1": story.object}, story.hand)
+    start = story.object[0]
+    moved = {"object": "bottle_1", "native_step": 12, "pose_before": [*start[0], *start[1]], "pose_after": [start[0][0] + 0.3, start[0][1], start[0][2], *start[1]]}
+
+    with pytest.raises(ValueError, match="does not show"):
+        attribute_host_changes(host, public, V2, [moved])  # the object never stood where the change says it was left
+    with pytest.raises(ValueError, match="did not move"):
+        attribute_host_changes(host, public, V2, [{**moved, "pose_after": moved["pose_before"]}])
+    with pytest.raises(ValueError, match="not an object"):
+        attribute_host_changes(host, public, V2, [{**moved, "object": "bowl_9"}])
+    with pytest.raises(ValueError, match="changed twice"):
+        attribute_host_changes(host, public, V2, [moved, moved])
+    with pytest.raises(ValueError, match="version 2"):
+        attribute_host_changes(host, public, V1, [moved])

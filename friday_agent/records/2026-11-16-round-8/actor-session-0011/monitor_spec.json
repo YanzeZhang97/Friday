@@ -1,0 +1,188 @@
+{
+ "name": "bottle_grip_bowl_watch",
+ "required_inputs": [
+  "robot.gripper_position",
+  "robot.commanded_gripper_position",
+  "robot.end_effector_pose",
+  "feature.bottle",
+  "feature.bowl"
+ ],
+ "feature_pipeline": [
+  {
+   "name": "bottle",
+   "module": "segment_text_geometry",
+   "camera": "agentview",
+   "prompt": "wine bottle",
+   "max_requests": 150
+  },
+  {
+   "name": "bowl",
+   "module": "segment_text_geometry",
+   "camera": "agentview",
+   "prompt": "bowl",
+   "max_requests": 140
+  }
+ ],
+ "target_binding": {
+  "kind": "scene_object",
+  "feature": "bottle",
+  "prompt": "wine bottle",
+  "camera": "agentview"
+ },
+ "validity_and_freshness": {
+  "max_age_s": 6.0
+ },
+ "window_and_conditions": {
+  "min_points": 30,
+  "bottle_min_score": 0.3,
+  "bowl_min_score": 0.3,
+  "hold_min": 0.04,
+  "held_max": 0.75,
+  "open_min": 0.9,
+  "commanded_closed_below": 0.5,
+  "upright_z_size_min": 0.08,
+  "lying_z_size_max": 0.05,
+  "lying_xy_size_min": 0.09,
+  "elevated_bottom_min": 0.12,
+  "bowl_shift_m": 0.05,
+  "bowl_match_m": 0.15,
+  "hand_near_m": 0.15,
+  "hand_low_z": 0.22,
+  "confirm_checks": 2,
+  "grip_motion_min": 0.05
+ },
+ "check_schedule": {
+  "every_n_steps": 15,
+  "deadline_s": null,
+  "confirm_hold_steps": 10
+ },
+ "progress_window_steps": 30,
+ "recovery_map": {},
+ "parameter_sources": {
+  "target_binding": {
+   "origin": "actor",
+   "ref": "episodes/0001/media/keyframes/000001-before-move-to-joints/agentview.png (check code 6BV2): the wine bottle stands in front of the bowl; the instruction names it"
+  },
+  "window_and_conditions": {
+   "origin": "actor",
+   "ref": "out/expected_outcomes.md (monitor section); every number below is a hypothesis until a run of this task records it"
+  },
+  "validity_and_freshness.max_age_s": {
+   "origin": "actor",
+   "ref": "monitor_guide.md: a feature request over 5 s is not evidence; 6 s keeps a fresh feature valid"
+  },
+  "window_and_conditions.min_points": {
+   "origin": "actor",
+   "ref": "actor choice: fewer points than this give unreliable percentiles (monitor_guide.md, geometry of a candidate)"
+  },
+  "window_and_conditions.bottle_min_score": {
+   "origin": "actor",
+   "ref": "package/README.md bottle_list: score >= 0.30 for bottle-like masks (another task; hypothesis here)"
+  },
+  "window_and_conditions.bowl_min_score": {
+   "origin": "actor",
+   "ref": "actor choice, same as bottle_min_score"
+  },
+  "window_and_conditions.hold_min": {
+   "origin": "actor",
+   "ref": "package/bottle_relocation.py HOLD_MIN 0.04 (another task; hypothesis here)"
+  },
+  "window_and_conditions.held_max": {
+   "origin": "actor",
+   "ref": "package/bottle_relocation.py BOTTLE_HELD_MAX 0.75 (another task; hypothesis here)"
+  },
+  "window_and_conditions.open_min": {
+   "origin": "actor",
+   "ref": "episodes/0001/episode/steps.csv: gripper 0.9714-0.9866 with the gripper open at the start"
+  },
+  "window_and_conditions.commanded_closed_below": {
+   "origin": "actor",
+   "ref": "api.md set_gripper: the gripper holds 1.0 (open) or 0.0 (closed) only"
+  },
+  "window_and_conditions.upright_z_size_min": {
+   "origin": "actor",
+   "ref": "package/README.md: the bottle's top is 0.152 m above the table when standing (another task; hypothesis here); 0.08 is about half"
+  },
+  "window_and_conditions.lying_z_size_max": {
+   "origin": "actor",
+   "ref": "actor choice: a lying bottle is about one body diameter high"
+  },
+  "window_and_conditions.lying_xy_size_min": {
+   "origin": "actor",
+   "ref": "actor choice: a lying bottle is longer than 0.09 m on the table; a standing one is not as wide"
+  },
+  "window_and_conditions.elevated_bottom_min": {
+   "origin": "actor",
+   "ref": "actor estimate from episodes/0001/media/keyframes/000001-before-move-to-joints/robot0_eye_in_hand.png (KCJV): the top drawer handle sits about 0.19 m above the table; hypothesis"
+  },
+  "window_and_conditions.bowl_shift_m": {
+   "origin": "actor",
+   "ref": "actor choice: above the shift a partial occlusion of the bowl by the arm is expected to cause"
+  },
+  "window_and_conditions.bowl_match_m": {
+   "origin": "actor",
+   "ref": "actor choice: the bowl is matched to where it was last seen"
+  },
+  "window_and_conditions.hand_near_m": {
+   "origin": "actor",
+   "ref": "actor choice: a bowl radius plus the half opening of the fingers"
+  },
+  "window_and_conditions.hand_low_z": {
+   "origin": "actor",
+   "ref": "episodes/0001/episode/steps.csv: the hand starts at z 0.2613 above everything; below 0.22 it can reach a bowl"
+  },
+  "window_and_conditions.confirm_checks": {
+   "origin": "actor",
+   "ref": "actor choice: two checks in a row before an event"
+  },
+  "window_and_conditions.grip_motion_min": {
+   "origin": "actor",
+   "ref": "actor choice"
+  },
+  "check_schedule.every_n_steps": {
+   "origin": "actor",
+   "ref": "monitor_guide.md: a monitor with a feature judges at most every 5 steps and 300 requests in all; 15 steps keeps two features under 300 for about 2200 steps"
+  },
+  "check_schedule.deadline_s": {
+   "origin": "actor",
+   "ref": "no deadline"
+  },
+  "check_schedule.confirm_hold_steps": {
+   "origin": "actor",
+   "ref": "unused: the monitor never declares done"
+  },
+  "progress_window_steps": {
+   "origin": "actor",
+   "ref": "two checks of every_n_steps 15"
+  },
+  "feature_pipeline.bottle": {
+   "origin": "actor",
+   "ref": "the bottle the instruction names; prompt as package/bottle_relocation.py bottle_view"
+  },
+  "feature_pipeline.bottle.max_requests": {
+   "origin": "actor",
+   "ref": "150 + 140 <= 300 (monitor_guide.md)"
+  },
+  "feature_pipeline.bowl": {
+   "origin": "actor",
+   "ref": "episodes/0001/media/keyframes/000001-before-move-to-joints/agentview.png (6BV2): the bowl stands right behind the bottle"
+  },
+  "feature_pipeline.bowl.max_requests": {
+   "origin": "actor",
+   "ref": "150 + 140 <= 300 (monitor_guide.md)"
+  }
+ },
+ "api_and_code_versions": {
+  "friday_agent": "0.13.0"
+ },
+ "evidence_refs": [
+  "episodes/0001/episode/steps.csv",
+  "episodes/0001/media/keyframes/000001-before-move-to-joints/agentview.png",
+  "episodes/0001/media/keyframes/000001-before-move-to-joints/robot0_eye_in_hand.png",
+  "package/README.md"
+ ],
+ "counterexamples": [],
+ "validation_status": {
+  "state": "unvalidated"
+ }
+}

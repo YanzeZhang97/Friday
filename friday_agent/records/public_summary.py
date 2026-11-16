@@ -23,7 +23,7 @@ def planner_summary(rows):
     trace = [(r.get("step_index"), r["planner"]) for r in rows if r.get("event") == "skill_search"]
     if not trace:
         return None
-    told = {"start": None, "observations": [], "searches": [], "steps": [], "revisions": [], "goal_observed": None, "end": None}
+    told = {"start": None, "observations": [], "searches": [], "steps": [], "revisions": [], "goal_observed": None, "end": None, "conclusion": None}
     bindings = {}
     for step, p in trace:
         kind = p.get("kind")
@@ -32,6 +32,9 @@ def planner_summary(rows):
         elif kind == "observation":
             told["observations"].append({"step_index": step, "index": p.get("index"), "focus": p.get("focus"), "facts_known": sorted(p.get("facts") or {}),
                                          "unknown": p.get("unknown"), "error": p.get("error")})
+        elif kind == "conclusion":
+            # The model's own account at the end of an episode (framework 0.12.0): what it says, as it was recorded.
+            told["conclusion"] = {"step_index": step, **{key: p.get(key) for key in ("task", "requirements", "revision_request", "evidence", "problems", "error")}}
         elif kind == "search":
             passes = []
             for one in p.get("passes") or []:
