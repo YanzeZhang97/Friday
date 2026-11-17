@@ -16,7 +16,9 @@ The result of an action says what the lifecycle did during it:
   simulator's own success flag;
 * a monitor's request cancelled the action: ``cancelled``, with the reason and
   the request -- also when the request came on the last step of the action,
-  because the program has to learn, for instance, which recovery was granted;
+  because the program has to learn, for instance, which recovery was granted.
+  The request comes with the judgement behind it: the step the monitor
+  judged, its two statuses and the deviation events it raised, bounded;
 * neither: upstream's result, unchanged.
 
 A single ``step`` keeps upstream's result and adds ``truncated`` and the public
@@ -43,7 +45,12 @@ from cap_harness.contracts import ExecutionResult, StepResult, TaskContext
 from cap_harness.errors import ErrorCode
 from cap_harness.registry import ToolRegistry, ToolSpec
 
-from friday_agent.adapters.libero_gated import GatedLiberoAdapter
+from friday_agent.adapters.libero_gated import (
+    REQUEST_EVENT_DEPTH,
+    REQUEST_EVENT_TEXT,
+    REQUEST_EVENTS,
+    GatedLiberoAdapter,
+)
 from friday_agent.isolation.loading import executor_names
 from friday_agent.lifecycle import ActionScope, Refusal
 from friday_agent.public_feedback import refused_execution_result
@@ -63,6 +70,20 @@ MOTION_TOOLS = (
     "go_home",
 )
 
+# What a request of a monitor carries, in the words of the two notes below.
+_REQUEST_NOTE = (
+    "The mapping names the ``request`` and the ``monitor`` that made it, and carries what that\n"
+    "monitor said it saw when it asked: ``judged_at_step`` (the control step it judged), its\n"
+    f"``goal_status``, its ``progress_status`` and its ``deviation_events``: the first {REQUEST_EVENTS} at most,\n"
+    f"and an event whose JSON text is longer than {REQUEST_EVENT_TEXT} characters, or that is nested more than\n"
+    f"{REQUEST_EVENT_DEPTH} levels deep, as that text cut to {REQUEST_EVENT_TEXT} characters.\n"
+    "Upstream keeps some entries out of everything a program is given, and so out of an event that\n"
+    "is a mapping: an entry whose key starts with ``_`` or reads like the name of something only a\n"
+    "simulator knows. The record keeps the event whole; the program is given it without such an\n"
+    "entry, and the mapping then lists the keys that were left out under\n"
+    "``entries_not_passed_to_a_program``, so that neither a program nor a reader of the record takes\n"
+    "an entry that was left out for one the monitor did not give."
+)
 _ACTION_NOTE = (
     "Friday: one call is one action of the episode. The result is upstream's unless the\n"
     "episode lifecycle intervened. If the episode ended before or during the call, the result\n"
@@ -70,15 +91,17 @@ _ACTION_NOTE = (
     "reason (for instance ``step_budget``, ``declared_done``, ``stop_unknown``) and no further\n"
     "control step is sent in this episode. If a monitor cancelled the action, the result has\n"
     "``ok=False`` with the error code ``cancelled``, ``error.details[\"monitor_request\"]`` tells\n"
-    "what was asked and what became of it, and a new action may follow. ``terminated`` is never\n"
-    "set: the end flag of the simulator is not available to a program."
+    "what was asked and what became of it, and a new action may follow.\n"
+    f"{_REQUEST_NOTE}\n"
+    "``terminated`` is never set: the end flag of the simulator is not available to a program."
 )
 _STEP_NOTE = (
     "Friday: a single step is an action of its own. ``truncated=True`` says that the episode\n"
     "is over: this step was the last one sent (``ok=True``) or it was not sent (``ok=False``),\n"
     "and ``diagnostics[\"episode_end\"]`` names the public reason. What a monitor asked for on\n"
-    "this step is under ``diagnostics[\"monitor_request\"]``. ``terminated`` is never set: the\n"
-    "end flag of the simulator is not available to a program."
+    "this step is under ``diagnostics[\"monitor_request\"]``.\n"
+    f"{_REQUEST_NOTE}\n"
+    "``terminated`` is never set: the end flag of the simulator is not available to a program."
 )
 _CONTEXT_NOTE = (
     "Friday: ``metadata`` carries the step budget of the episode, read from the episode\n"

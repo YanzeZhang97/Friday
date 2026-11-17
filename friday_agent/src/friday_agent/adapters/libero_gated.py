@@ -11,7 +11,10 @@
   the :class:`~friday_agent.lifecycle.EpisodeLifecycle` of the episode;
 * in ``monitored`` mode the declared monitors judge every sent step, and their
   requests cancel the action in flight, ask for a recovery, declare the task
-  done (after a bounded hold and a second look) or stop the episode as unknown;
+  done (after a bounded hold and a second look) or stop the episode as unknown.
+  A request is told -- to the public record and to the program whose action it
+  met -- with the judgement behind it: the step, the two statuses and a
+  bounded copy of the deviation events the monitor raised;
 * a record that cannot be written -- by the host sink or by the public
   recorder -- ends the episode. The program is told the kind of the record and
   the type of the exception; the text of the exception stays in
@@ -26,6 +29,8 @@ numbers obtained here are not a reproduction of the upstream interface.
 
 from __future__ import annotations
 
+import copy
+import json
 import time
 import traceback
 from collections.abc import Callable, Iterable, Mapping
@@ -33,6 +38,7 @@ from types import MappingProxyType
 from typing import Any
 
 import numpy as np
+from cap_harness import contracts as upstream_contracts
 from cap_harness.contracts import ArmCommand, Observation, RobotAction, StepResult, TaskContext
 from cap_harness.libero.adapter import CAMERA_NAMES, PRIMARY_ARM, LiberoAdapter, _load_offscreen_render_env
 
@@ -69,6 +75,69 @@ _REQUEST_ORDER = ("stop_unknown", "recover", "cancel", "observe", "declare_done"
 _SET_BY_THE_RECORD = ("record", "event", "step_index", "time_s")
 # Requests the host makes while it serves a tool call of the program: told with the index of that call.
 _STAMPED_WITH_THE_CALL = ("provider_call", "feature")
+# What a request of a monitor tells of the deviation events behind it: so many of them, and one as it is
+# only while its JSON text has at most so many characters and it is nested at most so many levels deep.
+REQUEST_EVENTS = 8
+REQUEST_EVENT_TEXT = 600
+REQUEST_EVENT_DEPTH = 8
+
+
+def _nested_beyond(value: Any, levels: int) -> bool:
+    """Whether the mappings and lists of plain data are nested more than ``levels`` deep."""
+    if not isinstance(value, dict | list):
+        return False
+    items = value.values() if isinstance(value, dict) else value
+    return levels == 0 or any(_nested_beyond(item, levels - 1) for item in items)
+
+
+def _withheld(value: Any, found: set[str]) -> None:
+    """The keys of the mappings in ``value`` that upstream keeps out of what a program is given, added to ``found``."""
+    if isinstance(value, dict):
+        for key, item in value.items():
+            if isinstance(key, str) and upstream_contracts._is_sensitive_diagnostic_key(key):
+                found.add(key)
+            else:
+                _withheld(item, found)
+    elif isinstance(value, list | tuple):
+        for item in value:
+            _withheld(item, found)
+
+
+def _grounds(update: MonitorUpdate) -> dict[str, object]:
+    """The judgement behind a request of a monitor, as it is told with the request.
+
+    It is what the monitor said it saw: the step it judged, its two statuses
+    and a plain copy of its deviation events. The copy is bounded: the first
+    :data:`REQUEST_EVENTS` events, and an event whose JSON text is longer than
+    :data:`REQUEST_EVENT_TEXT` characters, or that is nested more than
+    :data:`REQUEST_EVENT_DEPTH` levels deep, as that text cut to that length.
+    The judgement itself is in the record in full, as every judgement is.
+
+    Upstream's public view of a result drops, from every mapping a program is
+    given, the entries whose key it takes for something of the simulator. An
+    event of a monitor is made from public inputs only, but its keys are its
+    writer's, and one can read so. When an entry of an event will not reach
+    the program for that reason, its key is told under
+    ``entries_not_passed_to_a_program``: a reason that was withheld is then
+    not taken for a reason that was not given. The entry is absent when
+    nothing is withheld.
+    """
+    events: list[object] = []
+    for event in update.to_mapping()["deviation_events"][:REQUEST_EVENTS]:
+        text = json.dumps(event, sort_keys=True, ensure_ascii=False)
+        as_it_is = len(text) <= REQUEST_EVENT_TEXT and not _nested_beyond(event, REQUEST_EVENT_DEPTH)
+        events.append(event if as_it_is else text[:REQUEST_EVENT_TEXT])
+    told: dict[str, object] = {
+        "judged_at_step": update.step_index,
+        "goal_status": update.goal_status,
+        "progress_status": update.progress_status,
+        "deviation_events": events,
+    }
+    withheld: set[str] = set()
+    _withheld([event for event in events if not isinstance(event, str)], withheld)
+    if withheld:
+        told["entries_not_passed_to_a_program"] = sorted(withheld)
+    return told
 
 
 def _native_horizon(inner: Any) -> Any:
@@ -318,7 +387,7 @@ class GatedLiberoAdapter(LiberoAdapter):
 
     @property
     def monitor_requests(self) -> tuple[Mapping[str, object], ...]:
-        """What the monitors asked for in the open episode and what became of it, oldest first."""
+        """What the monitors asked for in the open episode, on what grounds and to what effect, oldest first."""
         return tuple(self._monitor_requests)
 
     def get_task_context(self) -> TaskContext:
@@ -360,10 +429,26 @@ class GatedLiberoAdapter(LiberoAdapter):
         """
         self._feature_host = host
 
-    def serving_call(self, index: int | None, name: str | None) -> None:
-        """The run entry's word on which tool call of the program the host is serving (``None``: none)."""
-        del name
+    def serving_call(self, index: int | None, name: str | None, by: Iterable[tuple[str, int]] = ()) -> None:
+        """The run entry's word on which tool call of the program the host is serving (``None``: none).
+
+        ``by`` are the functions of the program that were on the stack when it
+        made the call, outermost first, each with its line in the source. A
+        call that came from a function is written to the public record as an
+        event ``call_origin`` before the tool is run, so that the record says
+        which functions of the program issued each command. A call from the
+        top level of the source writes nothing, and nothing is written while
+        no episode is open. A row that cannot be written ends the episode,
+        like every other row, and is kept in the list of failed records.
+        """
         self._call_index = index
+        frames = [[function, line] for function, line in by]
+        if index is None or not frames or self._lifecycle is None:
+            return
+        try:
+            self.record_event("call_origin", {"call_index": index, "tool": name, "by": frames})
+        except HostFault:
+            pass  # kept in the list of failed records
 
     @property
     def call_index(self) -> int | None:
@@ -630,7 +715,7 @@ class GatedLiberoAdapter(LiberoAdapter):
         lifecycle = self._require_lifecycle()
         name = runner.spec.name
         request = update.request
-        outcome: dict[str, object] = {"request": request, "monitor": name}
+        outcome: dict[str, object] = {"request": request, "monitor": name, **_grounds(update)}
         if request in ("cancel", "observe"):
             lifecycle.cancel_action(f"{request}:{name}")
         elif request == "recover":
@@ -650,8 +735,9 @@ class GatedLiberoAdapter(LiberoAdapter):
             outcome.update(self._hold_and_look_again(runner))
         else:  # pragma: no cover - the runner only lets the declared requests through
             raise RuntimeError(f"unhandled monitor request: {request!r}")
-        self.record_event("monitor_request", outcome)
-        self._monitor_requests.append(MappingProxyType(dict(outcome)))
+        # The record, the list of the episode and the result of the step each hold a copy of their own.
+        self.record_event("monitor_request", copy.deepcopy(outcome))
+        self._monitor_requests.append(MappingProxyType(copy.deepcopy(outcome)))
         return outcome
 
     def _hold_and_look_again(self, runner: MonitorRunner) -> dict[str, object]:

@@ -689,8 +689,10 @@ The declaration may name one more function at its top level, beside `finish`:
 `conclude(facts, history, end)` is called once at every ending of an episode: when the goal was observed
 (after `finish`), when a bound was reached, when no sequence was found, when the episode was over. `facts` are
 the facts of the last observation, `history` is the list a `candidates` function is given, and `end` is the
-planner's own summary: `{{"goal_observed": true | false, "why": "...", "plans": [[...], ...], "counters": {{...}}}}`.
-It may call every tool that sends no control step; the calls count like those of a search. It returns
+planner's own summary: `{{"goal_observed": true | false, "why": "...", "episode_end": "<reason>" or null,
+"plans": [[...], ...], "counters": {{...}}}}`. `episode_end` is the public reason by which the episode ended when it
+ended while the program ran (for instance `declared_done` or `step_budget`), and `null` when the planner ended
+by itself. It may call every tool that sends no control step; the calls count like those of a search. It returns
 
 ```
 {{"task": "complete" | "incomplete" | "unknown",

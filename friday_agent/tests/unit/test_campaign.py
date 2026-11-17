@@ -192,15 +192,17 @@ def test_the_rounds_of_2026_11_14_each_have_four_hours_and_three_episodes_and_ke
     instruction of 2026-11-15, 09:49 CST, items 5, 6 and 8, on the same terms again. Round 7: the instruction of
     2026-11-15, about 19:28 CST, items 4 and 8, on the same terms once more, for the learning step that follows the
     probe of the closed loop. Round 8: the same instruction, items 7 and 8, for the reuse step: the same terms with one
-    episode more, because the first record of a task that has none is the operator's look-only collection."""
+    episode more (registered for the operator's look-only collection, which turned out to be no development reset).
+    Round 9: the instruction of 2026-11-16, about 11:52 CST, items 2 to 8, for the revision of the shared skill
+    package: two tasks and a case with a change during execution, so six hours and fourteen episodes."""
     rounds = _shipped()["development_clock"]["rounds"]
 
-    assert [entry["round"] for entry in rounds] == [2, 3, 4, 5, 6, 7, 8]
+    assert [entry["round"] for entry in rounds] == [2, 3, 4, 5, 6, 7, 8, 9]
     assert [entry["date"] for entry in rounds] == [
-        "2026-11-14", "2026-11-14", "2026-11-14", "2026-11-15", "2026-11-15", "2026-11-15", "2026-11-16",
+        "2026-11-14", "2026-11-14", "2026-11-14", "2026-11-15", "2026-11-15", "2026-11-15", "2026-11-16", "2026-11-16",
     ]
     for entry in rounds:
-        assert (entry["hours"], entry["development_episodes"]) == (4, 4 if entry["round"] == 8 else 3)
+        assert (entry["hours"], entry["development_episodes"]) == {8: (4, 4), 9: (6, 14)}.get(entry["round"], (4, 3))
         assert entry["starts_at"] == "earlier_of_first_actor_session_or_development_reset_after_readiness_checkpoint"
         assert entry["preparation_counts"] is False and entry["waiting_counts_once_started"] is True
         assert entry["previous_clock_preserved"] is True and entry["charges_and_history_retained"] is True
@@ -262,10 +264,12 @@ def test_the_search_of_a_skill_model_is_bounded_generic_and_without_a_model_or_t
 
 
 def test_the_limits_of_an_episode_from_round_5_on_are_registered_with_what_they_were():
-    """The instruction of 2026-11-15, item 3: generic resource limits, changed before collection and for both models."""
+    """The instruction of 2026-11-15, item 3: generic resource limits, changed before collection and for both models.
+    The instruction of 2026-11-16, item 5: 4,500 control steps and 450 perception requests from round 9 on, registered
+    before collection and the same for the bundles that are compared; what was run before keeps its limits."""
     limits = _shipped()["episode_limits"]
 
-    assert (limits["step_budget"], limits["native_horizon"], limits["wall_clock_s"]) == (3000, 3000, 1800.0)
+    assert (limits["step_budget"], limits["native_horizon"], limits["wall_clock_s"]) == (4500, 4500, 1800.0)
     assert limits["amendments"] == [
         {
             "date": "2026-11-15",
@@ -274,10 +278,22 @@ def test_the_limits_of_an_episode_from_round_5_on_are_registered_with_what_they_
             "registered_before_collection": True,
             "same_for_earlier_and_revised_models": True,
             "earlier_results": "kept_under_their_limits",
-        }
+        },
+        {
+            "date": "2026-11-16",
+            "from_round": 9,
+            "changed": {"step_budget": [3000, 4500], "native_horizon": [3000, 4500]},
+            "registered_before_collection": True,
+            "same_for_earlier_and_revised_models": True,
+            "earlier_results": "kept_under_their_limits",
+        },
     ]
     monitoring = _shipped()["monitoring"]
-    assert monitoring["resource_limits_amendments"][0]["changed"] == {"perception_requests_per_episode": [200, 300]}
+    assert [entry["changed"] for entry in monitoring["resource_limits_amendments"]] == [
+        {"perception_requests_per_episode": [200, 300]},
+        {"perception_requests_per_episode": [300, 450]},
+    ]
+    assert [entry["from_round"] for entry in monitoring["resource_limits_amendments"]] == [5, 9]
     # The requests a monitor may make keep their proportion to the steps of an episode.
     assert monitoring["resource_limits"]["perception_requests_per_episode"] * 2000 == 200 * limits["step_budget"]
 
@@ -305,7 +321,7 @@ def test_monitoring_parameters_are_the_declarations_own_and_the_host_reference_i
     assert monitoring["continuous_motion_measurements"] == "retained"
     assert monitoring["llm_calls_in_monitoring"] == 0
     assert monitoring["resource_limits"] == {
-        "perception_requests_per_episode": 300,
+        "perception_requests_per_episode": 450,
         "perception_timeout_s": 5.0,
         "min_steps_between_perception_requests": 5,
     }
@@ -835,3 +851,43 @@ def test_the_reuse_step_is_registered_before_collection_a_fresh_actor_a_package_
     assert step["validation_cases"] == "fixed_in_the_host_registration_before_the_actor_session"
     assert step["validation_window"] == "frozen_checks_stage_of_round_8" and step["session_started_by_a_bundle"] is False
 
+
+
+
+def test_the_revision_of_the_shared_package_is_registered_before_collection_with_its_limits_and_how_reuse_is_read():
+    """The instruction of 2026-11-16, about 11:52 CST (PROJECT.md D55), items 2 to 8."""
+    shipped = _shipped()
+    step = shipped["closed_loop"]["shared_revision"]
+
+    assert (step["round"], step["date"]) == (9, "2026-11-16") and 9 in [entry["round"] for entry in shipped["development_clock"]["rounds"]]
+    assert step["tasks"] == ["libero_goal_swap:0", "libero_goal_swap:2"]
+    assert step["plans"] == ["drawer-collection", "bottle-on-cabinet-collection"]
+    # Item 2: the actor says which assumptions limit the package; nothing of ours and nothing host-only is supplied.
+    assert step["assumptions_identified_by"] == "the_actor" and step["shared_artifact_revised_by"] == "the_actor"
+    assert step["diagnosis_abstraction_formulas_thresholds_or_repair_supplied"] is False
+    assert step["host_only_information_supplied"] is False
+    # Items 3 and 6: one frozen package for both tasks; reuse is read from execution, helpers alone are not reuse of the
+    # skill, and no call of an unsuitable function is asked for. The result of round 8 stays.
+    assert step["shared_implementation_and_model"] == "one_frozen_package_for_both_tasks"
+    assert step["task_goals_and_parameter_bindings"] == "may_differ"
+    assert step["reuse_read_from"] == "execution_evidence_of_which_function_issued_each_command"
+    assert step["calling_shared_helpers_alone_counts_as_reuse"] is False and step["legacy_function_calls_forced"] is False
+    assert step["result_of_round_8_under_its_rule"] == "kept"
+    # Item 5: the limits of the round are the campaign's, nothing extends them, and an earlier bundle that is compared
+    # runs as a derived bundle with its declared shares raised; what was run before keeps its limits.
+    assert step["per_episode_limits"] == {
+        "step_budget": shipped["episode_limits"]["step_budget"],
+        "perception_requests_per_episode": shipped["monitoring"]["resource_limits"]["perception_requests_per_episode"],
+    } == {"step_budget": 4500, "perception_requests_per_episode": 450}
+    assert step["automatic_extension_of_limits"] is False and step["earlier_results"] == "kept_under_their_limits"
+    assert step["compared_earlier_bundles"].startswith("labelled_derived_bundles")
+    # Item 4: what the framework corrects is recorded apart from what the actor learned.
+    assert step["framework_corrections_recorded_apart_from_learned_revisions"] is True
+    # Items 6 and 7: fresh starts, both bundles on each, one case with a change during execution and its two controls,
+    # and the budget of the recovery checked before registration.
+    assert step["validation_starts"] == "fresh_registered_apart_and_handed_to_no_role" and step["bundles_on_each_case"] == 2
+    assert step["change_during_execution_cases"] == 1 and step["controls_of_the_change"] == ["unchanged", "irrelevant_change"]
+    assert step["budget_of_the_recovery_checked_before_registration"] is True
+    # Item 8: what is reported apart, and what is outside the round.
+    assert step["reported_apart"] == ["task_completion", "declarations", "object_effects", "reuse", "resource_costs"]
+    assert step["broad_baselines"] == "not_run" and step["session_started_by_a_bundle"] is False and step["report_session"] is False

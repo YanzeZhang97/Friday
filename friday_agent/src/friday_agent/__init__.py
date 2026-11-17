@@ -264,8 +264,66 @@ name: in round 8 one such variable made it count five functions (50 lines)
 as reused that the session does not use. A function's parameters and the
 names it binds are now its own. Nothing that runs an episode is changed, and
 a package is selected and copied as before.
+
+Version 0.14.0 (2026-11-16) is for the round in which an actor revises a
+skill package that two tasks share (the user's instruction of 2026-11-16,
+about 11:52 CST; PROJECT.md D55; ``closed_loop.shared_revision``, round 9).
+Everything in it is the framework's: none of it is something an agent
+learned, and a report keeps it apart from what an actor revised (item 4 of
+the instruction: "Record framework corrections separately from learned
+revisions").
+
+Corrections of what the framework provides ("reliable observations,
+cancellation and reason propagation, termination reporting, bounded search,
+and execution interfaces"):
+
+- The grounds of a cancellation reach the program. When a monitor's request
+  cancels an action, ``error.details["monitor_request"]`` of that action's
+  result now carries what the monitor said in that judgement
+  (``judged_at_step``, ``goal_status``, ``progress_status`` and its
+  ``deviation_events``, bounded) beside the request and the monitor's name.
+  Until now a program learned which monitor had asked and not why, so no
+  program could tell one reason from another without looking again itself.
+  What a program does with a reason stays the program's.
+- The planner says how an episode ended. Its ``end`` row, and the ``end`` a
+  model's ``conclude`` is given, carry ``episode_end``: the public reason by
+  which the episode ended when it ended during the program
+  (``declared_done``, ``step_budget``, ...), or nothing when the planner
+  ended by itself. Round 8 froze a bundle on an end row that said "the
+  episode ended" where the episode had been declared done.
+- ``development.limit_changes`` tells the amendments of the latest round
+  that amended anything, and no longer the last amendment of each list
+  whichever round it was of.
+
+Additions:
+
+- The origin of every tool call. The program worker sends, with each call,
+  the functions of the program that are on the call stack, and the public
+  record keeps them (``call_origin``). ``skill_package.execution_record``
+  reads from them which functions sent the control steps of each executed
+  skill and whether each is a function of the package or of a task's own
+  program: reuse is read from execution, not from a count of calls.
+- A package shared by several tasks. A package can hold the entries of the
+  declaration for the skills it shares; a task's declaration takes one by
+  its name and gets the entry as it is
+  (``skill_package.expand_declaration``, ``development.declaration_of_session``);
+  a task's part may not replace a function of a shared package
+  (``development.shared_refusals``). ``shared_round`` prepares a session
+  that revises such a package for two tasks at once and splits what it
+  hands over into one registered package and one part for each task.
+  ``skill_package.remainder`` takes out of a program what a package holds of
+  it; ``skill_package.package_diff`` tells what became of each function of
+  an earlier package.
+- The limits of an episode from round 9 on: 4,500 control steps and 450
+  perception requests of its monitors, registered before collection and the
+  same for the bundles that are compared. A ninth development round of six
+  hours and fourteen episodes.
+- A third kind of registered perturbation,
+  ``standing_object_shifted_in_motion``: a standing thing is displaced once
+  the hand has travelled a registered distance, that is while a motion of
+  the robot is under way, whatever step that motion starts at. Host-only.
 """
 
-FRAMEWORK_VERSION = "0.13.2"
+FRAMEWORK_VERSION = "0.14.0"
 
 __all__ = ["FRAMEWORK_VERSION"]

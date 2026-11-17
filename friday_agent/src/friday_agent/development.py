@@ -47,6 +47,14 @@ actor on a task it has not worked on): what runs for it is the source
 assembled from the registered package and its own program
 (:func:`program_of_session`), and what became of each function of the
 package is written beside it.
+
+Framework 0.14.0: a package can be shared by several tasks
+(:mod:`friday_agent.shared_round`). The declaration that runs for a session
+whose declaration takes skills from its package is the one with the entries
+of the registered package written in (:func:`declaration_of_session`), a
+registered package is kept with the digest of those entries, and a part of
+a task that would replace a function of a shared package is refused before
+an episode (:func:`shared_refusals`).
 """
 
 from __future__ import annotations
@@ -514,7 +522,7 @@ steps while the monitor looks (the tool `step` sends one).
 | `request` | What happens |
 | --- | --- |
 | `continue` | nothing: the action goes on |
-| `cancel` and `observe` | the action in flight is cancelled. Its result has `ok=False` with the error code `cancelled`, `error.details["monitor_request"]` names the request and the monitor, and the program goes on with its next statement |
+| `cancel` and `observe` | the action in flight is cancelled. Its result has `ok=False` with the error code `cancelled`, and the program goes on with its next statement. `error.details["monitor_request"]` names the request and the monitor and carries what the monitor said in that judgement: `judged_at_step`, `goal_status`, `progress_status` and `deviation_events` (at most the first 8; an event longer than 600 characters is cut). An entry of an event whose key starts with `_`, or reads like the name of something only a simulator knows, is not passed on to a program; its key is then listed under `entries_not_passed_to_a_program`, in the record too (`api.md`, at the tools that send control steps). The monitor's reason reaches the program this way: what a program does with it is the program's |
 | `declare_done` | see above: cancel, hold, one more check, then the episode ends as declared done or the declaration is withdrawn |
 | `stop_unknown` | the action is cancelled and the episode ends (`stop_unknown`): no further control step is sent |
 | `recover` | needs an entry of `recovery_map`. {recovery} |
@@ -747,6 +755,11 @@ def register_package(
             tool_names = _handed_tools(where, from_session)
     checked = skill_package.check_package(source_dir, program_text, tuple(tool_names or ()))
     problems = list(checked["problems"])
+    try:
+        shared = sorted(skill_package.shared_entries(source_dir))  # the skills it shares, when it has entries (0.14.0)
+    except ValueError as refused:
+        shared = []
+        problems.append(str(refused))
     if from_session is not None and checked["from_session"] not in (None, from_session):
         problems.append(f"the package says it was selected from session {checked['from_session']}; it is registered as selected from session {from_session}")
     if problems:
@@ -767,6 +780,9 @@ def register_package(
         "from_session": package.from_session,
         "source": str(source_dir),
         "manifest_sha256": hashlib.sha256(manifest).hexdigest(),
+        # The entries of a declaration the package holds are not in its manifest: their digest is kept beside it.
+        "model_entries_sha256": skill_package.entries_sha256(target),
+        "shared_skills": shared,
         "files": [file.path for file in package.files],
         "check": checked,
         "by": by,
@@ -831,6 +847,96 @@ def program_of_session(where: Places, session: str) -> Path:
         },
     )
     return target
+
+
+def declaration_of_session(where: Places, session: str) -> Path | None:
+    """The declaration that runs for what the actor of ``session`` handed over; None when it handed over none.
+
+    Its ``skill_model.json`` as the host took it; or, for a session that was
+    given a skill package and whose declaration takes skills from it
+    (``{"shared": "<name>"}``; framework 0.14.0), the declaration with the
+    entries of the registered package written in
+    (:func:`friday_agent.skill_package.expand_declaration`). That one is
+    kept under the session's host directory, beside the assembled source,
+    with what was taken. The package has to be the one the session was
+    handed: its manifest to the byte, and its entries when the session's
+    manifest names their digest. ``ValueError`` when it is not, or when a
+    reference cannot be resolved; the text is about the hand-over.
+    """
+    directory = _session_dir(where, session)
+    declaration = directory / "actor_out" / skill_models.MODEL_FILE
+    if not declaration.is_file():
+        return None
+    handover = directory / "handover.json"
+    named = json.loads(handover.read_text(encoding="utf-8")).get("package") if handover.is_file() else None
+    if not named:
+        return declaration
+    package_dir, _package, digest = _handed_package(where, named["label"])
+    if digest != named["manifest_sha256"]:
+        raise ValueError(f"the package registered under {named['label']} is not the one session {session} was handed: nothing is planned")
+    text = declaration.read_text(encoding="utf-8")
+    expanded, told = skill_package.expand_declaration(text, package_dir)
+    if named.get("model_entries_sha256") is not None and told["entries_sha256"] != named["model_entries_sha256"]:
+        raise ValueError(f"the entries of the package registered under {named['label']} are not those session {session} was handed: nothing is planned")
+    if not told["shared"]:
+        return declaration
+    target = directory / ASSEMBLED_DIR / skill_models.MODEL_FILE
+    if not target.is_file() or target.read_text(encoding="utf-8") != expanded:
+        _private_bytes(target, expanded.encode("utf-8"))
+    _private_json(
+        directory / ASSEMBLED_DIR / "declaration_record.json",
+        {
+            "session": session,
+            "package_label": named["label"],
+            "declaration_sha256": hashlib.sha256(text.encode("utf-8")).hexdigest(),
+            "expanded_sha256": hashlib.sha256(expanded.encode("utf-8")).hexdigest(),
+            **told,
+        },
+    )
+    return target
+
+
+def shared_refusals(where: Places, session: str) -> list[str]:
+    """Why the part of a task cannot run with the shared package it names, as texts about the hand-over; empty when it can (0.14.0).
+
+    For a session directory that holds one task's part of a shared hand-over
+    (:func:`friday_agent.shared_round.split_hand_over`): its ``program.py``
+    may not define a function under the name of a function of the package,
+    and may not bind again, at its top level, a name the package binds at
+    its top level (a constant, a table, the state its functions keep). What
+    is shared is then the same code reading the same constants in every task
+    that runs it; what differs between tasks goes through a binding, a fact
+    or a function of the task. A session of another scope is not held to
+    this: what it defines again replaces what its package has, as before.
+    """
+    directory = _session_dir(where, session)
+    handover = directory / "handover.json"
+    named = json.loads(handover.read_text(encoding="utf-8")).get("package") if handover.is_file() else None
+    program = directory / "actor_out" / "program.py"
+    if not named or named.get("shared") is not True or not program.is_file():
+        return []
+    package_dir, _package, _digest = _handed_package(where, named["label"])
+    declaration = directory / "actor_out" / skill_models.MODEL_FILE
+    text = program.read_text(encoding="utf-8")
+    try:
+        record = skill_package.reuse_record(package_dir, text, declaration.read_text(encoding="utf-8") if declaration.is_file() else None)
+        rebound = skill_package.rebound_names(package_dir, text)
+    except ValueError:
+        return []  # a program that does not parse: the check of the program says what is wrong with it
+    found: list[str] = []
+    if record["rewritten"]:
+        found.append(
+            "program.py: " + ", ".join(f"`{name}`" for name in record["rewritten"]) + ": the shared package defines a function of this name. "
+            "The part of a task may not replace a function of the shared package: give the task's function a name of its own, or change "
+            "the function in the package for every task (skill_guide.md, section 12)"
+        )
+    if rebound:
+        found.append(
+            "program.py: " + ", ".join(f"`{name}`" for name in rebound) + ": the shared package binds this name at its top level. The part "
+            "of a task may not bind it again: what differs between tasks goes through a role or a parameter of a binding, a fact, or a "
+            "function of the task that the shared code calls (skill_guide.md, section 12)"
+        )
+    return found
 
 
 # --------------------------------------------------------------------------------- prepare
@@ -1443,8 +1549,9 @@ def skill_model_fields(where: Places, session: str, *, ordering: str, bounds: Bo
     asked = handover.is_file() and json.loads(handover.read_text(encoding="utf-8")).get("skill_model") is True
     if not asked:
         return {}
-    declaration = directory / "actor_out" / skill_models.MODEL_FILE
-    if not declaration.is_file():
+    # Its skill_model.json, or the declaration with the entries of the shared package written in (framework 0.14.0).
+    declaration = declaration_of_session(where, session)
+    if declaration is None:
         raise ValueError(f"the session had to hand over a skill model and handed over no {skill_models.MODEL_FILE}: no episode is planned")
     if bounds is None:
         raise ValueError("an episode of a skill model is planned with the bounds of the campaign")
@@ -1674,6 +1781,8 @@ def freeze_bundle(
         path = kept / name
         if name == "program.py" and path.is_file():
             path = program_of_session(where, session)  # with a package: the assembled source, which is what ran
+        elif name == skill_models.MODEL_FILE and path.is_file():
+            path = declaration_of_session(where, session)  # with shared skills: the declaration with their entries, which is what ran
         digests[field] = hashlib.sha256(path.read_bytes()).hexdigest() if path.is_file() else None
     handover_path = _session_dir(where, session) / "handover.json"
     package_named = json.loads(handover_path.read_text(encoding="utf-8")).get("package") if handover_path.is_file() else None
@@ -1697,7 +1806,13 @@ def freeze_bundle(
         **digests,
         **({"bundle_hash_by_ordering": orderings, "search_bounds": ran.get("search_bounds")} if orderings else {}),
         # The skill package the frozen program was assembled with, by its label and the digest of its manifest.
-        **({"package": {key: package_named[key] for key in ("label", "name", "manifest_sha256")}} if package_named else {}),
+        # With a shared package also the digest of its entries of the declaration (framework 0.14.0): two bundles that
+        # name the same two digests run the same shared implementation and the same shared model.
+        **(
+            {"package": {key: package_named[key] for key in ("label", "name", "manifest_sha256", "model_entries_sha256", "shared") if key in package_named}}
+            if package_named
+            else {}
+        ),
         "by": by,
         "note": note,
         "time": time.time(),
@@ -2228,22 +2343,36 @@ _LIMIT_NAMES = {
 }
 
 
-def limit_changes(campaign: Mapping[str, Any]) -> tuple[tuple[str, Any, Any], ...]:
+def limit_changes(campaign: Mapping[str, Any], *, from_round: int | None = None) -> tuple[tuple[str, Any, Any], ...]:
     """The limits the newest amendments of the campaign raised, each as (what it bounds, before, now).
 
     Read from the amendments the campaign lists for the limits of an episode,
     for the monitors' perception and for the bounds of the search: what an
     actor that wrote its hand-over under the earlier values is told. A limit
     an actor never sees (the horizon of the simulator) is left out.
+
+    The newest amendments are those of the latest round that amended
+    anything, or of ``from_round`` when it is given. Until framework 0.14.0
+    the last amendment of each of the three lists was taken, whichever round
+    it was of: once one list is amended in a later round than another, that
+    would tell an actor of a change of the other that is not new.
     """
+    lists = [
+        campaign[section].get(key) or ()
+        for section, key in (("episode_limits", "amendments"), ("monitoring", "resource_limits_amendments"), ("skill_search", "bounds_amendments"))
+    ]
+    rounds = [amendment["from_round"] for amendments in lists for amendment in amendments]
+    if not rounds:
+        return ()
+    wanted = max(rounds) if from_round is None else from_round
     found: list[tuple[str, Any, Any]] = []
-    for section, key in (("episode_limits", "amendments"), ("monitoring", "resource_limits_amendments"), ("skill_search", "bounds_amendments")):
-        amendments = campaign[section].get(key) or ()
-        if not amendments:
-            continue
-        for name, (before, now) in amendments[-1]["changed"].items():
-            if name in _LIMIT_NAMES:
-                found.append((_LIMIT_NAMES[name], before, now))
+    for amendments in lists:
+        for amendment in amendments:
+            if amendment["from_round"] != wanted:
+                continue
+            for name, (before, now) in amendment["changed"].items():
+                if name in _LIMIT_NAMES:
+                    found.append((_LIMIT_NAMES[name], before, now))
     return tuple(found)
 
 
@@ -2622,6 +2751,7 @@ def main(arguments: list[str] | None = None) -> int:
         tool_names = _real_documentation(seed_plan)[1]
     refusals = hand_over_refusals(plan, tool_names)
     refusals += account_refusals(_session_dir(where, options.session), plan)
+    refusals += shared_refusals(where, options.session)
     rejected = "\n".join(refusals) if refusals else None
     if options.command == "hand-over-check":
         # What is wrong with the hand-over as it stands, without planning an episode: texts about the hand-over only.

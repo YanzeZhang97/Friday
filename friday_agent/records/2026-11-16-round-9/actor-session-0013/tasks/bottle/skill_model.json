@@ -1,0 +1,36 @@
+{
+ "schema": 1,
+ "task": "Put the wine bottle on the top of the drawer",
+ "facts": {
+  "joints": "seven joint angles of the arm, rad, read from the robot state at the observation",
+  "ee": "hand position [x, y, z] in robot_base, m, read from the robot state",
+  "gripper": "gripper reading, 0 closed .. 1 open, read from the robot state",
+  "held": "true when the gripper reading lies between HOLD_MIN 0.04 and 0.75 (closed on something); 0002: 0.175-0.179 while the bottle was held",
+  "bottle": "the wine bottle as seen: best agentview 'wine bottle' mask (score >= 0.30) whose points within 0.06 m of their median look upright or lying; {x, y (median, x less 0.012 when upright), bottom (3rd percentile z), top (98th percentile z), height, spread, upright, lying, score, n}, robot_base, m; null when none",
+  "bottles": "every upright or lying 'wine bottle' mask of the same look (best 5, score >= 0.30, masks within 0.03 m merged), best score first: [{x, y, top, bottom, standing (= upright), lying, height, score}], robot_base, m; the facts the shared skill relocate_bottle reads; null when the segmentation did not answer",
+  "bottle_where": "where the bottle is: in_hand (held while the shared skill holds it; never between skills), lying, cabinet_top, table (bottom <= 0.05 m), raised, or null",
+  "cabinet_top": "the flat top of the drawer cabinet: the densest 2 cm height band (between 0.10 and 0.50 m) of the agentview mask of 'cabinet' (else 'drawer', 'wooden cabinet', 'black cabinet'); {z, x, y (median), x_lo, x_hi, y_lo, y_hi (5th/95th percentiles), n, frac, prompt, score, grid: {x0, y0, cell 0.02, occ: the 2 cm cells holding >= 2 band points}}, robot_base, m; null when no mask has such a band",
+  "bottle_on_top": "true when the bottle is upright, its bottom within -0.03/+0.05 m of cabinet_top.z and its x, y inside the top's extents widened by 0.03 m; false when the bottle is seen elsewhere; null when not known",
+  "others": "other objects for clearance and unwanted-change checks: the best agentview mask with score >= 0.25 for each of 'bowl', 'plate', 'cream cheese' (tracked) and 'wine rack' (height only); {name, tracked, x, y, z50, top (95th percentile z), h, r (half the larger 5..95 percentile spread in x or y), score, n}",
+  "changes": "tracked others whose median moved more than 0.04 m, or whose height changed, or that were not seen, since the previous observation, and the wine bottle seen lying where it stood upright before (kind toppled); each with the closest approach of the hand path read in between ('robot' under 0.20 m)",
+  "moved": "origins [x, y] of this episode's relocations with nothing bottle-like within 0.03 m now (package relocation_facts); [] at the start",
+  "placed": "for each place a relocation of this episode used and an observation saw occupied: [x, y] of the standing bottle-like thing nearest to it within 0.05 m now (package relocation_facts); [] at the start; null when the segmentation did not answer"
+ },
+ "observe": "observe",
+ "goal": {
+  "check": "goal_check",
+  "meaning": "holds when bottle_on_top is true and held is not true; unknown when bottle_on_top is null"
+ },
+ "finish": "wb_finish",
+ "conclude": "conclude",
+ "skills": [
+  {
+   "shared": "relocate_bottle",
+   "needed_by": {
+    "relocated": [
+     "goal"
+    ]
+   }
+  }
+ ]
+}

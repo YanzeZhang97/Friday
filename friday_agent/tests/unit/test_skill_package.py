@@ -10,7 +10,8 @@ import json
 
 import pytest
 
-from friday_agent import skill_package
+from friday_agent import skill_model, skill_package
+from friday_agent.isolation.planner import Bounds
 from friday_agent.skill_package import assemble, check_package, load_package, relocate, reuse_record
 
 TOOLS = ("get_robot_state", "move_to_joints", "segment_text")
@@ -397,3 +398,227 @@ def test_a_program_that_does_not_parse_has_no_reuse_record(tmp_path):
         reuse_record(directory, "def broken(:\n", MODEL)
     with pytest.raises(ValueError, match="not a usable skill package"):
         reuse_record(tmp_path, ACTOR, MODEL)
+
+
+# ------------------------------------------------------------ a package shared by several tasks (0.14.0)
+SETTLE = {
+    "name": "settle",
+    "does": "turns the dial to a target",
+    "roles": {},
+    "parameters": {"target": "an angle"},
+    "candidates": "settle_candidates",
+    "conditions": [{"name": "in_range", "claim": "c", "kind": "required", "basis": "definition", "check": "in_range", "support": [], "counterexamples": [], "scope": "s"}],
+    "effects": [{"name": "angle", "claim": "c", "predict": "settle_predict", "tolerance": 0.01, "needed_by": ["goal"], "support": [], "counterexamples": [], "scope": "s"}],
+    "execute": "settle",
+    "checks": {"progress": [], "completion": None, "deviation": None},
+    "cost_steps": 20,
+}
+OWN_SKILL = {**SETTLE, "name": "ring", "does": "rings the bell", "execute": "ring"}
+
+
+def _shared(tmp_path, entries=None, name="shared"):
+    directory = package(tmp_path, name=name)
+    (directory / "skill_model.json").write_text(entries if isinstance(entries, str) else json.dumps({"schema": 1, "skills": [SETTLE] if entries is None else entries}))
+    return directory
+
+
+def _task(*skills) -> str:
+    return json.dumps({"schema": 1, "task": "t", "facts": {"angle": "a"}, "observe": "observe", "goal": {"check": "near", "meaning": "m"}, "finish": None, "skills": list(skills)}, indent=1)
+
+
+def test_the_entries_a_package_shares_are_read_by_the_name_of_the_skill(tmp_path):
+    assert skill_package.shared_entries(package(tmp_path)) == {} and skill_package.entries_sha256(tmp_path / "package") is None
+    directory = _shared(tmp_path)
+
+    assert skill_package.shared_entries(directory) == {"settle": SETTLE}
+    assert skill_package.entries_sha256(directory) == hashlib.sha256((directory / "skill_model.json").read_bytes()).hexdigest()
+    assert skill_package.shared_entries(_shared(tmp_path, json.dumps([SETTLE]), "list")) == {"settle": SETTLE}  # the list alone
+    for number, (entries, said) in enumerate(
+        [
+            ("{not json", "is not JSON"),
+            (json.dumps({"skills": [SETTLE], "task": "t"}), "unknown entry task"),
+            (json.dumps({"skills": {"settle": SETTLE}}), "`skills` is a list"),
+            (json.dumps({"skills": [{"does": "x"}]}), "each an object with a `name`"),
+            (json.dumps({"skills": [SETTLE, SETTLE]}), "settle: a shared skill is entered once"),
+        ]
+    ):
+        with pytest.raises(ValueError, match=said):
+            skill_package.shared_entries(_shared(tmp_path, entries, f"bad{number}"))
+
+
+def test_a_declaration_takes_a_shared_skill_by_its_name_and_gets_the_entry_as_it_is(tmp_path):
+    directory = _shared(tmp_path)
+    without = _task(OWN_SKILL)
+
+    # No reference: the declaration that runs is the one that was written, to the byte.
+    assert skill_package.expand_declaration(without, directory) == (without, {"shared": [], "own": ["ring"], "entries_sha256": skill_package.entries_sha256(directory)})
+    assert skill_package.expand_declaration(without, None)[1]["entries_sha256"] is None
+    assert skill_package.expand_declaration("{not json", directory)[0] == "{not json"  # the check of a declaration says what is wrong
+
+    expanded, told = skill_package.expand_declaration(_task(OWN_SKILL, {"shared": "settle"}), directory)
+
+    ran = json.loads(expanded)
+    assert told["shared"] == ["settle"] and told["own"] == ["ring"]
+    assert ran["skills"] == [OWN_SKILL, SETTLE] and ran["task"] == "t" and expanded.endswith("\n")
+    # The same text for the same inputs: the digest of what runs names the entry of the package.
+    assert skill_package.expand_declaration(_task(OWN_SKILL, {"shared": "settle"}), directory)[0] == expanded
+
+
+def test_what_rests_on_an_effect_of_a_shared_skill_is_said_by_the_task_and_nothing_else_can_be_set_from_it(tmp_path):
+    directory = _shared(tmp_path)
+
+    expanded, _told = skill_package.expand_declaration(_task(OWN_SKILL, {"shared": "settle", "needed_by": {"angle": ["ring.in_range"]}}), directory)
+
+    effect = json.loads(expanded)["skills"][1]["effects"][0]
+    assert effect == {**SETTLE["effects"][0], "needed_by": ["ring.in_range"]}
+    assert skill_package.shared_entries(directory)["settle"]["effects"][0]["needed_by"] == ["goal"]  # the package is as it was
+    for reference, said in (
+        ({"shared": "turn_back"}, "the package shares no skill `turn_back`; its `skill_model.json` has: settle"),
+        ({"shared": "settle", "cost_steps": 5}, "cost_steps cannot be set from a task: change the entry of the package"),
+        ({"shared": "settle", "needed_by": {"speed": ["goal"]}}, "`settle` has no effect speed; it has: angle"),
+        ({"shared": "settle", "needed_by": ["goal"]}, "`needed_by` maps an effect"),
+    ):
+        with pytest.raises(ValueError, match=said):
+            skill_package.expand_declaration(_task(OWN_SKILL, reference), directory)
+    with pytest.raises(ValueError, match="`settle` is taken twice"):
+        skill_package.expand_declaration(_task({"shared": "settle"}, {"shared": "settle"}), directory)
+    # A skill of the task under the name of a shared one would be a second version of what is shared.
+    with pytest.raises(ValueError, match="settle: the package shares a skill of this name"):
+        skill_package.expand_declaration(_task({**OWN_SKILL, "name": "settle"}), directory)
+    with pytest.raises(ValueError, match="the package shares no skill `settle`"):  # a package without entries
+        skill_package.expand_declaration(_task({"shared": "settle"}), package(tmp_path, name="plain"))
+
+
+def test_the_remainder_of_a_program_is_what_a_package_does_not_hold_of_it_and_the_two_assemble_to_the_same_definitions(tmp_path):
+    near_only = CHECKS.split("\n\n\ndef unused_helper")[0] + "\n"
+    directory = package(tmp_path, files={"dial.py": DIAL, "checks.py": near_only})
+
+    text, told = skill_package.remainder(SOURCE, directory)
+
+    assert told == {
+        "package": "dial",
+        "functions_left_out": ["reading", "turn", "near"],  # `reading` has a docstring in the program and none in the package
+        "statements_left_out": 2,
+        "functions_kept": ["whole_task"],
+        "statements_kept": 1,
+        "differing": [],
+        "lines": 7,
+    }
+    assert text == "def whole_task():\n    turn(0.1)\n    turn(0.2)\n    return near(reading(), 0.3)\n\n\nresult = whole_task()\n"
+    same = skill_package.same_definitions(SOURCE, assemble(directory, text))
+    assert same == {
+        "same": True,
+        "functions_only_in_the_first": [],
+        "functions_only_in_the_second": [],
+        "functions_defined_otherwise": [],
+        "statements_only_in_the_first": 0,
+        "statements_only_in_the_second": 0,
+    }
+    # A function the package defines otherwise stays in the remainder, where it replaces the one of the package as before.
+    other, said = skill_package.remainder(SOURCE.replace("reading() + by", "reading() + 2 * by"), directory)
+    assert said["differing"] == ["turn"] and "def turn(by):" in other and said["functions_left_out"] == ["reading", "near"]
+    different = skill_package.same_definitions(SOURCE, assemble(package(tmp_path, name="full"), text))
+    assert different["same"] is False and different["functions_only_in_the_second"] == ["unused_helper"]
+
+
+def test_what_became_of_each_function_of_a_package_in_a_revised_one_is_told(tmp_path):
+    earlier = package(tmp_path, name="earlier")
+    revised = package(
+        tmp_path,
+        name="revised",
+        files={
+            "dial.py": DIAL.replace("reading() + by", "reading() + by * GAIN").replace("LIMIT = 0.5", "LIMIT = 0.5\nGAIN = 1.0"),
+            "checks.py": CHECKS.split("\n\n\ndef unused_helper")[0] + "\n\n\ndef far(a, b):\n    return not near(a, b)\n",
+        },
+    )
+
+    told = skill_package.package_diff(earlier, revised)
+
+    assert (told["identical"], told["changed"], told["removed"], told["new"]) == (["near", "reading"], ["turn"], ["unused_helper"], ["far"])
+    assert told["lines"]["identical"] == 4 and told["lines"]["changed_earlier"] == told["lines"]["changed_revised"] == 3
+    assert told["lines"]["removed"] == 2 and told["lines"]["new"] == 2
+    assert told["statements_at_the_top_level"] == {"in_both": 2, "earlier_only": 0, "revised_only": 1}
+    assert told["files"] == {"earlier": ["dial.py", "checks.py"], "revised": ["dial.py", "checks.py"]}
+    same = skill_package.package_diff(earlier, earlier)
+    assert same["changed"] == same["removed"] == same["new"] == [] and len(same["identical"]) == 4
+
+
+def _origin(index, tool, *frames):
+    return {"record": "event", "event": "call_origin", "call_index": index, "tool": tool, "by": [list(frame) for frame in frames]}
+
+
+def _steps(index, action, number, phase="action"):
+    return [{"record": "step", "call_index": index, "action": action, "phase": phase} for _ in range(number)]
+
+
+def _planner(kind, **fields):
+    return {"record": "event", "event": "skill_search", "planner": {"kind": kind, **fields}}
+
+
+def test_which_functions_sent_the_control_steps_of_a_skill_is_read_from_the_origins_of_its_calls(tmp_path):
+    directory = package(tmp_path)
+    program = "def ring(facts, binding):\n    turn(0.1)\n    return move_to_joints([0.0])\n\n\ndef settle_all(facts, binding):\n    return settle(binding)\n"
+    source = skill_model.compose(assemble(directory, program), json.dumps(skill_model.example_model()), ordering="guided", bounds=Bounds())
+    parts = skill_package.parts_of(source)
+    line_of = {text.split("(")[0].replace("def ", ""): number for number, text in enumerate(source.splitlines(), start=1) if text.startswith("def ")}
+
+    assert [name for _first, name in parts] == ["package/dial.py", "package/checks.py", "program.py", "planner"]
+    assert skill_package.part_of_line(parts, line_of["turn"] + 2) == "package/dial.py" and skill_package.part_of_line(parts, line_of["ring"] + 1) == "program.py"
+    assert skill_package.part_of_line(parts, len(source.splitlines())) == "planner"
+    assert skill_package.parts_of("def alone():\n    return 1\n") == [(1, "program.py")]  # a source that was not assembled
+
+    turn, ring = (line_of["turn"] + 2, line_of["ring"] + 1)
+    rows = [
+        _origin(0, "get_robot_state", ("observe", 3)),  # no control step: not counted
+        _planner("step_start", index=0, skill="settle", key="settle|a"),
+        _origin(1, "move_to_joints", ("turn", turn)),
+        *_steps(1, "move_to_joints", 40),
+        _origin(2, "close_gripper", ("turn", turn)),
+        *_steps(2, "close_gripper", 12),
+        *_steps(2, "hold", 10, phase="hold"),  # the host's own steps belong to no function
+        _planner("step", index=0, skill="settle", execution={"status": "done"}, judgement="as_predicted"),
+        _planner("step_start", index=1, skill="ring", key="ring|b"),
+        _origin(3, "move_to_joints", ("ring", ring), ("turn", turn)),
+        *_steps(3, "move_to_joints", 30),
+        _origin(4, "move_to_joints", ("ring", ring + 1)),
+        *_steps(4, "move_to_joints", 5),
+        _planner("step", index=1, skill="ring", execution={"status": "cancelled"}, judgement="failed"),
+        _origin(5, "step", ("finish_up", ring)),
+        *_steps(5, "step", 3),
+    ]
+
+    told = skill_package.execution_record(rows, source, shared_skills=("settle",))
+
+    assert told["calls_with_an_origin"] == 6 and told["parts"] == ["package/dial.py", "package/checks.py", "program.py", "planner"]
+    shared, own = told["executed"]
+    assert (shared["skill"], shared["shared_entry"], shared["execute_function"], shared["execute_part"]) == ("settle", True, "turn", "package/dial.py")
+    assert (shared["motion_calls"], shared["control_steps"]) == (2, 52) == (shared["motion_calls_by_package_functions_only"], shared["control_steps_by_package_functions_only"])
+    assert (shared["status"], shared["judgement"]) == ("done", "as_predicted")
+    assert shared["gripper"] == [{"tool": "close_gripper", "call_index": 2, "control_steps": 12, "by": [["turn", "package/dial.py"]]}]
+    assert shared["functions"] == [{"function": "turn", "part": "package/dial.py", "motion_calls": 2, "control_steps": 52}]
+    # A skill of the task that calls a helper of the package: the helper is of the package, the skill is not.
+    assert (own["skill"], own["shared_entry"], own["execute_function"], own["execute_part"]) == ("ring", False, "ring", "program.py")
+    assert (own["motion_calls"], own["control_steps"]) == (2, 35) and own["motion_calls_by_package_functions_only"] == 0 == own["control_steps_by_package_functions_only"]
+    assert own["functions"] == [
+        {"function": "ring", "part": "program.py", "motion_calls": 2, "control_steps": 35},
+        {"function": "turn", "part": "package/dial.py", "motion_calls": 1, "control_steps": 30},
+    ]
+    assert (own["status"], own["judgement"]) == ("cancelled", "failed")
+    outside = told["outside_an_executed_skill"]
+    assert (outside["motion_calls"], outside["control_steps"], outside["execute_function"]) == (1, 3, "finish_up")
+
+
+def test_a_record_without_origins_claims_nothing_about_who_sent_a_step():
+    rows = [
+        _planner("step_start", index=0, skill="settle", key="k"),
+        *_steps(7, "move_to_pose", 20),
+        *_steps(8, "close_gripper", 10),
+        _planner("step", index=0, skill="settle", execution={"status": "done"}, judgement="as_predicted"),
+    ]
+
+    told = skill_package.execution_record(rows, "def settle():\n    return 1\n")
+
+    step = told["executed"][0]
+    assert told["calls_with_an_origin"] == 0 and (step["motion_calls"], step["control_steps"], step["motion_calls_without_an_origin"]) == (2, 30, 2)
+    assert step["motion_calls_by_package_functions_only"] == 0 and step["execute_function"] is None and step["functions"] == []
+    assert step["gripper"] == [{"tool": "close_gripper", "call_index": 8, "control_steps": 10, "by": []}]

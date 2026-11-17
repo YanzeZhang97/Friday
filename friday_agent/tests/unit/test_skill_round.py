@@ -215,19 +215,27 @@ def test_the_limits_of_an_episode_and_what_was_raised_are_read_from_the_campaign
 
     campaign = load_campaign(Path(__file__).resolve().parents[2] / "configs" / "campaign-w0.yaml")
 
-    assert development.episode_limits(campaign) == {"step_budget": 3000, "native_horizon": 3000, "wall_clock_s": 1800.0}
-    changes = development.limit_changes(campaign)
+    assert development.episode_limits(campaign) == {"step_budget": 4500, "native_horizon": 4500, "wall_clock_s": 1800.0}
+    # What round 5 raised (the instruction of 2026-11-15, item 3), asked for by its round.
+    changes = development.limit_changes(campaign, from_round=5)
     assert ("control steps of an episode, the settle steps of the reset included", 2000, 3000) in changes
     assert ("perception requests the monitors of an episode may make in all", 200, 300) in changes
     assert ("skills in one sequence of the planner", 3, 5) in changes and ("skills executed in an episode", 4, 6) in changes
     assert ("generator calls in one pass of a search", 24, 120) in changes
     assert ("solver calls while observing, searching and checking", 60, 120) in changes
     assert len(changes) == 6  # the horizon of the simulator is no limit an actor sees
+    # The newest amendments are those of round 9 (the instruction of 2026-11-16, item 5): the steps of an episode and
+    # the requests of its monitors, and nothing of the search, whose bounds were last amended in round 5 (0.14.0).
+    assert development.limit_changes(campaign) == development.limit_changes(campaign, from_round=9) == (
+        ("control steps of an episode, the settle steps of the reset included", 3000, 4500),
+        ("perception requests the monitors of an episode may make in all", 300, 450),
+    )
+    assert development.limit_changes(campaign, from_round=6) == ()
     # A plan made from the campaign's limits is a valid one: the horizon covers the budget.
     from friday_agent.libero_episode import plans
 
     limits = dataclasses.replace(plans()["drawer-collection"], **development.episode_limits(campaign)).limits
-    assert (limits.step_budget, limits.native_horizon, limits.settle_steps, limits.wall_clock_s) == (3000, 3000, 10, 1800.0)
+    assert (limits.step_budget, limits.native_horizon, limits.settle_steps, limits.wall_clock_s) == (4500, 4500, 10, 1800.0)
 
 
 def test_the_guide_states_the_bounds_and_the_tools_of_the_campaign_and_nothing_of_the_task():

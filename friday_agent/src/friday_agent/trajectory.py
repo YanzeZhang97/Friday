@@ -530,7 +530,13 @@ def export_trajectory(
     (out / "digest.md").write_text(digest_text(record, episode), encoding="utf-8")
     (out / "README.md").write_text(
         _readme(
-            run, linking, coded=check_key is not None, monitored=bool(record.monitors), recomputed=bool(recomputed), planned=bool(planner_rows)
+            run,
+            linking,
+            coded=check_key is not None,
+            monitored=bool(record.monitors),
+            recomputed=bool(recomputed),
+            planned=bool(planner_rows),
+            origins=any(row.get("event") == "call_origin" for row in others),
         ),
         encoding="utf-8",
     )
@@ -788,7 +794,14 @@ def _index_text(index: Mapping[str, Any], run: Mapping[str, Any]) -> str:
 
 
 def _readme(
-    run: Mapping[str, Any], linking: str, *, coded: bool, monitored: bool = False, recomputed: bool = False, planned: bool = False
+    run: Mapping[str, Any],
+    linking: str,
+    *,
+    coded: bool,
+    monitored: bool = False,
+    recomputed: bool = False,
+    planned: bool = False,
+    origins: bool = False,
 ) -> str:
     height, width = run["camera_size"]
     code = (
@@ -826,7 +839,16 @@ def _readme(
             "with the status and evidence of each condition, the facts each check read, the predicted facts, the estimate; "
             "the complete sequences; the one that was chosen and why), `step_start` and `step` (how the skill's execution "
             "ended, each predicted fact beside the observed one, the completion and deviation checks, the judgement), "
-            "`revision`, `goal_observed`, `end` (the counts of the episode) |\n"
+            "`revision`, `goal_observed`, `end` (the counts of the episode, and under `episode_end` the public reason by "
+            "which the episode ended when it ended while the program ran) |\n"
+        )
+    if origins:
+        # Framework 0.14.0: the record names the functions of the program that issued each tool call.
+        monitor_rows += (
+            "| `trace/other-events.jsonl`, rows `call_origin` | for every tool call made from a function of the program: "
+            "`call_index` (the call of `INDEX.md`), `tool`, and `by`, the functions that were on the call stack, the "
+            "outermost first, each with the line of `source/program.py` it was at. A call from the top level of the "
+            "source has no such row |\n"
         )
     return f"""# How to read this episode
 

@@ -7,7 +7,7 @@ chosen point, so a situation may carry a perturbation: a small specification,
 registered before any result, of one thing the host does once, when a
 condition on the simulator's state holds.
 
-Two kinds exist.
+Three kinds exist.
 
 ``carried_object_set_down``. When the named object has risen by at least
 ``lifted_m`` above its height at the start of the episode and has moved at
@@ -30,6 +30,21 @@ somewhere else afterwards; no program moved it. For a program and its monitor
 this is a thing that was displaced while nothing handled it: the next look
 shows it away from where it stood.
 
+``standing_object_shifted_in_motion`` (framework 0.14.0; the user's
+instruction of 2026-11-16, item 7: a case that requires a response to a
+change during execution). At the first native step at which the robot's hand
+(the body :data:`HAND_BODY`) is at least ``after_hand_travel_m`` away, in a
+straight line, from where it was at the start of the episode, and the named
+object stands where nothing lifts it and is at rest (the two tests of
+``standing_object_shifted``), the object is moved by ``offset_xy`` on the
+surface it stands on, keeping the height and the orientation it has at that
+moment, and left at rest. Both hold at that one step: a step at which the
+hand is back within that distance is not one. The condition is on where the
+hand is and not on a step, so the change comes while a motion of the robot is
+under way, whatever step that motion starts at. For a program and its monitor
+this is a thing that was displaced while the arm was moving toward its work,
+and nothing tells them when.
+
 The condition is read from the simulator's state and the change is made in
 it. Both are the host's. Nothing of a perturbation reaches a role, a program,
 a monitor or a public record: a program learns of it only through what its
@@ -42,7 +57,9 @@ The start of the episode is the state the program starts in: the native step
 that ends the settle steps of the reset. The simulator sets movable things a
 little above the surface they start on and lets them come down during those
 steps (a check on the real simulator, 2026-11-15: 5.8 cm in the first steps),
-so a pose read earlier is not where the object stands.
+so a pose read earlier is not where the object stands. Where the hand is at
+the start is read at that same step, and only for the kind that waits for its
+travel: the other two read nothing of the hand.
 
 A perturbation is part of the configuration of a run, like its start: it is
 not part of the bundle, and the bundle hash does not change with it.
@@ -59,12 +76,14 @@ from typing import Any
 
 import numpy as np
 
-KINDS = ("carried_object_set_down", "standing_object_shifted")
+KINDS = ("carried_object_set_down", "standing_object_shifted", "standing_object_shifted_in_motion")
 FREE_JOINT_SUFFIX = "_joint0"  # the name the simulator gives the free joint of a movable object
+HAND_BODY = "gripper0_eef"  # the body of the robot's hand; its position is read by its name
 # What a registered file holds, by kind: exactly these entries.
 _FIELDS_OF = {
     "carried_object_set_down": ("kind", "object", "lifted_m", "moved_m", "offset_xy", "note"),
     "standing_object_shifted": ("kind", "object", "at_native_step", "offset_xy", "note"),
+    "standing_object_shifted_in_motion": ("kind", "object", "after_hand_travel_m", "offset_xy", "note"),
 }
 STANDING_TOLERANCE_M = 0.01  # a standing object is at the height it started at, within this
 REST_SPEED_M_S = 0.05  # and slower than this
@@ -75,8 +94,9 @@ class PerturbationSpec:
     """What is registered: the kind, the object, the condition and the offset, with a note of what it is for.
 
     The condition is ``lifted_m`` and ``moved_m`` for a carried object that is
-    set down, and ``at_native_step`` for a standing object that is shifted; an
-    entry of the other kind is None.
+    set down, ``at_native_step`` for a standing object that is shifted, and
+    ``after_hand_travel_m`` for a standing object that is shifted in motion; an
+    entry of another kind is None.
     """
 
     kind: str
@@ -86,6 +106,7 @@ class PerturbationSpec:
     offset_xy: tuple[float, float]
     note: str
     at_native_step: int | None = None
+    after_hand_travel_m: float | None = None
 
     def __post_init__(self) -> None:
         if self.kind not in KINDS:
@@ -99,11 +120,21 @@ class PerturbationSpec:
                     raise ValueError(f"{name} is a number of metres")
             if self.at_native_step is not None:
                 raise ValueError("a carried object is set down on a condition of its pose, not at a step")
-        else:
+            if self.after_hand_travel_m is not None:
+                raise ValueError("a carried object is set down on a condition of its pose, not on the travel of the hand")
+        elif self.kind == "standing_object_shifted":
             if type(self.at_native_step) is not int or self.at_native_step < 1:
                 raise ValueError("at_native_step is a native step of the episode, an integer of at least 1")
             if self.lifted_m is not None or self.moved_m is not None:
                 raise ValueError("a standing object is shifted at a step, not on a condition of its pose")
+            if self.after_hand_travel_m is not None:
+                raise ValueError("a standing object is shifted at a step, not on the travel of the hand")
+        else:
+            travel = self.after_hand_travel_m
+            if type(travel) not in (int, float) or not math.isfinite(travel) or travel <= 0:
+                raise ValueError("after_hand_travel_m is a number of metres greater than 0")
+            if self.at_native_step is not None or self.lifted_m is not None or self.moved_m is not None:
+                raise ValueError("a standing object is shifted in motion on the travel of the hand, not at a step or on a condition of its pose")
         offset = self.offset_xy
         if len(offset) != 2 or any(type(value) not in (int, float) or not math.isfinite(value) for value in offset):
             raise ValueError("offset_xy is two numbers of metres")
@@ -133,6 +164,7 @@ class PerturbationSpec:
             offset_xy=tuple(offset),
             note=mapping["note"],
             at_native_step=mapping.get("at_native_step"),
+            after_hand_travel_m=mapping.get("after_hand_travel_m"),
         )
 
     def to_mapping(self) -> dict[str, Any]:
@@ -149,6 +181,14 @@ def load_spec(path: Path | str) -> PerturbationSpec:
     return PerturbationSpec.from_mapping(mapping)
 
 
+def _hand_position(sim: Any) -> np.ndarray:
+    """Where the robot's hand is: the position of :data:`HAND_BODY` as the simulator has it, three numbers of metres."""
+    position = np.array(sim.data.get_body_xpos(HAND_BODY), dtype=np.float64, copy=True)
+    if position.shape != (3,) or not bool(np.isfinite(position).all()):
+        raise ValueError("the hand has no position")
+    return position
+
+
 class Perturbation:
     """One registered perturbation during one episode. The gate calls it after every native step."""
 
@@ -158,12 +198,14 @@ class Perturbation:
         self.spec = spec
         self.settle_steps = settle_steps
         self._start: np.ndarray | None = None
+        self._hand_start: np.ndarray | None = None  # read for a shift in motion only
         self.applied: dict[str, Any] | None = None
         self.error: str | None = None
 
     def start_episode(self) -> None:
-        """A reset came: the pose the object starts from is read again at the next step."""
+        """A reset came: the pose the object starts from, and where the hand starts, are read again at the next step."""
         self._start = None
+        self._hand_start = None
         self.applied = None
         self.error = None
 
@@ -190,9 +232,12 @@ class Perturbation:
         if end - first != 7:
             raise ValueError("the object has no free joint")
         pose = np.array(sim.data.qpos[first:end], dtype=np.float64, copy=True)
+        in_motion = self.spec.kind == "standing_object_shifted_in_motion"
         if self._start is None:
             # Where the object stands when the program starts: after the settle steps of the reset.
             if native_step >= max(1, self.settle_steps):
+                if in_motion:
+                    self._hand_start = _hand_position(sim)  # and where the hand is then; no other kind reads it
                 self._start = pose
             return None
         start = self._start
@@ -200,17 +245,22 @@ class Perturbation:
         moved = float(math.hypot(pose[0] - start[0], pose[1] - start[1]))
         velocity = sim.model.get_joint_qvel_addr(joint)
         v_first, v_end = velocity if isinstance(velocity, tuple) else (velocity, velocity + 1)
-        if self.spec.kind == "standing_object_shifted":
-            if native_step < self.spec.at_native_step:
+        travel: float | None = None
+        if self.spec.kind == "carried_object_set_down":
+            if rise < self.spec.lifted_m or moved < self.spec.moved_m:
+                return None
+            target = start.copy()  # the height and the orientation it started with
+        else:
+            if in_motion:
+                travel = float(np.linalg.norm(_hand_position(sim) - self._hand_start))
+                if travel < self.spec.after_hand_travel_m:
+                    return None  # the hand is not that far from where it started, at this step
+            elif native_step < self.spec.at_native_step:
                 return None
             speed = float(np.linalg.norm(np.asarray(sim.data.qvel[v_first : v_first + 3], dtype=np.float64)))
             if abs(rise) > STANDING_TOLERANCE_M or speed > REST_SPEED_M_S:
                 return None  # something lifts it or it moves: the shift waits for a step at which it stands at rest
             target = pose.copy()  # the height and the orientation it has now
-        else:
-            if rise < self.spec.lifted_m or moved < self.spec.moved_m:
-                return None
-            target = start.copy()  # the height and the orientation it started with
         target[0] = pose[0] + self.spec.offset_xy[0]
         target[1] = pose[1] + self.spec.offset_xy[1]
         sim.data.qpos[first:end] = target
@@ -225,4 +275,6 @@ class Perturbation:
             "pose_before": [float(value) for value in pose],
             "pose_after": [float(value) for value in target],
         }
+        if travel is not None:
+            self.applied["hand_travel_m"] = travel  # how far the hand was from its start at the step of the change
         return dict(self.applied)

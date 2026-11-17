@@ -511,3 +511,66 @@ def test_an_event_that_cannot_be_recorded_ends_the_episode(tmp_path):
     assert (fault.value.kind, fault.value.exception_type) == ("public_record_failed", "OSError")
     assert rig.adapter.lifecycle.termination_reason is TerminationReason.HOST_FAULT
     assert tells_nothing_of_the_record(str(fault.value))
+
+
+# ------------------------------------------------------- the origin of a tool call of the program
+def test_the_origin_of_a_tool_call_is_a_public_row_with_the_index_of_the_call(tmp_path):
+    rig = Rig(tmp_path)
+    rig.reset()
+    assert rig.adapter.step(joint_action(rig.adapter, delta=0.01)).ok
+
+    # As the broker tells it: the functions of the program on the stack, outermost first, each with its line.
+    rig.adapter.serving_call(3, "move_to_pose", (("press_execute", 41), ("turn", 12)))
+
+    assert rig.adapter.call_index == 3
+    assert rig.recorder.events == [
+        {
+            "record": "event",
+            "event": "call_origin",
+            "call_index": 3,
+            "tool": "move_to_pose",
+            "by": [["press_execute", 41], ["turn", 12]],
+            "step_index": 1,
+            "time_s": rig.adapter.current_time_s,
+        }
+    ]
+    # What the host does for that call is stamped with the same index.
+    assert rig.adapter.step(joint_action(rig.adapter, delta=0.01)).ok
+    assert [row["call_index"] for row in rig.recorder.steps] == [None, 3]
+
+
+def test_a_call_from_the_top_level_of_the_source_writes_no_origin(tmp_path):
+    rig = Rig(tmp_path)
+    rig.reset()
+    rows = len(rig.recorder.rows)
+
+    rig.adapter.serving_call(0, "get_observation")
+    rig.adapter.serving_call(1, "get_observation", ())
+
+    assert rig.adapter.call_index == 1
+    rig.adapter.serving_call(None, None, ())  # the program has ended
+    assert rig.adapter.call_index is None and len(rig.recorder.rows) == rows
+
+
+def test_no_origin_is_written_while_no_episode_is_open(tmp_path):
+    rig = Rig(tmp_path)
+
+    rig.adapter.serving_call(0, "get_observation", (("look", 3),))
+
+    assert rig.adapter.call_index == 0 and rig.recorder.rows == []
+
+
+def test_an_origin_that_cannot_be_recorded_ends_the_episode_and_is_not_raised_to_whoever_told_it(tmp_path):
+    rig = Rig(tmp_path)
+    rig.reset()
+    break_record(rig.recorder, "on_event")
+
+    rig.adapter.serving_call(0, "move_to_joints", (("reach", 7),))
+
+    assert rig.adapter.call_index == 0
+    assert rig.adapter.lifecycle.termination_reason is TerminationReason.HOST_FAULT
+    (failure,) = rig.adapter.host_failures
+    assert (failure["kind"], failure["row"]["event"]) == ("public_record_failed", "call_origin")
+    after = rig.adapter.step(joint_action(rig.adapter))  # the tool that is served for the call says so
+    assert after.truncated and after.error.details["reason"] == "host_fault"
+    assert tells_nothing_of_the_record(after, rig.recorder.rows, rig.adapter.lifecycle.events)

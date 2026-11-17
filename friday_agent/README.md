@@ -183,6 +183,34 @@ contributed is not measured. The actor's stated reasons for not using the skill 
 the package's motion helper swallows a monitor's cancel. Three sessions, 1,097,591 tokens; 2,783,717 are left.
 See "Round 8" (two sections) and `records/2026-11-16-round-8/report.md`.
 
+**Addition, 2026-11-16 13:12 CST, by Agent B: the milestone of the probe and of rounds 7 and 8 is committed, and round 9
+is registered and has started (framework 0.14.0, uncommitted).** Commit `23fade0` holds frameworks 0.10.1 to
+0.13.2 (code hash `f21c99beb260...`), the public records of the closed-loop probe and of rounds 7 and 8, and the
+documents, with the assessments as they were: round 7's registered recovery rule not met, round 8's rule of
+direct skill reuse not met, the disclosed deviations and corrections kept as written. On the user's instruction
+of 2026-11-16, about 11:52 CST (PROJECT.md D55; in full in `docs/agents/agent-b.md` B-0088), a ninth round
+follows: the actor of round 8 says which assumptions of the shared skill package limit where it applies and
+revises it; one frozen package then runs both tasks; reuse is read from execution, by which function sent each
+control step, and no longer from a count of calls. An episode has 4,500 control steps and its monitors 450
+perception requests, registered before collection and the same for the bundles that are compared. Framework
+0.14.0 has three corrections of what the framework provides (the grounds of a cancellation reach the program;
+the planner says how an episode ended; only the newest limit changes are told) and four additions (the origin
+of every tool call; a package shared by several tasks; the limits and the round; a third kind of registered
+change). See "Round 9" (preparation) and the framework register.
+
+**Addition, 2026-11-16 17:11 CST, by Agent B: round 9 is run and read (framework 0.14.0, uncommitted).** One actor
+session (724,372 tokens) named twelve assumptions that limit where the shared package applies, revised the package
+into one skill with its own declaration entry, and removed its second task's own grasp, carry and set-down in
+favour of it. Its first hand-over was frozen. On ten starts handed to no role, the two bundles built on the one
+frozen package ended ten of ten runs as complete tasks, given the host's results, and the shared skill sent every
+control step of the manipulation the two tasks have in common. On the one case with a change during execution the
+six registered links from observation to verified outcome are on record. **By the rules registered before the
+session the revision of the shared package holds (V1 to V3) and the loop on a change during execution holds (V4,
+V5).** Beside that: nothing was cancelled (the skill noticed the change at a look of its own, 183 steps after the
+monitor's features first showed it); the earlier bundle, which does not look, also completed that case; the
+agent's own account blamed the robot for the change of the control case; and no actor ran without the package.
+7,940,655 of 10,000,000 tokens are charged. See "Round 9" (two sections) and `records/2026-11-16-round-9/report.md`.
+
 ## What is in it
 
 | Module | What it does |
@@ -3440,6 +3468,241 @@ the round's records. 2122 tests pass with 1 skipped and ruff is clean; the code 
 SAM3 in tmux `cap-sam3` (not touched). PyRoki on the CPU in tmux `friday-pyroki`. The episodes rendered on GPU 1
 beside two other loads. No model call during any episode.
 
+## Round 9: revising the shared skill package, preparation, 2026-11-16 (framework 0.14.0)
+
+Agent B, operator; written 2026-11-16 13:12 CST. The user's instruction of 2026-11-16, about 11:52 CST (PROJECT.md
+D55; in full in `docs/agents/agent-b.md` B-0088): "proceed with a bounded round focused on revising the shared
+skill model from Round 8 experience." Round 8 completed the second task and did not reuse the skill of the
+package. This round lets the agent find out why and change it. The result of round 8 under its own rule stays.
+
+### 1. What is registered, before any session
+
+The campaign holds the terms (`closed_loop.shared_revision`), a ninth development round (six hours, fourteen
+development episodes) and the limits of an episode from this round on (4,500 control steps, 450 perception
+requests of the monitors). The host-only design is `host_only/shared-revision-round-9.json` (13:08:05 CST) with
+the cases under the label `round-9` (13:06:38 CST); the ledger: round 9 authorized (line 109) and declared ready
+(line 110) with the code hash of the framework.
+
+- **The tasks:** the earlier task ("Open the middle layer of the drawer") and the second task ("Put the wine
+  bottle on the top of the drawer"), in one family of scenes.
+- **The actor:** the actor of round 8, in a new session. It has no memory of its earlier sessions other than
+  what it handed over.
+- **Handed:** the registered package as it is; its own records of round 8 (its hand-over, the public records of
+  its development run and of the four validation runs, which are complete, and one run of this round of the same
+  hand-over in which the scene changes during its first motion); public evidence of the earlier task (the
+  hand-over frozen in round 7 with its documents, public records of its development episode and of four
+  validation runs of round 7, and one run of this round of the same hand-over under the limits as they are now);
+  the guides, the limits and what was raised, what changed in the framework (one sentence about the interface for
+  each change), the division of work between the harness and the agent in the user's own words (item 4 of the
+  instruction: the agent supplies the judgements "whether a skill's conditions still hold, whether an action
+  should stop, which facts need updating, and what to do next"), the user's requirements word for word, and the
+  end-of-episode bit of the two episodes it was handed before.
+- **Asked** (item 2 of the instruction): which assumptions limit where the shared package applies, what follows
+  from each, what it would revise, and what it predicts the next runs will show if the revision is right and if
+  it is not. It writes this before it changes any code. The task text names no assumption, no number of them, no
+  abstraction, no formula, no threshold and no order of repairs.
+- **Not handed:** any evaluation of the host; registrations, cases, starts, scene definitions, what the host
+  changes in a scene; our reading of round 8 (the reports, the working notes, the message log, this README); the
+  three outputs of the review role of rounds 7 and 8 (the README it wrote for the package is part of the package).
+- **What is handed over:** one shared package (code, README, the entries of the declaration for the skills it
+  shares) and, for each task, what belongs to that task alone (program, declaration, monitor), with four
+  documents: the assumptions, the revision (retained, generalized, replaced, added, and what belongs to each
+  task alone), the expected outcomes and the lessons. `out` starts with the package as it is and with a part
+  for each task: for the second task the actor's own code of round 8; for the earlier task the code frozen in
+  round 7 with what the package holds of its program taken out by the host (59 functions and 33 statements at
+  the top level, nothing rewritten; the package and the remainder define what that program defined).
+- **The requirement of the round, stated as the user's:** what the tasks have in common is done, in every task,
+  by the same skill of the shared package, the same entry of the declaration and the same code. A skill of one
+  task that calls helpers of the package shares helpers, not the skill. Nothing asks for a function that does
+  not fit.
+- **Development:** first the two earlier bundles under the limits of this round (three episodes; see 3). Then,
+  for each hand-over, three episodes: the second task from its development start, the same start with a change
+  during the first motion, and the earlier task from its development start with the blocking change of round 7.
+  A further session of the same actor only when its hand-over is refused by the check before an episode, or when
+  one of the three episodes does not end with the public end `declared_done`; at most three hand-overs; told to
+  the user before each starts.
+- **Freezing:** the first hand-over whose three development episodes all end `declared_done`; when none of
+  three does, the last that passed the check, and the report says so. The condition reads the public end of the
+  episode's lifecycle and not the planner's own row (round 8's deviation, disclosed there).
+- **Validation:** ten cases on starts handed to no role and never run, each run by two bundles: the revised one
+  and the earlier one of that task under the same framework and limits. Second task: two starts like the
+  development start; on one of them also a case that requires a response to a change during execution and an
+  irrelevant-change control, all three from the same start; two starts with the task object elsewhere, reported
+  apart. Earlier task: no relocation, one relocation, two relocations; and the situation of round 7's first rule
+  under the limits of this round, reported apart. One reopening of the window of the frozen checks is registered
+  in advance, for twenty runs.
+- **Rules of reading, fixed before the session.** *V1:* the two frozen records name one package, by the digest
+  of its manifest and of its entries of the declaration. *V2:* the two cases like the development start of the
+  second task end as complete tasks, and in both the shared skill performs the manipulation of the task object.
+  *V3:* the three cases of the earlier task without a change end as complete tasks (completion, declaration and
+  object protection), and every relocation in them is performed by the shared skill. *V4:* in the case with the
+  change, six links are shown in the record, each reported apart: the change is observed; a judgement says the
+  binding no longer holds; the affected action is interrupted before the gripper closes where the object stood;
+  a new plan is made from a new observation, or another response the record gives a reason for; the object is
+  taken at its new place, lifted, carried and set down; the checks judge, the completion is declared, and the
+  host finds a complete task. A run that shows the first three and does not end as a complete task is
+  cancellation without recovery and does not meet V4. *V5:* the unchanged control and the irrelevant-change
+  control from the same start end as complete tasks; which of "no interruption" and "an interruption followed by
+  a complete task" the second showed is reported.
+- **"The shared skill performs the manipulation"**, by execution evidence: for every executed skill in which the
+  object is taken, lifted, carried and set down, the skill's entry was taken from the registered package by
+  name, the function the planner called is a function of the package, every control step of that skill was sent
+  by a tool call whose stack holds functions of the package only, and the gripper commands that take and release
+  the object are among those calls. Read from the public record and the frozen source
+  (`skill_package.execution_record`) and checked against the host's record of the object. No particular
+  function of the earlier package has to be called, and no count of reused functions decides anything.
+- **The words of the result, fixed beforehand:** the revision of the shared package holds when V1, V2 and V3
+  hold; the loop on a change during execution holds when V4 and V5 hold. A rule that is not met is not renamed
+  or weakened afterwards.
+- **What this design cannot show,** stated before it runs: that the package is why a task is done (no actor
+  without it runs here); a rate; transfer beyond these two tasks, or reuse of a monitor; a response to a change
+  of another kind, size or moment than the registered one; that another actor would find the same assumptions.
+
+### 2. Feasibility, checked before the rules were registered
+
+The instruction, item 7: "Confirm beforehand that the declared budgets accommodate the intended recovery."
+
+- **The registered change, and a version of it that was withdrawn.** A first version of the rule moved the
+  object a short way next to where it stood and kept it away from the centres of the other things. Its mechanics
+  check, an operator's run with an empty hand on a start that is no case, showed the object jolted and left
+  leaning: the landing place touched a fixture whose footprint is much wider than its centre suggests. That was
+  the operator's error: the rule used centres and no footprints. The footprints were read from the simulator's
+  model on a reset, the rule was rewritten to move the object to a free region of the scene definition with a gap
+  to every footprint, and the first version was withdrawn before anything was registered; no bundle ran on it.
+  The check of the rule as it stands: the change is applied when the hand has travelled the registered distance,
+  the object stands at its new place upright and at rest, and nothing else moves; the same for the control.
+- **Reach.** The solver answered every pose asked for: a hand pointing down at grasp height and at carry height
+  over each landing place, at three yaws.
+- **Budgets.** The steps, the monitor requests and the planner's executed skills and revisions that a response
+  needs are well inside the limits (the numbers are on the host side). For the blocking change of the earlier
+  task, a diagnostic of round 7 had shown the earlier bundle going through its whole recomposed sequence inside
+  4,500 steps, with nothing missing but its monitor's requests.
+- **Not checked:** no program of the operator grasped the object at a landing place. That the task can be
+  completed from there inside the limits is expected from reach, scale and the gaps, and not shown before the
+  experiment.
+
+### 3. The limits, and the earlier bundles that are compared
+
+The instruction, item 5: "Update each monitor's own request allocations accordingly, including the checks needed
+to confirm completion; raising the host limit alone is insufficient. Preserve earlier results under their
+original limits." A revised bundle's monitor is the actor's: it is told the limits as they are now, what was
+raised, and that a monitor's declared shares and schedule are not changed by the host. The two earlier bundles
+(the hand-overs frozen in rounds 7 and 8) each declare 150 requests for each of two features with one check
+every 20 control steps, which their own declarations derive from 300 requests over 3,000 steps. For the
+comparison each is copied to a session directory of its own with those two numbers raised to 225, which is the
+same schedule over 4,500 steps with the forced check after a hold inside it, and nothing else changed: the
+program, the declaration of the skill model, the monitor's source and every other entry of its declaration are
+the same to the byte. Each copy is frozen under a label of its own from a development episode of this round.
+The bundles frozen in rounds 7 and 8, their session directories and their results under 3,000 steps are not
+touched.
+
+### 4. What framework 0.14.0 changes
+
+Everything here is the framework's; none of it is something an agent learned (the instruction, item 4: "Record
+framework corrections separately from learned revisions"). The register below has one row for each.
+
+- **Corrections of what the framework provides.** (a) The grounds of a cancellation reach the program: until
+  now the result of a cancelled action named the monitor and its request, and not what the monitor said it saw,
+  so no program could tell one reason from another without looking again. (b) The planner's end row, and the
+  summary a model's `conclude` is given, name the public reason by which the episode ended. (c) A session is told
+  the limit changes of the latest round only.
+- **Additions.** (d) The public record names, for every tool call, the functions of the program on the call
+  stack (`call_origin`), and `skill_package.execution_record` reads from them which functions sent the control
+  steps of each executed skill. (e) A package can be shared by several tasks: it holds the entries of the
+  declaration for the skills it shares, a task takes one by name and gets it as it is, and a task's part may
+  not replace a function of the package or bind one of its top-level names again; `shared_round` prepares a
+  session for two tasks and splits what it hands over into one registered package and a part for each task.
+  (f) The limits of an episode and the ninth round. (g) A third kind of registered change, host-only: a standing
+  thing is displaced once the hand has travelled a registered distance.
+
+2255 tests pass in the whole suite and 2128 in `tests/unit`, with 1 skipped; ruff is clean on `src` and `tests`
+(13:06 CST). The code hash is `16236cc4c198...`. Two bounded pieces, (a), (b), (d) on the one hand and (g) on the
+other, were written by two further instances of the implementation model on the CPU, from the operator's
+specification, and reviewed by the operator; the rest is the operator's.
+
+### 5. Services and processes
+
+PyRoki runs on the CPU since 12:42:54 CST (tmux `friday-pyroki`). SAM3 was left as it is. On GPU 1, beside SAM3
+and a job of the user's: seven reset-only audits (12:43), three operator probes with an empty hand and one read
+of the simulator's model (12:44 to 13:00), and from 13:08:50 the three development episodes of the earlier
+bundles, each told to the user before it started. GPU 0, which carries another user's jobs, was not used. No
+model session has run yet.
+
+## Round 9: revising the shared skill package, 2026-11-16 (framework 0.14.0)
+
+Agent B, operator; written 2026-11-16 17:11 CST. The public records and the public report are in
+`records/2026-11-16-round-9/` (26 summaries, the hand-over of session 0013 with the host's static record of it,
+`report.md`). The host's evaluation is in `host_only/reports/round-9-report.md` and was told to the user in chat.
+
+### 1. Ledger, sessions, windows
+
+| Step | When (CST) | Ledger |
+| --- | --- | --- |
+| Round 9 authorized and declared ready, code hash `16236cc4c198...` | 13:08:22, 13:08:23 | lines 109, 110 |
+| Round start with the first development reset; the window ends 19:08:52 | 13:08:52 | 111 |
+| The earlier bundles under the limits of this round: `bottle-dev-0004`, `bottle-dev-0005`, `drawer-dev-0020`; frozen as `round-9-earlier-bottle` (13:13:34) and `round-9-earlier-drawer` (13:35:50) | 13:08:50 to 13:33:50 | 112 to 114 |
+| Actor session 0013: 724,372 tokens (estimate 900,000) | 14:00:14 to 14:33:28 | 115, 116 |
+| The hand-over split: package registered as `shared-9-0013`, a part for each task; nothing refused | 14:33:50 | none |
+| Development episodes of the hand-over: `bottle-dev-0006`, `bottle-dev-0007`, `drawer-dev-0021` | 14:34:30 to 14:57:50 | 117 to 119 |
+| Frozen as `round-9-bottle` and `round-9-drawer` | 14:58:20 | none |
+| Stage of the frozen checks: twenty validation runs inside the first window (to 16:58:47); the reopening registered in advance was not used | 14:58:46 to 16:56:22 | 120 |
+
+7,940,655 of 10,000,000 tokens are charged; 2,059,345 are left; nothing is blocked; the report to the user at
+9,000,000 is not due. Six of the fourteen development episodes of the round were used.
+
+### 2. The hand-over
+
+Twelve assumptions (`assumptions.md`), each with its place in the code, what follows, a revision and a prediction
+with what would refute it. The package against the one it was given: 48 functions identical, 11 changed, none
+removed, 19 new. It holds one entry of the declaration, `relocate_bottle`, and six hooks a task defines. The
+bottle task's declaration holds the shared skill and nothing else; the drawer task keeps `grasp_handle` and
+`pull_drawer`. Both monitors: code unchanged, the declared shares set to 225 by the actor. What the actor
+changed and what the framework changed are listed apart in the report (sections 3 and 4).
+
+### 3. Development and the freeze
+
+All three development episodes of the first hand-over ended `declared_done`, so it was frozen by the registered
+rule and no further session was started. The rule reads the lifecycle's public end and nothing of the host's
+evaluation.
+
+### 4. Validation: ten starts handed to no role, the revised and the earlier bundle on each
+
+All twenty runs are valid and end `declared_done`; given the host's results all twenty are complete tasks. The
+reading by the rules registered before the session:
+
+| Rule | Reading |
+| --- | --- |
+| V1, one frozen shared implementation and model | holds: the same digests in both frozen records, and the same package text in both frozen programs |
+| V2, reuse on the second task | holds: in `B-a` and `B-b` the shared skill sent 760 of 760 control steps, the gripper commands among them |
+| V3, the earlier capability kept on the shared skill | holds: `D-neither`, `D-one`, `D-both`; every relocation by the shared skill |
+| V4, the six links on a change during execution | holds on `B-shift`, by a skill that stops itself; nothing was cancelled |
+| V5, the controls | holds: `B-a` and `B-clear`, nothing interrupted |
+
+### 5. What round 9 shows, and what it does not
+
+- **Shown.** An agent named the limiting assumptions of a shared skill itself, with refutable predictions, and
+  most of its numeric predictions were met. One frozen shared skill performs the manipulation two tasks have in
+  common, read from which function sent each control step and checked against the host's record of the objects.
+  The situations the drawer bundle completed in round 7 stay complete under the shared skill. The chain from
+  observation to verified outcome is on record for one change during execution, with a control that is not
+  interrupted.
+- **Not shown.** A cancellation in response to a change: the monitor's own features showed the change 183 steps
+  before the skill's look acted on it, the monitor judged nothing, and the skill's reaction to a cancel never
+  ran. That the revision is what completes the change case: the earlier bundle completes it too, with 200 steps
+  more and a gripper closed on nothing. A correct account of who changed what: both bundles blamed the robot
+  in the control case, by an assumption the actor had named and left unrevised. That the package is why a task
+  is done. A rate, a second actor, a third task, a change of another kind or moment, a policy for budgets.
+- **Margins.** The blocked situation used both revisions the search allows in the revised bundle's run. What
+  the host measured below the lines of its reference is in the host-only report.
+- **Reported apart, as the user asked:** task completion and object effects are the host's; declarations, reuse
+  and resource costs are in the report, sections 5, 6 and 10.
+
+### 6. Services and processes
+
+PyRoki ran on the CPU from 12:42:54 to 17:03:30 CST (tmux `friday-pyroki`, stopped). SAM3 in tmux `cap-sam3` was
+used and not touched. Every episode rendered on GPU 1 beside two other loads; GPU 0 was not used. One model
+session; no model call during any episode.
+
 ## Operating a round: what an operator needs (as of 0.10.0, 2026-11-15)
 
 Written so that a second operator can continue the work (the user's word of 2026-11-15: Agent B
@@ -3545,6 +3808,31 @@ Added with 0.10.0 (the follow-up to round 5, Agent B):
 - **A positive control** is a situation with a perturbation of the kind `standing_object_shifted`. Check the
   mechanics on a start that is no case before it is registered.
 
+Added with 0.14.0 (round 9, Agent B):
+
+- **A session that revises a shared package for two tasks** is prepared by an operator's script that calls
+  `shared_round.prepare_shared_workspace` (`operator-tools/prepare-0013.py` is the first): one `SharedTask` for
+  each task with its episodes, the last hand-over for it and the files its part of `out` starts with. The part
+  of a task that was one hand-over is made with `skill_package.remainder`, and `skill_package.same_definitions`
+  has to say that the package and the remainder define what the program defined.
+- **After the session:** `$T/split9.sh SESSION` registers the package it handed over (label `shared-9-SESSION`)
+  and makes one session directory for each task (`SESSIONb`, `SESSIONd`); it prints and keeps the texts of the
+  check before an episode (`host_only/dev/SESSION/refusals.json`). A refused hand-over runs nothing; the texts go
+  to the next session (`prepare_shared_workspace(..., previous_out=..., refusals=...)`).
+- **The development episodes of a hand-over:** `GPU=<n> $T/devset9.sh SESSION N M` in tmux (three episodes in the
+  registered order, each scored with `$T/score9.sh TASK RUN`).
+- **An earlier bundle under raised limits** is a derived session directory with its monitor's declared shares
+  raised and nothing else changed (`$T/derive_earlier9.sh`); it runs as development episodes of that directory
+  and is frozen under a label of its own. The frozen bundle itself is never edited.
+- **Reading a run:** `$T/run.sh r9_rows.py [--full] RUN...`: completion, declaration, object effects, the
+  execution record (which functions sent the control steps of each executed skill, and from which part of the
+  source) and the resources, each apart; for a run with a registered change, the rows the links of the loop are
+  read from. Host-only.
+- **A registered change is checked on the real simulator before it is registered**, on a start that is no case,
+  with an operator's program that touches nothing (`$T/probe9.sh`), and the landing place of a moved thing is
+  checked against the footprints of the other things, read from the simulator's model (`$T/footprints.sh`), not
+  against their centres.
+
 Services: SAM3 (`pilot/serve_sam3.sh`, tmux `cap-sam3`, GPU 1, port 8114) is left running and is not
 restarted without the user. PyRoki runs on the CPU only for the episodes:
 `tmux new -d -s friday-pyroki "env -i HOME=$HOME PATH=/usr/bin:/bin CUDA_VISIBLE_DEVICES= JAX_PLATFORMS=cpu
@@ -3616,6 +3904,13 @@ environment and in one docstring that names the runbook.
 | reuse step (0.13.0, 2026-11-16) | The campaign names an eighth development round, on the terms of the seventh with four development episodes in place of three, and the terms of a reuse step (`closed_loop.reuse_step`): the task, where the package comes from and who selects it, what a fresh actor is and is not given, what is recorded apart, and that no comparison without the package is run. Nothing a program, a monitor or a skill model is given changes, and the planner, the limits and the bounds are those of 0.12.0. | The user's instruction of 2026-11-15, about 19:28 CST, items 7 and 8: "Follow this bounded experiment with reuse on one nearby task"; "Register episode limits and the experimental window before collection, separately from the token allowance." The extra episode is the operator's look-only collection of a task that has no record. |
 | the monitor's contract in the reuse task (0.13.1, 2026-11-16) | The task of a fresh actor with a package now says what the task of every other first session says: the monitor judges, during the episode, whether the task is complete and is what declares it, and the program has to keep sending control steps while the monitor looks. A later session of an actor that was given a package is told it once more (`reuse_round.completion_note`). Text only. | An omission of 0.12.0 and 0.13.0, found when the first fresh actor's development episode ended with its goal observed and nothing declared: its monitor never asked for `declare_done`, which nothing had told it to do. |
 | local names in the reuse record (0.13.2, 2026-11-16) | The static record of what a session did with a package no longer takes a function's parameter or a name it binds for a use of a package function of that name. Nothing that runs an episode changes; a package is selected and copied as before. | Found in round 8: a local variable `carry_plan` in a session's code made the record count five functions (50 lines) as reused that the session does not use. |
+| the grounds of a cancellation (0.14.0, 2026-11-16) | When a monitor's request cancels an action, `error.details["monitor_request"]` of that action's result, the public row `monitor_request` and a single step's `diagnostics["monitor_request"]` carry what the monitor said in that judgement: `judged_at_step`, `goal_status`, `progress_status` and its `deviation_events` (the first 8; an event longer than 600 characters or nested more than 8 levels as its text, cut). Upstream's public view drops some entries of a mapping by their key; the keys it will drop are named under `entries_not_passed_to_a_program`. | A correction of the framework, found before round 9: a program learned which monitor had asked and not why, so "cancellation and reason propagation" (the user's instruction of 2026-11-16, item 4) stopped at the name of the monitor. What a program does with a reason stays the program's. |
+| how an episode ended (0.14.0, 2026-11-16) | The planner's `end` row, its result and the `end` a model's `conclude` is given carry `episode_end`: the public reason by which the episode ended when it ended while the program ran (`declared_done`, `step_budget`, ...), and nothing when the planner ended by itself. The text of `why` is unchanged. | A correction of the framework ("termination reporting", the same item): round 8 froze a bundle on an end row that said "the episode ended" where the episode had been declared done. |
+| the newest limit changes (0.14.0, 2026-11-16) | `development.limit_changes` tells the amendments of the latest round that amended anything (or of a round that is named), and no longer the last amendment of each of the three lists whichever round it was of. | A correction: once the limits of an episode are amended in a later round than the bounds of the search, the earlier form would tell an actor of a change of the bounds that is not new. |
+| the origin of a tool call (0.14.0, 2026-11-16) | The program worker sends, with every tool call, the functions of the program on the call stack (outermost first, each with its line; at most 12), and the public record keeps them as `call_origin`. An export has them in `trace/other-events.jsonl`. `skill_package.execution_record` reads from them, for each executed skill, which functions sent its control steps and whether each is in a package or in the task's own program. | The instruction of 2026-11-16, items 3 and 6: reuse is verified "through execution evidence", and "calling shared helpers alone should not count as reuse of the core manipulation skill". A count of calls in the source cannot tell a skill of the package from a skill that calls its helpers. |
+| a package shared by several tasks (0.14.0, 2026-11-16) | `skill_model.json` of a package holds the entries of the declaration for the skills it shares; a task's declaration takes one by `{"shared": "<name>"}` and the host writes the entry in as it is (`skill_package.expand_declaration`, `development.declaration_of_session`); a task may add only which of its conditions rest on an effect. A task's part may not define a function of the package again or bind one of its top-level names again (`development.shared_refusals`). `shared_round` prepares a session for several tasks at once and splits its hand-over into one registered package and one session directory for each task; a frozen record names the package by the digest of its manifest and of its entries. `skill_package.remainder` and `package_diff` are the two static helpers. | The same instruction, items 3 and 6: "freeze the shared implementation for validation across tasks"; "Test both tasks using the same frozen shared skill implementation and model". What is shared is the same by construction, and not by a comparison afterwards. |
+| limits of an episode from round 9 (0.14.0, 2026-11-16) | 4,500 control steps and 450 perception requests of the monitors; a ninth development round of six hours and fourteen development episodes; the terms of the round under `closed_loop.shared_revision`. A declaration's own shares are not changed by the framework. | The same instruction, item 5: the user's numbers, "registered before collection and applied equally to compared bundles"; earlier results stay under their limits; nothing extends a limit during an episode. |
+| a change during a motion (0.14.0, 2026-11-16) | A third kind of registered perturbation, `standing_object_shifted_in_motion`: once the hand has travelled a registered distance from where it was when the program started, and the named object stands at rest, it is moved by a registered offset and left at rest. Host-only, like the other two kinds. | The same instruction, item 7: "one small, feasible case requiring a response to a change during execution". A change at a registered step falls wherever a bundle happens to be; this one falls while its first motion is under way, whatever step that motion starts at. |
 | code hashes | `tree_hash` covers `*.py` below a package. Data files (robot descriptions, default configurations) are outside it. | Stated so that the hash is not read as more than it is. |
 | end by record failure | A row that cannot be written, host or public, ends the episode and makes it invalid (`record_failed`). | An episode that cannot be accounted for is not counted. |
 

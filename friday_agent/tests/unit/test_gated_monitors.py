@@ -2,9 +2,13 @@
 
 from __future__ import annotations
 
+import json
+
 import numpy as np
+import pytest
 from cap_harness.errors import ErrorCode
 
+from friday_agent.adapters.libero_gated import REQUEST_EVENT_DEPTH, REQUEST_EVENT_TEXT, REQUEST_EVENTS
 from friday_agent.features import FeatureHost
 from friday_agent.lifecycle import TerminationReason
 from support import DONE, Rig, Scripted, joint_action, says, valid_spec
@@ -23,6 +27,11 @@ def _rig(tmp_path, *outputs, **options):
 
 def _step(rig, **command):
     return rig.adapter.step(joint_action(rig.adapter, **command))
+
+
+def _judged(step: int, goal: str = "not_supported") -> dict:
+    """The judgement behind a request of the scripted monitor, as the request is told with it."""
+    return {"judged_at_step": step, "goal_status": goal, "progress_status": "opening", "deviation_events": []}
 
 
 def test_the_monitors_judge_every_action_step_and_their_rows_are_public(tmp_path):
@@ -56,7 +65,8 @@ def test_a_cancel_request_stops_the_action_in_flight_and_a_new_action_passes(tmp
         fourth = _step(rig)
 
     assert first.ok and "monitor_request" not in first.diagnostics
-    assert second.ok and dict(second.diagnostics["monitor_request"]) == {"request": "cancel", "monitor": NAME}
+    assert second.ok
+    assert dict(second.diagnostics["monitor_request"]) == {"request": "cancel", "monitor": NAME, **_judged(2)}
     assert not third.ok and third.error.code is ErrorCode.CANCELLED and not third.truncated
     assert third.error.details["reason"] == f"cancel:{NAME}"
     assert fourth.ok
@@ -88,6 +98,7 @@ def test_a_recover_request_spends_a_recovery_and_names_the_declared_entry(tmp_pa
         "monitor": NAME,
         "recovery": "retreat_and_retry",
         "granted": True,
+        **_judged(1),
     }
     assert refused.error.code is ErrorCode.CANCELLED
     assert refused.error.details["reason"] == "recover:retreat_and_retry"
@@ -131,8 +142,12 @@ def test_declare_done_holds_the_arm_and_stands_after_a_second_look(tmp_path):
         "monitor": NAME,
         "outcome": "confirmed",
         "hold_steps_sent": 2,
+        **_judged(2, goal="supported"),
     }
     assert declared.diagnostics["step_index"] == 4  # the observation is the one after the hold
+    # The row of the request is written after the hold and still says which step the monitor judged.
+    (asked,) = rig.recorder.events
+    assert (asked["event"], asked["judged_at_step"], asked["step_index"]) == ("monitor_request", 2, 4)
     assert [row["phase"] for row in rig.recorder.steps] == ["action", "action", "hold", "hold"]
     held = rig.recorder.steps[2]["command"]
     measured_at_declaration = rig.recorder.steps[1]["observation"].robot_state.joint_positions["primary"]
@@ -174,6 +189,7 @@ def test_a_hold_cut_short_by_the_budget_leaves_the_declaration_unconfirmed(tmp_p
         "monitor": NAME,
         "outcome": "interrupted",
         "hold_steps_sent": 1,
+        **_judged(1, goal="supported"),
     }
     assert len(monitor.calls) == 1  # no second look without the whole hold
     assert rig.adapter.lifecycle.termination_reason is TerminationReason.STEP_BUDGET
@@ -193,11 +209,103 @@ def test_the_most_cautious_request_of_several_monitors_wins(tmp_path):
         asked = _step(rig)
         refused = _step(rig)
 
-    assert dict(asked.diagnostics["monitor_request"]) == {"request": "cancel", "monitor": "deviation_watch"}
+    assert dict(asked.diagnostics["monitor_request"]) == {
+        "request": "cancel",
+        "monitor": "deviation_watch",
+        **_judged(1),
+    }
     assert refused.error.details["reason"] == "cancel:deviation_watch"
     assert len(rig.env.actions) == 2 + 1  # no hold was started
     assert not rig.adapter.lifecycle.terminated
     assert len(rig.recorder.monitors) == 2  # both judgements are on record
+
+
+# -------------------------------------------------- what a request tells of the judgement behind it
+def test_a_request_is_told_with_what_the_monitor_said_it_saw(tmp_path):
+    raised = ({"event": "bottle_moved", "moved_m": 0.04, "from": (0.1, 0.2)}, "stalled")
+    saw = says("cancel", deviation_events=raised, progress_status="no_significant_motion")
+    rig, _ = _rig(tmp_path, says(), saw)
+
+    with rig.adapter.lifecycle.action("servo"):
+        _step(rig)
+        asked = _step(rig)
+
+    told = {
+        "request": "cancel",
+        "monitor": NAME,
+        "judged_at_step": 2,
+        "goal_status": "not_supported",
+        "progress_status": "no_significant_motion",
+        "deviation_events": [{"event": "bottle_moved", "moved_m": 0.04, "from": [0.1, 0.2]}, "stalled"],
+    }
+    assert dict(asked.diagnostics["monitor_request"]) == told
+    # The public row of the request and the list of the episode carry the same, each a copy of its own.
+    (row,) = rig.recorder.events
+    stamp = {"step_index": 2, "time_s": pytest.approx(0.1)}
+    assert row == {"record": "event", "event": "monitor_request", **told, **stamp}
+    assert [dict(request) for request in rig.adapter.monitor_requests] == [told]
+    asked.diagnostics["monitor_request"]["deviation_events"][0]["event"] = "changed by whoever was given it"
+    assert row["deviation_events"] == told["deviation_events"]
+    assert rig.adapter.monitor_requests[0]["deviation_events"] == told["deviation_events"]
+    # The judgement itself is in the record as every judgement is.
+    assert rig.recorder.monitors[1]["deviation_events"] == told["deviation_events"]
+
+
+def test_the_events_told_with_a_request_are_bounded_in_number_in_length_and_in_depth(tmp_path):
+    def nested(levels: int):
+        value = "leaf"
+        for _ in range(levels):
+            value = [value]
+        return value
+
+    long = {"event": "noise", "text": "x" * 700}
+    deep, at_the_bound = nested(REQUEST_EVENT_DEPTH + 1), nested(REQUEST_EVENT_DEPTH)
+    raised = (long, "y" * 700, deep, at_the_bound, *[{"event": f"e{index}"} for index in range(9)])
+    rig, _ = _rig(tmp_path, says("cancel", deviation_events=raised))
+
+    with rig.adapter.lifecycle.action("servo"):
+        asked = _step(rig)
+
+    told = asked.diagnostics["monitor_request"]["deviation_events"]
+    assert len(told) == REQUEST_EVENTS == 8  # the first of the thirteen
+    # An event whose JSON text is too long is told as that text, cut.
+    assert told[0] == json.dumps(long, sort_keys=True)[:REQUEST_EVENT_TEXT]
+    assert len(told[0]) == REQUEST_EVENT_TEXT == 600 and told[1] == '"' + "y" * 599
+    # So is one that is nested too deeply; one at the bound is told as it is.
+    assert told[2] == json.dumps(deep) and told[3] == at_the_bound
+    assert told[4:] == [{"event": f"e{index}"} for index in range(4)]
+    assert rig.recorder.events[0]["deviation_events"] == told
+    assert len(rig.recorder.monitors[0]["deviation_events"]) == 13  # the judgement is on record in full
+
+
+def test_an_entry_of_an_event_that_will_not_reach_a_program_is_named_with_the_request(tmp_path):
+    """Upstream's public view drops entries by their key. What is withheld is told, so that it is not taken for not given."""
+    raised = ({"event": "moved", "object_pose_shift": 0.04, "moved_m": 0.04, "inner": {"_scratch": 1, "kept": 2}}, {"success": False})
+    rig, _ = _rig(tmp_path, says("cancel", deviation_events=raised))
+
+    with rig.adapter.lifecycle.action("servo"):
+        asked = _step(rig)
+
+    told = asked.diagnostics["monitor_request"]
+    assert told["entries_not_passed_to_a_program"] == ["_scratch", "object_pose_shift", "success"]
+    # The record keeps the events whole, and names the same keys.
+    (row,) = rig.recorder.events
+    assert row["deviation_events"][0]["object_pose_shift"] == 0.04 and row["entries_not_passed_to_a_program"] == told["entries_not_passed_to_a_program"]
+    # What upstream gives a program of such a mapping: the entries are gone, their keys are still named.
+    from cap_harness.contracts import _public_diagnostics
+
+    given = _public_diagnostics({"monitor_request": dict(told)})["monitor_request"]
+    assert dict(given["deviation_events"][0]) == {"event": "moved", "moved_m": 0.04, "inner": {"kept": 2}} and dict(given["deviation_events"][1]) == {}
+    assert tuple(given["entries_not_passed_to_a_program"]) == ("_scratch", "object_pose_shift", "success")
+
+
+def test_a_request_whose_events_all_reach_a_program_names_no_withheld_entry(tmp_path):
+    rig, _ = _rig(tmp_path, says("cancel", deviation_events=({"event": "moved", "moved_m": 0.04},)))
+
+    with rig.adapter.lifecycle.action("servo"):
+        asked = _step(rig)
+
+    assert "entries_not_passed_to_a_program" not in asked.diagnostics["monitor_request"]
 
 
 def test_a_failing_monitor_is_recorded_as_unknown_and_requests_nothing(tmp_path):

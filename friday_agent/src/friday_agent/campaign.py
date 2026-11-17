@@ -250,15 +250,37 @@ APPROVED_W0: Mapping[str, Any] = MappingProxyType(
                     "charges_and_history_retained": True,
                 },
                 # The same instruction, items 7 and 8: an eighth round for the reuse step of `closed_loop`, on a
-                # second task of the scene family. Its terms are those of the seventh with one episode more: the
-                # new task has no record yet, so its first development reset is the operator's look-only
-                # collection, which attempts nothing of the task; three episodes are left for what the actor
-                # hands over, as in every earlier round. It is authorized in the ledger when its turn comes.
+                # second task of the scene family. Its terms are those of the seventh with one episode more. The
+                # number was registered on the operator's assumption that the look-only collection of a task
+                # without a record is a development reset of the round. It is not (a collection enters nothing
+                # in the ledger; corrected on 2026-11-16, 01:35 CST, in the host's registration and the README):
+                # the round ran three development episodes of what the actor handed over, as registered in the
+                # design, and the fourth stayed unused. The value is left as it was registered.
                 {
                     "round": 8,
                     "date": "2026-11-16",
                     "hours": 4,
                     "development_episodes": 4,
+                    "starts_at": "earlier_of_first_actor_session_or_development_reset_after_readiness_checkpoint",
+                    "preparation_counts": False,
+                    "waiting_counts_once_started": True,
+                    "previous_clock_preserved": True,
+                    "charges_and_history_retained": True,
+                },
+                # Instruction of 2026-11-16 (about 11:52 CST; PROJECT.md D55), items 2 to 8: a ninth round, in
+                # which the actor revises the shared skill package from the experience of round 8 and what it
+                # hands over is run on two tasks (`closed_loop.shared_revision`). Two tasks and a case with a
+                # change during execution need more development episodes than one task did: for each hand-over
+                # one episode of each task and one with the change, for at most three hand-overs (nine), one
+                # episode for each earlier bundle that is frozen again under this framework and these limits
+                # and one for the earlier bundle of the second task on the change (three), and two in
+                # reserve. Six hours, because the sessions are longer and the episodes more. Registered
+                # before collection, apart from the token allowance.
+                {
+                    "round": 9,
+                    "date": "2026-11-16",
+                    "hours": 6,
+                    "development_episodes": 14,
                     "starts_at": "earlier_of_first_actor_session_or_development_reset_after_readiness_checkpoint",
                     "preparation_counts": False,
                     "waiting_counts_once_started": True,
@@ -291,6 +313,13 @@ APPROVED_W0: Mapping[str, Any] = MappingProxyType(
         # for its monitors in place of 200, in the proportion of the longer step budget (see
         # `episode_limits`). A declaration states its own share (`max_requests`), and a bundle that was
         # frozen earlier keeps the share it declared.
+        # Instruction of 2026-11-16 (about 11:52 CST), item 5: in round 9 an episode has 4,500 control steps
+        # and its monitors 450 perception requests, "registered before collection and applied equally to
+        # compared bundles. Update each monitor's own request allocations accordingly, including the checks
+        # needed to confirm completion; raising the host limit alone is insufficient." A bundle frozen
+        # earlier that is run for comparison is therefore run as a labelled, derived bundle whose declared
+        # shares are raised in the proportion of the limit (`closed_loop.shared_revision`); the frozen
+        # bundle itself and its results under its own limits stay as they are.
         "monitoring": {
             "parameters_set_by": "monitor_declaration",
             "evolvable": ["thresholds", "temporal_windows", "confirmation_rules", "perception_schedules"],
@@ -299,7 +328,7 @@ APPROVED_W0: Mapping[str, Any] = MappingProxyType(
             "continuous_motion_measurements": "retained",
             "llm_calls_in_monitoring": 0,
             "resource_limits": {
-                "perception_requests_per_episode": 300,
+                "perception_requests_per_episode": 450,
                 "perception_timeout_s": 5.0,
                 "min_steps_between_perception_requests": 5,
             },
@@ -308,6 +337,14 @@ APPROVED_W0: Mapping[str, Any] = MappingProxyType(
                     "date": "2026-11-15",
                     "from_round": 5,
                     "changed": {"perception_requests_per_episode": [200, 300]},
+                    "registered_before_collection": True,
+                    "same_for_earlier_and_revised_models": True,
+                    "earlier_results": "kept_under_their_limits",
+                },
+                {
+                    "date": "2026-11-16",
+                    "from_round": 9,
+                    "changed": {"perception_requests_per_episode": [300, 450]},
                     "registered_before_collection": True,
                     "same_for_earlier_and_revised_models": True,
                     "earlier_results": "kept_under_their_limits",
@@ -368,15 +405,28 @@ APPROVED_W0: Mapping[str, Any] = MappingProxyType(
         # record used to about three quarters (1,470 steps: one relocation, the grasp, the pull and the
         # final look). A sequence that handles two objects with the present skills needs about 2,300. The
         # wall clock of an episode stays 30 minutes and the settle steps of the reset stay 10.
+        # Instruction of 2026-11-16 (about 11:52 CST), item 5: "For this round, use 4,500 control steps and
+        # 450 monitor perception requests per episode, registered before collection and applied equally to
+        # compared bundles." Round 7 had shown a recomposed sequence that needs about 3,170 steps. The limit is
+        # fixed for the round: "this round does not introduce unbounded automatic extensions", and how budgets
+        # are allocated to planned work is a policy that "remains to be specified".
         "episode_limits": {
-            "step_budget": 3000,
-            "native_horizon": 3000,
+            "step_budget": 4500,
+            "native_horizon": 4500,
             "wall_clock_s": 1800.0,
             "amendments": [
                 {
                     "date": "2026-11-15",
                     "from_round": 5,
                     "changed": {"step_budget": [2000, 3000], "native_horizon": [2000, 3000]},
+                    "registered_before_collection": True,
+                    "same_for_earlier_and_revised_models": True,
+                    "earlier_results": "kept_under_their_limits",
+                },
+                {
+                    "date": "2026-11-16",
+                    "from_round": 9,
+                    "changed": {"step_budget": [3000, 4500], "native_horizon": [3000, 4500]},
                     "registered_before_collection": True,
                     "same_for_earlier_and_revised_models": True,
                     "earlier_results": "kept_under_their_limits",
@@ -512,6 +562,52 @@ APPROVED_W0: Mapping[str, Any] = MappingProxyType(
                 "validation_starts": "fresh_registered_apart_and_handed_to_no_role",
                 "validation_cases": "fixed_in_the_host_registration_before_the_actor_session",
                 "validation_window": "frozen_checks_stage_of_round_8",
+                "session_started_by_a_bundle": False,
+            },
+            # Instruction of 2026-11-16 (about 11:52 CST; PROJECT.md D55), items 2 to 8, registered before
+            # collection: a bounded round in which the actor of round 8 revises the shared skill package from
+            # that experience. It is given the package, its own records of round 8 and public evidence of the
+            # source task, and is asked which assumptions limit where the package applies, what follows from
+            # them, and what it would revise with which predicted outcome; no diagnosis, abstraction, formula,
+            # threshold or repair of ours is supplied. What it then hands over is one shared package (code and
+            # the entries of the declaration that go with it) and, for each of the two tasks, what belongs to
+            # that task alone. The shared package is frozen once and both tasks run on it. Reuse is read from
+            # execution: which function issued each command of the manipulation (`call_origin` in the public
+            # record), not from a count of calls; a call of shared helpers alone is not reuse of the skill, and
+            # no call of an unsuitable function is asked for. The result of round 8 under its own rule stays.
+            "shared_revision": {
+                "round": 9,
+                "date": "2026-11-16",
+                "tasks": ["libero_goal_swap:0", "libero_goal_swap:2"],
+                "plans": ["drawer-collection", "bottle-on-cabinet-collection"],
+                "source_package": "the_registered_package_of_round_8",
+                "actor": "the_actor_of_round_8",
+                "assumptions_identified_by": "the_actor",
+                "diagnosis_abstraction_formulas_thresholds_or_repair_supplied": False,
+                "host_only_information_supplied": False,
+                "shared_artifact_revised_by": "the_actor",
+                "shared_implementation_and_model": "one_frozen_package_for_both_tasks",
+                "task_goals_and_parameter_bindings": "may_differ",
+                "reuse_read_from": "execution_evidence_of_which_function_issued_each_command",
+                "calling_shared_helpers_alone_counts_as_reuse": False,
+                "legacy_function_calls_forced": False,
+                "result_of_round_8_under_its_rule": "kept",
+                "per_episode_limits": {"step_budget": 4500, "perception_requests_per_episode": 450},
+                "automatic_extension_of_limits": False,
+                "compared_earlier_bundles": "labelled_derived_bundles_with_declared_request_shares_raised_in_the_proportion_of_the_limit",
+                "earlier_results": "kept_under_their_limits",
+                "framework_corrections_recorded_apart_from_learned_revisions": True,
+                "retries": "within_the_remaining_allowance",
+                "report_session": False,
+                "validation_starts": "fresh_registered_apart_and_handed_to_no_role",
+                "validation_cases": "fixed_in_the_host_registration_before_the_actor_session",
+                "bundles_on_each_case": 2,
+                "change_during_execution_cases": 1,
+                "controls_of_the_change": ["unchanged", "irrelevant_change"],
+                "budget_of_the_recovery_checked_before_registration": True,
+                "validation_window": "frozen_checks_stage_of_round_9_with_one_reopening_registered_in_advance",
+                "reported_apart": ["task_completion", "declarations", "object_effects", "reuse", "resource_costs"],
+                "broad_baselines": "not_run",
                 "session_started_by_a_bundle": False,
             },
         },

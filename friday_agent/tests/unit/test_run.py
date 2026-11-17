@@ -11,7 +11,8 @@ from friday_agent.api import public_tool_specs
 from friday_agent.lifecycle import TerminationReason
 from friday_agent.monitor_source import declare_monitor
 from friday_agent.broker import ProcessLimits
-from friday_agent.run import EpisodeReport, RunRefused, episode_manifest, run_episode
+from friday_agent.isolation.planner import Bounds
+from friday_agent.run import PLANNER_EVENT, EpisodeReport, RunRefused, episode_manifest, run_episode
 from support import (
     Counting,
     Rig,
@@ -446,3 +447,107 @@ def test_what_before_reset_raises_is_raised_and_nothing_is_reset(tmp_path):
         _run(rig, before_reset=refuse)
 
     assert rig.envs == [] and rig.recorder.rows == []
+
+
+# ------------------------------------------------------------ a program under the planner
+# A skill model written out as the composed program hands it to the planner: one skill that turns the
+# first joint by four control steps, and the goal that the joint is raised. Nothing of a real task.
+PLANNED = """
+def angle():
+    return float(get_robot_state().joint_positions["primary"][0])
+
+def observe(previous, focus):
+    return {"raised": angle() > 0.04}
+
+def raised(facts):
+    return facts.get("raised") is True
+
+def ways_up(facts, limit, history):
+    return [{"roles": {}, "parameters": {"delta": 0.05}, "evidence": "one way up"}]
+
+def lifted(facts, binding):
+    return {"raised": True}
+
+def turn(delta):
+    target = list(get_robot_state().joint_positions["primary"])
+    target[0] = target[0] + delta
+    return move_to_joints(target)
+
+def raise_arm(facts, binding):
+    moved = turn(binding["parameters"]["delta"])
+    return {"status": "done" if moved.ok else "failed", "evidence": "the arm was turned"}
+
+def conclude(facts, history, end):
+    task = "complete" if end["goal_observed"] else "unknown"
+    return {"task": task, "evidence": "ended by " + str(end["episode_end"])}
+
+effect = {"name": "lifted", "predict": lifted, "support": 2, "counterexamples": 0}
+skill = {"name": "raise_arm", "candidates": ways_up, "conditions": [], "effects": [effect], "execute": raise_arm}
+model = {"observe": observe, "goal": raised, "finish": None, "conclude": conclude, "skills": [skill]}
+result = run_skill_model(model, {"ordering": "guided", "bounds": BOUNDS})
+""".replace("BOUNDS", repr(Bounds().to_mapping()))
+
+
+def _line(text: str) -> int:
+    """The number of the one line of ``PLANNED`` that holds ``text``."""
+    (number,) = [number for number, line in enumerate(PLANNED.splitlines(), start=1) if text in line]
+    return number
+
+
+def _trace(rig: Rig) -> list[dict]:
+    return [row["planner"] for row in rig.recorder.events if row["event"] == PLANNER_EVENT]
+
+
+def test_under_the_planner_the_origin_of_a_call_names_the_functions_of_the_model(tmp_path):
+    rig = Rig(tmp_path)
+
+    report = _run(rig, PLANNED, planner=True)
+
+    assert report.valid and report.program.ok, (report.invalid_reasons, report.program.error)
+    assert dict(report.program.result)["goal_observed"] is True
+    looked = [["observe", _line("angle() > 0.04")], ["angle", _line("return float(get_robot_state()")]]
+    by_the_skill = ["raise_arm", _line("moved = turn(")]
+    # The functions of the model, outermost first, and nothing of the planner that called them.
+    assert [(row["call_index"], row["tool"], row["by"]) for row in _events(rig, "call_origin")] == [
+        (0, "get_robot_state", looked),
+        (1, "get_robot_state", [by_the_skill, ["turn", _line("target = list(get_robot_state()")]]),
+        (2, "move_to_joints", [by_the_skill, ["turn", _line("return move_to_joints(target)")]]),
+        (3, "get_robot_state", looked),
+    ]
+    # Every control step of the episode was sent for the call that the skill's `execute` made through `turn`.
+    assert len(rig.recorder.steps) == 4 and {row["call_index"] for row in rig.recorder.steps} == {2}
+
+
+def _ended_by_the_budget(tmp_path) -> Rig:
+    return Rig(tmp_path, budget=2 + 2)  # two control steps after the settle steps: the skill needs four
+
+
+@pytest.mark.parametrize(
+    ("rig_of", "reason"),
+    [(_ended_by_the_budget, "step_budget"), (_monitored, "declared_done")],
+    ids=["step_budget", "declared_done"],
+)
+def test_the_end_row_of_the_planner_says_by_which_public_reason_the_episode_ended(tmp_path, rig_of, reason):
+    rig = rig_of(tmp_path)
+
+    report = _run(rig, PLANNED, planner=True)
+
+    assert report.valid and report.program.ok, (report.invalid_reasons, report.program.error)
+    assert report.sealed["termination_reason"] == reason
+    trace = _trace(rig)
+    assert [row["kind"] for row in trace][-3:] == ["step", "end", "conclusion"]
+    step, end, account = trace[-3:]
+    assert step["episode_over"] is True and end["why"] == "the episode ended"
+    assert end["episode_end"] == dict(report.program.result)["episode_end"] == reason
+    assert account["evidence"] == f"ended by {reason}"  # the model's `conclude` was handed it
+
+
+def test_the_end_row_of_a_planner_that_ended_by_itself_names_no_reason(tmp_path):
+    rig = Rig(tmp_path)
+
+    report = _run(rig, PLANNED, planner=True)
+
+    end, account = _trace(rig)[-2:]
+    assert (end["kind"], end["why"], end["episode_end"]) == ("end", "the goal is observed", None)
+    assert account["task"] == "complete" and account["evidence"] == "ended by None"
+    assert report.sealed["termination_reason"] == "program_end"

@@ -69,6 +69,13 @@ the evidence. It is an account and nothing more: it declares nothing, it
 repeats nothing, it starts nothing, and no decision of the episode reads it.
 A model without the function runs exactly as before, row for row.
 
+How the episode ended (framework 0.14.0). When the episode ends while the
+program runs, the truncated result of the tool that met the end names the
+public reason, for instance ``declared_done`` or ``step_budget``, and the
+gate keeps the first reason it is shown. The row of kind ``end`` and the
+result tell it under ``episode_end`` -- ``None`` when the planner ended by
+itself -- and a model's ``conclude`` receives it in ``end``.
+
 The module imports nothing of Friday outside this package and runs in the
 program worker. The rows it hands to ``note`` are plain data.
 """
@@ -273,6 +280,19 @@ def _told(facts: Facts) -> dict[str, Any]:
 
 
 # ------------------------------------------------------------------------------- the gate
+def _end_reason(result: Any) -> str | None:
+    """The public reason of the end of the episode as a truncated result names it; ``None`` when it names none.
+
+    An action names it under ``error.details["reason"]``, a single step under ``diagnostics["episode_end"]``.
+    """
+    details = getattr(getattr(result, "error", None), "details", None)
+    for holder, key in ((details, "reason"), (getattr(result, "diagnostics", None), "episode_end")):
+        reason = holder.get(key) if isinstance(holder, Mapping) else None
+        if isinstance(reason, str) and reason:
+            return _text(reason)
+    return None
+
+
 class ToolGate:
     """Which tools the present phase of the planner may call, and the count of what was called."""
 
@@ -280,6 +300,7 @@ class ToolGate:
         self.bounds = bounds if bounds is not None else Bounds()  # the planner sets the bounds of its options
         self.phase = "load"
         self.over = False
+        self.ended: str | None = None  # the public reason of the end of the episode: the first a truncated result named
         self.planning = {"solver": 0, "perception": 0}
         self.execution = {"solver": 0, "perception": 0, "motion": 0}
 
@@ -317,6 +338,8 @@ class ToolGate:
     def after(self, name: str, result: Any) -> None:
         if name.rsplit(".", 1)[-1] in MOTION_TOOLS and getattr(result, "truncated", False) is True:
             self.over = True  # the episode ended: no further control step is sent
+            if self.ended is None:
+                self.ended = _end_reason(result)
 
 
 # ------------------------------------------------------------------------------ the model
@@ -1135,7 +1158,7 @@ class Planner:
             remainder = names[1:]
         counters = {**self.counters, "solver_calls_planning": self.gate.planning["solver"], "perception_calls_planning": self.gate.planning["perception"]}
         counters.update({f"{kind}_calls_execution": count for kind, count in self.gate.execution.items()})
-        told = {"kind": "end", "goal_observed": goal_observed, "why": why, "plans": self.plans, "counters": counters}
+        told = {"kind": "end", "goal_observed": goal_observed, "why": why, "episode_end": self.gate.ended, "plans": self.plans, "counters": counters}
         self.tell(told)
         result = {key: value for key, value in told.items() if key != "kind"}
         if self.model.conclude is not None:

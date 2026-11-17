@@ -12,7 +12,10 @@ from cap_harness.contracts import ExecutionStatus, StepResult
 from cap_harness.errors import ErrorCode
 from cap_harness.registry import ToolRegistry
 
+from friday_agent.adapters.libero_gated import REQUEST_EVENT_DEPTH, REQUEST_EVENT_TEXT, REQUEST_EVENTS
 from friday_agent.api import MOTION_TOOLS, FridayApi
+from friday_agent.isolation import wire
+from friday_agent.isolation.planner import ToolGate
 from support import (
     DONE,
     Counting,
@@ -52,10 +55,18 @@ def _monitored(tmp_path, *outputs, **options):
 
 
 def _plain(value):
-    """Nested read-only mappings as plain dictionaries, for comparison."""
+    """Nested read-only mappings as plain dictionaries and sequences as lists, for comparison."""
     if isinstance(value, Mapping):
         return {key: _plain(item) for key, item in value.items()}
+    if isinstance(value, list | tuple):
+        return [_plain(item) for item in value]
     return value
+
+
+def _judged(step: int, goal: str = "not_supported") -> dict:
+    """The judgement behind a request of the scripted monitor, as the request is told with it."""
+    statuses = {"goal_status": goal, "progress_status": "opening"}
+    return {"judged_at_step": step, **statuses, "deviation_events": []}
 
 
 def _calls(rig, api) -> dict:
@@ -128,13 +139,40 @@ def test_a_cancellation_inside_a_tool_ends_it_and_is_reported_in_its_result(tmp_
         "reason": f"cancel:{NAME}",
         "action": "go_home",
         "action_completed": False,
-        "monitor_request": {"request": "cancel", "monitor": NAME},
+        "monitor_request": {"request": "cancel", "monitor": NAME, **_judged(6)},
     }
     assert result.steps_executed == 2  # the step the monitor objected to was sent, the next was not
     assert len(rig.env.actions) == 2 + 4 + 2
     assert result.final_observation.timestamp_s == rig.recorder.steps[-1]["time_s"]
     assert not rig.adapter.lifecycle.terminated
     assert api.go_home().ok  # a new action passes the gate
+
+
+def test_a_cancelled_action_is_told_what_the_monitor_said_it_saw(tmp_path):
+    raised = ({"event": "bottle_moved", "moved_m": 0.04, "from": (0.1, 0.2)}, "stalled")
+    saw = says("cancel", deviation_events=raised, progress_status="no_significant_motion")
+    rig, api = _monitored(tmp_path, says(), saw, says())
+
+    result = api.move_to_joints(_target(rig, 0.05))
+
+    assert not result.ok and result.error.code is ErrorCode.CANCELLED and result.steps_executed == 2
+    asked = result.error.details["monitor_request"]
+    assert _plain(asked) == {
+        "request": "cancel",
+        "monitor": NAME,
+        "judged_at_step": 2,
+        "goal_status": "not_supported",
+        "progress_status": "no_significant_motion",
+        "deviation_events": [{"event": "bottle_moved", "moved_m": 0.04, "from": [0.1, 0.2]}, "stalled"],
+    }
+    # As a program reads it: an event that is a mapping is one, and nothing of it can be changed.
+    first, second = asked["deviation_events"]
+    assert (first["event"], first["moved_m"], second) == ("bottle_moved", 0.04, "stalled")
+    with pytest.raises(TypeError):
+        first["event"] = "changed"
+    # And it is a value that crosses to the process of the program as it is.
+    crossed = wire.unpack(wire.pack(result))
+    assert _plain(crossed.error.details["monitor_request"]) == _plain(asked)
 
 
 def test_a_request_made_on_the_last_step_of_a_tool_still_reaches_the_program(tmp_path):
@@ -152,6 +190,7 @@ def test_a_request_made_on_the_last_step_of_a_tool_still_reaches_the_program(tmp
             "monitor": NAME,
             "recovery": "retreat_and_retry",
             "granted": True,
+            **_judged(4),
         },
     }
     assert result.steps_executed == 4
@@ -265,6 +304,7 @@ def test_a_confirmed_declaration_inside_a_tool_ends_the_episode_and_names_the_ou
             "monitor": NAME,
             "outcome": "confirmed",
             "hold_steps_sent": 2,
+            **_judged(2, goal="supported"),
         },
     }
     assert result.steps_executed == 2  # the tool's own commands; the hold is the adapter's
@@ -345,8 +385,25 @@ def test_a_cancel_request_on_a_single_step_is_told_in_its_result_and_the_next_st
     following = api.step(joint_action(rig.adapter))
 
     assert asked.ok and not asked.truncated
-    assert _plain(asked.diagnostics["monitor_request"]) == {"request": "cancel", "monitor": NAME}
+    told = _plain(asked.diagnostics["monitor_request"])
+    assert told == {"request": "cancel", "monitor": NAME, **_judged(1)}
     assert following.ok and "monitor_request" not in following.diagnostics
+
+
+def test_the_gate_of_the_planner_reads_how_the_episode_ended_from_the_results_of_the_motion_tools(tmp_path):
+    rig, api = _open(tmp_path, budget=5, settle=2)
+    cut_short = api.move_to_joints(_target(rig, 0.05))  # an action names the reason in its error
+    gate = ToolGate()
+    gate.after("move_to_joints", cut_short)
+    assert cut_short.truncated and (gate.over, gate.ended) == (True, "step_budget")
+
+    rig, api = _monitored(tmp_path, says("stop_unknown", goal="unknown"))
+    last = api.step(joint_action(rig.adapter))  # a step that was sent: it carries no error
+    after = api.step(joint_action(rig.adapter))  # and one that was not
+    for result in (last, after):
+        gate = ToolGate()
+        gate.after("step", result)
+        assert result.truncated and (gate.over, gate.ended) == (True, "stop_unknown")
 
 
 def test_a_step_result_with_the_end_flag_of_the_simulator_is_not_passed_on(tmp_path, monkeypatch):
@@ -452,6 +509,13 @@ def test_the_documentation_of_every_motion_tool_tells_what_the_lifecycle_adds(tm
         upstream = inspect.getdoc(getattr(CapApi, name))
         if upstream:
             assert documented.startswith(upstream), name  # upstream's text is kept
+        # What a request of a monitor carries, with the bounds of the events it is told with.
+        words = ("monitor_request", "judged_at_step", "goal_status", "progress_status", "deviation_events")
+        assert all(word in documented for word in words), name
+        told = " ".join(documented.split())
+        assert f"the first {REQUEST_EVENTS} at most" in told, name
+        assert f"longer than {REQUEST_EVENT_TEXT} characters" in told, name
+        assert f"more than {REQUEST_EVENT_DEPTH} levels deep" in told, name
     assert "cancelled" in registry.get_spec("go_home").docstring
     assert "episode_end" in registry.get_spec("step").docstring
     assert "episode_steps_remaining" in registry.get_spec("get_task_context").docstring
@@ -506,6 +570,7 @@ def test_a_recovery_that_is_not_granted_ends_the_episode_and_the_tool_says_so(tm
             "monitor": NAME,
             "recovery": "retreat_and_retry",
             "granted": False,
+            **_judged(2),
         },
     }
     assert result.steps_executed == 2

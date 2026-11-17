@@ -1,0 +1,279 @@
+{
+ "schema": 1,
+ "skills": [
+  {
+   "name": "relocate_bottle",
+   "does": "opens the gripper (letting go of what it holds), picks one standing bottle by its neck from above (hand turned about the vertical), after a look from the pre-grasp that it still stands there; lifts it and carries it `lift` above its grasp height (0.14, more for standing bottles, named things or a raised surface near the path); sets it down at the bound place: on the surface it stood on 4 mm below the grasp height (the drawer records), on a raised surface by stepping down to contact (the bottle task's records); opens, rises, and returns the arm to its start pose (raised over named things). Stops early when the bound bottle is seen standing elsewhere",
+   "roles": {
+    "bottle": "one entry of the fact `bottles` that the task wants moved (task_bottles: drawer, a standing one in the swept volume not moved yet; bottle, the wine bottle standing on the table or raised elsewhere than on the top)",
+    "place": "the place the task offers (task_places: drawer, the first clear table place of its list; bottle, a free point of the measured cabinet top)"
+   },
+   "parameters": {
+    "x": "bottle x (segmented median minus 0.012 toward the camera), metres",
+    "y": "bottle y, metres",
+    "top": "bottle top z from the task's perception (drawer: cloud z90 + 0.03 within 0.12..0.18; bottle: 98th percentile z)",
+    "bottom": "bottle bottom z from the task's perception, 0 when the task's `bottles` give none (the table)",
+    "place_x": "place x as the task offers it",
+    "place_y": "place y",
+    "surface_dz": "height of the place's surface above the surface the bottle stands on: 0 for a place on the same surface; within 0.01 the table set-down is used, above it the contact-stepping set-down",
+    "yaw": "+90 or -90 degrees: the turn with the larger joint-limit margin (> 0.10 rad) over neck, set-down and, for a raised carry, carry end and lift (+90 unless -90 is better by 0.05); after a failed relocation at the same position the other turn goes first when the failed one was the best",
+    "lift": "carry height above the grasp, m: 0.14; or a standing bottle-like thing within 0.095 m of the path (top + 0.05; placed bottles 0.155); or a named thing near the path (top + 0.07 - bottom); or a raised surface (surface_dz + 0.07)",
+    "grip_dz": "grasp depth below the top, m: 0.03; 0.038 offered after a failed relocation at the same position"
+   },
+   "candidates": "relocate_candidates",
+   "conditions": [
+    {
+     "name": "reachable",
+     "claim": "the solver finds joints, with this turn and at least 0.10 rad from every joint limit, for the neck grasp (seeded with the observed joints; when that gives no answer, with the start configuration, then unseeded), for the set-down at the place, and with a raised carry for the carry end above the place and the lift above the neck",
+     "kind": "required",
+     "basis": "solver",
+     "check": "relocate_reachable",
+     "observe": [
+      "bottles",
+      "joints"
+     ],
+     "support": [
+      "drawer 0009-0017 (previous records): +90 margins 0.518-0.592, placed",
+      "drawer 0018 search 0: +90 margin 0.582, placed at (0.61, 0.25)",
+      "drawer 0020 search 0: +90 margin 0.556, placed",
+      "drawer 0021 search 0 and 1: margins 0.499 and 0.267, both placed",
+      "drawer 0034 search 1: seeded from the hand at the bar, +90 margin 0.557, placed",
+      "drawer 0035-0038 search 0: +90 margin 0.539, placed at (0.6096, 0.2501, 0.1296)",
+      "drawer 0039: two relocations (start and bar), placed (compact evidence: as_predicted)",
+      "drawer 0040 step 854: placed, judged as_predicted",
+      "drawer 0041 step 854 and step 2553 (from the bar, raised carry 0.2026): placed, as_predicted",
+      "drawer 0042 step 1499 (from the bar): placed, as_predicted",
+      "drawer 0043: two relocations from the start, as_predicted (compact evidence)",
+      "drawer 0044 step 852 and step 2502 (from the bar, raised carry 0.2029): placed, as_predicted",
+      "bottle 0002 step 0: yaw 90 margin 0.692 to the cabinet top; placed at step 1145",
+      "bottle 0003 search 0: margin 0.692, placed (declared at 750)",
+      "bottle 0004 search 0: margin 0.716, placed",
+      "bottle 0006 search 0: margin 0.721, placed",
+      "bottle 0007 search 0: margin 0.581, placed",
+      "bottle 0008 search 1 (step 578): yaw -90 margin 0.15, placed at step 1450"
+     ],
+     "counterexamples": [],
+     "scope": "drawer: bottles at x 0.374-0.474, y -0.064..0.032, table places (0.61, 0.25) and (0.66, 0.31), from the start pose and from the hand at a closed drawer's bar. Bottle: bottles at (0.471..0.650, -0.046..0.245) to the cabinet top at z 0.2155 (place about (0.37-0.38, -0.23..-0.26)). The lift pose above the neck is asked since session 0013 (never in a record); a margin of 0.10-0.15 was run once (bottle 0008, 0.15)"
+    },
+    {
+     "name": "place_clear",
+     "claim": "the place is valid for this task (task_place_clear): drawer, outside the swept volume and at least 0.05 m plus half its spread from every other thing the bottle prompt returns and from every bottle placed in this episode; bottle, at least 0.02 m inside the measured extents of the cabinet top",
+     "kind": "required",
+     "basis": "geometry",
+     "check": "relocate_place_clear",
+     "observe": [
+      "bottles"
+     ],
+     "support": [
+      "drawer 0009, 0014, 0017, 0018, 0020 (previous records): nearest thing 0.105-0.136 m, the bottle stood at the place",
+      "drawer 0021 relocation 2: (0.66, 0.31) 0.082 m from the first bottle; set down upright",
+      "drawer 0034 step 1503: nearest other thing 0.111 m; standing to the end",
+      "drawer 0035-0038 step 852: nearest other thing 0.108 m; standing",
+      "drawer 0040 step 854: placed confirmed",
+      "drawer 0041 steps 854, 2553: placed confirmed (two places)",
+      "drawer 0042 step 1499: placed confirmed",
+      "drawer 0044 steps 852, 2502: placed confirmed (two places)",
+      "bottle 0002 step 0: holds, place (0.3764, -0.2445) inside x 0.2887..0.4849, y -0.3462..-0.1781; on top at 1145",
+      "bottle 0003: holds; bottle on the top, declared at 750",
+      "bottle 0004: holds; declared at 770",
+      "bottle 0006: holds; declared at 770",
+      "bottle 0007: holds; declared at 770",
+      "bottle 0008 step 1450: holds; on the top"
+     ],
+     "counterexamples": [],
+     "scope": "drawer: only what the bottle prompt returns is checked (bowl, plate are not); (0.68, 0.22) and (0.57, 0.35) never tried. Bottle: extents of the visible top points; one cabinet size, a few positions"
+    },
+    {
+     "name": "place_tried",
+     "claim": "a bottle set down at such a place stands (task_place_tried): drawer, one of the places the records used; bottle, no tracked thing near the place and the top's surface seen around it",
+     "kind": "advisory",
+     "basis": "learned",
+     "check": "relocate_place_tried",
+     "support": [
+      "drawer 0009-0017 (previous records): (0.61, 0.25), release_dz 0.0016-0.0017, standing",
+      "drawer 0018, 0020, 0021 relocation 1: (0.61, 0.25), standing",
+      "drawer 0021 relocation 2: (0.66, 0.31), standing 0.0046 m from it to the end",
+      "drawer 0034-0038: (0.61, 0.25), completion holds",
+      "drawer 0040 step 854: (0.61, 0.25), completion holds",
+      "drawer 0041 step 2553: (0.66, 0.31), completion holds",
+      "drawer 0044 step 2502: (0.66, 0.31), completion holds",
+      "bottle 0003: place seen free (cover 1.0), bottle on the top",
+      "bottle 0004: seen free, on the top",
+      "bottle 0006: seen free, on the top",
+      "bottle 0007: seen free, on the top",
+      "bottle 0008 step 1450: seen free (cover 1.0), on the top"
+     ],
+     "counterexamples": [],
+     "scope": "drawer places (0.61, 0.25) and (0.66, 0.31); unknown for (0.58, 0.27), (0.68, 0.22), (0.57, 0.35). Bottle: a free cabinet top only; a thing on the top never seen"
+    },
+    {
+     "name": "upright",
+     "claim": "a standing bottle is grasped by the neck below its top and held through the carry",
+     "kind": "advisory",
+     "basis": "learned",
+     "check": "relocate_upright",
+     "observe": [
+      "bottles"
+     ],
+     "support": [
+      "drawer 0009-0021 (previous records): readings 0.17-0.18 at the grasp and through the carry",
+      "drawer 0034-0038: placed (execution done)",
+      "drawer 0040 step 854: done",
+      "drawer 0041 steps 854, 2553: done",
+      "drawer 0042 step 1499: done",
+      "drawer 0044 steps 852, 2502: done",
+      "bottle 0002: reading 0.178 on the first attempt",
+      "bottle 0003: reading 0.178, held through the carry",
+      "bottle 0004: reading 0.178",
+      "bottle 0006: held, placed",
+      "bottle 0007: held, placed",
+      "bottle 0008 step 1450: reading 0.177"
+     ],
+     "counterexamples": [],
+     "scope": "standing bottles with tops 0.146-0.154 on the table; a lying bottle has no candidate; bottle 0008 step 578: the scene had moved the bottle before the close (not a counterexample of the grasp)"
+    },
+    {
+     "name": "carry_clear",
+     "claim": "the carry leaves every other thing standing: 0.14 above the grasp when nothing stands near its straight path, raised so that the carried bottle's bottom passes 0.05 above a standing bottle-like thing within 0.095 m, 0.07 above a named thing within 0.10 m or a raised place's surface",
+     "kind": "advisory",
+     "basis": "learned",
+     "check": "relocate_carry_clear",
+     "support": [
+      "drawer 0009-0020 (previous records): carry at 0.14, nothing else moved",
+      "drawer 0021 relocation 1: the other bottle 0.097 m from the path stood",
+      "drawer 0022, 0023 (previous records): raised carry past the placed bottle, it stood",
+      "drawer 0034-0038: carry at 0.14, the other bottle where it was",
+      "drawer 0041 step 2553: raised to 0.2026 past the placed bottle 0.0131 m away; placed confirmed after",
+      "drawer 0044 step 2502: raised to 0.2029 past the placed bottle 0.013 m away; placed confirmed after",
+      "bottle 0003: carry at hand z 0.415, no tracked object changed",
+      "bottle 0004: carry at 0.415, changes []",
+      "bottle 0006: carry at 0.416, changes []",
+      "bottle 0007: carry at 0.393, changes []",
+      "bottle 0008 step 1450: carry at 0.416, changes []"
+     ],
+     "counterexamples": [
+      "drawer 0021 relocation 2 (program of that session, no raise): a placed bottle 0.015 m from the path was toppled"
+     ],
+     "scope": "an unraised pass between 0.015 and 0.097 m never tried; named things only in the bottle task (bowl, plate, cream cheese, cabinet top)"
+    }
+   ],
+   "effects": [
+    {
+     "name": "relocated",
+     "claim": "after the skill the bound bottle's origin is empty (`moved` gains it) and the task's facts are as it predicts (task_predict: drawer, one fewer bottle-like thing in the swept volume and the arm at its start pose; bottle, the bottle on the cabinet top and the gripper empty)",
+     "predict": "relocate_predict",
+     "tolerance": {
+      "moved": 0.03,
+      "bottles_in_sweep": 0,
+      "bottle_in_sweep": 0,
+      "bottle_on_top": 0,
+      "held": 0,
+      "bottle_where": 0,
+      "ee": 0.03
+     },
+     "needed_by": [
+      "relocate_bottle.place_clear"
+     ],
+     "support": [
+      "drawer 0009-0017 (previous records): clear after the relocation",
+      "drawer 0018, 0020: bottle_in_sweep false confirmed",
+      "drawer 0021 steps 856, 1823: one fewer in the volume each time",
+      "drawer 0034-0038: bottles_in_sweep, bottle_in_sweep, moved confirmed",
+      "drawer 0039: two relocations as_predicted (compact evidence)",
+      "drawer 0040 step 854: bottles_in_sweep, bottle_in_sweep, moved confirmed",
+      "drawer 0041 step 854: confirmed",
+      "drawer 0041 step 2553: confirmed",
+      "drawer 0042 step 1499: confirmed",
+      "drawer 0043: two relocations as_predicted (compact evidence)",
+      "drawer 0044 step 852: confirmed",
+      "drawer 0044 step 2502: confirmed",
+      "bottle 0002 step 1145: bottle_on_top, held, bottle_where confirmed",
+      "bottle 0003 step 750 (the skill's own observation after it): confirmed",
+      "bottle 0004 step 770: confirmed",
+      "bottle 0005 step 770: as_predicted (compact evidence)",
+      "bottle 0006 step 770: confirmed",
+      "bottle 0007 step 770: confirmed",
+      "bottle 0008 step 1450: confirmed"
+     ],
+     "counterexamples": [
+      "bottle 0008 step 578: bottle_on_top and bottle_where contradicted; the scene had moved the bottle 0.27 m before the close (frames 3SZW step 20, 3FLL step 60) and the skill closed on air"
+     ],
+     "scope": "one or two bottles in the drawer's volume; the bottle task's single bottle. After the step the scene can put another bottle into the volume (drawer 0041/0044 step 1060): that is a later observation, not this effect. The look of session 0013 stops the skill when the bound bottle is seen elsewhere (never run)"
+    },
+    {
+     "name": "placed_upright",
+     "claim": "after the skill the bound bottle stands within 0.03 m of the place, and every bottle placed before in this episode still stands at its place",
+     "predict": "relocate_predict_placed",
+     "tolerance": {
+      "placed": 0.03
+     },
+     "needed_by": [
+      "relocate_bottle.place_clear"
+     ],
+     "support": [
+      "drawer 0009-0020 (previous records): standing at the place after the skill",
+      "drawer 0021 relocation 1: standing 0.0044 m from (0.61, 0.25)",
+      "drawer 0034-0038: placed confirmed",
+      "drawer 0040 step 854: placed confirmed",
+      "drawer 0041 steps 854, 2553: placed confirmed",
+      "drawer 0042 step 1499: placed confirmed",
+      "drawer 0044 steps 852, 2502: placed confirmed",
+      "bottle 0003: the bottle seen standing on the top 0.008-0.012 m from the place (fact `bottle`; `placed` was not a fact of that hand-over)",
+      "bottle 0004: the same",
+      "bottle 0008 step 1450: (0.3758, -0.2324), 0.0115 m from the place"
+     ],
+     "counterexamples": [
+      "drawer 0021 relocation 2: the second bottle stood at its place, but the first was knocked down by the unraised carry"
+     ],
+     "scope": "table places (0.61, 0.25), (0.66, 0.31); the cabinet top (bottle task). The bottle task's `placed` is a fact since session 0013"
+    },
+    {
+     "name": "hand_released",
+     "claim": "after the skill the hand holds no bar it held before (the gripper is opened before the bottle is approached); predicted only when the fact holding_handle is true",
+     "predict": "relocate_predict_hand",
+     "tolerance": {
+      "holding_handle": 0
+     },
+     "needed_by": [],
+     "support": [
+      "drawer 0034 step 1503: from the held bar, holding_handle false, gripper 0.999",
+      "drawer 0039: relocation from the bar as_predicted (compact evidence)",
+      "drawer 0041 step 2553: holding_handle false confirmed (from the bar)",
+      "drawer 0042 step 1499: holding_handle false confirmed (from the bar)",
+      "drawer 0044 step 2502: holding_handle false confirmed (from the bar)"
+     ],
+     "counterexamples": [],
+     "scope": "from the bar of a closed drawer (drawer task); never from a pitched hand at an open drawer. The arm's return (ee) is predicted by the drawer's task_predict under `relocated`, not here: in the bottle task the episode is declared during the rise after the release (0003-0008), so the hand is not at the start when observed"
+    }
+   ],
+   "execute": "relocate_execute",
+   "checks": {
+    "progress": [
+     {
+      "watch": "gripper reading after the close (held between 0.10 and 0.75), after the first 2 cm (above 0.04) and after each carry leg (lost at 0.04 or below)",
+      "by": "program"
+     },
+     {
+      "watch": "a look with the bottle prompt from the pre-grasp, and again after a monitor cancel during the descent: the skill stops (result moved) when no standing bottle-like thing is within 0.04 m of the binding and one stands 0.06 m or more away; it re-aims when the bottle is seen 0.015-0.04 m off",
+      "by": "program"
+     },
+     {
+      "watch": "on a raised surface, the hand height against its target during the set-down: stopping more than 6 mm short is contact; no contact down to 6 cm below the expected one puts the bottle back at its origin",
+      "by": "program"
+     },
+     {
+      "watch": "the task's monitor (bottle lying, displaced, dropped; a held thing lost; a declaration after the release). A monitor cancel is judged by the program: the move is tried again unless the look shows the bound bottle elsewhere; execute never returns cancelled",
+      "by": "monitor",
+      "on_cancel": {
+       "reason": "monitor_cancel",
+       "then": "failed"
+      }
+     }
+    ],
+    "completion": "relocate_completion",
+    "deviation": "relocate_deviation"
+   },
+   "cost_steps": 900
+  }
+ ]
+}

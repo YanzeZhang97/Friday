@@ -8,6 +8,7 @@ the generic mechanism.
 from __future__ import annotations
 
 import dataclasses
+from types import SimpleNamespace
 
 import pytest
 
@@ -339,7 +340,7 @@ def test_a_model_without_an_account_runs_as_before_row_for_row():
     summary, rows = run(Lamp(plugged=None))
 
     assert [row["kind"] for row in rows] == KINDS_OF_THE_PREPARATION_RUN
-    assert "conclusion" not in summary and set(summary) == {"goal_observed", "why", "plans", "counters"}
+    assert "conclusion" not in summary and set(summary) == {"goal_observed", "why", "episode_end", "plans", "counters"}
     # Naming none is the same as not having the entry.
     again, again_rows = run(Lamp(plugged=None), model=Lamp(plugged=None).model(conclude=None))
     assert [row["kind"] for row in again_rows] == KINDS_OF_THE_PREPARATION_RUN and "conclusion" not in again
@@ -474,6 +475,99 @@ def test_a_planner_stops_when_the_episode_is_over():
     rows: list[dict] = []
     summary = Planner(model, {"ordering": "guided", "bounds": BOUNDS}, gate=gate, note=rows.append).run()
     assert summary["why"] == "the episode ended" and world.log == ["plug_in:b"]
+
+
+# ------------------------------------------------- how the episode ended (framework 0.14.0)
+# What the gate reads of the result of a motion tool when the episode has ended: an action names the public
+# reason in the details of its error, a single step in its diagnostics.
+ACTION_AT_THE_END = SimpleNamespace(truncated=True, error=SimpleNamespace(details={"reason": "declared_done", "action": "move_to_pose"}), diagnostics={})
+STEP_AT_THE_END = SimpleNamespace(truncated=True, error=None, diagnostics={"step_index": 7, "episode_end": "step_budget"})
+
+
+def test_the_gate_keeps_the_public_reason_of_the_end_as_the_first_truncated_result_names_it():
+    gate = ToolGate(Bounds())
+    assert gate.ended is None
+    # A cancelled action carries a reason as well, and is not the end of the episode.
+    gate.after("move_to_pose", SimpleNamespace(truncated=False, error=SimpleNamespace(details={"reason": "cancel:watch"}), diagnostics={}))
+    assert gate.over is False and gate.ended is None
+    gate.after("get_observation", ACTION_AT_THE_END)  # no tool that sends control steps
+    assert gate.over is False and gate.ended is None
+    gate.after("move_to_pose", ACTION_AT_THE_END)
+    assert gate.over is True and gate.ended == "declared_done"
+    gate.after("step", STEP_AT_THE_END)
+    assert gate.ended == "declared_done"  # the first reason is the one that is kept
+    single = ToolGate(Bounds())
+    single.after("step", STEP_AT_THE_END)
+    assert single.over is True and single.ended == "step_budget"
+
+
+@pytest.mark.parametrize(
+    "result",
+    [
+        type("R", (), {"truncated": True})(),
+        SimpleNamespace(truncated=True, error=None, diagnostics=None),
+        SimpleNamespace(truncated=True, error=SimpleNamespace(details=None), diagnostics={"episode_end": 7}),
+        SimpleNamespace(truncated=True, error=SimpleNamespace(details={"reason": ""}), diagnostics={}),
+        SimpleNamespace(truncated=True, error=SimpleNamespace(details=["reason"]), diagnostics="episode_end"),
+    ],
+    ids=["no fields", "nothing in them", "no text", "an empty text", "no mappings"],
+)
+def test_a_truncated_result_that_names_no_reason_ends_the_episode_without_one(result):
+    gate = ToolGate(Bounds())
+    gate.after("go_home", result)
+    assert gate.over is True and gate.ended is None
+
+
+@pytest.mark.parametrize(
+    ("tool", "result", "reason"),
+    [("move_to_pose", ACTION_AT_THE_END, "declared_done"), ("step", STEP_AT_THE_END, "step_budget")],
+    ids=["an action", "a single step"],
+)
+def test_the_end_row_says_by_which_public_reason_the_episode_ended(tool, result, reason):
+    world = Lamp(plugged=None)
+    gate = ToolGate(Bounds())
+    model = world.model()
+    inner = model["skills"][1]["execute"]
+    handed: list = []
+
+    def ends(facts, binding):
+        gate.before(tool)
+        gate.after(tool, result)  # as the stand-in of the tool does with what the host answered
+        return inner(facts, binding)
+
+    model["skills"][1]["execute"] = ends
+    model["conclude"] = lambda facts, history, end: handed.append(end["episode_end"]) or {"task": "unknown"}
+    rows: list[dict] = []
+    summary = Planner(model, {"ordering": "guided", "bounds": BOUNDS}, gate=gate, note=rows.append).run()
+
+    end = rows_of(rows, "end")[0]
+    assert end["why"] == summary["why"] == "the episode ended"  # the words of the planner are what they were
+    assert end["episode_end"] == summary["episode_end"] == reason
+    assert rows_of(rows, "step")[0]["episode_over"] is True and world.log == ["plug_in:b"]
+    assert handed == [reason]  # the model's own account receives it in the summary of the end
+
+
+def test_an_episode_that_the_planner_ended_by_itself_names_no_reason_of_an_end():
+    reached, reached_rows = run(Lamp(plugged="b"))
+    bounded, bounded_rows = run(Lamp(plugged="b", live=()), max_execution_attempts=1)
+
+    assert reached["why"] == "the goal is observed" and bounded["why"].startswith("the bound on executed steps")
+    for summary, rows in ((reached, reached_rows), (bounded, bounded_rows)):
+        assert summary["episode_end"] is None and rows_of(rows, "end")[0]["episode_end"] is None
+
+
+def test_an_end_of_the_episode_met_by_finish_is_told_beside_the_observed_goal():
+    world = Lamp(plugged="b")
+    gate = ToolGate(Bounds())
+
+    def finish(facts):
+        gate.before("go_home")
+        gate.after("go_home", ACTION_AT_THE_END)
+
+    summary = Planner(world.model(finish=finish), {"ordering": "guided", "bounds": BOUNDS}, gate=gate).run()
+
+    assert summary["goal_observed"] is True and summary["why"] == "the goal is observed"
+    assert summary["episode_end"] == "declared_done"
 
 
 # ------------------------------------------------------------------------- small pieces

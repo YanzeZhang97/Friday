@@ -207,8 +207,9 @@ def test_the_limits_of_a_campaign_are_its_monitoring_resource_limits():
 
     campaign = load_campaign(Path(__file__).resolve().parents[2] / "configs" / "campaign-w0.yaml")
     assert FeatureLimits.of_campaign(campaign) == FeatureLimits(
-        perception_requests_per_episode=300, perception_timeout_s=5.0, min_steps_between_perception_requests=5
-    )  # 200 until round 4; raised with the step budget of an episode on the user's instruction of 2026-11-15, item 3
+        perception_requests_per_episode=450, perception_timeout_s=5.0, min_steps_between_perception_requests=5
+    )  # 200 until round 4; 300 from round 5 (the user's instruction of 2026-11-15, item 3); 450 from round 9, with 4,500
+    # control steps (the instruction of 2026-11-16, item 5): each time raised with the step budget of an episode
 
 
 # ------------------------------------------------------------------------------ computing

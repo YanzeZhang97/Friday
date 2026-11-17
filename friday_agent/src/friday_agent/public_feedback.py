@@ -141,8 +141,9 @@ def public_step_result(
 ) -> StepResult:
     """A step that was sent: the new observation, no flag, no reward.
 
-    ``monitor_request`` says what a public monitor asked for on this step and
-    what became of it; it is the monitor's own judgement, not the simulator's.
+    ``monitor_request`` says what a public monitor asked for on this step, what
+    became of it and what the monitor said it saw when it asked; it is the
+    monitor's own judgement, not the simulator's.
     """
     diagnostics: dict[str, object] = {"control_period_s": control_period_s, "step_index": step_index}
     if monitor_request is not None:

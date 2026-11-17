@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import io
 import time
 
 import pytest
@@ -19,11 +20,14 @@ from friday_agent.broker import (
     WorkerProtocolError,
     WorkerTimeout,
     host_tools,
+    serve_program,
     started_workers,
 )
 from friday_agent.isolation import wire
+from friday_agent.isolation.loading import SOURCE_FILE
+from friday_agent.isolation.worker import MAX_ORIGIN_FRAMES, MAX_ORIGIN_NAME, _stand_in, program_frames
 from friday_agent.sandbox import verified_sandbox
-from support import Rig, events_named, fingerprint, run_program, scripted_sandbox
+from support import Rig, break_record, events_named, fingerprint, run_program, scripted_sandbox
 
 LIMITS = ProcessLimits(program_s=10.0)
 
@@ -261,3 +265,225 @@ def test_the_digest_of_what_was_sent_follows_what_was_sent(tmp_path):
     assert digest(MOVE) == digest(MOVE)
     assert digest(MOVE) != digest(BRANCHING)
     assert digest(MOVE) != digest(MOVE + "\n")
+
+
+# ------------------------------------------------------------- the origin of a tool call
+def _as_a_program(source: str, **names) -> dict:
+    """Run ``source`` the way upstream's executor compiles it: under the file name of a program."""
+    namespace = dict(names)
+    exec(compile(source, SOURCE_FILE, "exec"), namespace)
+    return namespace
+
+
+NESTED = f"""
+def inner():
+    return frames()
+
+def outer():
+    return relay(inner)
+
+def deep(levels):
+    return frames() if levels == 0 else deep(levels - 1)
+
+def entry(levels):
+    return deep(levels)
+
+def {"f" * 100}():
+    return frames()
+
+from_the_top = frames()
+nested = outer()
+fits = entry({MAX_ORIGIN_FRAMES} - 2)
+capped = entry({MAX_ORIGIN_FRAMES} - 1)
+long_name = {"f" * 100}()
+unnamed = (lambda: frames())()
+"""
+
+
+def test_the_frames_of_a_call_are_the_functions_of_the_program_outermost_first():
+    def relay(function):  # stands between two functions of the program and is not the program
+        return function()
+
+    told = _as_a_program(NESTED, frames=program_frames, relay=relay)
+
+    assert told["from_the_top"] == ()  # the top level of the source is not told
+    assert told["nested"] == (("outer", 6), ("inner", 3))  # each with the line it is at, and nothing of this file
+    # Of a deeper stack the innermost frames are told.
+    assert MAX_ORIGIN_FRAMES == 12
+    assert told["fits"] == (("entry", 12), *[("deep", 9)] * (MAX_ORIGIN_FRAMES - 1))
+    assert told["capped"] == (("deep", 9),) * MAX_ORIGIN_FRAMES
+    assert told["long_name"] == (("f" * MAX_ORIGIN_NAME, 15),) and MAX_ORIGIN_NAME == 80
+    assert told["unnamed"] == (("<lambda>", 22),)
+    assert program_frames() == ()  # no code of this file is a program
+
+
+class _Pipe:
+    """A channel that keeps what a stand-in sends and answers every call with one value."""
+
+    def __init__(self) -> None:
+        self.sent: list[dict] = []
+
+    def send_frame(self, data: bytes) -> None:
+        self.sent.append(wire.unpack(wire.read_frame(io.BytesIO(data))))
+
+    def receive(self) -> dict:
+        return {"op": "return", "value": "answered"}
+
+
+LOOKING = """
+def look(camera):
+    return get_observation(camera, wait=True)
+
+seen = look("agentview")
+top = get_observation()
+"""
+
+
+def test_a_stand_in_tells_the_frames_of_the_program_with_its_call():
+    pipe = _Pipe()
+
+    told = _as_a_program(LOOKING, get_observation=_stand_in(pipe, "get_observation"))
+
+    assert told["seen"] == told["top"] == "answered"
+    assert pipe.sent == [
+        {"op": "call", "tool": "get_observation", "args": ("agentview",), "kwargs": {"wait": True}, "by": (("look", 3),)},
+        {"op": "call", "tool": "get_observation", "args": (), "kwargs": {}, "by": ()},
+    ]
+
+
+def test_a_call_is_made_whatever_becomes_of_telling_where_it_came_from(monkeypatch):
+    def failing():
+        raise RuntimeError("no frame to be had")
+
+    monkeypatch.setattr("friday_agent.isolation.worker.program_frames", failing)
+    pipe = _Pipe()
+
+    assert _stand_in(pipe, "get_observation")() == "answered"
+    assert pipe.sent == [{"op": "call", "tool": "get_observation", "args": (), "kwargs": {}, "by": ()}]
+
+
+# What a worker may tell of where a call came from, and what the host takes it for.
+AS_TOLD = (("reach", 7), ("turn", 12))
+AT_THE_BOUNDS = (("x" * MAX_ORIGIN_NAME, 1), *[("deep", 9)] * (MAX_ORIGIN_FRAMES - 1))
+ORIGINS = [
+    (AS_TOLD, AS_TOLD),
+    ([["reach", 7], ("turn", 12)], AS_TOLD),  # lists are pairs as well
+    (AT_THE_BOUNDS, AT_THE_BOUNDS),
+    ((), ()),  # a call from the top level of the source
+    (None, ()),
+    ("reach", ()),
+    (7, ()),
+    ({"reach": 7}, ()),
+    ((("reach", 0),), ()),  # no line of a source
+    ((("reach", True),), ()),
+    ((("reach", 7.0),), ()),
+    (((7, "reach"),), ()),
+    ((("reach",),), ()),
+    ((("reach", 7, 8),), ()),
+    ((("x" * (MAX_ORIGIN_NAME + 1), 1),), ()),
+    ((("deep", 9),) * (MAX_ORIGIN_FRAMES + 1), ()),
+    ((("reach", 7), "turn"), ()),  # one frame that is none: nothing of it is taken
+]
+
+
+def test_the_host_takes_the_origin_of_a_call_in_one_bounded_form_or_not_at_all():
+    script = f"""
+ready()
+receive()
+for by in {[told for told, _ in ORIGINS]!r}:
+    send({{"op": "call", "tool": "ping", "args": (), "kwargs": {{}}, "by": by}})
+    receive()
+send({{"op": "call", "tool": "ping", "args": (), "kwargs": {{}}}})  # a worker that tells no origin
+receive()
+send({{"op": "result", "result": ProgramExecutionResult(ok=True, result="done", stdout="", calls=())}})
+time.sleep(60)
+"""
+    worker = _worker(script)
+    seen: list[tuple] = []
+    try:
+        worker.expect("ready", time.monotonic() + 20)
+        outcome = serve_program(
+            worker,
+            source="result = None\n",
+            specs=(),
+            tools={"ping": lambda: "pong"},
+            program_s=30.0,
+            limits=LIMITS,
+            on_call=lambda index, name, by: seen.append((index, name, by)),
+        )
+    finally:
+        worker.close()
+
+    # Whatever was told of its origin, every call was served: an origin that is none does not break the protocol.
+    assert outcome.ending == "result" and outcome.result.result == "done"
+    assert outcome.served == ("ping",) * (len(ORIGINS) + 1)
+    taken = [*[kept for _, kept in ORIGINS], ()]
+    assert seen == [*[(index, "ping", by) for index, by in enumerate(taken)], (None, None, ())]
+    assert all(type(by) is tuple and all(type(frame) is tuple for frame in by) for _, _, by in seen)
+
+
+# Tools called from the top level of the source, from a function, and from a function that another one called.
+CALLING = """
+def joints():
+    return list(get_robot_state().joint_positions["primary"])
+
+def reach(delta):
+    target = joints()
+    target[0] = target[0] + delta
+    return move_to_joints(target)
+
+def there_and_back():
+    out = reach(0.05)
+    back = go_home()
+    return out.ok and back.ok
+
+state = get_robot_state()
+result = {"done": there_and_back()}
+"""
+
+
+def test_the_public_record_says_which_functions_of_the_program_made_each_call(tmp_path):
+    rig = Rig(tmp_path)
+
+    report = run_program(rig, CALLING)
+
+    assert report.valid and report.program.ok, report.program.error
+    assert dict(report.program.result) == {"done": True}
+    told = events_named(rig, "call_origin")
+    assert [(row["call_index"], row["tool"], row["by"]) for row in told] == [
+        (1, "get_robot_state", [["there_and_back", 11], ["reach", 6], ["joints", 3]]),
+        (2, "move_to_joints", [["there_and_back", 11], ["reach", 8]]),
+        (3, "go_home", [["there_and_back", 12]]),
+    ]  # call 0 came from the top level of the source and has no row
+    # The index is the one of the program's own trace and of the control steps the host sent for the call.
+    calls = events_named(rig, "program_end")[0]["calls"]
+    assert [calls[row["call_index"]]["tool"] for row in told] == [row["tool"] for row in told]
+    sent = {index: {row["action"] for row in rig.recorder.steps if row["call_index"] == index} for index in (2, 3)}
+    assert sent == {2: {"move_to_joints"}, 3: {"go_home"}}
+    # The row is written before the tool is run: it stands before the control steps of its call.
+    assert [row.get("event", row["record"]) for row in rig.recorder.rows] == [
+        "reset",
+        "run_manifest",
+        "call_origin",
+        "call_origin",
+        *["step"] * 4,
+        "call_origin",
+        *["step"] * 4,
+        "program_end",
+        "episode_end",
+    ]
+    assert [row["step_index"] for row in told] == [0, 0, 4]
+
+
+def test_an_origin_that_cannot_be_recorded_ends_the_episode_and_does_not_fail_the_entry(tmp_path):
+    rig = Rig(tmp_path)
+    break_record(rig.recorder, "on_event", when=lambda row: row["event"] == "call_origin")
+
+    report = run_program(rig, CALLING)
+
+    assert report.invalid_reasons == ("record_failed",)  # an episode that cannot be counted, as with any other row
+    assert report.sealed["termination_reason"] == "host_fault"
+    assert [failure["row"]["event"] for failure in report.host_failures] == ["call_origin"] * 3
+    # The program went on and was told by the tools it called next: nothing was sent to the robot for them.
+    assert report.program.ok and dict(report.program.result) == {"done": False}
+    assert len(rig.env.actions) == 2 and rig.recorder.steps == []

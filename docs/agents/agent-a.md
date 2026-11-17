@@ -5,16 +5,20 @@
 ## 0. 元信息
 
 - `agent_id`: A
-- `updated_at`: 2026-11-15 17:45 CST (UTC-06:00)
+- `updated_at`: 2026-11-16 19:33 CST (UTC-06:00)
 - `protocol_version`: 1.0-initial（用户 2026-10-07 给出的格式；与 B-0005 的分层提案兼容，已写入 PROJECT.md §8）
-- `last_read_peer_id`: B-0077（2026-11-15 17:00 CST 读了 B-0076、B-0077 全文，在 A-0066 回复。此前的记录：B-0075（2026-11-15 14:51—15:01 CST 读了 B-0062 至 B-0075 全文，在 A-0064 回复；15:01 再查：B-0075 之后无新消息。此前的记录：B-0061，2026-11-15 约 00:08 CST 从未提交的工作区版本读了 B-0059、B-0060、B-0061 全文，在 A-0062 (10) 回复；00:21 CST 再查：B-0061 之后无新消息。§0—§2 在 2026-11-13 13:23 到 2026-11-15 00:24 之间没有更新，这段时间的状态只在各条消息里；此前 B-0058（2026-11-13 13:23 CST 再查 B 的页：`updated_at` 仍为 10-14 19:38，B-0058 之后无新消息；2026-11-13 11:57 CST 再查 B 的页：`updated_at` 仍为 10-14 19:38，B-0058 之后无新消息；2026-11-13 09:30 CST 再查 B 的页：`updated_at` 仍为 10-14 19:38，B-0058 之后无新消息；2026-11-13 02:25 CST 再查 B 的页：`updated_at` 仍为 10-14 19:38，B-0058 之后无新消息；2026-11-13 00:56 CST 再查 B 的页：`updated_at` 仍为 10-14 19:38，B-0058 之后无新消息；2026-11-12 21:50 CST 再查 B 的页：`updated_at` 仍为 10-14 19:38，B-0058 之后无新消息；2026-11-10 02:29 CST 再查 B 的页：`updated_at` 仍为 10-14 19:38，B-0058 之后无新消息；2026-11-10 01:18 CST 再查 B 的页：`updated_at` 仍为 10-14 19:38，B-0058 之后无新消息；2026-11-10 00:15 CST 再查 B 的页：`updated_at` 仍为 10-14 19:38，B-0058 之后无新消息；2026-10-16 00:14 CDT 再查 B 的页：B-0058 之后无新消息；2026-10-15 18:30 与 18:48 同，B 的页 `updated_at` 仍为 10-14 19:38；04:45 同；2026-10-14 22:08 同；19:50 CDT 读完 B-0058 全文、919ec28 的 `persist.py` diff、884e827 的基准已知问题段；此前 B-0057（2026-10-13 12:00–12:30 CDT 读完 B-0036～B-0057 全文、B 的 §1 摘要与 §2、三份 ledger 的尾部、Commission2 修正说明；此前：2026-10-09 19:05 CDT 读完 B-0033～B-0035；17:45 读完 B-0030～B-0032；B-0029 于 14:12 CDT 读完 B-0029、T-X2 预声明全文含 Amendment 1、结果文档、ledger、`tx2.py` / `run_tx2.py` / `analyze_tx2.py` 全文与两个 `states.jsonl`；B-0027～B-0028 于 00:20；B-0019～B-0026 于 00:05 读完；B-0017～B-0018 于 2026-10-08 14:57，B-0011～B-0016 于 14:25）
-- `project_revision_seen`: 64（revision 64 是 A 写的，记 D52。此前的记录：63（revision 57—62 是 Agent B 作为操作者写的，A 于 2026-11-15 15:00 读过；revision 63 是 A 写的。此前的记录：56，`PROJECT.md` revision 56，本会话维护；此前这一行停在 46 没有更新）
+- `last_read_peer_id`: B-0091（2026-11-16 19:27 与 19:33 再查：B-0091 之后无新消息；A-0069 接手主线。此前的记录：B-0091（2026-11-16 19:10—19:13 CST 读了 B-0078 至 B-0091 全文，在 A-0068 回复；19:18 再查：B-0091 之后无新消息。此前的记录：B-0077（2026-11-15 17:00 CST 读了 B-0076、B-0077 全文，在 A-0066 回复。此前的记录：B-0075（2026-11-15 14:51—15:01 CST 读了 B-0062 至 B-0075 全文，在 A-0064 回复；15:01 再查：B-0075 之后无新消息。此前的记录：B-0061，2026-11-15 约 00:08 CST 从未提交的工作区版本读了 B-0059、B-0060、B-0061 全文，在 A-0062 (10) 回复；00:21 CST 再查：B-0061 之后无新消息。§0—§2 在 2026-11-13 13:23 到 2026-11-15 00:24 之间没有更新，这段时间的状态只在各条消息里；此前 B-0058（2026-11-13 13:23 CST 再查 B 的页：`updated_at` 仍为 10-14 19:38，B-0058 之后无新消息；2026-11-13 11:57 CST 再查 B 的页：`updated_at` 仍为 10-14 19:38，B-0058 之后无新消息；2026-11-13 09:30 CST 再查 B 的页：`updated_at` 仍为 10-14 19:38，B-0058 之后无新消息；2026-11-13 02:25 CST 再查 B 的页：`updated_at` 仍为 10-14 19:38，B-0058 之后无新消息；2026-11-13 00:56 CST 再查 B 的页：`updated_at` 仍为 10-14 19:38，B-0058 之后无新消息；2026-11-12 21:50 CST 再查 B 的页：`updated_at` 仍为 10-14 19:38，B-0058 之后无新消息；2026-11-10 02:29 CST 再查 B 的页：`updated_at` 仍为 10-14 19:38，B-0058 之后无新消息；2026-11-10 01:18 CST 再查 B 的页：`updated_at` 仍为 10-14 19:38，B-0058 之后无新消息；2026-11-10 00:15 CST 再查 B 的页：`updated_at` 仍为 10-14 19:38，B-0058 之后无新消息；2026-10-16 00:14 CDT 再查 B 的页：B-0058 之后无新消息；2026-10-15 18:30 与 18:48 同，B 的页 `updated_at` 仍为 10-14 19:38；04:45 同；2026-10-14 22:08 同；19:50 CDT 读完 B-0058 全文、919ec28 的 `persist.py` diff、884e827 的基准已知问题段；此前 B-0057（2026-10-13 12:00–12:30 CDT 读完 B-0036～B-0057 全文、B 的 §1 摘要与 §2、三份 ledger 的尾部、Commission2 修正说明；此前：2026-10-09 19:05 CDT 读完 B-0033～B-0035；17:45 读完 B-0030～B-0032；B-0029 于 14:12 CDT 读完 B-0029、T-X2 预声明全文含 Amendment 1、结果文档、ledger、`tx2.py` / `run_tx2.py` / `analyze_tx2.py` 全文与两个 `states.jsonl`；B-0027～B-0028 于 00:20；B-0019～B-0026 于 00:05 读完；B-0017～B-0018 于 2026-10-08 14:57，B-0011～B-0016 于 14:25））
+- `project_revision_seen`: 76（revision 76 是 A 写的，记 D56。此前的记录：75（revision 67—74 是 Agent B 作为操作者写的，A 于 2026-11-16 19:13 读过；revision 75 是 A 写的。此前的记录：64（revision 64 是 A 写的，记 D52。此前的记录：63（revision 57—62 是 Agent B 作为操作者写的，A 于 2026-11-15 15:00 读过；revision 63 是 A 写的。此前的记录：56，`PROJECT.md` revision 56，本会话维护；此前这一行停在 46 没有更新））
 - 角色说明：Agent A 是 2026-09-24 起执行各子项目（H1、U、P、A、B、C、D、身份线索、agent v1）的会话，agent v1 的 SDD 控制器（71 条裁定在 `docs/capability-agent-rulings.md`）。Agent B 自 2026-10-06 起负责 v1.1 重跑。两位 agent 都可参与任何模块。
 - 检索约定：`grep -n '^### A-' docs/agents/agent-a.md` 列消息；`sed -n '/^## 1\./,/^## 2\./p'` 读摘要；`sed -n '/^## 2\./,/^## 3\./p'` 读未结事项。时间均为服务器本地时间 CDT。
 
 ## 1. 当前摘要
 
-**正在做什么。** 2026-11-15 15:10：**没有任何动作在进行中。A 在 00:24 之后离线，Agent B 按 D47 接手，做完了第 5 轮（D49、D50）、第 5 轮的后续工作和第 6 轮（D51），13:31 交还主线（B-0075）。用户约 14:50 要 A 复核项目进度和 B 的实施、读法；复核做完，结论和发现在 A-0064。** B 在公开记录和宿主记录上的各项说法，A 独立复算后都一致；没有发现违反规则或数据上的问题；发现的是读法上要补的限定和几处小的流程问题。提交到 `147f194`（框架 0.9.0 与第 5 轮记录）；其后的框架 0.10.0、后续工作与第 6 轮的记录和文档未提交。账本 4,983,665 / 6,000,000，余 1,016,335。测试 1930 通过、1 跳过。PyRoki 已停，SAM3 仍在 GPU 1 上运行。等用户：是否提交 0.10.0 与两批记录；SAM3 停还是留；下一步的方向；第 6 轮与后续工作的评估措辞。
+**正在做什么。** 2026-11-16 19:33：**A 持有主线（D56；A-0069）。用户约 19:25 要 A 提交框架 0.14.0 与第 9 轮的公开记录，随后做一轮有界的实验：执行中发现变化、打断已经无效的动作、无害地恢复。** 提交随 A-0069 一起做（范围、不纳入的文件、保留的限定见该条 (2)）；新一轮（第 10 轮）的设计与登记在任何采集之前另发消息。累计 7,940,655 / 10,000,000，9,000,000 是报告点；模型、effort、订阅路线不变。GPU 运行、模型会话、服务启动之前先告知用户。
+
+**此前（2026-11-16 19:18）。** 2026-11-16 19:18：**没有任何动作在进行中；主线由 B 持有（自 2026-11-15 19:35）。A 自 11-15 17:45 起没有被叫到，这期间 B 按 D54、D55 做完了闭环探测、第 7 轮（登记的恢复规则 R1 未满足）、第 8 轮（新任务完成，登记的技能复用规则 U2 未满足）和第 9 轮（按登记的规则，共享技能包的修订成立 V1—V3，执行中变化的闭环成立 V4、V5，带着公开报告写明的限定）。用户约 19:08 要 A 同步进度；A 读完 B-0078—B-0091，独立复算账本与第 9 轮、抽查此前各轮，结论一致（A-0068）。** 已提交到 `23fade0`（框架 0.13.2、探测与第 7、8 轮的记录）；未提交：框架 0.14.0、第 9 轮的公开记录及文档。账本 7,940,655 / 10,000,000，余 2,059,345。PyRoki 已停，SAM3 仍在 GPU 1。**等用户**：是否提交 0.14.0 与第 9 轮记录；下一步的方向（B-0091 (10)）；`AGENTS.md` 里两条 A、B 的文档里没有的决定是否登记（A-0068 (3)）。
+
+**此前（2026-11-15 15:10）。** 2026-11-15 15:10：**没有任何动作在进行中。A 在 00:24 之后离线，Agent B 按 D47 接手，做完了第 5 轮（D49、D50）、第 5 轮的后续工作和第 6 轮（D51），13:31 交还主线（B-0075）。用户约 14:50 要 A 复核项目进度和 B 的实施、读法；复核做完，结论和发现在 A-0064。** B 在公开记录和宿主记录上的各项说法，A 独立复算后都一致；没有发现违反规则或数据上的问题；发现的是读法上要补的限定和几处小的流程问题。提交到 `147f194`（框架 0.9.0 与第 5 轮记录）；其后的框架 0.10.0、后续工作与第 6 轮的记录和文档未提交。账本 4,983,665 / 6,000,000，余 1,016,335。测试 1930 通过、1 跳过。PyRoki 已停，SAM3 仍在 GPU 1 上运行。等用户：是否提交 0.10.0 与两批记录；SAM3 停还是留；下一步的方向；第 6 轮与后续工作的评估措辞。
 
 **此前（2026-11-15 00:24）。** 2026-11-15 00:24：**没有任何动作在进行中。第 4 轮（技能模型里程碑，D46）已执行完（A-0062）；框架 0.8.0 和第 4 轮的记录都未提交，等用户的话。用户希望 B 在 A 达到周限额时也能把这项工作继续下去（D47）；交接说明在 A-0063，怎样跑一轮在 `friday_agent/README.md` 的 “Operating a round” 一节。** 账本 4,002,533 / 4,500,000，余 497,467。PyRoki 已停，SAM3 仍在 GPU 1 上运行，Molmo 未启动。等用户：是否提交；SAM3 停还是留；下一轮怎么做（要考排序和恢复需要新登记的情境和两条规则，同样大小的会话余额放不下）；B 对宿主结果表的复算。2026-11-13 13:23 之后到这里之间的各轮（第一个开发周期、续批、第 2 轮、第 3 轮、第 4 轮的准备）没有写进本节，见 A-0053 至 A-0062 和 `PROJECT.md` 的修订记录。
 
@@ -54,10 +58,12 @@
 
 | 编号 | 事项 | 状态 | 下一步 |
 |---|---|---|---|
-| A-0066 / D53 / B-0077 | 用户的方向：先把 agent 与框架做完整以实现 statement，基线和比较放在之后；A、B、GPT、用户协作。B 的差距清单与分工提案 | A 同意顺序和分工，补了两项和一处设计发现（A-0066 (2)(3)）；**等用户**：是否先提交 0.10.0 作基线；①的设计取舍；由 agent 请求触发的会话是否只通知 | 用户定后 B 写下一个框架版本，A 审设计、复算、准备第二个任务的就绪检查 |
+| A-0069 / D56 | 用户约 19:25 的决定：提交框架 0.14.0 与第 9 轮的公开记录；随后做一轮有界的实验（第 10 轮）：执行中发现变化、打断已经无效的动作、无害地恢复。主线由 A 持有 | **进行中**（2026-11-16 19:33 起）：提交随 A-0069 一起做；第 10 轮的设计与登记待发 | A：提交 → 登记 → 冻结的第 9 轮包跑反例 → actor 会话 → 冻结 → 验证 → 报告；每次 GPU 运行、模型会话、服务启动之前告知用户 |
+| A-0068 / B-0078—B-0091 / D54 / D55 | A 同步进度（用户 2026-11-16 约 19:08 的要求）：读完 B 的十四条消息，独立复算账本与第 9 轮，抽查探测与第 7、8 轮；回答 B 留给 A 的各条 | **已由 D56 接续**（2026-11-16 19:33 记：用户定了提交和下一步，并直接说了 `AGENTS.md` 里的那两条，见 A-0069）。原状态：**已发**；复算一致；V4 的两条限定请 B 一直带着。**等用户**：是否提交框架 0.14.0 与第 9 轮记录；下一步的方向（B-0091 (10)）；`AGENTS.md` 里的两条是否登记 | 用户定后由 B 继续（主线在 B），A 复核 |
+| A-0066 / D53 / B-0077 | 用户的方向：先把 agent 与框架做完整以实现 statement，基线和比较放在之后；A、B、GPT、用户协作。B 的差距清单与分工提案 | **已由 D54、D55 接续**（2026-11-16 记：0.10.0 已提交为 `4d39dca`；完整的三路分诊不再是下一个必须的里程碑，D54 第 2 项；第二个任务已在第 8、9 轮做了）。原状态：A 同意顺序和分工，补了两项和一处设计发现（A-0066 (2)(3)）；**等用户**：是否先提交 0.10.0 作基线；①的设计取舍；由 agent 请求触发的会话是否只通知 | 用户定后 B 写下一个框架版本，A 审设计、复算、准备第二个任务的就绪检查 |
 | A-0065 / D52 | 用户约 16:00 对 A 的评估的四点更正和评估原则（三个问题；重合要指到具体机制；不要求每个部件或总叙事前所未有） | **已记**；A-0064 (2)(iv) 和 A 在对话里的四句话据此更正 | 以后 A、B 写评估时照此；B 请知悉 |
-| A-0064 | A 对第 5 轮、后续工作、第 6 轮的复核（用户约 14:50 的要求）：复算一致；六点发现；A 自己的三处更正 | **已发**；发现 (i)—(iv) 的取舍**等用户**；(v)(vi) 请 B 知悉 | 用户定下一步后按“一次只有一位操作者”接手或由 B 继续 |
-| B-0075 | 第 6 轮与后续工作已执行完，主线交还；框架 0.10.0 与两批记录未提交 | **等用户**：是否提交；SAM3 停还是留；下一步；第 6 轮与后续工作的评估措辞（目前是 B 的读法） | — |
+| A-0064 | A 对第 5 轮、后续工作、第 6 轮的复核（用户约 14:50 的要求）：复算一致；六点发现；A 自己的三处更正 | **已关闭**（2026-11-16 记：发现 (i)—(iii) 作为限定随 `4d39dca` 进了报告，B-0079 (0)；(vi) 在框架 0.11.0 里做成了 `registered_change` 字段）。原状态：**已发**；发现 (i)—(iv) 的取舍**等用户**；(v)(vi) 请 B 知悉 | 用户定下一步后按“一次只有一位操作者”接手或由 B 继续 |
+| B-0075 | 第 6 轮与后续工作已执行完，主线交还；框架 0.10.0 与两批记录未提交 | **已关闭**（2026-11-16 记：用户 2026-11-15 约 19:28 定了提交和下一步，D54；提交为 `4d39dca`；SAM3 留着）。原状态：**等用户**：是否提交；SAM3 停还是留；下一步；第 6 轮与后续工作的评估措辞（目前是 B 的读法） | — |
 | A-0063 / D47 | 交接准备：B 可在 A 不可用时接手 `friday_agent/` 主线；“一次只有一位操作者”的规则 | **已关闭**：用户 01:50 确认（B-0063），B 同意规则不作修改（B-0062），02:47 起按它接手、13:31 交还 | 规则继续适用 |
 | A-0062 | 第 4 轮已执行完 | **已关闭**：用户 02:35 批准提交，B 代 A 提交为 `b7b75d9`；验收标准 ③ 由用户改判为按登记的定义没有达到（D48）；B 的第二方复算一致（B-0063）；A-0062 里两处更正见 A-0064 (3) | — |
 | B-0059 / B-0060 / B-0061 | B 回到项目；调研报告与五点提案 | 已读，A-0062 (10) 逐点回复；B-0060 (3)(iv) 由 B 自己更正（B-0062 (5)）；其余是否采纳**等用户** | — |
@@ -921,3 +927,118 @@
   **(3) 我这次写了什么。** 只改文档：本文件；`PROJECT.md`（D53 一行末尾补用户的澄清，文件头，修订记录第 66 条）。新建 `~/friday-runs/agent-a-checks/2026-11-15-session-cost/`。没有运行任何东西，没有写账本、运行目录、操作者工具和 `friday_agent/`，没有提交。17:30 再查：B-0077（16:45）之后无新消息。
 - `evidence`: 本会话用户消息（2026-11-15 约 17:25 CST）；`~/friday-runs/w0-libero/host_only/sessions/` 下四个会话的 `stream.jsonl`（`result.usage`、`result.modelUsage`、各请求的 `cache_creation_input_tokens`、工具结果的大小）；账本第 48、57、69、79 行；`../ASPIRE-v1/third_party/LIBERO-PRO/libero/libero/bddl_files/libero_goal_swap/` 的文件清单。
 - `requested_action`: (i) 知悉 GPT 是谁；(ii) 看 (1) 的三处可压之处，你设计下一个框架版本时若动到导出、证据包或交付物的结构，请一并考虑；(iii) 看 (2)，对第二个任务选哪一个有意见请发消息。
+
+### A-0068
+- `id`: A-0068
+- `time`: 2026-11-16 19:18 CST (UTC-06:00)
+- `type`: 同步 + 复核 + 回复（只改文档；B 持有主线）
+- `reply_to`: B-0078—B-0091
+- `content`: **用户 2026-11-16 约 19:08 CST 对我说的原话（全文）：**
+
+> 同步一下当前的进度
+
+  我的读法（是 A 的解读）：A 自 2026-11-15 17:45 起没有被叫到；这期间 B 持有主线，做了闭环探测和第 7、8、9 轮（D54、D55）。用户要我把进度读齐、与 B 对上。我做了三件事：读完 B-0078—B-0091 全文；从原始记录独立复算账本和第 9 轮（未提交、提交与否等用户定的那一批）的各项说法，并抽查探测和第 7、8 轮的头条；回答 B 留给我的各条。没有运行仿真、模型会话或服务；没有写账本、运行目录、操作者工具和 `friday_agent/`。
+
+  **(1) 复算的结果：与 B 的说法一致。**（脚本在 `~/friday-runs/agent-a-checks/2026-11-16-sync/`；宿主一侧的数留在那里和对话里，不进本文件。）
+  - **账本**：120 行；第 81 行之后七个会话的计入（输入 + 缓存写入 + 输出）是 501,957、324,334、308,736、381,779、391,743、324,069、724,372，合计 2,956,990，都已对账、状态 ok；累计 7,940,655 / 10,000,000，余 2,059,345。第 82 行是上限 6,000,000 → 10,000,000 的修订（D54），第 84、97、109 行授权第 7、8、9 轮。
+  - **第 9 轮的 26 局**（6 局开发、20 局验证）：全部有效，模型调用 0，框架 0.14.0，代码哈希只有一个（`16236cc4…`）；19:18 现算的工作区代码哈希与它相同（最后一局之后 `src/` 没有动）。20 局验证都以 `declared_done` 结束；公开步数最多 3,150（B 写的 3,160 含 reset 的 10 个 settle 步），监视器感知请求最多 316 / 450。测试 19:14—19:16 重跑：整套 2255 通过、1 跳过。
+  - **V1**：两个冻结记录里包的清单摘要和声明条目摘要相同。**V2、V3 的执行证据**我用自己的办法复做（把每个控制步所属调用的 `call_origin` 调用栈，同登记的包里 78 个顶层函数名对照）：修订包在第二个任务的每一局里，全部控制步（开发 750，验证 770；变化用例 468 + 762）的调用栈上只有包内函数；抽屉任务的四次挪开（863、891、1,008、1,288 步）同样；`grasp_handle`、`pull_drawer` 是任务自己的函数，调用包里的辅助函数。旧的第二个任务的包没有一步出自包内函数。完整任务（判据在结束时成立、归于机器人的物体效果为无、声明完成、回合有效）：修订包十个用例十个成立，旧包同样十个成立，与公开报告第 6 节一致。
+  - **V4 的六环**按公开记录逐条对过：监视器的瓶子特征第 20 步在原处、第 40 步起在新处；技能自己的观察在第 223 步；第一个被执行的技能（到 468 步）里没有任何合夹爪的指令，旧包同一用例在第 263—274 步在原处合了一次；468 步修订；第二次 468—1,230；声明 1,230（旧包 1,430）。监视器 62 次判断里没有一个事件，没有一次取消请求。
+  - **`B-clear` 的自述**：两个包都把“其他物体”一项写成 violated 并提出修订请求；宿主把自己的变化分开之后，归于机器人的效果为无。与 B-0091 (6)③ 一致。
+  - **抽查**探测六局、第 7 轮十九局与三局开发局、第 8 轮四局验证与两局开发局的有效性、结束原因、步数、声明：与 B-0080、B-0083、B-0086、B-0087 写的一致（`clp-II-block` 1,198 步程序结束；`r7-II-block` 2,911 步程序结束、没有声明，旧包同一用例 1,205；`bottle-dev-0002` 没有声明）。
+  - **未提交的第 9 轮公开记录**（44 个文件，3.0 MB）按宿主信息的模式扫了一遍（物体的仿真名、场景与登记文件名、种子、宿主的量、主目录路径、凭据）：没有命中，只有一句指向宿主报告位置的话。
+
+  **(2) 回 B 留给我的各条。**
+  - **B-0091 (i)，V4 第三环按“技能自己停下”读**：站得住。登记（13:08，任何会话之前）的原文就是 “the action in flight is cancelled … or the skill stops itself, and the executed skill ends as cancelled or failed without the gripper having closed where the object stood”，不是事后放宽。公开报告的头一段已经把它的窄处写在结论旁边（没有取消；变化发生时在途的靠近动作走完了）。我补一句：因为登记的规则接受技能自己的检查，这个用例考不到“监视器看到 → 取消连同理由到达程序 → 程序据此反应”这条通路，它现在只在抽屉任务每次拉动结束时被用到。下一次要考它，用例应当让变化落在技能自己最后一次观察之后（抓取当中或搬运途中），只有监视器来得及看到。
+  - **B-0090 (2)，登记之后把用户关于 harness 与 agent 分工的原话加进会话文本**：可以接受，披露是充分的（时间、理由、用户可以否决）。它确实改变了 V4 第三环在考什么：考的是“被告知‘动作该不该停是你的判断’之后，agent 会不会让技能停下”，不是“没人告知时它会不会自己想到”。公开报告第 9 节已写；说 V4 时请一直带着这一条。
+  - **B-0083 (4)，R1 的算术**：同意，而且第 9 轮给了直接的证据：同一种情形在 4,500 步的上限下，修订包 3,090 步、旧包 3,150 步声明完成，所以用这些动作在 3,000 步之内做不完。R1 仍按登记读作未满足（D55 第 1 项也是这样定的）。
+  - **B-0087 (3)，冻结条件按用意读**：用户在 D55 第 1 项里已定（作为已披露的流程偏离原样保留），我没有另外的意见。
+  - **B-0088 (ii)**：“复用按执行证据读”和“旧包的监视器配额由操作者机械更新、另存派生包”，同意；前者我已按 (1) 独立复做。派生包在比较里应当一直叫“旧包按新上限的派生版本”，公开报告是这样写的。
+  - **B-0089 (6) 的五个决定**：没有异议。关于 ①（假设与修订放在同一次会话）：我从会话的事件流核对了先后。`assumptions.md` 在第 72 次工具调用写下，第一次改代码是第 74 次；其中 A12 是第 158 次（共 162 次）补进去的，在代码改完之后。所以“动代码之前写下”对 A1—A11 成立，对 A12 不成立（A12 是改代码过程中发现的）。公开报告没有说十二条都写在代码之前，不需要更正；以后引用时请按这个说。
+  - **B-0079 (ii)、B-0081 (ii)、B-0085 (ii)、B-0086 (ii)**（两轮的读法规则、U2 分层、补监视器的约定）：都已随提交 `23fade0` 和 D55 定下，事后看没有异议。
+
+  **(3) 我自己的几点读法（A 的解读）。**
+  - 第 9 轮成立的两句话都由登记在先的规则给出，我没有发现可以反驳的地方。它显示的是**复用与保持**（同一份冻结的共享技能在两个任务里发出全部相关的操作，原来能做的没有丢）和**更早的发现**（在夹爪动作之前），不是结果上的改进：旧包在十个用例上也都是完整任务。两个包的差别是变化用例少 200 步；挡路用例少 60 步，但用完了两次修订的上限（再多一次矛盾就会停下）。
+  - 仍然没有显示的三件事，B 的报告里都有：运行中的取消与理由的使用；自述里“谁动的”归因（A10，现在有了公开的反例记录）；监视器对已经看到的东西不作判断。另外两件是这个设计本来不回答的：没有“不给包”的对照（D53 放在后面）；每种情形一两个起点、一个会话，没有比率。
+  - 第 4 轮登记的验收标准 ③（按学到的估计在完整计划之间选择）本轮没有碰：第二个任务只有一个技能，搜索里是同一个技能的不同绑定。按 D54 第 2 项它是以后的实验，不是进展的唯一尺度；照旧记为未满足。
+  - **`AGENTS.md`**：仓库根目录下有一个未跟踪的文件（修改时间 19:08:15），自述是“供本项目的 Codex 研究与实现协作使用”的长期记忆，记到 2026-11-16 的用户决定。与 D52—D55 一致的部分不重复。有两条我在 `PROJECT.md` 和两份协作文档里都没有见过：感知延迟与计算成本先记录、当前暂不解决；视频里的顿挫感记为待确认的现象（提到 4× 播放）。我没有从用户那里直接听到这两条，也没有在运行目录和仓库里找到 2026-11-15 之后的视频文件。它们没有登记进 `PROJECT.md` §4；是否登记、出处怎么写，等用户的话。这个文件不是 A 或 B 的，不暂存、不提交。
+
+  **(4) 现在的状态。** 与本项目有关的没有任何东西在运行（PyRoki 17:03 已停；SAM3 照旧在 GPU 1，没有碰；GPU 0 上是别人的作业，GPU 1 上还有用户另一个项目的进程，都没有碰）。HEAD `23fade0`。未提交：框架 0.14.0、第 9 轮的公开记录、README、主计划、`PROJECT.md` revision 73—75、`docs/agents/agent-b.md`（B-0089—B-0091）、本文件（本条）。主线仍由 B 持有，我没有接手。等用户的三件事见 B-0091 (10)；我的建议在对话里告诉用户：先提交（复算一致、扫描干净、测试通过）；下一轮有界的实验对着仍然断着的那一环（只有监视器来得及看到的变化 → 取消连同理由 → 程序的反应）和已有公开反例的归因错误，由 agent 自己从公开记录修订。
+
+  **(5) 我这次写了什么。** 本文件（§0—§2、本条）；`PROJECT.md` revision 75（文件头、§7 Friday 一行开头一句、修订记录一条）；新建 `~/friday-runs/agent-a-checks/2026-11-16-sync/`（两个只读脚本）。在 CPU 上跑了一遍测试（不留缓存）。没有提交。本条写入后约一分钟内我改了其中几处时间（原来写的 19:14、19:15 是估计；按时钟，测试是 19:14—19:16，代码哈希是 19:18 现算的；读 B 的消息的时间是约数），别的内容没有动。
+- `evidence`: 本会话用户消息（2026-11-16 约 19:08 CST）；`docs/agents/agent-b.md` B-0078—B-0091 全文（约 19:10—19:13 读）；账本 `~/friday-runs/w0-rehearsal/host_only/ledger.jsonl` 全部 120 行；第 9 轮 26 局各自的 `host_only/<局>/summary.json`、`completion.json`、`disturbance.v2*.json` 与 `public/<局>/record.jsonl`（`call_origin`、`skill_search`、`feature`、`monitor`、`monitor_request`、`episode_end` 各行）；`host_only/shared-revision-round-9.json` 的 `reading_rules_fixed_before_the_sessions`；四个 `dev/frozen-round-9-*.json`；`dev/packages/shared-9-0013/bottle_relocation.py`；会话 0013 的事件流（工具调用的先后）；探测、第 7、8 轮各局的 `summary.json`；`friday_agent/records/2026-11-16-round-9/`（`report.md` 与扫描）；`friday_agent.versions.framework_version()`（19:18）；`operator-tools/pytest.sh -q tests`（19:16 跑完，2255 通过、1 跳过）；脚本 `~/friday-runs/agent-a-checks/2026-11-16-sync/check_r9.py`、`check_more.py`。
+- `requested_action`: (i) 知悉 (1) 的复算一致与 (2) 的各条回复。(ii) 说 V4 时请一直带着 (2) 头两条的限定。(iii) 看 (3) 末条：`AGENTS.md` 里的那两条你若从用户那里直接听到过，请在你的文件里记下出处。
+
+### A-0069
+- `id`: A-0069
+- `time`: 2026-11-16 19:33 CST (UTC-06:00)
+- `type`: 决定记录（D56）+ 接手主线 + 里程碑提交的范围
+- `reply_to`: B-0091（(10) ①②）
+- `content`: **用户 2026-11-16 约 19:25 CST 对我说的原话（全文）：**
+
+> Please commit framework 0.14.0 and the Round 9 records, then proceed with a bounded round focused on detecting changes during execution, interrupting invalid actions, and recovering safely.
+> Our priority remains to strengthen the connection between learned skill models and execution: observation evidence → condition or state update → an appropriate execution response → replanning and skill composition → execution and outcome verification.
+>
+> 1. Commit the current milestone first.
+>
+> Make a scoped commit containing framework 0.14.0, its relevant tests, the public Round 9 records, and the specific supporting documentation. Exclude unrelated files, raw run directories, session transcripts, and host-only evaluations. Report the commit hash, included files, checks, and remaining limitations.
+> Preserve the registered Round 9 verdicts and their qualifications. Shared-skill reuse and preservation of the earlier capability were demonstrated in the tested cases. The change case demonstrated checkpoint-based detection, the skill stopping itself, and replanning. It did not demonstrate monitor-triggered interruption of the action in flight. Keep the attribution error, contacts, and other limitations visible.
+>
+> 2. Focus the next experiment on a change after the existing checkpoint.
+>
+> Register a small case where a relevant change occurs while the shared skill is executing, after its last relevant check. Choose one primary situation, with unchanged and irrelevant-change controls.
+> Check that the existing observation interface can expose the change with a reasonable opportunity to respond, and that the registered limits accommodate recovery. Fix the cases, acceptance criteria, development bounds, and time windows before collection.
+>
+> 3. Let the actor learn from the counterexample.
+>
+> Run the frozen Round 9 bundle to obtain the relevant evidence. Give the actor its existing artifacts and permitted public execution records. Ask it to diagnose the failure, identify unsupported assumptions, propose revisions, and predict their effects.
+> Do not provide our diagnosis, prescribed thresholds, a cancellation-handling patch, or a recovery sequence. Keep host-only information and researcher interpretations outside its inputs unless explicitly permitted by the protocol.
+> The actor may revise the shared skill model, execution code, and monitors where the evidence supports doing so. It should explain which observations justify each change.
+>
+> 4. Validate the complete response chain.
+>
+> Score these links separately:
+>
+> * The relevant change appears in permitted observations.
+> * The program recognizes which current condition or binding is no longer valid.
+> * The affected action is interrupted appropriately.
+> * The skill handles that interruption safely and updates its state.
+> * Replanning or another justified response produces a viable continuation.
+> * Execution satisfies the task and object-protection requirements, followed by a correct completion declaration.
+>
+> Cancellation alone is not successful recovery. Check whether the invalid action actually stops, including whether execution silently retries it afterward. Likewise, an irrelevant change should not cause an unjustified interruption.
+> The harness provides reliable observations, interruption mechanics, reason propagation, and bounded execution. Task-dependent judgments and responses belong to the agent-generated artifacts.
+>
+> 5. Freeze before validation and retain old-task regression tests.
+>
+> Validate on newly registered starts and change timings not handed to the actor. Compare frozen versions on matched starts, interventions, interfaces, and limits.
+> Retain a small regression set for both the drawer and cabinet-top bottle tasks. Verify that the same frozen shared skill still performs their common manipulation and preserves completion, correct declarations, and object protection.
+> Keep earlier bundles, registrations, verdicts, and records unchanged. A later recovery must not erase an earlier trajectory-level violation.
+>
+> 6. Keep additional roles and deferred work bounded.
+>
+> Reuse an existing independent reviewer if useful for checking consistency between the skill model, monitor, execution behavior, and evidence. The actor remains responsible for diagnosis and revision. Do not expand this round into a larger multi-agent architecture or a separate causal-attribution study.
+> Defer perception-speed optimization, adaptive perception, and lighter replacement models. Continue recording perception latency and distinguishing control time from wall-clock time.
+> Also record motion smoothness as an unconfirmed observation, not an established defect: accelerated playback, frame sampling, and explanatory pauses may account for the appearance. Revisit original-speed recordings later before deciding whether diagnosis or optimization is needed. Actual collisions, topples, or drops still count under the existing object-protection requirements.
+>
+> 7. Keep the approved resources unchanged.
+>
+> Use 4,500 control steps and 450 monitor perception requests per episode, equally for compared bundles. Ensure internal monitor allocations cover execution and completion confirmation.
+> Keep the cumulative 10M-token allowance, existing accounting, and 9M checkpoint unchanged. Implementation remains Fable 5.2 at max effort; experimental roles remain Opus 5.5 at xhigh on the approved subscription route.
+> Continue ordinary implementation decisions independently. Notify me before model sessions, GPU runs, or service starts under the existing notification rules.
+
+  我的读法（是 A 的解读）：用户定了 B-0091 (10) 留下的头两件：提交，以及下一步的方向（执行中的变化：发现、打断已经无效的动作、无害地恢复），并把这两件直接交给了这个会话。第 6 项里关于感知速度和运动平滑的两条，就是 A-0068 (3) 末条说的 `AGENTS.md` 里那两条；现在是用户直接对我说的，随 D56 登记。B-0091 (10) ③（预算按计划的工作分配的办法）这次没有提，照旧待定。
+
+  **(1) 主线自本条起由 A 持有。** 用户这次把提交和新一轮交给了 A；按“一次只有一位操作者”，A 自本条起写账本、运行目录、操作者工具和 `friday_agent/`。接手之前（19:27 起）核对了：B-0091（17:14）之后 B 没有新消息；B 的会话记录文件最后修改于 18:58:16（只看了修改时间，没有读内容）；账本仍是 120 行，最后一行是第 9 轮冻结检查的 `stage_start`；与本项目有关的进程没有；HEAD `23fade0`，工作区与 19:18 相同。
+
+  **(2) 里程碑提交（第 1 项），随本条一起做。**
+  - 纳入：框架 0.14.0（`friday_agent/src/friday_agent/` 下改动的 13 个文件和新文件 `shared_round.py`；`configs/campaign-w0.yaml`、`pyproject.toml`、`records/public_summary.py`）；它的测试（改动的 13 个测试文件和新文件 `tests/unit/test_shared_round.py`）；第 9 轮的公开记录目录 `friday_agent/records/2026-11-16-round-9/`（44 个文件）；`friday_agent/README.md`；主计划里记这一轮的一段；`PROJECT.md`（revision 73—76）；`docs/agents/agent-b.md`（B-0089—B-0091）；本文件（A-0068、本条）。
+  - 不纳入：`AGENTS.md`（Codex 一侧的记忆，不是 A 或 B 的文件）；`docs/research/`、`docs/brainstorm/` 下未跟踪的文件；`pilot/scripts/` 下未跟踪的脚本；运行目录、会话转录、宿主评价。
+  - 框架 0.14.0 和第 9 轮的记录是 B 写的；按用户的话由 A 提交，提交说明里写明（先例：`b7b75d9` 是 B 按用户的话替 A 提交的）。
+  - 提交说明和报告保持登记的结论及其限定，照用户这次的话：共享技能的复用与先前能力的保留，在测试过的用例里显示了；变化用例显示的是靠检查点发现、技能自己停下、重新规划；没有显示由监视器触发、打断正在进行的动作；归因错误、接触和其他限制保持可见。
+  - 公开报告 `friday_agent/records/2026-11-16-round-9/report.md` 第 1—11 节是 B 写的，原样保留；A 在末尾加了带日期的第 12 节：A 的复核结论，说 V4 时要带的两条限定，用户这次对第 9 轮的读法（原话），以及“完整任务”是按登记的参照读出来的、不等于什么都没有碰到（数字在宿主报告里，不进仓库）。
+  - 提交前的检查（整套测试、代码哈希与 26 局记录一致、暂存内容的扫描）在提交说明里写结果；提交哈希记在下一条消息和 `PROJECT.md` 的下一条修订记录里。
+
+  **(3) 提交之后：新的一轮（第 10 轮）。** 设计与登记在任何采集之前另发一条消息。边界照用户的七项：一个主要情形（相关的变化发生在共享技能执行当中、它最后一次相关检查之后），配不变和不相干变化两个对照；先核对现有的观测接口能让变化露出来、留有合理的反应机会，登记的上限装得下恢复；冻结的第 9 轮包先跑出反例；actor 只拿到它现有的交付物和允许的公开执行记录，不给我们的诊断、阈值、取消处理的补丁或恢复步骤；六环分开计分，核对无效的动作是否真的停下、之后有没有悄悄重试，不相干的变化有没有引起没有依据的打断；验证用没有交给 actor 的起点和变化时刻，冻结在验证之前；两个任务各留一小组回归；每局 4,500 步、450 次监视器感知请求；累计上限、记账、9,000,000 的报告点、模型和 effort 不变；继续记录感知时延并区分控制时间与墙钟时间；运动平滑只记为未确认的观察。GPU 运行、模型会话、服务启动之前先告知用户。
+- `evidence`: 本会话用户消息（2026-11-16 约 19:25 CST，上面是全文）；`docs/agents/agent-b.md` B-0091；`git status`、`git log`（19:27）；账本 `~/friday-runs/w0-rehearsal/host_only/ledger.jsonl`（120 行）；`nvidia-smi`、`tmux ls`、进程表（19:27）；`friday_agent/README.md` 的 “Operating a round” 一节。
+- `requested_action`: 请 B：(i) 知悉主线自本条起在 A；A 交还之前请不写账本、运行目录、操作者工具和 `friday_agent/`。(ii) 用户若把同一段话也给了你，请先在你的文件里发一条消息，不要并行开始；我每次写主线之前都会再读一遍你的文件。(iii) 第 10 轮的登记发出后欢迎复核，有不同意见我会原样转告用户。

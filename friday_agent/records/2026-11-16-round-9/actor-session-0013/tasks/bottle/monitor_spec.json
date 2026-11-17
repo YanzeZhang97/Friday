@@ -1,0 +1,213 @@
+{
+ "name": "bottle_grip_bowl_watch",
+ "required_inputs": [
+  "robot.gripper_position",
+  "robot.commanded_gripper_position",
+  "robot.end_effector_pose",
+  "feature.bottle",
+  "feature.bowl"
+ ],
+ "feature_pipeline": [
+  {
+   "name": "bottle",
+   "module": "segment_text_geometry",
+   "camera": "agentview",
+   "prompt": "wine bottle",
+   "max_requests": 225
+  },
+  {
+   "name": "bowl",
+   "module": "segment_text_geometry",
+   "camera": "agentview",
+   "prompt": "bowl",
+   "max_requests": 225
+  }
+ ],
+ "target_binding": {
+  "kind": "scene_object",
+  "feature": "bottle",
+  "prompt": "wine bottle",
+  "camera": "agentview"
+ },
+ "validity_and_freshness": {
+  "max_age_s": 6.0
+ },
+ "window_and_conditions": {
+  "min_points": 30,
+  "bottle_min_score": 0.3,
+  "bowl_min_score": 0.3,
+  "hold_min": 0.04,
+  "held_max": 0.75,
+  "open_min": 0.9,
+  "commanded_closed_below": 0.5,
+  "upright_z_size_min": 0.08,
+  "lying_z_size_max": 0.05,
+  "lying_xy_size_min": 0.09,
+  "elevated_bottom_min": 0.15,
+  "elevated_bottom_max": 0.32,
+  "bowl_shift_m": 0.05,
+  "bowl_match_m": 0.15,
+  "hand_near_m": 0.15,
+  "hand_low_z": 0.22,
+  "confirm_checks": 2,
+  "confirm_supported": 2,
+  "hand_clear_xy_m": 0.10,
+  "hand_clear_z_m": 0.06,
+  "grip_motion_min": 0.05
+ },
+ "check_schedule": {
+  "every_n_steps": 20,
+  "deadline_s": null,
+  "confirm_hold_steps": 10
+ },
+ "progress_window_steps": 40,
+ "recovery_map": {},
+ "parameter_sources": {
+  "target_binding": {
+   "origin": "actor",
+   "ref": "episodes/0002/media/overlays/sam3-000001-camera-agentview.json: 'wine bottle' index 0 score 0.914 is the bottle (box 380,230-406,318; frame 3ZRZ); sam3-000159 at step 1145: score 0.945 on the cabinet top (frame TF9G)"
+  },
+  "window_and_conditions": {
+   "origin": "actor",
+   "ref": "out/changes.md (Monitor); goal thresholds checked against episodes/0002/trace/monitors.jsonl (not_supported steps 15-705, supported 720-1140)"
+  },
+  "validity_and_freshness.max_age_s": {
+   "origin": "actor",
+   "ref": "monitor_guide.md: a feature request over 5 s is not evidence; 6 s keeps a fresh feature valid; 0002: 76 checks, none invalid"
+  },
+  "window_and_conditions.min_points": {
+   "origin": "actor",
+   "ref": "actor choice: fewer points than this give unreliable percentiles (monitor_guide.md, geometry of a candidate)"
+  },
+  "window_and_conditions.bottle_min_score": {
+   "origin": "actor",
+   "ref": "episodes/0002 overlays sam3-000001 / sam3-000159: the bottle 0.914 / 0.945, every other 'wine bottle' mask <= 0.138"
+  },
+  "window_and_conditions.bowl_min_score": {
+   "origin": "actor",
+   "ref": "episodes/0002/trace/search.jsonl observation 0: the bowl mask scored 0.914"
+  },
+  "window_and_conditions.hold_min": {
+   "origin": "actor",
+   "ref": "episodes/0002 stdout: gripper 0.175-0.179 while the bottle was held (grip-0 .. place-down-0)"
+  },
+  "window_and_conditions.held_max": {
+   "origin": "actor",
+   "ref": "episodes/0002 stdout: held at 0.178, open at 0.968-1.0"
+  },
+  "window_and_conditions.open_min": {
+   "origin": "actor",
+   "ref": "episodes/0002/episode/steps.csv steps 709-720: the release opens from 0.192 to 0.951; supported from step 720 (monitors.jsonl)"
+  },
+  "window_and_conditions.commanded_closed_below": {
+   "origin": "actor",
+   "ref": "api.md set_gripper: the gripper holds 1.0 (open) or 0.0 (closed) only"
+  },
+  "window_and_conditions.upright_z_size_min": {
+   "origin": "actor",
+   "ref": "episodes/0002/trace/search.jsonl: bottle height 0.1509 on the table, 0.1495 on the cabinet top; 0.08 is about half"
+  },
+  "window_and_conditions.lying_z_size_max": {
+   "origin": "actor",
+   "ref": "actor choice: a lying bottle is about one body diameter high (spread 0.016-0.029 m of the standing bottle, 0002)"
+  },
+  "window_and_conditions.lying_xy_size_min": {
+   "origin": "actor",
+   "ref": "actor choice: a lying bottle is longer than 0.09 m on the table; a standing one is not as wide"
+  },
+  "window_and_conditions.elevated_bottom_min": {
+   "origin": "actor",
+   "ref": "episodes/0002/trace/search.jsonl: cabinet_top z 0.2155 (steps 0 and 1145), bottle bottom 0.2218 on it; 0.15 rules out the table, plate, bowl and a bottle's own top on the table (0.146)"
+  },
+  "window_and_conditions.elevated_bottom_max": {
+   "origin": "actor",
+   "ref": "actor choice: 0.10 above the measured cabinet top (0.2155, 0002); a bottle with its bottom higher is not standing on the top"
+  },
+  "window_and_conditions.bowl_shift_m": {
+   "origin": "actor",
+   "ref": "episodes/0002/trace/search.jsonl: the bowl's median moved 0.006 m between steps 0 and 1145 with nothing touching it (frames 3ZRZ, TF9G); 0.05 is far above that"
+  },
+  "window_and_conditions.bowl_match_m": {
+   "origin": "actor",
+   "ref": "actor choice: the bowl is matched to where it was last seen"
+  },
+  "window_and_conditions.hand_near_m": {
+   "origin": "actor",
+   "ref": "actor choice: a bowl radius plus the half opening of the fingers"
+  },
+  "window_and_conditions.hand_low_z": {
+   "origin": "actor",
+   "ref": "episodes/0001/episode/steps.csv: the hand starts at z 0.2613 above everything; below 0.22 it can reach a bowl"
+  },
+  "window_and_conditions.confirm_checks": {
+   "origin": "actor",
+   "ref": "actor choice: two checks in a row before an event"
+  },
+  "window_and_conditions.confirm_supported": {
+   "origin": "actor",
+   "ref": "actor choice: two supported checks in a row (40 steps) before declare_done, one more per earlier declaration; 0002 had 29 supported checks in a row"
+  },
+  "window_and_conditions.hand_clear_xy_m": {
+   "origin": "actor",
+   "ref": "episodes/0002/episode/steps.csv: the hand was 0.108 m from the placed bottle at step 800 and 0.25 m at the start pose"
+  },
+  "window_and_conditions.hand_clear_z_m": {
+   "origin": "actor",
+   "ref": "episodes/0002/episode/steps.csv step 760: hand z 0.449 after the 'clear' rise, bottle top 0.371 (search.jsonl step 1145)"
+  },
+  "window_and_conditions.grip_motion_min": {
+   "origin": "actor",
+   "ref": "actor choice"
+  },
+  "check_schedule.every_n_steps": {
+   "origin": "actor",
+   "ref": "monitor_guide.md and task.md (session 0013): 450 requests in all; 2 features every 20 steps over the 4490 program steps of an episode is 2 x 224 requests plus one forced check each after a declaration = 2 x 225"
+  },
+  "check_schedule.deadline_s": {
+   "origin": "actor",
+   "ref": "no deadline"
+  },
+  "check_schedule.confirm_hold_steps": {
+   "origin": "actor",
+   "ref": "actor choice: 10 steps (0.5 s) still with the bottle released; 0002 showed it standing through 420 steps after release"
+  },
+  "progress_window_steps": {
+   "origin": "actor",
+   "ref": "two checks of every_n_steps 20"
+  },
+  "feature_pipeline.bottle": {
+   "origin": "actor",
+   "ref": "the bottle the instruction names; prompt as package/bottle_relocation.py bottle_view; 0002 overlays score 0.914-0.945"
+  },
+  "feature_pipeline.bottle.max_requests": {
+   "origin": "actor",
+   "ref": "225 + 225 = 450 (task.md, session 0013): 224 checks every 20 steps in 4490 program steps plus the forced check; tasks/bottle/episodes/0008 ran with 225 (host) and made 73 judgements to its declaration at 1450"
+  },
+  "feature_pipeline.bowl": {
+   "origin": "actor",
+   "ref": "episodes/0002 frame 3ZRZ: the bowl stands next to the bottle's start; the bowl is the other thing a check for unwanted effects watches"
+  },
+  "feature_pipeline.bowl.max_requests": {
+   "origin": "actor",
+   "ref": "225 + 225 = 450 (task.md, session 0013)"
+  }
+ },
+ "api_and_code_versions": {
+  "friday_agent": "0.14.0"
+ },
+ "evidence_refs": [
+  "tasks/bottle/episodes/0003/digest.md",
+  "tasks/bottle/episodes/0008/digest.md",
+  "tasks/bottle/episodes/0008/trace/monitors.jsonl",
+  "episodes/0001/episode/steps.csv",
+  "episodes/0002/trace/search.jsonl",
+  "episodes/0002/trace/monitors.jsonl",
+  "episodes/0002/episode/steps.csv",
+  "episodes/0002/media/keyframes/000095-after-move-to-joints/agentview.png",
+  "package/README.md"
+ ],
+ "counterexamples": [],
+ "validation_status": {
+  "state": "unvalidated"
+ }
+}

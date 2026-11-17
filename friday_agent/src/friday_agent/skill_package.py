@@ -1,5 +1,9 @@
 """A skill package: reusable skill code selected from a hand-over, and the program assembled from it (framework 0.12.0).
 
+Since framework 0.14.0 a package can be shared by several tasks and revised
+by an actor (the user's instruction of 2026-11-16, about 11:52 CST, items 3,
+4 and 6; the last part of this text).
+
 The user's instruction of 2026-11-15, about 19:28 CST, item 7: a fresh actor
 on a nearby task "can receive the curated executable skill package and
 interfaces, without the original whole-task solution or debugging history",
@@ -58,6 +62,29 @@ functions only the session defines (*added*); and which functions of the
 package the session's own code calls (the mechanical trace of what it
 parameterised: a function called with arguments of the session's choosing).
 It counts lines for each. It does not judge whether a reuse was right.
+
+A package shared by several tasks (framework 0.14.0). ``skill_model.json``
+of a package holds the entries of a declaration for the skills the package
+is meant to share (``{"skills": [...]}``). The declaration of a task takes
+one by its name, ``{"shared": "<name>"}`` in the place of a skill, and
+:func:`expand_declaration` writes the entry of the package there as it is:
+the conditions, effects and checks of a shared skill are then the same for
+every task that takes it, by construction and not by comparison. The one
+thing a task may say of a shared skill is which of its own conditions, or
+its goal, rest on an effect of it (``needed_by``): that is about the task.
+A task may not define a skill under the name of an entry of the package.
+
+:func:`remainder` is the counterpart of a selection: a program without what
+a package holds of it identically, so that the package and the remainder
+assemble to the functions the program had. :func:`package_diff` tells what
+became of each function of an earlier package in a revised one.
+
+:func:`execution_record` reads reuse from execution and not from a count of
+calls: for every skill the planner executed in an episode, which functions
+were on the call stack when each control step was sent (the ``call_origin``
+rows of the public record), and whether each of them is a function of the
+package or of the task's own program. A skill of a task that calls helpers
+of a package is told apart, by this, from a skill of the package.
 """
 
 from __future__ import annotations
@@ -67,7 +94,7 @@ import copy
 import hashlib
 import json
 import re
-from collections.abc import Sequence
+from collections.abc import Mapping, Sequence
 from dataclasses import dataclass
 from pathlib import Path
 from typing import Any
@@ -75,6 +102,8 @@ from typing import Any
 from cap_harness import runtime as upstream_runtime
 
 from friday_agent.isolation.loading import SOURCE_FILE, executor_names, undefined_names
+from friday_agent.isolation.planner import MOTION_TOOLS
+from friday_agent.skill_model import MARK as MARK_COMPOSED
 from friday_agent.skill_model import calls_while_loaded
 
 SCHEMA = 1
@@ -85,6 +114,12 @@ MAX_SOURCE_BYTES = 1024 * 1024
 MARK_PACKAGE = "# ---- Friday: skill package"
 MARK_PROGRAM = "# ---- Friday: the program of the session; what it defines replaces a definition of the same name above"
 AGAINST = ("identical", "changed", "new")
+SHARED = "shared"  # in the declaration of a task: the name of an entry of the package, in the place of a skill
+_SHARED_REFERENCE = (SHARED, "needed_by")
+_ENTRIES = ("schema", "skills", "notes")
+PART_PROGRAM = "program.py"  # the part of an assembled source that is the session's own
+PART_PACKAGE = "package/"  # and the prefix of a part that is a file of the package
+GRIPPER_TOOLS = ("set_gripper", "set_grippers", "open_gripper", "close_gripper")
 _NAME = re.compile(r"[a-z][a-z0-9_-]{0,59}")
 _FILE = re.compile(r"[A-Za-z][A-Za-z0-9_]{0,59}\.py")
 _MANIFEST = ("schema", "name", "from_session", "files", "notes")
@@ -643,4 +678,446 @@ def reuse_record(package_dir: Path | str, actor_program_text: str, model_text: s
             "package_in_all": package_lines,
             "program_of_the_session_in_all": len(actor_program_text.splitlines()),
         },
+    }
+
+
+# ------------------------------------------------------------- a package shared by several tasks (0.14.0)
+def shared_entries(directory: Path | str) -> dict[str, dict[str, Any]]:
+    """The entries of a declaration a package holds for the skills it shares, by the name of the skill.
+
+    Empty for a package without ``skill_model.json``. ``ValueError`` when the
+    file is not ``{"skills": [...]}`` (or the list alone) with one object for
+    each skill, each with a name of its own. Whether an entry is a valid
+    skill is checked where a declaration that takes it is checked.
+    """
+    path = Path(directory) / MODEL_ENTRIES_FILE
+    if not path.is_file() or path.is_symlink():
+        return {}
+    try:
+        given = json.loads(path.read_text(encoding="utf-8"))
+    except ValueError as error:
+        raise ValueError(f"package/{MODEL_ENTRIES_FILE} is not JSON: {error}") from error
+    if isinstance(given, dict):
+        extra = sorted(set(given) - set(_ENTRIES))
+        if extra:
+            raise ValueError(f"package/{MODEL_ENTRIES_FILE}: unknown {'entry' if len(extra) == 1 else 'entries'} {', '.join(extra)}; it has: {', '.join(_ENTRIES)}")
+        given = given.get("skills")
+    if not isinstance(given, list) or not all(isinstance(skill, dict) and isinstance(skill.get("name"), str) and skill["name"] for skill in given):
+        raise ValueError(f"package/{MODEL_ENTRIES_FILE}: `skills` is a list of the skills the package shares, each an object with a `name`")
+    names = [skill["name"] for skill in given]
+    twice = sorted({name for name in names if names.count(name) > 1})
+    if twice:
+        raise ValueError(f"package/{MODEL_ENTRIES_FILE}: {', '.join(twice)}: a shared skill is entered once")
+    return {skill["name"]: skill for skill in given}
+
+
+def entries_sha256(directory: Path | str) -> str | None:
+    """The digest of ``skill_model.json`` of a package, or None when it has none."""
+    path = Path(directory) / MODEL_ENTRIES_FILE
+    return hashlib.sha256(path.read_bytes()).hexdigest() if path.is_file() and not path.is_symlink() else None
+
+
+def expand_declaration(model_text: str, package_dir: Path | str | None) -> tuple[str, dict[str, Any]]:
+    """The declaration that runs for a task that takes skills of a package, and what was taken.
+
+    Every element of ``skills`` that is ``{"shared": "<name>"}`` is replaced
+    by the entry of that name in the package, as it is. A reference may add
+    ``needed_by``: a mapping from an effect of the shared skill to the
+    conditions of the task's skills, or ``goal``, that rest on it; it is
+    written into that effect and replaces what the package said there,
+    because which condition rests on an effect is a matter of the task.
+    Nothing else of a shared entry can be changed from a task.
+
+    A declaration without a reference is returned as it is, to the byte. A
+    declaration that cannot be read as one is returned as it is too: the
+    check of a declaration says what is wrong with it. ``ValueError`` when a
+    reference names no entry of the package, has another key, names an
+    effect the entry has not, or when the task defines a skill of its own
+    under the name of an entry of the package.
+    """
+    told: dict[str, Any] = {"shared": [], "own": [], "entries_sha256": None if package_dir is None else entries_sha256(package_dir)}
+    try:
+        model = json.loads(model_text)
+    except ValueError:
+        return model_text, told
+    skills = model.get("skills") if isinstance(model, dict) else None
+    if not isinstance(skills, list):
+        return model_text, told
+    entries = {} if package_dir is None else shared_entries(package_dir)
+    own = [skill.get("name") for skill in skills if isinstance(skill, dict) and SHARED not in skill]
+    told["own"] = [name for name in own if isinstance(name, str)]
+    shadowed = sorted(name for name in told["own"] if name in entries)
+    if shadowed:
+        raise ValueError(
+            f"{MODEL_ENTRIES_FILE}: {', '.join(shadowed)}: the package shares a skill of this name. A task takes it as it is "
+            f'(`{{"{SHARED}": "<name>"}}` in the place of the skill) or gives its own skill another name'
+        )
+    if not any(isinstance(skill, dict) and SHARED in skill for skill in skills):
+        return model_text, told
+    expanded: list[Any] = []
+    for index, skill in enumerate(skills):
+        if not (isinstance(skill, dict) and SHARED in skill):
+            expanded.append(skill)
+            continue
+        name = skill[SHARED]
+        where = f"{MODEL_ENTRIES_FILE}: skills[{index}]"
+        extra = sorted(set(skill) - set(_SHARED_REFERENCE))
+        if extra:
+            raise ValueError(
+                f"{where}: a skill taken from the package is written `{{\"{SHARED}\": \"<name>\"}}`, optionally with `needed_by`; "
+                f"{', '.join(extra)} cannot be set from a task: change the entry of the package"
+            )
+        if not isinstance(name, str) or name not in entries:
+            listed = ", ".join(sorted(entries)) or "none"
+            raise ValueError(f"{where}: the package shares no skill `{name}`; its `{MODEL_ENTRIES_FILE}` has: {listed}")
+        if name in told["shared"]:
+            raise ValueError(f"{where}: `{name}` is taken twice")
+        entry = copy.deepcopy(entries[name])
+        needed = skill.get("needed_by", {})
+        if not isinstance(needed, dict) or not all(isinstance(targets, list) for targets in needed.values()):
+            raise ValueError(f"{where}: `needed_by` maps an effect of `{name}` to a list of `goal` and `<skill>.<condition>`")
+        effects = {item.get("name"): item for item in entry.get("effects") or () if isinstance(item, dict)}
+        unknown = sorted(effect for effect in needed if effect not in effects)
+        if unknown:
+            raise ValueError(f"{where}: `{name}` has no effect {', '.join(unknown)}; it has: {', '.join(sorted(map(str, effects))) or 'none'}")
+        for effect, targets in needed.items():
+            effects[effect]["needed_by"] = list(targets)
+        expanded.append(entry)
+        told["shared"].append(name)
+    return json.dumps({**model, "skills": expanded}, indent=1, ensure_ascii=False) + "\n", told
+
+
+def _written(lines: Sequence[str], nodes: Sequence[ast.stmt]) -> str:
+    """The statements ``nodes`` of a source as they stand in it, each with the comment lines directly above it."""
+    text = ""
+    for node in nodes:
+        first = min([node.lineno, *(decorator.lineno for decorator in getattr(node, "decorator_list", ()))])
+        while first > 1 and lines[first - 2].lstrip().startswith("#"):
+            first -= 1
+        part = "\n".join(lines[first - 1 : int(node.end_lineno)])
+        separator = "" if not text else ("\n\n\n" if isinstance(node, ast.FunctionDef) or text.rstrip().splitlines()[-1].startswith((" ", "\t")) else "\n")
+        text += separator + part
+    return text + "\n" if text else ""
+
+
+def remainder(program_text: str, package_dir: Path | str) -> tuple[str, dict[str, Any]]:
+    """A program without what a package holds of it identically, and what was left out.
+
+    Left out are the functions at the top level that the package defines
+    under the same name and identically (the syntax tree without positions
+    and docstrings), and the statements at the top level that the package
+    has identically, each as often as the package has it. Everything else
+    stays as it stands, with the comment lines directly above it, in the
+    order of the program. A function the package defines otherwise stays
+    and is told (``differing``): assembled after the package it replaces
+    the function of the package, as it did before.
+
+    The package and the remainder then assemble to the functions the
+    program had (:func:`assemble`): what was one hand-over becomes a shared
+    part and a part of its task, and nothing of it is rewritten.
+    """
+    tree = _parse(program_text, "the program a remainder is taken of")
+    package = load_package(package_dir)
+    held: dict[str, str] = {}
+    statements: dict[str, int] = {}
+    for file in package.files:
+        for node in ast.parse(file.text).body:
+            if isinstance(node, ast.FunctionDef):
+                held.setdefault(node.name, _normalised(node))
+            else:
+                key = _normalised(node)
+                statements[key] = statements.get(key, 0) + 1
+    kept: list[ast.stmt] = []
+    left_out: list[str] = []
+    differing: list[str] = []
+    statements_left_out = 0
+    for node in tree.body:
+        if isinstance(node, ast.FunctionDef):
+            if held.get(node.name) == _normalised(node):
+                left_out.append(node.name)
+                continue
+            if node.name in held:
+                differing.append(node.name)
+        else:
+            key = _normalised(node)
+            if statements.get(key, 0) > 0:
+                statements[key] -= 1
+                statements_left_out += 1
+                continue
+        kept.append(node)
+    text = _written(program_text.splitlines(), kept)
+    told = {
+        "package": package.name,
+        "functions_left_out": left_out,
+        "statements_left_out": statements_left_out,
+        "functions_kept": [node.name for node in kept if isinstance(node, ast.FunctionDef)],
+        "statements_kept": sum(1 for node in kept if not isinstance(node, ast.FunctionDef)),
+        "differing": differing,
+        "lines": len(text.splitlines()),
+    }
+    return text, told
+
+
+def same_definitions(first_text: str, second_text: str) -> dict[str, Any]:
+    """Whether two sources define the same functions and have the same statements at their top level, in whatever order.
+
+    For each: the names of the functions only it defines, the functions both
+    define otherwise, and the number of statements at the top level that
+    only it has. ``same`` when there is none of these. The comparison is of
+    syntax trees without positions and docstrings.
+    """
+    trees = [_parse(text, "a source that is compared") for text in (first_text, second_text)]
+    functions = [{name: _normalised(node) for name, node in _functions(tree).items()} for tree in trees]
+    counts: list[dict[str, int]] = []
+    for tree in trees:
+        found: dict[str, int] = {}
+        for node in tree.body:
+            if not isinstance(node, ast.FunctionDef):
+                key = _normalised(node)
+                found[key] = found.get(key, 0) + 1
+        counts.append(found)
+    only = [sorted(name for name in functions[index] if name not in functions[1 - index]) for index in (0, 1)]
+    otherwise = sorted(name for name in functions[0] if name in functions[1] and functions[0][name] != functions[1][name])
+    statements_only = [sum(max(0, number - counts[1 - index].get(key, 0)) for key, number in counts[index].items()) for index in (0, 1)]
+    return {
+        "same": not (only[0] or only[1] or otherwise or statements_only[0] or statements_only[1]),
+        "functions_only_in_the_first": only[0],
+        "functions_only_in_the_second": only[1],
+        "functions_defined_otherwise": otherwise,
+        "statements_only_in_the_first": statements_only[0],
+        "statements_only_in_the_second": statements_only[1],
+    }
+
+
+def _assigned(tree: ast.Module) -> set[str]:
+    """The names the statements at the top level of a source bind, other than by a definition of a function or an import."""
+    return {
+        item.id
+        for node in tree.body
+        if not isinstance(node, ast.FunctionDef | ast.Import | ast.ImportFrom)
+        for item in ast.walk(node)
+        if isinstance(item, ast.Name) and isinstance(item.ctx, ast.Store)
+    }
+
+
+def rebound_names(package_dir: Path | str, actor_program_text: str) -> list[str]:
+    """The constants and the state of a package that the program of a session binds again at its top level. Static.
+
+    A package binds names at its top level: its constants, its tables, the
+    state its functions keep. A program that is loaded after it and assigns
+    one of these names again changes what every function of the package
+    reads. For a session that may replace what it likes that is its own
+    affair; for the part of a task that runs with a shared package it is a
+    second version of what is shared. An import is not counted: it binds the
+    same module wherever it stands. ``ValueError`` when the package cannot be
+    used or the program does not parse.
+    """
+    package = load_package(package_dir)
+    bound: set[str] = set()
+    for file in package.files:
+        bound |= _assigned(ast.parse(file.text))
+    return sorted(bound & _assigned(_parse(actor_program_text, "the program of the session")))
+
+
+def package_diff(earlier_dir: Path | str, revised_dir: Path | str) -> dict[str, Any]:
+    """What became of each function of an earlier package in a revised one. Static: nothing is run.
+
+    ``identical``, ``changed`` (the same name, another body) and ``removed``
+    are functions of the earlier package; ``new`` are functions only the
+    revised one defines. Lines are counted for each, and the statements at
+    the top level are counted as in both, only earlier, only revised. It
+    tells what was kept and what was not; whether a changed function was
+    generalised or replaced is said by whoever changed it, and read against
+    this.
+    """
+    packages = [load_package(directory) for directory in (earlier_dir, revised_dir)]
+    functions: list[dict[str, ast.FunctionDef]] = []
+    statements: list[dict[str, int]] = []
+    for package in packages:
+        found: dict[str, ast.FunctionDef] = {}
+        counted: dict[str, int] = {}
+        for file in package.files:
+            for node in ast.parse(file.text).body:
+                if isinstance(node, ast.FunctionDef):
+                    found.setdefault(node.name, node)
+                else:
+                    key = _normalised(node)
+                    counted[key] = counted.get(key, 0) + 1
+        functions.append(found)
+        statements.append(counted)
+    earlier, revised = functions
+    identical = sorted(name for name in earlier if name in revised and _normalised(earlier[name]) == _normalised(revised[name]))
+    changed = sorted(name for name in earlier if name in revised and name not in identical)
+    removed = sorted(name for name in earlier if name not in revised)
+    new = sorted(name for name in revised if name not in earlier)
+    both = sum(min(number, statements[1].get(key, 0)) for key, number in statements[0].items())
+    return {
+        "earlier": packages[0].name,
+        "revised": packages[1].name,
+        "files": {"earlier": [file.path for file in packages[0].files], "revised": [file.path for file in packages[1].files]},
+        "identical": identical,
+        "changed": changed,
+        "removed": removed,
+        "new": new,
+        "lines": {
+            "identical": sum(_lines(earlier[name]) for name in identical),
+            "changed_earlier": sum(_lines(earlier[name]) for name in changed),
+            "changed_revised": sum(_lines(revised[name]) for name in changed),
+            "removed": sum(_lines(earlier[name]) for name in removed),
+            "new": sum(_lines(revised[name]) for name in new),
+            "earlier_in_all": sum(len(file.text.splitlines()) for file in packages[0].files),
+            "revised_in_all": sum(len(file.text.splitlines()) for file in packages[1].files),
+        },
+        "statements_at_the_top_level": {
+            "in_both": both,
+            "earlier_only": sum(statements[0].values()) - both,
+            "revised_only": sum(statements[1].values()) - both,
+        },
+    }
+
+
+def parts_of(source: str) -> list[tuple[int, str]]:
+    """The parts of a source that ran, each as the line its text starts at and its name, in the order of the source.
+
+    The parts of an assembled source are the files of its package
+    (``package/<file>``) and the session's own program (``program.py``),
+    read from the comment lines :func:`assemble` wrote; what the framework
+    composed after them (the call of the planner) is the part ``planner``.
+    A source that was not assembled is ``program.py`` from its first line.
+    """
+    parts: list[tuple[int, str]] = []
+    for number, line in enumerate(source.splitlines(), start=1):
+        if line.startswith(MARK_PACKAGE):
+            found = _PART.search(line)
+            parts.append((number + 1, f"{PART_PACKAGE}{found.group(1)}" if found else PART_PACKAGE.rstrip("/")))
+        elif line == MARK_PROGRAM:
+            parts.append((number + 1, PART_PROGRAM))
+        elif line == MARK_COMPOSED:
+            parts.append((number, "planner"))
+    if not parts or parts[0][0] > 2:
+        parts.insert(0, (1, PART_PROGRAM))
+    return parts
+
+
+def part_of_line(parts: Sequence[tuple[int, str]], line: int) -> str:
+    """The name of the part of a source that ``line`` is in (:func:`parts_of`)."""
+    name = parts[0][1] if parts else PART_PROGRAM
+    for first, part in parts:
+        if line >= first:
+            name = part
+    return name
+
+
+def execution_record(rows: Sequence[Mapping[str, Any]], source: str, shared_skills: Sequence[str] = ()) -> dict[str, Any]:
+    """Which functions sent the control steps of each executed skill of an episode, by the part of the source they are in.
+
+    ``rows`` are the rows of the public record of an episode, in its order;
+    ``source`` is the source that ran (what the plan of the episode names as
+    its program, composed with the declaration or not: lines are the same up
+    to the call of the planner). ``shared_skills`` are the names of the
+    skills whose entries the declaration took from the package
+    (:func:`expand_declaration`).
+
+    Read from the record: the planner's rows that open and close an
+    executed skill (``step_start``, ``step``), the rows ``call_origin`` that
+    name the functions on the call stack of each tool call
+    (framework 0.14.0), and the control steps with the call each was sent
+    in. For every executed skill: the function the planner called (the
+    outermost frame) with its part; the tool calls that send control steps
+    and the control steps they sent, in all and those for which every
+    function on the stack is a function of the package; each function with
+    the calls and steps it was on the stack for; and the gripper commands
+    with their stacks. Control steps sent outside an executed skill (in
+    ``finish``) are told apart. Steps the host itself sent (the hold before
+    a declaration stands) belong to no function and are not counted.
+
+    A record made before the rows existed has no origin for any call:
+    ``calls_with_an_origin`` is 0 then and nothing is claimed.
+    """
+    parts = parts_of(source)
+    steps_of_call: dict[int, int] = {}
+    for row in rows:
+        if row.get("record") == "step" and row.get("phase") != "hold" and type(row.get("call_index")) is int:
+            steps_of_call[row["call_index"]] = steps_of_call.get(row["call_index"], 0) + 1
+
+    def fresh(index: int | None, skill: str | None, key: str | None) -> dict[str, Any]:
+        return {
+            "index": index,
+            "skill": skill,
+            "key": key,
+            "shared_entry": None if skill is None else skill in shared_skills,
+            "execute_function": None,
+            "execute_part": None,
+            "status": None,
+            "judgement": None,
+            "motion_calls": 0,
+            "control_steps": 0,
+            "motion_calls_by_package_functions_only": 0,
+            "control_steps_by_package_functions_only": 0,
+            "motion_calls_without_an_origin": 0,
+            "functions": {},
+            "gripper": [],
+        }
+
+    executed: list[dict[str, Any]] = []
+    outside = fresh(None, None, None)
+    current: dict[str, Any] | None = None
+    origins = 0
+    seen: set[int] = set()
+
+    def count(entry: dict[str, Any], tool: str, index: int | None, chain: list[tuple[str, str]]) -> None:
+        sent = steps_of_call.get(index, 0) if index is not None else 0
+        entry["motion_calls"] += 1
+        entry["control_steps"] += sent
+        if not chain:
+            entry["motion_calls_without_an_origin"] += 1
+        elif all(part.startswith(PART_PACKAGE) for _name, part in chain):
+            entry["motion_calls_by_package_functions_only"] += 1
+            entry["control_steps_by_package_functions_only"] += sent
+        if chain and entry["execute_function"] is None:
+            entry["execute_function"], entry["execute_part"] = chain[0]
+        for name, part in dict.fromkeys(chain):
+            told = entry["functions"].setdefault(f"{part}:{name}", {"function": name, "part": part, "motion_calls": 0, "control_steps": 0})
+            told["motion_calls"] += 1
+            told["control_steps"] += sent
+        if tool in GRIPPER_TOOLS:
+            entry["gripper"].append({"tool": tool, "call_index": index, "control_steps": sent, "by": [[name, part] for name, part in chain]})
+
+    by_call: dict[int, list[tuple[str, str]]] = {}
+    for row in rows:
+        if row.get("event") == "call_origin" and type(row.get("call_index")) is int:
+            origins += 1
+            by_call[row["call_index"]] = [
+                (str(item[0]), part_of_line(parts, int(item[1])))
+                for item in row.get("by") or ()
+                if isinstance(item, list | tuple) and len(item) == 2 and type(item[1]) is int
+            ]
+    for row in rows:
+        planner = row.get("planner") if row.get("event") == "skill_search" else None
+        if isinstance(planner, Mapping) and planner.get("kind") == "step_start":
+            current = fresh(planner.get("index"), planner.get("skill"), planner.get("key"))
+            executed.append(current)
+            continue
+        if isinstance(planner, Mapping) and planner.get("kind") == "step" and current is not None:
+            execution = planner.get("execution") if isinstance(planner.get("execution"), Mapping) else {}
+            current["status"], current["judgement"] = execution.get("status"), planner.get("judgement")
+            current = None
+            continue
+        index = row.get("call_index")
+        tool = None
+        if row.get("event") == "call_origin":
+            tool = row.get("tool")
+        elif row.get("record") == "step" and row.get("phase") != "hold" and type(index) is int and index not in by_call:
+            tool = row.get("action")  # a record without origins, or a call without one: counted, with no stack
+        if not isinstance(tool, str) or tool.rsplit(".", 1)[-1] not in MOTION_TOOLS or type(index) is not int or index in seen:
+            continue
+        seen.add(index)
+        count(current if current is not None else outside, tool.rsplit(".", 1)[-1], index, by_call.get(index, []))
+    for entry in (*executed, outside):
+        entry["functions"] = sorted(entry["functions"].values(), key=lambda told: (-told["control_steps"], told["part"], told["function"]))
+    return {
+        "calls_with_an_origin": origins,
+        "parts": [name for _first, name in parts],
+        "executed": executed,
+        "outside_an_executed_skill": outside,
     }

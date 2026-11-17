@@ -231,6 +231,26 @@ development_clock:
       waiting_counts_once_started: true
       previous_clock_preserved: true
       charges_and_history_retained: true
+    # A correction to the comment above (2026-11-16): a look-only collection is no development reset of a
+    # round and enters nothing in the ledger. Round 8 ran three development episodes of what the actor
+    # handed over, and the fourth stayed unused; its value is left as registered. Its window ran from
+    # 2026-11-16 01:32:58 to 05:32:58 CST.
+    # The user's instruction of 2026-11-16 (about 11:52 CST; PROJECT.md D55), items 2 to 8: a ninth round,
+    # in which the actor revises the shared skill package and what it hands over is run on two tasks
+    # (`closed_loop.shared_revision`). For each hand-over one episode of each task and one with a change
+    # during execution, for at most three hand-overs (nine); one episode for each earlier bundle frozen
+    # again under this framework and these limits and one for the earlier bundle of the second task on the
+    # change (three); two in reserve. Six hours. Registered before collection, apart from the token
+    # allowance.
+    - round: 9
+      date: "2026-11-16"
+      hours: 6
+      development_episodes: 14
+      starts_at: earlier_of_first_actor_session_or_development_reset_after_readiness_checkpoint
+      preparation_counts: false
+      waiting_counts_once_started: true
+      previous_clock_preserved: true
+      charges_and_history_retained: true
 
 # Runbook, section 4, kept by the user's instruction of 2026-11-14 (item 4): after development
 # the frozen checks have 120 minutes and the final report 60, each counted from entering the
@@ -268,8 +288,14 @@ monitoring:
   # perception requests for its monitors in place of 200, in the proportion of the longer step
   # budget (`episode_limits`). A declaration states its own share (`max_requests`); a bundle
   # frozen earlier keeps the share it declared.
+  # The user's instruction of 2026-11-16 (about 11:52 CST), item 5: in round 9 the monitors of an
+  # episode may make 450 perception requests, with 4,500 control steps. "Update each monitor's own
+  # request allocations accordingly, including the checks needed to confirm completion; raising the
+  # host limit alone is insufficient": an earlier bundle that is run for comparison runs as a
+  # labelled, derived bundle whose declared shares are raised in the proportion of the limit; the
+  # frozen bundle and its results under its own limits stay as they are.
   resource_limits:
-    perception_requests_per_episode: 300
+    perception_requests_per_episode: 450
     perception_timeout_s: 5.0
     min_steps_between_perception_requests: 5
   resource_limits_amendments:
@@ -277,6 +303,13 @@ monitoring:
       from_round: 5
       changed:
         perception_requests_per_episode: [200, 300]
+      registered_before_collection: true
+      same_for_earlier_and_revised_models: true
+      earlier_results: kept_under_their_limits
+    - date: "2026-11-16"
+      from_round: 9
+      changed:
+        perception_requests_per_episode: [300, 450]
       registered_before_collection: true
       same_for_earlier_and_revised_models: true
       earlier_results: kept_under_their_limits
@@ -335,9 +368,13 @@ skill_search:
 # grasp, the pull and the final look). A sequence that handles two objects with the present
 # skills needs about 2,300. The wall clock of an episode stays 30 minutes and the settle steps
 # of the reset stay 10.
+# The user's instruction of 2026-11-16 (about 11:52 CST), item 5: "For this round, use 4,500 control
+# steps and 450 monitor perception requests per episode, registered before collection and applied
+# equally to compared bundles." Fixed for the round: no automatic extension. Earlier results stay
+# under their limits.
 episode_limits:
-  step_budget: 3000
-  native_horizon: 3000
+  step_budget: 4500
+  native_horizon: 4500
   wall_clock_s: 1800.0
   amendments:
     - date: "2026-11-15"
@@ -345,6 +382,14 @@ episode_limits:
       changed:
         step_budget: [2000, 3000]
         native_horizon: [2000, 3000]
+      registered_before_collection: true
+      same_for_earlier_and_revised_models: true
+      earlier_results: kept_under_their_limits
+    - date: "2026-11-16"
+      from_round: 9
+      changed:
+        step_budget: [3000, 4500]
+        native_horizon: [3000, 4500]
       registered_before_collection: true
       same_for_earlier_and_revised_models: true
       earlier_results: kept_under_their_limits
@@ -467,6 +512,50 @@ closed_loop:
     validation_starts: fresh_registered_apart_and_handed_to_no_role
     validation_cases: fixed_in_the_host_registration_before_the_actor_session
     validation_window: frozen_checks_stage_of_round_8
+    session_started_by_a_bundle: false
+  # The user's instruction of 2026-11-16 (about 11:52 CST; PROJECT.md D55), items 2 to 8, registered
+  # before collection: the actor of round 8 revises the shared skill package from that experience. It is
+  # given the package, its own records of round 8 and public evidence of the source task, and says which
+  # assumptions limit where the package applies; no diagnosis, abstraction, formula, threshold or repair
+  # of ours is supplied. One shared package (code and the entries of the declaration that go with it) is
+  # frozen and both tasks run on it; what belongs to one task stays with that task. Reuse is read from
+  # execution (which function issued each command), not from a count of calls. The result of round 8
+  # under its own rule stays.
+  shared_revision:
+    round: 9
+    date: "2026-11-16"
+    tasks: ["libero_goal_swap:0", "libero_goal_swap:2"]
+    plans: [drawer-collection, bottle-on-cabinet-collection]
+    source_package: the_registered_package_of_round_8
+    actor: the_actor_of_round_8
+    assumptions_identified_by: the_actor
+    diagnosis_abstraction_formulas_thresholds_or_repair_supplied: false
+    host_only_information_supplied: false
+    shared_artifact_revised_by: the_actor
+    shared_implementation_and_model: one_frozen_package_for_both_tasks
+    task_goals_and_parameter_bindings: may_differ
+    reuse_read_from: execution_evidence_of_which_function_issued_each_command
+    calling_shared_helpers_alone_counts_as_reuse: false
+    legacy_function_calls_forced: false
+    result_of_round_8_under_its_rule: kept
+    per_episode_limits:
+      step_budget: 4500
+      perception_requests_per_episode: 450
+    automatic_extension_of_limits: false
+    compared_earlier_bundles: labelled_derived_bundles_with_declared_request_shares_raised_in_the_proportion_of_the_limit
+    earlier_results: kept_under_their_limits
+    framework_corrections_recorded_apart_from_learned_revisions: true
+    retries: within_the_remaining_allowance
+    report_session: false
+    validation_starts: fresh_registered_apart_and_handed_to_no_role
+    validation_cases: fixed_in_the_host_registration_before_the_actor_session
+    bundles_on_each_case: 2
+    change_during_execution_cases: 1
+    controls_of_the_change: [unchanged, irrelevant_change]
+    budget_of_the_recovery_checked_before_registration: true
+    validation_window: frozen_checks_stage_of_round_9_with_one_reopening_registered_in_advance
+    reported_apart: [task_completion, declarations, object_effects, reuse, resource_costs]
+    broad_baselines: not_run
     session_started_by_a_bundle: false
 
 # Decision 6 is the scope of the first implementation; it is recorded in the framework

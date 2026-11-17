@@ -6,12 +6,14 @@ process in sight. It speaks the wire format on the pipes.
 
 ``program`` mode: wait for one program and its tool names, run the program
 with ASPIRE v1's ``ProgramExecutor``, unchanged, on stand-ins that send each
-tool call to the host and return its answer, and send the result back. A
-program that was composed from a skill model (``planner`` in the request) is
-given one more name, the entry of the planner (:mod:`.planner`), and its
-stand-ins pass the planner's gate first: no tool while the source is loaded,
-no control step outside a skill's execution. The planner runs here, in this
-process; the rows of its trace go to the host as notes.
+tool call to the host and return its answer, and send the result back. With
+each call a stand-in tells which functions of the program were on the stack
+when it was made (:func:`program_frames`). A program that was composed from
+a skill model (``planner`` in the request) is given one more name, the entry
+of the planner (:mod:`.planner`), and its stand-ins pass the planner's gate
+first: no tool while the source is loaded, no control step outside a skill's
+execution. The planner runs here, in this process; the rows of its trace go
+to the host as notes.
 
 ``monitors`` mode: load monitor sources on request and answer one judgement
 per request, each monitor with the short-term state it keeps here.
@@ -39,6 +41,9 @@ from cap_harness.runtime import ProgramExecutionResult, ProgramExecutor
 from . import loading, planner, wire
 
 LOG_BYTES = 16 * 1024 * 1024
+# What is told of where a tool call came from: so many frames of the program, a name of so many characters.
+MAX_ORIGIN_FRAMES = 12
+MAX_ORIGIN_NAME = 80
 # The reductions and selections of an array that are warmed before a source runs.
 ARRAY_METHODS = (
     "min",
@@ -121,10 +126,35 @@ def warm_array_methods() -> None:
 
 
 # ----------------------------------------------------------------------------- program
+def program_frames() -> tuple[tuple[str, int], ...]:
+    """The functions of the program on the caller's stack, outermost first, each with the line it is at.
+
+    A frame belongs to the program when its code was compiled under the file
+    name upstream's executor gives a source (``loading.SOURCE_FILE``). The top
+    level of the source is not told: it is below every call. What stands
+    between two functions of the program without being the program --
+    upstream's executor, the planner, this module -- is left out. Of a deeper
+    stack the innermost :data:`MAX_ORIGIN_FRAMES` frames are told, and a name
+    is cut to :data:`MAX_ORIGIN_NAME` characters.
+    """
+    found: list[tuple[str, int]] = []
+    frame = sys._getframe(1)
+    while frame is not None and len(found) < MAX_ORIGIN_FRAMES:
+        code = frame.f_code
+        if code.co_filename == loading.SOURCE_FILE and code.co_name != "<module>":
+            found.append((code.co_name[:MAX_ORIGIN_NAME], frame.f_lineno))
+        frame = frame.f_back
+    return tuple(reversed(found))
+
+
 def _stand_in(channel: Channel, name: str):
     def tool(*args: Any, **kwargs: Any) -> Any:
         try:
-            request = wire.frame({"op": "call", "tool": name, "args": args, "kwargs": kwargs})
+            by = program_frames()
+        except Exception:  # noqa: BLE001 - where a call came from is told beside it and never keeps it from being made
+            by = ()
+        try:
+            request = wire.frame({"op": "call", "tool": name, "args": args, "kwargs": kwargs, "by": by})
         except wire.WireError as error:
             raise TypeError(f"{name}: {wire.NOT_SENT}: {error}") from None
         channel.send_frame(request)

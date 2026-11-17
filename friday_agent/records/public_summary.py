@@ -1,6 +1,11 @@
 """Summaries of episodes built from their PUBLIC records only (operator's script, 2026-11-13).
 
 Reads <run-root>/public/<name>/record.jsonl and nothing else: no host_only file is opened.
+
+Since 2026-11-16 (framework 0.14.0) a summary can also say which functions sent the control steps of each executed
+skill: `--source NAME=FILE` names the source that ran in episode NAME (what an actor handed over, assembled with its
+package; public material), and `--shared NAME=skill,skill` the skills whose entries its declaration took from the
+package. The rows are the record's own (`call_origin`); the reading is `friday_agent.skill_package.execution_record`.
 """
 import json, pathlib, sys
 
@@ -74,7 +79,23 @@ def planner_summary(rows):
     return told
 
 
-def summarise(public_dir):
+def execution(rows, source_file, shared):
+    """Which functions sent the control steps of each executed skill, from the record's `call_origin` rows and the source that ran."""
+    from friday_agent import skill_package
+
+    told = skill_package.execution_record(rows, pathlib.Path(source_file).read_text(encoding="utf-8"), tuple(shared))
+    keep = ("index", "skill", "shared_entry", "execute_function", "execute_part", "status", "judgement", "motion_calls", "control_steps",
+            "motion_calls_by_package_functions_only", "control_steps_by_package_functions_only", "motion_calls_without_an_origin", "functions", "gripper")
+    return {
+        "calls_with_an_origin": told["calls_with_an_origin"],
+        "parts_of_the_source": told["parts"],
+        "shared_skills_of_the_declaration": list(shared),
+        "executed": [{key: step[key] for key in keep} for step in told["executed"]],
+        "outside_an_executed_skill": {key: told["outside_an_executed_skill"][key] for key in ("motion_calls", "control_steps", "execute_function", "execute_part")},
+    }
+
+
+def summarise(public_dir, source_file=None, shared=()):
     rows = [json.loads(l) for l in (public_dir / "record.jsonl").read_text().splitlines()]
     kinds = {}
     for r in rows:
@@ -126,6 +147,7 @@ def summarise(public_dir):
             entry["valid"] += int(bool(r.get("valid")))
             entry["sources"][str(r.get("source"))] = entry["sources"].get(str(r.get("source")), 0) + 1
     return {
+        **({"execution": execution(rows, source_file, shared)} if source_file is not None else {}),
         "planner": planner_summary(rows),
         "monitor_judgements": judged,
         "monitor_requests": asked,
@@ -162,8 +184,16 @@ def summarise(public_dir):
     }
 
 
-root = pathlib.Path(sys.argv[1]).expanduser()
+arguments = sys.argv[1:]
+sources, shared_of = {}, {}
+while "--source" in arguments or "--shared" in arguments:
+    flag = "--source" if "--source" in arguments else "--shared"
+    at = arguments.index(flag)
+    name, _, value = arguments[at + 1].partition("=")
+    (sources if flag == "--source" else shared_of)[name] = value if flag == "--source" else [item for item in value.split(",") if item]
+    del arguments[at : at + 2]
+root = pathlib.Path(arguments[0]).expanduser()
 out = {"run_root": "~/friday-runs/w0-libero (outside the repository)", "episodes": {}}
-for name in sys.argv[2:]:
-    out["episodes"][name] = summarise(root / "public" / name)
+for name in arguments[1:]:
+    out["episodes"][name] = summarise(root / "public" / name, sources.get(name), shared_of.get(name, ()))
 print(json.dumps(out, indent=1, sort_keys=True))

@@ -21,7 +21,9 @@ worker process:
 What a worker sends is not trusted: it is decoded by the wire format, which
 runs no code of the sender and rebuilds values through their constructors; a
 call of a tool that is not registered, or a message that is not one, ends the
-worker and is reported.
+worker and is reported. What the program worker tells of where a call came
+from -- the functions of the program on its stack -- is taken in one bounded
+form or not at all.
 """
 
 from __future__ import annotations
@@ -46,6 +48,7 @@ from cap_harness.runtime import ProgramExecutionResult, ProgramExecutor
 
 from friday_agent.isolation import wire
 from friday_agent.isolation.loading import ERROR_TEXT
+from friday_agent.isolation.worker import MAX_ORIGIN_FRAMES, MAX_ORIGIN_NAME
 from friday_agent.sandbox import Sandbox
 
 
@@ -347,6 +350,27 @@ def _stopped(code: ErrorCode, message: str, **details: Any) -> ProgramExecutionR
     )
 
 
+def _origin(told: Any) -> tuple[tuple[str, int], ...]:
+    """Where a tool call came from, as its worker told it: functions of the program, each with a line.
+
+    Taken only in the form Friday's worker gives it: at most
+    :data:`MAX_ORIGIN_FRAMES` pairs of a name of at most
+    :data:`MAX_ORIGIN_NAME` characters and a line of the source. Anything
+    else is nothing told, and does not break the protocol: the call is served.
+    """
+    if type(told) not in (tuple, list) or len(told) > MAX_ORIGIN_FRAMES:
+        return ()
+    frames: list[tuple[str, int]] = []
+    for frame in told:
+        if type(frame) not in (tuple, list) or len(frame) != 2:
+            return ()
+        name, line = frame
+        if type(name) is not str or len(name) > MAX_ORIGIN_NAME or type(line) is not int or line < 1:
+            return ()
+        frames.append((name, line))
+    return tuple(frames)
+
+
 def serve_program(
     worker: WorkerProcess,
     *,
@@ -355,7 +379,7 @@ def serve_program(
     tools: Mapping[str, Callable[..., Any]],
     program_s: float,
     limits: ProcessLimits,
-    on_call: Callable[[int | None, str | None], None] | None = None,
+    on_call: Callable[[int | None, str | None, tuple[tuple[str, int], ...]], None] | None = None,
     planner: bool = False,
     on_note: Callable[[dict[str, Any]], None] | None = None,
 ) -> ProgramOutcome:
@@ -363,10 +387,14 @@ def serve_program(
 
     ``on_call`` is told the index and the name of each tool call before the
     host runs it -- the index is the one the program's own trace gives the
-    call -- and ``(None, None)`` when the program has ended. With ``planner``
-    the source was composed from a skill model: the worker runs it under its
-    planner, and ``on_note`` is told each row of the planner's trace. A note
-    from a program that has no planner breaks the protocol.
+    call -- and the functions of the program that were on the stack when the
+    call was made, as the worker told them: outermost first, each with its
+    line, and none for a call from the top level of the source or when what
+    the worker told is not of that form. It is told ``(None, None, ())`` when
+    the program has ended. With ``planner`` the source was composed from a
+    skill model: the worker runs it under its planner, and ``on_note`` is told
+    each row of the planner's trace. A note from a program that has no
+    planner breaks the protocol.
     """
     served: list[str] = []
     unsendable: list[str] = []
@@ -374,7 +402,7 @@ def serve_program(
     def outcome(result: ProgramExecutionResult, ending: str) -> ProgramOutcome:
         worker.kill(ending)
         if on_call is not None:
-            on_call(None, None)
+            on_call(None, None, ())
         return ProgramOutcome(result=result, ending=ending, served=tuple(served), unsendable=tuple(unsendable))
 
     deadline = time.monotonic() + program_s
@@ -407,7 +435,7 @@ def serve_program(
             ):
                 raise WorkerProtocolError("not a call of a registered tool")
             if on_call is not None:
-                on_call(len(served), name)
+                on_call(len(served), name, _origin(message.get("by")))
             served.append(name)
             try:
                 answer: dict[str, Any] = {"op": "return", "value": tools[name](*args, **kwargs)}
