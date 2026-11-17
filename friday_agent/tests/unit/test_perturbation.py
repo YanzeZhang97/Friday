@@ -215,7 +215,7 @@ def _motion(**changes) -> Perturbation:
 def test_the_third_kind_has_its_own_entries_and_the_other_two_keep_theirs():
     spec = PerturbationSpec.from_mapping(MOTION)
 
-    assert KINDS == ("carried_object_set_down", "standing_object_shifted", "standing_object_shifted_in_motion") and HAND_BODY == "gripper0_eef"
+    assert KINDS[:3] == ("carried_object_set_down", "standing_object_shifted", "standing_object_shifted_in_motion") and HAND_BODY == "gripper0_eef"
     assert spec.kind in KINDS and spec.after_hand_travel_m == 0.10 and (spec.at_native_step, spec.lifted_m, spec.moved_m) == (None, None, None)
     assert spec.to_mapping() == MOTION and list(spec.to_mapping()) == ["kind", "object", "after_hand_travel_m", "offset_xy", "note"]
     assert PerturbationSpec.from_mapping({**MOTION, "after_hand_travel_m": 1}).after_hand_travel_m == 1  # a whole number of metres is one
@@ -390,6 +390,201 @@ def test_the_first_two_kinds_never_read_the_hand_and_the_third_fails_without_it(
     sim, perturbation = _Sim(), _motion()
     sim.data.get_body_xpos = lambda name: np.zeros(2)  # not a position
     assert perturbation.after_step(SimpleNamespace(sim=sim), 1) == {"error": "ValueError"} and perturbation.applied is None
+
+
+# ------------------------ a standing object shifted when the hand comes within reach of a thing (framework 0.15.0)
+APPROACH = {
+    "kind": "standing_object_shifted_on_approach",
+    "object": "thing_1",
+    "approached": "thing_1",
+    "within_m": 0.20,
+    "offset_xy": [0.08, 0.0],
+    "note": "a standing thing is displaced once as the hand comes down on it",
+}
+
+
+class _PairSim(_Sim):
+    """The same, with a second thing that has a free joint of its own: 0.30 m to the side of the hand's start and 0.30 m below it."""
+
+    def __init__(self) -> None:
+        super().__init__()
+        self.qpos[0:7] = (0.10, 0.30, 0.90, 1.0, 0.0, 0.0, 0.0)
+
+    def _qpos_addr(self, name: str):
+        return (0, 7) if name == "thing_2_joint0" else super()._qpos_addr(name)
+
+    def _qvel_addr(self, name: str):
+        return (0, 6) if name == "thing_2_joint0" else super()._qvel_addr(name)
+
+
+def _approach(**changes) -> Perturbation:
+    return Perturbation(PerturbationSpec.from_mapping({**APPROACH, **changes}))
+
+
+def test_the_fourth_kind_has_its_own_entries_and_the_other_three_keep_theirs():
+    spec = PerturbationSpec.from_mapping(APPROACH)
+
+    assert KINDS == ("carried_object_set_down", "standing_object_shifted", "standing_object_shifted_in_motion", "standing_object_shifted_on_approach")
+    assert (spec.approached, spec.within_m) == ("thing_1", 0.20)
+    assert (spec.at_native_step, spec.lifted_m, spec.moved_m, spec.after_hand_travel_m) == (None, None, None, None)
+    assert spec.to_mapping() == APPROACH and list(spec.to_mapping()) == ["kind", "object", "approached", "within_m", "offset_xy", "note"]
+    assert PerturbationSpec.from_mapping({**APPROACH, "approached": "thing_2", "within_m": 1}).approached == "thing_2"  # another thing; a whole metre
+    # The other three are what they were, and none of them names a thing the hand comes near.
+    carried, shifted, moving = (PerturbationSpec.from_mapping(mapping) for mapping in (SPEC, SHIFT, MOTION))
+    assert (carried.to_mapping(), shifted.to_mapping(), moving.to_mapping()) == (SPEC, SHIFT, MOTION)
+    assert all((other.approached, other.within_m) == (None, None) for other in (carried, shifted, moving))
+    assert PerturbationSpec("standing_object_shifted_in_motion", "thing_1", None, None, (0.08, 0.0), MOTION["note"], None, 0.10) == moving
+    for change in (
+        {"within_m": 0},
+        {"within_m": -0.1},
+        {"within_m": "0.2"},
+        {"within_m": None},
+        {"within_m": True},
+        {"within_m": float("inf")},
+        {"within_m": float("nan")},
+        {"approached": "../x"},
+        {"approached": ""},
+        {"approached": None},
+        {"approached": 5},
+        {"object": "../x"},
+        {"offset_xy": [0.08]},
+        {"note": ""},
+    ):
+        with pytest.raises(ValueError):
+            PerturbationSpec.from_mapping({**APPROACH, **change})
+    # The entries of one kind are not those of another.
+    for mapping in (
+        {**APPROACH, "at_native_step": 5},
+        {**APPROACH, "after_hand_travel_m": 0.1},
+        {**APPROACH, "lifted_m": 0.1},
+        {key: value for key, value in APPROACH.items() if key != "approached"},
+        {key: value for key, value in APPROACH.items() if key != "within_m"},
+        {**MOTION, "within_m": 0.2},
+        {**SHIFT, "approached": "thing_1"},
+        {**SPEC, "approached": "thing_1", "within_m": 0.2},
+        {**APPROACH, "kind": "standing_object_shifted_in_motion"},
+        {**MOTION, "kind": "standing_object_shifted_on_approach"},
+    ):
+        with pytest.raises(ValueError, match="exactly"):
+            PerturbationSpec.from_mapping(mapping)
+    # Nor is a specification made with the condition of another kind: it is None.
+    for change in ({"at_native_step": 5}, {"lifted_m": 0.1}, {"moved_m": 0.03}, {"after_hand_travel_m": 0.1}):
+        with pytest.raises(ValueError, match="comes near"):
+            dataclasses.replace(spec, **change)
+    for other in (carried, shifted, moving):
+        for change in ({"approached": "thing_1"}, {"within_m": 0.2}):
+            with pytest.raises(ValueError, match="comes near"):
+                dataclasses.replace(other, **change)
+
+
+def test_a_standing_object_is_shifted_once_when_the_hand_comes_within_reach_of_it_and_keeps_its_height_and_orientation():
+    sim, perturbation = _Sim(), _approach()
+    inner = SimpleNamespace(sim=sim)
+    sim.qpos[15:19] = (np.cos(0.4), 0.0, 0.0, np.sin(0.4))  # turned about the upright axis
+    sim.qvel[11:17] = 0.01  # at rest: slower than the reference
+
+    assert perturbation.after_step(inner, 1) is None  # the pose it starts from; the hand is 0.43 m from the thing
+    for step in range(2, 6):
+        assert perturbation.after_step(inner, step) is None  # however long the hand stays away, no step is the one
+    sim.reach(x=0.30, y=-0.05, z=0.30)  # straight above the thing, 0.60 m from it: far on its way, and not near
+    assert perturbation.after_step(inner, 6) is None
+    sim.reach(x=0.30, y=-0.05, z=-0.09)  # 0.21 m above it
+    assert perturbation.after_step(inner, 7) is None and sim.forwarded == 0
+    sim.reach(x=0.30, y=-0.05, z=-0.11)  # 0.19 m above it: within reach
+
+    told = perturbation.after_step(inner, 8)
+
+    assert told is not None and (told["kind"], told["object"], told["native_step"]) == ("standing_object_shifted_on_approach", "thing_1", 8)
+    assert set(told) == {"kind", "object", "native_step", "rise_m", "moved_m", "pose_before", "pose_after", "approached", "hand_distance_m"}
+    assert told["approached"] == "thing_1" and told["hand_distance_m"] == pytest.approx(0.19)
+    # Moved on its surface, with the height and the orientation it had, at rest; nothing else is touched, the hand least of all.
+    assert sim.qpos[12:19].tolist() == pytest.approx([0.48, -0.05, 0.90, np.cos(0.4), 0.0, 0.0, np.sin(0.4)])
+    assert not sim.qvel[11:17].any() and sim.forwarded == 1
+    assert not sim.qpos[:12].any() and not sim.qpos[19:].any() and not sim.qvel[:11].any() and not sim.qvel[17:].any()
+    assert sim.hand.tolist() == pytest.approx([0.40, -0.05, 1.09])
+    assert told["pose_before"][:3] == pytest.approx([0.40, -0.05, 0.90]) and told["pose_after"] == pytest.approx(sim.qpos[12:19].tolist())
+    assert perturbation.applied == told
+    sim.reach(x=0.38, y=-0.05, z=-0.15)  # the hand comes down on where it stands now
+    assert perturbation.after_step(inner, 9) is None and sim.forwarded == 1 and sim.qpos[12] == pytest.approx(0.48)  # once
+
+
+def test_another_thing_is_shifted_when_the_hand_comes_within_reach_of_the_approached_one():
+    sim, perturbation = _PairSim(), _approach(approached="thing_2", offset_xy=[0.0, -0.06])
+    inner = SimpleNamespace(sim=sim)
+    _rest(sim)
+    second = sim.qpos[0:7].copy()
+
+    assert perturbation.after_step(inner, 1) is None
+    sim.reach(x=0.30, y=-0.05, z=-0.20)  # 0.10 m above the thing that will be moved, 0.47 m from the approached one
+    assert perturbation.after_step(inner, 2) is None and sim.forwarded == 0
+    sim.reach(y=0.30, z=-0.09)  # 0.21 m above the approached one
+    assert perturbation.after_step(inner, 3) is None
+    sim.reach(y=0.30, z=-0.11)
+
+    told = perturbation.after_step(inner, 4)
+
+    assert (told["object"], told["approached"], told["native_step"]) == ("thing_1", "thing_2", 4) and told["hand_distance_m"] == pytest.approx(0.19)
+    assert sim.qpos[12:15].tolist() == pytest.approx([0.40, -0.11, 0.90]) and told["pose_before"][:3] == pytest.approx([0.40, -0.05, 0.90])
+    assert sim.qpos[0:7].tolist() == second.tolist() and sim.forwarded == 1  # the approached thing stays where it stands
+
+
+def test_the_shift_on_approach_waits_while_the_object_is_lifted_or_moving_and_takes_the_pose_it_has_then():
+    sim, perturbation = _Sim(), _approach(offset_xy=[0.0, -0.06])
+    inner = SimpleNamespace(sim=sim)
+    _rest(sim)
+    perturbation.after_step(inner, 1)
+    sim.carry(0.45, 0.10, 1.04)  # in the hand: lifted and moving
+    sim.hand[:] = (0.45, 0.10, 1.14)  # 0.10 m from it
+
+    assert perturbation.after_step(inner, 2) is None and perturbation.after_step(inner, 3) is None and sim.forwarded == 0
+    sim.qpos[12:15] = (0.50, 0.20, 0.901)  # set down somewhere else, upright about another axis, still settling
+    sim.qpos[15:19] = (np.cos(0.4), 0.0, 0.0, np.sin(0.4))
+    sim.qvel[11:17] = 0.2
+    sim.hand[:] = (0.50, 0.20, 1.05)
+    assert perturbation.after_step(inner, 4) is None and sim.forwarded == 0
+    _rest(sim)
+    sim.hand[:] = (0.50, 0.20, 1.20)  # it stands at rest now, and the hand has gone 0.30 m up: both hold at one step, or it waits
+    assert perturbation.after_step(inner, 5) is None and sim.forwarded == 0
+    sim.hand[:] = (0.50, 0.20, 1.08)
+
+    told = perturbation.after_step(inner, 6)
+
+    # From where it stands now, with the height and the orientation it has now.
+    assert told is not None and told["native_step"] == 6 and told["hand_distance_m"] == pytest.approx(0.179)
+    assert sim.qpos[12:19].tolist() == pytest.approx([0.50, 0.14, 0.901, np.cos(0.4), 0.0, 0.0, np.sin(0.4)])
+
+
+def test_the_fourth_kind_reads_the_hand_at_every_step_after_the_start_and_fails_without_it_or_without_the_approached_thing():
+    sim, perturbation = _Sim(), _approach()
+    for step in (1, 2, 3):
+        assert perturbation.after_step(SimpleNamespace(sim=sim), step) is None
+    assert sim.hand_reads == 2  # where the hand starts is nothing to this kind: it is read from the step after the start
+    sim, perturbation = _Sim(), _approach()
+    del sim.data.get_body_xpos
+    assert perturbation.after_step(SimpleNamespace(sim=sim), 1) is None
+    assert perturbation.after_step(SimpleNamespace(sim=sim), 2) == {"error": "AttributeError"}
+    assert perturbation.applied is None and perturbation.after_step(SimpleNamespace(sim=sim), 3) is None
+    sim, perturbation = _Sim(), _approach(approached="thing_9")  # a thing the scene does not have
+    assert perturbation.after_step(SimpleNamespace(sim=sim), 1) is None
+    assert perturbation.after_step(SimpleNamespace(sim=sim), 2) == {"error": "ValueError"} and perturbation.applied is None
+
+
+def test_a_shift_on_approach_is_registered_with_a_situation_like_the_other_kinds(tmp_path):
+    file = tmp_path / "approach.json"
+    file.write_text(json.dumps(APPROACH), encoding="utf-8")
+
+    told = skill_round.register_cases(
+        tmp_path,
+        "round-y",
+        situations={"late": {"variation": "v", "intent": "i", "scene": None, "perturbation": str(file)}},
+        cases={"p-1": {"situation": "late", "seed": 3, "group": "validation"}},
+        by="operator",
+        note="n",
+    )
+
+    assert told["situations"]["late"]["perturbation_sha256"] == hashlib.sha256(file.read_bytes()).hexdigest()
+    start = skill_round.case_start(tmp_path, "round-y", "p-1", groups=("validation",))["start"]
+    assert load_spec(start["perturbation"]).within_m == 0.20 and load_spec(start["perturbation"]).approached == "thing_1"
 
 
 # ------------------------------------------------------------------------------------ what it does

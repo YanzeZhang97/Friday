@@ -322,8 +322,39 @@ Additions:
   ``standing_object_shifted_in_motion``: a standing thing is displaced once
   the hand has travelled a registered distance, that is while a motion of
   the robot is under way, whatever step that motion starts at. Host-only.
+
+Version 0.15.0 (2026-11-16) is for the round on a change of the scene after
+the shared skill's last check (the user's instruction of 2026-11-16, about
+19:25 CST; PROJECT.md D56; in full in docs/agents/agent-a.md A-0069;
+``closed_loop.interruption_response``, round 10). Everything in it is the
+framework's, and nothing that runs an episode is changed: observations,
+cancellation and its grounds, the planner, the limits and every interface of
+a program and of a monitor are those of 0.14.0, so a bundle frozen under
+0.14.0 behaves under 0.15.0 as it did.
+
+- A fourth kind of registered perturbation,
+  ``standing_object_shifted_on_approach``: a standing thing is displaced
+  once the hand has come within a registered distance of a thing, which can
+  be that thing itself (the thing the hand is coming for is gone when the
+  hand arrives) or another one (a control). The condition is on where the
+  hand is relative to a thing, so the change comes at the same point of an
+  approach for any bundle, after whatever that bundle looked at on its way.
+  Host-only.
+- A tenth development round of six hours and fourteen episodes, and the
+  terms of the round, registered before collection: one primary situation
+  with an unchanged and an irrelevant-change control, the counterexample
+  from the bundle frozen in round 9, six links scored apart, validation on
+  starts and change timings no role was handed, a regression set for both
+  tasks.
+- A later session that revises a shared package can be told what the round
+  is for in the user's own words (``round_focus`` of
+  :func:`friday_agent.shared_round.shared_text`) and asked to read every run
+  against what the user requires as well as against its own predictions,
+  and to name the observations that justify each change
+  (``read_against_requirements``). The text names no thing of a scene, no
+  run, no cause and no remedy.
 """
 
-FRAMEWORK_VERSION = "0.14.0"
+FRAMEWORK_VERSION = "0.15.0"
 
 __all__ = ["FRAMEWORK_VERSION"]

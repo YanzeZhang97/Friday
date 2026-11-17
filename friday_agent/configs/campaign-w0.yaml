@@ -251,6 +251,23 @@ development_clock:
       waiting_counts_once_started: true
       previous_clock_preserved: true
       charges_and_history_retained: true
+    # The user's instruction of 2026-11-16 (about 19:25 CST; PROJECT.md D56), items 2 to 7: a tenth round,
+    # in which the actor of round 9 revises what it handed over from a counterexample: a change of the
+    # scene after the shared skill's last relevant check (`closed_loop.interruption_response`). The bundles
+    # frozen in round 9 run first under this framework: the change case, its irrelevant-change control and
+    # the unchanged start of the second task, and one episode of the earlier task (four). For each hand-over
+    # the same four, for at most two hand-overs (eight). Two in reserve. Six hours, as in round 9. Round 9's
+    # window ran from 2026-11-16 13:08:52 to 19:08:52 CST and stays in the ledger as it is. Registered
+    # before collection, apart from the token allowance.
+    - round: 10
+      date: "2026-11-16"
+      hours: 6
+      development_episodes: 14
+      starts_at: earlier_of_first_actor_session_or_development_reset_after_readiness_checkpoint
+      preparation_counts: false
+      waiting_counts_once_started: true
+      previous_clock_preserved: true
+      charges_and_history_retained: true
 
 # Runbook, section 4, kept by the user's instruction of 2026-11-14 (item 4): after development
 # the frozen checks have 120 minutes and the final report 60, each counted from entering the
@@ -556,6 +573,73 @@ closed_loop:
     validation_window: frozen_checks_stage_of_round_9_with_one_reopening_registered_in_advance
     reported_apart: [task_completion, declarations, object_effects, reuse, resource_costs]
     broad_baselines: not_run
+    session_started_by_a_bundle: false
+  # The user's instruction of 2026-11-16 (about 19:25 CST; PROJECT.md D56; in full in
+  # docs/agents/agent-a.md A-0069), items 2 to 7, registered before collection. Round 9's change case
+  # showed a skill that noticed the change at a look of its own and stopped itself; nothing was cancelled.
+  # This round puts the change after that look: "a relevant change occurs while the shared skill is
+  # executing, after its last relevant check", one primary situation with an unchanged and an
+  # irrelevant-change control. The bundle frozen in round 9 runs first, unchanged, and its public records
+  # are the counterexample; the actor of round 9 gets what it handed over and those records, and diagnoses,
+  # names the assumptions that have no support, revises and predicts. Nothing of ours is supplied: "our
+  # diagnosis, prescribed thresholds, a cancellation-handling patch, or a recovery sequence". Six links are
+  # scored apart; "Cancellation alone is not successful recovery"; whether the invalid action stops and
+  # stays stopped is checked; "an irrelevant change should not cause an unjustified interruption". "The
+  # harness provides reliable observations, interruption mechanics, reason propagation, and bounded
+  # execution. Task-dependent judgments and responses belong to the agent-generated artifacts." What is
+  # frozen is validated on starts and change timings no role was handed, against the bundle of round 9 on
+  # the same terms, with a regression set for both tasks. Earlier bundles, registrations, verdicts and
+  # records stay.
+  interruption_response:
+    round: 10
+    date: "2026-11-16"
+    tasks: ["libero_goal_swap:0", "libero_goal_swap:2"]
+    plans: [drawer-collection, bottle-on-cabinet-collection]
+    source_package: the_registered_package_of_round_9
+    actor: the_actor_of_round_9
+    primary_situations: 1
+    change_occurs: while_the_shared_skill_executes_after_its_last_relevant_check
+    controls_of_the_change: [unchanged, irrelevant_change]
+    observation_opportunity_and_recovery_budget_checked_before_registration: true
+    counterexample_from: the_frozen_bundle_of_round_9_run_unchanged
+    handed: [its_existing_artifacts, permitted_public_execution_records]
+    diagnosis_thresholds_cancellation_patch_or_recovery_sequence_supplied: false
+    host_only_information_or_researcher_interpretation_supplied: false
+    revisable_by_the_actor: [shared_skill_model, execution_code, monitors]
+    each_change_justified_by: the_observations_the_actor_names
+    links_scored_apart:
+      - change_appears_in_permitted_observations
+      - invalid_condition_or_binding_recognized
+      - affected_action_interrupted
+      - interruption_handled_safely_and_state_updated
+      - viable_continuation_by_replanning_or_justified_response
+      - task_and_object_protection_met_then_correct_declaration
+    cancellation_alone_counts_as_recovery: false
+    silent_retry_of_the_invalid_action_checked: true
+    unjustified_interruption_on_an_irrelevant_change_counts_against: true
+    judgements_and_responses_supplied_by: the_agent_generated_artifacts
+    harness_provides: [reliable_observations, interruption_mechanics, reason_propagation, bounded_execution]
+    frozen_before_validation: true
+    validation_starts_and_change_timings: newly_registered_and_handed_to_no_role
+    compared: frozen_versions_on_matched_starts_interventions_interfaces_and_limits
+    bundles_on_each_case: 2
+    regression_tasks: ["libero_goal_swap:0", "libero_goal_swap:2"]
+    regression_reads: [shared_skill_performs_the_common_manipulation, completion, declarations, object_protection]
+    earlier_bundles_registrations_verdicts_and_records: kept
+    later_recovery_erases_an_earlier_violation: false
+    review_role: optional_existing_role_for_a_consistency_check
+    larger_multi_agent_architecture: not_introduced
+    causal_attribution_study: not_part_of_this_round
+    deferred: [perception_speed_optimization, adaptive_perception, lighter_replacement_models]
+    perception_latency_recorded_apart_from_control_time: true
+    motion_smoothness: recorded_as_an_unconfirmed_observation
+    per_episode_limits:
+      step_budget: 4500
+      perception_requests_per_episode: 450
+    automatic_extension_of_limits: false
+    hand_overs_at_most: 2
+    report_session: false
+    validation_window: frozen_checks_stage_of_round_10_with_one_reopening_registered_in_advance
     session_started_by_a_bundle: false
 
 # Decision 6 is the scope of the first implementation; it is recorded in the framework

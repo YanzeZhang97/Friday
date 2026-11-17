@@ -206,6 +206,8 @@ def shared_text(
     revision: bool = False,
     framework_changes: Sequence[str] = (),
     refused: bool = False,
+    round_focus: Sequence[str] = (),
+    read_against_requirements: bool = False,
 ) -> str:
     """The task of a session that revises a skill package shared by several tasks.
 
@@ -223,11 +225,20 @@ def shared_text(
     operator about the framework and nothing else. ``refused`` is a later
     session whose last hand-over did not pass the check before an episode:
     nothing of it ran, and ``refusals.md`` holds the texts of that check.
+    ``round_focus`` are the user's own sentences on what the round is for;
+    they are quoted, with one line that says what "harness" and "agent" are
+    here. ``read_against_requirements`` asks a later session whose hand-over
+    ran to read every run against what the user requires as well as against
+    its own predictions, and to name the observations that justify each
+    change (framework 0.15.0; the user's instruction of 2026-11-16, about
+    19:25 CST, item 3).
 
     The text gives no assumption, no cause, no abstraction, no value and no
     order of repairs. It states the user's requirement of the round: one
     shared skill does in both tasks what they have in common.
     """
+    if read_against_requirements and (not revision or refused):
+        raise ValueError("a session reads the runs of its own hand-over against what the user requires: a later session whose hand-over ran")
     listed = ", ".join(f"`{PACKAGE_DIR}/{name}`" for name in package_files)
     lines = [
         "# Development task for the actor",
@@ -280,9 +291,25 @@ def shared_text(
             "   find out what it concerns: what was perceived, which thing a role was bound to, a condition, a predicted",
             "   effect, how skills were composed, how a skill was executed, what the monitor judged, or an assumption of",
             "   the shared package you had not named. Nothing here says which. Where the records do not decide, say so.",
-            "2. **Revise the shared package and the parts of the tasks** where the evidence supports it, and bring",
-            "   `assumptions.md` up to date: an assumption a run confirmed, one a run contradicted, one you add.",
         ]
+        if read_against_requirements:
+            lines += [
+                "   **Read every run against what the user requires as well**, whether or not it ended as you predicted: the",
+                "   sections below on what this round is for and on the requirements. Where a run does not meet what is",
+                "   required, say what its record shows: what was observed, by what and at which control step; what the skill",
+                "   model, the program and the monitor each did with it, and when; and which assumption of what you handed",
+                "   over it rests on, whether you had named it or not. Nothing here says which runs these are, what is not",
+                "   met in them, or how it is to be put right.",
+                "2. **Revise the shared package and the parts of the tasks** where the evidence supports it: the skill model,",
+                "   the code that executes a skill and the monitors are all yours to change. Bring `assumptions.md` up to",
+                "   date: an assumption a run confirmed, one a run contradicted, one you add. For every revision say which",
+                "   observations justify it and what you predict it changes in a run.",
+            ]
+        else:
+            lines += [
+                "2. **Revise the shared package and the parts of the tasks** where the evidence supports it, and bring",
+                "   `assumptions.md` up to date: an assumption a run confirmed, one a run contradicted, one you add.",
+            ]
     else:
         lines += [
             "1. **Say which assumptions limit where the shared package applies.** The package was written for one task and",
@@ -364,6 +391,16 @@ def shared_text(
             *(f"- {text}" for text in framework_changes),
             "",
         ]
+    if round_focus:
+        lines += [
+            "## What this round is for, in the user's words",
+            "",
+            *(f"> {text}" for text in round_focus),
+            "",
+            "The harness is the framework. The agent-generated artifacts are what you hand over: the skill model, the",
+            "program and the monitor of each task. Nothing here names a thing in a scene, a place or a remedy.",
+            "",
+        ]
     if requirements:
         single = len(requirements) == 1
         lines += [
@@ -426,7 +463,12 @@ def shared_text(
         f"   roles, parameters, conditions or checks); **{REVISION_HEADINGS[2]}** (what was removed or written again, and why the old one",
         f"   could not stay); **{REVISION_HEADINGS[3]}** (what the package did not have). One line for each function and each entry, with",
         "   the assumption of `assumptions.md` it answers and its evidence. Then, for each task, **What belongs to this",
-        "   task alone**, with the reason. Changes of how a skill is executed are marked as such.",
+        "   task alone**, with the reason. Changes of how a skill is executed are marked as such."
+        + (
+            " For every change, name the observations that justify it: the record (task, episode, control step, value) that shows what the change answers."
+            if read_against_requirements
+            else ""
+        ),
         "5. `out/expected_outcomes.md`: for each task, for a start like each of the records and for starts and changes",
         "   of the scene that differ from them in ways you can think of: which sequence you expect the planner to",
         "   choose and bound to what, which function will send the control steps of each skill, what the record of that",
@@ -485,6 +527,8 @@ def prepare_shared_workspace(
     refusals: Sequence[str] = (),
     check_key: bytes | None = None,
     frame_stride: int = 20,
+    round_focus: Sequence[str] = (),
+    read_against_requirements: bool = False,
 ) -> development.Handover:
     """Write the workspace of a session that revises a shared skill package, and the host's record of what was handed.
 
@@ -498,11 +542,14 @@ def prepare_shared_workspace(
     and all of them are in the compact evidence. ``refusals`` are the texts
     of the check before an episode about the actor's last hand-over, when it
     was refused: they are about that hand-over only and go back to its
-    writer as ``refusals.md``. Nothing of the host's side is written into
-    the workspace.
+    writer as ``refusals.md``. ``round_focus`` and
+    ``read_against_requirements`` are those of :func:`shared_text`. Nothing
+    of the host's side is written into the workspace.
     """
     if refusals and previous_out is None:
         raise ValueError("what a check refused is told to the session that follows the refused hand-over: it is given that hand-over")
+    if read_against_requirements and (previous_out is None or refusals):
+        raise ValueError("a session reads the runs of its own hand-over against what the user requires: a later session whose hand-over ran")
     if len(tasks) < 2:
         raise ValueError("a shared package is revised for at least two tasks")
     names = [task.name for task in tasks]
@@ -612,6 +659,8 @@ def prepare_shared_workspace(
         revision=previous_out is not None,
         framework_changes=tuple(framework_changes),
         refused=bool(refusals),
+        round_focus=tuple(round_focus),
+        read_against_requirements=read_against_requirements,
     )
     (workspace / "task.md").write_text(told_task, encoding="utf-8")
     if refusals:
@@ -647,6 +696,8 @@ def prepare_shared_workspace(
         "tool_names": list(tool_names),
         "monitor_required": True,
         "requirements": [{"text": text, "source": "user"} for text in requirements],
+        "round_focus": [{"text": text, "source": "user"} for text in round_focus],
+        "read_against_requirements": bool(read_against_requirements),
         "learning_records": list(SHARED_RECORDS),
         # The registered package the session is given to read. What it hands over is another package (`out/package`).
         "package": {

@@ -336,10 +336,12 @@ def test_a_round_is_the_campaigns_next_round_and_is_authorized_once(tmp_path):
         ledger.authorize_development_round(2, by="user", note="again")
 
 
-def test_the_seventh_round_comes_after_the_sixth_and_the_ninth_is_the_last_the_campaign_names(tmp_path):
+def test_the_seventh_round_comes_after_the_sixth_and_the_tenth_is_the_last_the_campaign_names(tmp_path):
     """The user's instruction of 2026-11-15, about 19:28 CST, items 4 and 8: one more round on the same terms; items 7
     and 8: an eighth for the reuse step, registered with one episode more. The instruction of 2026-11-16, about 11:52
-    CST, items 2 to 8: a ninth, for the revision of the shared skill package, with fourteen episodes for two tasks."""
+    CST, items 2 to 8: a ninth, for the revision of the shared skill package, with fourteen episodes for two tasks.
+    The instruction of 2026-11-16, about 19:25 CST, items 2 to 7: a tenth, for the response to a change after the
+    shared skill's last check, with fourteen episodes again."""
     ledger, _ = _opened(tmp_path)
     _raised(ledger)
     for number in (2, 3, 4, 5):
@@ -359,8 +361,12 @@ def test_the_seventh_round_comes_after_the_sixth_and_the_ninth_is_the_last_the_c
     ninth = ledger.authorize_development_round(9, by="user", note="the user's instruction of 2026-11-16, about 11:52, items 2 to 8")
 
     assert ninth["round"] == 9 and ninth["episodes"] == 14 and ledger.development_round == 9
+
+    tenth = ledger.authorize_development_round(10, by="user", note="the user's instruction of 2026-11-16, about 19:25, items 2 to 7")
+
+    assert tenth["round"] == 10 and tenth["episodes"] == 14 and ledger.development_round == 10 and ledger.development_round_ready is False
     with pytest.raises(ValueError, match="does not name this round"):
-        ledger.authorize_development_round(10, by="user", note="n")
+        ledger.authorize_development_round(11, by="user", note="n")
 
 
 def test_the_charges_of_the_round_draw_on_the_same_balance(tmp_path):

@@ -137,7 +137,9 @@ def summarise(public_dir, source_file=None, shared=()):
             entry["last_step"] = r["step_index"]
         if r["goal_status"] == "supported" and told["first_supported_step"] is None:
             told["first_supported_step"] = r["step_index"]
-    asked = [{k: r.get(k) for k in ("step_index", "monitor", "request", "outcome", "hold_steps_sent", "recovery", "granted")}
+    # Since 2026-11-16 (round 10) also the step at which the monitor judged and the grounds it gave with the request
+    # (`deviation_events`, as the public record has them): what a cancellation was asked for is public.
+    asked = [{k: r.get(k) for k in ("step_index", "judged_at_step", "monitor", "request", "outcome", "hold_steps_sent", "recovery", "granted", "deviation_events")}
              for r in rows if r.get("event") == "monitor_request"]
     features = {}
     for r in rows:

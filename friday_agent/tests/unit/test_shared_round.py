@@ -141,6 +141,40 @@ def test_a_session_after_a_refused_hand_over_is_told_that_nothing_ran_and_is_giv
     assert "refusals.md" not in _told(revision=True)
 
 
+FOCUS = (
+    "a bounded round focused on noticing what changes and responding to it.",
+    "The harness provides the interfaces. Judgments and responses belong to the agent-generated artifacts.",
+)
+
+
+def test_a_later_session_can_be_told_what_the_round_is_for_in_the_users_words_and_reads_every_run_against_it():
+    """The instruction of 2026-11-16, about 19:25 CST, item 3: "Ask it to diagnose the failure, identify unsupported
+    assumptions, propose revisions, and predict their effects. ... It should explain which observations justify each
+    change." The words of the round are the user's and are quoted; the text adds no cause, no run and no remedy."""
+    raw = _told(revision=True, round_focus=FOCUS, read_against_requirements=True)
+    later, plain = " ".join(raw.split()), " ".join(_told(revision=True).split())
+
+    assert "## What this round is for, in the user's words" in raw and all(f"> {text}" in raw for text in FOCUS)
+    assert "The harness is the framework. The agent-generated artifacts are what you hand over" in later
+    assert raw.index("## What this round is for") < raw.index("## Requirements given by the user")
+    assert "**Read every run against what the user requires as well**, whether or not it ended as you predicted" in later
+    assert "what was observed, by what and at which control step" in later
+    assert "Nothing here says which runs these are, what is not met in them, or how it is to be put right" in later
+    assert "the skill model, the code that executes a skill and the monitors are all yours to change" in later
+    assert "For every revision say which observations justify it and what you predict it changes in a run" in later
+    assert "For every change, name the observations that justify it" in later
+    # Without them a later session reads what it read before, to the letter.
+    for words in ("What this round is for", "what the user requires as well", "which observations justify", "name the observations that justify"):
+        assert words not in plain
+    assert _told(revision=True, round_focus=(), read_against_requirements=False) == _told(revision=True)
+    # The focus alone can be told to any session; the reading is of runs of the session's own hand-over.
+    assert "## What this round is for, in the user's words" in _told(round_focus=FOCUS)
+    with pytest.raises(ValueError, match="runs of its own hand-over"):
+        _told(read_against_requirements=True)
+    with pytest.raises(ValueError, match="runs of its own hand-over"):
+        _told(revision=True, refused=True, read_against_requirements=True)
+
+
 def test_the_guide_says_how_a_task_takes_a_shared_skill_and_what_a_task_may_not_do():
     flat = " ".join(shared_round.shared_guide(("arm.py", "checks.py")).split())
 
@@ -419,6 +453,25 @@ def test_a_later_session_starts_from_what_the_actor_handed_over_and_is_shown_all
     again = _prepared(stage, tmp_path, "0009", previous_out=kept, refusals=("package.json is not JSON",))
     assert (again.workspace / "out" / "package" / "package.json").read_text() == "{not json"
     assert (again.workspace / "out" / "package" / "notes.txt").is_file() and "def settle_time" in (again.workspace / "out" / "package" / "arm.py").read_text()
+
+
+def test_what_a_round_is_for_is_written_into_the_task_and_kept_in_the_hosts_record_of_what_was_handed(tmp_path):
+    stage = Stage(tmp_path)
+    _registered(stage, tmp_path)
+    _handed_over(stage, tmp_path)
+    kept = stage.where.host_only / "dev" / "0005" / "actor_out"
+
+    handed = _prepared(stage, tmp_path, "0006", previous_out=kept, round_focus=FOCUS, read_against_requirements=True)
+
+    told = (handed.workspace / "task.md").read_text()
+    assert all(f"> {text}" in told for text in FOCUS) and "what the user requires as well" in " ".join(told.split())
+    assert handed.manifest["round_focus"] == [{"text": text, "source": "user"} for text in FOCUS]
+    assert handed.manifest["read_against_requirements"] is True
+    plain = _prepared(stage, tmp_path, "0007", previous_out=kept)
+    assert plain.manifest["round_focus"] == [] and plain.manifest["read_against_requirements"] is False
+    with pytest.raises(ValueError, match="runs of its own hand-over"):
+        _prepared(stage, tmp_path, "0008", read_against_requirements=True)
+    assert not (stage.where.workspaces / "dev-0008-actor").exists()  # refused before anything is written
 
 
 def test_a_session_without_a_shared_skill_runs_its_declaration_as_it_handed_it_over(tmp_path):

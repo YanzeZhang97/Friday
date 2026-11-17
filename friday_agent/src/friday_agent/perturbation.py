@@ -7,7 +7,7 @@ chosen point, so a situation may carry a perturbation: a small specification,
 registered before any result, of one thing the host does once, when a
 condition on the simulator's state holds.
 
-Three kinds exist.
+Four kinds exist.
 
 ``carried_object_set_down``. When the named object has risen by at least
 ``lifted_m`` above its height at the start of the episode and has moved at
@@ -45,6 +45,29 @@ under way, whatever step that motion starts at. For a program and its monitor
 this is a thing that was displaced while the arm was moving toward its work,
 and nothing tells them when.
 
+``standing_object_shifted_on_approach`` (framework 0.15.0; the user's
+instruction of 2026-11-16, about 19:25 CST, item 2: "a relevant change occurs
+while the shared skill is executing, after its last relevant check"). At the
+first native step at which the robot's hand (the body :data:`HAND_BODY`) is
+within ``within_m``, in a straight line, of the thing named ``approached``
+(the position of its free joint, where the simulator has the thing's own
+origin), and the named object stands where nothing lifts it and is at rest
+(the two tests of ``standing_object_shifted``), the object is moved by
+``offset_xy`` on the surface it stands on, keeping the height and the
+orientation it has at that moment, and left at rest. ``approached`` can be
+the object itself: the thing the hand is coming for is then displaced as the
+hand comes down on it. It can be another thing: something else is then
+displaced at that same moment, which is what a control needs. The condition
+is on where the hand is relative to a thing, and not on a step or on how far
+the hand is from its start: the change comes at the same point of an approach
+whatever a program did before it, so that two bundles meet it at the same
+point of their own work. A hand that is within that distance when the program
+starts meets the condition at once: a registration chooses a distance the
+hand reaches only on its approach, and its check on the simulator shows the
+step. For a program and its monitor this is a thing that was displaced when
+the hand was about to take hold of something, after whatever the program
+looked at on its way.
+
 The condition is read from the simulator's state and the change is made in
 it. Both are the host's. Nothing of a perturbation reaches a role, a program,
 a monitor or a public record: a program learns of it only through what its
@@ -59,7 +82,8 @@ little above the surface they start on and lets them come down during those
 steps (a check on the real simulator, 2026-11-15: 5.8 cm in the first steps),
 so a pose read earlier is not where the object stands. Where the hand is at
 the start is read at that same step, and only for the kind that waits for its
-travel: the other two read nothing of the hand.
+travel. The first two kinds read nothing of the hand; the fourth reads where
+the hand is at every step after the start, and nothing of where it started.
 
 A perturbation is part of the configuration of a run, like its start: it is
 not part of the bundle, and the bundle hash does not change with it.
@@ -76,7 +100,7 @@ from typing import Any
 
 import numpy as np
 
-KINDS = ("carried_object_set_down", "standing_object_shifted", "standing_object_shifted_in_motion")
+KINDS = ("carried_object_set_down", "standing_object_shifted", "standing_object_shifted_in_motion", "standing_object_shifted_on_approach")
 FREE_JOINT_SUFFIX = "_joint0"  # the name the simulator gives the free joint of a movable object
 HAND_BODY = "gripper0_eef"  # the body of the robot's hand; its position is read by its name
 # What a registered file holds, by kind: exactly these entries.
@@ -84,7 +108,9 @@ _FIELDS_OF = {
     "carried_object_set_down": ("kind", "object", "lifted_m", "moved_m", "offset_xy", "note"),
     "standing_object_shifted": ("kind", "object", "at_native_step", "offset_xy", "note"),
     "standing_object_shifted_in_motion": ("kind", "object", "after_hand_travel_m", "offset_xy", "note"),
+    "standing_object_shifted_on_approach": ("kind", "object", "approached", "within_m", "offset_xy", "note"),
 }
+_NEAR_ONLY = "only a shift on approach names a thing the hand comes near and a distance to it"
 STANDING_TOLERANCE_M = 0.01  # a standing object is at the height it started at, within this
 REST_SPEED_M_S = 0.05  # and slower than this
 
@@ -94,9 +120,10 @@ class PerturbationSpec:
     """What is registered: the kind, the object, the condition and the offset, with a note of what it is for.
 
     The condition is ``lifted_m`` and ``moved_m`` for a carried object that is
-    set down, ``at_native_step`` for a standing object that is shifted, and
-    ``after_hand_travel_m`` for a standing object that is shifted in motion; an
-    entry of another kind is None.
+    set down, ``at_native_step`` for a standing object that is shifted,
+    ``after_hand_travel_m`` for a standing object that is shifted in motion, and
+    ``approached`` with ``within_m`` for a standing object that is shifted on
+    approach; an entry of another kind is None.
     """
 
     kind: str
@@ -107,12 +134,15 @@ class PerturbationSpec:
     note: str
     at_native_step: int | None = None
     after_hand_travel_m: float | None = None
+    approached: str | None = None
+    within_m: float | None = None
 
     def __post_init__(self) -> None:
         if self.kind not in KINDS:
             raise ValueError(f"the kind of a perturbation is one of: {', '.join(KINDS)}")
         if type(self.object) is not str or not self.object or not all(part.isalnum() for part in self.object.split("_")):
             raise ValueError("a perturbation names its object by letters, digits and '_'")
+        named_near = self.approached is not None or self.within_m is not None
         if self.kind == "carried_object_set_down":
             for name in ("lifted_m", "moved_m"):
                 value = getattr(self, name)
@@ -122,6 +152,8 @@ class PerturbationSpec:
                 raise ValueError("a carried object is set down on a condition of its pose, not at a step")
             if self.after_hand_travel_m is not None:
                 raise ValueError("a carried object is set down on a condition of its pose, not on the travel of the hand")
+            if named_near:
+                raise ValueError(_NEAR_ONLY)
         elif self.kind == "standing_object_shifted":
             if type(self.at_native_step) is not int or self.at_native_step < 1:
                 raise ValueError("at_native_step is a native step of the episode, an integer of at least 1")
@@ -129,12 +161,28 @@ class PerturbationSpec:
                 raise ValueError("a standing object is shifted at a step, not on a condition of its pose")
             if self.after_hand_travel_m is not None:
                 raise ValueError("a standing object is shifted at a step, not on the travel of the hand")
-        else:
+            if named_near:
+                raise ValueError(_NEAR_ONLY)
+        elif self.kind == "standing_object_shifted_in_motion":
             travel = self.after_hand_travel_m
             if type(travel) not in (int, float) or not math.isfinite(travel) or travel <= 0:
                 raise ValueError("after_hand_travel_m is a number of metres greater than 0")
             if self.at_native_step is not None or self.lifted_m is not None or self.moved_m is not None:
                 raise ValueError("a standing object is shifted in motion on the travel of the hand, not at a step or on a condition of its pose")
+            if named_near:
+                raise ValueError(_NEAR_ONLY)
+        else:
+            near = self.approached
+            if type(near) is not str or not near or not all(part.isalnum() for part in near.split("_")):
+                raise ValueError("a shift on approach names the thing the hand comes near by letters, digits and '_'")
+            within = self.within_m
+            if type(within) not in (int, float) or not math.isfinite(within) or within <= 0:
+                raise ValueError("within_m is a number of metres greater than 0")
+            if self.at_native_step is not None or self.lifted_m is not None or self.moved_m is not None or self.after_hand_travel_m is not None:
+                raise ValueError(
+                    "a standing object is shifted on approach when the hand comes near a thing, "
+                    "not at a step, on the travel of the hand or on a condition of its pose"
+                )
         offset = self.offset_xy
         if len(offset) != 2 or any(type(value) not in (int, float) or not math.isfinite(value) for value in offset):
             raise ValueError("offset_xy is two numbers of metres")
@@ -165,6 +213,8 @@ class PerturbationSpec:
             note=mapping["note"],
             at_native_step=mapping.get("at_native_step"),
             after_hand_travel_m=mapping.get("after_hand_travel_m"),
+            approached=mapping.get("approached"),
+            within_m=mapping.get("within_m"),
         )
 
     def to_mapping(self) -> dict[str, Any]:
@@ -233,6 +283,7 @@ class Perturbation:
             raise ValueError("the object has no free joint")
         pose = np.array(sim.data.qpos[first:end], dtype=np.float64, copy=True)
         in_motion = self.spec.kind == "standing_object_shifted_in_motion"
+        on_approach = self.spec.kind == "standing_object_shifted_on_approach"
         if self._start is None:
             # Where the object stands when the program starts: after the settle steps of the reset.
             if native_step >= max(1, self.settle_steps):
@@ -246,6 +297,7 @@ class Perturbation:
         velocity = sim.model.get_joint_qvel_addr(joint)
         v_first, v_end = velocity if isinstance(velocity, tuple) else (velocity, velocity + 1)
         travel: float | None = None
+        distance: float | None = None
         if self.spec.kind == "carried_object_set_down":
             if rise < self.spec.lifted_m or moved < self.spec.moved_m:
                 return None
@@ -255,6 +307,15 @@ class Perturbation:
                 travel = float(np.linalg.norm(_hand_position(sim) - self._hand_start))
                 if travel < self.spec.after_hand_travel_m:
                     return None  # the hand is not that far from where it started, at this step
+            elif on_approach:
+                near = pose[:3]  # the object itself, unless another thing is the approached one
+                if self.spec.approached != self.spec.object:
+                    near_address = sim.model.get_joint_qpos_addr(self.spec.approached + FREE_JOINT_SUFFIX)
+                    near_first = near_address[0] if isinstance(near_address, tuple) else near_address
+                    near = np.array(sim.data.qpos[near_first : near_first + 3], dtype=np.float64, copy=True)
+                distance = float(np.linalg.norm(_hand_position(sim) - near))
+                if distance > self.spec.within_m:
+                    return None  # the hand is not that near the approached thing, at this step
             elif native_step < self.spec.at_native_step:
                 return None
             speed = float(np.linalg.norm(np.asarray(sim.data.qvel[v_first : v_first + 3], dtype=np.float64)))
@@ -277,4 +338,7 @@ class Perturbation:
         }
         if travel is not None:
             self.applied["hand_travel_m"] = travel  # how far the hand was from its start at the step of the change
+        if distance is not None:
+            self.applied["approached"] = self.spec.approached
+            self.applied["hand_distance_m"] = distance  # how far the hand was from the approached thing at that step
         return dict(self.applied)

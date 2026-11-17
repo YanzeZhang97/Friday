@@ -194,15 +194,18 @@ def test_the_rounds_of_2026_11_14_each_have_four_hours_and_three_episodes_and_ke
     probe of the closed loop. Round 8: the same instruction, items 7 and 8, for the reuse step: the same terms with one
     episode more (registered for the operator's look-only collection, which turned out to be no development reset).
     Round 9: the instruction of 2026-11-16, about 11:52 CST, items 2 to 8, for the revision of the shared skill
-    package: two tasks and a case with a change during execution, so six hours and fourteen episodes."""
+    package: two tasks and a case with a change during execution, so six hours and fourteen episodes.
+    Round 10: the instruction of 2026-11-16, about 19:25 CST, items 2 to 7, for the response to a change after the
+    shared skill's last check: the same two tasks, a change case with its two controls, at most two hand-overs, so
+    six hours and fourteen episodes again."""
     rounds = _shipped()["development_clock"]["rounds"]
 
-    assert [entry["round"] for entry in rounds] == [2, 3, 4, 5, 6, 7, 8, 9]
+    assert [entry["round"] for entry in rounds] == [2, 3, 4, 5, 6, 7, 8, 9, 10]
     assert [entry["date"] for entry in rounds] == [
-        "2026-11-14", "2026-11-14", "2026-11-14", "2026-11-15", "2026-11-15", "2026-11-15", "2026-11-16", "2026-11-16",
+        "2026-11-14", "2026-11-14", "2026-11-14", "2026-11-15", "2026-11-15", "2026-11-15", "2026-11-16", "2026-11-16", "2026-11-16",
     ]
     for entry in rounds:
-        assert (entry["hours"], entry["development_episodes"]) == {8: (4, 4), 9: (6, 14)}.get(entry["round"], (4, 3))
+        assert (entry["hours"], entry["development_episodes"]) == {8: (4, 4), 9: (6, 14), 10: (6, 14)}.get(entry["round"], (4, 3))
         assert entry["starts_at"] == "earlier_of_first_actor_session_or_development_reset_after_readiness_checkpoint"
         assert entry["preparation_counts"] is False and entry["waiting_counts_once_started"] is True
         assert entry["previous_clock_preserved"] is True and entry["charges_and_history_retained"] is True
@@ -891,3 +894,65 @@ def test_the_revision_of_the_shared_package_is_registered_before_collection_with
     # Item 8: what is reported apart, and what is outside the round.
     assert step["reported_apart"] == ["task_completion", "declarations", "object_effects", "reuse", "resource_costs"]
     assert step["broad_baselines"] == "not_run" and step["session_started_by_a_bundle"] is False and step["report_session"] is False
+
+
+def test_the_round_on_a_change_after_the_last_check_is_registered_before_collection_with_its_links_and_its_bounds():
+    """The instruction of 2026-11-16, about 19:25 CST (PROJECT.md D56), items 2 to 7."""
+    shipped = _shipped()
+    step = shipped["closed_loop"]["interruption_response"]
+
+    assert (step["round"], step["date"]) == (10, "2026-11-16") and 10 in [entry["round"] for entry in shipped["development_clock"]["rounds"]]
+    assert step["tasks"] == ["libero_goal_swap:0", "libero_goal_swap:2"]
+    assert step["plans"] == ["drawer-collection", "bottle-on-cabinet-collection"]
+    assert (step["source_package"], step["actor"]) == ("the_registered_package_of_round_9", "the_actor_of_round_9")
+    # Item 2: one primary situation, after the skill's last relevant check, with its two controls; what the interface
+    # can show in time and what a recovery needs are checked before anything is registered.
+    assert step["primary_situations"] == 1
+    assert step["change_occurs"] == "while_the_shared_skill_executes_after_its_last_relevant_check"
+    assert step["controls_of_the_change"] == ["unchanged", "irrelevant_change"]
+    assert step["observation_opportunity_and_recovery_budget_checked_before_registration"] is True
+    # Item 3: the counterexample is the frozen bundle of round 9, run unchanged; the actor gets what it handed over and
+    # the public records it may see, and nothing of ours.
+    assert step["counterexample_from"] == "the_frozen_bundle_of_round_9_run_unchanged"
+    assert step["handed"] == ["its_existing_artifacts", "permitted_public_execution_records"]
+    assert step["diagnosis_thresholds_cancellation_patch_or_recovery_sequence_supplied"] is False
+    assert step["host_only_information_or_researcher_interpretation_supplied"] is False
+    assert step["revisable_by_the_actor"] == ["shared_skill_model", "execution_code", "monitors"]
+    assert step["each_change_justified_by"] == "the_observations_the_actor_names"
+    # Item 4: six links, each scored apart; a cancellation is no recovery, an invalid action has to stop and stay
+    # stopped, and an irrelevant change must not interrupt. The judgements are the agent's, the mechanics the harness's.
+    assert step["links_scored_apart"] == [
+        "change_appears_in_permitted_observations",
+        "invalid_condition_or_binding_recognized",
+        "affected_action_interrupted",
+        "interruption_handled_safely_and_state_updated",
+        "viable_continuation_by_replanning_or_justified_response",
+        "task_and_object_protection_met_then_correct_declaration",
+    ]
+    assert step["cancellation_alone_counts_as_recovery"] is False and step["silent_retry_of_the_invalid_action_checked"] is True
+    assert step["unjustified_interruption_on_an_irrelevant_change_counts_against"] is True
+    assert step["judgements_and_responses_supplied_by"] == "the_agent_generated_artifacts"
+    assert step["harness_provides"] == ["reliable_observations", "interruption_mechanics", "reason_propagation", "bounded_execution"]
+    # Item 5: frozen before validation; new starts and change timings; frozen versions compared on matched terms; a
+    # regression set for both tasks; what was there before stays, and a later recovery erases nothing.
+    assert step["frozen_before_validation"] is True and step["bundles_on_each_case"] == 2
+    assert step["validation_starts_and_change_timings"] == "newly_registered_and_handed_to_no_role"
+    assert step["compared"] == "frozen_versions_on_matched_starts_interventions_interfaces_and_limits"
+    assert step["regression_tasks"] == step["tasks"]
+    assert step["regression_reads"] == ["shared_skill_performs_the_common_manipulation", "completion", "declarations", "object_protection"]
+    assert step["earlier_bundles_registrations_verdicts_and_records"] == "kept"
+    assert step["later_recovery_erases_an_earlier_violation"] is False
+    # Item 6: what stays bounded and what is put off; what is recorded meanwhile.
+    assert step["review_role"] == "optional_existing_role_for_a_consistency_check"
+    assert step["larger_multi_agent_architecture"] == "not_introduced" and step["causal_attribution_study"] == "not_part_of_this_round"
+    assert step["deferred"] == ["perception_speed_optimization", "adaptive_perception", "lighter_replacement_models"]
+    assert step["perception_latency_recorded_apart_from_control_time"] is True
+    assert step["motion_smoothness"] == "recorded_as_an_unconfirmed_observation"
+    # Item 7: the limits of an episode are the campaign's, for every bundle that is compared, and nothing extends them.
+    assert step["per_episode_limits"] == {
+        "step_budget": shipped["episode_limits"]["step_budget"],
+        "perception_requests_per_episode": shipped["monitoring"]["resource_limits"]["perception_requests_per_episode"],
+    } == {"step_budget": 4500, "perception_requests_per_episode": 450}
+    assert step["automatic_extension_of_limits"] is False
+    assert step["hand_overs_at_most"] == 2 and step["report_session"] is False and step["session_started_by_a_bundle"] is False
+    assert step["validation_window"] == "frozen_checks_stage_of_round_10_with_one_reopening_registered_in_advance"
