@@ -208,6 +208,33 @@ def test_a_session_can_be_told_more_about_the_limits_as_they_are_and_asked_to_na
         _told(limit_notes=("",))
 
 
+FACTS = (
+    "Every call that takes a camera name takes either camera of the robot.",
+    "A tool that sends no control step works on the frames of the last control step that was executed.",
+)
+
+
+def test_a_session_can_be_told_facts_of_the_interfaces_as_they_are_in_sentences_of_the_operator():
+    """The instruction of 2026-11-18, 00:16 CST (PROJECT.md D58), item 3: "Give the actor the permitted public
+    records, task requirements and accurate interface documentation." "Both existing camera views may be available
+    through the supported interfaces; the actor may decide whether either or both are useful." The notes are the
+    operator's sentences about the interfaces as they are: what a call takes and what it reads. They name no thing of
+    a scene, no run, no cause, no value and no remedy, and they ask for nothing."""
+    raw = _told(revision=True, limit_notes=NOTES, interface_notes=FACTS, interface_gaps=True)
+    plain = _told(revision=True)
+
+    assert "About the interfaces as they are:" in raw and all(f"- {text}" in raw for text in FACTS)
+    assert raw.index("About these limits:") < raw.index("About the interfaces as they are:") < raw.index("Work with the interfaces as the guides describe them.")
+    assert "About the interfaces as they are" not in plain
+    assert _told(revision=True, interface_notes=()) == plain
+    # Told alone, they stand after the limits and before the section on the monitor; a first session can be told too.
+    alone = _told(interface_notes=FACTS)
+    assert alone.index("The limits of an episode") < alone.index("About the interfaces as they are:") < alone.index("## The monitor and the end of an episode")
+    assert "About these limits" not in alone and "Missing interface" not in alone
+    with pytest.raises(ValueError, match="a note on the interfaces is a sentence"):
+        _told(interface_notes=("  ",))
+
+
 def test_the_guide_says_how_a_task_takes_a_shared_skill_and_what_a_task_may_not_do():
     flat = " ".join(shared_round.shared_guide(("arm.py", "checks.py")).split())
 
@@ -522,6 +549,21 @@ def test_the_notes_on_the_limits_are_written_into_the_task_and_kept_in_the_hosts
     plain = _prepared(stage, tmp_path, "0007", previous_out=kept)
     assert plain.manifest["limit_notes"] == [] and plain.manifest["interface_gaps"] is False
     assert "About these limits" not in (plain.workspace / "task.md").read_text()
+
+
+def test_the_notes_on_the_interfaces_are_written_into_the_task_and_kept_in_the_hosts_record_of_what_was_handed(tmp_path):
+    stage = Stage(tmp_path)
+    _registered(stage, tmp_path)
+    _handed_over(stage, tmp_path)
+    kept = stage.where.host_only / "dev" / "0005" / "actor_out"
+
+    handed = _prepared(stage, tmp_path, "0006", previous_out=kept, interface_notes=FACTS)
+
+    told = (handed.workspace / "task.md").read_text()
+    assert "About the interfaces as they are:" in told and all(f"- {text}" in told for text in FACTS)
+    assert handed.manifest["interface_notes"] == [{"text": text, "source": "operator"} for text in FACTS]
+    plain = _prepared(stage, tmp_path, "0007", previous_out=kept)
+    assert plain.manifest["interface_notes"] == [] and "About the interfaces as they are" not in (plain.workspace / "task.md").read_text()
 
 
 def test_a_session_without_a_shared_skill_runs_its_declaration_as_it_handed_it_over(tmp_path):

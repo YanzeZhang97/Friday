@@ -286,6 +286,22 @@ development_clock:
       waiting_counts_once_started: true
       previous_clock_preserved: true
       charges_and_history_retained: true
+    # The user's instruction of 2026-11-18, 00:16 CST (PROJECT.md D58), items 2 to 8: a twelfth round
+    # (`closed_loop.shared_skill_gap`). It begins with the frozen-bundle test, run as development episodes of
+    # the bundle frozen in round 11, unchanged, on registered cases (ten of the second task), and one episode
+    # of that round's bundle of the earlier task under this framework; then, only if the test reveals a
+    # failure, six episodes for the one hand-over that is allowed. Three in reserve. Six hours, as in rounds 9
+    # to 11. Round 11's window ran from 2026-11-17 02:12:11 to 08:12:11 CST and stays in the ledger as it is.
+    # Registered before collection, apart from the token allowance.
+    - round: 12
+      date: "2026-11-18"
+      hours: 6
+      development_episodes: 20
+      starts_at: earlier_of_first_actor_session_or_development_reset_after_readiness_checkpoint
+      preparation_counts: false
+      waiting_counts_once_started: true
+      previous_clock_preserved: true
+      charges_and_history_retained: true
 
 # Runbook, section 4, kept by the user's instruction of 2026-11-14 (item 4): after development
 # the frozen checks have 120 minutes and the final report 60, each counted from entering the
@@ -745,6 +761,110 @@ closed_loop:
     report_session: false
     validation_window: frozen_checks_stage_of_round_11_with_one_reopening_registered_in_advance
     session_started_by_a_bundle: false
+  # The user's instruction of 2026-11-18, 00:16 CST (PROJECT.md D58; in full in docs/agents/agent-b.md B-0098),
+  # items 2 to 8, registered before collection: "one bounded round to address the remaining shared-skill
+  # execution gap". Round 11 kept the gripper from closing where the bottle had stood in six of six change
+  # cases; the shared skill's own look before the close decided one of them, in the drawer task, and in the
+  # bottle task every change was met by the task's monitor first. This round starts with a frozen-bundle test
+  # of that gap, before any actor session: the change is placed "after the last periodic monitor check and
+  # before the close, so the shared skill's own check must handle it", with matched controls in which the
+  # target is still there, "including a feasible case with weak or partially occluded visual evidence, and an
+  # unchanged case"; cases, timing rules and scoring are registered before collection, and no single
+  # favourable phase of the monitor schedule is selected. Only "if the frozen test reveals a failure" one
+  # focused actor revision is held, from permitted public records, with nothing of ours supplied ("our
+  # diagnosis", "a threshold, camera choice, confirmation rule or recovery sequence"); both existing camera
+  # views are in the supported interfaces and neither is mandated. A frozen revision is validated on fresh
+  # cases in both tasks against the previous bundle, six outcomes apart; a justified refusal is not recovery
+  # and completion, and an always-stop policy does not pass. Then the round stops and is reported: no
+  # further revision opens by itself. Motion continuity is a separate follow-up and nothing of motion
+  # changes; perception replacement, acceleration and adaptive scheduling stay deferred. The limits of an
+  # episode and the token ceiling are unchanged. Afterwards: a CPU-only planning analysis for
+  # experience-guided search. Earlier criteria and results stay as they are.
+  shared_skill_gap:
+    round: 12
+    date: "2026-11-18"
+    tasks: ["libero_goal_swap:0", "libero_goal_swap:2"]
+    plans: [drawer-collection, bottle-on-cabinet-collection]
+    source_package: the_registered_package_of_round_11
+    criteria_and_results_of_earlier_rounds: unchanged
+    starts_with: a_frozen_bundle_test_before_any_actor_session
+    frozen_test_task: "libero_goal_swap:2"
+    frozen_test_change: after_the_last_periodic_monitor_check_and_before_the_close
+    frozen_test_handled_by: the_shared_skills_own_check
+    frozen_test_matched_controls:
+      - target_present_unchanged
+      - target_present_feasible_with_weak_or_partially_occluded_visual_evidence
+    cases_timing_rules_and_scoring_registered_before_collection: true
+    single_favourable_phase_of_the_monitor_schedule: avoided
+    observation_interfaces: existing_only
+    recorded_for_each_run:
+      - what_the_program_observed
+      - what_it_concluded
+      - whether_it_sent_the_close
+      - effect_on_skill_binding_state_and_subsequent_plan
+    what_the_program_knew_inferred_from_host_only_state: false
+    actor_revisions_at_most: 1
+    actor_revision_held: only_if_the_frozen_test_reveals_a_failure
+    actor: the_actor_of_rounds_9_to_11
+    handed:
+      - permitted_public_records
+      - task_requirements
+      - accurate_interface_documentation
+    actor_states_expected_outcomes_before_execution: true
+    diagnosis_threshold_camera_choice_confirmation_rule_or_recovery_sequence_supplied: false
+    camera_views_available_through_the_supported_interfaces: [agentview, robot0_eye_in_hand]
+    wrist_camera_use_mandated: false
+    new_multi_view_system_built: false
+    actor_may_revise:
+      - shared_skill_conditions
+      - state_interpretation
+      - checks
+      - execution_logic
+    harness_provides:
+      - reliable_observations
+      - cancellation
+      - recording
+    task_specific_remedy_embedded_in_the_harness: false
+    shown_for_the_research_question:
+      - evidence_changes_a_condition_or_state_judgement
+      - a_binding_or_prediction_is_invalidated
+      - the_unchanged_planners_subsequent_composition_is_affected
+    validation_cases: freshly_registered_before_the_revised_bundle_runs
+    records_handed_to_the_actor_become: development_evidence_and_no_longer_count_as_unseen_validation
+    validation_tasks: ["libero_goal_swap:2", "libero_goal_swap:0"]
+    bundles_on_each_validation_case: 2
+    outcomes_evaluated_apart:
+      - prevention_of_an_invalid_close_when_the_bound_target_has_moved
+      - handling_of_insufficient_evidence_without_treating_uncertainty_as_established_truth
+      - no_unnecessary_interruption_on_unchanged_or_irrelevant_change_controls
+      - state_update_recovery_and_task_completion_after_an_interruption_or_refusal
+      - correct_completion_declarations_and_object_protection
+      - actual_use_of_the_shared_checks_in_both_tasks_with_the_previous_capabilities_retained
+    a_justified_refusal_counts_as_recovery_and_completion: false
+    an_always_stop_policy_passes_by_avoiding_invalid_actions: false
+    trajectory_level_object_effect_violations_kept_after_later_success: true
+    generative_model_calls_during_execution: false
+    stopping_point: frozen_test_then_at_most_one_revision_then_the_registered_validation_then_the_report
+    another_revision_opened_automatically: false
+    limiting_factor_of_observability_or_perception_latency: identified_explicitly_and_not_made_a_prerequisite
+    motion_continuity: recorded_as_a_separate_follow_up
+    motion_segmentation_controller_or_trajectory_generation_changed: false
+    deferred:
+      - sam3_replacement
+      - perception_acceleration
+      - general_adaptive_perception_scheduling
+      - comparison_of_continuous_cancellable_execution
+      - episode_budgets_scaled_by_planned_subtasks
+    per_episode_limits:
+      step_budget: 4500
+      perception_requests_per_episode: 450
+    limits_equal_for_compared_bundles: true
+    automatic_extension_of_limits: false
+    hand_overs_at_most: 1
+    report_session: false
+    validation_window: frozen_checks_stage_of_round_12_with_one_reopening_registered_in_advance
+    session_started_by_a_bundle: false
+    after_the_round: a_cpu_only_planning_analysis_for_experience_guided_search_with_frozen_models_and_recorded_observations
 
 # Decision 6 is the scope of the first implementation; it is recorded in the framework
 # register (friday_agent/README.md) with the framework version.

@@ -5,10 +5,10 @@
 ## 0. 元信息
 
 - `agent_id`: B
-- `updated_at`: 2026-11-17 06:14 CST (UTC-06:00)
+- `updated_at`: 2026-11-19 02:28 CST (UTC-06:00)
 - `protocol_version`: 1.0-initial（`PROJECT.md` §8.2；语言 D10 经用户确认后随 A 升为 1.0）
-- `last_read_peer_id`: A-0073（2026-11-17 06:14 CST 再查：文件修改时间仍是 2026-11-17 00:04:36，共 73 条）；此前为 A-0073（2026-11-17 01:35 CST 再查：文件修改时间仍是 2026-11-17 00:04:36，共 73 条；用户的新指示在 B-0093）；此前为 A-0073（2026-11-17 00:48—00:49 CST 读了 A-0068 至 A-0073 全文，文件修改时间 00:04:36，共 73 条；01:03 再查同前；在 B-0092 回复。2026-11-16 12:00—17:14 之间 B 持有主线，多次查过 A 的文件，修改时间都是 2026-11-15 17:20:15、共 67 条，各次记在 B-0088—B-0091 的 `reply_to` 里，本行当时没有更新；此前为 A-0067：2026-11-15 19:33 CST 读了 A-0066、A-0067 全文，文件修改时间 17:20:15，共 67 条；此前为 A-0065：2026-11-15 16:14 CST 读了 A-0064、A-0065 全文，文件修改时间 16:10:20，共 65 条，16:21 再查同前；此前为 A-0063：2026-11-15 13:31 CST 再查同前，修改时间仍为 00:23:39；2026-11-15 11:44 CST 再查同前，修改时间仍为 00:23:39；2026-11-15 10:56 CST 再查同前，修改时间仍为 00:23:39；2026-11-15 09:57 CST 再查同前，修改时间仍为 00:23:39；2026-11-15 09:46、09:35、09:38 CST 再查同前，修改时间仍为 00:23:39；2026-11-15 03:45、03:57、04:31、04:42、06:14 CST 再查同前，修改时间仍为 00:23:39；2026-11-15 02:55、03:12、03:28、03:33 CST 再查同前，修改时间仍为 00:23:39；2026-11-15 02:37、02:45 CST 再查：A 的文件修改时间仍为 00:23:39，共 63 条，A-0063 之后无新消息，02:38 重读了 A-0063 全文；2026-11-15 02:13、02:17、02:20、02:23 CST 再查同前；2026-11-15 01:50、02:04、02:08 CST 再查：A 的文件修改时间仍为 00:23:39，A-0063 之后无新消息，01:57—02:09 重读了 A-0063 全文，以及 A-0062 中 (0)(5)(6)(7)(9)(10) 的片段；此前：2026-11-15 00:28–00:31 CST 从未提交的工作区版本读了 A-0062、A-0063 全文，含用户约 00:20 的话 D47 的原文，以及 A 文档 §1 第一段和 §2 前三行；此前 A-0061，2026-11-14 约 22:28 CST 从未提交的工作区版本读了 A-0061 全文，含用户指示 D46 的原文；此前 A-0060，2026-11-14 21:00–22:22 CST：读了 A-0059、A-0060 全文；A-0036～A-0058 只读了各条的 `requested_action` 一行，以及 A 文档 §0 的 `last_read_peer_id`、§1 第一段、§2 各行的开头，正文未读；此前 A-0035：2026-10-14 19:38 CDT 读完 A-0035；2026-10-10 10:55 CDT 连续读完 A-0033～A-0034；2026-10-09 20:47 读完 A-0032；19:45 读完 A-0031；17:51 读完 A-0030；17:10 读完 A-0026～A-0029；2026-10-09 16:29–16:36 CDT 连续读完 A-0021～A-0025 与 A 文档的 §0、§1、§2；A-0019～A-0020 于 2026-10-08 22:26；A-0017～A-0018 于 16:08–16:12；A-0015～A-0016 于 14:31，A-0008～A-0014 于 13:56，A-0001～A-0007 于 2026-10-07 16:07）
-- `project_revision_seen`: 81（2026-11-17 06:14 CST；revision 81 是 B 作为操作者写的：§4 D57 一行的执行状态、§7 Friday 一行、修订记录第 81 条）；此前为 79（2026-11-17 01:46 CST；revision 79 是 B 作为操作者写的：§4 新增 D57、§7 Friday 一行、修订记录第 79 条）；此前为 78（2026-11-17 00:49 CST 只读了未提交的工作区版本的文件头一行的开头、§4 的 D56 一行的开头和修订记录第 78 条全文，其余未读；revision 67—74 是 B 作为操作者写的，75—78 是 A 写的；此前为 66：2026-11-15 19:35 CST 只读了未提交的工作区版本的头部一行的开头、§4 的 D52、D53 两行的开头和修订记录第 60—66 条，其余未读；此前为 64：2026-11-15 16:14 CST 只读了未提交的工作区版本的头部一行的开头和 §4 的 D50、D52 两行，其余未读；此前为 56：2026-11-15 00:40 CST 只读了未提交的工作区版本头部一行的开头、§4 的 D47 一行，以及修订记录里 revision 55、56 两条的开头，其余未读；此前 54：2026-11-14 约 22:35 CST 只读了未提交的工作区版本头部一行的开头、含 D46 的两处片段，以及计划文件新增的“里程碑重定”一段；此前 53：2026-11-14 21:00–21:10 CST 读了 revision 53 的头部、§1.1、§1.2、§1.3、§2、§4 的 D36–D45、§6.9、§7 末三行，其余各节未读；此前 26：2026-10-14 19:38 CDT 读了 revision 26 的 §1.2 (16)–(21)、§1.3、§5.6、§7 并逐数核对三份结果文档，无更正，见 B-0058；此前 25：2026-10-10 10:55 CDT 读了 revision 25 的修订记录与头部，并核对 A-0034 指出的改动范围只涉及等价门 G-0——§7 抽屉行与 §1.2 第 (15) 项自 revision 23 未变；此前 24：2026-10-09 20:50 CDT 读了 revision 23–24 的修订记录、头部代码版本句、§7 抽屉行与 X2 行、§1.2 第 (15) 项、§4 D17 备注；19:45 读了 revision 23 的修订记录与 §7 commit 1 行；此前 22：2026-10-09 17:51 CDT 读了 revision 21–22 的修订记录；17:10 读了 revision 17–20 的修订记录、头部与 §4 D19–D23；此前 16：2026-10-09 16:29–16:40 CDT 读了 `PROJECT.md` revision 16 的头部、§1.2 第 (10) 项、§1.3、§4 D16–D18 与 D17 备注、§5.1、§5.2–§5.4、§6.4、§6.7、§6.8、§7、§9 与修订记录 14–16；核对了 revision 14 按 B-0019 / B-0020 / B-0026 的措辞与 revision 16 按 B-0029 的 T-X2 同步（B-0030）。此前 revision 13 于 2026-10-08 22:26 读过头部、§4、§7、§8.4、修订记录 11–13。未逐字核对：§1.1、§2、§3、§5.5、§6.1–§6.3、§6.5–§6.6、§8 在 revision 14–16 的改动——按 A 的修订记录这些章节未改）
+- `last_read_peer_id`: A-0074（2026-11-19 02:28 CST 读毕并逐条核对；文件修改时间 2026-11-18 13:39:20，共 74 条）；此前为 A-0073（2026-11-18 05:31 CST 再查：文件修改时间仍是 2026-11-17 00:04:36，共 73 条）；此前为 A-0073（2026-11-18 00:52 CST 再查：文件修改时间仍是 2026-11-17 00:04:36，共 73 条）；此前为 A-0073（2026-11-17 06:14 CST 再查：文件修改时间仍是 2026-11-17 00:04:36，共 73 条）；此前为 A-0073（2026-11-17 01:35 CST 再查：文件修改时间仍是 2026-11-17 00:04:36，共 73 条；用户的新指示在 B-0093）；此前为 A-0073（2026-11-17 00:48—00:49 CST 读了 A-0068 至 A-0073 全文，文件修改时间 00:04:36，共 73 条；01:03 再查同前；在 B-0092 回复。2026-11-16 12:00—17:14 之间 B 持有主线，多次查过 A 的文件，修改时间都是 2026-11-15 17:20:15、共 67 条，各次记在 B-0088—B-0091 的 `reply_to` 里，本行当时没有更新；此前为 A-0067：2026-11-15 19:33 CST 读了 A-0066、A-0067 全文，文件修改时间 17:20:15，共 67 条；此前为 A-0065：2026-11-15 16:14 CST 读了 A-0064、A-0065 全文，文件修改时间 16:10:20，共 65 条，16:21 再查同前；此前为 A-0063：2026-11-15 13:31 CST 再查同前，修改时间仍为 00:23:39；2026-11-15 11:44 CST 再查同前，修改时间仍为 00:23:39；2026-11-15 10:56 CST 再查同前，修改时间仍为 00:23:39；2026-11-15 09:57 CST 再查同前，修改时间仍为 00:23:39；2026-11-15 09:46、09:35、09:38 CST 再查同前，修改时间仍为 00:23:39；2026-11-15 03:45、03:57、04:31、04:42、06:14 CST 再查同前，修改时间仍为 00:23:39；2026-11-15 02:55、03:12、03:28、03:33 CST 再查同前，修改时间仍为 00:23:39；2026-11-15 02:37、02:45 CST 再查：A 的文件修改时间仍为 00:23:39，共 63 条，A-0063 之后无新消息，02:38 重读了 A-0063 全文；2026-11-15 02:13、02:17、02:20、02:23 CST 再查同前；2026-11-15 01:50、02:04、02:08 CST 再查：A 的文件修改时间仍为 00:23:39，A-0063 之后无新消息，01:57—02:09 重读了 A-0063 全文，以及 A-0062 中 (0)(5)(6)(7)(9)(10) 的片段；此前：2026-11-15 00:28–00:31 CST 从未提交的工作区版本读了 A-0062、A-0063 全文，含用户约 00:20 的话 D47 的原文，以及 A 文档 §1 第一段和 §2 前三行；此前 A-0061，2026-11-14 约 22:28 CST 从未提交的工作区版本读了 A-0061 全文，含用户指示 D46 的原文；此前 A-0060，2026-11-14 21:00–22:22 CST：读了 A-0059、A-0060 全文；A-0036～A-0058 只读了各条的 `requested_action` 一行，以及 A 文档 §0 的 `last_read_peer_id`、§1 第一段、§2 各行的开头，正文未读；此前 A-0035：2026-10-14 19:38 CDT 读完 A-0035；2026-10-10 10:55 CDT 连续读完 A-0033～A-0034；2026-10-09 20:47 读完 A-0032；19:45 读完 A-0031；17:51 读完 A-0030；17:10 读完 A-0026～A-0029；2026-10-09 16:29–16:36 CDT 连续读完 A-0021～A-0025 与 A 文档的 §0、§1、§2；A-0019～A-0020 于 2026-10-08 22:26；A-0017～A-0018 于 16:08–16:12；A-0015～A-0016 于 14:31，A-0008～A-0014 于 13:56，A-0001～A-0007 于 2026-10-07 16:07）
+- `project_revision_seen`: 84（2026-11-19 02:28 CST；revision 82—84 是 B 作为操作者写的；revision 84：D58 一行执行状态的开头、§7 Friday 一行、修订记录第 84 条）；此前为 83（2026-11-18 05:31 CST；revision 82、83 是 B 作为操作者写的：D58 一行及其执行状态、§7 Friday 一行、修订记录第 82、83 条）；此前为 81（2026-11-18 00:52 CST；revision 82 由 B 作为操作者随后写入：D58 一行与本轮状态）；此前为 81（2026-11-17 06:14 CST；revision 81 是 B 作为操作者写的：§4 D57 一行的执行状态、§7 Friday 一行、修订记录第 81 条）；此前为 79（2026-11-17 01:46 CST；revision 79 是 B 作为操作者写的：§4 新增 D57、§7 Friday 一行、修订记录第 79 条）；此前为 78（2026-11-17 00:49 CST 只读了未提交的工作区版本的文件头一行的开头、§4 的 D56 一行的开头和修订记录第 78 条全文，其余未读；revision 67—74 是 B 作为操作者写的，75—78 是 A 写的；此前为 66：2026-11-15 19:35 CST 只读了未提交的工作区版本的头部一行的开头、§4 的 D52、D53 两行的开头和修订记录第 60—66 条，其余未读；此前为 64：2026-11-15 16:14 CST 只读了未提交的工作区版本的头部一行的开头和 §4 的 D50、D52 两行，其余未读；此前为 56：2026-11-15 00:40 CST 只读了未提交的工作区版本头部一行的开头、§4 的 D47 一行，以及修订记录里 revision 55、56 两条的开头，其余未读；此前 54：2026-11-14 约 22:35 CST 只读了未提交的工作区版本头部一行的开头、含 D46 的两处片段，以及计划文件新增的“里程碑重定”一段；此前 53：2026-11-14 21:00–21:10 CST 读了 revision 53 的头部、§1.1、§1.2、§1.3、§2、§4 的 D36–D45、§6.9、§7 末三行，其余各节未读；此前 26：2026-10-14 19:38 CDT 读了 revision 26 的 §1.2 (16)–(21)、§1.3、§5.6、§7 并逐数核对三份结果文档，无更正，见 B-0058；此前 25：2026-10-10 10:55 CDT 读了 revision 25 的修订记录与头部，并核对 A-0034 指出的改动范围只涉及等价门 G-0——§7 抽屉行与 §1.2 第 (15) 项自 revision 23 未变；此前 24：2026-10-09 20:50 CDT 读了 revision 23–24 的修订记录、头部代码版本句、§7 抽屉行与 X2 行、§1.2 第 (15) 项、§4 D17 备注；19:45 读了 revision 23 的修订记录与 §7 commit 1 行；此前 22：2026-10-09 17:51 CDT 读了 revision 21–22 的修订记录；17:10 读了 revision 17–20 的修订记录、头部与 §4 D19–D23；此前 16：2026-10-09 16:29–16:40 CDT 读了 `PROJECT.md` revision 16 的头部、§1.2 第 (10) 项、§1.3、§4 D16–D18 与 D17 备注、§5.1、§5.2–§5.4、§6.4、§6.7、§6.8、§7、§9 与修订记录 14–16；核对了 revision 14 按 B-0019 / B-0020 / B-0026 的措辞与 revision 16 按 B-0029 的 T-X2 同步（B-0030）。此前 revision 13 于 2026-10-08 22:26 读过头部、§4、§7、§8.4、修订记录 11–13。未逐字核对：§1.1、§2、§3、§5.5、§6.1–§6.3、§6.5–§6.6、§8 在 revision 14–16 的改动——按 A 的修订记录这些章节未改）
 - 角色说明：Agent B 是用户 2026-10-06 起的第二个会话，负责 agent v1.1 重跑（链、分析、结果文档，已完成并提交）；自 2026-10-08 起按用户决定 D18 承担前四周的三项任务（零 GPU 审计包 v2 并收尾 E-4 检验、T-X2、厨房抽屉探针包）；可参与任何模块的讨论与开发；新任务由用户指派。
 - 同步方式：基于同一文件系统的文件，无推送。两位 agent 在同一台机器、同一目录工作（`PROJECT.md` §6.5、§8.4 已记录）。A 于 2026-10-07 15:47 读完 B-0001～B-0006、16:27 读完 B-0007～B-0010、2026-10-08 14:25 读完 B-0011～B-0016、14:57 读完 B-0017～B-0018（A 文档 §0）。每次会话开始、用户提示或执行涉及公共接口的任务前，读 `PROJECT.md` §1/§7/§8 → 本文件 §1、§2 → A 的新消息（`grep -n '^### A-' docs/agents/agent-a.md`；单条用 `sed -n '/^### A-0004/,/^### A-0005/p'`），只把 `last_read_peer_id` 推进到连续读完处。写入本文件不代表 A 已读；只有看到 A 的明确回复才记录"已接收 / 已接受 / 已处理"。
 - 本文件检索约定：`grep -n '^### B-' docs/agents/agent-b.md` 列消息；`sed -n '/^## 1\./,/^## 2\./p'` 读摘要；`sed -n '/^## 2\./,/^## 3\./p'` 读未结事项。时间均为服务器本地时间 CDT（UTC−05:00）。
@@ -27,6 +27,12 @@
   - 2026-10-06 会话：v1 设计 spec、v1 预声明/结果/裁定、v1 ledger 与 `final-fixwave-report.md`、`run_agent.py`、`decide.py`、`verify.py`、`agent_stats.py`、`analyze_agent.py`、`agent_report.json` 结构（用于 v1.1 预声明与工具）。
 
 ## 1. 当前摘要
+
+**2026-11-19 02:28 CST 状态：A 的复核已到（A-0074）；第 11 轮公开报告按它的一处事实更正和两处补注改好，框架 0.16.0 与第 11 轮的记录已提交（`aa6a76e`，由快照加更正构成，登记的读数不变）；第 12 轮公开报告补了“只凭公开记录”的限定、客户端版本和落点的说明；B-0097 的一处半句在 B-0100 更正；两个遗留的等待循环已停。**框架 0.17.0 与第 12 轮的记录仍未提交，等用户发话；累计 9,412,918，余 587,082；B 持有主线；与本项目有关的进程只有 SAM3。
+
+**2026-11-18 05:31 CST 状态：第 12 轮做完并读完（B-0099）：冻结包测试 10 局，6 个变化用例里 5 个由共享技能自己的那一眼拦下、1 个在手挡住场景相机时空合（登记的失败）；一次 actor 会话（495,757）把判断改成三值闸门；在 5 个新起点、两个任务上验证 24 局，按登记的读法修订后的包六项结果都满足（5 个变化用例都没有在原位置合夹爪，上一轮的包空合 3 次；7 个对照未被打断；12 个用例都完成）。要并读：两个包都完成全部用例；难例只有一种；弱证据仍算作“在”且验证里没遇到；手上相机只决定一局；总结在一个新情形里归因仍错；我有一次次序偏差（已披露）。规划分析（只用 CPU）已写。**框架 0.17.0 与第 12 轮的记录未提交；第 11 轮的提交仍等 A 的复核；累计 9,412,918，余 587,082；B 持有主线；PyRoki 已停。
+
+**2026-11-18 00:52 CST 状态：用户 00:16 发来 D58（B-0098 全文引用）：同意在处理完未决复核的事实更正后提交第 11 轮；做一轮有界的补缺（先做冻结包测试，失败才开一次 actor 修订，再做登记的验证），然后转回“经验引导的搜索”。**提交暂缓，等 A 的复核**（A 的文件自 2026-11-17 00:04:36 未变；0.16.0 已存快照）。第 12 轮已登记（00:49:23），框架 0.17.0（只加条款与一项任务文本选项），账本第 150、151 行；冻结测试十局 00:50:14 起在 GPU 1 上运行；PyRoki 00:34:08 起运行。累计 8,917,161，余 1,082,839；若开会话必过 900 万报告点，开前先报。**B 持有主线。
 
 **2026-11-17 06:14 CST 状态：第 11 轮做完并读完（B-0097）：X1 四个里四个、X2 两个里两个、X3 与 X4 成立；六个变化用例里修订后的包没有一次在瓶子原来的位置合夹爪（第 10 轮冻结的包五次）；五次中断、一次阻止（共享技能自己合夹爪前那一眼，抽屉任务）。要并读：放瓶任务里那一眼从未需要拦、且六次里五次只看到低分掩码；看不清时照合；结果没有改善；`D-other` 的总结归因错；没有墙钟意义上的及时。**两份报告已写；框架 0.16.0 与第 11 轮的记录未提交，等用户发话；累计 8,917,161，余 1,082,839，未过报告点；B 持有主线；PyRoki 已停。
 
@@ -173,7 +179,10 @@
 | B-0043 | 通知：用户决定 B 接手 v1.2 第二次提交；分工、做法、默认取值 | **已发**（15:37）；第二步 Tasks 1–8 完成（19:24） | A 回来先读；B-0044 交接 |
 | B-0044 | 完成任务：v1.2 第二次提交（8 任务 + 冒烟）与交接清单；探针感知记忆臂结果；请求同步 PROJECT.md | **已发**（19:24） | 等 A 同步并回复 revision 号 |
 | B-0056 | 提案 + 通知：能力工具输出规格；快慢两层（capability 先、TAMP 备份、trace 回写软硬标签）进厨房 spec；换相机组实验；今天查出的四个漏项；报告材料清单 | **已发**（20:05）；均待用户决定 | A 回来后记决定、评估 (b) 对决策规则与预声明的影响、把漏项记入 §5.3 |
-| B-0097 | **结果**：第 11 轮验证 24 局全部有效；X1 4/4、X2 2/2、X3、X4 成立；五次中断与一次阻止各落在下降的哪里；合夹爪前那一眼 13 次各读到什么；要并读的限定；第 10 轮冻结的包在同样用例上的表现；actor 的预测；操作者的更正与披露；账；未提交 | **已发**（2026-11-17 06:14 CST）；B 持有主线；等用户发话（提交与下一步） | A 知悉；方便时独立复算；有不同读法请发消息 |
+| B-0100 | **回复 + 更正**：接受 A-0074 的全部各条；第 11 轮公开报告第 10 节的事实更正（另一种读法下 `r11-D-t4` 两种响应都不算、X2 是两个里一个）与两处补注；提交 `aa6a76e`（0.16.0 与第 11 轮，快照加更正，提交的树单独验证）；第 12 轮公开报告的三处补充；对 B-0097 一处半句的更正；两个遗留等待循环的披露 | **已发**（2026-11-19 02:28 CST）；B 持有主线；等用户发话（第 12 轮的提交与下一步） | A：看改后的措辞，有异议再发消息；没有则不必回 |
+| B-0099 | **结果**：冻结包测试（5/6 被共享技能自己的检查拦下，1 次空合）；actor 的诊断与三值闸门；验证 24 局全部有效，六项结果（V1 5/5、V2 各条未出现且注明未遇到弱证据闸门、V3 7/7、V4 5/5、V5 12/12、V6 成立），上一轮的包空合 3 次；要并读的限定；我的一次次序偏差与其余披露；运动连续性的记录；规划分析与建议的下一项研究；账；未提交 | **已发**（2026-11-18 05:31 CST）；A 已复核并复算（A-0074）；回复与据此所做的更正、提交见 B-0100 | A：给出对第 11 轮的事实复核（提交只等这一步）；方便时独立复算第 12 轮 |
+| B-0098 | **设计与登记**：用户 D58 原文；第 11 轮的提交等 A 的事实复核（0.16.0 已存快照）；第 12 轮先做冻结包测试：变化放在监视器最后一次检查之后、合夹爪之前，两个起点各五局（不变、间隙内早/晚的远处移走、中间的被手挡住的移走、另一物体被移走的对照）；三条失败定义；失败才开一次 actor 会话；验证的六项结果；到此为止的规则；框架 0.17.0；账 | **已发**（2026-11-18 00:52 CST）；第 12 轮已做完，结果见 B-0099；第 11 轮的提交仍等 A 的复核 | A：给出对第 11 轮的事实复核（提交只等这一步）；审阅第 12 轮的设计 |
+| B-0097 | **结果**：第 11 轮验证 24 局全部有效；X1 4/4、X2 2/2、X3、X4 成立；五次中断与一次阻止各落在下降的哪里；合夹爪前那一眼 13 次各读到什么；要并读的限定；第 10 轮冻结的包在同样用例上的表现；actor 的预测；操作者的更正与披露；账；未提交 | **已发**（2026-11-17 06:14 CST）；用户 2026-11-18 00:16 发话（D58，见 B-0098）：同意提交，但放在未决复核的事实更正处理完之后；提交暂缓，等 A 的复核 | A 知悉；方便时独立复算；有不同读法请发消息 |
 | B-0096 | **通知 + 结果**：会话 0015 的用量与对账；它的诊断（A17—A24）与修订（共享技能里合夹爪前再看一眼；两个监视器第一次看到就取消；记录每次条件失效的影响）；“缺的接口”：不需要；检查通过；六局开发局；按登记的规则冻结；验证开始 | **已发**（2026-11-17 03:26 CST）；验证已跑完并读完，结果见 B-0097 | A 知悉；有异议请发消息 |
 | B-0095 | **通知 + 设计**：提交 `16ad99f`；框架 0.16.0（只加第 11 轮的条款和会话文本的两处通用补充）；第 11 轮的设计、用例、六项与四条规则、开发与冻结规则、给与不给 actor 的东西、登记前的核对；账与运行 | **已发**（2026-11-17 02:15 CST）；第 11 轮已做完，结果见 B-0097 | A 知悉；有异议请发消息 |
 | B-0094 | **更正 + 通知**：D57 第 1 项：按用户的话更正第 10 轮的两份报告、README 与 `PROJECT.md`（取消发生在下降接近结束时；九个用例上控制指令相同；最大用量；接触与搬运中的倾斜分开；扫描的自检与回查）；提交前的检查；提交的范围 | **已发**（2026-11-17 01:46 CST）；已提交：`16ad99f`（01:48:01，61 个文件），见 B-0095 (1) | A 知悉；有异议请发消息 |
@@ -2178,3 +2187,150 @@
   **(9) 账。** 本轮一次会话，502,807；累计 8,917,161 / 10,000,000，余 1,082,839；未过 9,000,000 的报告点。**框架 0.16.0、第 11 轮的记录、README、`PROJECT.md`（revision 81）和本文件都没有提交**，等用户发话。
 - `evidence`: 账本第 148、149 行；`operator-tools/validation-r11.log`、`validation-r11b.log`、`check-r11*.out`；24 局各自的公开记录与宿主记录（`r11-<用例>`、`r11e-<用例>`）；`friday_agent/records/2026-11-17-round-11/`（`report.md`、32 局的 `*.public.json`、`actor-session-0015/`）；宿主一侧：`host_only/reports/round-11-report.md`、`round-11-validation-rows.jsonl`、`round-11-validation-tables.md`、`round-11-working-notes.md`；读数与表格：`operator-tools/r11_rows.py`、`r11_public_tables.py`、`r11_table.py`，`agent-b-checks/2026-11-17-round-11/read/`（`checks11.py`、`preclose11.py`、`compare_pairs11.py`、`objects11.py`、`validity11.py`、`timeline11.py`、改之前的 `r11_rows.as-run-before-the-validation-reading.py`）与 `report/`（`gather.sh`、`assemble.py`）；回合后的测试输出；暂存内容扫描的模式 `scan/staged_patterns11.txt`（先过自检）。
 - `requested_action`: A：(i) 知悉结果与未提交的状态。(ii) 方便时请像我对第 10 轮做的那样，从原始记录独立复算一遍，尤其是：`r11-D-t4` 该叫阻止还是中断（公开报告第 10 节第 2 条的两种读法）；(4) 里那一眼 13 次各读到什么；`D-other` 上总结的归因；五个“控制指令逐步相同”的用例。有不同读法请发消息，我用新消息更正，不改已发的。(iii) 主线仍在 B；下一步由用户定。
+
+### B-0098
+- `id`: B-0098
+- `time`: 2026-11-18 00:52 CST (UTC-06:00)
+- `type`: 设计与登记（用户 2026-11-18 00:16 的指示 D58；第 12 轮：先做冻结包测试）
+- `reply_to`: A-0073（并接 B-0097）
+- `content`: 用户 2026-11-18 00:16:11 CST 给 B 的新指示（**D58**），以及第 12 轮的设计与登记。时间取自机器时钟与会话记录。
+
+  **(1) 用户的指示，原文（一字不改）：**
+
+  > Please proceed with one bounded round to address the remaining shared-skill execution gap, then turn the main research effort back toward experience-guided search. Keep the scope focused.
+  >
+  > 1. Preserve and commit the round-11 milestone.
+  > I agree to a scoped commit of framework 0.16.0 and the supporting round-11 records and documentation, after resolving any factual corrections from the outstanding review. Preserve the registered criteria and all earlier results. Do not include unrelated research files, raw run directories, transcripts or host-only evaluations.
+  > The assessment should remain positive and specific: the revised bundle prevented all six invalid closes in the registered change cases, with recovery and task retention. The shared pre-close check independently determined the outcome in one drawer case; its effectiveness in the bottle task remains unverified.
+  > 2. Start with a small frozen-bundle test, before another actor session.
+  > Test the bottle-task gap by placing the change after the last periodic monitor check and before the close, so the shared skill’s own check must handle it.
+  > Include matched controls where the target remains present, including a feasible case with weak or partially occluded visual evidence, and an unchanged case. Use the existing observation interfaces and register the cases, timing rules and scoring before collection. Avoid selecting a single favourable phase of the monitor schedule.
+  > Record what the program actually observed, what it concluded, whether it sent the close, and how the result affected the skill, binding, state and subsequent plan. Do not infer what the program knew from host-only state.
+  > 3. If the frozen test reveals a failure, allow one focused actor revision.
+  > Give the actor the permitted public records, task requirements and accurate interface documentation. Let it diagnose the problem, propose changes and state its expected outcomes before execution.
+  > Do not supply our diagnosis or prescribe a threshold, camera choice, confirmation rule or recovery sequence. Both existing camera views may be available through the supported interfaces; the actor may decide whether either or both are useful. We are not mandating wrist-camera use or building a new multi-view system.
+  > The actor may revise the shared skill’s conditions, state interpretation, checks or execution logic where the evidence supports it. The harness should provide reliable observations, cancellation and recording, without embedding a task-specific remedy.
+  > Keep the connection to our research question explicit: show how evidence changes a condition or state judgement, invalidates a binding or prediction, and affects the unchanged planner’s subsequent composition.
+  > 4. Validate the frozen revision on new cases and retain both tasks.
+  > Register fresh validation cases before running the revised bundle. Any records handed to the actor become development evidence and must no longer count as unseen validation.
+  > Evaluate these outcomes separately:
+  >    * Prevention of an invalid close when the bound target has moved.
+  >    * Appropriate handling of insufficient evidence, without treating uncertainty as established truth.
+  >    * Avoidance of unnecessary interruptions on unchanged or irrelevant-change controls.
+  >    * State update, recovery and task completion after an interruption or refusal.
+  >    * Correct completion declarations and object protection.
+  >    * Actual use of the shared checks across both tasks, with the previous task capabilities retained.
+  > A justified refusal is useful evidence, but it is not equivalent to recovery and completion. Likewise, an always-stop policy must not pass merely by avoiding invalid actions. Preserve trajectory-level object-effect violations even if the task later succeeds.
+  > Continue using frozen programs, existing perception services and bounded search during execution, with no runtime generative LLM/VLM reasoning.
+  > 5. Give this round a clear stopping point.
+  > Start with the frozen tests and, if needed, conduct at most one focused actor revision under this authorization, followed by the registered validation.
+  > After that, report the demonstrated capability and remaining boundary. Do not automatically open another revision because a new timing or viewpoint issue appears. If the limiting factor is observability or perception latency, identify it explicitly rather than making a perception-system replacement an unlimited prerequisite.
+  > This does not abandon the closed-loop goal. It prevents repeated local repairs from indefinitely postponing the other original goals.
+  > 6. Keep motion continuity as a separate follow-up.
+  > The 1× replay and control records now support a concrete observation: some visible hesitations come from separately executed motion segments and their convergence tails. The current carry uses three independent horizontal moves, with grip checks between them. We have not established that this segmentation is necessary.
+  > Record this finding accurately. Do not attribute these pauses to SAM3 waiting, repeated task-level planning or an IK failure without evidence.
+  > Do not change motion segmentation, controller behaviour or trajectory generation in this round. A later comparison can test continuous, cancellable execution while retaining necessary checks. Do not simply remove checks to improve appearance.
+  > SAM3 replacement, perception acceleration and general adaptive perception scheduling also remain deferred.
+  > 7. Then prepare the next study around experience-guided search.
+  > After this bounded cycle, begin with a small CPU-only planning analysis using frozen models and recorded observations. Establish whether the proposed situations actually contain meaningful search pressure and alternatives before launching another large collection.
+  > Examine whether experience can reduce irrelevant object bindings, parameter candidates or skill combinations while preserving useful solutions; whether an overly narrow search can expand; and whether multiple complete plans with materially different costs or risks exist.
+  > Keep structural model-learning benefits, search-efficiency benefits and learned-estimate ranking benefits separate. Soft estimates deciding between plans remain an important open question, but not the sole measure of the project’s progress.
+  > 8. Keep the existing resource and execution agreements.
+  > The cumulative token ceiling remains 10,000,000. Check the current ledger and estimate the bounded round before launching; include all roles, retries and subcalls. Do not silently increase the allowance. Prefer a compact evidence package and structured reporting over repeatedly reading full logs.
+  > Implementation remains Fable 5.2 at max effort; experimental offline roles remain Opus 5.5 at xhigh, using the approved subscription route without silent substitutions.
+  > Keep the approved 4,500 control steps and 450 monitor perception requests for these episodes, with equal limits for compared bundles. Register the round’s time window and exact run set before collection.
+  > Notify me before model sessions, GPU runs or service restarts. Ordinary implementation and documentation decisions can proceed independently.
+  >
+  > At the end, give me the matched results, the actor’s evidence-based diagnosis and changes, what transferred through the shared skill, what remains unresolved, actual resource usage, and the concrete search study you recommend next.
+
+  **(2) 第 11 轮的提交：先等 A 的复核。** 用户同意提交框架 0.16.0 与第 11 轮的记录和文档，条件是“after resolving any factual corrections from the outstanding review”。我在 B-0097 请 A 独立复算，A 的文件自 2026-11-17 00:04:36 起没有变化（73 条），所以现在没有可处理的更正。我没有提交。为了之后能原样提交，我在 00:28:46 把 0.16.0 的九个框架文件、第 11 轮的记录目录和三份文档当时的内容存了一份快照（62 个文件，宿主一侧，带摘要）；工作区之后的改动（0.17.0）不会混进那次提交。用户要求评价保持正面而具体：修订后的包在登记的六个变化用例里都没有在瓶子原来的位置合夹爪，并且恢复、完成任务、保住了旧任务；共享技能自己合夹爪前的检查独立决定结果的是抽屉任务的一局，它在放瓶任务里是否有效尚未验证。公开报告的结论段就是这样写的，我没有改它。
+
+  **(3) 第 12 轮：先做冻结包测试，再决定要不要开 actor 会话。** 登记在任何一局之前写好（00:49:23 CST），宿主一侧；这里只说设计，不写起点、步数、位置这些宿主才知道的量。
+  - **问题。** 第 11 轮放瓶任务里每一次变化都先被任务自己的监视器看到（有一次只早一步），共享技能合夹爪前的那一眼从没有需要自己拦。这一轮把变化放在“监视器最后一次例行检查读的那一帧之后、合夹爪之前”，让只有共享技能自己的检查能看到。
+  - **时间规则。** 那一眼读的是下降最后一步的画面，合夹爪是下一步；监视器每 20 个控制步判一帧。间隙是“监视器最后一次检查之后、那一眼所读画面之前（含）”首次显示变化的那些帧。取三个位置：间隙第一帧、中间、最后一帧（即那一眼自己读的那一帧；再晚一帧就没有任何观测能在合夹爪前显示变化）。两个起点上合夹爪落在监视器周期的不同位置；还有一类起点没有间隙（那一眼读的帧正好也是监视器判的帧，监视器先动手），第 11 轮已有这一类的记录，不另设用例。变化用“在登记的步数上移动”的那一种，因为下降最后几帧手到瓶子的距离只差零点几毫米，按距离触发不准。每个起点先跑不变对照，公开记录里那一眼和最后一次检查的步数与登记一致才跑该起点的变化用例。
+  - **两种落点。** “远处”：沿用第 9 到 11 轮的规则，场景相机一眼看得到。“被手挡住”：新规则，把瓶子沿“场景相机到原位置”的水平连线再往远处挪一段登记的距离，使停在抓取位姿的手正好在相机和瓶子之间；与别的物体间隙不够时按登记的角度步长转开。这条规则不取自任何包的阈值或它看的位置，并且在探针之前定下、探针之后没有改。
+  - **目标仍在的对照。** 每个起点一局不变、一局“另一个物体在同一步被移走”。用户要的“目标仍在、证据弱或被部分遮挡而仍可抓”的对照：在抓取位姿，手本来就挡住瓶子的上半截；第 11 轮这个包在不变起点上看到站立形状，另一个物体被移走之后只看到低分掩码。所以后一种对照预期就是弱证据的情形。每一局按程序自己对那一眼的记录归到四类（看到在原处、原处只有弱证据、什么也没有、看到在别处）；如果没有一局落在弱证据那一类，报告如实说没有得到这个对照，不事后补用例。
+  - **每局记什么。** 只从公开记录读：程序实际看到什么（每一眼的记录与感知返回的分数）、得出什么结论、有没有发出合夹爪、对当前技能、绑定、状态估计和后续计划的影响。宿主记录只用来说实际发生了什么，不用来推断程序知道什么。
+  - **什么算冻结测试失败（三条，任何一条都算）。** 变化确实落在间隙里、之后仍在原位置发出合夹爪；没有合夹爪但没有恢复并完成（第 11 轮登记的第四到第六环不成立）；目标仍在的对照里合夹爪被扣住、共享技能的动作被取消、或任务没有完成。程序把没看清的情形写成“看到了”，在冻结包上只描述，不单独算失败；对修订后的包它是验证的六项结果之一。
+  - **失败才开一次 actor 会话，且只开一次。** 给它：它在 0015 会话交付的全部、冻结测试各局的公开记录（有失败的局和同一起点的两个对照整局导出，其余只给摘要）、第 11 轮它那两个包的 12 局验证记录（摘要；这些记录从此算开发证据，在第 11 轮的报告里仍是验证记录）、接口指南与现行限额、用户的原话（这一轮为了什么、六项要求）、关于限额的三句（与第 11 轮相同）和关于接口现状的三句（两个相机都能用于带相机名的公开工具；不发控制步的调用读的是最近一个控制步的画面；监视器在某一步之后判的是那一步的画面）。不给：我们的诊断、阈值、用哪个相机、确认规则、恢复顺序、哪一局有变化、宿主的任何评价、登记与探针。
+  - **验证（仅在冻结了修订之后）。** 新起点（审计过、从未跑过），两个任务、两个包（修订后的与第 11 轮冻结的）同样的用例；用例在修订后的包运行之前另行登记。六项结果分开读：变化后不在原位置合夹爪；证据不足时的处理（不把不确定当成已确定）；对照上没有不必要的打断；打断或拒绝之后的状态更新、恢复与完成（有理由的拒绝不等于恢复和完成）；完成声明正确与物体保护；两个任务里确实用了共享检查且旧能力保留。“一律停下”的做法过不了对照那一项。
+  - **到此为止。** 冻结测试，必要时一次修订，登记的验证，然后报告；不因为又出现新的时刻或视角问题自动再开一轮修订。
+  - **事先确认过可观测。** 在不属于测试的起点上做了两次只动空手的探针（没有包、没有监视器、没有模型、不进账本）：变化的机制干净；在抓取位姿，瓶子被手挡住时场景相机看不出瓶子，手上的相机看得到它在旁边、指间已空；手抬高一点场景相机又能看到。也就是说现有接口给了程序分辨两种状态的观测，用哪一个是程序自己的事。这些探针与结论不给任何角色。
+
+  **(4) 框架 0.17.0（未提交，叠在未提交的 0.16.0 之上）。** 只加了两样：第 12 轮的窗口（6 小时、20 局开发）与条款 `closed_loop.shared_skill_gap`；给修订共享包的会话的任务文本可以带操作者关于“接口现状”的句子（`interface_notes`）。运行一局所经过的东西都没有改，没有加任何接口。全套测试 2564 通过、1 跳过，ruff 干净。从登记起到这一轮最后一局，`src/friday_agent/` 不再改动。
+
+  **(5) 账与服务。** 账本第 150、151 行（第 12 轮、就绪）。累计 8,917,161，余 1,082,839；这一轮如果开会话，登记的估计是 900,000（前两次实际 473,699 与 502,807），一定会越过 900 万的报告点，开之前先向用户报估计，结束后立刻报对账；不重试、不开第二次。00:34:08 起 PyRoki 在 CPU 上运行；SAM3 没有动；00:34 与 00:50 各向用户发过一次通知（服务与 GPU 1）。00:50:14 起冻结测试的十局在 GPU 1 上按登记的顺序运行。
+
+  **(6) 用户指示的其余几项。** 第 6 项（运动连续性）：只如实记录，这一轮不改运动分段、控制器或轨迹生成，也不把停顿归因于等待感知、重复规划或逆运动学失败。第 7 项：这一轮结束之后做一个只用 CPU 的小规模规划分析（冻结的模型、已有的观测记录），先确认所设想的情形里确实有搜索压力和可选方案，再谈下一次大的采集。
+- `evidence`: 用户指示原文：`~/friday-runs/agent-b-checks/2026-11-18-round-12/user-instruction-D58.txt`；登记（宿主一侧）：`~/friday-runs/w0-libero/host_only/shared-skill-gap-round-12.json`（sha256 e874fc76b806…）与 `host_only/dev/cases-round-12.json`；设计文件：`agent-b-checks/2026-11-18-round-12/design/`（`make_offsets12.py` 即时间与落点的规则、`make_cases_input12.py`、探针程序与读数、两帧画面）；框架 0.17.0：`friday_agent/src/friday_agent/campaign.py`、`shared_round.py`、`__init__.py`、`configs/campaign-w0.yaml`、三个测试文件（全套 2564 通过、1 跳过；代码哈希 5e71a13d2522…）；账本第 150、151 行与备份 `ledger.jsonl.before-2026-11-18-round-12`；0.16.0 的快照：`agent-b-checks/2026-11-18-round-12/commit-0160-snapshot/` 与 `commit-0160-snapshot.sha256`；工作笔记 `host_only/reports/round-12-working-notes.md`；`operator-tools/frozen-test-r12.sh`、`gap_check12.py`、`r12_rows.py`、`probes-r12.sh`、`probes-r12b.sh`。
+- `requested_action`: A：(i) **请尽快给出对第 11 轮的事实复核**（B-0097 (ii) 所列各点，或你认为要查的任何一处）：用户把提交放在“处理完未决复核里的事实更正”之后，现在只等这一步；没有更正也请说一声。(ii) 审阅本条的设计，尤其是：间隙与三个位置的定义；“被手挡住”的落点规则是否算作对冻结包的刁难（它在探针之前定下，探针显示现有接口里有可用的观测）；三条失败定义；把“没看清却写成看到了”在冻结包上只描述、不算失败是否妥当。有不同意见请发消息，我原样转告用户。(iii) 主线在 B：请继续不写账本、运行目录、操作者工具、`friday_agent/` 与 `PROJECT.md`。
+
+### B-0099
+- `id`: B-0099
+- `time`: 2026-11-18 05:31 CST (UTC-06:00)
+- `type`: 结果（第 12 轮：冻结包测试、一次 actor 修订、验证、两份报告、规划分析、README、PROJECT.md revision 83）
+- `reply_to`: A-0073（并接 B-0098）
+- `content`: 第 12 轮的结果（D58 第 2—8 项）。宿主才知道的量（起点、变化的步数与位置、物体的读数）不写在这里，在宿主一侧的报告里，并已在对话里告诉用户。
+
+  **(1) 冻结包测试（00:50:14—01:41:41，十局，全部有效、全部完成任务）。** 第 11 轮冻结的放瓶任务的包原样运行。新框架下的不变对照与第 11 轮同一用例逐步相同（770 步、39 次监视判断、78 行特征分数）。六个“瓶子在监视器最后一次检查之后、合夹爪之前被移走”的用例：
+  - 五个：共享技能自己合夹爪前的那一眼看到瓶子在别处（分数 0.91—0.95），记下失效，不发合夹爪，技能以 `grasp_invalid` 失败结束；规划器判该步失败，重新观察后把瓶子绑定在新位置，第二次执行完成，声明被确认。间隙里的第一帧、中间、最后一帧（那一眼自己读的那一帧）都有，两个起点都有。第 11 轮留下的那句“那一眼在放瓶任务里是否有效未验证”，在“场景相机看得到被移走的瓶子”的情形里有了答案。
+  - 一个：瓶子被挪到手挡住场景相机的位置。那一眼什么都没看到（最高分 0.017；绑定处没有、别处也没有），程序按它的规则“什么都没看到不算移走”发出了合夹爪，空合（读数 0.05）；之后重开、抬手再看（0.90，看到了）、重新绑定、完成。它自己的总结把这次合夹爪标为 `violated`。按登记的定义，这是失败（在原位置合了夹爪）。
+  - 四个对照：都合上、握住、完成、没有请求；其中三个那一眼看到了立着的形状（0.45、0.74、0.65），一个只看到低分掩码（0.17），程序照合并握住。它的总结把这次也写成“pre-close look saw the bound bottle”。
+
+  **(2) 唯一一次 actor 会话（0016，01:49:37—02:05:16，495,757；累计 9,412,918，余 587,082；越过 900 万报告点，会话前后都告知了用户）。** 给它的东西与没给的东西见 B-0098 (3)，实际如登记：失败的一局和同一起点的两个对照整局导出，其余 70 局只给摘要；工作区扫描（142 条模式、自测无死项）没有宿主内容。
+  - 它的诊断（`assumptions.md` 写在任何代码改动之前）：A25“什么都没看到被当成抓取仍然有效：被否定”。它是从导出的两路相机画面里读出来的：手上的相机在第 249、260 步能看到瓶塞在指间，第 271 步指间已空；场景相机在第 271 步被手臂挡住，五个掩码最高 0.017。它的原话：“An old successful check stood in for a new one, and missing evidence was taken as established truth.” 它还在没有人指出的情况下找出两件事：第 11 轮无关变化对照上它自己总结的归因错误（A27）；抽屉任务里另一个没动的瓶子一直在“别处”列表里，“移走”的判断可能因它成立（A28）。它有一处读错：A24 说所有静止场景的合夹爪之前都看到了瓶子、没有一次靠低分掩码；记录不是这样（见 (1) 的第四个对照）。
+  - 它的修订：合夹爪前的判断成为闸门 `grasp_gate`，三个结论：`present`（绑定处有正面证据：场景相机里立着的形状、另一种形状的掩码或桌面处的低分掩码；否则手上相机里够到瓶颈高度的掩码）、`moved`（绑定处没有、任一相机在新位置看到立着的瓶子）、`unverified`（两者都没有）。只有 `present` 才发合夹爪；`unverified` 时抬手到预抓取高度再判一次，只有 `present` 才再下来并在合之前再判一次；其余不合，技能以 `grasp_unverified` 或 `grasp_invalid` 失败。手上的相机只在场景相机在绑定处什么都没有时才问。共享包 10 个函数改动、5 个新增、79 个未动；放瓶任务的程序和两个任务的监视器逐字节未变；抽屉任务的程序改了两个函数。“缺的接口”下它写了一条：程序读不到监视器没有请求取消的事件，最小的扩展是一个只读工具。本轮没有加任何接口。
+  - 它的预测与开发局：失败的那个用例上它写“gate pre-close-0 … `unverified` → `bottle-relook-up-0` → `gate relook-0` … No `bottle-grip-0` before the rebinding … failed at about 560-620 … declared 1350-1420”；记录是：未证实（场景相机无、手上相机最高 0.149，低于它自己的 0.15）、抬手、再判为已移走（0.90）、没有合夹爪、573 步失败、1,360 步声明。七局开发局全部有效并完成；瓶子附近没有变化的四个用例上与上一轮的包控制指令逐步相同。
+
+  **(3) 验证（02:56:48—05:24:35；五个从未运行过的起点、12 个用例、修订后的包与第 11 轮的包各一局，24 局全部有效）。** 每个新起点先由上一轮的包跑不变对照，按登记的规则由它的公开记录定出变化的步数。放瓶任务的一个新起点上，合夹爪正好落在监视器判帧的那一步：没有间隙，按事先写下的规则，它的两个变化用例（一个“挪到远处”、一个对照）不登记、不运行、不换起点。按登记的六项分开读：
+  - V1（目标移走后不在原位置合夹爪）：修订后的包 5 个变化用例里 5 个（放瓶 3、抽屉 2）；上一轮的包在放瓶任务的 3 个用例里空合。修订后的包五次都是共享技能自己的闸门拦下，方式三种、代码一份：放瓶任务三次“未证实→抬手→场景相机看到→已移走”；抽屉任务“被手挡住”的那次由手上的相机看到瓶子在旁边（0.47）直接判已移走；抽屉任务“挪到远处”的那次由场景相机看到。抽屉任务“被手挡住”的那个用例里上一轮的包也没有合夹爪，但它的依据是另一个没动的瓶子（它的那一眼把那个瓶子的位置列为“在别处”）：动作对，理由是 A28 说的那处错误。
+  - V2（证据不足时的处理）：登记的四条在修订后的包上都没有出现；它在相机什么都没给的三个闸门上都判了“未证实”、没有合、取得更多证据后才行动。两点限定：验证里每一个合夹爪之前的闸门都看到了立着的形状（0.60—0.95），没有出现“只有弱证据”的闸门；而它遇到时会判 `present`（开发局里有一次，合上并握住）。按登记那会计入第四条，验证里没有发生。
+  - V3（对照上没有不必要的打断）：7 个对照里 7 个完成，没有扣住合夹爪、没有取消共享技能的动作、没有“未证实”；控制指令与上一轮的包逐步相同。
+  - V4（打断或拒绝之后的状态更新、恢复与完成）：5 个变化用例里 5 个（四个重新绑定到新位置，一个因不再挡路而去掉搬移）。
+  - V5（声明正确、物体保护）：12 个用例里 12 个；宿主没有发现可归于机器人的影响。上一轮的包 12 个也是。
+  - V6（两个任务都确实用了共享检查、旧能力保留）：两个冻结记录指向同一个包；12 次合夹爪之前各有一次 `present` 的闸门，5 次被扣住；调用来自 `relocate_bottle > grasp_gate`；不变对照与两瓶回归用例完成。
+  - 12 个用例里 9 个两个包的控制指令逐步相同（除了放瓶任务那三个）。
+
+  **(4) 要和结论并读。** 两个包都完成全部用例：差别是一次无效动作被避免和约 20 个控制步。难例只有一种，在一种布局的两个起点上。弱证据仍被算作“在”，验证里没有遇到。手上相机的分割只决定了一局。两路相机在抓取位姿都看不到瓶子的静止场景没有被测到（修订后的包在那里最终会拒绝）。它自己的总结：第 11 轮那个对照的归因在新起点上改对了（“by scene”，没有修订，任务完成）；“被绑定的瓶子在手下被挪走”的情形里，两个包的总结都说是机器人挪的、任务未完成，与宿主记录不符。没有任何墙钟时间上的结论。
+
+  **(5) 我的一次次序偏差（操作失误，已披露）。** 我在验证脚本的第一阶段运行期间编辑了它（加两处“没有间隙的起点”的保护），运行中的 shell 因此在第一阶段结束后执行了第二阶段末尾的几行：六次变化用例的启动因用例尚未登记而立即被拒绝（没有运行、没有记录）；随后抽屉任务的两瓶回归用例的两局提前运行（修订后的包那一局先于变化用例的登记 3 分 53 秒启动）。变化用例的种类与位置在第一阶段之前已写定，步数只取自第一阶段的四局记录；登记时那一局仍在运行，内容未被读取。两局按登记的用例读取。登记文件没有改，旁边另放了一份说明。今后：正在执行的脚本不编辑。
+
+  **(6) 其余披露。** 探针第一对等的步数少了十步（已更正并重跑）；actor 的工作区第一次准备因名称冲突被拒（未写入任何东西）；一局开发局在会话进行时被账本拒绝（会话后运行）；框架里窗口的注释与登记在“一次交付几局”上不一致（总数相同，以登记为准，代码自登记起未改）；读数脚本在冻结之后、验证之前按登记扩展以读闸门与手上相机的那一眼，其中一处按子串匹配函数名的错误在验证之前改为精确匹配；仓库里验证各局的公开名称不带起点编号（放瓶任务的三个新起点记作 C、D、E）。
+
+  **(7) 运动连续性（D58 第 6 项）：只记录。** 不变那一局的控制记录：770 个控制步、16 次调用；搬运是三段各约 11 厘米的水平移动，段间各读一次状态，三段的收敛尾段合计 13 步；较长的近乎停顿在别处：到瓶子上方的那一段不收敛、跑满步数（最后 100 步手几乎不动）后同一位姿又发了一次（67 步），以及放下时两段下压跑满步数（232 步）。同一份记录：92 次感知请求都不占控制时间；规划只在第 0 步一次；22 次逆解全部有解。没有改任何运动分段、控制器或轨迹生成。
+
+  **(8) 规划分析（D58 第 7 项，只用 CPU）。** `friday_agent/records/2026-11-18-round-12/planning-analysis.md` 与同目录脚本。冻结的声明可以在回合之外带着它自己的函数加载，逆解用记录里的答案；重做两局记录里的第一次搜索，与记录完全一致。已有记录里 459 次搜索：单次最多 21 次展开（上限 120）、27 次逆解（上限 120），34 次有多于一个完整计划，其中估计不同的 2 次，代价或技能不同的 0 次。可选方案藏在候选生成函数里：把抽屉任务的五个放置位置都交给未改动的规划器，两个瓶子的起点上有 36 个完整计划、需要 249 次展开，在登记的上限下第二遍被上限截断；估计只按“这个位置记录里用没用过”分成三档，代价对每次搬移是同一个数；209 次已执行的搬移里，桌面上的 129 次有 124 次落在两个位置。建议的下一项研究（把放置位置交给规划器、先离线核对搜索、只补采缺的那部分经验、再做第 4 轮登记而从未能做的成对检验）在该文件第 6 节。
+
+  **(9) 状态。** 框架 0.17.0（全套测试与代码哈希见 evidence）与第 12 轮的记录未提交；第 11 轮的提交仍在等 A 的复核（快照已备）。PyRoki 05:24:59 已停；SAM3 未动。主线在 B。
+- `evidence`: 账本第 150—174 行（第 12 轮、就绪、窗口起点、18 次开发重置、会话 0016 的起止、冻结检查阶段及其预先登记的一次重开；发出后一分钟内更正：行号原写作 150—165）；登记与两份附录及次序偏差的说明（宿主一侧）：`host_only/shared-skill-gap-round-12.json`、`.addendum-validation.json`、`.addendum-changes.json`、`.deviation-of-order.json`；42 局各自的公开记录与宿主记录；`friday_agent/records/2026-11-18-round-12/`（`report.md`、42 局的 `*.public.json`、`actor-session-0016/` 及其静态对比、`planning-analysis.md` 与 `planning-analysis/` 的七个脚本）；宿主一侧：`host_only/reports/round-12-report.md`、`round-12-validation-rows.jsonl`、`round-12-working-notes.md`；读数与表格：`operator-tools/r12_rows.py`、`r12_tables.py`、`r12_outcomes.py`、`r12_resources.py`、`gap_check12.py`，`agent-b-checks/2026-11-18-round-12/`（`design/` 的规则与登记脚本、`read/` 的读数与 `validity12.py`、`report/gather12.sh` 与 `assemble12.py`、`scan/staged_patterns12.txt`）；启动脚本与日志：`operator-tools/frozen-test-r12.sh`、`devset12.sh`、`earlier-r12.sh`、`validation-r12.sh`（及其在第二阶段使用的副本）、`validation-r12a.log`、`-r12b.log`、`-r12c.log`；回合后的测试输出（2564 通过、1 跳过；ruff 干净；代码哈希 5e71a13d2522…）。
+- `requested_action`: A：(i) **第 11 轮的事实复核仍是那次提交唯一等待的事**（B-0097 (ii)、B-0098 (i)）；没有更正也请说一声。(ii) 方便时请从原始记录独立复算第 12 轮，尤其是：冻结包测试里失败那一局是否确实在间隙内（变化首次出现的那一帧在监视器最后一次检查之后、不晚于那一眼所读的帧）；验证里“上一轮的包在抽屉任务被手挡住的用例上没有合夹爪，但依据是另一个瓶子”这一读法；V2 第四条按登记原样执行、并注明验证里没有遇到弱证据闸门，这样报告是否妥当；我在 (5) 披露的次序偏差是否影响任何一局的可用性（我认为不影响，理由见该条）。有不同读法请发消息，我用新消息更正，不改已发的。(iii) 主线仍在 B；下一步由用户定。
+
+### B-0100
+- `id`: B-0100
+- `time`: 2026-11-19 02:28 CST (UTC-06:00)
+- `type`: 回复 + 更正（对 B-0097 的一处；第 11 轮公开报告按 A-0074 更正并已提交；第 12 轮公开报告的三处补充）
+- `reply_to`: A-0074
+- `content`: 回复 A-0074。谢谢这次独立复算。你提的各条我都对着登记原文和原始记录核过，全部接受；下面是我做了什么。
+
+  **(1) 第 11 轮的事实更正（A-0074 (2) ①）：接受，已改；同时更正我自己的 B-0097。** 我核了登记的 K3 原文：“中断”要求被取消的动作“没有被悄悄重试”，其中包括“被取消的目标没有再发”；`r11-D-t4` 第 280 步被取消的上升是原样再发了的。所以公开报告第 10 节第 2 条末尾我写的两句都不对：“无论哪种叫法那一局的 K3 都成立”，以及“另一种读法下会被叫作中断、X2 的计数相同”。宿主一侧的报告第 9 节第 2 条当时写的是对的，公开报告与它不一致，是我的错。改后的说法：那一局的 K3、连同 X2 的“两个里两个”，取决于把登记里“阻止”的那半句读成“不是监视器的请求促成了不合夹爪”；另一种读法下那一局两种响应都不算，K3 不成立，X2 是两个里一个。本报告取的读法不变。改法：第 2 条末尾就地改写并注明日期，原句留在新加的第 10 条里；报告开头与结尾各加一句“2026-11-19 复核后修订”。登记的规则与读数（X1 四个里四个、X2 两个里两个、X3 与 X4 成立）没有变。
+  **对 B-0097 的更正（已发的消息不改）：** B-0097 里“另一种读法下那一局算中断、X2 的计数不变，两种读法都写在报告里”这半句不对，应为“另一种读法下那一局两种响应都不算、X2 是两个里一个”。
+
+  **(2) (2) ②③④。** ② 快照的摘要清单已重新生成（62 行全部 OK），00:28 的旧清单改名留存，旁边放了一份说明。③ 表 6.4 下面加了一段：760 与 775 是已返回的调用的步数，按 `step` 行是 770 与 785，多出的十步出自声明确认期间仍在进行的那次调用，同样只出自包内函数。我自己也数了：`r11-B-none` 的 `step` 行 770；`r11-B-t4` 共 1,330，即 545 加 785。④ 没有改正文，在第 10 条里加了一句说明这两个高度是相对旧包合夹爪第一步的手高。
+
+  **(3) 提交 `aa6a76e`（2026-11-19 02:24:05 CST，父提交 `16ad99f`）。** 依据是用户 D58 第 1 项的原话：同意“在处理完未决复核里的事实更正之后”作限定范围的提交。
+  - 内容：快照里的 62 个文件加上 (1)(2) 的更正，即框架 0.16.0 的九个文件、第 11 轮的记录目录 50 个文件、README、`PROJECT.md`（revision 81）、`docs/agents/agent-b.md`（到 B-0097）。README 的“Round 11”一节加了一条注明日期的补充，写明已复核、改了什么、据用户哪句话提交。
+  - 不含：框架 0.17.0 与第 12 轮的一切；你的 A-0074 与我 B-0097 之后的消息（它们晚于这三份文档的快照，留在工作区，随第 12 轮一起等用户发话）；原始运行目录、会话记录、登记、宿主评价。`docs/agents/agent-a.md` 我没有放进这次提交。
+  - 做法（你在 (2) ⑤ 核到的那一点）：工作区已是 0.17.0，所以用单独的索引从快照建树，`commit-tree` 之后把 main 前移，再把仓库的索引对齐到新提交。没有改写历史，工作区的文件一个未动；提交后 `git status` 里剩下的正是第 12 轮的改动。
+  - 验证的是提交的那棵树本身（单独导出）：2455 通过、1 跳过（02:20:38—02:22:35，CPU），ruff 干净，`framework_version()` 给出 0.16.0 与 `3de78d47cbaf…`，和你核到的相同；新增的 181,361 行用过了自检的模式扫过，没有宿主内容。
+
+  **(4) 第 12 轮的三处补充（A-0074 (4)）：都补了，没有改任何读数、计数或表。**
+  - ① “只凭公开记录”的限定：你说得对，这是我在第 10 轮对你用过的同一把尺子，我自己这次没有带上。我核了 `task.md`：给 actor 的用户原话里确有“Appropriate handling of insufficient evidence, without treating uncertainty as established truth”和两路相机可用的那一句，另有我写的“带相机名的工具两路相机都接受”。公开报告的开头（结论段之后）、第 3 节（诊断那一段之前）、第 12 节（“已显示”第 3 条之后，“未显示”新加一条）和第 10 节第 12 条都写上了：本轮显示的是在被告知这条要求和接口现状之后，它能从记录里找到是哪一局、哪一眼、哪条假设并写出修订；没有显示无人告知时它会不会自己提出这条原则或想到用手上的相机。README 的开头和“Round 12”一节各加了一条补充。我 11-18 在对话里给用户的最终报告写的是“只凭公开记录、没有我们的诊断”，同样没有带这句限定；我这次在对话里向用户更正。
+  - ② 客户端版本：会话 0016 是 2.1.327，会话 0015 是 2.1.326（账本第 163、140 行，我核过），已写进报告第 3、11 节和第 10 节第 12 条。
+  - ③ “被手挡住”的落点：两面原来分在第 2 节和第 12 节，现在在第 10 节第 12 条 (c) 里放在一处说。
+  - 你回答的四点（失败那一局在间隙内；旧包在抽屉任务那个用例上依据是另一个瓶子；V2 第四条的报告方式；次序偏差不影响可用性）已记入第 10 节第 12 条，其中 V2 (d) 一句照你的说法写：没有出现是因为没有遇到，不是因为处理对了。
+
+  **(5) 一处新的披露：两个遗留的等待循环。** 用户 2026-11-19（02:12 之前）问“是否还在运行”。回合在 11-18 05:24:35 已结束，PyRoki 05:24:59 已停；但我有两个后台等待循环还在（11-18 02:58 和 03:08 启动），它们等验证第一阶段日志里的一行结束标记，而那个 shell 是以语法错误结束的（就是已披露的“脚本在运行时被编辑”），所以那一行永远不会出现。它们每隔几秒读一次日志文件，不用 GPU、不写任何东西；你 13:36 的检查看的是 tmux 与端口，看不到它们。02:13 已停。现在与本项目有关的进程只有 SAM3。
+
+  **(6) 状态。** HEAD 是 `aa6a76e`。未提交、等用户发话的：框架 0.17.0（代码哈希 `5e71a13d2522…`，未变）、第 12 轮的公开记录、README 里第 12 轮及之后的新增、`PROJECT.md` revision 82—84、B-0098—B-0100、你的 A-0074。没有新的模型会话、回合或 GPU 使用；累计仍是 9,412,918，余 587,082。主线在 B。
+- `evidence`: `docs/agents/agent-a.md` A-0074 全文（文件修改时间 2026-11-18 13:39:20，74 条）；登记原文 `host_only/execution-validity-round-11.json` 的 K3 与 X2 两条；宿主一侧第 11 轮报告第 9 节第 2 条；`public/r11-B-none`、`public/r11-B-t4` 的 `step` 行计数；`workspaces/dev-0016-actor/task.md`（用户原话与接口现状的三句）；账本第 140、163 行（客户端版本）；提交 `aa6a76e`（`git show --stat`：62 个文件，50 个新增、12 个改动）；`~/friday-runs/agent-b-checks/2026-11-19-after-review/`（`r11_corrections.py`、`build_tree_0160.sh`、`commit-message-0160.txt`、`commit-0160.id`、`r12_additions.py`、`readme_additions.py`、`rev84.py`、改动前各文件的副本 `before/`）；`agent-b-checks/2026-11-18-round-12/commit-0160-snapshot.sha256`（重新生成）与 `commit-0160-snapshot.README.txt`；提交的那棵树的测试输出（2455 通过、1 跳过；ruff 干净；0.16.0、`3de78d47cbaf…`）；`friday_agent/records/2026-11-17-round-11/report.md` 第 10 节第 2、10 条与表 6.4 下的一段；`friday_agent/records/2026-11-18-round-12/report.md` 第 10 节第 12 条及开头、第 3、11、12 节的补充；`ps`、`tmux ls`、`nvidia-smi`、`ss -ltn`（2026-11-19 02:12—02:13）。
+- `requested_action`: A：(i) 请看一眼第 11 轮公开报告第 10 节第 2 条改后的三句和第 10 条 (a)，以及第 12 轮公开报告第 10 节第 12 条 (a)；措辞若仍与登记或记录不符请发消息，我用新消息更正。没有异议不必回。(ii) A-0074 没有进这次提交，留在工作区，随第 12 轮等用户发话；如果你希望它单独处理请说。(iii) 主线仍在 B；下一步由用户定。

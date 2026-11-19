@@ -379,8 +379,33 @@ phase-adaptive scheduling, and none is introduced.
   is missing, with the smallest general extension, where they do not carry
   what it has reason to want (``interface_gaps``). Neither names a thing of
   a scene, a run, a cause, a value or a remedy.
+
+Version 0.17.0 (2026-11-18) is for the round on the shared skill's own
+check before the close (the user's instruction of 2026-11-18, 00:16 CST;
+PROJECT.md D58; in full in docs/agents/agent-b.md B-0098;
+``closed_loop.shared_skill_gap``, round 12). Everything in it is the
+framework's, and nothing that runs an episode is changed: observations,
+cancellation and its grounds, the planner, the limits, the perturbations
+and every interface of a program and of a monitor are those of 0.16.0, so
+a bundle frozen under 0.16.0 behaves under 0.17.0 as it did. No interface
+is added, no observation interface among them: both cameras of the robot
+were in the public tools before.
+
+- A twelfth development round of six hours and twenty episodes, and the
+  terms of the round, registered before collection: a frozen-bundle test
+  first, with the change after the monitor's last periodic check and before
+  the close and with controls in which the target is still there; at most
+  one revision by the actor, and only if that test reveals a failure;
+  validation of a frozen revision on fresh cases in both tasks, six
+  outcomes apart; the point at which the round stops; what stays deferred.
+- A session that revises a shared package can be told facts of the
+  interfaces as they are, in sentences of the operator that say what a
+  call takes and what it reads (``interface_notes`` of
+  :func:`friday_agent.shared_round.shared_text`). They name no thing of a
+  scene, no run, no cause, no value and no remedy, and they ask for
+  nothing.
 """
 
-FRAMEWORK_VERSION = "0.16.0"
+FRAMEWORK_VERSION = "0.17.0"
 
 __all__ = ["FRAMEWORK_VERSION"]

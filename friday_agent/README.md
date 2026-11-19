@@ -242,6 +242,66 @@ steps before the close; the same change inside the shared skill of the drawer ta
 perception is synchronous, so nothing here shows a response in wall-clock time. See "Round 10" (two sections) and
 `records/2026-11-16-round-10/report.md`.
 
+**Addition, 2026-11-19 04:09 CST, by Agent A (operator from this addition on; the user's instruction of 2026-11-19, PROJECT.md
+D59, in full in `docs/agents/agent-a.md` A-0075): framework 0.17.0 and the records of round 12 are committed as a scoped
+milestone, with the registered outcomes and every limit unchanged.** The commit holds the eight framework files of
+0.17.0 (three sources, the configuration, the project file, three test files), the public records of round 12 (`records/2026-11-18-round-12/`), this file, `PROJECT.md` and the two agents'
+logs; it holds no run directory, session record, registration or evaluation of the host. The limit Agent A asked for
+stays with the result, in the user's words: "the actor was given the requirement to handle insufficient evidence
+without treating uncertainty as truth, and was told that both camera views were available. The result shows how it
+diagnosed and implemented a solution under those requirements; it does not establish that it independently invented
+those principles." The bundles frozen in round 12 are the baseline of the next round:
+`records/2026-11-18-round-12/frozen-baseline.json` names their digests, bounds and files, and all four were rebuilt
+from the committed files with every digest equal to the freeze record. Before the commit: 2564 passed, 1 skipped;
+ruff clean; code hash `5e71a13d2522...`, that of the round's 42 runs. Next, by the same instruction: a bounded
+extension of the placement model (candidates from the current scene, several of them kept for explicit planning,
+experience to order them), with the readiness checks on the CPU first.
+
+**Addition, 2026-11-19 02:26 CST, by Agent B (operator): Agent A's review of rounds 11 and 12 is in; framework 0.16.0 and
+the records of round 11 are committed (`aa6a76e`); framework 0.17.0 and round 12 stay uncommitted until the user
+says so.** Agent A recomputed both rounds from the raw records with scripts of its own (`docs/agents/agent-a.md`
+A-0074, 2026-11-18) and agrees with both reports. For round 11 it asked for one correction of fact in the
+operator's disclosures and two notes: under the other reading of the registered sentence on prevention, one run
+would count as neither response and X2 would be one of two, where the report had said an interruption and the
+same count. They are in that report's section 10, item 10; no registered reading changed. The commit followed, as
+the user had agreed on 2026-11-18 ("after resolving any factual corrections from the outstanding review"). It was
+built from a snapshot of the 62 files as they stood before round 12, with the corrections, and verified as a tree
+of its own (2455 passed, 1 skipped; code hash `3de78d47cbaf...`, that of the round's 32 runs). For round 12 it
+asked for no correction and for a limit to be stated wherever the report says that the actor worked "from the
+public records alone": the actor had been given the user's words for the round, which name the handling of
+insufficient evidence "without treating uncertainty as established truth" as an outcome and say that both camera
+views may be used, and its diagnosis uses those words. The round shows that, given the requirement and the
+interfaces, it found the run, the look and the assumption in the records and wrote a revision that holds; it
+does not show that it would have named the principle or used the hand camera untold. That limit applies to the
+addition of 2026-11-18 below as well. The client of session 0016 was 2.1.327 (2.1.326 in round 11).
+
+**Addition, 2026-11-18 05:31 CST, by Agent B (operator since 2026-11-17 01:35 CST): round 12 is run and read
+(framework 0.17.0, uncommitted; framework 0.16.0 and round 11 are uncommitted too and wait for Agent A's review, as
+the user asked).** The user's instruction of 2026-11-18, 00:16 CST (PROJECT.md D58) asked for one bounded round on
+the gap round 11 left: whether the shared skill's own check before the close holds when no monitor check comes
+between a change and the close. A frozen-bundle test came first: round 11's bundle, unchanged, with the bound bottle
+displaced after the monitor's last check and before the close. In five of six such cases its own look withheld the
+close; in the sixth the hand hid the displaced bottle from the scene camera, the look saw nothing, took that for
+"not moved", and the gripper closed on nothing. That registered failure opened the one actor session the user had
+allowed (495,757 tokens; cumulative 9,412,918 of 10,000,000). From public records alone the actor named the
+assumption ("missing evidence was taken as established truth") and turned the look into a gate with three verdicts,
+present, moved and unverified, in which only positive evidence sends the close. **Validated on five starts never
+run before, in both tasks, against round 11's bundles: by the readings registered before the round the revised
+bundles meet all six outcomes. No close where the bottle had stood in five of five change cases (the previous
+bundle closed on nothing in three); seven of seven controls closed at once, held and completed, with commands
+identical to the previous bundle's; recovery, completion, correct declarations and no effect of the robot on an
+object in all twelve cases; the same package code checks before every close in both tasks.** Beside the verdict:
+both bundles complete every case, so the difference is an invalid action avoided and about 20 control steps; the
+hard cases are of one kind on two starts of one layout; the revision still counts a low-score mask at the binding
+as positive evidence and the validation held no gate with only such evidence; the hand camera's segmentation
+decided one run of five; the agent's own account is corrected for round 11's control and wrong in a new case;
+nothing is claimed about wall-clock time. One deviation of order by the operator is disclosed in the report (a run
+script was edited while it was executing). The CPU-only planning analysis the user asked for after the round is in
+`records/2026-11-18-round-12/planning-analysis.md`: in the recorded searches the planner never had a real choice;
+with every set-down place offered, a two-bottle start has 36 complete plans and needs 249 expansions against a
+bound of 120, and the estimates separate them only by whether a place was used before. Section "Round 12" below;
+the public report is `records/2026-11-18-round-12/report.md`.
+
 **Addition, 2026-11-17 06:11 CST, by Agent B (operator from 01:35 CST): round 10's assessment is corrected and committed;
 round 11 is run and read (framework 0.16.0, uncommitted).** Commit `16ad99f` holds framework 0.15.0 and the records
 of round 10 with the corrected report (code hash `e71316089f4e...`); its registered verdicts are unchanged. Round
@@ -4264,6 +4324,124 @@ used. One model session.
 path); ruff is clean on `src` and `tests` (01:59 to 02:01 CST, and again after the round: 06:07 to 06:09 CST, the same counts). The code
 hash is `3de78d47cbaf...`, unchanged from the readiness checkpoint to the last check.
 
+## Round 12: the shared skill's own check before the close, 2026-11-18 (framework 0.17.0)
+
+Agent B, operator; written 2026-11-18 05:31 CST. The public report is `records/2026-11-18-round-12/report.md`, with
+the planning analysis `records/2026-11-18-round-12/planning-analysis.md`; the host's evaluation stays in the run
+directory (`host_only/reports/round-12-report.md`). Not yet reviewed by Agent A. Nothing of this round is committed:
+framework 0.17.0 and these records wait for the user's word, as do framework 0.16.0 and the records of round 11,
+whose commit the user has agreed to "after resolving any factual corrections from the outstanding review".
+
+**Addition, 2026-11-19 02:26 CST.** Reviewed by Agent A on 2026-11-18 (`docs/agents/agent-a.md` A-0074): its recomputation
+from the raw records agrees with the report; it asked for no correction and for three additions, which are in
+the report's section 10, item 12. Read every "from public records alone" of this section with the limit stated
+there: the actor had the user's requirement on insufficient evidence and had been told that both cameras can be
+used. The client of session 0016 was 2.1.327. Framework 0.16.0 and the records of round 11 are committed since
+2026-11-19 02:24 CST (`aa6a76e`); nothing of round 12 is.
+
+**Addition, 2026-11-19 04:09 CST, by Agent A.** Framework 0.17.0 and the records of this round are committed at the user's
+word of 2026-11-19 (PROJECT.md D59, item 1), with nothing of sections 1 to 9 changed. The report has a section 13
+that says what was checked, and `records/2026-11-18-round-12/frozen-baseline.json` names the frozen bundles as the
+baseline of the next round.
+
+The user's instruction of 2026-11-18, 00:16 CST (PROJECT.md D58; in full in `docs/agents/agent-b.md` B-0098): "one
+bounded round to address the remaining shared-skill execution gap, then turn the main research effort back toward
+experience-guided search". The order was fixed by the user: a frozen-bundle test first; one actor revision only if
+that test shows a failure; validation of the frozen revision on fresh cases in both tasks; then stop and report.
+
+### 1. Ledger, sessions, windows
+
+| | |
+| --- | --- |
+| Round 12 authorized and ready | ledger lines 150 and 151 (00:49:34 CST), after the design, the cases, the timing rule, the scoring and the definition of a failure were registered (00:49:23) |
+| Development window | six hours from the first development reset, 00:50:16 CST; eighteen of twenty development episodes used: ten of the frozen-bundle test, one of round 11's drawer bundle under 0.17.0, seven of the hand-over |
+| Actor session 0016 | 01:49:37 to 02:05:16 CST, `claude-opus-5-5`, `xhigh`; charged 495,757 tokens (estimate 900,000); the only session |
+| Cumulative tokens | 9,412,918 of 10,000,000; the report point of 9,000,000 passed in this session, told to the user before and after |
+| Freeze | 02:56:04 CST: package `shared-12-0016` and the two task parts (`round-12-bottle`, `round-12-drawer`); round 11's bundles frozen again with unchanged digests (`round-12-earlier-*`) |
+| Validation | registered 02:56:31 and 03:18:07; the frozen-checks stage 02:56:49 to 04:56:49, its one reopening registered in advance 05:00:22; 24 runs, the last ended 05:24:35 |
+
+### 2. The frozen-bundle test
+
+Round 11's bundle of the bottle task, unchanged, on ten registered cases: on each of two starts the unchanged
+control, the bound bottle displaced to a far place early and late in the gap between the monitor's last check and
+the close, the bound bottle displaced a short way further from the scene camera in the middle of that gap, and a
+control with another object displaced. The gap is defined in frames: the look before the close reads the frame of
+the last step of the descent; a change that first shows after the monitor's last check and not after that frame is
+seen by no monitor check before the close. The unchanged control of each start ran first and its record confirmed
+the registered steps. All ten runs valid, all complete tasks.
+
+- Five of six change cases: the shared skill's own look saw the bottle elsewhere and withheld the close, at the
+  first, a middle and the last frame of the gap; recovery and completion each time.
+- One: the hand hid the displaced bottle from the scene camera; the look saw nothing, took that for "not moved", and
+  the gripper closed on nothing (then reopened, looked again, replanned and completed). A failure as registered.
+- Four controls: the close was sent and held; in one of them the look had only a low-score mask.
+
+### 3. The hand-over of session 0016
+
+Given: its own hand-over of round 11, three runs of the test in full (the failed one and the two controls of its
+start), seventy runs as compact evidence, the user's words, and three sentences of the operator about the
+interfaces as they are. No diagnosis, threshold, camera, confirmation rule or recovery sequence. It found the
+assumption ("missing evidence was taken as established truth") from the frames of both cameras in the exported run,
+an error of its own account in round 11, and a latent error in the drawer task (the other bottle counted as
+"elsewhere"). Its revision: a gate before the close with three verdicts (present, moved, unverified); only positive
+evidence sends the close; on unverified the hand rises and the gate is asked again; the hand camera is asked when
+the scene camera shows nothing at the binding. Ten functions of the package changed and five were added; the bottle
+task's program and both monitors are unchanged byte for byte. Under "Missing interface" it named a read-only way to
+get a monitor's events that came without a cancel; nothing was added.
+
+### 4. Development and the freeze
+
+Seven development episodes of the hand-over, all valid and complete. On the failed case the gate said unverified,
+the hand rose, the second gate saw the bottle elsewhere, and no close was sent. Where nothing near the bottle
+changed the revision's commands are identical to the previous bundle's, step by step. Frozen by the registered rule.
+
+### 5. Validation: twelve cases on five fresh starts, the revised and the previous bundle on each
+
+The previous bundle's unchanged run of each fresh start ran first and fixed the steps of the changes by the
+registered rule; on one bottle start the close fell on a monitor check step, so that start has no gap and its two
+change cases were not run. All 24 runs valid.
+
+| Outcome (registered reading) | Revised bundles | Previous bundles |
+| --- | --- | --- |
+| V1 no close where the bottle had stood | 5 of 5 change cases | 2 of 5 (a close on nothing in the three hidden cases of the bottle task) |
+| V2 insufficient evidence | no item of the reading occurs; no gate with only weak evidence occurred | three closes after a look that had seen nothing |
+| V3 controls not refused or interrupted | 7 of 7, with commands identical to the previous bundle's | 7 of 7 |
+| V4 recovery and completion after the response | 5 of 5 | registered links not shown in the three cases with a close |
+| V5 declarations and objects | 12 of 12 | 12 of 12 |
+| V6 the package's check before every close, both tasks; earlier capability kept | holds | (its own look before every close) |
+
+### 6. What round 12 shows, and what it does not
+
+Shown in the tested cases: the shared skill's own check closes the gap that round 11 could not test, in both tasks;
+a failure of that check was found by a frozen test, diagnosed by the actor from records, and removed by a revision
+that changed how the condition is judged; controls are untouched; evidence reaches the unchanged planner as a failed
+step, contradicted predictions, a dropped binding and a new plan.
+
+Not shown: better outcomes (both bundles complete every case); weak evidence at a gate (the revision would call a
+low-score mask present; the validation held no such gate); the hand camera as a witness of a bottle between the
+fingers; a still scene in which both cameras show nothing; other displacements and layouts; a far displacement in
+the bottle task's validation; anything about wall-clock time; a choice among plans. The agent's own account is
+corrected for the control it was revised for and wrong in a new case.
+
+### 7. The planning analysis after the round (CPU only)
+
+`records/2026-11-18-round-12/planning-analysis.md`. In 459 recorded searches no pass came near a bound and none had
+complete plans with different costs or skills. The alternatives are inside the generators: with every set-down
+place offered, a two-bottle start of the drawer task has 36 complete plans and needs 249 expansions against a bound
+of 120; the planner's estimates separate them only by whether a place was used before, and the model gives every
+relocation one cost. The records hold almost no executions at the other places.
+
+### 8. Services and processes
+
+PyRoki ran on the CPU from 00:34:08 to 05:24:59 CST (tmux `friday-pyroki`) and is stopped. SAM3 was left as it is.
+Episodes, probes and one reset-only audit ran on GPU 1; the user was told before each kind of run. GPU 0 was not
+used.
+
+### 9. Tests
+
+Whole suite under 0.17.0 before the round: 2564 passed, 1 skipped; ruff clean on `src` and `tests`. After the round:
+2564 passed, 1 skipped (05:29:02 to 05:31:03 CST); ruff clean; code hash `5e71a13d2522...`, unchanged since the registration. The framework's code hash is the registered one in all 42 run summaries.
+
 ## Operating a round: what an operator needs (as of 0.10.0, 2026-11-15)
 
 Written so that a second operator can continue the work (the user's word of 2026-11-15: Agent B
@@ -4469,6 +4647,36 @@ Added with 0.16.0 (round 11, Agent B):
   the binding and its first without, the program's looks, the request, the closes. The step of the change is the
   host's and stays out.
 
+Added with 0.17.0 (round 12, Agent B):
+
+- **A script that is being executed is not edited.** A shell reads its script as it goes: an edit shifts what it reads
+  next. In round 12 an edit of the validation script during its first phase made the running shell execute the end of
+  the second phase (`records/2026-11-18-round-12/report.md`, section 10). Change a copy, or wait for the batch to end.
+- **A change between the monitor's last check and the close** is registered at a step, not at a distance: the last
+  frames of a descent differ by fractions of a millimetre in the hand's distance. The step comes from the unchanged run
+  of the compared bundle on the same start: the step after which its skill looks (`L`), the step of the close (`L + 1`)
+  and the monitor's last check not after the look (`m`), read from the public record by `$T/gap_check12.py RUN L M`.
+  A change the host makes after native step `n` first shows in the frame of control step `n - 9`; the gap is
+  `m < v <= L`. Positions: `m + 1`, the middle, `L` (`agent-b-checks/2026-11-18-round-12/design/make_offsets12.py`).
+  A start with `m = L` has no gap: the monitor and the look read the same frame. Run the unchanged control first and
+  compare before any change case of that start runs (`$T/frozen-test-r12.sh` does it).
+- **Fresh starts need their own timing.** For a validation on starts never run, the previous bundle's unchanged run of
+  each start comes first; the change cases are registered from it by the fixed rule, with the kinds and positions
+  fixed in writing before (`design/make_offsets12v.py`, `design/register_changes12.sh`, `$T/validation-r12.sh A|B`).
+- **A frozen-bundle test before a session** runs as development episodes of the frozen session (`dev.sh episode
+  --session 000Mb --cases round-N --case NAME`); its cases are development cases from then on and their records may
+  be handed to the actor. No development episode can be launched while a session is open (the ledger refuses it).
+- **Operator's sentences about the interfaces as they are** go into the task text with `interface_notes`
+  (`operator-tools/prepare-0016.py`); an episode has one name in a workspace whichever task it is of.
+- **Reading a run of round 12:** `$T/run.sh r12_rows.py --json RUN...` (as `r11_rows.py`, and a displaced bound thing
+  is also a change at a registered step of the thing under the hand; every look with the class of its evidence by the
+  program's own record, through which camera, and the verdicts of a gate), `$T/r12_tables.py ROWS CASES --host|--public`,
+  `$T/run.sh r12_outcomes.py ROWS CASES` (the six outcomes, each apart, for both bundles).
+- **Planning analysis outside an episode** (CPU only): `records/2026-11-18-round-12/planning-analysis/`: the frozen
+  declaration of a session with its own functions, the solver answered from recorded answers (`offline12.py`); a
+  recorded search made again (`replay_first12.py`); what the unchanged planner finds when a generator offers every
+  place (`enumerate12.py`).
+
 Services: SAM3 (`pilot/serve_sam3.sh`, tmux `cap-sam3`, GPU 1, port 8114) is left running and is not
 restarted without the user. PyRoki runs on the CPU only for the episodes:
 `tmux new -d -s friday-pyroki "env -i HOME=$HOME PATH=/usr/bin:/bin CUDA_VISIBLE_DEVICES= JAX_PLATFORMS=cpu
@@ -4552,6 +4760,8 @@ environment and in one docstring that names the runbook.
 | what a round is for, in a later session's task (0.15.0, 2026-11-16) | `shared_round.shared_text` and `prepare_shared_workspace`: `round_focus` quotes the user's sentences under a heading of their own, with one line that says what "harness" and "agent-generated artifacts" are; `read_against_requirements` asks a later session whose hand-over ran to read every run against what the user requires as well as against its predictions and to name the observations that justify each change. Both are recorded in the host's record of what was handed. The text names no thing of a scene, no run, no cause and no remedy. | The same instruction, item 3: "Ask it to diagnose the failure, identify unsupported assumptions, propose revisions, and predict their effects. ... It should explain which observations justify each change." |
 | the eleventh round and its terms (0.16.0, 2026-11-17) | `development_clock.rounds`: round 11, six hours, sixteen development episodes. `closed_loop.execution_validity` in the approved terms and in `configs/campaign-w0.yaml`: the capability that is required, the two kinds of response that count (preventing the next action, interrupting the action in flight; neither is required), and what is reported apart. Nothing that runs an episode changes, and no interface is added. | The user's instruction of 2026-11-17, 01:28 CST (D57), items 3 to 7. |
 | the limits as they are, and missing interfaces, in a session's task (0.16.0, 2026-11-17) | `shared_round.shared_text` and `prepare_shared_workspace`: `limit_notes` puts the operator's sentences about the limits under "About these limits:" and records them in the manifest with their source (`operator`); `interface_gaps` adds a paragraph that asks a session to write, under the heading "Missing interface", exactly what cannot be done with the interfaces as they are and the smallest general extension that would provide it, instead of working around one. The text names no thing of a scene, no run, no cause and no remedy. | The same instruction, item 6: "If a genuinely missing generic interface blocks a justified approach, identify the exact limitation and the smallest proposed extension before expanding the scope", and "Do not silently introduce it or route calls through another interface merely to evade the allowance". |
+| the twelfth round and its terms (0.17.0, 2026-11-18) | `development_clock.rounds`: round 12, six hours, twenty development episodes. `closed_loop.shared_skill_gap` in the approved terms and in `configs/campaign-w0.yaml`: a frozen-bundle test before any actor session, with the change after the monitor's last periodic check and before the close and with controls in which the target is still there; at most one revision by the actor, and only if that test reveals a failure; validation of a frozen revision on fresh cases in both tasks with six outcomes read apart; the point at which the round stops; what stays deferred. | The user's instruction of 2026-11-18, 00:16 CST (PROJECT.md D58), items 2 to 8. Registered before collection; nothing that runs an episode is changed. |
+| facts of the interfaces as they are, in a session's task (0.17.0, 2026-11-18) | `shared_round.shared_text` and `prepare_shared_workspace`: `interface_notes` puts the operator's sentences about the interfaces under "About the interfaces as they are:" and records them in the host's manifest of what was handed. They name no thing of a scene, no run, no cause, no value and no remedy, and they ask for nothing. | The user's instruction of 2026-11-18, item 3: "accurate interface documentation". The guides give the calls that take a camera name without a description, and none says which frames a call reads. No interface is added. |
 | code hashes | `tree_hash` covers `*.py` below a package. Data files (robot descriptions, default configurations) are outside it. | Stated so that the hash is not read as more than it is. |
 | end by record failure | A row that cannot be written, host or public, ends the episode and makes it invalid (`record_failed`). | An episode that cannot be accounted for is not counted. |
 

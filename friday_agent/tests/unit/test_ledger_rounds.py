@@ -336,13 +336,14 @@ def test_a_round_is_the_campaigns_next_round_and_is_authorized_once(tmp_path):
         ledger.authorize_development_round(2, by="user", note="again")
 
 
-def test_the_seventh_round_comes_after_the_sixth_and_the_eleventh_is_the_last_the_campaign_names(tmp_path):
+def test_the_seventh_round_comes_after_the_sixth_and_the_twelfth_is_the_last_the_campaign_names(tmp_path):
     """The user's instruction of 2026-11-15, about 19:28 CST, items 4 and 8: one more round on the same terms; items 7
     and 8: an eighth for the reuse step, registered with one episode more. The instruction of 2026-11-16, about 11:52
     CST, items 2 to 8: a ninth, for the revision of the shared skill package, with fourteen episodes for two tasks.
     The instruction of 2026-11-16, about 19:25 CST, items 2 to 7: a tenth, for the response to a change after the
     shared skill's last check, with fourteen episodes again. The instruction of 2026-11-17, 01:28 CST, items 2 to 7: an
-    eleventh, for the validity of a grasp at the point of action, with sixteen episodes."""
+    eleventh, for the validity of a grasp at the point of action, with sixteen episodes. The instruction of 2026-11-18,
+    00:16 CST, items 2 to 8: a twelfth, for the shared skill's own check before the close, with twenty episodes."""
     ledger, _ = _opened(tmp_path)
     _raised(ledger)
     for number in (2, 3, 4, 5):
@@ -370,8 +371,12 @@ def test_the_seventh_round_comes_after_the_sixth_and_the_eleventh_is_the_last_th
     eleventh = ledger.authorize_development_round(11, by="user", note="the user's instruction of 2026-11-17, 01:28, items 2 to 7")
 
     assert eleventh["round"] == 11 and eleventh["episodes"] == 16 and ledger.development_round == 11 and ledger.development_round_ready is False
+
+    twelfth = ledger.authorize_development_round(12, by="user", note="the user's instruction of 2026-11-18, 00:16, items 2 to 8")
+
+    assert twelfth["round"] == 12 and twelfth["episodes"] == 20 and ledger.development_round == 12 and ledger.development_round_ready is False
     with pytest.raises(ValueError, match="does not name this round"):
-        ledger.authorize_development_round(12, by="user", note="n")
+        ledger.authorize_development_round(13, by="user", note="n")
 
 
 def test_the_charges_of_the_round_draw_on_the_same_balance(tmp_path):

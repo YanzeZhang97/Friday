@@ -200,15 +200,19 @@ def test_the_rounds_of_2026_11_14_each_have_four_hours_and_three_episodes_and_ke
     six hours and fourteen episodes again.
     Round 11: the instruction of 2026-11-17, 01:28 CST, items 2 to 7, for the validity of a grasp at the point of
     action and the checks that go with the shared skill: two episodes of the bundles frozen in round 10 under the
-    new framework and six for each of at most two hand-overs, two in reserve, so six hours and sixteen episodes."""
+    new framework and six for each of at most two hand-overs, two in reserve, so six hours and sixteen episodes.
+    Round 12: the instruction of 2026-11-18, 00:16 CST, items 2 to 8, for the shared skill's own check before the
+    close: a frozen-bundle test of ten episodes first, one episode of the earlier task's bundle under the new
+    framework, six for the one hand-over that is allowed, three in reserve, so six hours and twenty episodes."""
     rounds = _shipped()["development_clock"]["rounds"]
 
-    assert [entry["round"] for entry in rounds] == [2, 3, 4, 5, 6, 7, 8, 9, 10, 11]
+    assert [entry["round"] for entry in rounds] == [2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12]
     assert [entry["date"] for entry in rounds] == [
         "2026-11-14", "2026-11-14", "2026-11-14", "2026-11-15", "2026-11-15", "2026-11-15", "2026-11-16", "2026-11-16", "2026-11-16", "2026-11-17",
+        "2026-11-18",
     ]
     for entry in rounds:
-        assert (entry["hours"], entry["development_episodes"]) == {8: (4, 4), 9: (6, 14), 10: (6, 14), 11: (6, 16)}.get(entry["round"], (4, 3))
+        assert (entry["hours"], entry["development_episodes"]) == {8: (4, 4), 9: (6, 14), 10: (6, 14), 11: (6, 16), 12: (6, 20)}.get(entry["round"], (4, 3))
         assert entry["starts_at"] == "earlier_of_first_actor_session_or_development_reset_after_readiness_checkpoint"
         assert entry["preparation_counts"] is False and entry["waiting_counts_once_started"] is True
         assert entry["previous_clock_preserved"] is True and entry["charges_and_history_retained"] is True
@@ -1024,3 +1028,90 @@ def test_the_round_on_the_validity_of_a_grasp_at_the_point_of_action_is_register
     assert step["automatic_extension_of_limits"] is False
     assert step["hand_overs_at_most"] == 2 and step["report_session"] is False and step["session_started_by_a_bundle"] is False
     assert step["validation_window"] == "frozen_checks_stage_of_round_11_with_one_reopening_registered_in_advance"
+
+
+def test_the_round_on_the_shared_skills_own_check_before_the_close_is_registered_before_collection():
+    """The instruction of 2026-11-18, 00:16 CST (PROJECT.md D58; in full in docs/agents/agent-b.md B-0098), items 2 to 8."""
+    shipped = _shipped()
+    step = shipped["closed_loop"]["shared_skill_gap"]
+
+    assert (step["round"], step["date"]) == (12, "2026-11-18") and 12 in [entry["round"] for entry in shipped["development_clock"]["rounds"]]
+    assert step["tasks"] == ["libero_goal_swap:0", "libero_goal_swap:2"]
+    assert step["plans"] == ["drawer-collection", "bottle-on-cabinet-collection"]
+    assert step["source_package"] == "the_registered_package_of_round_11"
+    assert step["criteria_and_results_of_earlier_rounds"] == "unchanged"
+    # Item 2: a frozen-bundle test comes first, in the second task, with the change in the gap the monitor does not
+    # cover and with controls in which the target is still there; everything is registered before collection.
+    assert step["starts_with"] == "a_frozen_bundle_test_before_any_actor_session"
+    assert step["frozen_test_task"] == "libero_goal_swap:2"
+    assert step["frozen_test_change"] == "after_the_last_periodic_monitor_check_and_before_the_close"
+    assert step["frozen_test_handled_by"] == "the_shared_skills_own_check"
+    assert step["frozen_test_matched_controls"] == ["target_present_unchanged", "target_present_feasible_with_weak_or_partially_occluded_visual_evidence"]
+    assert step["cases_timing_rules_and_scoring_registered_before_collection"] is True
+    assert step["single_favourable_phase_of_the_monitor_schedule"] == "avoided"
+    assert step["observation_interfaces"] == "existing_only"
+    assert step["recorded_for_each_run"] == [
+        "what_the_program_observed",
+        "what_it_concluded",
+        "whether_it_sent_the_close",
+        "effect_on_skill_binding_state_and_subsequent_plan",
+    ]
+    assert step["what_the_program_knew_inferred_from_host_only_state"] is False
+    # Item 3: at most one revision, and only after a failure of the frozen test; nothing of ours is supplied; both
+    # existing camera views are in the supported interfaces and neither is mandated.
+    assert step["actor_revisions_at_most"] == 1 and step["hand_overs_at_most"] == 1
+    assert step["actor_revision_held"] == "only_if_the_frozen_test_reveals_a_failure"
+    assert step["actor"] == "the_actor_of_rounds_9_to_11"
+    assert step["handed"] == ["permitted_public_records", "task_requirements", "accurate_interface_documentation"]
+    assert step["actor_states_expected_outcomes_before_execution"] is True
+    assert step["diagnosis_threshold_camera_choice_confirmation_rule_or_recovery_sequence_supplied"] is False
+    assert step["camera_views_available_through_the_supported_interfaces"] == ["agentview", "robot0_eye_in_hand"]
+    assert step["wrist_camera_use_mandated"] is False and step["new_multi_view_system_built"] is False
+    assert step["actor_may_revise"] == ["shared_skill_conditions", "state_interpretation", "checks", "execution_logic"]
+    assert step["harness_provides"] == ["reliable_observations", "cancellation", "recording"]
+    assert step["task_specific_remedy_embedded_in_the_harness"] is False
+    assert step["shown_for_the_research_question"] == [
+        "evidence_changes_a_condition_or_state_judgement",
+        "a_binding_or_prediction_is_invalidated",
+        "the_unchanged_planners_subsequent_composition_is_affected",
+    ]
+    # Item 4: fresh validation cases in both tasks, against the previous bundle, six outcomes apart.
+    assert step["validation_cases"] == "freshly_registered_before_the_revised_bundle_runs"
+    assert step["records_handed_to_the_actor_become"] == "development_evidence_and_no_longer_count_as_unseen_validation"
+    assert step["validation_tasks"] == ["libero_goal_swap:2", "libero_goal_swap:0"] and step["bundles_on_each_validation_case"] == 2
+    assert step["outcomes_evaluated_apart"] == [
+        "prevention_of_an_invalid_close_when_the_bound_target_has_moved",
+        "handling_of_insufficient_evidence_without_treating_uncertainty_as_established_truth",
+        "no_unnecessary_interruption_on_unchanged_or_irrelevant_change_controls",
+        "state_update_recovery_and_task_completion_after_an_interruption_or_refusal",
+        "correct_completion_declarations_and_object_protection",
+        "actual_use_of_the_shared_checks_in_both_tasks_with_the_previous_capabilities_retained",
+    ]
+    assert step["a_justified_refusal_counts_as_recovery_and_completion"] is False
+    assert step["an_always_stop_policy_passes_by_avoiding_invalid_actions"] is False
+    assert step["trajectory_level_object_effect_violations_kept_after_later_success"] is True
+    assert step["generative_model_calls_during_execution"] is False
+    # Item 5: the round stops after the registered validation; nothing opens a further revision by itself.
+    assert step["stopping_point"] == "frozen_test_then_at_most_one_revision_then_the_registered_validation_then_the_report"
+    assert step["another_revision_opened_automatically"] is False
+    assert step["limiting_factor_of_observability_or_perception_latency"] == "identified_explicitly_and_not_made_a_prerequisite"
+    # Item 6: motion continuity is recorded and nothing of motion changes; what stays deferred.
+    assert step["motion_continuity"] == "recorded_as_a_separate_follow_up"
+    assert step["motion_segmentation_controller_or_trajectory_generation_changed"] is False
+    assert step["deferred"] == [
+        "sam3_replacement",
+        "perception_acceleration",
+        "general_adaptive_perception_scheduling",
+        "comparison_of_continuous_cancellable_execution",
+        "episode_budgets_scaled_by_planned_subtasks",
+    ]
+    # Item 8: the limits of an episode are the campaign's, equal for the bundles that are compared.
+    assert step["per_episode_limits"] == {
+        "step_budget": shipped["episode_limits"]["step_budget"],
+        "perception_requests_per_episode": shipped["monitoring"]["resource_limits"]["perception_requests_per_episode"],
+    } == {"step_budget": 4500, "perception_requests_per_episode": 450}
+    assert step["limits_equal_for_compared_bundles"] is True and step["automatic_extension_of_limits"] is False
+    assert step["report_session"] is False and step["session_started_by_a_bundle"] is False
+    assert step["validation_window"] == "frozen_checks_stage_of_round_12_with_one_reopening_registered_in_advance"
+    # Item 7: what comes after the round.
+    assert step["after_the_round"] == "a_cpu_only_planning_analysis_for_experience_guided_search_with_frozen_models_and_recorded_observations"
