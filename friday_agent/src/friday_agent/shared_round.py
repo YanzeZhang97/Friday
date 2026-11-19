@@ -208,6 +208,8 @@ def shared_text(
     refused: bool = False,
     round_focus: Sequence[str] = (),
     read_against_requirements: bool = False,
+    limit_notes: Sequence[str] = (),
+    interface_gaps: bool = False,
 ) -> str:
     """The task of a session that revises a skill package shared by several tasks.
 
@@ -231,7 +233,14 @@ def shared_text(
     ran to read every run against what the user requires as well as against
     its own predictions, and to name the observations that justify each
     change (framework 0.15.0; the user's instruction of 2026-11-16, about
-    19:25 CST, item 3).
+    19:25 CST, item 3). ``limit_notes`` are sentences of the operator about
+    the limits as they are and nothing else: what a limit counts and what it
+    does not, each one line under the limits. ``interface_gaps`` asks the
+    session to work with the interfaces as the guides describe them and,
+    where something it has reason to want cannot be done with them, to say
+    exactly what is missing and the smallest general extension that would
+    provide it, instead of working around it (framework 0.16.0; the user's
+    instruction of 2026-11-17, 01:28 CST, item 6).
 
     The text gives no assumption, no cause, no abstraction, no value and no
     order of repairs. It states the user's requirement of the round: one
@@ -239,6 +248,8 @@ def shared_text(
     """
     if read_against_requirements and (not revision or refused):
         raise ValueError("a session reads the runs of its own hand-over against what the user requires: a later session whose hand-over ran")
+    if any(type(text) is not str or not text.strip() for text in limit_notes):
+        raise ValueError("a note on the limits is a sentence of the operator about the limits as they are")
     listed = ", ".join(f"`{PACKAGE_DIR}/{name}`" for name in package_files)
     lines = [
         "# Development task for the actor",
@@ -382,6 +393,16 @@ def shared_text(
         if earlier_episodes:
             lines.append(f"  It speaks of {', '.join(earlier_episodes)}: episodes you were given under these names.")
     lines += ["", *_limits_lines(limits, feature_limits, limit_changes), ""]
+    if limit_notes:
+        lines += ["About these limits:", "", *(f"- {text}" for text in limit_notes), ""]
+    if interface_gaps:
+        lines += [
+            "Work with the interfaces as the guides describe them. If something you have reason to want cannot be done with",
+            "them, do not work around it: write in `out/revision.md`, under the heading **Missing interface**, exactly what",
+            "cannot be done and the smallest general extension that would provide it, and hand over what the interfaces as",
+            "they are support.",
+            "",
+        ]
     if framework_changes:
         lines += [
             "## What changed in the framework since the hand-overs you are given were written",
@@ -529,6 +550,8 @@ def prepare_shared_workspace(
     frame_stride: int = 20,
     round_focus: Sequence[str] = (),
     read_against_requirements: bool = False,
+    limit_notes: Sequence[str] = (),
+    interface_gaps: bool = False,
 ) -> development.Handover:
     """Write the workspace of a session that revises a shared skill package, and the host's record of what was handed.
 
@@ -542,9 +565,10 @@ def prepare_shared_workspace(
     and all of them are in the compact evidence. ``refusals`` are the texts
     of the check before an episode about the actor's last hand-over, when it
     was refused: they are about that hand-over only and go back to its
-    writer as ``refusals.md``. ``round_focus`` and
-    ``read_against_requirements`` are those of :func:`shared_text`. Nothing
-    of the host's side is written into the workspace.
+    writer as ``refusals.md``. ``round_focus``,
+    ``read_against_requirements``, ``limit_notes`` and ``interface_gaps`` are
+    those of :func:`shared_text`. Nothing of the host's side is written into
+    the workspace.
     """
     if refusals and previous_out is None:
         raise ValueError("what a check refused is told to the session that follows the refused hand-over: it is given that hand-over")
@@ -661,6 +685,8 @@ def prepare_shared_workspace(
         refused=bool(refusals),
         round_focus=tuple(round_focus),
         read_against_requirements=read_against_requirements,
+        limit_notes=tuple(limit_notes),
+        interface_gaps=interface_gaps,
     )
     (workspace / "task.md").write_text(told_task, encoding="utf-8")
     if refusals:
@@ -698,6 +724,8 @@ def prepare_shared_workspace(
         "requirements": [{"text": text, "source": "user"} for text in requirements],
         "round_focus": [{"text": text, "source": "user"} for text in round_focus],
         "read_against_requirements": bool(read_against_requirements),
+        "limit_notes": [{"text": text, "source": "operator"} for text in limit_notes],
+        "interface_gaps": bool(interface_gaps),
         "learning_records": list(SHARED_RECORDS),
         # The registered package the session is given to read. What it hands over is another package (`out/package`).
         "package": {

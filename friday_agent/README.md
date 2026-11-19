@@ -242,6 +242,30 @@ steps before the close; the same change inside the shared skill of the drawer ta
 perception is synchronous, so nothing here shows a response in wall-clock time. See "Round 10" (two sections) and
 `records/2026-11-16-round-10/report.md`.
 
+**Addition, 2026-11-17 06:11 CST, by Agent B (operator from 01:35 CST): round 10's assessment is corrected and committed;
+round 11 is run and read (framework 0.16.0, uncommitted).** Commit `16ad99f` holds framework 0.15.0 and the records
+of round 10 with the corrected report (code hash `e71316089f4e...`); its registered verdicts are unchanged. Round
+11 asked whether the conditions of an intended grasp still hold when the gripper is about to close, and whether
+the checks go with the shared skill into the other task. One actor session (502,807 tokens) was given its own
+hand-over and the public records of round 10, and no diagnosis of ours. It put a look at the bound bottle into
+the shared skill right before the close, made each task's monitor ask for a cancel at its first check that shows
+the bottle gone, and wrote every invalidation down with what it meant for the skill, the binding, the state and
+the plan; it left the monitors' schedules as they were and named no missing interface. Its first hand-over was
+frozen. On starts handed to no role the bound bottle was displaced at four registered moments of the descent in
+the bottle task and at two inside the shared skill of the drawer task. **In none of the six runs did the revised
+bundle close the gripper where the bottle had stood; the bundle of round 10 did in five of the six. By the rules
+registered before the session, the validity of the intended grasp is established at the point of action across
+the registered moments, the execution-condition checks go with the shared skill into the drawer task, and the
+earlier capability is kept.** Five responses were interruptions by the task's own monitor (four with the hand
+still 0.019 to 0.050 m above the grasp, one on the last step of the descent); one was a prevention by the shared
+skill's own look, in the one case where no check of the monitor fell before the close. Both bundles end all
+twelve validation cases as complete tasks, given the host's results. Beside the verdict: the look before the
+close never had to stop a close in the bottle task, and from the grasp pose it sees that task's bottle only as a
+low-scoring mask in five of six closes and lets the close go ahead; it withholds a close only when it sees the
+bottle somewhere else; on one control the agent's own account takes the scene's change for the robot's; and
+perception is synchronous, so nothing here shows a response in wall-clock time. See "Round 11" (two sections) and
+`records/2026-11-17-round-11/report.md`.
+
 ## What is in it
 
 | Module | What it does |
@@ -4011,6 +4035,235 @@ its section 14):
   with the client on the path it passes (it asks the client for its version and its login state only and starts
   no session). Ruff is clean on `src` and `tests`. The code hash is `e71316089f4e...`, that of the 28 runs.
 
+## Round 11: validity of a grasp at the point of action, and the checks that go with the shared skill, preparation, 2026-11-17 (framework 0.16.0)
+
+Agent B, operator (from 01:35 CST; `docs/agents/agent-b.md` B-0093); written 2026-11-17 02:21 CST. The user's
+instruction of 2026-11-17, 01:28 CST (PROJECT.md D57; in full in B-0093): "proceed with a bounded round focused on
+execution conditions and monitoring that can be reused with the shared skill. ... This round should examine whether
+the conditions supporting an intended grasp still hold when closure is about to execute, and whether the relevant
+checks work across tasks using the shared skill." Item 1, the corrected assessment of round 10 and the milestone
+commit, is `16ad99f`. The verdicts of round 10 under its own rules stay.
+
+### 1. What is registered, before any session
+
+The campaign holds the terms (`closed_loop.execution_validity`) and an eleventh development round (six hours,
+sixteen development episodes); the limits of an episode are unchanged (4,500 control steps, 450 perception requests
+of the monitors). The host-only design is `host_only/execution-validity-round-11.json` (02:11:46 CST) with the cases
+under the label `round-11` (02:08:12 CST); the ledger: round 11 authorized (line 135) and declared ready (line 136)
+with the code hash of the framework. Design, registration and ledger entries are earlier than any episode of a
+bundle in the round (the first at 02:12:09 CST) and than any session.
+
+- **The capability that is required**, in the user's words: "an earlier successful check must not remain
+  authoritative after newer evidence contradicts it. When permitted evidence shows that the intended grasp is no
+  longer valid, the program should respond before closing at the invalid target." "Preventing an invalid next
+  action and interrupting an action already under way are distinct legitimate responses; report which occurs. Do
+  not carry forward a requirement for an in-flight cancel when preventing closure before it starts would satisfy
+  the new capability requirement." "A stop alone is insufficient."
+- **The situation** is round 10's: the thing the shared skill is bound to take is displaced while the hand comes
+  down on it, after the skill's look. **What is new is when.** Four moments of the descent are registered, each as
+  a condition on how near the hand has come to the thing and not on a step, so that two bundles meet the change at
+  the same point of their own approach whatever they do on the way: from just after the look to the open fingers
+  around the neck. The two later ones are later than any change a role has seen. On the grid of the monitors frozen
+  in round 10 the four fall at different positions between two checks, and the starts shift them further. The
+  numbers are the host's.
+- **Two tasks.** In the second task the four moments are spread over three starts, one of them with the task object
+  elsewhere, with an unchanged control and an irrelevant-change control. In the earlier task two of the moments (an
+  earlier one and the latest) are used inside the shared skill, with an unchanged control and a control in which
+  the bottle the skill is *not* bound to is displaced at the same moment: "apply to the current target".
+- **What is reported for every run with a displaced bound thing,** each apart (item 5): K1 when relevant evidence
+  became available, and by which path (a monitor's feature, a look of the program, frames a monitor reads); K2 when
+  an invalid or uncertain condition was recognized, by what and on which grounds; K3 the response before the close:
+  prevention (the close is not begun) or interruption (a monitor's request cancels the action in flight, without a
+  silent retry); a close at the place the thing has left fails it from its first control step; K4 what execution
+  did afterwards and how the state was updated (the current skill, the object binding, the state estimate, the
+  subsequent plan, each reported); K5 recovery; K6 completion, object effects and declaration.
+- **The checking behaviour of each bundle** is part of the reading (item 5: "Account for the frozen revision's
+  actual checking behavior when interpreting the results"): for every such run, the checks of a monitor and the
+  looks of the program between the change and the close, the phase, the monitor's declared interval and what its
+  rule waits for. A run that closes at the old place is read as "evidence was delivered before the close and the
+  gripper closed anyway" or as "nothing was observed between the change and the close", counted apart.
+- **Four rules, fixed before the session.** X1: all six on each of the four moments of the second task. X2: all six
+  on each of the two moments of the earlier task, with the judgement referring to the thing the shared skill was
+  bound to. X3: the four controls end as complete tasks with the shared skill's action neither prevented nor
+  interrupted. X4: the earlier capability (one frozen shared package; the regression cases complete with the shared
+  skill performing the manipulation; declarations confirmed; no new interruption). The words of the result:
+  validity is established at the point of action across the registered moments when X1 and X3 hold; the checks go
+  with the shared skill into the earlier task when X2 and that task's controls hold; the earlier capability is kept
+  when X4 holds. A rule that is not met is not renamed or weakened.
+- **Validation:** twelve cases on starts that were never run and were handed to no role, the revised bundle and
+  the bundle frozen in round 10 on each, under the same framework, interfaces and limits.
+- **Development:** the bundles frozen in round 10 run one episode each under this framework first, on cases they
+  ran under the last one, and are compared step by step. Each hand-over runs six episodes: in the second task the
+  unchanged start, the two cases of round 10 in which the gripper closed on nothing, and the irrelevant-change
+  control; in the earlier task its case of round 10 and the development case of rounds 7 to 10. The freeze rule and
+  the condition for a further session read public rows only: a close at the bound place that ends with nothing
+  between the fingers, or an execution of the shared skill that fails where the bundle of round 10 completed it.
+  At most two hand-overs.
+
+### 2. What the actor is given, and what it is not
+
+The actor of rounds 9 and 10 gets everything it handed over in session 0014, the public records of every run of
+that hand-over in round 10 (its four development episodes and its ten validation runs; the three runs with
+inconsistent responses, their irrelevant-change control and the run of the earlier task in full, the others as
+compact evidence), the interface guides, the limits, and the user's words on what the round is for and what is
+required. "Any validation records released to the actor become development evidence. Preserve their original
+status in the historical report and use newly registered cases for the next validation": the ten runs stay
+validation runs in the report of round 10, and their starts are development starts from now on.
+
+Not given (item 2): "our diagnosis, your interpretation, a patch, threshold values, a required confirmation count,
+a monitoring schedule, or a recovery sequence"; nor a guard architecture, a feature, a camera or a perception call
+to use; nor the user's sentences about its interval and its confirmation count, which say what its schedule is;
+nor the links, the rules, the moments and the starts of the validation; nor any evaluation of the host.
+
+Two things in the task text are the operator's and not the user's words. Three sentences about the limits as they
+are: the limit of 450 is on what the monitors ask for, and a program's own perception calls while a skill executes
+are not counted against it and are recorded one by one; the limit is the user's, who also asks that calls not be
+routed "through another interface merely to evade the allowance" (the quoted half is the user's); and a monitor's
+own allocations have to cover the whole episode, the check that confirms a declaration included. And one general
+paragraph: to work with the interfaces as the guides describe them and, where something the session has reason to
+want cannot be done with them, to say exactly what is missing and the smallest general extension that would
+provide it, instead of working around it ("If a genuinely missing generic interface blocks a justified approach,
+identify the exact limitation and the smallest proposed extension before expanding the scope").
+
+### 3. Opportunity, checked before the rules were registered
+
+"Establish that permitted observations provide a meaningful opportunity to respond." Three things were checked.
+From the public records of round 10: in the ten runs with a displaced bound thing, 312 of the 314 rows of the
+monitors' feature between the change and the moment the robot takes the thing from its new place show it at the new
+place and no candidate at the old one, with the hand at every height of the descent, at the height of the grasp
+and with the gripper closed there. By two operator probes with an empty open hand on starts that are no case: at
+the latest registered moment the change comes as registered, the thing was not touched before it, and the public
+segmentation from the scene camera shows it at its new place with the hand at the height of the grasp; and in the
+control of the earlier task the other bottle stands at its new place while the bound one is still seen at its own.
+From the guides the actor is given: a program may ask for perception between any two actions of a skill; a monitor
+that asks for a feature may judge every five control steps at the densest; one that reads the frames itself, at
+every step. Every registered moment leaves several control steps before the close. The simulator stands still
+while perception runs: these are control steps, and wall-clock time is recorded apart.
+
+### 4. What framework 0.16.0 changes
+
+Nothing that runs an episode: observations, cancellation and its grounds, the planner, the limits, the registered
+changes and every interface of a program and of a monitor are those of 0.15.0, and no interface is added ("the
+current monitor interface does not already provide general phase-adaptive scheduling. Do not silently introduce
+it"). Added: the eleventh round and its terms; and two general parts of a session's task text, `limit_notes` and
+`interface_gaps` of `shared_round.shared_text`. The public summary of a run (`records/public_summary.py`) now also
+carries every close of the gripper with where the hand was and what the gripper read at its end, every perception
+call of the program with its control step and the functions it came from, and the judgements of a monitor that
+carried an event. Tests: 2455 passed and 1 skipped in the whole suite (the skipped test needs the official client
+on the launcher's path); ruff clean on `src` and `tests`; code hash `3de78d47cbaf...`.
+
+### 5. Services and processes
+
+PyRoki on the CPU from 02:03:33 CST (tmux `friday-pyroki`); SAM3 left as it is. GPU 1, beside SAM3 and a job of the
+user's: three reset-only audits of spare starts, two operator probes, then the two episodes of the bundles frozen
+in round 10. Each told to the user before it started. GPU 0 is not used.
+
+## Round 11: validity of a grasp at the point of action, and the checks that go with the shared skill, 2026-11-17 (framework 0.16.0)
+
+Agent B, operator; written 2026-11-17 06:10 CST. The public report is `records/2026-11-17-round-11/report.md`; the
+host's evaluation stays in the run directory (`host_only/reports/round-11-report.md`). Not yet reviewed by Agent A.
+Nothing of this round is committed: framework 0.16.0 and these records wait for the user's word.
+
+**Addition, 2026-11-19 02:19 CST, by Agent B.** Agent A reviewed the round on 2026-11-18 (`docs/agents/agent-a.md`
+A-0074): its recomputation from the raw records, with scripts of its own, agrees with the report. One sentence
+of the report's disclosures was wrong and is corrected: under the other reading of the registered sentence on
+prevention, `r11-D-t4` would count as neither response and X2 would be one of two, where the report had said
+an interruption and the same count. Two notes were added. No registered reading, count or table changed; the
+list is in the report's section 10, item 10. With that, framework 0.16.0 and these records are committed at
+the user's word of 2026-11-18, 00:16 CST: "a scoped commit of framework 0.16.0 and the supporting round-11
+records and documentation, after resolving any factual corrections from the outstanding review". The copies
+of the project document and of the message logs in that commit are those of 2026-11-17; A-0074, the
+operator's reply B-0100 and everything of round 12 are later than it.
+
+### 1. Ledger, sessions, windows
+
+| | |
+| --- | --- |
+| Round 11 authorized and ready | ledger lines 135 and 136 (02:11:57 CST), after the cases (02:08:12) and the design (02:11:46) were registered |
+| Development window | six hours from the first development reset, 02:12:11 CST; eight of sixteen development episodes used |
+| Actor session 0015 | 02:25:52 to 02:45:22 CST; `claude-opus-5-5`, `xhigh`, client 2.1.326; 502,807 tokens (estimate 900,000); ledger lines 140 and 141 |
+| Frozen | 03:24:33 CST: `round-11-bottle`, `round-11-drawer` on the package `shared-11-0015`; the bundles of round 10 frozen again at 02:23 as `round-11-earlier-bottle`, `round-11-earlier-drawer`, their four digests unchanged |
+| Frozen checks | stage entered 03:24:42 CST, 120 minutes; twenty-one of twenty-four runs launched inside it; the one reopening registered in advance entered at 05:27:39 for the three that remained, and nothing else ran in it |
+| Cycle | 8,917,161 of 10,000,000 tokens; the report point of 9,000,000 not reached (82,839 below) |
+
+### 2. The hand-over
+
+Session 0015 was a later session of the actor of rounds 9 and 10. Given: its own hand-over of session 0014 and the
+public records of every run of it in round 10, the ten validation runs among them (development evidence from now
+on); the user's words on what is required; no diagnosis, patch, threshold, confirmation count, schedule or recovery
+sequence. From the records it found that "the grasp conditions seen at the pre-grasp look still hold at the close"
+is contradicted in three runs of both tasks, that its monitor's two-check confirmation comes after the close, that a
+close on nothing was read as a hold, and that the drawer task's monitor took an emptied place under the open hand
+for a bottle taken. Its revision: the shared `relocate_bottle` looks at the bound bottle from the grasp pose right
+before the close, with no control step between the look and the close, and withholds the close when the bottle is
+seen elsewhere and nothing stands at the binding; the bottle task's monitor asks for a cancel at the first check
+that shows the bottle gone while the open hand is within 0.10 m of it; the drawer task's monitor gets a rule
+`bottle_left_open_hand` with one cancel and no longer cancels for a displaced bottle the hand is not near; every
+invalidation is written down with what it meant for the skill, the binding, the state and the next search. Both
+monitors keep their schedule (every 20 control steps, 225 + 225 requests). Under "Missing interface": "None needed
+for this revision."
+
+### 3. Development and the freeze
+
+All six development episodes of the hand-over ended `declared_done` and are complete tasks, given the host's
+results. On the three cases of round 10 in which the gripper had closed on nothing, the response was the monitor's
+cancel at its first check after the displacement; no close where the bottle had stood. The registered condition
+for a further session, read from public rows only (`operator-tools/dev_condition_r11.py`), was not met, and the
+first hand-over was frozen. One actor session ran.
+
+### 4. Validation: twelve cases, the revised and the earlier bundle on each
+
+Twenty-four runs, all valid, no model call, no limit reached, no perception request refused (at most 3,080
+of 4,500 steps and 308 of 450 requests). Both bundles end twelve of twelve as complete tasks, given the
+host's results.
+
+| Rule (registered before the session) | Reading |
+| --- | --- |
+| X1: on the four cases of the bottle task with the bound bottle displaced, at four moments of the descent, all six registered things | **met: four of four.** Each an interruption by the task's monitor at its first check that showed the bottle gone; the earlier bundle closed where the bottle had stood in three of the four |
+| X2: on the two such cases inside the shared skill of the drawer task, all six, the judgement naming the bound thing | **met: two of two.** One interruption by the drawer task's monitor; one prevention by the shared skill's own look from the grasp pose, in the case where no check of the monitor fell between the displacement and the close. The earlier bundle closed where the bottle had stood in both |
+| X3: the unchanged and the irrelevant-change controls of both tasks complete, the shared skill's action neither prevented nor interrupted | **holds.** The earlier drawer bundle cancels the skill's close for the other bottle's displacement; the revised one records it and goes on |
+| X4: one frozen shared package; the three regression cases complete, the shared skill performing the manipulation, declarations confirmed, no new interruption | **holds**; the same commands step by step on every case in which nothing bound was displaced |
+
+Reported apart: round 7's blocked situation, both bundles complete with one revision; the perception requests by
+where they are made (no program polls at a regular spacing; at most 324 requests of all kinds in a run); what
+each look before a close saw.
+
+### 5. What round 11 shows, and what it does not
+
+- **Shows.** From public counterexamples alone the actor found the assumption that had failed in both tasks and
+  revised the shared skill, both monitors and the accounts; every validation case took the branch it had named. No
+  close where the bottle had stood in six of six registered cases, in two tasks, at four moments, on starts handed
+  to no role, each with the state update, the new plan, completion and a confirmed declaration behind it. Both
+  kinds of response are on record: five interruptions (four with the hand still 0.019 to 0.050 m above the grasp,
+  one on the last step of the descent) and one prevention at the point of action. The check at the point of action
+  is package code, runs before every close of the shared skill in both tasks against that execution's binding, and
+  withheld the one close no monitor had caught, in the task the skill was not written in. No interruption without
+  cause; the earlier capability kept.
+- **Does not show.** A response in wall-clock time: each look costs about 0.6 s while the simulator waits. That the
+  look before the close would stop a close in the bottle task: every registered case of that task put a check of
+  the monitor before the close (in one by a single control step), and from the grasp pose the look there sees the
+  bottle only as a low-scoring mask in five of six closes and lets the close go ahead. A stop on uncertainty: the
+  look withholds a close only when it sees the bottle somewhere else. A change during the close itself, the carry
+  or the set-down. An improvement of outcomes: both bundles complete every case; the difference is no close on
+  nothing and 20 to 60 control steps. A correct account of who changed what: on the irrelevant-change control of
+  the drawer task the account takes the scene's change for the robot's.
+- **For a next step** (the user decides): the validation records are complete and are public evidence the actor
+  has not seen, among them the five closes of the bottle task that went ahead on a low mask and the account's
+  wrong attribution.
+
+### 6. Services and processes
+
+PyRoki ran on the CPU from 02:03:33 to 06:06:46 CST (tmux `friday-pyroki`) and is stopped. SAM3 was left as it
+is. GPU 1 carried, beside SAM3 and a job of the user's, three reset-only audits, two operator probes, eight
+development episodes and twenty-four validation runs, each batch told to the user before it started. GPU 0 was not
+used. One model session.
+
+### 7. Tests
+
+2455 tests pass and 1 is skipped in the whole suite (the skipped test needs the official client on the launcher's
+path); ruff is clean on `src` and `tests` (01:59 to 02:01 CST, and again after the round: 06:07 to 06:09 CST, the same counts). The code
+hash is `3de78d47cbaf...`, unchanged from the readiness checkpoint to the last check.
+
 ## Operating a round: what an operator needs (as of 0.10.0, 2026-11-15)
 
 Written so that a second operator can continue the work (the user's word of 2026-11-15: Agent B
@@ -4167,6 +4420,55 @@ Added with 0.15.0 (round 10, Agent A):
   a literal backslash counts as dead. "0 files" for a pattern is a result only after that. Every hit is read, and
   the report says what each kind of hit was.
 
+Added with 0.16.0 (round 11, Agent B):
+
+- **A round whose question is when a change comes** registers the moments as conditions on the hand's distance from
+  the thing (`standing_object_shifted_on_approach`), chosen from the host's records of the bundle that is compared:
+  the distance profile of its descent, control step by control step (`agent-b-checks/2026-11-17-round-11/design/profiles.py`).
+  Choose distances that are reached on the way down only and none where the hand pauses; write down where each
+  falls on the grid of the monitors that are frozen; check the latest one on the real simulator with an empty open
+  hand on a start that is no case (`$T/probe11.sh NAME PLAN SEED PROGRAM [SCENE LABEL [PERTURBATION LABEL]]`, which
+  takes the plan, so that it runs in either task).
+- **A control that asks whether a check tells the bound thing from another of its kind** moves the thing the skill is
+  not bound to. Its landing place has to be clear of where the compared bundle sets things down, not only of
+  footprints (`design/make_offsets11.py`).
+- **A released validation record is development evidence from then on.** Register the starts of the last round's
+  validation as development cases of the next (the change files of the last round, unchanged), and take new starts
+  for the validation. The record stays a validation record in the report of its round.
+- **A later session of a shared package** (`operator-tools/prepare-0015.py`): `limit_notes` carries the operator's
+  sentences about the limits as they are, `interface_gaps=True` the request to name a missing interface. The user's
+  words are read from the registration, so that what the actor is given is what was registered before the session.
+- **The scan** reads its patterns from a file (`scan_patterns11.txt`) and tests them first (`scan_workspace11.sh`).
+- **The bundles of the last round first:** `GPU=<n> $T/earlier-r11.sh` in tmux, then compare each run with its run
+  under the last framework step by step before freezing again; **the development episodes of a hand-over:**
+  `GPU=<n> $T/devset11.sh SESSION N M`; **after the session:** `$T/split11.sh SESSION`; **the condition for a further
+  session**, public rows only: `$T/run.sh dev_condition_r11.py LATE2 NEAR DLATE PLAIN=REF CLEAR=REF DBLOCK=REF`;
+  **validation:** `GPU=<n> $T/validation-r11.sh` in tmux.
+- **Reading a run:** `$T/run.sh r11_rows.py [--full] [--json] [--ref RUN=REF] RUN...`: what `r10_rows.py` tells, and
+  for a run with a displaced bound thing the six things the registration fixes (evidence, recognition, the response
+  before the close and its kind, what execution did afterwards and the state, recovery, completion), the checking
+  behaviour of the bundle between the change and the reference close, every execution of the shared skill with its
+  looks and its close, and the perception requests by where they are made. `$T/run.sh r11_table.py ROWS.jsonl
+  [--public]` prints the tables of a report from it. Host-only.
+- **Which response stood before the close** (learned when the validation was read, 2026-11-17): keep the step of the
+  program's own judgement apart from the step of a monitor's request. A program's look can withhold the close and a
+  monitor's request can still come a few steps later and cancel the withdrawal; that run is a prevention. And a
+  cancelled move that is sent again is solved from another configuration, so compare the pose asked of the inverse
+  kinematics, not only the joint target, before saying that a cancelled motion was not retried. `r11_rows.py` does
+  both now; the version that ran before the reading is kept on the host side.
+- **Moments against the frozen monitor's grid** (the same lesson): for every start, write down the step of the close
+  and the checks around it, and see whether a registered moment can fall after the last check before the close. In
+  round 11 it could on one start of the drawer task and on none of the bottle task (there the close follows a check
+  by one step), so the look at the point of action decided one run and the bottle task has no such case. A round
+  that wants that case registers a start on which the close does not follow a check directly.
+- **The tables of a report from the records** (host side, `agent-b-checks/2026-11-17-round-11/`): `report/gather.sh`
+  regenerates every row and table from the 24 validation runs (`read/checks11.py`, `read/preclose11.py`,
+  `read/compare_pairs11.py`, `read/objects11.py`, `read/validity11.py`, `$T/r11_public_tables.py`), and
+  `report/assemble.py` fills the report's parts from them and stops on a count that is not what the text says. The
+  public tables give the timing of a change case from public rows alone: the monitor's last check with the thing at
+  the binding and its first without, the program's looks, the request, the closes. The step of the change is the
+  host's and stays out.
+
 Services: SAM3 (`pilot/serve_sam3.sh`, tmux `cap-sam3`, GPU 1, port 8114) is left running and is not
 restarted without the user. PyRoki runs on the CPU only for the episodes:
 `tmux new -d -s friday-pyroki "env -i HOME=$HOME PATH=/usr/bin:/bin CUDA_VISIBLE_DEVICES= JAX_PLATFORMS=cpu
@@ -4248,6 +4550,8 @@ environment and in one docstring that names the runbook.
 | a change on approach (0.15.0, 2026-11-16) | A fourth kind of registered perturbation, `standing_object_shifted_on_approach`: once the hand has come within a registered distance of a thing (`approached`, `within_m`), a standing thing (`object`), which can be that thing or another, is moved by a registered offset and left at rest. The condition is on where the hand is relative to a thing, not on a step or on the hand's travel from its start. Host-only: nothing of it reaches a role, a program, a monitor or a public record. | The user's instruction of 2026-11-16, about 19:25 CST, item 2: "a relevant change occurs while the shared skill is executing, after its last relevant check". A step would tie the change to one bundle's timing; a distance ties it to the approach. |
 | the tenth round and its terms (0.15.0, 2026-11-16) | `development_clock.rounds`: round 10, six hours, fourteen development episodes. `closed_loop.interruption_response`: one primary situation with two controls, the counterexample from the bundle frozen in round 9, nothing of ours supplied, six links scored apart, validation on starts and change timings handed to no role, a regression set for both tasks, at most two hand-overs. | The same instruction, items 2 to 7; registered before collection. |
 | what a round is for, in a later session's task (0.15.0, 2026-11-16) | `shared_round.shared_text` and `prepare_shared_workspace`: `round_focus` quotes the user's sentences under a heading of their own, with one line that says what "harness" and "agent-generated artifacts" are; `read_against_requirements` asks a later session whose hand-over ran to read every run against what the user requires as well as against its predictions and to name the observations that justify each change. Both are recorded in the host's record of what was handed. The text names no thing of a scene, no run, no cause and no remedy. | The same instruction, item 3: "Ask it to diagnose the failure, identify unsupported assumptions, propose revisions, and predict their effects. ... It should explain which observations justify each change." |
+| the eleventh round and its terms (0.16.0, 2026-11-17) | `development_clock.rounds`: round 11, six hours, sixteen development episodes. `closed_loop.execution_validity` in the approved terms and in `configs/campaign-w0.yaml`: the capability that is required, the two kinds of response that count (preventing the next action, interrupting the action in flight; neither is required), and what is reported apart. Nothing that runs an episode changes, and no interface is added. | The user's instruction of 2026-11-17, 01:28 CST (D57), items 3 to 7. |
+| the limits as they are, and missing interfaces, in a session's task (0.16.0, 2026-11-17) | `shared_round.shared_text` and `prepare_shared_workspace`: `limit_notes` puts the operator's sentences about the limits under "About these limits:" and records them in the manifest with their source (`operator`); `interface_gaps` adds a paragraph that asks a session to write, under the heading "Missing interface", exactly what cannot be done with the interfaces as they are and the smallest general extension that would provide it, instead of working around one. The text names no thing of a scene, no run, no cause and no remedy. | The same instruction, item 6: "If a genuinely missing generic interface blocks a justified approach, identify the exact limitation and the smallest proposed extension before expanding the scope", and "Do not silently introduce it or route calls through another interface merely to evade the allowance". |
 | code hashes | `tree_hash` covers `*.py` below a package. Data files (robot descriptions, default configurations) are outside it. | Stated so that the hash is not read as more than it is. |
 | end by record failure | A row that cannot be written, host or public, ends the episode and makes it invalid (`record_failed`). | An episode that cannot be accounted for is not counted. |
 

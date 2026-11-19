@@ -268,6 +268,24 @@ development_clock:
       waiting_counts_once_started: true
       previous_clock_preserved: true
       charges_and_history_retained: true
+    # The user's instruction of 2026-11-17, 01:28 CST (PROJECT.md D57), items 2 to 7: an eleventh round, in
+    # which the actor of rounds 9 and 10 revises what it handed over from the public records of round 10
+    # (`closed_loop.execution_validity`). The bundles frozen in round 10 run first under this framework, one
+    # episode for each task, on cases they ran under the last one (two). For each hand-over six episodes: four
+    # of the second task (unchanged, two change cases of round 10, its irrelevant-change control) and two of
+    # the earlier task (its change case of round 10 and the development case of rounds 7 to 10), for at most
+    # two hand-overs (twelve). Two in reserve. Six hours, as in rounds 9 and 10. Round 10's window ran from
+    # 2026-11-16 20:15:15 to 2026-11-17 02:15:15 CST and stays in the ledger as it is. Registered before
+    # collection, apart from the token allowance.
+    - round: 11
+      date: "2026-11-17"
+      hours: 6
+      development_episodes: 16
+      starts_at: earlier_of_first_actor_session_or_development_reset_after_readiness_checkpoint
+      preparation_counts: false
+      waiting_counts_once_started: true
+      previous_clock_preserved: true
+      charges_and_history_retained: true
 
 # Runbook, section 4, kept by the user's instruction of 2026-11-14 (item 4): after development
 # the frozen checks have 120 minutes and the final report 60, each counted from entering the
@@ -640,6 +658,92 @@ closed_loop:
     hand_overs_at_most: 2
     report_session: false
     validation_window: frozen_checks_stage_of_round_10_with_one_reopening_registered_in_advance
+    session_started_by_a_bundle: false
+  # The user's instruction of 2026-11-17, 01:28 CST (PROJECT.md D57; in full in docs/agents/agent-b.md
+  # B-0093), items 2 to 7, registered before collection. Round 10 showed a monitor's cancel that came when
+  # the descent was over and that was in time on one of two starts. This round asks about validity at the
+  # point of action: "an earlier successful check must not remain authoritative after newer evidence
+  # contradicts it. When permitted evidence shows that the intended grasp is no longer valid, the program
+  # should respond before closing at the invalid target." "Preventing an invalid next action and
+  # interrupting an action already under way are distinct legitimate responses; report which occurs"; an
+  # in-flight cancel is not required. "A stop alone is insufficient." The actor of rounds 9 and 10 gets what
+  # it handed over and the public records of round 10 it may see, the inconsistent responses and the
+  # controls among them; nothing of ours is supplied: "our diagnosis, your interpretation, a patch,
+  # threshold values, a required confirmation count, a monitoring schedule, or a recovery sequence". No
+  # guard architecture is prescribed and no "fresh SAM3 call before every closure". The checks have to go
+  # with the shared skill into both tasks; where they live is the actor's. Validation is on new starts and
+  # on change timings that cover different positions in the monitoring cycle, read with what the frozen
+  # revision really checks, against the bundle of round 10 on the same terms. Perception speed,
+  # replacement models and phase-adaptive allocation of requests stay deferred; nothing is routed through
+  # another interface to evade the allowance. Round 10's criteria and verdict stay.
+  execution_validity:
+    round: 11
+    date: "2026-11-17"
+    tasks: ["libero_goal_swap:0", "libero_goal_swap:2"]
+    plans: [drawer-collection, bottle-on-cabinet-collection]
+    source_package: the_registered_package_of_round_10
+    actor: the_actor_of_rounds_9_and_10
+    handed:
+      - its_previous_artifacts
+      - permitted_public_records_of_round_10_with_the_inconsistent_responses_and_the_controls
+    diagnosis_interpretation_patch_thresholds_confirmation_count_schedule_or_recovery_sequence_supplied: false
+    released_validation_records_become: development_evidence_with_their_original_status_kept_in_the_historical_report
+    next_validation_uses: newly_registered_cases
+    capability_required: an_earlier_successful_check_does_not_stay_authoritative_after_newer_evidence_contradicts_it
+    response_required_before: closing_at_the_invalid_target
+    legitimate_responses_reported_apart: [preventing_the_invalid_next_action, interrupting_the_action_under_way]
+    in_flight_cancel_required: false
+    a_stop_alone_counts: false
+    after_a_stop_verified:
+      - state_updates
+      - justified_continuation_or_replanning
+      - task_completion
+      - object_protection
+      - correct_completion_declaration
+    guard_architecture_prescribed: false
+    fresh_perception_call_before_every_closure_required: false
+    validity_or_uncertainty_established_by: the_agent_generated_artifacts
+    criteria_and_verdict_of_round_10: unchanged
+    shared_manipulation_tested_in: ["libero_goal_swap:2", "libero_goal_swap:0"]
+    checks_read_in_each_task: [actually_run, apply_to_the_current_target_and_situation]
+    whole_task_monitors_required_identical: false
+    where_reusable_checks_live: decided_by_the_actor
+    recorded_for_an_invalidated_condition: [current_skill, object_binding, state_estimate, subsequent_plan]
+    validation_starts_and_change_timings: newly_registered_covering_different_positions_in_the_monitoring_cycle
+    results_read_with: the_actual_checking_behaviour_of_the_frozen_revision
+    observation_opportunity_established_before_registration: true
+    controls_of_the_change: [unchanged, irrelevant_change]
+    frozen_before_validation: true
+    compared: previous_and_revised_bundles_on_the_same_interfaces_limits_and_registered_situations
+    bundles_on_each_case: 2
+    regression_tasks: ["libero_goal_swap:0", "libero_goal_swap:2"]
+    reported_apart:
+      - when_relevant_evidence_became_available
+      - when_an_invalid_or_uncertain_condition_was_recognized
+      - closure_prevented_or_cancellation_requested
+      - what_execution_did_afterward
+      - recovery_completion_object_effects_and_declarations
+    controlled_relocation: allowed
+    later_recovery_erases_an_earlier_violation: false
+    earlier_bundles_registrations_and_results: kept
+    deferred:
+      - perception_speed_optimization
+      - replacement_models
+      - phase_adaptive_request_allocation
+      - episode_budgets_scaled_by_planned_subtasks
+    monitor_interval_or_confirmation_count_treated_as_fixed: false
+    phase_adaptive_scheduling_introduced: false
+    calls_routed_through_another_interface_to_evade_the_allowance: false
+    a_missing_generic_interface: exact_limitation_and_smallest_extension_reported_before_any_expansion
+    perception_latency_recorded_apart_from_control_time: true
+    motion_smoothness: recorded_as_an_unconfirmed_observation
+    per_episode_limits:
+      step_budget: 4500
+      perception_requests_per_episode: 450
+    automatic_extension_of_limits: false
+    hand_overs_at_most: 2
+    report_session: false
+    validation_window: frozen_checks_stage_of_round_11_with_one_reopening_registered_in_advance
     session_started_by_a_bundle: false
 
 # Decision 6 is the scope of the first implementation; it is recorded in the framework

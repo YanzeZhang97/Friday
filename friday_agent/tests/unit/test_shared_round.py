@@ -175,6 +175,39 @@ def test_a_later_session_can_be_told_what_the_round_is_for_in_the_users_words_an
         _told(revision=True, refused=True, read_against_requirements=True)
 
 
+NOTES = (
+    "The limit on perception requests is on what the monitors of an episode ask for.",
+    "Every perception call is in the record with its wall-clock time.",
+)
+
+
+def test_a_session_can_be_told_more_about_the_limits_as_they_are_and_asked_to_name_what_an_interface_lacks():
+    """The instruction of 2026-11-17, 01:28 CST (PROJECT.md D57), item 6: "The actor may revise choices supported by
+    the existing documented interface and evidence, within the approved limits. ... If a genuinely missing generic
+    interface blocks a justified approach, identify the exact limitation and the smallest proposed extension before
+    expanding the scope." The notes are the operator's sentences about the limits as they are; the request to name a
+    missing interface is general. Neither names a thing, a run, a cause, a value or a remedy."""
+    raw = _told(revision=True, limit_notes=NOTES, interface_gaps=True)
+    flat, plain = " ".join(raw.split()), _told(revision=True)
+
+    assert "About these limits:" in raw and all(f"- {text}" in raw for text in NOTES)
+    assert raw.index("The limits of an episode") < raw.index("About these limits:") < raw.index("## The monitor and the end of an episode")
+    assert "Work with the interfaces as the guides describe them." in flat
+    assert "do not work around it" in flat and "under the heading **Missing interface**" in flat
+    assert "exactly what cannot be done and the smallest general extension that would provide it" in flat
+    assert "hand over what the interfaces as they are support" in flat
+    assert raw.index("About these limits:") < raw.index("Work with the interfaces as the guides describe them.")
+    # Without them a session reads what it read before, to the letter.
+    for words in ("About these limits", "Missing interface", "Work with the interfaces as the guides describe them"):
+        assert words not in plain
+    assert _told(revision=True, limit_notes=(), interface_gaps=False) == plain
+    # Each can be told alone, and to a first session too.
+    assert "About these limits:" in _told(limit_notes=NOTES) and "Missing interface" not in _told(limit_notes=NOTES)
+    assert "Missing interface" in _told(interface_gaps=True) and "About these limits" not in _told(interface_gaps=True)
+    with pytest.raises(ValueError, match="a note on the limits is a sentence"):
+        _told(limit_notes=("",))
+
+
 def test_the_guide_says_how_a_task_takes_a_shared_skill_and_what_a_task_may_not_do():
     flat = " ".join(shared_round.shared_guide(("arm.py", "checks.py")).split())
 
@@ -472,6 +505,23 @@ def test_what_a_round_is_for_is_written_into_the_task_and_kept_in_the_hosts_reco
     with pytest.raises(ValueError, match="runs of its own hand-over"):
         _prepared(stage, tmp_path, "0008", read_against_requirements=True)
     assert not (stage.where.workspaces / "dev-0008-actor").exists()  # refused before anything is written
+
+
+def test_the_notes_on_the_limits_are_written_into_the_task_and_kept_in_the_hosts_record_of_what_was_handed(tmp_path):
+    stage = Stage(tmp_path)
+    _registered(stage, tmp_path)
+    _handed_over(stage, tmp_path)
+    kept = stage.where.host_only / "dev" / "0005" / "actor_out"
+
+    handed = _prepared(stage, tmp_path, "0006", previous_out=kept, limit_notes=NOTES, interface_gaps=True)
+
+    told = (handed.workspace / "task.md").read_text()
+    assert all(f"- {text}" in told for text in NOTES) and "**Missing interface**" in told
+    assert handed.manifest["limit_notes"] == [{"text": text, "source": "operator"} for text in NOTES]
+    assert handed.manifest["interface_gaps"] is True
+    plain = _prepared(stage, tmp_path, "0007", previous_out=kept)
+    assert plain.manifest["limit_notes"] == [] and plain.manifest["interface_gaps"] is False
+    assert "About these limits" not in (plain.workspace / "task.md").read_text()
 
 
 def test_a_session_without_a_shared_skill_runs_its_declaration_as_it_handed_it_over(tmp_path):

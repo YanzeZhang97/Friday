@@ -1,0 +1,336 @@
+{
+ "against_the_package_it_was_given": {
+  "changed": [
+   "approach_move",
+   "attribute_move",
+   "look_bottles",
+   "look_bound",
+   "reloc_text",
+   "relocate_bottle",
+   "relocate_candidates",
+   "relocate_completion",
+   "relocate_execute",
+   "relocation_facts"
+  ],
+  "earlier": "standing_bottle_relocation",
+  "files": {
+   "earlier": [
+    "bottle_relocation.py"
+   ],
+   "revised": [
+    "bottle_relocation.py"
+   ]
+  },
+  "identical": [
+   "attribute",
+   "best_standing_near",
+   "best_yaw",
+   "bottle_like",
+   "bottle_list",
+   "bottle_top",
+   "bottle_view",
+   "bound_bottle",
+   "cancel_reason",
+   "carry_plan",
+   "carry_things",
+   "clear_height",
+   "cloud_stats",
+   "compute_changes",
+   "distance",
+   "entry_of",
+   "exec_status",
+   "fget",
+   "gripper_cmd",
+   "horizontal",
+   "ik_cached",
+   "ik_joints",
+   "ik_seed_text",
+   "ik_seeds",
+   "is_moved",
+   "item_of",
+   "joint_margin",
+   "move",
+   "near_any",
+   "note",
+   "par",
+   "past",
+   "path_dist",
+   "place_things",
+   "posture",
+   "put_back",
+   "qmul",
+   "qnormalize",
+   "quantile",
+   "quat_angle_deg",
+   "read_state",
+   "release_and_clear",
+   "reloc_binding",
+   "relocate_carry_clear",
+   "relocate_deviation",
+   "relocate_place_clear",
+   "relocate_place_tried",
+   "relocate_predict",
+   "relocate_predict_hand",
+   "relocate_predict_placed",
+   "relocate_reachable",
+   "relocate_upright",
+   "return_to_start",
+   "robot_changes",
+   "rounded",
+   "rounded_stats",
+   "same_joints",
+   "score_key",
+   "seg_dist",
+   "segment_list",
+   "set_down_level",
+   "set_down_raised",
+   "status",
+   "steps_left",
+   "summarize",
+   "surface_dz_of",
+   "thing_near_path",
+   "tilted",
+   "xy_of",
+   "yaw_margin",
+   "yawed_down"
+  ],
+  "lines": {
+   "changed_earlier": 487,
+   "changed_revised": 564,
+   "earlier_in_all": 1902,
+   "identical": 1098,
+   "new": 154,
+   "removed": 0,
+   "revised_in_all": 2175
+  },
+  "new": [
+   "grasp_account",
+   "interrupt_account",
+   "invalidation_followup",
+   "invalidation_lines",
+   "invalidation_short",
+   "rec_invalidation",
+   "record_invalidation",
+   "steps_used"
+  ],
+  "removed": [],
+  "revised": "standing_bottle_relocation",
+  "statements_at_the_top_level": {
+   "earlier_only": 1,
+   "in_both": 55,
+   "revised_only": 6
+  }
+ },
+ "package": {
+  "files": [
+   "bottle_relocation.py"
+  ],
+  "label": "shared-11-0015",
+  "manifest_sha256": "644d0a1cc2eff641eef9d2b36596465c501ad12b2a78f12496dd6e0ff8e02375",
+  "model_entries_sha256": "904169e7e34d7ea40654f8ce786fde69a8cb94cf79152552eab33b4dbe4ab854",
+  "name": "standing_bottle_relocation"
+ },
+ "parts_against_the_last_hand_over": {
+  "bottle": {
+   "monitor.py": {
+    "functions": {
+     "changed": [
+      "monitor"
+     ],
+     "identical": 0,
+     "new": [],
+     "removed": []
+    },
+    "lines": {
+     "earlier": 337,
+     "revised": 356
+    },
+    "top_level_statements": {
+     "earlier": 1,
+     "identical": 1,
+     "revised": 1
+    }
+   },
+   "monitor_spec.json": {
+    "check_schedule": {
+     "earlier": {
+      "confirm_hold_steps": 10,
+      "deadline_s": null,
+      "every_n_steps": 20
+     },
+     "revised": {
+      "confirm_hold_steps": 10,
+      "deadline_s": null,
+      "every_n_steps": 20
+     }
+    },
+    "features": {
+     "earlier": [
+      {
+       "camera": "agentview",
+       "max_requests": 225,
+       "name": "bottle",
+       "prompt": "wine bottle"
+      },
+      {
+       "camera": "agentview",
+       "max_requests": 225,
+       "name": "bowl",
+       "prompt": "bowl"
+      }
+     ],
+     "revised": [
+      {
+       "camera": "agentview",
+       "max_requests": 225,
+       "name": "bottle",
+       "prompt": "wine bottle"
+      },
+      {
+       "camera": "agentview",
+       "max_requests": 225,
+       "name": "bowl",
+       "prompt": "bowl"
+      }
+     ]
+    },
+    "same_bytes_as_the_last_hand_over": false,
+    "sha256": "b38732ac1113107b98210a9a5ae1d2898f71bb03af8bddcb4c142303e5757ef1",
+    "window_and_conditions": {
+     "changed": {},
+     "new": {
+      "grip_held_min": 0.1,
+      "hand_going_m": 0.1
+     },
+     "removed": []
+    }
+   },
+   "program.py": {
+    "functions": {
+     "changed": [
+      "conclude"
+     ],
+     "identical": 33,
+     "new": [],
+     "removed": []
+    },
+    "lines": {
+     "earlier": 894,
+     "revised": 913
+    },
+    "top_level_statements": {
+     "earlier": 40,
+     "identical": 40,
+     "revised": 40
+    }
+   },
+   "skill_model.json": {
+    "same_bytes_as_the_last_hand_over": false,
+    "sha256": "deabd28d871dbac3e4c7a060df23dce23287c411d5b37534e75f87ee5e6efa11"
+   }
+  },
+  "drawer": {
+   "monitor.py": {
+    "functions": {
+     "changed": [
+      "judge_bottles"
+     ],
+     "identical": 26,
+     "new": [],
+     "removed": []
+    },
+    "lines": {
+     "earlier": 1006,
+     "revised": 1060
+    },
+    "top_level_statements": {
+     "earlier": 1,
+     "identical": 1,
+     "revised": 1
+    }
+   },
+   "monitor_spec.json": {
+    "check_schedule": {
+     "earlier": {
+      "confirm_hold_steps": 10,
+      "deadline_s": null,
+      "every_n_steps": 20
+     },
+     "revised": {
+      "confirm_hold_steps": 10,
+      "deadline_s": null,
+      "every_n_steps": 20
+     }
+    },
+    "features": {
+     "earlier": [
+      {
+       "camera": "agentview",
+       "max_requests": 225,
+       "name": "handle",
+       "prompt": "gray horizontal drawer handle"
+      },
+      {
+       "camera": "agentview",
+       "max_requests": 225,
+       "name": "bottle",
+       "prompt": "wine bottle"
+      }
+     ],
+     "revised": [
+      {
+       "camera": "agentview",
+       "max_requests": 225,
+       "name": "handle",
+       "prompt": "gray horizontal drawer handle"
+      },
+      {
+       "camera": "agentview",
+       "max_requests": 225,
+       "name": "bottle",
+       "prompt": "wine bottle"
+      }
+     ]
+    },
+    "same_bytes_as_the_last_hand_over": false,
+    "sha256": "e269a258b5b0770ed77f831af13c091db2bb1b20f72a4a874bf41a59272977ee",
+    "window_and_conditions": {
+     "changed": {},
+     "new": {
+      "left_min_m": 0.06
+     },
+     "removed": []
+    }
+   },
+   "program.py": {
+    "functions": {
+     "changed": [
+      "conclude",
+      "conclude_inner",
+      "failed_places"
+     ],
+     "identical": 56,
+     "new": [],
+     "removed": []
+    },
+    "lines": {
+     "earlier": 1369,
+     "revised": 1409
+    },
+    "top_level_statements": {
+     "earlier": 30,
+     "identical": 30,
+     "revised": 30
+    }
+   },
+   "skill_model.json": {
+    "same_bytes_as_the_last_hand_over": false,
+    "sha256": "a3c11bb1dfcd46aa95d8150157f699666c87adb354f268b5ea7e164b6d726b18"
+   }
+  }
+ },
+ "shared_skills": [
+  "relocate_bottle"
+ ],
+ "what": "the host's static records of what actor session 0015 handed over (framework 0.16.0), against what the same actor handed over in session 0014: nothing is run to make them. Functions are compared by their syntax trees, files by their bytes"
+}

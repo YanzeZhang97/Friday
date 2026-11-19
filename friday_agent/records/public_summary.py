@@ -148,12 +148,51 @@ def summarise(public_dir, source_file=None, shared=()):
             entry["requests"] += 1
             entry["valid"] += int(bool(r.get("valid")))
             entry["sources"][str(r.get("source"))] = entry["sources"].get(str(r.get("source")), 0) + 1
+    # Since 2026-11-17 (round 11): what a reading of "validity at the point of action" needs from the public rows.
+    # Every close of the gripper with where the hand was and what the gripper read when the close ended; every
+    # perception call of the program with the control step it was made at and the functions it came from, apart
+    # from the monitors' feature requests; every judgement of a monitor that carried an event, with its step.
+    origin = {r["call_index"]: r for r in rows if r.get("event") == "call_origin"}
+
+    def by(call):
+        return ">".join(name for name, _ in (origin.get(call) or {}).get("by", []))
+
+    def data(value):
+        return value["$array"]["data"] if isinstance(value, dict) and "$array" in value else value
+
+    closing = {}
+    for r in steps:
+        if r.get("action") == "close_gripper":
+            closing.setdefault(r["call_index"], []).append(r)
+    closes = []
+    for call, its in sorted(closing.items()):
+        hand = data(its[0]["observation"]["robot_state"]["end_effector_poses"]["primary"]["position"])
+        closes.append({"call_index": call, "by": by(call), "first_step": its[0]["step_index"], "steps": len(its), "hand_xyz": [round(float(v), 4) for v in hand],
+                       "gripper_reading_at_end": round(float(its[-1]["observation"]["robot_state"]["gripper_positions"]["primary"]), 3)})
+    looks = []
+    for c in prog.get("calls", []):
+        if c.get("tool") in ("segment_text", "segment_points", "localize_object", "generate_grasps"):
+            stack = by(c["index"])
+            first = stack.split(">")[0]
+            looks.append({"call_index": c["index"], "tool": c["tool"], "step_index": (origin.get(c["index"]) or {}).get("step_index"), "by": stack,
+                          "inside_an_executed_skill": first.endswith("_execute") or first in ("finish", "wb_finish"), "wall_ms": round((c.get("duration_s") or 0) * 1000, 1)})
+    events = [{"step_index": r["step_index"], "monitor": r.get("monitor"), "request": r.get("request"), "deviation_events": r.get("deviation_events")}
+              for r in rows if r["record"] == "monitor" and r.get("deviation_events")]
     return {
         **({"execution": execution(rows, source_file, shared)} if source_file is not None else {}),
         "planner": planner_summary(rows),
         "monitor_judgements": judged,
         "monitor_requests": asked,
         "monitor_features": features,
+        "monitor_judgements_with_events": events[:40],
+        "monitor_judgements_with_events_in_all": len(events),
+        "gripper_closes": closes,
+        "program_perception_calls": looks,
+        "perception_by_path": {
+            "monitor_feature_requests": sum(entry["requests"] for entry in features.values()),
+            "program_inside_an_executed_skill": sum(1 for entry in looks if entry["inside_an_executed_skill"]),
+            "program_observing_searching_checking": sum(1 for entry in looks if not entry["inside_an_executed_skill"]),
+        },
         "source": "public record only",
         "framework": manifest["framework"],
         "upstream": manifest["upstream"],

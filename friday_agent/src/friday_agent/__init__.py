@@ -353,8 +353,34 @@ a program and of a monitor are those of 0.14.0, so a bundle frozen under
   and to name the observations that justify each change
   (``read_against_requirements``). The text names no thing of a scene, no
   run, no cause and no remedy.
+
+Version 0.16.0 (2026-11-17) is for the round on the validity of a grasp at
+the point of action and on the checks that go with the shared skill (the
+user's instruction of 2026-11-17, 01:28 CST; PROJECT.md D57; in full in
+docs/agents/agent-b.md B-0093; ``closed_loop.execution_validity``, round 11).
+Everything in it is the framework's, and nothing that runs an episode is
+changed: observations, cancellation and its grounds, the planner, the
+limits, the perturbations and every interface of a program and of a monitor
+are those of 0.15.0, so a bundle frozen under 0.15.0 behaves under 0.16.0
+as it did. No interface is added: the monitor interface has no
+phase-adaptive scheduling, and none is introduced.
+
+- An eleventh development round of six hours and sixteen episodes, and the
+  terms of the round, registered before collection: the capability that is
+  required, the two kinds of response that are legitimate and are reported
+  apart, what is verified after a stop, the checks in both tasks, validation
+  on new starts and on change timings that cover different positions in the
+  monitoring cycle, what stays deferred.
+- A session that revises a shared package can be told more about the limits
+  as they are, in sentences of the operator that say what a limit counts
+  and what it does not (``limit_notes`` of
+  :func:`friday_agent.shared_round.shared_text`), and can be asked to work
+  with the interfaces as the guides describe them and to name exactly what
+  is missing, with the smallest general extension, where they do not carry
+  what it has reason to want (``interface_gaps``). Neither names a thing of
+  a scene, a run, a cause, a value or a remedy.
 """
 
-FRAMEWORK_VERSION = "0.15.0"
+FRAMEWORK_VERSION = "0.16.0"
 
 __all__ = ["FRAMEWORK_VERSION"]
