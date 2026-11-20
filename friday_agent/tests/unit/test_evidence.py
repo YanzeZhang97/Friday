@@ -163,3 +163,55 @@ def test_the_digests_of_a_set_of_episodes_are_written_with_an_index_of_one_line_
     assert "does not say whether a task succeeded or whether an event was right" in " ".join(index.split())
     with pytest.raises(ValueError, match="named by letters"):
         write_digests(tmp_path / "other", {"../outside": first})
+
+
+def test_the_executions_of_a_named_skill_are_listed_one_line_each_with_their_bindings(tmp_path):
+    """Framework 0.18.0 (the user's instruction of 2026-11-19, PROJECT.md D59, item 3: "Experience should generalize
+    through relevant scene and action properties where supported"). What a model learns of a skill across episodes
+    needs the binding of every execution beside its outcome; the digests of the episodes hold the outcome only.
+    The table restates rows of the planner's trace and nothing else."""
+    first = _planned_episode(tmp_path, "one")
+    second = _planned_episode(tmp_path, "two")
+
+    written = write_digests(tmp_path / "evidence", {"0009": first, "0010": second}, executed=("raise_arm",))
+
+    assert written == ["0009.json", "0010.json", INDEX_FILE, "executed-raise_arm.csv"]
+    lines = (tmp_path / "evidence" / "executed-raise_arm.csv").read_text().splitlines()
+    comment = [line for line in lines if line.startswith("#")]
+    header, rows = [line for line in lines if not line.startswith("#")][0].split(","), [line.split(",") for line in lines if not line.startswith("#")][1:]
+    assert "restates rows of the planner's trace" in " ".join(comment) and "not a judgement of the host" in " ".join(comment)
+    assert header[:5] == ["episode", "bundle", "started_at_step", "ended_at_step", "control_steps"]
+    assert header[5:] == ["by", "execution", "reason", "judgement", "completion", "deviations", "angle", "angle_difference"]
+    assert [row[0] for row in rows] == ["0009", "0010"] and {row[1] for row in rows} == {"A"}
+    for row in rows:
+        told = dict(zip(header, row, strict=True))
+        assert told["by"] == "0.05" and told["execution"] == "done" and told["judgement"] == "as_predicted" and told["deviations"] == "0"
+        assert told["angle"] == "confirmed" and 0.0 <= float(told["angle_difference"]) <= 0.02
+        assert int(told["ended_at_step"]) - int(told["started_at_step"]) == int(told["control_steps"]) > 0
+    # Without the option nothing more is written than before, and a skill that never ran gives a table without rows.
+    assert write_digests(tmp_path / "plain", {"0009": first}) == ["0009.json", INDEX_FILE]
+    write_digests(tmp_path / "none", {"0009": first}, executed=("no_such_skill",))
+    assert [line for line in (tmp_path / "none" / "executed-no_such_skill.csv").read_text().splitlines() if not line.startswith("#")][1:] == []
+    with pytest.raises(ValueError, match="named by"):
+        write_digests(tmp_path / "bad", {"0009": first}, executed=("../x",))
+
+
+def test_nothing_a_row_holds_besides_the_named_fields_reaches_the_table_of_executions(tmp_path):
+    public = _planned_episode(tmp_path)
+    path = public / f"{PUBLIC_RECORD}.jsonl"
+    polluted = []
+    for line in path.read_text().splitlines():
+        row = json.loads(line)
+        if isinstance(row.get("planner"), dict):
+            row["planner"].update(task_success=True, withheld_observation={"thing_pos": [0.1, 0.2, 0.3]}, bddl_path="/host/scene.bddl", seed=7)
+            for effect in row["planner"].get("effects") or []:
+                effect["sim_state"] = [1, 2, 3]
+        polluted.append(json.dumps(row))
+    path.write_text("\n".join(polluted) + "\n")
+
+    write_digests(tmp_path / "digests", {"0001": public}, executed=("raise_arm", "press"))
+
+    text = "".join(file.read_text() for file in (tmp_path / "digests").glob("executed-*.csv"))
+    for word in ("task_success", "withheld_observation", "sim_state", "bddl_path", "/host/scene.bddl", "seed", str(tmp_path)):
+        assert word not in text, word
+

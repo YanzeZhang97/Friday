@@ -1,0 +1,82 @@
+# standing_bottle_relocation (session 0017)
+
+One source, `bottle_relocation.py`, is loaded before each task's `program.py`. Nothing runs at load. It holds:
+- the shared skill **`relocate_bottle`**: its entry in `skill_model.json` and every function the entry names;
+- the helpers both tasks call: motion, gripper, perception (agentview, hand camera, **0017:** the whole frame as 1.5 cm cells), solver, change attribution, and the accounts.
+
+Both tasks take the skill by name: drawer ("Open the middle layer of the drawer") and bottle ("Put the wine bottle on the top of the drawer").
+**verified** = a record shows it (`<task> <episode> step <n>`); **hypothesis** = no record shows it yet. Assumptions: `assumptions.md` (A30-A37 new in 0017).
+
+## What a task must provide
+- **Five functions the skill calls (0017).** Each task defines all five; the package does not.
+  - `task_bottles(facts)` → the bottles to move: `[{x, y, top, standing, bottom?, score?}]`.
+  - `task_place_spec(facts, bottle)` → **new (replaces task_places / task_place_tried)**: `{surface, surface_z (None: measured in the frame), region [x_lo, x_hi, y_lo, y_hi], exclude [{name, x_min, x_max, y_min, y_max}], step, reach [r_lo, r_hi], min_inset, seeds [[x, y, set-downs that stood, records]], experience {gap_cell, gap_disk, inset, reach, carry_max, unknown_ring_max, records}}`; None when the task has no region.
+  - `task_place_clear(facts, binding)` → a status (required, geometry: drawer, swept volume and things the bottle prompt returns; bottle, inside the top's extents).
+  - `task_predict(facts, binding)` → the task's own predicted facts after a relocation.
+  - `task_carry_things(facts)` → the things to pass over: `[{name, x, y, top, box?}]`.
+- **Facts.** `joints`; `bottles` (x, y, top, standing, lying, bottom optional); `moved` and `placed` (from `relocation_facts`; `placed` is also predicted by `relocate_predict_placed`); `changes`; optionally `holding_handle` and `ee`.
+- **State.** The task sets `STATE["start"]` at its first observation and adds 1 to `STATE["observations"]` at each, before it computes `changes`.
+
+## The shared skill `relocate_bottle` (declared `"pool": true`, 0017)
+
+| part | function | what it does |
+| --- | --- | --- |
+| candidates (pool) | `relocate_candidates` → `place_pool` → `pool_binding` | For each bottle of `task_bottles`: up to 6 places (3 each for two bottles, 2 for three), distinct by 0.05 m, ranked; the bottles' lists interleaved; at most 6 bindings, each with its own `cost_steps` (`place_cost`), then up to 16 `rejected` entries with their reasons. After a failed relocation of a bottle at the same spot: its first place with the other turn first and a grasp 8 mm lower (as before). |
+| reachable (required, solver) | `relocate_reachable` | IK at the neck and the set-down (and the raised carry); margin > 0.10 rad. Cached answers. |
+| place_clear (required, geometry) | `relocate_place_clear` | delegates to `task_place_clear` |
+| **place_observed (required, geometry, new)** | `relocate_place_observed` | judged now on the frame's cells and the facts (`place_frame`, `place_eval`, `place_verdict`): footprint ≥ 0.85 seen supported and nothing higher, body gap ≥ 0.005 to bottles / planned places, ≥ 0.02 to occupied cells, inset ≥ the task's minimum. Unknown with no cells |
+| place_tried (advisory, learned) | `relocate_place_tried` | holds for class `observed`; fails for `failed_here`; unknown otherwise (never a success estimate for an untried place) |
+| **place_similar (advisory, hypothesis, new)** | `relocate_place_similar` | holds for classes observed/similar (measures within the records' range), unknown otherwise |
+| upright, carry_clear (advisory) | `relocate_upright`, `relocate_carry_clear` | unchanged |
+| effects | `relocate_predict` (+`task_predict`), `relocate_predict_placed`, `relocate_predict_hand` | unchanged; `placed` now also feeds `place_observed` and the next generation (planned occupancy, A34) |
+| execute | `relocate_execute` → `relocate_bottle`, `return_to_start` | unchanged motion and gate (A25); **0017:** the record keeps `place_class` and `place_measures` of the executed binding |
+| completion / deviation | `relocate_completion` / `relocate_deviation` | unchanged |
+
+### Generation (`place_pool(facts, b, spec, per_bottle, failed_here, both, seed)` → `(pool, rejected, gen)`)
+1. `place_frame`: `scene_cells(lo, hi)`. The whole agentview frame (`mask_to_point_cloud(depth > 0)`) is cropped to the region ± 0.16 m and z from the table to 0.6, and binned in 1.5 cm cells that keep their highest point. At most 100000 points are read; the result is cached per observation. Not perception calls (task.md). Adapted from the reference, excerpt 1.
+   - The surface height comes from `task_place_spec` or the 0.25 quantile of the region's cells.
+   - Known bottles and planned places become disks (`place_disks`); their cells and those of the bound bottle are `skip`.
+   - Cell states (`cell_state`): support (within 6 mm), occupied, below, unknown (no point; never free).
+2. Candidates: the task's seeds plus a grid (`step`, at most 200 points), less the `exclude` boxes and the reach band. Then `place_eval` + `place_verdict` (as `place_observed`).
+3. Class (`place_class`): observed / similar / untested / failed_here (`place_failures`: a failed relocation's place, unless an invalidation explains it). Score (`place_score`): gap, inset, unknown ring, carry. Order (`place_key`): class, then set-downs at the seed, then score. Distinct by 0.05 m.
+4. Solver in that order (`place_yaw`: +90 first, -90 only when +90 fails or after a failure of this bottle) until `per_bottle` places, at most 30 solver calls in the call and 240 in the episode (`STATE["ik_calls"]`, `gen_ik`).
+5. Records: `STATE["generations"]` (last 12: frame size, surface z, grid size, rejected by reason, duplicates, solver calls, pool with class, place, gaps, inset, turn, lift); stdout `scene_cells ...`, `place_pool ...`; the planner's `generation` rows.
+- **Evidence.**
+  - **verified**: the frames the thresholds rest on: 0076 step 0 (table -11 mm, cream cheese +7, plate rim +5..+8, stove +13) and 0086 step 0 (top 215-216 mm). The seeds' outcomes: drawer (0.61, 0.25) about 40, (0.66, 0.31) 8, (0.58, 0.27) 1 (0078 step 1543); bottle about 60 at the rule point.
+  - **hypothesis**: everything the generator does in an episode. It has never run, and no record places a bottle at a place a record did not use.
+- **Never tried.** A thing on the cabinet top; a cluttered table where all seeds are occupied; three bottles; depth frames under another name than `depth_m` / `depth`.
+
+### Execution (unchanged since 0016; control steps sent by `move` / `gripper_cmd` / `move_to_joints`)
+1. Approach and look from the pre-grasp (`approach_move`, `look_bound`). Re-aim at 0.015-0.04 m.
+2. Descent. A monitor cancel stops the move, and a look decides what follows.
+3. Gate before the close (`grasp_gate`): present → close; moved → no close (`grasp_invalid`); unverified → relook from above, a second descent only on present.
+4. Grasp, lift, `carry-start` look, carry, set-down, release, return.
+- **Returns.**
+  - `done` (placed);
+  - `cancelled`/`bottle_moved`;
+  - `failed`: `grasp_invalid`, `grasp_unverified`, missed, lost, aborted.
+- **verified**:
+  - the gate: bottle 0082-0084, 0088, 0089, 0091 and drawer 0078/0079 stopped every close at a bottle that had left; 19 runs show "closes at an invalid target: 0";
+  - the hand camera's `elsewhere`: drawer 0078 step 286;
+  - the hand camera's `near` has never been exercised.
+
+## Helpers a task calls
+- **`pool_account()`** (new) → text: generation calls, the generator's solver calls, rejections by reason, the last pool, and every executed relocation with its place, class and result. Reads `STATE["generations"]` and `report["bottle"]["relocations"]`; changes nothing. Called in both tasks' `conclude` (requirement stable_relocation). Hypothesis (never run).
+- **`grasp_account()`, `interrupt_account()`, `invalidation_lines(history)`**: unchanged. **verified**: "held" in all 19 runs of 0074-0092.
+- **`relocation_facts(bottles)`** → `(moved, placed)`. Unchanged; **verified** in both tasks.
+- **`compute_changes`** (drawer `changes`) and **`attribute_move(from, to, path, standing=False)`** (both tasks).
+  - **0017 (A30)**: for a standing thing that stands again, "scene" when all of these hold (`invalidation_explains`, `low_travel`):
+    - an invalidation since the previous observation (`obs`, no close: `closed` false) has its binding at `from`;
+    - its look saw a bottle within 0.08 m of `to`;
+    - the hand's sideways travel below z 0.20 within 0.10 m of `from` was < 0.02 m.
+    - `seen_at` says so.
+  - Evidence of need: drawer 0078 (account "violated" for the scene's 0.10 m move). Hypothesis that it fixes it.
+  - The 0016 sightings rule: **verified** drawer 0080.
+- **Perception, motion, gripper, solver, other**: unchanged.
+  - `best_yaw` is kept; the generator uses `place_yaw`.
+  - `ik_joints` now counts calls in `STATE["ik_calls"]`.
+  - `record_invalidation` now records `obs`; a `closed_at_invalid` entry gets `closed`.
+
+## Shared state
+- `STATE`: as in 0016 plus **cells_cache, ik_calls, gen_ik, generations** (0017); invalidations carry `obs` and `closed`.
+- Also `report`, `FLAGS`, `FRAME`, `GRASP_Q`. The new constants, each with its record, are at the head of the source (LOW_Z … CLASS_ORDER).

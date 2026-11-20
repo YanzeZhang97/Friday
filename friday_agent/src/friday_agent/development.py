@@ -1419,8 +1419,13 @@ def run_actor(
     home: RoleHome | None = None,
     wall_clock_s: float = ACTOR_WALL_CLOCK_S,
     estimate_tokens: int = ACTOR_ESTIMATE_TOKENS,
+    stop_margin_tokens: int = 0,
 ) -> dict[str, Any]:
-    """Run the actor session of ``session`` and take what it wrote. Returns the host's summary (host-only)."""
+    """Run the actor session of ``session`` and take what it wrote. Returns the host's summary (host-only).
+
+    ``stop_margin_tokens`` (framework 0.18.0): the session is stopped as soon as less than this is left of the
+    allowance, so that the allowance is not crossed; what is in its ``out`` then is what is taken, as at every end.
+    """
     directory, workspace = _session_dir(where, session), _workspace(where, session)
     home = home if home is not None else RoleHome.discover(config_dir=where.config, host_dir=where.host_only)
     told: dict[str, Any] = {"session": session, "workspace": str(workspace)}
@@ -1434,6 +1439,7 @@ def run_actor(
                 workspace=workspace,
                 wall_clock_s=wall_clock_s,
                 estimate_tokens=estimate_tokens,
+                stop_margin_tokens=stop_margin_tokens,
             ),
             campaign=campaign,
             ledger=ledger,
@@ -2421,6 +2427,7 @@ def main(arguments: list[str] | None = None) -> int:
     parser.add_argument("--note")
     parser.add_argument("--interfaces", default="")
     parser.add_argument("--estimate-tokens", type=int, default=ACTOR_ESTIMATE_TOKENS, help="what the session is expected to charge")
+    parser.add_argument("--stop-margin-tokens", type=int, default=0, help="actor: stop the session when less than this is left of the allowance")
     parser.add_argument("--wall-clock-s", type=float, default=ACTOR_WALL_CLOCK_S, help="the wall clock of the actor session")
     parser.add_argument("--launch", action="store_true")
     parser.add_argument("--require-monitor", action="store_true", help="the session has to hand over a monitor")
@@ -2697,6 +2704,7 @@ def main(arguments: list[str] | None = None) -> int:
             ledger=ledger,
             wall_clock_s=options.wall_clock_s,
             estimate_tokens=options.estimate_tokens,
+            stop_margin_tokens=options.stop_margin_tokens,
         )
         return out({key: value for key, value in told.items() if key != "ledger"} | {"ledger": ledger.summary()})
 

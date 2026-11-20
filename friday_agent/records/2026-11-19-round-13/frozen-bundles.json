@@ -1,0 +1,209 @@
+{
+ "what": "The bundles frozen in round 13: digests, bounds and the files that hold them; nothing of a start, a change or an evaluation.",
+ "written": "2026-11-19 09:15 CST, by Agent A (operator of round 13, PROJECT.md D59)",
+ "framework": {
+  "name": "friday_agent",
+  "version": "0.18.0",
+  "code_hash": "542e522d3eb8af37d46ebc180ca4917937bf184e29d08de8c8479d9956858eee"
+ },
+ "per_episode_limits": {
+  "step_budget": 4500,
+  "perception_requests_per_episode": 450
+ },
+ "configuration_in_this_repository": [
+  "friday_agent/configs/campaign-w0.yaml (closed_loop.placement_candidates; development_clock.rounds, round 13; skill_search.bounds with the amendment of round 13)",
+  "friday_agent/src/friday_agent/campaign.py (the approved terms)"
+ ],
+ "bundles": [
+  {
+   "label": "round-13-drawer",
+   "what": "the hand-over of actor session 0017, earlier task (drawer): the validation arms N (ordering neutral) and G (ordering guided)",
+   "task": "libero_goal_swap:0",
+   "session": "0017d",
+   "frozen_from_episode": "drawer-dev-0032",
+   "frozen_under_framework": "0.18.0",
+   "bundle_hash_by_ordering": {
+    "guided": "e828ed860fd76c011a20546d7fd3bdc941ab2e1d6085d7b61e2ac2bad32c01b8",
+    "neutral": "9bd05f0728e494aa32424dbf1ffac8e3d6240b27c3207242c51e6696f29e558d"
+   },
+   "assembled_program_sha256": "f3c89948995c82e443ff325cc729be52d08df97185fd38f2d8feae072d495699",
+   "expanded_declaration_sha256": "efe6ec9121c9a6bb817ccf1513164d341081da92c4b600f647c132e4974c9aed",
+   "monitor_source_sha256": "655f9a46fad4701635f6b2f79c94b8759cf58663b974198ba02fc981a9d2882f",
+   "monitor_spec_sha256": "e269a258b5b0770ed77f831af13c091db2bb1b20f72a4a874bf41a59272977ee",
+   "package": {
+    "label": "shared-13-0017",
+    "manifest_sha256": "ab2a76009332a7d2c3f61c2db0c8e5fb61c0890ede1381dd74e41a360b71713c",
+    "model_entries_sha256": "e175c5e4145d3538fda582f84739b09a2ff28c874ba472ea31a515f690f8d1d6",
+    "name": "standing_bottle_relocation",
+    "shared": true
+   },
+   "search_bounds": {
+    "initial_candidates": 3,
+    "max_candidates": 6,
+    "max_depth": 5,
+    "max_execution_attempts": 6,
+    "max_expansions": 120,
+    "max_focus_observations": 2,
+    "max_perception_calls": 120,
+    "max_revisions": 2,
+    "max_solver_calls": 360,
+    "tie_margin": 0.05,
+    "widen_below": 0.5
+   },
+   "files_in_this_repository": {
+    "friday_agent/records/2026-11-19-round-13/actor-session-0017/package/bottle_relocation.py": "2d2a20e60d68b379635647cba9273d7df161dec0d0d8396c44e2afe4d5ce3c70",
+    "friday_agent/records/2026-11-19-round-13/actor-session-0017/package/package.json": "1afd89d2b2a482d95a7d70dc985367c37af3800d2c995fda0a4296a1893c784e",
+    "friday_agent/records/2026-11-19-round-13/actor-session-0017/package/skill_model.json": "e175c5e4145d3538fda582f84739b09a2ff28c874ba472ea31a515f690f8d1d6",
+    "friday_agent/records/2026-11-19-round-13/actor-session-0017/package/README.md": "5fe907377d56fdd75fcdd0c360e59f1941abe3cc5d2f163ead63a8c1b9db92f2",
+    "friday_agent/records/2026-11-19-round-13/actor-session-0017/tasks/drawer/program.py": "812e1ace0157303f5a5e5fe932fe51f2ae17df9d9edebb5d091440517fddb1ab",
+    "friday_agent/records/2026-11-19-round-13/actor-session-0017/tasks/drawer/skill_model.json": "daf14fb62c02c0d401768ef6bdc439b2e6cab3a93c1ed88c3b5f84f6290e7647",
+    "friday_agent/records/2026-11-19-round-13/actor-session-0017/tasks/drawer/monitor.py": "655f9a46fad4701635f6b2f79c94b8759cf58663b974198ba02fc981a9d2882f",
+    "friday_agent/records/2026-11-19-round-13/actor-session-0017/tasks/drawer/monitor_spec.json": "e269a258b5b0770ed77f831af13c091db2bb1b20f72a4a874bf41a59272977ee"
+   }
+  },
+  {
+   "label": "round-13-bottle",
+   "what": "the hand-over of actor session 0017, second task (bottle on the cabinet): the validation arms N and G",
+   "task": "libero_goal_swap:2",
+   "session": "0017b",
+   "frozen_from_episode": "bottle-dev-0035",
+   "frozen_under_framework": "0.18.0",
+   "bundle_hash_by_ordering": {
+    "guided": "0a5ad11efbf05e835796e6d6e99a8f15345e05a86f3524d582f8671bc781648b",
+    "neutral": "f95fe6e2835fb0c4d188691caceeb7a8e487848923dedc4d899eda2dea5e42f6"
+   },
+   "assembled_program_sha256": "4fd8cde2f5dacd9f9e1300c6b4da99c31b597cbfb65bd020159e8661fb1d7931",
+   "expanded_declaration_sha256": "30bc7e9b7bbf657defc23c89092c4581b7f812678344b27ea3af4f6b716c82e7",
+   "monitor_source_sha256": "dde442483e710b91d4b24b2989e4c48d8d13e5c0e24516d0cc0140584367d73d",
+   "monitor_spec_sha256": "b38732ac1113107b98210a9a5ae1d2898f71bb03af8bddcb4c142303e5757ef1",
+   "package": {
+    "label": "shared-13-0017",
+    "manifest_sha256": "ab2a76009332a7d2c3f61c2db0c8e5fb61c0890ede1381dd74e41a360b71713c",
+    "model_entries_sha256": "e175c5e4145d3538fda582f84739b09a2ff28c874ba472ea31a515f690f8d1d6",
+    "name": "standing_bottle_relocation",
+    "shared": true
+   },
+   "search_bounds": {
+    "initial_candidates": 3,
+    "max_candidates": 6,
+    "max_depth": 5,
+    "max_execution_attempts": 6,
+    "max_expansions": 120,
+    "max_focus_observations": 2,
+    "max_perception_calls": 120,
+    "max_revisions": 2,
+    "max_solver_calls": 360,
+    "tie_margin": 0.05,
+    "widen_below": 0.5
+   },
+   "files_in_this_repository": {
+    "friday_agent/records/2026-11-19-round-13/actor-session-0017/package/bottle_relocation.py": "2d2a20e60d68b379635647cba9273d7df161dec0d0d8396c44e2afe4d5ce3c70",
+    "friday_agent/records/2026-11-19-round-13/actor-session-0017/package/package.json": "1afd89d2b2a482d95a7d70dc985367c37af3800d2c995fda0a4296a1893c784e",
+    "friday_agent/records/2026-11-19-round-13/actor-session-0017/package/skill_model.json": "e175c5e4145d3538fda582f84739b09a2ff28c874ba472ea31a515f690f8d1d6",
+    "friday_agent/records/2026-11-19-round-13/actor-session-0017/package/README.md": "5fe907377d56fdd75fcdd0c360e59f1941abe3cc5d2f163ead63a8c1b9db92f2",
+    "friday_agent/records/2026-11-19-round-13/actor-session-0017/tasks/bottle/program.py": "6049e7afc0159a680dfc9afcaefcf4caf4d4aeb87faa8da4437f2516dfd2019e",
+    "friday_agent/records/2026-11-19-round-13/actor-session-0017/tasks/bottle/skill_model.json": "f6196c65982277ea49919d595a93e8d97712150d48ca1fe676cb9b595874f27f",
+    "friday_agent/records/2026-11-19-round-13/actor-session-0017/tasks/bottle/monitor.py": "dde442483e710b91d4b24b2989e4c48d8d13e5c0e24516d0cc0140584367d73d",
+    "friday_agent/records/2026-11-19-round-13/actor-session-0017/tasks/bottle/monitor_spec.json": "b38732ac1113107b98210a9a5ae1d2898f71bb03af8bddcb4c142303e5757ef1"
+   }
+  },
+  {
+   "label": "round-13-earlier-drawer",
+   "what": "the bundle frozen in round 12 (round-12-drawer), frozen again under 0.18.0 and the bounds of round 13 with unchanged digests of program, declaration, monitor and specification: the fixed-position version F",
+   "task": "libero_goal_swap:0",
+   "session": "0016d",
+   "frozen_from_episode": "drawer-dev-0030",
+   "frozen_under_framework": "0.18.0",
+   "bundle_hash_by_ordering": {
+    "guided": "e6058f52521a2e023902a5d4959f0a9ae09fff81a13454480a425c930a282dbf",
+    "neutral": "8e972d2d46964f230bec3676b37d3ac9ac41c1bc7b6d2a2883928f1f1c0e6420"
+   },
+   "assembled_program_sha256": "05a12d7e7cb87526b9c59511dc2e260f17393120580ff995a89c51357109d507",
+   "expanded_declaration_sha256": "38a126d75d00f46f2fbd48d9ffe2d1d84849e438b30a21abd281bb22a380f2a0",
+   "monitor_source_sha256": "655f9a46fad4701635f6b2f79c94b8759cf58663b974198ba02fc981a9d2882f",
+   "monitor_spec_sha256": "e269a258b5b0770ed77f831af13c091db2bb1b20f72a4a874bf41a59272977ee",
+   "package": {
+    "label": "shared-12-0016",
+    "manifest_sha256": "5b9a3f66f52c2504665c110d242a31606f302daf0a8c41823cd5d87eec17103a",
+    "model_entries_sha256": "6e8590cb92aa3fb96f467554c0f51f1316cecea744417f8f7c4c4c90ffda9294",
+    "name": "standing_bottle_relocation",
+    "shared": true
+   },
+   "search_bounds": {
+    "initial_candidates": 3,
+    "max_candidates": 6,
+    "max_depth": 5,
+    "max_execution_attempts": 6,
+    "max_expansions": 120,
+    "max_focus_observations": 2,
+    "max_perception_calls": 120,
+    "max_revisions": 2,
+    "max_solver_calls": 360,
+    "tie_margin": 0.05,
+    "widen_below": 0.5
+   },
+   "files_in_this_repository": {
+    "friday_agent/records/2026-11-18-round-12/actor-session-0016/package/bottle_relocation.py": "dbb02236fe1fe442bddea404f20ec197ed7d7fbb4b2dad50fd14ca1a37540762",
+    "friday_agent/records/2026-11-18-round-12/actor-session-0016/package/package.json": "d757906d5c26304df13351ca309a06da778bf3ee3b731ba655c92e7a40e1b058",
+    "friday_agent/records/2026-11-18-round-12/actor-session-0016/package/skill_model.json": "6e8590cb92aa3fb96f467554c0f51f1316cecea744417f8f7c4c4c90ffda9294",
+    "friday_agent/records/2026-11-18-round-12/actor-session-0016/package/README.md": "eac595a9488e344828803b8c2cb07e1d7069f815ff080cc72aa6ee6536e56235",
+    "friday_agent/records/2026-11-18-round-12/actor-session-0016/tasks/drawer/program.py": "9f0aa22afd6ae35f0b695740b5ae65aee773a56e57f7344ac8a20a743861c2f6",
+    "friday_agent/records/2026-11-18-round-12/actor-session-0016/tasks/drawer/skill_model.json": "daf14fb62c02c0d401768ef6bdc439b2e6cab3a93c1ed88c3b5f84f6290e7647",
+    "friday_agent/records/2026-11-18-round-12/actor-session-0016/tasks/drawer/monitor.py": "655f9a46fad4701635f6b2f79c94b8759cf58663b974198ba02fc981a9d2882f",
+    "friday_agent/records/2026-11-18-round-12/actor-session-0016/tasks/drawer/monitor_spec.json": "e269a258b5b0770ed77f831af13c091db2bb1b20f72a4a874bf41a59272977ee"
+   }
+  },
+  {
+   "label": "round-13-earlier-bottle",
+   "what": "the bundle frozen in round 12 (round-12-bottle), frozen again under 0.18.0 with unchanged digests: the fixed-position version F",
+   "task": "libero_goal_swap:2",
+   "session": "0016b",
+   "frozen_from_episode": "bottle-dev-0034",
+   "frozen_under_framework": "0.18.0",
+   "bundle_hash_by_ordering": {
+    "guided": "77856c2d4b7a597da777c3e74a71ea13441d0dfc3721139c38e8db44512c43b4",
+    "neutral": "769942b75c67433bcbedd1cb6d315cf78cc8ed9659f92c2781085db283ce9f46"
+   },
+   "assembled_program_sha256": "38de34b5d222f602d4bfc062a2c0aa417201b213b4d0261a58e4b8e1c83800e6",
+   "expanded_declaration_sha256": "2105b1c5011784cc40ab47502e2cd88adb6ecbfc3b1ea73b7b9e1c4d03fe1f9c",
+   "monitor_source_sha256": "dde442483e710b91d4b24b2989e4c48d8d13e5c0e24516d0cc0140584367d73d",
+   "monitor_spec_sha256": "b38732ac1113107b98210a9a5ae1d2898f71bb03af8bddcb4c142303e5757ef1",
+   "package": {
+    "label": "shared-12-0016",
+    "manifest_sha256": "5b9a3f66f52c2504665c110d242a31606f302daf0a8c41823cd5d87eec17103a",
+    "model_entries_sha256": "6e8590cb92aa3fb96f467554c0f51f1316cecea744417f8f7c4c4c90ffda9294",
+    "name": "standing_bottle_relocation",
+    "shared": true
+   },
+   "search_bounds": {
+    "initial_candidates": 3,
+    "max_candidates": 6,
+    "max_depth": 5,
+    "max_execution_attempts": 6,
+    "max_expansions": 120,
+    "max_focus_observations": 2,
+    "max_perception_calls": 120,
+    "max_revisions": 2,
+    "max_solver_calls": 360,
+    "tie_margin": 0.05,
+    "widen_below": 0.5
+   },
+   "files_in_this_repository": {
+    "friday_agent/records/2026-11-18-round-12/actor-session-0016/package/bottle_relocation.py": "dbb02236fe1fe442bddea404f20ec197ed7d7fbb4b2dad50fd14ca1a37540762",
+    "friday_agent/records/2026-11-18-round-12/actor-session-0016/package/package.json": "d757906d5c26304df13351ca309a06da778bf3ee3b731ba655c92e7a40e1b058",
+    "friday_agent/records/2026-11-18-round-12/actor-session-0016/package/skill_model.json": "6e8590cb92aa3fb96f467554c0f51f1316cecea744417f8f7c4c4c90ffda9294",
+    "friday_agent/records/2026-11-18-round-12/actor-session-0016/package/README.md": "eac595a9488e344828803b8c2cb07e1d7069f815ff080cc72aa6ee6536e56235",
+    "friday_agent/records/2026-11-18-round-12/actor-session-0016/tasks/bottle/program.py": "e54edea2029fe8a867c78b7a1b2ea584cace01605e9a69fba7e505a1a94b9f96",
+    "friday_agent/records/2026-11-18-round-12/actor-session-0016/tasks/bottle/skill_model.json": "f6196c65982277ea49919d595a93e8d97712150d48ca1fe676cb9b595874f27f",
+    "friday_agent/records/2026-11-18-round-12/actor-session-0016/tasks/bottle/monitor.py": "dde442483e710b91d4b24b2989e4c48d8d13e5c0e24516d0cc0140584367d73d",
+    "friday_agent/records/2026-11-18-round-12/actor-session-0016/tasks/bottle/monitor_spec.json": "b38732ac1113107b98210a9a5ae1d2898f71bb03af8bddcb4c142303e5757ef1"
+   }
+  }
+ ],
+ "rebuilt_from_the_files_listed": "round-13-drawer and round-13-bottle were rebuilt from actor-session-0017/ as it is in this directory (the registered manifest, the model entries, the assembled program, the expanded declaration, the monitor and its specification): every digest equals the freeze record (reproduce_frozen.py of the commit of round 12, run 2026-11-19). The two earlier labels hold the digests of round 12's frozen-baseline.json, which was rebuilt at that commit",
+ "kept_on_the_host_side": [
+  "host_only/dev/frozen-round-13-*.json (the freeze records)",
+  "host_only/dev/0017, 0017d, 0017b (the hand-over and what was assembled from it)",
+  "host_only/dev/packages/shared-13-0017 (the registered package)"
+ ]
+}

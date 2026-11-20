@@ -242,6 +242,54 @@ steps before the close; the same change inside the shared skill of the drawer ta
 perception is synchronous, so nothing here shows a response in wall-clock time. See "Round 10" (two sections) and
 `records/2026-11-16-round-10/report.md`.
 
+**Addition, 2026-11-19 23:58 CST, by Agent A (operator; the user's instruction of 2026-11-19, about 23:50 CST, PROJECT.md
+D60, in full in `docs/agents/agent-a.md` A-0079): framework 0.18.0 and the records of round 13 are committed as a scoped
+milestone, with the registered verdicts and every limit unchanged.** The commit holds the 21 framework files of 0.18.0
+(ten sources, the configuration, the project file, nine test files), the public records of round 13
+(`records/2026-11-19-round-13/`), this file, `PROJECT.md` and Agent A's log; it holds no run directory, session
+record, registration or evaluation of the host. In the user's words: "Preserve C1 as not met under its registered
+criterion, alongside the positive evidence for experience-guided selection. Retain the carry-monitor, uncertainty and
+cost limitations." So: candidate generation alone (C1) stays not met; experience guidance changed the chosen sequence
+on every case and helped on four of seven, which stands beside that verdict and does not replace it; nothing watches
+how a carried thing is handled, neither a monitor nor a check of the model; the hand-over accepts a place with up to
+15% of its foot unseen, and that line is no certificate of support or clearance; search costs two to four times the
+fixed list's; and every case was run once by each bundle, so nothing is a rate. The four bundles compared in round 13
+are named with their digests in `records/2026-11-19-round-13/frozen-bundles.json`, and the two of this round were
+rebuilt from the committed files with every digest equal to the freeze record. Before the commit: 2724 passed, 1
+skipped; ruff clean on sources and tests; code hash `542e522d3eb8...`, that of the round's 31 runs. Next, by the same
+instruction: the cumulative allowance is raised to 15,000,000 by an entry appended to the ledger; the candidates, the
+search and the monitored execution are connected to a validation of motions (ASPIRE's existing interfaces and cuRobo
+where suitable), with small readiness checks first; then a learning session on the records that result. The separate
+session that would only repair the carry is deferred.
+
+**Addition, 2026-11-19 09:20 CST, by Agent A (operator): round 13 has run (framework 0.18.0 and its records uncommitted).** One
+actor session (465,303; ledger 9,878,221 of 10,000,000). Its hand-over makes placement candidates from the current
+frame, hands the planner a pool of them with their own costs, and orders them by three classes of its own experience.
+It passed five CPU verifications and five development episodes and was frozen. On new starts, three bundles: the
+fixed-position version completed 6 of 8 cases (it sets bottles down on things when its places are occupied); the
+hand-over under the neutral ordering 5 of 7 (twice a carried bottle was not handled stably on the way to an untested
+place at the edge of reach); under the guided ordering 9 of 9. By the registered rules: candidate generation alone
+(C1) is not met; experience guidance (C2) changes the chosen sequence on every case and helps on four of seven; the
+regressions (R) hold. The planner compared complete sequences that differ in estimate or cost in 21 of 43 searches.
+Search costs two to four times the fixed list's. Section "Round 13: ... results" below; report
+`records/2026-11-19-round-13/report.md`.
+
+**Addition, 2026-11-19 05:18 CST, by Agent A (operator): round 13 is registered (framework 0.18.0, uncommitted); no session and no
+episode of it has run yet.** The user's instruction of 2026-11-19 (PROJECT.md D59, items 2 to 8) asks for a bounded
+extension of the placement model: candidates from the current scene, several of them kept for explicit planning,
+experience to order them, with the execution loop and the earlier capabilities kept. Before anything else the public
+inputs and the planner's interface were audited on the CPU. The whole frame of a camera can be put into the robot's
+frame with the public tools alone; on recorded starts the frozen bundle's test of a place calls 741 to 783
+hypothetical places clear, of which 190 to 258 lie on observed surface over a bottle's foot. The planner got the
+smallest extension that the two registered comparisons need (a pool of candidates that the planner restricts, a cost
+of a candidate's own, rejected candidates and generation costs recorded), and one bound was raised for every
+compared bundle (solver calls of a search, 120 to 360). Four excerpts of ASPIRE's public skill library go to the
+actor as reference material, with their source, and are recorded as external assistance. The registration
+(`host_only/placement-candidates-round-13.json`) fixes five verifications on the CPU before any simulator
+collection, three bundles (the fixed-position version, the hand-over under the neutral ordering, the hand-over under
+the guided ordering) and two comparisons read apart. Section "Round 13" below; the register of the framework has
+the rows of 0.18.0.
+
 **Addition, 2026-11-19 04:09 CST, by Agent A (operator from this addition on; the user's instruction of 2026-11-19, PROJECT.md
 D59, in full in `docs/agents/agent-a.md` A-0075): framework 0.17.0 and the records of round 12 are committed as a scoped
 milestone, with the registered outcomes and every limit unchanged.** The commit holds the eight framework files of
@@ -4442,6 +4490,179 @@ used.
 Whole suite under 0.17.0 before the round: 2564 passed, 1 skipped; ruff clean on `src` and `tests`. After the round:
 2564 passed, 1 skipped (05:29:02 to 05:31:03 CST); ruff clean; code hash `5e71a13d2522...`, unchanged since the registration. The framework's code hash is the registered one in all 42 run summaries.
 
+## Round 13: placement candidates, preparation, 2026-11-19 (framework 0.18.0)
+
+Agent A, operator from 2026-11-19 04:12 CST; written 2026-11-19 05:18 CST, before the actor session. The user's instruction of
+2026-11-19, about 04:00 CST (PROJECT.md D59; in full in `docs/agents/agent-a.md` A-0075): "a bounded extension of our
+placement model: let the agent generate placement candidates from the current scene, retain multiple candidates for
+explicit planning, and use experience to prioritize them. Preserve the existing execution loop and old-task
+capabilities."
+
+### 1. What was audited before anything was changed (CPU only, public records only)
+
+- **The public inputs.** An observation holds for each camera a depth frame of 512 x 800 pixels, intrinsics and the
+  camera's pose in the robot's frame, and `mask_to_point_cloud` takes any mask of the frame's shape. The whole frame
+  can therefore be put into the robot's frame and cropped with the public tools alone (about 30 ms and 20 ms at the
+  real size; a contract test runs it in the sandbox). Binned in cells of 1.5 cm, a recorded start of the drawer task
+  shows the table surface in about 2,000 cells, things above it in about 940, and no point at all in about 610
+  (behind the cabinet seen from the camera, outside the frame, behind standing things and the arm).
+- **The frozen place test.** The bundle of round 12 calls a place clear when it lies outside the swept volume and
+  0.05 m plus half a width from every candidate of its bottle prompt. Applied to a 2 cm grid of hypothetical places
+  within reach on three recorded starts, it calls 741 to 783 places clear; 190 to 258 of them lie on observed
+  surface over a bottle's foot, 452 to 471 where something stands that the bottle prompt did not return, and 54 to
+  91 where part of the foot has no point. Its five listed places happen to lie on observed surface in those starts.
+  "An area without a detected bottle is not automatically an observed, empty support surface."
+- **The planner.** Several candidates of a generator, predicted facts as the facts of later steps, widening when a
+  search leaves doubt and hard conditions that exclude were there. Two things were not: who restricts a list, and a
+  cost that depends on the binding (the register below).
+
+### 2. Framework 0.18.0
+
+Everything in it is the framework's and nothing is learned by an actor; each addition is taken only by a skill
+whose declaration asks for it (the register, six rows). The bundles frozen in round 12 run under it as before:
+replayed on the CPU on six recorded runs through upstream's executor and this version's planner, the facts of the
+first observation and the first search are those on record. Whole suite: 2723 passed, 1 skipped (05:03:55 to
+05:06:10 CST); ruff clean; code hash `542e522d3eb8...`.
+
+### 3. What is borrowed from ASPIRE, and how
+
+ASPIRE's public skill library (the gallery on the project page; its data file was retrieved on 2026-11-19) holds
+scene-derived candidates, geometric ranking and filtering by the solver. Four pieces of it go to the actor as
+reference material, verbatim with the operator's cuts marked: the whole frame as a height map; occupancy with the
+space behind a visible point, a search over candidates and a rank; candidates kept when the solver answers and
+ranked by joint travel; two placements and their order. Nothing of the library that concerns the two tasks of this
+project's scenes was handed, and no destination. The actor is told that it is no requirement and that whether and
+how anything is adapted is its own decision; what it takes it names with its source. The hand-over's record
+(`references`), the registration and the report of the round say so. Candidate generation is ASPIRE's as much as
+anyone's: what this round adds is its connection to explicit planning, to experience and to verified execution.
+
+### 4. What is registered
+
+`host_only/placement-candidates-round-13.json` (2026-11-19 05:08:54 CST), before the ledger entries of the round
+(lines 175 and 176) and before any session:
+
+- one actor session (the allowance left, 587,082, holds one; estimate 540,000, stopped when less than 45,000 is left);
+- **five verifications on the CPU before any simulator collection**, each with its reading: several distinct
+  candidates reach the planner; a planned placement changes what is offered next; a place without a measurement
+  is not offered as safe; bounds and costs are explicit and recorded; the execution and monitor contracts stand.
+  One failure stops the round before any simulator run;
+- three bundles on every case: **F**, the fixed-position version (round 12's bundles, frozen again under 0.18.0);
+  **N**, the hand-over under the neutral ordering; **G**, the same hand-over under the guided ordering;
+- **two comparisons, read apart**: candidate generation (F against N; cases where the listed places are usable and
+  cases where things stand on them while free surface remains) and experience guidance (N against G on the same pool
+  and feasibility checks; among the cases one in which the place G itself preferred is taken);
+- the regressions of both tasks with one execution-change case each, and four kinds of result reported apart.
+
+## Round 13: placement candidates from the scene, kept for the planner and ranked by experience, results, 2026-11-19 (framework 0.18.0)
+
+Agent A, operator; written 2026-11-19 09:20 CST. The public report is `records/2026-11-19-round-13/report.md`; the
+host's part is in the run directory (`host_only/reports/round-13-report.md`, `round-13-working-notes.md`). Not yet
+reviewed by Agent B (requested in `docs/agents/agent-a.md` A-0076 and A-0077). Nothing of this round is committed:
+framework 0.18.0 and these records wait for the user's word.
+
+**Addition, 2026-11-19 23:58 CST, by Agent A.** Framework 0.18.0 and the records of this round are committed at the user's
+word of 2026-11-19, about 23:50 CST (PROJECT.md D60, the first decision), with nothing of the subsections below
+changed. The report has a section 15 that says what was checked and which limits the user asked to keep with the
+result; `records/2026-11-19-round-13/frozen-bundles.json` names the frozen bundles as the baseline of the next round.
+
+### 1. Ledger, sessions, windows
+
+One actor session, 0017 (`claude-opus-5-5`, xhigh, client 2.1.328): 05:33:07 to 05:53:28 CST, status ok,
+reconciled, 465,303 charged (estimate 540,000; margin stop at 45,000 not reached). Ledger 9,878,221 of 10,000,000
+(121,779 left: no session of any role fits). Development round 13: 7 of 12 episodes (`drawer-dev-0030`,
+`bottle-dev-0034` of the round-12 bundles under 0.18.0; `drawer-dev-0031` to `0034`, `bottle-dev-0035` of the
+hand-over). Frozen checks: 24 runs in two windows (06:33:19 to 08:33:19; reopened 08:37:34 by the one reopening
+registered in advance). No model call in any of the 31 runs; all valid; the framework's code hash is the registered
+one in every run summary.
+
+### 2. The hand-over of session 0017
+
+Package `shared-13-0017` (115 functions: 86 identical by the syntax tree, 8 changed, 21 new; monitors unchanged).
+`relocate_candidates` now returns a pool (`"pool": true`): for each bottle up to six distinct places made from the
+whole scene-camera frame (1.5 cm cells; a cell without a point is `unknown` and never free), each with its turn,
+carry height, measures and own cost, and the places turned down as `rejected` entries. Experience in three classes:
+`observed` (within 0.03 m of a recorded set-down that stood), `similar` (measures inside the range of the records; a
+declared hypothesis), `untested`. New conditions `place_observed` (required, geometry) and `place_similar`
+(advisory, hypothesis); `place_tried` (advisory, learned) holds only for `observed`. Predicted `placed` is occupancy
+for the next generation. Its own bounds: 100,000 points read for an observation, 200 grid points and 30 solver calls
+for a generation, 240 solver calls for the generator in an episode. It took excerpts 1 and 2 of the ASPIRE reference
+and says so; it names a missing interface (a clock for programs).
+
+### 3. The five verifications on the CPU
+
+All hold by the registered readings (`host_only/placement-candidates-round-13.verification.json`;
+`records/2026-11-19-round-13/verification/`), with two findings: the hand-over accepts a place when at least 0.85 of
+its footprint cells are seen, so in the blanked-frame test two candidates at the border of the blanked region were
+offered (not chosen) with unmeasured cells under the foot; and the widened pass of a two-bottle search ends at the
+bound of 120 expansions with no complete sequence. The readings for a place on the cabinet top, for the robot's own
+hand in the frame and for the two cameras were registered in an addendum while the session ran, before any file of
+its hand-over was opened.
+
+### 4. Development and the freeze
+
+Five development episodes of the hand-over, all complete tasks: two bottles in the way (2390 control steps), one
+(1490), one with the plate lying over the remembered places (1550; the remembered places turned down on the
+observation, a `similar` place chosen among six complete sequences), the bottle task (750), and one execution-change
+case (the close withheld by the program's own look, recovery, 1190). The bottle task's change case was not
+registered: no gap on that start. Frozen by the registered rule as `round-13-drawer` and `round-13-bottle`
+(`records/2026-11-19-round-13/frozen-bundles.json`; both labels rebuilt from the published files).
+
+### 5. Validation: 24 runs, three bundles
+
+F = the fixed-position version (`round-13-earlier-*`); N = the hand-over under `neutral`; G = under `guided`.
+
+| Case | F | N | G |
+| --- | --- | --- | --- |
+| usable-two | complete, 2470 | complete, 2370 | complete, 2390 |
+| usable-one | complete, 1450 | complete, 1530 | complete, 1450 |
+| occupied-one | not complete, 1490 | complete, 1570 | complete, 1550 |
+| occupied-two | not complete, 2490 | not complete, 2710 | complete, 2470 |
+| top-usable | complete, 750 | complete, 770 | complete, 750 |
+| top-occupied | complete, 750 | complete, 770 | complete, 770 |
+| preferred-taken | | not complete, 1710 | complete, 1430 |
+| one-gap | complete, 1170 | | complete, 1170 |
+| top-gap | complete, 1310 | | complete, 1310 |
+
+- **Rule C1 (candidate generation, F against N): not met.** (a), (c) and (d) hold; (b) does not: N is not a
+  complete task on occupied-two. Its set-downs lie on observed surface; the failure is a carried bottle not handled
+  stably on the way to an `untested` place 0.78 m from the base. F fails both occupied drawer cases by setting
+  bottles down on things.
+- **Rule C2 (experience guidance, N against G on the same pool):** the pool is the same and the first chosen
+  sequence differs on all seven cases; by the rule guidance helps on four (usable-one, occupied-two, top-usable,
+  preferred-taken), hurts on one by 20 control steps (usable-two), is mixed on one (occupied-one), shows no
+  difference on one (top-occupied). Both cases with a difference in completion are the two in which the neutral
+  order executed an `untested` place beyond the recorded range of reach. Of the 43 searches of N and G, 21 found
+  more than one complete sequence and in all 21 the sequences differ in estimate or cost (F: 7 of 21, none differ).
+- **Rule R (regressions): holds.** G completes the three usable cases; in both execution-change cases no close was
+  sent where the bottle had stood, with recovery and completion, as for F.
+- Search cost of the hand-over is two to four times the fixed list's (expansions 721 and 791 against 223; solver
+  calls 137 and 165 against 93, over 7, 9 and 8 runs).
+
+### 6. What round 13 shows, and what it does not
+
+Shown in the tested cases: the planner compares complete sequences that differ in estimate and cost, built from
+candidates the model generates from the current frame; guided by the model's account of its experience the
+hand-over completes every case, including those in which the remembered places are occupied or the preferred one is
+taken; the execution loop and the earlier capability are retained. Not shown: a rate (one run of each bundle on
+each case); that candidate generation alone is enough (C1 is not met); why the two far carries went wrong (not
+examined; the model has no check of a carry); that the classes generalise; cheaper search (it is dearer); that the
+actor found the approach unaided (it had the user's requirements and the reference); anything about wall-clock
+time.
+
+### 7. Services and processes
+
+PyRoki ran on the CPU from 05:22:53 to 09:13:30 CST (tmux `friday-pyroki`) and is stopped. SAM3 was left as it is.
+Episodes, reset-only audits and one host-side probe ran on GPU 1; the user was told before each kind of run. GPU 0
+was not used.
+
+### 8. Tests
+
+Whole suite under 0.18.0 before the round: 2723 passed, 1 skipped (05:03:55 to 05:06:10 CST); ruff clean. After the
+round: 2724 passed, 1 skipped (09:19:31 to 09:21:48 CST); ruff clean; code hash `542e522d3eb8...`, unchanged since the
+registration and the registered one in all 31 run summaries. The count is one higher than at the registration: one
+test of `tests/unit/test_shared_round.py` was added at 05:19:51, before the session, when the operator's sentence about
+the workspace was corrected; no source file changed after the registration.
+
 ## Operating a round: what an operator needs (as of 0.10.0, 2026-11-15)
 
 Written so that a second operator can continue the work (the user's word of 2026-11-15: Agent B
@@ -4677,6 +4898,35 @@ Added with 0.17.0 (round 12, Agent B):
   recorded search made again (`replay_first12.py`); what the unchanged planner finds when a generator offers every
   place (`enumerate12.py`).
 
+Added with 0.18.0 (round 13, Agent A; the design files are in `~/friday-runs/agent-a-checks/2026-11-19-round-13/`):
+
+- **A hand-over is checked on the CPU before any simulator run** when it changes how candidates are made:
+  `offline/offline13.py` runs the composed program of a session in upstream's executor with the framework's planner up
+  to its first search on a recorded public observation (recorded perception answers, the solver live on the CPU);
+  `offline/verify13.py SESSION_D SESSION_B --live-ik` reads the registered verifications from the planner's rows;
+  `verify13_detail.py`, `v3a_detail.py`, `v3b_detail.py` the details; `v5_contracts.py EARLIER REVISED` compares two
+  hand-overs by their syntax trees and declarations (which functions send control steps, what changed).
+- **How a frame is read under a place** is registered once and cut out of that script for every reader
+  (`make_reading13.py` writes `reading13.py`): both cameras, the robot's own hand left out, the support's own level
+  for a place on a raised surface.
+- **Fix a reading before the data can be seen.** A registration written with one case in mind (the table) met two
+  it had not foreseen (the cabinet top, the robot's hand). The addendum was registered while the session ran and
+  before any file of its hand-over was opened; say so in the addendum, with the evidence (file times).
+- **The steps after a session of round 13:** `$T/split13.sh SESSION`; the verifications; `$T/devset13.sh A SESSION`
+  (unchanged development episodes), `design/changes13.sh dev` (the change cases from the hand-over's own unchanged
+  runs, by round 12's rule through `make_offsets13.py`; `$T/gap13.py RUN` reads the gap without a fixed function
+  name), `$T/devset13.sh B SESSION`; `$T/freeze13.sh` (the freeze rule read by `freeze_rule13.py`, the freeze, the
+  validation cases and their addendum); `$T/validation-r13.sh A`, then `design/taken13.py scene|register RUN`
+  with a reset-only audit and `design/changes13.sh validation`, then `$T/validation-r13.sh B`. The validation
+  launcher stops at a refused check so that the order is kept when the stage is reopened.
+- **Reading a run of round 13:** `agent-a-checks/2026-11-19-round-13/run.sh read/r13_rows.py --json OUT RUN...`
+  (searches with their generation entries, the classes and ranks of what was chosen, what the frame shows under
+  every executed set-down, the host's reading of the complete task), `read/r13_tables.py OUT` (rules C1, C2, R, the
+  costs); the execution-change cases with `$T/run.sh r12_rows.py --full`.
+- **A candidate that passes every check on the frame can still be a bad place to carry to.** The two runs of round
+  13 that failed under the neutral order did so at `untested` places at the edge of reach. Read the host's
+  evaluation of the carried thing, not only of the things around it.
+
 Services: SAM3 (`pilot/serve_sam3.sh`, tmux `cap-sam3`, GPU 1, port 8114) is left running and is not
 restarted without the user. PyRoki runs on the CPU only for the episodes:
 `tmux new -d -s friday-pyroki "env -i HOME=$HOME PATH=/usr/bin:/bin CUDA_VISIBLE_DEVICES= JAX_PLATFORMS=cpu
@@ -4762,6 +5012,12 @@ environment and in one docstring that names the runbook.
 | the limits as they are, and missing interfaces, in a session's task (0.16.0, 2026-11-17) | `shared_round.shared_text` and `prepare_shared_workspace`: `limit_notes` puts the operator's sentences about the limits under "About these limits:" and records them in the manifest with their source (`operator`); `interface_gaps` adds a paragraph that asks a session to write, under the heading "Missing interface", exactly what cannot be done with the interfaces as they are and the smallest general extension that would provide it, instead of working around one. The text names no thing of a scene, no run, no cause and no remedy. | The same instruction, item 6: "If a genuinely missing generic interface blocks a justified approach, identify the exact limitation and the smallest proposed extension before expanding the scope", and "Do not silently introduce it or route calls through another interface merely to evade the allowance". |
 | the twelfth round and its terms (0.17.0, 2026-11-18) | `development_clock.rounds`: round 12, six hours, twenty development episodes. `closed_loop.shared_skill_gap` in the approved terms and in `configs/campaign-w0.yaml`: a frozen-bundle test before any actor session, with the change after the monitor's last periodic check and before the close and with controls in which the target is still there; at most one revision by the actor, and only if that test reveals a failure; validation of a frozen revision on fresh cases in both tasks with six outcomes read apart; the point at which the round stops; what stays deferred. | The user's instruction of 2026-11-18, 00:16 CST (PROJECT.md D58), items 2 to 8. Registered before collection; nothing that runs an episode is changed. |
 | facts of the interfaces as they are, in a session's task (0.17.0, 2026-11-18) | `shared_round.shared_text` and `prepare_shared_workspace`: `interface_notes` puts the operator's sentences about the interfaces under "About the interfaces as they are:" and records them in the host's manifest of what was handed. They name no thing of a scene, no run, no cause, no value and no remedy, and they ask for nothing. | The user's instruction of 2026-11-18, item 3: "accurate interface documentation". The guides give the calls that take a camera name without a description, and none says which frames a call reads. No interface is added. |
+| a pool of candidates (0.18.0, 2026-11-19) | `isolation/planner.py`: a skill that declares `pool` hands the planner its whole bounded pool (at most `max_candidates`), in the order the model prefers, and the planner makes the restriction of a pass: in the model's order under `guided`, in the order of the keys under `neutral`. A candidate of a pool may carry `cost_steps` of its own; an entry with `rejected` is recorded with its reason and never considered; every call of the generator is recorded in the pass that made it (`generation`: asked, returned, the pool with ranks and costs, rejected, cut beyond the bound, solver and perception calls), and every candidate that is considered says its `pool_rank`. `skill_model.py` accepts `"pool": true` for a skill and writes it into the composed program only where it is declared. A skill without the entry, and a model without a pool, run as before, row for row. | The user's instruction of 2026-11-19 (D59), item 4: "Keep the planner unchanged where its interfaces suffice. If candidate-dependent information requires an interface extension, document and version the smallest necessary change separately from the actor's learned revision." Two things did not suffice: a generator restricted its own list, so its order decided which candidates a restricted pass saw under both orderings (the neutral arm of the comparison of item 6 would have been restricted by the model's preference); and a skill had one cost whatever it was bound to (the 36 complete plans of the planning analysis of round 12 all cost 2310). Everything else the instruction asks of the planner was there. Not an actor's revision: no model declared a pool when this was written. |
+| the bound on solver calls of observing and searching (0.18.0, 2026-11-19) | `skill_search.bounds.max_solver_calls`: 120 to 360 from round 13 on, with an entry under `bounds_amendments`; the other bounds are unchanged. | The same instruction, items 5 and 6: explicit bounds and recorded costs, equal within each comparison. With one candidate for each thing the planning of an episode asked the solver at most 32 times on record; one search of the frozen model over its five places asked it 63 times, and an episode makes four or five searches. A solver call took about 3 ms on record. Registered before collection, the same for every bundle that is compared. |
+| the thirteenth round and its terms (0.18.0, 2026-11-19) | `development_clock.rounds`: round 13, six hours, twelve development episodes. `closed_loop.placement_candidates` in the approved terms and in `configs/campaign-w0.yaml`: what is borrowed from ASPIRE and how it is handed, what the actor revises, what stays, the five verifications on the CPU before any simulator collection, the two comparisons, the regressions, what is reported apart, the allowance. | The user's instruction of 2026-11-19 (D59), items 2 to 8. Registered before collection. |
+| what a session can be handed (0.18.0, 2026-11-19) | `shared_round.shared_text` and `prepare_shared_workspace`: `references` (material from outside the project that the user allows, named with what it is and its source, under a heading of its own that says it is no requirement and asks for what was adapted to be told with its source; kept in the host's record as given by the operator); `candidate_pools` (the guide's section 13, `skill_round.pool_guide`); `executed` (in the compact evidence, `executed-<skill>.csv`: every execution of a named skill with the parameters of its binding beside how it ended and how it was judged, `evidence.executed_rows`); `extra_evidence` (files the operator made from public records with the public tools, each named with what it is); `focus_names_things` (the line under the user's quoted sentences says that a sentence names a thing as the tasks do, in place of saying that none does). | The same instruction, item 2 ("Give the actor the relevant excerpts as reference material and record this external assistance") and item 3 ("Audit the public inputs first"; "Experience should generalize through relevant scene and action properties"). The texts name no place, no value and no way to make or order candidates. |
+| a margin below the allowance (0.18.0, 2026-11-19) | `roles.RoleRequest.stop_margin_tokens`, `development.run_actor(..., stop_margin_tokens=)`, `dev.sh actor --stop-margin-tokens N`: the launcher stops a session as soon as less than the margin is left of the allowance (`stopped_before_allowance`), where a stop at the allowance has already crossed it by the message that reached it. 0 is the behaviour of before. | The same instruction, item 8: "Keep the cumulative token limit at 10,000,000." With 587,082 left and sessions of about 500,000, one message beyond the allowance would have crossed the ceiling. |
+| a contract of the public tools (0.18.0, 2026-11-19; a test, no code) | `tests/contract/test_monitor_perception.py`: a program can put the whole frame of a camera into the robot's frame with `mask_to_point_cloud` (a comparison of the depth frame, or a list of rows, as the mask) and crop it. The interface is upstream's; nothing was added for it. | "Audit the public inputs first." It is what makes a scene readable beyond the masks of a prompt. |
 | code hashes | `tree_hash` covers `*.py` below a package. Data files (robot descriptions, default configurations) are outside it. | Stated so that the hash is not read as more than it is. |
 | end by record failure | A row that cannot be written, host or public, ends the episode and makes it invalid (`record_failed`). | An episode that cannot be accounted for is not counted. |
 

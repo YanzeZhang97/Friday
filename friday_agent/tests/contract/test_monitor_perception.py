@@ -162,3 +162,43 @@ def test_a_program_can_reduce_an_array_it_was_given(tmp_path):
     assert 0.0 < told["min"] <= told["mean"] <= told["max"] and told["sum"] > told["max"]
     assert told["column_means"] == 2 and told["any"] is True and told["all"] is True
     assert told["clip"] == 0.05 and told["pixels"] == 12
+
+
+# What a program can learn of a scene beyond the masks of a prompt (framework 0.18.0; the user's instruction of
+# 2026-11-19, PROJECT.md D59, item 3: "Audit the public inputs first"). An observation holds, for each camera, its
+# depth frame, its intrinsics and its pose in the robot's frame, and `mask_to_point_cloud` takes any mask of the
+# frame's shape: a comparison of the depth array, or a list of rows. So the whole frame can be put into the
+# robot's frame and cropped with the public tools alone. The interface is upstream's; nothing was added for it.
+WHOLE_FRAME = """
+camera = get_observation().cameras["agentview"]
+depth = camera.depth_m
+cloud = mask_to_point_cloud(depth > 0, "agentview")
+listed = mask_to_point_cloud([[True] * len(depth[0]) for row in range(len(depth))], "agentview")
+points = cloud.points
+low = [float(points[:, i].min()) for i in range(3)]
+high = [float(points[:, i].max()) for i in range(3)]
+part = crop_point_cloud(cloud, [low[0] - 0.001, low[1] - 0.001, low[2] - 0.001], [0.5 * (low[0] + high[0]) + 0.0005, high[1] + 0.001, high[2] + 0.001])
+result = {
+    "pixels": int((depth > 0).sum()),
+    "points": len(points),
+    "listed": len(listed.points),
+    "frame": cloud.frame,
+    "part": len(part.points),
+    "intrinsics": [[float(v) for v in row] for row in camera.intrinsics],
+    "camera_at": [float(v) for v in camera.camera_pose.position],
+    "camera_frame": camera.camera_pose.frame,
+}
+"""
+
+
+def test_a_program_can_put_the_whole_frame_of_a_camera_into_the_robots_frame_and_crop_it(tmp_path):
+    rig = Rig(tmp_path)
+
+    report = run_program(rig, WHOLE_FRAME)
+
+    assert report.valid and report.program.ok, report.program.error
+    told = report.program.result
+    assert told["points"] == told["listed"] == told["pixels"] > 0 and told["frame"] == "robot_base"
+    assert 0 < told["part"] <= told["points"]
+    assert len(told["intrinsics"]) == 3 and all(len(row) == 3 for row in told["intrinsics"]) and told["intrinsics"][0][0] > 0
+    assert len(told["camera_at"]) == 3 and told["camera_frame"] == "robot_base"

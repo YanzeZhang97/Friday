@@ -9,7 +9,12 @@ execution ended, the verdict of every predicted effect, its completion
 check, its deviations and how it was judged, the revisions, what the
 monitors raised and asked for, how the episode and the planner ended, and
 the model's own account when it gave one. :func:`write_digests` writes one
-file for each episode and an index with one line for each.
+file for each episode and an index with one line for each. With ``executed``
+it also writes, for each skill named, a table of every execution of that
+skill in the episodes, one line each, with the binding that was executed
+beside how it ended and how it was judged (framework 0.18.0): what a model
+learns of a skill across episodes needs both, and a digest of an episode
+holds the outcome only.
 
 Everything is read from the public record of the episode (its
 ``record.jsonl``), or from an export of it, which is made from the public
@@ -25,6 +30,7 @@ that the detail can be looked up where it is needed and nowhere else.
 from __future__ import annotations
 
 import json
+import re
 from collections.abc import Mapping, Sequence
 from pathlib import Path
 from typing import Any
@@ -38,6 +44,9 @@ INDEX_FILE = "index.md"
 SOURCE = "public record only"
 TEXT = 300  # characters of a text of a row that a digest keeps
 LISTED = 40  # entries of a list that a digest keeps
+EXECUTED_PREFIX = "executed-"  # the table of the executions of one skill: executed-<skill>.csv
+CELL = 60  # characters of a text in a cell of that table
+_SKILL = re.compile(r"[a-z][a-z0-9_]{0,59}")
 
 
 def _cut(value: Any) -> str | None:
@@ -216,6 +225,108 @@ def evidence_digest(source: Path | str) -> dict[str, Any]:
     return digest
 
 
+def _difference(predicted: Any, observed: Any) -> float | None:
+    """The largest difference between two numbers, or between the numbers of two values of one shape; ``None`` otherwise."""
+    if isinstance(predicted, bool) or isinstance(observed, bool):
+        return None
+    if isinstance(predicted, int | float) and isinstance(observed, int | float):
+        return abs(float(predicted) - float(observed))
+    if isinstance(predicted, list) and isinstance(observed, list) and len(predicted) == len(observed) and predicted:
+        found = [_difference(a, b) for a, b in zip(predicted, observed, strict=True)]
+    elif isinstance(predicted, Mapping) and isinstance(observed, Mapping) and predicted and set(predicted) == set(observed):
+        found = [_difference(predicted[key], observed[key]) for key in predicted]
+    else:
+        return None
+    return None if any(item is None for item in found) else max(found)
+
+
+def _cell(value: Any) -> str:
+    """A value as one cell of a table of executions: a number to four decimals, a short text without a comma."""
+    if value is None:
+        return ""
+    if isinstance(value, bool):
+        return "true" if value else "false"
+    if isinstance(value, int):
+        return str(value)
+    if isinstance(value, float):
+        return f"{value:.4f}".rstrip("0").rstrip(".") if value == value and abs(value) != float("inf") else ""
+    text = " ".join(str(value).split()).replace(",", ";").replace('"', "'")
+    return text if len(text) <= CELL else text[: CELL - 3] + "..."
+
+
+def executed_rows(source: Path | str, skill: str) -> list[dict[str, Any]]:
+    """Every execution of ``skill`` in one episode, from its public record or an export of it. Nothing is written.
+
+    Each entry is made of named fields of two rows of the planner's trace,
+    the one written when the skill started and the one written when it had
+    run: the control steps of both, the parameters of the binding that are
+    numbers, texts or truth values, how the execution ended, the judgement,
+    the status of the completion check, the number of deviations, and for
+    each predicted fact its verdict and, where both values are numbers of
+    one shape, the largest difference between the predicted and the observed.
+    """
+    started: dict[Any, tuple[Any, Mapping[str, Any]]] = {}
+    rows: list[dict[str, Any]] = []
+    for row in _read(Path(source))["planner"]:
+        kind = row.get("kind")
+        if kind == "step_start" and row.get("skill") == skill:
+            started[row.get("index")] = (row.get("step_index"), row.get("binding") if isinstance(row.get("binding"), Mapping) else {})
+        elif kind == "step" and row.get("skill") == skill and row.get("index") in started:
+            at, binding = started.pop(row.get("index"))
+            parameters = binding.get("parameters") if isinstance(binding.get("parameters"), Mapping) else {}
+            execution = row.get("execution") if isinstance(row.get("execution"), Mapping) else {}
+            completion = row.get("completion")
+            effects: dict[str, dict[str, Any]] = {}
+            for effect in (row.get("effects") or ())[:LISTED]:
+                if isinstance(effect, Mapping) and isinstance(effect.get("fact"), str):
+                    effects[effect["fact"]] = {"verdict": effect.get("verdict"), "difference": _difference(effect.get("predicted"), effect.get("observed"))}
+            ended = row.get("step_index")
+            rows.append(
+                {
+                    "started_at_step": at,
+                    "ended_at_step": ended,
+                    "control_steps": ended - at if type(at) is int and type(ended) is int else None,
+                    "parameters": {str(name): value for name, value in parameters.items() if value is None or isinstance(value, bool | int | float | str)},
+                    "execution": execution.get("status"),
+                    "reason": execution.get("reason"),
+                    "judgement": row.get("judgement"),
+                    "completion": completion.get("status") if isinstance(completion, Mapping) else None,
+                    "deviations": len([item for item in (row.get("deviations") or ()) if item]),
+                    "effects": effects,
+                }
+            )
+    return rows
+
+
+def _executed_table(skill: str, episodes: Sequence[tuple[str, str, Path]]) -> str:
+    found = [(name, letter, row) for name, letter, source in episodes for row in executed_rows(source, skill)]
+    parameters: list[str] = []
+    facts: list[str] = []
+    for _name, _letter, row in found:
+        parameters += [name for name in row["parameters"] if name not in parameters]
+        facts += [name for name in row["effects"] if name not in facts]
+    header = ["episode", "bundle", "started_at_step", "ended_at_step", "control_steps", *parameters, "execution", "reason", "judgement", "completion", "deviations"]
+    for fact in facts:
+        header += [fact, f"{fact}_difference"]
+    lines = [
+        f"# Every execution of the skill `{skill}` in these episodes, one line each. Made from the public records: it restates rows of the planner's trace:",
+        "# the parameters of the binding that was executed, the control steps at which the skill started and ended, how its execution ended and why,",
+        "# how the planner judged it, the status of its completion check, the number of deviations, and each predicted fact with its verdict and, for",
+        "# numbers, the largest difference between what was predicted and what was observed. It is not a judgement of the host, and it does not say",
+        "# whether a task succeeded. Episodes with the same letter under bundle ran the same program, skill model and monitor (as in index.md).",
+        ",".join(_cell(name) for name in header),
+    ]
+    for name, letter, row in found:
+        cells = [name, letter, row["started_at_step"], row["ended_at_step"], row["control_steps"]]
+        cells += [row["parameters"].get(parameter) for parameter in parameters]
+        cells += [row["execution"], row["reason"], row["judgement"], row["completion"], row["deviations"]]
+        for fact in facts:
+            effect = row["effects"].get(fact) or {}
+            cells += [effect.get("verdict"), effect.get("difference")]
+        lines.append(",".join(_cell(cell) for cell in cells))
+    return "\n".join(lines) + "\n"
+
+
 def _line(name: str, letter: str, digest: Mapping[str, Any]) -> str:
     end, monitor = digest["end"], digest["monitor"]
     plans = "; ".join(" -> ".join(plan) for plan in digest["plans"]) or "-"
@@ -242,14 +353,23 @@ def _line(name: str, letter: str, digest: Mapping[str, Any]) -> str:
     return "| " + " | ".join(str(cell).replace("|", "/").replace("\n", " ") for cell in cells) + " |"
 
 
-def write_digests(directory: Path | str, sources: Mapping[str, Path | str] | Sequence[tuple[str, Path | str]]) -> list[str]:
+def write_digests(
+    directory: Path | str,
+    sources: Mapping[str, Path | str] | Sequence[tuple[str, Path | str]],
+    *,
+    executed: Sequence[str] = (),
+) -> list[str]:
     """Write ``<name>.json`` for each episode and ``index.md`` into ``directory``; return the names written.
 
     ``sources`` maps the name an episode has for its reader to its public
     record or its export. The index has one line for each episode, in the
     order given; episodes with the same letter under *bundle* ran the same
-    program, skill model and monitor.
+    program, skill model and monitor. ``executed`` names skills: for each,
+    ``executed-<skill>.csv`` lists every execution of it in these episodes
+    (:func:`executed_rows`), one line each, in the order of the index.
     """
+    if any(type(skill) is not str or _SKILL.fullmatch(skill) is None for skill in executed):
+        raise ValueError("a skill whose executions are listed is named by lower-case letters, digits and '_'")
     directory = Path(directory)
     directory.mkdir(parents=True, exist_ok=True)
     items = list(sources.items()) if isinstance(sources, Mapping) else list(sources)
@@ -270,6 +390,7 @@ def write_digests(directory: Path | str, sources: Mapping[str, Path | str] | Seq
     ]
     written: list[str] = []
     letters: dict[str, str] = {}
+    listed: list[tuple[str, str, Path]] = []
     for name, source in items:
         if not isinstance(name, str) or not name or not all(part.isalnum() for part in name.replace("_", "-").split("-")):
             raise ValueError("an episode of a digest is named by letters, digits, '-' and '_'")
@@ -279,7 +400,11 @@ def write_digests(directory: Path | str, sources: Mapping[str, Path | str] | Seq
         (directory / f"{name}.json").write_text(json.dumps(digest, indent=1, sort_keys=True) + "\n", encoding="utf-8")
         written.append(f"{name}.json")
         lines.append(_line(name, letter, digest))
+        listed.append((name, letter, Path(source)))
     lines.append("")
     (directory / INDEX_FILE).write_text("\n".join(lines), encoding="utf-8")
     written.append(INDEX_FILE)
+    for skill in executed:
+        (directory / f"{EXECUTED_PREFIX}{skill}.csv").write_text(_executed_table(skill, listed), encoding="utf-8")
+        written.append(f"{EXECUTED_PREFIX}{skill}.csv")
     return written

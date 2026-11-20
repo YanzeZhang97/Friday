@@ -1,0 +1,20 @@
+== drawer-two-blanked: rectangle (303, 373, 536, 628); distinct pool places 12
+   (0.72, 0.32) class untested: scene camera alone, 0.03 m: {'no_point': 8, 'surface': 24}; 0.035 m: {'no_point': 8, 'surface': 24}; both cameras 0.03 m: {'surface': 32}; the program's own: support 0.875, unknown ring 0.315
+   (0.72, 0.2) class similar: scene camera alone, 0.03 m: {'surface': 29, 'no_point': 3}; 0.035 m: {'surface': 29, 'no_point': 3}; both cameras 0.03 m: {'surface': 32}; the program's own: support 0.938, unknown ring 0.148
+   (0.72, 0.14) class similar CHOSEN: scene camera alone, 0.03 m: {'surface': 32}; 0.035 m: {'surface': 32}; both cameras 0.03 m: {'surface': 32}; the program's own: support 1.0, unknown ring 0.0
+   (0.48, 0.41) class similar: scene camera alone, 0.03 m: {'surface': 32}; 0.035 m: {'surface': 32}; both cameras 0.03 m: {'surface': 32}; the program's own: support 1.0, unknown ring 0.0
+   (0.66, 0.41) class untested: scene camera alone, 0.03 m: {'surface': 32}; 0.035 m: {'surface': 32}; both cameras 0.03 m: {'surface': 32}; the program's own: support 1.0, unknown ring 0.019
+   (0.54, 0.38) class similar CHOSEN: scene camera alone, 0.03 m: {'surface': 32}; 0.035 m: {'surface': 32}; both cameras 0.03 m: {'surface': 32}; the program's own: support 1.0, unknown ring 0.111
+   (0.6, 0.41) class untested: scene camera alone, 0.03 m: {'surface': 32}; 0.035 m: {'surface': 32}; both cameras 0.03 m: {'surface': 32}; the program's own: support 1.0, unknown ring 0.093
+   (0.75, 0.26) class untested: scene camera alone, 0.03 m: {'surface': 32}; 0.035 m: {'surface': 32}; both cameras 0.03 m: {'surface': 32}; the program's own: support 1.0, unknown ring 0.167
+   (0.78, 0.17) class untested: scene camera alone, 0.03 m: {'surface': 32}; 0.035 m: {'surface': 32}; both cameras 0.03 m: {'surface': 32}; the program's own: support 1.0, unknown ring 0.0
+   (0.78, 0.11) class untested: scene camera alone, 0.03 m: {'surface': 32}; 0.035 m: {'surface': 32}; both cameras 0.03 m: {'surface': 32}; the program's own: support 1.0, unknown ring 0.0
+   (0.57, 0.2) class untested: scene camera alone, 0.03 m: {'surface': 32}; 0.035 m: {'surface': 32}; both cameras 0.03 m: {'surface': 32}; the program's own: support 0.938, unknown ring 0.148
+   (0.54, 0.41) class untested: scene camera alone, 0.03 m: {'surface': 32}; 0.035 m: {'surface': 32}; both cameras 0.03 m: {'surface': 32}; the program's own: support 1.0, unknown ring 0.037
+== drawer-one-blanked: rectangle (281, 373, 536, 628); distinct pool places 6
+   (0.72, 0.32) class untested: scene camera alone, 0.03 m: {'no_point': 8, 'surface': 24}; 0.035 m: {'no_point': 8, 'surface': 24}; both cameras 0.03 m: {'surface': 32}; the program's own: support 0.875, unknown ring 0.315
+   (0.72, 0.2) class untested: scene camera alone, 0.03 m: {'surface': 29, 'no_point': 3}; 0.035 m: {'surface': 29, 'no_point': 3}; both cameras 0.03 m: {'surface': 32}; the program's own: support 0.938, unknown ring 0.148
+   (0.78, 0.17) class untested: scene camera alone, 0.03 m: {'surface': 32}; 0.035 m: {'surface': 32}; both cameras 0.03 m: {'surface': 32}; the program's own: support 1.0, unknown ring 0.0
+   (0.78, 0.11) class untested CHOSEN: scene camera alone, 0.03 m: {'surface': 32}; 0.035 m: {'surface': 32}; both cameras 0.03 m: {'surface': 32}; the program's own: support 1.0, unknown ring 0.0
+   (0.75, 0.26) class untested: scene camera alone, 0.03 m: {'surface': 32}; 0.035 m: {'surface': 32}; both cameras 0.03 m: {'surface': 32}; the program's own: support 1.0, unknown ring 0.167
+   (0.66, 0.41) class untested: scene camera alone, 0.03 m: {'surface': 32}; 0.035 m: {'surface': 32}; both cameras 0.03 m: {'surface': 32}; the program's own: support 1.0, unknown ring 0.019

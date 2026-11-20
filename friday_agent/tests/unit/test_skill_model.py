@@ -131,6 +131,42 @@ def test_a_declaration_may_name_the_models_own_account_and_one_without_it_compos
     assert any("it is called as `conclude(facts, history, end)`" in line for line in skill_model.check(text_of(named), wrong, tools(tmp_path)))
 
 
+def test_a_skill_may_declare_a_pool_and_a_declaration_without_one_composes_as_before(tmp_path):
+    """Framework 0.18.0 (the user's instruction of 2026-11-19, PROJECT.md D59, item 4): a skill whose generator
+    returns its whole bounded pool, which the planner restricts. Written into the composed program only where a
+    declaration says it: the program composed from a declaration without the entry is what it was, to the byte."""
+    before = skill_model.compose(PROGRAM, text_of(model()), ordering="guided", bounds=Bounds())
+    assert "'pool'" not in before
+    unpooled = copy.deepcopy(model())
+    unpooled["skills"][0]["pool"] = False
+    assert skill_model.compose(PROGRAM, text_of(unpooled), ordering="guided", bounds=Bounds()).splitlines()[-1] == before.splitlines()[-1]
+    pooled = copy.deepcopy(model())
+    pooled["skills"][0]["pool"] = True
+    assert skill_model.check(text_of(pooled), PROGRAM, tools(tmp_path)) == []
+    composed = skill_model.compose(PROGRAM, text_of(pooled), ordering="guided", bounds=Bounds())
+    assert composed.count("'pool': True") == 1 and "'name': 'press', 'pool': True" in composed.replace("'candidates': press_candidates, ", "")
+    told = skill_model.declared_summary(pooled)
+    assert told["skills"][0]["pool"] is True and "pool" not in told["skills"][1] and "pool" not in skill_model.declared_summary(model())["skills"][0]
+    wrong = copy.deepcopy(model())
+    wrong["skills"][0]["pool"] = "yes"
+    assert any("pool: true or false" in line for line in skill_model.check(text_of(wrong), PROGRAM, tools(tmp_path)))
+
+
+def test_an_episode_with_a_pool_records_what_its_generator_returned(tmp_path):
+    rig = Rig(tmp_path)
+    pooled = copy.deepcopy(model())
+    pooled["skills"][0]["pool"] = True
+
+    report = _run(rig, PROGRAM, pooled)
+
+    assert report.valid, report.invalid_reasons
+    trace = _trace(rig)
+    search = next(row for row in trace if row["kind"] == "search")
+    told = [entry for entry in search["passes"][0]["generation"] if entry["skill"] == "press"]
+    assert told and told[0]["asked"] == Bounds().max_candidates and [item["rank"] for item in told[0]["pool"]] == [0, 1]
+    assert trace[-1]["kind"] == "end" and trace[-1]["counters"]["pool_generator_calls"] >= 1 and trace[-1]["goal_observed"] is True
+
+
 def test_the_account_of_a_model_is_a_row_of_the_public_trace_and_part_of_the_programs_result(tmp_path):
     rig = Rig(tmp_path)
 

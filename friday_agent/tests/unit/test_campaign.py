@@ -203,16 +203,20 @@ def test_the_rounds_of_2026_11_14_each_have_four_hours_and_three_episodes_and_ke
     new framework and six for each of at most two hand-overs, two in reserve, so six hours and sixteen episodes.
     Round 12: the instruction of 2026-11-18, 00:16 CST, items 2 to 8, for the shared skill's own check before the
     close: a frozen-bundle test of ten episodes first, one episode of the earlier task's bundle under the new
-    framework, six for the one hand-over that is allowed, three in reserve, so six hours and twenty episodes."""
+    framework, six for the one hand-over that is allowed, three in reserve, so six hours and twenty episodes.
+    Round 13: the instruction of 2026-11-19, about 04:00 CST, items 2 to 8, for placement candidates from the
+    current scene, several of them kept for the planner, and experience to order them: two episodes of the bundles
+    frozen in round 12 under the new framework, eight for the one hand-over that the allowance holds, two in
+    reserve, so six hours and twelve episodes."""
     rounds = _shipped()["development_clock"]["rounds"]
 
-    assert [entry["round"] for entry in rounds] == [2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12]
+    assert [entry["round"] for entry in rounds] == [2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13]
     assert [entry["date"] for entry in rounds] == [
         "2026-11-14", "2026-11-14", "2026-11-14", "2026-11-15", "2026-11-15", "2026-11-15", "2026-11-16", "2026-11-16", "2026-11-16", "2026-11-17",
-        "2026-11-18",
+        "2026-11-18", "2026-11-19",
     ]
     for entry in rounds:
-        assert (entry["hours"], entry["development_episodes"]) == {8: (4, 4), 9: (6, 14), 10: (6, 14), 11: (6, 16), 12: (6, 20)}.get(entry["round"], (4, 3))
+        assert (entry["hours"], entry["development_episodes"]) == {8: (4, 4), 9: (6, 14), 10: (6, 14), 11: (6, 16), 12: (6, 20), 13: (6, 12)}.get(entry["round"], (4, 3))
         assert entry["starts_at"] == "earlier_of_first_actor_session_or_development_reset_after_readiness_checkpoint"
         assert entry["preparation_counts"] is False and entry["waiting_counts_once_started"] is True
         assert entry["previous_clock_preserved"] is True and entry["charges_and_history_retained"] is True
@@ -264,9 +268,19 @@ def test_the_search_of_a_skill_model_is_bounded_generic_and_without_a_model_or_t
     earlier, bounds = Bounds(), Bounds.from_mapping(search["bounds"])
     changed = search["bounds_amendments"][0]["changed"]
     assert changed == {"max_depth": [3, 5], "max_expansions": [24, 120], "max_solver_calls": [60, 120], "max_execution_attempts": [4, 6]}
+    # One bound more is raised from round 13 on (framework 0.18.0): the solver calls of observing and searching. A skill
+    # with a pool has the reach of up to six candidates checked where there was one: one search over the five places
+    # of the frozen model asked the solver 63 times (records/2026-11-18-round-12/planning-analysis.md) against 120
+    # for a whole episode. Registered before collection and the same for every bundle that is compared.
+    later = search["bounds_amendments"][1]
+    assert later["changed"] == {"max_solver_calls": [120, 360]} and (later["date"], later["from_round"]) == ("2026-11-19", 13)
+    assert later["registered_before_collection"] is True and later["same_for_earlier_and_revised_models"] is True
+    assert later["earlier_results"] == "kept_under_their_bounds" and len(search["bounds_amendments"]) == 2
     for name, value in bounds.to_mapping().items():
         before, now = changed.get(name, [getattr(earlier, name)] * 2)
+        now = later["changed"].get(name, [now, now])[1]
         assert (getattr(earlier, name), value) == (before, now)
+    assert bounds.max_solver_calls == 360
     amendment = search["bounds_amendments"][0]
     assert (amendment["date"], amendment["from_round"]) == ("2026-11-15", 5)
     assert amendment["registered_before_collection"] is True and amendment["same_for_earlier_and_revised_models"] is True
@@ -1115,3 +1129,108 @@ def test_the_round_on_the_shared_skills_own_check_before_the_close_is_registered
     assert step["validation_window"] == "frozen_checks_stage_of_round_12_with_one_reopening_registered_in_advance"
     # Item 7: what comes after the round.
     assert step["after_the_round"] == "a_cpu_only_planning_analysis_for_experience_guided_search_with_frozen_models_and_recorded_observations"
+
+
+def test_the_round_on_placement_candidates_is_registered_before_collection():
+    """The instruction of 2026-11-19, about 04:00 CST (PROJECT.md D59; in full in docs/agents/agent-a.md A-0075), items 2 to 8."""
+    shipped = _shipped()
+    step = shipped["closed_loop"]["placement_candidates"]
+
+    assert (step["round"], step["date"]) == (13, "2026-11-19") and 13 in [entry["round"] for entry in shipped["development_clock"]["rounds"]]
+    assert step["tasks"] == ["libero_goal_swap:0", "libero_goal_swap:2"]
+    assert step["source_package"] == "the_registered_package_of_round_12"
+    assert step["baseline"] == "the_bundles_frozen_in_round_12_with_their_fixed_places"
+    assert step["criteria_and_results_of_earlier_rounds"] == "unchanged"
+    # Item 2: what is borrowed, how it is handed, and what is not said of it.
+    reference = step["external_reference"]
+    assert reference["what"] == "excerpts_of_the_public_skill_library_of_aspire"
+    assert reference["ideas_reused_with_attribution"] == ["scene_derived_placement_candidates", "geometric_ranking", "ik_filtering"]
+    assert reference["handed_to_the_actor_as"] == "reference_material" and reference["recorded_as_external_assistance"] is True
+    assert reference["scene_specific_destination_coordinates_supplied"] is False and reference["repair_prescribed"] is False
+    assert reference["candidate_generation_described_as_absent_from_aspire"] is False
+    # Item 3: what the actor revises, and how missing evidence and experience are to be treated.
+    assert step["actor_revises"] == ["candidate_generation", "use_of_experience"]
+    assert step["candidates_depend_on"] == ["the_current_scene", "the_object_being_moved"]
+    assert step["considerations_named_by_the_user"] == ["support", "object_footprint", "occupied_space", "clearance", "reachability"]
+    assert step["public_inputs_audited_first"] is True and step["missing_evidence"] == "remains_uncertain"
+    assert step["an_area_without_a_detected_bottle_counts_as_observed_empty_support"] is False
+    assert step["experience_generalizes_through"] == "relevant_scene_and_action_properties_where_supported"
+    assert step["kept_apart"] == ["observed_outcomes", "geometric_heuristics", "hypotheses"]
+    assert step["an_untested_preference_presented_as_an_established_success_estimate"] is False
+    # Item 4: several alternatives for the planner, and the smallest change of its interface.
+    assert step["alternatives_exposed_to_the_planner"] == "a_bounded_set_of_distinct_candidates_with_bindings_and_placement_parameters"
+    assert step["a_dynamic_list_that_returns_only_the_first_feasible_location"] == "not_what_is_asked"
+    assert step["predicted_states_include"] == "occupancy_created_by_earlier_planned_placements"
+    assert step["experience_may"] == ["prioritize_candidates", "guide_an_initially_restricted_search_with_bounded_expansion_when_it_fails"]
+    assert step["current_observed_constraints"] == "take_precedence_over_remembered_preferences"
+    assert step["planner"] == "unchanged_where_its_interfaces_suffice"
+    assert step["interface_extension"] == "the_smallest_necessary_change_documented_and_versioned_apart_from_the_actors_learned_revision"
+    assert step["interface_extension_of_this_version"] == [
+        "a_pool_of_candidates_restricted_by_the_planner",
+        "a_cost_of_a_candidates_own",
+        "rejected_candidates_recorded",
+        "generator_calls_recorded_with_their_cost",
+    ]
+    # Item 5: what stays, and what is verified on the CPU before any simulator collection.
+    assert step["runtime"] == ["frozen_programs", "perception_tools", "bounded_search"] and step["generative_model_calls_during_execution"] is False
+    assert step["preserved"] == [
+        "object_binding", "execution_condition_checks", "monitoring", "cancellation", "invalidation_of_stale_facts", "replanning", "completion_confirmation",
+    ]
+    assert step["mechanisms_use"] == "the_selected_candidates_actual_parameters"
+    assert step["verified_on_the_cpu_before_simulator_collection"] == [
+        "multiple_distinct_candidates_reach_the_planner",
+        "hypothetical_placements_update_occupancy",
+        "unknown_regions_are_not_silently_treated_as_safe",
+        "candidate_generation_geometric_checks_ik_calls_and_search_have_explicit_bounds_and_recorded_costs",
+        "existing_execution_and_monitor_contracts_remain_intact",
+    ]
+    assert step["deferred"] == ["perception_acceleration", "motion_smoothing"]
+    assert step["planning_predictions"] == "checked_against_actual_execution_and_object_effects"
+    # Item 6: two comparisons, registered before collection, on starts the actor was not handed.
+    assert step["registered_before_collection"] == ["a_small_matched_validation_set", "two_comparisons"]
+    assert step["comparisons"] == {
+        "candidate_generation": ["the_frozen_fixed_position_version", "scene_derived_candidates_with_neutral_ordering"],
+        "experience_guidance": [
+            "the_same_pool_and_feasibility_checks_with_neutral_ordering",
+            "the_same_pool_and_feasibility_checks_with_experience_guided_ordering_or_initial_restriction_and_expansion",
+        ],
+    }
+    assert step["validation_includes"] == [
+        "existing_locations_usable",
+        "existing_locations_not_usable_while_another_placement_is_available",
+        "two_objects_where_the_first_placement_affects_the_second",
+        "a_preferred_candidate_unavailable",
+    ]
+    assert step["validation_starts"] == "new_and_not_handed_to_the_actor" and step["compared_bundles_frozen"] is True
+    assert step["resource_limits"] == "equal_within_each_comparison"
+    assert step["recorded"] == ["candidate_generation", "rejection", "ranking", "selection", "resulting_complete_plans", "execution_outcomes"]
+    assert step["search_effort_reported_with"] == ["candidate_generation_costs", "ik_costs"]
+    assert step["if_meaningful_alternative_plans_are_never_compared"] == "reported_as_a_limitation"
+    assert step["more_candidates_alone_establish_improved_search"] is False
+    assert step["a_finite_candidate_pool_establishes_global_optimality"] is False
+    # Item 7: the regressions and what is reported apart.
+    assert step["regressions"] == {
+        "tasks": ["libero_goal_swap:0", "libero_goal_swap:2"],
+        "include": "representative_execution_change_cases_exercising_shared_pre_close_checks_and_recovery",
+    }
+    assert step["reported_apart"] == [
+        "task_completion_together_with_object_protection",
+        "completion_declarations_and_their_correctness",
+        "detection_interruption_or_prevention_and_recovery",
+        "prediction_accuracy_and_planning_and_search_costs",
+    ]
+    assert step["historical_records_frozen_results_and_original_acceptance_outcomes"] == "preserved"
+    assert step["regressions_kept_visible_and_diagnosed_by"] == "the_actor_from_permitted_evidence"
+    # Item 8: the allowance, what is reported before a session, and the limits of an episode.
+    assert step["cumulative_token_limit"] == shipped["budget"]["amendments"][-1]["to_tokens"] == 10_000_000
+    assert step["before_the_next_actor_session_reported_to_the_user"] == ["remaining_allowance", "readiness_findings", "bounded_experiment_scope", "expected_usage"]
+    assert step["if_the_necessary_work_does_not_fit"] == "the_shortfall_is_explained_before_the_allowance_is_exceeded"
+    assert step["user_notified_before"] == ["gpu_runs", "service_starts", "model_sessions"]
+    assert step["per_episode_limits"] == {
+        "step_budget": shipped["episode_limits"]["step_budget"],
+        "perception_requests_per_episode": shipped["monitoring"]["resource_limits"]["perception_requests_per_episode"],
+    } == {"step_budget": 4500, "perception_requests_per_episode": 450}
+    assert step["limits_equal_for_compared_bundles"] is True and step["automatic_extension_of_limits"] is False
+    assert step["hand_overs_at_most"] == 1 and step["report_session"] is False and step["session_started_by_a_bundle"] is False
+    assert step["validation_window"] == "frozen_checks_stage_of_round_13_with_one_reopening_registered_in_advance"
+

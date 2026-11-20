@@ -344,6 +344,22 @@ APPROVED_W0: Mapping[str, Any] = MappingProxyType(
                     "previous_clock_preserved": True,
                     "charges_and_history_retained": True,
                 },
+                # The user's instruction of 2026-11-19, about 04:00 CST (PROJECT.md D59), items 2 to 8: a thirteenth round
+                # (`closed_loop.placement_candidates`). One development episode of each of the two bundles frozen in round 12
+                # under this framework, unchanged; eight episodes for the one hand-over the allowance holds, in both tasks; two
+                # in reserve. Six hours, as in rounds 9 to 12. Round 12's window ran from 2026-11-18 00:50:16 to 06:50:16 CST and
+                # stays in the ledger as it is. Registered before collection, apart from the token allowance.
+                {
+                    "round": 13,
+                    "date": "2026-11-19",
+                    "hours": 6,
+                    "development_episodes": 12,
+                    "starts_at": "earlier_of_first_actor_session_or_development_reset_after_readiness_checkpoint",
+                    "preparation_counts": False,
+                    "waiting_counts_once_started": True,
+                    "previous_clock_preserved": True,
+                    "charges_and_history_retained": True,
+                },
             ],
         },
         # Runbook, section 4 (the table of limits), kept by the instruction of 2026-11-14, item 4: after
@@ -433,7 +449,7 @@ APPROVED_W0: Mapping[str, Any] = MappingProxyType(
                 "initial_candidates": 3,
                 "max_candidates": 6,
                 "max_expansions": 120,
-                "max_solver_calls": 120,
+                "max_solver_calls": 360,
                 "max_perception_calls": 120,
                 "max_execution_attempts": 6,
                 "max_revisions": 2,
@@ -451,6 +467,23 @@ APPROVED_W0: Mapping[str, Any] = MappingProxyType(
                         "max_solver_calls": [60, 120],
                         "max_execution_attempts": [4, 6],
                     },
+                    "registered_before_collection": True,
+                    "same_for_earlier_and_revised_models": True,
+                    "earlier_results": "kept_under_their_bounds",
+                },
+                # Framework 0.18.0, round 13 (the user's instruction of 2026-11-19, PROJECT.md D59, item 5: "Candidate
+                # generation, geometric checks, IK calls, and search have explicit bounds and recorded costs"; item
+                # 6: "apply equal resource limits within each comparison"). A skill with a pool has the reach of up
+                # to `max_candidates` candidates checked where one was checked before. With one candidate for each
+                # thing the planning of an episode asked the solver at most 32 times on record; one search of the
+                # frozen model over its five places asked it 63 times (records/2026-11-18-round-12/planning-analysis.md,
+                # E1), and an episode makes four or five searches. The bound stays explicit and every call stays
+                # counted and recorded; a solver call took about 3 ms of wall clock on record. The other bounds are
+                # unchanged: six candidates of a generator, 120 generator calls in a pass, 120 perception calls.
+                {
+                    "date": "2026-11-19",
+                    "from_round": 13,
+                    "changed": {"max_solver_calls": [120, 360]},
                     "registered_before_collection": True,
                     "same_for_earlier_and_revised_models": True,
                     "earlier_results": "kept_under_their_bounds",
@@ -873,6 +906,107 @@ APPROVED_W0: Mapping[str, Any] = MappingProxyType(
                 "validation_window": "frozen_checks_stage_of_round_12_with_one_reopening_registered_in_advance",
                 "session_started_by_a_bundle": False,
                 "after_the_round": "a_cpu_only_planning_analysis_for_experience_guided_search_with_frozen_models_and_recorded_observations",
+            },
+            # The user's instruction of 2026-11-19, about 04:00 CST (PROJECT.md D59; in full in docs/agents/agent-a.md A-0075),
+            # items 2 to 8, registered before collection: "a bounded extension of our placement model: let the agent generate
+            # placement candidates from the current scene, retain multiple candidates for explicit planning, and use experience
+            # to prioritize them. Preserve the existing execution loop and old-task capabilities." Round 12's bundles place a
+            # bottle at the first of a fixed list of places that passes; they are the baseline. ASPIRE's public skill library
+            # "includes scene-derived placement candidates, geometric ranking, and IK filtering": excerpts go to the actor as
+            # reference material and are recorded as external assistance; no destination of a scene and no repair is given,
+            # and candidate generation is not described as something ASPIRE lacks. The actor revises how candidates are made
+            # and how experience is used: candidates from the current scene and the thing that is moved; missing evidence
+            # stays uncertain ("An area without a detected bottle is not automatically an observed, empty support surface");
+            # observed outcomes, geometric heuristics and hypotheses are kept apart. The planner gets a bounded set of distinct
+            # candidates and predicted states carry the occupancy of earlier planned placements. The planner is unchanged
+            # where its interfaces suffice; this version adds the smallest extension, of the framework and apart from what the
+            # actor learns: a pool of candidates that the planner restricts, a cost of a candidate's own, rejected candidates
+            # and the cost of every generator call recorded. Runtime stays frozen programs, perception tools and bounded
+            # search. Five things are verified on the CPU before any simulator collection. Two comparisons are registered
+            # before collection and read apart: candidate generation (the frozen fixed-position version against scene-derived
+            # candidates under the neutral ordering) and experience guidance (the same pool and feasibility checks under the
+            # neutral and under the guided ordering). Both tasks and representative execution-change cases stay as
+            # regressions; four kinds of result are reported apart. The cumulative token limit stays 10,000,000: the allowance
+            # left holds one actor session, so one hand-over; before it the user is told what is left, what the readiness
+            # checks found, the scope and the expected usage. Perception acceleration and motion smoothing stay deferred.
+            # Earlier criteria and results stay as they are.
+            "placement_candidates": {
+                "round": 13,
+                "date": "2026-11-19",
+                "tasks": ["libero_goal_swap:0", "libero_goal_swap:2"],
+                "plans": ["drawer-collection", "bottle-on-cabinet-collection"],
+                "source_package": "the_registered_package_of_round_12",
+                "baseline": "the_bundles_frozen_in_round_12_with_their_fixed_places",
+                "criteria_and_results_of_earlier_rounds": "unchanged",
+                "external_reference": {
+                    "what": "excerpts_of_the_public_skill_library_of_aspire",
+                    "ideas_reused_with_attribution": ["scene_derived_placement_candidates", "geometric_ranking", "ik_filtering"],
+                    "handed_to_the_actor_as": "reference_material",
+                    "recorded_as_external_assistance": True,
+                    "scene_specific_destination_coordinates_supplied": False,
+                    "repair_prescribed": False,
+                    "candidate_generation_described_as_absent_from_aspire": False,
+                },
+                "actor_revises": ["candidate_generation", "use_of_experience"],
+                "candidates_depend_on": ["the_current_scene", "the_object_being_moved"],
+                "considerations_named_by_the_user": ["support", "object_footprint", "occupied_space", "clearance", "reachability"],
+                "public_inputs_audited_first": True,
+                "missing_evidence": "remains_uncertain",
+                "an_area_without_a_detected_bottle_counts_as_observed_empty_support": False,
+                "experience_generalizes_through": "relevant_scene_and_action_properties_where_supported",
+                "kept_apart": ["observed_outcomes", "geometric_heuristics", "hypotheses"],
+                "an_untested_preference_presented_as_an_established_success_estimate": False,
+                "alternatives_exposed_to_the_planner": "a_bounded_set_of_distinct_candidates_with_bindings_and_placement_parameters",
+                "a_dynamic_list_that_returns_only_the_first_feasible_location": "not_what_is_asked",
+                "predicted_states_include": "occupancy_created_by_earlier_planned_placements",
+                "experience_may": ["prioritize_candidates", "guide_an_initially_restricted_search_with_bounded_expansion_when_it_fails"],
+                "current_observed_constraints": "take_precedence_over_remembered_preferences",
+                "planner": "unchanged_where_its_interfaces_suffice",
+                "interface_extension": "the_smallest_necessary_change_documented_and_versioned_apart_from_the_actors_learned_revision",
+                "interface_extension_of_this_version": ["a_pool_of_candidates_restricted_by_the_planner", "a_cost_of_a_candidates_own", "rejected_candidates_recorded", "generator_calls_recorded_with_their_cost"],
+                "runtime": ["frozen_programs", "perception_tools", "bounded_search"],
+                "generative_model_calls_during_execution": False,
+                "preserved": ["object_binding", "execution_condition_checks", "monitoring", "cancellation", "invalidation_of_stale_facts", "replanning", "completion_confirmation"],
+                "mechanisms_use": "the_selected_candidates_actual_parameters",
+                "verified_on_the_cpu_before_simulator_collection": ["multiple_distinct_candidates_reach_the_planner", "hypothetical_placements_update_occupancy", "unknown_regions_are_not_silently_treated_as_safe", "candidate_generation_geometric_checks_ik_calls_and_search_have_explicit_bounds_and_recorded_costs", "existing_execution_and_monitor_contracts_remain_intact"],
+                "starts_with": ["the_current_tabletop_task", "the_bottle_task"],
+                "deferred": ["perception_acceleration", "motion_smoothing"],
+                "planning_predictions": "checked_against_actual_execution_and_object_effects",
+                "registered_before_collection": ["a_small_matched_validation_set", "two_comparisons"],
+                "comparisons": {
+                    "candidate_generation": ["the_frozen_fixed_position_version", "scene_derived_candidates_with_neutral_ordering"],
+                    "experience_guidance": ["the_same_pool_and_feasibility_checks_with_neutral_ordering", "the_same_pool_and_feasibility_checks_with_experience_guided_ordering_or_initial_restriction_and_expansion"],
+                },
+                "validation_includes": ["existing_locations_usable", "existing_locations_not_usable_while_another_placement_is_available", "two_objects_where_the_first_placement_affects_the_second", "a_preferred_candidate_unavailable"],
+                "validation_starts": "new_and_not_handed_to_the_actor",
+                "compared_bundles_frozen": True,
+                "resource_limits": "equal_within_each_comparison",
+                "recorded": ["candidate_generation", "rejection", "ranking", "selection", "resulting_complete_plans", "execution_outcomes"],
+                "search_effort_reported_with": ["candidate_generation_costs", "ik_costs"],
+                "if_meaningful_alternative_plans_are_never_compared": "reported_as_a_limitation",
+                "more_candidates_alone_establish_improved_search": False,
+                "a_finite_candidate_pool_establishes_global_optimality": False,
+                "regressions": {
+                    "tasks": ["libero_goal_swap:0", "libero_goal_swap:2"],
+                    "include": "representative_execution_change_cases_exercising_shared_pre_close_checks_and_recovery",
+                },
+                "reported_apart": ["task_completion_together_with_object_protection", "completion_declarations_and_their_correctness", "detection_interruption_or_prevention_and_recovery", "prediction_accuracy_and_planning_and_search_costs"],
+                "historical_records_frozen_results_and_original_acceptance_outcomes": "preserved",
+                "regressions_kept_visible_and_diagnosed_by": "the_actor_from_permitted_evidence",
+                "cumulative_token_limit": 10_000_000,
+                "before_the_next_actor_session_reported_to_the_user": ["remaining_allowance", "readiness_findings", "bounded_experiment_scope", "expected_usage"],
+                "if_the_necessary_work_does_not_fit": "the_shortfall_is_explained_before_the_allowance_is_exceeded",
+                "user_notified_before": ["gpu_runs", "service_starts", "model_sessions"],
+                "per_episode_limits": {
+                    "step_budget": 4500,
+                    "perception_requests_per_episode": 450,
+                },
+                "limits_equal_for_compared_bundles": True,
+                "automatic_extension_of_limits": False,
+                "hand_overs_at_most": 1,
+                "report_session": False,
+                "validation_window": "frozen_checks_stage_of_round_13_with_one_reopening_registered_in_advance",
+                "session_started_by_a_bundle": False,
             },
         },
     }

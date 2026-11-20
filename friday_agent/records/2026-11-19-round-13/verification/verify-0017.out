@@ -1,0 +1,137 @@
+
+## drawer-two: session 0017d on r12-VD-both step 0
+   program ok True; error None; rows Counter({'observation': 1, 'search': 1})
+   perception answers {'recorded': 2} (prompts without a recorded answer: []); solver answers {'recorded': 5, 'live': 29}; planning calls {'solver': 34, 'perception': 2}
+   table_z: -0.01
+   passes: 2
+   expansions: [66, 120]
+   stopped_by: [null, "max_expansions"]
+   complete: [9, 0]
+   solver_calls: 34
+   perception_calls: 0
+   generation_entries: 9
+   errors: []
+   pool_places_by_thing: {"('relocate_bottle', (0.47, -0.06))": [[0.63, 0.26], [0.66, 0.31], [0.58, 0.27]], "('relocate_bottle', (0.39, 0.02))": [[0.63, 0.26], [0.66, 0.31], [0.58, 0.27]]}
+   considered_places_by_thing: {"('relocate_bottle', (0.47, -0.06))": 3, "('relocate_bottle', (0.39, 0.02))": 3}
+   candidates_not_on_observed_surface: []
+   candidates_checked: 42
+   later_candidate_to_earlier_place_m: {"n": 45, "min": 0.0806}
+   predictions_that_name_the_place: "9 of 9"
+
+## drawer-two-blanked: session 0017d on r12-VD-both step 0 blanked (('agentview', (303, 373, 536, 628)),)
+   program ok True; error None; rows Counter({'observation': 1, 'search': 1})
+   perception answers {'recorded': 2} (prompts without a recorded answer: []); solver answers {'recorded': 5, 'live': 13}; planning calls {'solver': 18, 'perception': 2}
+   table_z: -0.01
+   passes: 2
+   expansions: [66, 120]
+   stopped_by: [null, "max_expansions"]
+   complete: [9, 0]
+   solver_calls: 18
+   perception_calls: 0
+   generation_entries: 9
+   errors: []
+   pool_places_by_thing: {"('relocate_bottle', (0.47, -0.06))": [[0.72, 0.14], [0.72, 0.2], [0.66, 0.41]], "('relocate_bottle', (0.39, 0.02))": [[0.48, 0.41], [0.72, 0.14], [0.72, 0.2]]}
+   considered_places_by_thing: {"('relocate_bottle', (0.47, -0.06))": 3, "('relocate_bottle', (0.39, 0.02))": 3}
+   candidates_not_on_observed_surface: []
+   candidates_checked: 42
+   later_candidate_to_earlier_place_m: {"n": 45, "min": 0.1082}
+   predictions_that_name_the_place: "9 of 9"
+   rectangle (303, 373, 536, 628); blanked places [(0.63, 0.26), (0.63, 0.26), (0.66, 0.31)]; chosen now [((0.72, 0.14), {'surface': 32}), ((0.54, 0.38), {'surface': 32})]; required conditions there []
+
+## drawer-one: session 0017d on r12-VD-one step 0
+   program ok True; error None; rows Counter({'observation': 1, 'search': 1})
+   perception answers {'recorded': 2} (prompts without a recorded answer: []); solver answers {'recorded': 2, 'live': 8}; planning calls {'solver': 10, 'perception': 2}
+   table_z: -0.01
+   passes: 2
+   expansions: [21, 39]
+   stopped_by: [null, null]
+   complete: [3, 6]
+   solver_calls: 10
+   perception_calls: 0
+   generation_entries: 2
+   errors: []
+   pool_places_by_thing: {"('relocate_bottle', (0.45, -0.05))": [[0.63, 0.26], [0.66, 0.31], [0.58, 0.27], [0.69, 0.26], [0.75, 0.26], [0.72, 0.32]]}
+   considered_places_by_thing: {"('relocate_bottle', (0.45, -0.05))": 6}
+   candidates_not_on_observed_surface: []
+   candidates_checked: 6
+   later_candidate_to_earlier_place_m: {"n": 0, "min": null}
+   predictions_that_name_the_place: "9 of 9"
+
+## drawer-one-blanked: session 0017d on r12-VD-one step 0 blanked (('agentview', (281, 373, 536, 628)),)
+   program ok True; error None; rows Counter({'observation': 1, 'search': 1})
+   perception answers {'recorded': 2} (prompts without a recorded answer: []); solver answers {'recorded': 2, 'live': 8}; planning calls {'solver': 10, 'perception': 2}
+   table_z: -0.01
+   passes: 2
+   expansions: [21, 39]
+   stopped_by: [null, null]
+   complete: [3, 6]
+   solver_calls: 10
+   perception_calls: 0
+   generation_entries: 2
+   errors: []
+   pool_places_by_thing: {"('relocate_bottle', (0.45, -0.05))": [[0.78, 0.17], [0.78, 0.11], [0.75, 0.26], [0.66, 0.41], [0.72, 0.32], [0.72, 0.2]]}
+   considered_places_by_thing: {"('relocate_bottle', (0.45, -0.05))": 6}
+   candidates_not_on_observed_surface: []
+   candidates_checked: 6
+   later_candidate_to_earlier_place_m: {"n": 0, "min": null}
+   predictions_that_name_the_place: "9 of 9"
+   rectangle (281, 373, 536, 628); blanked places [(0.63, 0.26), (0.66, 0.31), (0.58, 0.27)]; chosen now [((0.78, 0.11), {'surface': 32})]; required conditions there []
+
+## drawer-two-after: session 0017d on r12-VD-both step 851
+   program ok True; error None; rows Counter({'observation': 1, 'search': 1})
+   perception answers {'recorded': 2} (prompts without a recorded answer: []); solver answers {'live': 12}; planning calls {'solver': 12, 'perception': 2}
+   table_z: -0.01
+   passes: 2
+   expansions: [21, 39]
+   stopped_by: [null, null]
+   complete: [3, 6]
+   solver_calls: 12
+   perception_calls: 0
+   generation_entries: 2
+   errors: []
+   pool_places_by_thing: {"('relocate_bottle', (0.39, 0.02))": [[0.66, 0.31], [0.48, 0.41], [0.72, 0.17], [0.57, 0.38], [0.63, 0.35], [0.69, 0.23]]}
+   considered_places_by_thing: {"('relocate_bottle', (0.39, 0.02))": 6}
+   candidates_not_on_observed_surface: []
+   candidates_checked: 6
+   later_candidate_to_earlier_place_m: {"n": 0, "min": null}
+   predictions_that_name_the_place: "9 of 9"
+
+## bottle-suite: session 0017b on r12-C-none step 0
+   program ok True; error None; rows Counter({'observation': 1, 'search': 1})
+   perception answers {'recorded': 6} (prompts without a recorded answer: []); solver answers {'recorded': 4, 'live': 10}; planning calls {'solver': 14, 'perception': 6}
+   table_z: -0.01
+   passes: 1
+   expansions: [1]
+   stopped_by: [null]
+   complete: [3]
+   solver_calls: 14
+   perception_calls: 0
+   generation_entries: 1
+   errors: []
+   pool_places_by_thing: {"('relocate_bottle', (0.56, -0.0))": [[0.373, -0.246], [0.326, -0.277], [0.376, -0.302], [0.326, -0.327], [0.401, -0.202], [0.326, -0.202]]}
+   considered_places_by_thing: {"('relocate_bottle', (0.56, -0.0))": 3}
+   candidates_not_on_observed_surface: []
+   candidates_checked: 6
+   later_candidate_to_earlier_place_m: {"n": 0, "min": null}
+   predictions_that_name_the_place: "3 of 3"
+
+## bottle-near: session 0017b on r12-E-none step 0
+   program ok True; error None; rows Counter({'observation': 1, 'search': 1})
+   perception answers {'recorded': 6} (prompts without a recorded answer: []); solver answers {'recorded': 4, 'live': 8}; planning calls {'solver': 12, 'perception': 6}
+   table_z: -0.01
+   passes: 1
+   expansions: [1]
+   stopped_by: [null]
+   complete: [3]
+   solver_calls: 12
+   perception_calls: 0
+   generation_entries: 1
+   errors: []
+   pool_places_by_thing: {"('relocate_bottle', (0.47, -0.06))": [[0.384, -0.251], [0.36, -0.301], [0.31, -0.301], [0.335, -0.227], [0.435, -0.252]]}
+   considered_places_by_thing: {"('relocate_bottle', (0.47, -0.06))": 3}
+   candidates_not_on_observed_surface: []
+   candidates_checked: 5
+   later_candidate_to_earlier_place_m: {"n": 0, "min": null}
+   predictions_that_name_the_place: "3 of 3"
+
+written offline/out-0017/report.json

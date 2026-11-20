@@ -16,9 +16,10 @@ campaign configuration. The launcher
   an environment built from nothing: no API key, so that no session can fall
   back to another billing route;
 * reads the client's stream, keeps it with the host, adds up the usage it
-  reports and stops the session at the wall clock, at the allowance, when the
-  model that answers is not the one that was asked for, or when the stream
-  says that paid extra usage is being drawn on;
+  reports and stops the session at the wall clock, at the allowance (or, when
+  the request names a margin, as soon as less than the margin is left of it:
+  framework 0.18.0), when the model that answers is not the one that was
+  asked for, or when the stream says that paid extra usage is being drawn on;
 * reconciles with the usage the session returns at its end.
 
 What is not claimed. The client's stream does not report the effort a session
@@ -103,6 +104,14 @@ class RoleRequest:
     wall_clock_s: float
     estimate_tokens: int
     tools: tuple[str, ...] = FILE_TOOLS
+    # Framework 0.18.0: the launcher stops the session when less than this is left of the allowance. The stream is
+    # read between two messages, so a stop *at* the allowance has crossed it by the message that reached it; a
+    # margin above what one message can charge keeps the cumulative allowance from being crossed. 0: as before.
+    stop_margin_tokens: int = 0
+
+    def __post_init__(self) -> None:
+        if type(self.stop_margin_tokens) is not int or self.stop_margin_tokens < 0:
+            raise ValueError("the margin below the allowance at which a session is stopped is a number of tokens, zero or more")
 
 
 @dataclasses.dataclass(frozen=True)
@@ -735,6 +744,7 @@ def run_role_session(
         "session_id": session_id,
         "exit_code": exit_code,
         "stopped": stopped,
+        **({"stop_margin_tokens": request.stop_margin_tokens} if request.stop_margin_tokens else {}),
         "client_version": version,
         "model_reported": stream.model,
         "effort_reported": None,  # the client's stream does not report the effort a session ran with
@@ -853,3 +863,5 @@ def _follow(
                 return "extra_usage"
             if stream.result is None and stream.stream_budget_tokens >= allowance_left:
                 return "stopped_at_allowance"
+            if stream.result is None and request.stop_margin_tokens and stream.stream_budget_tokens > allowance_left - request.stop_margin_tokens:
+                return "stopped_before_allowance"  # less than the margin is left: stopped before the allowance is crossed

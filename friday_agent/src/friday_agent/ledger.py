@@ -88,6 +88,7 @@ STATUSES = (
     "error",
     "timeout",
     "stopped_at_allowance",
+    "stopped_before_allowance",  # by a margin the request named: the allowance was not crossed (framework 0.18.0)
     "limit_reached",
     "auth_failed",
     "model_mismatch",

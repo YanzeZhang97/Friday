@@ -1,0 +1,225 @@
+
+== shared package: bottle_relocation.py: functions 94 -> 115; identical 86, changed 8, new 21, removed 0
+   send a control step (themselves or through a call): earlier 10, revised 10
+   of those, identical: ['approach_move', 'gripper_cmd', 'move', 'put_back', 'release_and_clear', 'return_to_start', 'set_down_level', 'set_down_raised']
+   of those, CHANGED: ['relocate_bottle', 'relocate_execute']
+   of those, NEW: []
+   of those, REMOVED: []
+   changed, sending no control step: ['attribute_move', 'compute_changes', 'ik_joints', 'record_invalidation', 'relocate_candidates', 'relocate_place_tried']
+   new, sending no control step: ['cell_centre', 'cell_state', 'invalidation_explains', 'low_travel', 'place_class', 'place_cost', 'place_disks', 'place_eval', 'place_failures', 'place_frame', 'place_key', 'place_pool', 'place_score', 'place_verdict', 'place_yaw', 'pool_account', 'pool_binding', 'relocate_place_observed', 'relocate_place_similar', 'scene_cells', 'surface_estimate']
+   removed, sending no control step: []
+   statements at the top level: in both 69; only earlier 1; only revised 27
+      - STATE = {'start': None, 'closed': None, 'grasp': None, 'held_last': None, 'pull_disp': 0.0, 't': 90.0, 'q_pull': None, 'ik': {}, 'bottle_last': None, 'placed': 
+      + STATE = {'start': None, 'closed': None, 'grasp': None, 'held_last': None, 'pull_disp': 0.0, 't': 90.0, 'q_pull': None, 'ik': {}, 'bottle_last': None, 'placed': 
+      + LOW_Z = 0.2
+      + PUSH_NEAR = 0.1
+      + PUSH_TRAVEL_MIN = 0.02
+      + SEEN_TO_TOL = 0.08
+      + CELL = 0.015
+      + CELL_POINTS_MAX = 100000
+      + CELL_MARGIN = 0.16
+      + LEVEL_TOL = 0.006
+      + FOOT_R = 0.035
+      + SUPPORT_MIN = 0.85
+      + RING_R = 0.07
+      + INSET_MAX = 0.09
+      + BOTTLE_R = 0.035
+      + LYING_R = 0.08
+      + DISK_EXCL = 0.05
+      + GAP_DISK_MIN = 0.005
+      + GAP_CELL_MIN = 0.02
+      + GAP_CAP = 0.15
+      + DISTINCT = 0.05
+      + SEED_R = 0.03
+      + GRID_MAX = 200
+      + GEN_IK_CALL = 30
+      + GEN_IK_EPISODE = 240
+      + REJECT_LOG = 6
+      + POOL_MAX = 6
+      + CLASS_ORDER = {'observed': 0, 'similar': 1, 'untested': 2, 'failed_here': 3}
+   changed attribute_move: lines 41 -> 50; removed 1, added 10
+   changed compute_changes: lines 78 -> 78; removed 1, added 1
+   changed ik_joints: lines 31 -> 33; removed 0, added 2
+   changed record_invalidation: lines 31 -> 32; removed 0, added 1
+   changed relocate_bottle: lines 266 -> 268; removed 2, added 4  [sends a control step]
+   changed relocate_candidates: lines 91 -> 103; removed 57, added 69
+   changed relocate_execute: lines 66 -> 70; removed 0, added 4  [sends a control step]
+   changed relocate_place_tried: lines 6 -> 10; removed 5, added 9
+
+== drawer: program.py (the task's own part): functions 59 -> 56; identical 54, changed 1, new 1, removed 4
+   send a control step (themselves or through a call): earlier 10, revised 10
+   of those, identical: ['finish', 'grasp_again', 'grasp_execute', 'grasp_first', 'pitch_hand', 'pull_drawer', 'pull_execute', 'release_and_retreat', 'start_settle', 'watch_for_monitor']
+   of those, CHANGED: []
+   of those, NEW: []
+   of those, REMOVED: []
+   changed, sending no control step: ['conclude_inner']
+   new, sending no control step: ['task_place_spec']
+   removed, sending no control step: ['failed_places', 'place_order', 'task_place_tried', 'task_places']
+   statements at the top level: in both 29; only earlier 1; only revised 3
+      - BOTTLE_PLACES = ((0.61, 0.25), (0.58, 0.27), (0.66, 0.31), (0.68, 0.22), (0.57, 0.35))
+      + PLACE_SEEDS = [[0.61, 0.25, 40, 'drawer 0005-0080: every set-down there stood (completion holds; e.g. 0075-0077 step 852-861)'], [0.66, 0.31, 8, 'drawer 0021, 0
+      + PLACE_REGION = [0.45, 0.78, 0.02, 0.42]
+      + PLACE_EXPERIENCE = {'gap_cell': 0.03, 'gap_disk': 0.005, 'inset': 0.0, 'reach': [0.62, 0.75], 'carry_max': 0.42, 'unknown_ring_max': 0.25, 'records': 'drawer ta
+   changed conclude_inner: lines 149 -> 151; removed 0, added 2
+
+== drawer: monitor.py: functions 27 -> 27; identical 27, changed 0, new 0, removed 0
+   send a control step (themselves or through a call): earlier 0, revised 0
+   of those, identical: []
+   of those, CHANGED: []
+   of those, NEW: []
+   of those, REMOVED: []
+   changed, sending no control step: []
+   new, sending no control step: []
+   removed, sending no control step: []
+   statements at the top level: in both 1; only earlier 0; only revised 0
+
+== drawer: monitor_spec.json identical
+
+== bottle: program.py (the task's own part): functions 34 -> 33; identical 31, changed 1, new 1, removed 2
+   send a control step (themselves or through a call): earlier 1, revised 1
+   of those, identical: ['wb_finish']
+   of those, CHANGED: []
+   of those, NEW: []
+   of those, REMOVED: []
+   changed, sending no control step: ['conclude']
+   new, sending no control step: ['task_place_spec']
+   removed, sending no control step: ['task_place_tried', 'task_places']
+   statements at the top level: in both 40; only earlier 0; only revised 3
+      + WB_INSET_MIN = 0.035
+      + WB_SEED_N = 60
+      + WB_EXPERIENCE = {'gap_cell': 0.05, 'gap_disk': 0.05, 'inset': 0.045, 'reach': [0.42, 0.49], 'carry_max': 0.55, 'unknown_ring_max': 0.25, 'records': 'bottle set-
+   changed conclude: lines 103 -> 105; removed 0, added 2
+
+== bottle: monitor.py: functions 1 -> 1; identical 1, changed 0, new 0, removed 0
+   send a control step (themselves or through a call): earlier 0, revised 0
+   of those, identical: []
+   of those, CHANGED: []
+   of those, NEW: []
+   of those, REMOVED: []
+   changed, sending no control step: []
+   new, sending no control step: []
+   removed, sending no control step: []
+   statements at the top level: in both 1; only earlier 0; only revised 0
+
+== bottle: monitor_spec.json identical
+
+== declaration of the shared package
+   skills removed []; added []
+   skill relocate_bottle: differs in ['conditions', 'does', 'effects', 'parameters', 'pool', 'roles']
+      parameters: removed []; added ['carry', 'gap_bottle', 'gap_cell', 'inset', 'place_class', 'support', 'unknown_ring']; changed []
+         + carry: "horizontal carry length (m) from the bottle to the place"
+         + gap_bottle: "body gap (m) to the nearest known bottle or planned place (centre distance less both radii), capped at 0.15"
+         + gap_cell: "body gap (m) to the nearest occupied cell of the frame (cell centre less 0.035 and half a cell), capped at 0.15"
+         + inset: "distance (m) to the nearest cell not at the surface's height (border, unseen, occupied, a bottle's cells), up to 0.09"
+         + place_class: "observed (within 0.03 m of a remembered place of the task where set-downs stood), similar (measures within the range of those records), untested, failed_here (a relocation to this place failed in this episode, not explained by an invalidation)"
+         + support: "share of the footprint's cells (within 0.035 m) seen at the surface's height"
+         + unknown_ring: "share of unseen cells 0.035-0.07 m from the place"
+      roles: removed []; added []; changed ['place']
+         place: "the place the task offers (task_places: drawer, the first clear table place of its list; bottle, a free point of the measured cabinet top)"
+                -> "session 0017: one place of the pool generated from the current agentview frame (place_pool): a point of the task's region (task_place_spec: drawer, the table outside the swept volume; bottle, the measured cabinet top) or a remembered place of the task, whose footprint is seen supported and free in 
+      conditions: removed []; added ['place_observed', 'place_similar']; changed ['place_tried']
+         place_tried: {"name": "place_tried", "claim": "a bottle set down at such a place stands (task_place_tried): drawer, one of the places the records used; bottle, no tracked thing near the place and the top's surface
+                      -> {"name": "place_tried", "claim": "session 0017: a bottle set down within 0.03 m of a place where this task's records set bottles down stood there (class observed); fails for a place whose relocation failed in this episode; unknown elsewhere", "kind": "advisory", "basis": "learned", "check": "relocat
+         + place_observed: {"name": "place_observed", "claim": "session 0017: judged now on the frame's 1.5 cm cells (highest point) and the facts: at least 0.85 of the footprint's cells (within 0.035 m) are seen at the surface's height and none higher; the body gap to every known bottle and every place planned by an earlier step is at least 0.005 m and to every occupied cell at least 0.02 m; the inset from the surface's bo
+         + place_similar: {"name": "place_similar", "claim": "session 0017: the place's measures (gap to occupied cells and bottles, inset, reach from the base, carry length, unseen cells around) lie within the range of the task's recorded set-downs that stood; a heuristic that generalizes by properties, not an observed outcome at this place", "kind": "advisory", "basis": "hypothesis", "check": "relocate_place_similar", "s
+      effects: removed []; added []; changed ['placed_upright', 'relocated']
+         placed_upright: {"name": "placed_upright", "claim": "after the skill the bound bottle stands within 0.05 m of the place (PLACE_TOL, the window in which relocation_facts and the completion check count the place occupi
+                         -> {"name": "placed_upright", "claim": "after the skill the bound bottle stands within 0.05 m of the place (PLACE_TOL, the window in which relocation_facts and the completion check count the place occupied), and every bottle placed before in this episode still stands at its place", "predict": "relocate
+         relocated: {"name": "relocated", "claim": "after the skill the bound bottle's origin is empty (`moved` gains it) and the task's facts are as it predicts (task_predict: drawer, one fewer bottle-like thing in the 
+                    -> {"name": "relocated", "claim": "after the skill the bound bottle's origin is empty (`moved` gains it) and the task's facts are as it predicts (task_predict: drawer, one fewer bottle-like thing in the swept volume and the arm at its start pose; bottle, the bottle on the cabinet top and the gripper em
+      pool: null -> true
+      does: "opens the gripper (letting go of what it holds), picks one standing bottle by its neck from above (hand turned about th -> "opens the gripper (letting go of what it holds), picks one standing bottle by its neck from above (hand turned about the vertical), after a look from the pre-grasp that it still stands there; lifts it and carries it `lift` above its grasp height (0.14, more for standing bottles, named things or a raised surface near the path); sets it down at the bound place: on the surface it stood on 4 mm below the grasp height (the drawer records), on a raised surface by stepping down to contact (the bottle task's records); opens, rises, and returns the arm to its start pose (raised over named things). Stops early when the bound bottle is seen standing elsewhere: at the pre-grasp look, at the look after 
+
+== declaration of the task: drawer
+   skills removed []; added []
+   skill grasp_handle: identical
+   skill pull_drawer: identical
+   skill shared:relocate_bottle: identical
+
+== declaration of the task: bottle
+   skills removed []; added []
+   skill shared:relocate_bottle: identical
+
+== loops of the functions that are new or changed and reach a solver, a perception tool or the point-cloud tools (for V4: an explicit bound for every loop)
+   bottle_relocation.py:attribute_move
+        line 1053: for over/while STATE.get('held_obs', [])
+   bottle_relocation.py:compute_changes
+        line 1102: for over/while prev
+        line 1107: for over/while now
+        line 1112: for over/while olds
+        line 1114: for over/while news
+        line 1120: for over/while news
+        line 1122: for over/while olds
+        line 1128: for over/while rels
+        line 1132: for over/while gone
+        line 1136: for over/while new
+        line 1142: for over/while new
+        line 1146: for over/while gone
+        line 1169: for over/while gone
+   bottle_relocation.py:ik_joints [reaches a solver, perception or cloud tool]
+        line 740: for over/while ik_seeds(seed)
+        line 761: comprehension over/while result.joint_positions
+   bottle_relocation.py:invalidation_explains
+        line 991: for over/while STATE.get('invalidations', [])
+   bottle_relocation.py:low_travel
+        line 973: for over/while range(1, len(path))
+   bottle_relocation.py:place_class
+        line 1934: for over/while item_of(spec, 'seeds', [])
+   bottle_relocation.py:place_disks
+        line 1800: for over/while fget(facts, 'bottles', [])
+        line 1811: for over/while fget(facts, 'placed', [])
+        line 1813: comprehension over/while disks
+   bottle_relocation.py:place_eval
+        line 1869: for over/while range(-n, n + 1)
+        line 1870: for over/while range(-n, n + 1)
+        line 1887: for over/while frame['occ']
+        line 1895: for over/while frame['disks']
+   bottle_relocation.py:place_failures
+        line 1999: for over/while past(history, 'relocate_bottle')
+        line 2008: for over/while STATE.get('invalidations', [])
+   bottle_relocation.py:place_frame [reaches a solver, perception or cloud tool]
+        line 1839: comprehension over/while disks
+        line 1841: for over/while centres
+        line 1843: for over/while range(-n, n + 1)
+        line 1844: for over/while range(-n, n + 1)
+        line 1849: for over/while cells
+   bottle_relocation.py:place_pool [reaches a solver, perception or cloud tool]
+        line 2037: for over/while item_of(spec, 'seeds', [])
+        line 2045: for over/while range(nx)
+        line 2046: for over/while range(ny)
+        line 2051: comprehension over/while pts
+        line 2057: for over/while pts
+        line 2061: for over/while item_of(spec, 'exclude', [])
+        line 2082: for over/while ordered
+        line 2090: for over/while kept
+        line 2131: comprehension over/while pool
+   bottle_relocation.py:pool_account
+        line 3033: for over/while gens
+        line 3034: for over/while item_of(g, 'rejected', {})
+        line 3040: for over/while report['bottle']['relocations']
+   bottle_relocation.py:record_invalidation
+        line 1585: comprehension over/while item_of(seen, 'elsewhere', [])[:3]
+   bottle_relocation.py:relocate_bottle [reaches a solver, perception or cloud tool]
+        line 2464: for over/while range(2)
+        line 2508: for over/while (('bottle-near-', top + 0.02, 0.005), ('bottle-at-', z_grip, 0.003))
+        line 2560: for over/while (('bottle-near-again-', top + 0.02, 0.005), ('bottle-at-again-', z_grip, 0.003))
+        line 2647: for over/while (1.0 / 3.0, 2.0 / 3.0, 1.0)
+        line 2652: for over/while legs
+   bottle_relocation.py:relocate_candidates [reaches a solver, perception or cloud tool]
+        line 2153: for over/while STATE['invalidations']
+        line 2156: comprehension over/while wanted
+        line 2165: for over/while wanted
+        line 2168: for over/while prior
+        line 2187: for over/while rejected
+        line 2192: for over/while range(len(pool))
+        line 2208: for over/while c['log']
+        line 2215: for over/while yaws
+        line 2224: comprehension over/while rejected[:4]
+        line 2230: while over/while len(out) < POOL_MAX
+        line 2232: for over/while lists
+   bottle_relocation.py:relocate_execute [reaches a solver, perception or cloud tool]
+        line 2870: for over/while fget(facts, 'bottles', [])
+   bottle_relocation.py:scene_cells [reaches a solver, perception or cloud tool]
+        line 1742: for over/while range(0, n, stride)
+   bottle_relocation.py:surface_estimate
+        line 1785: for over/while cells

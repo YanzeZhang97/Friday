@@ -404,8 +404,45 @@ were in the public tools before.
   :func:`friday_agent.shared_round.shared_text`). They name no thing of a
   scene, no run, no cause, no value and no remedy, and they ask for
   nothing.
+
+Version 0.18.0 (2026-11-19) is for the round on placement candidates (the
+user's instruction of 2026-11-19, about 04:00 CST; PROJECT.md D59; in full
+in docs/agents/agent-a.md A-0075; ``closed_loop.placement_candidates``,
+round 13). "Keep the planner unchanged where its interfaces suffice. If
+candidate-dependent information requires an interface extension, document
+and version the smallest necessary change separately from the actor's
+learned revision." Everything here is the framework's and nothing of it is
+learned by an actor. A bundle frozen under 0.17.0 runs under 0.18.0 as it
+did, row for row: every addition is taken only by a skill whose declaration
+asks for it.
+
+- **A pool of candidates** (:mod:`friday_agent.isolation.planner`). Until
+  now a generator was asked for the candidates of a pass and restricted
+  itself, so its order decided which candidates a restricted pass saw under
+  both orderings; and a skill had one cost whatever it was bound to. A
+  skill that declares ``pool`` hands the planner its whole bounded pool,
+  in the order the model prefers, and the planner makes the restriction of
+  a pass: in the model's order under ``guided``, in the order of the keys
+  under ``neutral``. The two orderings then have the same pool, and what a
+  model prefers decides nothing under ``neutral``. A candidate of a pool
+  may carry a cost of its own; an entry marked ``rejected`` is recorded with
+  its reason and never considered; and every call of the generator is
+  recorded with what it was asked, what it returned and how many solver
+  and perception calls it made.
+- **A thirteenth development round** of six hours and twelve episodes, and
+  the terms of the round, registered before collection.
+- **What a session can be handed**
+  (:func:`friday_agent.shared_round.prepare_shared_workspace`): material
+  from outside the project that the user allows as a reference, named with
+  its source and recorded as given by the operator; the section of the
+  guide on a pool; and, in the compact evidence, a table of every execution
+  of a named skill with the binding that was executed beside its outcome
+  (:func:`friday_agent.evidence.executed_rows`).
+- **A margin below the allowance** (:mod:`friday_agent.roles`): a session
+  can be stopped as soon as less than a margin is left, so that the
+  cumulative allowance is not crossed by the message that reaches it.
 """
 
-FRAMEWORK_VERSION = "0.17.0"
+FRAMEWORK_VERSION = "0.18.0"
 
 __all__ = ["FRAMEWORK_VERSION"]

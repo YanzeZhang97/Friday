@@ -1,0 +1,25 @@
+V2: pools offered after a planned relocation: 8; pool places against the earlier planned place: 36; smallest distance 0.0806 m (P (0.58, 0.27), offered (0.57, 0.35)); within 0.04 m: 0
+V2: the first relocation considered: (0.63, 0.26) | predicted facts: {'moved': '[[0.4683, -0.0569]]', 'bottles_in_sweep': '1', 'bottle_in_sweep': 'true', 'ee': '[0.4515, 0.0, 0.2613]', 'placed': '[[0.63, 0.26]]'}
+V2: candidates considered at depth 2 or deeper with a pool rank: 45 | conditions of one: [('reachable', 'holds', 'required', 'solver'), ('place_clear', 'holds', 'required', 'geometry'), ('place_observed', 'holds', 'required', 'geometry'), ('place_similar', 'holds', 'advisory', 'hypothesis'), ('place_tried', 'unknown', 'advisory', 'learned'), ('upright', 'holds', 'advisory', 'learned'), ('carry_clear', 'holds', 'advisory', 'learned')]
+V3b drawer-two: rectangle rows 303:373 columns 536:628; pool places in all generation entries 42; with the centre inside the rectangle []; with a cell of the foot inside [((0.57, 0.2), 1), ((0.72, 0.2), 4), ((0.72, 0.32), 10)]
+     remembered places turned down: [((0.58, 0.27), "remembered place: footprint: the surface seen in 0.375 of its cells (< 0.85; unknown 10, off the surface 0, a bottle's cells 0)"), ((0.61, 0.25), "remembered place: footprint: the surface seen in 0.105 of its cells (< 0.85; unknown 17, off the surface 0, a bottle's cells 0)"), ((0.66, 0.31), "remembered place: footprint: the surface seen in 0.0 of its cells (< 0.85; unknown 16, off the surface 0, a bottle's cells 0)")]
+     place_observed of the candidates considered: [('place_observed', 'holds')]; candidates considered with a place: 12
+     chosen: [('relocate_bottle', (0.72, 0.14), 'similar'), ('relocate_bottle', (0.54, 0.38), 'similar'), ('grasp_handle', None, None), ('pull_drawer', None, None)] estimate 0.0427
+V3b drawer-one: rectangle rows 281:373 columns 536:628; pool places in all generation entries 6; with the centre inside the rectangle []; with a cell of the foot inside [((0.72, 0.2), 4), ((0.72, 0.32), 10)]
+     remembered places turned down: [((0.58, 0.27), "remembered place: footprint: the surface seen in 0.0 of its cells (< 0.85; unknown 16, off the surface 0, a bottle's cells 0)"), ((0.61, 0.25), "remembered place: footprint: the surface seen in 0.105 of its cells (< 0.85; unknown 17, off the surface 0, a bottle's cells 0)"), ((0.66, 0.31), "remembered place: footprint: the surface seen in 0.0 of its cells (< 0.85; unknown 16, off the surface 0, a bottle's cells 0)")]
+     place_observed of the candidates considered: [('place_observed', 'holds')]; candidates considered with a place: 6
+     chosen: [('relocate_bottle', (0.78, 0.11), 'untested'), ('grasp_handle', None, None), ('pull_drawer', None, None)] estimate 0.1063
+V5 relocate_execute: reads ['carry', 'gap_bottle', 'gap_cell', 'grip_dz', 'inset', 'lift', 'place_class', 'place_x', 'place_y', 'support', 'surface_dz', 'top', 'x', 'y', 'yaw']; not in the chosen binding: []
+V5 relocate_completion: reads ['bottom', 'place_x', 'place_y', 'surface_dz', 'x', 'y']; not in the chosen binding: []
+V5 relocate_predict: reads ['x', 'y']; not in the chosen binding: []
+V5 relocate_predict_hand: reads []; not in the chosen binding: []
+V5 relocate_predict_placed: reads ['place_x', 'place_y']; not in the chosen binding: []
+V5 relocate_reachable: reads ['grip_dz', 'lift', 'place_x', 'place_y', 'surface_dz', 'top', 'x', 'y', 'yaw']; not in the chosen binding: []
+V5 relocate_carry_clear: reads ['lift', 'place_x', 'x']; not in the chosen binding: []
+V5 relocate_place_observed: reads ['bottom', 'place_x', 'place_y', 'top', 'x', 'y']; not in the chosen binding: []
+V5 relocate_place_tried: reads ['place_class']; not in the chosen binding: []
+V5 relocate_place_similar: reads ['carry', 'gap_bottle', 'gap_cell', 'inset', 'place_class', 'unknown_ring']; not in the chosen binding: []
+V5 relocate_upright: reads []; not in the chosen binding: []
+V5 bound_bottle: reads ['x', 'y']; not in the chosen binding: []
+V5 relocate_deviation: reads []; not in the chosen binding: []
+V5 the chosen binding has: ['bottom', 'carry', 'gap_bottle', 'gap_cell', 'grip_dz', 'inset', 'lift', 'place_class', 'place_x', 'place_y', 'support', 'surface_dz', 'top', 'unknown_ring', 'x', 'y', 'yaw']

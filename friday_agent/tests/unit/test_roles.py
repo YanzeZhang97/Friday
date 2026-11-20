@@ -546,6 +546,40 @@ def test_a_session_is_stopped_when_the_stream_reaches_what_is_left_of_the_allowa
     assert place.ledger.blocked == ("allowance_overrun",)  # paid for, recorded, and nothing starts after it
 
 
+def test_a_session_can_be_stopped_a_margin_before_the_allowance_so_that_the_allowance_is_not_crossed(tmp_path):
+    """Framework 0.18.0. The stream is read between two messages, so a session that is stopped *at* the allowance
+    has already crossed it by the message that reached it. With a margin the launcher stops the session as soon
+    as what is left is less than the margin: the operator sets it above what one message can charge, and the
+    cumulative allowance of the cycle is then not exceeded (the user's instruction of 2026-11-19, PROJECT.md D59,
+    item 8: "Keep the cumulative token limit at 10,000,000")."""
+    place = Place(
+        tmp_path,
+        steps=[
+            {"event": INIT},
+            {"event": _assistant("m1", inp=400, created=0, out=100, read=0)},  # 500: 500 are left, more than the margin
+            {"event": _assistant("m2", inp=100, created=0, out=150, read=0)},  # 750: 250 are left, less than the margin
+            {"sleep": 60},
+            {"event": _result()},
+        ],
+    )
+    spent = place.ledger.start_session(
+        role="actor", phase="rehearsal", model=MODEL, effort="xhigh", estimate_tokens=10, claude_code_version=None
+    )
+    place.ledger.end_session(spent, status="ok", usage=_usage(inp=ALLOWANCE - 1_000, created=0, out=0, read=0), reconciled=True, raw={})
+    started = time.monotonic()
+
+    result = place.run(estimate_tokens=700, stop_margin_tokens=300)
+
+    assert time.monotonic() - started < 15
+    assert result.status == "stopped_before_allowance" and result.reconciled is False
+    end = place.ends()[-1]
+    assert end["budget_tokens"] == 750 and end.get("overrun_tokens") in (None, 0)
+    assert place.ledger.blocked == () and place.ledger.remaining_tokens == 250  # nothing was crossed, and nothing is blocked
+    assert end["raw"]["stopped"] == "stopped_before_allowance" and end["raw"]["stop_margin_tokens"] == 300
+    with pytest.raises(ValueError, match="margin"):
+        place.request(stop_margin_tokens=-1)
+
+
 @pytest.mark.parametrize("reported", ["claude-sonnet-5-5", "claude-opus-5-50", "claude-fable-5-2", "opus", None])
 def test_a_session_that_another_model_answers_is_stopped_and_stops_the_cycle(tmp_path, reported):
     init = {**INIT, "model": reported}

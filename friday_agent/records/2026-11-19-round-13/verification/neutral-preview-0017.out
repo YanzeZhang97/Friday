@@ -1,0 +1,28 @@
+== drawer-two guided: passes 2, expansions [66, 120], stopped [None, 'max_expansions'], complete [9, 0], solver calls 34
+   first pass considered at depth 1 with a pool rank: [(0, (0.63, 0.26, 'observed')), (1, (0.63, 0.26, 'observed')), (2, (0.66, 0.31, 'observed'))]
+   chosen: estimate 0.1549, cost 2240.0: [('relocate_bottle', (0.66, 0.31, 'observed')), ('relocate_bottle', (0.6, 0.23, 'observed')), ('grasp_handle', None), ('pull_drawer', None)]
+== drawer-two neutral: passes 2, expansions [66, 120], stopped [None, 'max_expansions'], complete [9, 0], solver calls 34
+   first pass considered at depth 1 with a pool rank: [(4, (0.58, 0.27, 'observed')), (1, (0.63, 0.26, 'observed')), (2, (0.66, 0.31, 'observed'))]
+   chosen: estimate 0.0813, cost 2364.0: [('relocate_bottle', (0.58, 0.27, 'observed')), ('relocate_bottle', (0.54, 0.38, 'similar')), ('grasp_handle', None), ('pull_drawer', None)]
+   pools of the first generation: same keys under both orderings: True (6 and 6)
+== drawer-one guided: passes 2, expansions [21, 39], stopped [None, None], complete [3, 6], solver calls 10
+   first pass considered at depth 1 with a pool rank: [(0, (0.63, 0.26, 'observed')), (1, (0.66, 0.31, 'observed')), (2, (0.58, 0.27, 'observed'))]
+   chosen: estimate 0.324, cost 1369.0: [('relocate_bottle', (0.63, 0.26, 'observed')), ('grasp_handle', None), ('pull_drawer', None)]
+== drawer-one neutral: passes 2, expansions [21, 39], stopped [None, None], complete [3, 6], solver calls 10
+   first pass considered at depth 1 with a pool rank: [(2, (0.58, 0.27, 'observed')), (5, (0.72, 0.32, 'untested')), (1, (0.66, 0.31, 'observed'))]
+   chosen: estimate 0.324, cost 1494.0: [('relocate_bottle', (0.58, 0.27, 'observed')), ('grasp_handle', None), ('pull_drawer', None)]
+   pools of the first generation: same keys under both orderings: True (6 and 6)
+== drawer-two-after guided: passes 2, expansions [21, 39], stopped [None, None], complete [3, 6], solver calls 12
+   first pass considered at depth 1 with a pool rank: [(0, (0.66, 0.31, 'observed')), (1, (0.48, 0.41, 'similar')), (2, (0.72, 0.17, 'similar'))]
+   chosen: estimate 0.324, cost 1514.0: [('relocate_bottle', (0.66, 0.31, 'observed')), ('grasp_handle', None), ('pull_drawer', None)]
+== drawer-two-after neutral: passes 2, expansions [21, 39], stopped [None, None], complete [3, 6], solver calls 12
+   first pass considered at depth 1 with a pool rank: [(5, (0.69, 0.23, 'similar')), (2, (0.72, 0.17, 'similar')), (4, (0.63, 0.35, 'similar'))]
+   chosen: estimate 0.1701, cost 1502.0: [('relocate_bottle', (0.69, 0.23, 'similar')), ('grasp_handle', None), ('pull_drawer', None)]
+   pools of the first generation: same keys under both orderings: True (6 and 6)
+== bottle-suite guided: passes 1, expansions [1], stopped [None], complete [3], solver calls 14
+   first pass considered at depth 1 with a pool rank: [(0, (0.3728, -0.2464, 'observed')), (1, (0.3264, -0.2774, 'similar')), (2, (0.3764, -0.3024, 'similar'))]
+   chosen: estimate 0.6915, cost 850.0: [('relocate_bottle', (0.3728, -0.2464, 'observed'))]
+== bottle-suite neutral: passes 2, expansions [1, 1], stopped [None, None], complete [3, 6], solver calls 14
+   first pass considered at depth 1 with a pool rank: [(3, (0.3264, -0.3274, 'similar')), (0, (0.3728, -0.2464, 'observed')), (5, (0.3264, -0.2024, 'untested'))]
+   chosen: estimate 0.363, cost 872.0: [('relocate_bottle', (0.3264, -0.3274, 'similar'))]
+   pools of the first generation: same keys under both orderings: True (6 and 6)

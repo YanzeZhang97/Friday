@@ -1,0 +1,259 @@
+{
+ "what": "the host's static records of what actor session 0017 handed over (framework 0.18.0), against what the same actor handed over in session 0016: nothing is run to make them. Functions are compared by their syntax trees, files by their bytes",
+ "package": {
+  "files": [
+   "bottle_relocation.py"
+  ],
+  "label": "shared-13-0017",
+  "manifest_sha256": "ab2a76009332a7d2c3f61c2db0c8e5fb61c0890ede1381dd74e41a360b71713c",
+  "model_entries_sha256": "e175c5e4145d3538fda582f84739b09a2ff28c874ba472ea31a515f690f8d1d6",
+  "name": "standing_bottle_relocation"
+ },
+ "shared_skills": [
+  "relocate_bottle"
+ ],
+ "against_the_package_it_was_given": {
+  "changed": [
+   "attribute_move",
+   "compute_changes",
+   "ik_joints",
+   "record_invalidation",
+   "relocate_bottle",
+   "relocate_candidates",
+   "relocate_execute",
+   "relocate_place_tried"
+  ],
+  "earlier": "standing_bottle_relocation",
+  "files": {
+   "earlier": [
+    "bottle_relocation.py"
+   ],
+   "revised": [
+    "bottle_relocation.py"
+   ]
+  },
+  "identical": [
+   "approach_move",
+   "attribute",
+   "best_standing_near",
+   "best_yaw",
+   "bottle_like",
+   "bottle_list",
+   "bottle_top",
+   "bottle_view",
+   "bound_bottle",
+   "cancel_reason",
+   "carry_plan",
+   "carry_things",
+   "clear_height",
+   "cloud_stats",
+   "distance",
+   "entry_of",
+   "exec_status",
+   "fget",
+   "gate_summary",
+   "grasp_account",
+   "grasp_gate",
+   "gripper_cmd",
+   "horizontal",
+   "ik_cached",
+   "ik_seed_text",
+   "ik_seeds",
+   "interrupt_account",
+   "invalidation_followup",
+   "invalidation_lines",
+   "invalidation_short",
+   "is_moved",
+   "item_of",
+   "joint_margin",
+   "look_bottles",
+   "look_bound",
+   "look_hand",
+   "move",
+   "near_any",
+   "note",
+   "par",
+   "past",
+   "path_dist",
+   "place_things",
+   "posture",
+   "put_back",
+   "qmul",
+   "qnormalize",
+   "quantile",
+   "quat_angle_deg",
+   "read_state",
+   "rec_invalidation",
+   "record_sighting",
+   "release_and_clear",
+   "reloc_binding",
+   "reloc_text",
+   "relocate_carry_clear",
+   "relocate_completion",
+   "relocate_deviation",
+   "relocate_place_clear",
+   "relocate_predict",
+   "relocate_predict_hand",
+   "relocate_predict_placed",
+   "relocate_reachable",
+   "relocate_upright",
+   "relocation_facts",
+   "return_to_start",
+   "robot_changes",
+   "rounded",
+   "rounded_stats",
+   "same_joints",
+   "score_key",
+   "seg_dist",
+   "segment_list",
+   "set_down_level",
+   "set_down_raised",
+   "sighting_before",
+   "status",
+   "steps_left",
+   "steps_used",
+   "summarize",
+   "surface_dz_of",
+   "thing_near_path",
+   "tilted",
+   "xy_of",
+   "yaw_margin",
+   "yawed_down"
+  ],
+  "lines": {
+   "changed_earlier": 610,
+   "changed_revised": 644,
+   "earlier_in_all": 2451,
+   "identical": 1444,
+   "new": 504,
+   "removed": 0,
+   "revised_in_all": 3073
+  },
+  "new": [
+   "cell_centre",
+   "cell_state",
+   "invalidation_explains",
+   "low_travel",
+   "place_class",
+   "place_cost",
+   "place_disks",
+   "place_eval",
+   "place_failures",
+   "place_frame",
+   "place_key",
+   "place_pool",
+   "place_score",
+   "place_verdict",
+   "place_yaw",
+   "pool_account",
+   "pool_binding",
+   "relocate_place_observed",
+   "relocate_place_similar",
+   "scene_cells",
+   "surface_estimate"
+  ],
+  "removed": [],
+  "revised": "standing_bottle_relocation",
+  "statements_at_the_top_level": {
+   "earlier_only": 1,
+   "in_both": 69,
+   "revised_only": 27
+  }
+ },
+ "parts_against_the_last_hand_over": {
+  "bottle": {
+   "program.py": {
+    "functions": {
+     "identical": 31,
+     "changed": [
+      "conclude"
+     ],
+     "new": [
+      "task_place_spec"
+     ],
+     "removed": [
+      "task_place_tried",
+      "task_places"
+     ]
+    },
+    "lines": {
+     "earlier": 913,
+     "revised": 908
+    },
+    "same_bytes_as_the_last_hand_over": false
+   },
+   "monitor.py": {
+    "functions": {
+     "identical": 1,
+     "changed": [],
+     "new": [],
+     "removed": []
+    },
+    "lines": {
+     "earlier": 356,
+     "revised": 356
+    },
+    "same_bytes_as_the_last_hand_over": true
+   },
+   "monitor_spec.json": {
+    "sha256": "b38732ac1113107b98210a9a5ae1d2898f71bb03af8bddcb4c142303e5757ef1",
+    "same_bytes_as_the_last_hand_over": true
+   },
+   "skill_model.json": {
+    "sha256": "f6196c65982277ea49919d595a93e8d97712150d48ca1fe676cb9b595874f27f",
+    "same_bytes_as_the_last_hand_over": true
+   }
+  },
+  "drawer": {
+   "program.py": {
+    "functions": {
+     "identical": 54,
+     "changed": [
+      "conclude_inner"
+     ],
+     "new": [
+      "task_place_spec"
+     ],
+     "removed": [
+      "failed_places",
+      "place_order",
+      "task_place_tried",
+      "task_places"
+     ]
+    },
+    "lines": {
+     "earlier": 1414,
+     "revised": 1378
+    },
+    "same_bytes_as_the_last_hand_over": false
+   },
+   "monitor.py": {
+    "functions": {
+     "identical": 27,
+     "changed": [],
+     "new": [],
+     "removed": []
+    },
+    "lines": {
+     "earlier": 1060,
+     "revised": 1060
+    },
+    "same_bytes_as_the_last_hand_over": true
+   },
+   "monitor_spec.json": {
+    "sha256": "e269a258b5b0770ed77f831af13c091db2bb1b20f72a4a874bf41a59272977ee",
+    "same_bytes_as_the_last_hand_over": true
+   },
+   "skill_model.json": {
+    "sha256": "daf14fb62c02c0d401768ef6bdc439b2e6cab3a93c1ed88c3b5f84f6290e7647",
+    "same_bytes_as_the_last_hand_over": true
+   }
+  }
+ },
+ "reference_material_handed": {
+  "file": "reference/aspire-skill-library-excerpts.md",
+  "sha256": "a276fbc0337419b66a914cf5226b5722cb29de5294750b6c6127934c3671e26f",
+  "given_by": "operator",
+  "source": "ASPIRE project page, data/skill_library.json, retrieved 2026-11-19, sha256 f8998ec0ea359acddeaf087ffaca8bde6029636d34e44c02333665a0ca215c3b; repository NVlabs/ASPIRE, Apache License 2.0"
+ }
+}

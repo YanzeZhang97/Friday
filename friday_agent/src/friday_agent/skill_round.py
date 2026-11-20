@@ -717,6 +717,50 @@ function that raises is recorded with what it raised.
 """
 
 
+def pool_guide(bounds: Bounds) -> str:
+    """The section of the guide on a pool of candidates (``pool``; framework 0.18.0).
+
+    It is added, after the section on a shared package, to the guide of a
+    session that is told of the interface. It says what the planner does
+    with a skill that declares a pool and what the trace then holds; it names
+    no thing of a scene, no value and no way to order candidates.
+    """
+    return f"""
+## 13. A pool of candidates (optional)
+
+A skill may add `"pool": true` to its entry of the declaration, beside `candidates`. Four things are then
+different for that skill, and nothing is for any other skill:
+
+1. **Its `candidates` function returns its whole pool.** The planner calls it with `limit` = {bounds.max_candidates} in every pass
+   and makes the restriction of a pass itself: a first pass takes the first {bounds.initial_candidates} of the pool, the wider pass
+   of section 5 takes all of it. The order of the list is the order you prefer, your best first. What a list
+   holds beyond {bounds.max_candidates} candidates is dropped, in the order of the list. Within one search the function is still
+   called once for the facts it read: the wider pass uses the list the first pass got.
+2. **Under the ordering `neutral` the order of the list decides nothing.** The pool is the same; the planner
+   sorts it by the keys of the candidates, which is an arbitrary fixed order, and a first pass takes the first
+   {bounds.initial_candidates} of that order. So what decides which candidates are in the pool is in both orderings, and what decides their
+   order is in the guided one alone. (A function without `pool` is asked for `limit` candidates and restricts
+   itself: its order then decides which candidates a pass sees under both orderings.)
+3. **A candidate may carry a cost of its own**: `"cost_steps": <number>` beside `roles`, `parameters` and
+   `evidence`, the control steps this candidate is expected to take. It is used for this candidate in place of
+   the skill's `cost_steps` (section 5: among the sequences within {bounds.tie_margin} of the best estimate the one with the
+   lowest sum is taken). It is not part of what identifies a candidate. The neutral ordering uses no cost.
+4. **What the function made and turned down can be recorded**: an entry of the list with `"rejected": "<why>"`
+   beside its `roles` and `parameters` is written into the trace with its reason and is never considered. It
+   does not count against the {bounds.max_candidates}.
+
+The trace then holds, for every call of the function, under `generation` in the pass of the search that made
+the call: what was asked, how many entries came back, the pool with the rank and the cost of each candidate,
+what was rejected and why, how many candidates were cut beyond the bound, and how many solver and perception
+calls the call made. Those calls count against the bounds of section 7 like every call made while searching.
+Every candidate that is considered says its rank in the pool (`pool_rank`).
+
+Conditions, effects, checks, the estimate of a sequence and the choice among complete sequences are as in
+sections 4 to 6. A `required` condition on a hard basis still excludes a candidate of a pool, whatever its
+rank, and a candidate of a pool is judged after it ran like any other.
+"""
+
+
 def skill_guide(bounds: Bounds, *, account: bool = False) -> str:
     """How a skill model is written and run: the interface, what the planner does with each part, the bounds, an example.
 

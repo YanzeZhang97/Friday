@@ -2,7 +2,9 @@
 
 A skill model is two files. ``skill_model.json`` is the declaration: the
 facts the model observes, the goal, and for each skill its roles and open
-parameters, the function that generates its candidates, its conditions, its
+parameters, the function that generates its candidates (and, since framework
+0.18.0, whether that function returns a whole bounded pool for the planner to
+restrict: ``pool``), its conditions, its
 predicted effects, the function that executes it and its checks, each claim
 with the records that support it, the records that speak against it and its
 scope. ``program.py`` holds the functions the declaration names.
@@ -48,7 +50,7 @@ MODEL_FILE = "skill_model.json"
 _NAME = re.compile(r"[a-z][a-z0-9_]{0,59}")
 _IDENTIFIER = re.compile(r"[A-Za-z][A-Za-z0-9_]{0,79}")
 _TOP = ("schema", "task", "facts", "observe", "goal", "finish", "conclude", "skills")
-_SKILL = ("name", "does", "roles", "parameters", "candidates", "conditions", "effects", "execute", "checks", "cost_steps")
+_SKILL = ("name", "does", "roles", "parameters", "candidates", "pool", "conditions", "effects", "execute", "checks", "cost_steps")
 _CONDITION = ("name", "claim", "kind", "basis", "check", "observe", "support", "counterexamples", "scope")
 _EFFECT = ("name", "claim", "predict", "tolerance", "needed_by", "support", "counterexamples", "scope")
 _CHECKS = ("progress", "completion", "deviation")
@@ -184,6 +186,9 @@ class _Checker:
             cost = skill.get("cost_steps")
             if type(cost) not in (int, float) or cost < 0:
                 found.append(f"{where}.cost_steps: the control steps the skill is expected to take, a non-negative number")
+            if "pool" in skill and type(skill["pool"]) is not bool:
+                # Optional (framework 0.18.0): the generator returns its whole bounded pool and the planner restricts a pass.
+                found.append(f"{where}.pool: true or false: whether `candidates` returns its whole pool for the planner to restrict (may be left out)")
             conditions = skill.get("conditions")
             if not isinstance(conditions, list) or not all(isinstance(item, dict) for item in conditions):
                 found.append(f"{where}.conditions: a list of conditions, each an object (an empty list when there is none)")
@@ -407,6 +412,9 @@ def runtime_form(model: Mapping[str, Any]) -> dict[str, Any]:
         skills.append(
             {
                 "name": skill["name"],
+                # Written only where a declaration says it: the program composed from a declaration without a pool is,
+                # to the byte, what it was before the entry existed (framework 0.18.0).
+                **({"pool": True} if skill.get("pool") is True else {}),
                 "candidates": _reference(skill["candidates"]),
                 "conditions": [
                     {
@@ -498,6 +506,7 @@ def declared_summary(model: Mapping[str, Any]) -> dict[str, Any]:
                     for item in skill["effects"]
                 ],
                 "cost_steps": skill["cost_steps"],
+                **({"pool": True} if skill.get("pool") is True else {}),
             }
             for skill in model["skills"]
         ],

@@ -76,6 +76,23 @@ gate keeps the first reason it is shown. The row of kind ``end`` and the
 result tell it under ``episode_end`` -- ``None`` when the planner ended by
 itself -- and a model's ``conclude`` receives it in ``end``.
 
+A pool of candidates (framework 0.18.0). A skill may declare ``pool``. Its
+generator is then asked for ``max_candidates`` in every pass and returns its
+whole bounded pool, in the order the model prefers, and the planner makes
+the restriction of a pass: the first ``limit`` of the pool in the model's
+order under ``guided``, the first ``limit`` in the order of the keys under
+``neutral``. So the two orderings have the same pool, and what the model
+prefers decides nothing under ``neutral``: neither which candidates a pass
+sees nor in which order. A candidate of a pool may carry ``cost_steps`` of
+its own, which is used for it in place of the skill's; an entry with
+``rejected`` (a text: why) is a candidate the generator made and turned
+down, recorded and never considered. Every call of such a generator is
+recorded in the pass that made it (``generation``): what was asked, what was
+returned, the pool with the rank of each candidate, what was rejected and
+why, what was cut beyond the bound, and the solver and perception calls the
+call made. A skill without the entry is asked for the limit of a pass and
+restricts itself, and a model without a pool runs as before, row for row.
+
 The module imports nothing of Friday outside this package and runs in the
 program worker. The rows it hands to ``note`` are plain data.
 """
@@ -374,6 +391,7 @@ class _Skill:
     deviation: Callable[..., Any] | None
     after_cancel: Mapping[str, str]
     cost_steps: float
+    pool: bool = False  # its generator returns a whole bounded pool and the planner restricts a pass (0.18.0)
 
 
 @dataclass(frozen=True)
@@ -451,6 +469,9 @@ def read_model(mapping: Any) -> _Model:
         cost = entry.get("cost_steps", 0)
         if type(cost) not in (int, float) or cost < 0:
             raise ValueError(f"skill model: {name}.cost_steps is a non-negative number")
+        pool = entry.get("pool", False)
+        if type(pool) is not bool:
+            raise ValueError(f"skill model: {name}.pool is true or false")
         skills.append(
             _Skill(
                 name=name,
@@ -462,6 +483,7 @@ def read_model(mapping: Any) -> _Model:
                 deviation=_function(entry.get("deviation"), f"{name}.deviation", optional=True),
                 after_cancel=after_cancel,
                 cost_steps=float(cost),
+                pool=pool,
             )
         )
     if len({skill.name for skill in skills}) != len(skills):
@@ -626,6 +648,13 @@ class Planner:
         self._order = 0
         self._focused: set[str] = set()  # facts asked for since the last executed step
         self._generated: dict[tuple[str, int], list[tuple[dict[str, str], list[dict[str, Any]], str | None]]] = {}
+        # A model with a pool (0.18.0): what the calls of its generators returned and cost, told in the pass that made them.
+        self._pools = any(skill.pool for skill in self.model.skills)
+        self._generation: list[dict[str, Any]] = []
+        if self._pools:
+            self.counters.update(
+                {"pool_generator_calls": 0, "pool_candidates": 0, "candidates_rejected": 0, "solver_calls_generation": 0, "perception_calls_generation": 0}
+            )
 
     # ---- calling the model
     def _call(self, phase: str, function: Callable[..., Any], *arguments: Any) -> tuple[Any, str | None]:
@@ -698,20 +727,29 @@ class Planner:
         return facts
 
     # ---- one candidate
-    def _candidates(self, skill: _Skill, facts: Facts, limit: int) -> tuple[list[dict[str, Any]], str | None]:
-        """The candidates of ``skill`` on ``facts``. Within one search a generator is called once for the facts it read."""
-        for snapshot, found, error in self._generated.get((skill.name, limit), ()):
+    def _candidates(self, skill: _Skill, facts: Facts, limit: int, after: tuple[str, ...] = ()) -> tuple[list[dict[str, Any]], str | None]:
+        """The candidates of ``skill`` on ``facts``. Within one search a generator is called once for the facts it read.
+
+        A skill with a pool is asked for ``max_candidates`` whatever the limit of the pass, and the planner makes
+        the restriction: the first ``limit`` of what it returned, which is in the model's order under ``guided``
+        and in the order of the keys under ``neutral``.
+        """
+        asked = self.bounds.max_candidates if skill.pool else limit
+        for snapshot, found, error in self._generated.get((skill.name, asked), ()):
             if all(_fingerprint(facts._records.get(name)) == mark for name, mark in snapshot.items()):
                 self.counters["generator_reuses"] += 1
-                return found, error
+                return (found[:limit] if skill.pool else found), error
         self.counters["generator_calls"] += 1
-        value, reads, error = self._read("search", skill.candidates, facts, limit, copy.deepcopy(self.history))
+        before = dict(self.gate.planning)
+        value, reads, error = self._read("search", skill.candidates, facts, asked, copy.deepcopy(self.history))
         snapshot = {read["fact"]: _fingerprint(facts._records.get(read["fact"])) for read in reads}
         found: list[dict[str, Any]] = []
         seen: set[str] = set()
+        rejected: list[dict[str, Any]] = []
+        turned_down = dropped = 0
         if error is None and not isinstance(value, list | tuple):
             error = "the generator returned no list"
-        for item in () if error is not None else value[:limit]:
+        for item in () if error is not None else (value if skill.pool else value[:asked]):
             if not isinstance(item, Mapping):
                 continue
             try:
@@ -724,15 +762,56 @@ class Planner:
                 continue
             if not isinstance(binding["roles"], dict) or not isinstance(binding["parameters"], dict):
                 continue
+            if skill.pool and item.get("rejected") is not None:
+                # A candidate the generator made and turned down: recorded with its reason, never considered.
+                turned_down += 1
+                if len(rejected) < LISTED:
+                    rejected.append({"binding": {"roles": binding["roles"], "parameters": binding["parameters"]}, "why": _text(item.get("rejected"))})
+                continue
             key = key_of(skill.name, binding)
-            if key not in seen:
-                seen.add(key)
-                found.append({"key": key, "binding": binding})
+            if key in seen:
+                continue
+            if skill.pool and len(found) >= asked:
+                dropped += 1  # beyond the bound of a pool: cut in the model's order, under both orderings
+                continue
+            seen.add(key)
+            candidate: dict[str, Any] = {"key": key, "binding": binding}
+            if skill.pool:
+                candidate["rank"] = len(found)  # where the model put it: the order a guided restriction takes
+                cost = item.get("cost_steps")
+                if type(cost) in (int, float) and math.isfinite(cost) and cost >= 0:
+                    candidate["cost_steps"] = float(cost)
+            found.append(candidate)
         self.counters["candidates"] += len(found)
+        if skill.pool:
+            spent = {kind: self.gate.planning[kind] - before[kind] for kind in ("solver", "perception")}
+            self.counters["pool_generator_calls"] += 1
+            self.counters["pool_candidates"] += len(found)
+            self.counters["candidates_rejected"] += turned_down
+            self.counters["solver_calls_generation"] += spent["solver"]
+            self.counters["perception_calls_generation"] += spent["perception"]
+            self._generation.append(
+                {
+                    "skill": skill.name,
+                    "after": list(after),
+                    "asked": asked,
+                    "returned": len(value) if isinstance(value, list | tuple) else 0,
+                    "pool": [
+                        {"key": candidate["key"], "rank": candidate["rank"], "cost_steps": candidate.get("cost_steps"), "binding": candidate["binding"]}
+                        for candidate in found
+                    ],
+                    "rejected": rejected,
+                    "rejected_omitted": turned_down - len(rejected),
+                    "dropped_beyond_the_pool": dropped,
+                    "solver_calls": spent["solver"],
+                    "perception_calls": spent["perception"],
+                    "error": error,
+                }
+            )
         if self.ordering == "neutral":
             found.sort(key=lambda candidate: candidate["key"])
-        self._generated.setdefault((skill.name, limit), []).append((snapshot, found, error))
-        return found, error
+        self._generated.setdefault((skill.name, asked), []).append((snapshot, found, error))
+        return (found[:limit] if skill.pool else found), error
 
     def _conditions(self, skill: _Skill, facts: Facts, binding: Mapping[str, Any]) -> tuple[list[dict[str, Any]], float, str | None]:
         rows: list[dict[str, Any]] = []
@@ -820,6 +899,7 @@ class Planner:
         omitted = expansions = number = 0
         stopped: str | None = None
         focus: set[str] = set()
+        self._generation = []
         for depth in range(1, bounds.max_depth + 1):
             if self.ordering == "guided":
                 frontier.sort(key=lambda node: -node.estimate)  # stable: equal estimates keep their order
@@ -831,7 +911,7 @@ class Planner:
                         stopped = "max_expansions"
                         break
                     expansions += 1
-                    candidates, error = self._candidates(skill, node.facts, limit)
+                    candidates, error = self._candidates(skill, node.facts, limit, tuple(step["id"] for step in node.steps))
                     if error is not None:
                         considered.append({"depth": depth, "after": [step["id"] for step in node.steps], "skill": skill.name, "generator_error": error})
                     for candidate in candidates:
@@ -854,6 +934,10 @@ class Planner:
                             "conditions": rows,
                             "excluded_by": excluded,
                         }
+                        if skill.pool:
+                            row["pool_rank"] = candidate["rank"]
+                            if "cost_steps" in candidate:
+                                row["cost_steps"] = candidate["cost_steps"]
                         if excluded is None:
                             predicted, problems = self._predicted(skill, node.facts, binding, step_id)
                             after = _overlaid(node.facts, predicted)
@@ -867,7 +951,8 @@ class Planner:
                                 "conditions": rows,
                                 "predicted": predicted,
                             }
-                            child = _Node(steps=(*node.steps, step), facts=after, estimate=estimate, cost=node.cost + skill.cost_steps)
+                            # A candidate of a pool that carries a cost of its own costs that; every other the skill's.
+                            child = _Node(steps=(*node.steps, step), facts=after, estimate=estimate, cost=node.cost + candidate.get("cost_steps", skill.cost_steps))
                             row.update(
                                 predicted={name: None if record is None else record["value"] for name, record in predicted.items()},
                                 prediction_problems=problems,
@@ -901,6 +986,10 @@ class Planner:
             "complete": [self._told_plan(node) for node in complete[:LISTED]],
             "unknown_names_to_observe": sorted(focus),
         }
+        if self._pools:
+            # The calls of the generators of pools that this pass made (a call that was reused is not listed again).
+            told["generation"] = self._generation[:LISTED]
+            told["generation_omitted"] = max(0, len(self._generation) - LISTED)
         return complete, told
 
     def _told_plan(self, node: _Node) -> dict[str, Any]:

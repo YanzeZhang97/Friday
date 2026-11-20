@@ -67,6 +67,10 @@ from friday_agent.trajectory import export_trajectory
 
 TASKS_DIR = "tasks"
 PACKAGE_DIR = "package"
+REFERENCE_DIR = "reference"  # material from outside the project that the user allows as a reference (0.18.0)
+_REFERENCE_FILE = re.compile(r"reference/[A-Za-z0-9][A-Za-z0-9._-]{0,79}")
+# Further evidence the operator made from public records with the public tools (0.18.0): files below `evidence/`.
+_EVIDENCE_FILE = re.compile(r"evidence/(?:[A-Za-z0-9][A-Za-z0-9_-]{0,39}/){0,2}[A-Za-z0-9][A-Za-z0-9._-]{0,79}")
 # What a session of this scope hands over with its code: the assumptions first, then what became of the package,
 # what it expects and what it would use again.
 SHARED_RECORDS = ("assumptions.md", "revision.md", "expected_outcomes.md", "lessons.md")
@@ -211,6 +215,10 @@ def shared_text(
     limit_notes: Sequence[str] = (),
     interface_gaps: bool = False,
     interface_notes: Sequence[str] = (),
+    references: Sequence[Mapping[str, Any]] = (),
+    executed: Sequence[str] = (),
+    extra_evidence: Sequence[Mapping[str, Any]] = (),
+    focus_names_things: bool = False,
 ) -> str:
     """The task of a session that revises a skill package shared by several tasks.
 
@@ -245,7 +253,24 @@ def shared_text(
     sentences of the operator about the interfaces as they are and nothing
     else: what a call takes and what it reads, each one line after the
     limits (framework 0.17.0; the user's instruction of 2026-11-18, 00:16
-    CST, item 3: "accurate interface documentation").
+    CST, item 3: "accurate interface documentation"). ``references`` is
+    material from outside this project that the user allows a session as a
+    reference: each with the ``file`` it is handed as (under
+    ``reference/``), ``what`` it is and its ``source``. The text names them
+    under a heading of their own, says that they are no requirement and that
+    whether and how anything of them is adapted is the session's, and asks
+    for what was adapted to be told with its source (framework 0.18.0; the
+    user's instruction of 2026-11-19, item 2: "Give the actor the relevant
+    excerpts as reference material and record this external assistance").
+    ``executed`` names skills whose executions the compact evidence lists in
+    a table of their own (:func:`friday_agent.evidence.executed_rows`).
+    ``extra_evidence`` are files the operator made from the public records
+    with the public tools, each with the ``file`` it is handed as (below
+    ``evidence/``) and ``what`` it is; they restate public observations
+    (the user's instruction of 2026-11-19, item 3: "Audit the public inputs
+    first"). ``focus_names_things`` says that a sentence of ``round_focus``
+    names a thing of the tasks; the line under the quoted sentences then
+    says that, in place of saying that no thing is named.
 
     The text gives no assumption, no cause, no abstraction, no value and no
     order of repairs. It states the user's requirement of the round: one
@@ -257,6 +282,18 @@ def shared_text(
         raise ValueError("a note on the limits is a sentence of the operator about the limits as they are")
     if any(type(text) is not str or not text.strip() for text in interface_notes):
         raise ValueError("a note on the interfaces is a sentence of the operator about the interfaces as they are")
+    for reference in references:
+        if (
+            not isinstance(reference, Mapping)
+            or _REFERENCE_FILE.fullmatch(str(reference.get("file"))) is None
+            or any(type(reference.get(part)) is not str or not reference[part].strip() for part in ("what", "source"))
+        ):
+            raise ValueError(f"a reference is a file under `{REFERENCE_DIR}/`, with what it is and its source, each a text")
+    for extra in extra_evidence:
+        if not isinstance(extra, Mapping) or _EVIDENCE_FILE.fullmatch(str(extra.get("file"))) is None or type(extra.get("what")) is not str or not extra["what"].strip():
+            raise ValueError("further evidence is a file below `evidence/`, with what it is, a text")
+    if focus_names_things and not round_focus:
+        raise ValueError("what is said of the user's sentences on a round needs those sentences")
     listed = ", ".join(f"`{PACKAGE_DIR}/{name}`" for name in package_files)
     lines = [
         "# Development task for the actor",
@@ -395,6 +432,17 @@ def shared_text(
         "  same episode step by step, each entry with its control step. They are made from the public records and",
         "  restate them. Start there. The images of an exported episode are PNG files: your Read tool shows them to you.",
     ]
+    for skill in executed:
+        lines += [
+            f"- `evidence/digest/{evidence_digests.EXECUTED_PREFIX}{skill}.csv`: every execution of the skill `{skill}` in these episodes, one line each:",
+            "  the parameters of the binding that was executed, the control steps at which it started and ended, how its",
+            "  execution ended, how the planner judged it, and each predicted fact with its verdict and, for numbers, the",
+            "  largest difference between what was predicted and what was observed. It restates rows of the planner's traces.",
+        ]
+    for extra in extra_evidence:
+        lines.append(f"- `{extra['file']}`: {extra['what']}.")
+    if extra_evidence:
+        lines.append("  These files were made by the operator from the public records with the public tools; they restate public observations and add nothing to them.")
     if feedback:
         lines.append("- `feedback.md`: what you are told of earlier episodes besides their records.")
         if earlier_episodes:
@@ -428,7 +476,12 @@ def shared_text(
             *(f"> {text}" for text in round_focus),
             "",
             "The harness is the framework. The agent-generated artifacts are what you hand over: the skill model, the",
-            "program and the monitor of each task. Nothing here names a thing in a scene, a place or a remedy.",
+            "program and the monitor of each task. "
+            + (
+                "Where a sentence names a thing, it names it as the tasks do; nothing here names a place in a scene or a remedy."
+                if focus_names_things
+                else "Nothing here names a thing in a scene, a place or a remedy."
+            ),
             "",
         ]
     if requirements:
@@ -441,6 +494,21 @@ def shared_text(
             *(f"> {text}" for text in requirements),
             "",
             "Nothing here names a thing in a scene, a place or a remedy.",
+            "",
+        ]
+    if references:
+        lines += [
+            "## Reference material from outside this project",
+            "",
+            "The user allows you material that was not made in this project, as a reference:",
+            "",
+            *(f"- `{reference['file']}`: {reference['what']}. Source: {reference['source']}." for reference in references),
+            "",
+            "It is not a requirement. Nothing in it was written for these tasks, and nothing in it was measured in these",
+            "scenes under this framework: its numbers, its names and its constants are its own. Whether and how any of it",
+            "is adapted to the observations and the records you have is yours to decide. Where what you hand over takes",
+            "something from it, say so in `out/revision.md` under the heading **Adapted from the reference**: what you",
+            "took, from which part, and what you changed; a function that follows it says so in a comment.",
             "",
         ]
     lines += [
@@ -562,6 +630,11 @@ def prepare_shared_workspace(
     limit_notes: Sequence[str] = (),
     interface_gaps: bool = False,
     interface_notes: Sequence[str] = (),
+    references: Sequence[Mapping[str, Any]] = (),
+    candidate_pools: bool = False,
+    executed: Sequence[str] = (),
+    extra_evidence: Sequence[Mapping[str, Any]] = (),
+    focus_names_things: bool = False,
 ) -> development.Handover:
     """Write the workspace of a session that revises a shared skill package, and the host's record of what was handed.
 
@@ -577,8 +650,17 @@ def prepare_shared_workspace(
     was refused: they are about that hand-over only and go back to its
     writer as ``refusals.md``. ``round_focus``,
     ``read_against_requirements``, ``limit_notes``, ``interface_gaps`` and
-    ``interface_notes`` are those of :func:`shared_text`. Nothing of the
-    host's side is written into the workspace.
+    ``interface_notes`` are those of :func:`shared_text`. ``references`` are
+    those of :func:`shared_text`, each with the ``path`` of the host's file,
+    which is copied to the place the task names; the host's record keeps its
+    digest, what it is, its source and that the operator gave it.
+    ``candidate_pools`` adds the section of the guide on a pool of candidates
+    (:func:`friday_agent.skill_round.pool_guide`), and ``executed`` the
+    tables of the executions of the skills it names. ``extra_evidence`` are
+    those of :func:`shared_text`, each with the ``path`` of the file the
+    operator made; the host's record keeps its digest and that the operator
+    made it from public records. Nothing of the host's side is written into
+    the workspace.
     """
     if refusals and previous_out is None:
         raise ValueError("what a check refused is told to the session that follows the refused hand-over: it is given that hand-over")
@@ -679,7 +761,29 @@ def prepare_shared_workspace(
                 "session": derived[task.name],
             }
         )
-    written = evidence_digests.write_digests(workspace / development.DIGEST_DIR, digest_sources)
+    written = evidence_digests.write_digests(workspace / development.DIGEST_DIR, digest_sources, executed=tuple(executed))
+    handed_references: list[dict[str, Any]] = []
+    for reference in references:
+        told_reference = {part: reference.get(part) for part in ("file", "what", "source")}
+        if _REFERENCE_FILE.fullmatch(str(told_reference["file"])) is None or not Path(str(reference.get("path"))).is_file():
+            raise ValueError(f"a reference is a file under `{REFERENCE_DIR}/` that the host holds, with what it is and its source")
+        data = Path(reference["path"]).read_bytes()
+        target = workspace / told_reference["file"]
+        target.parent.mkdir(parents=True, exist_ok=True)
+        target.write_bytes(data)
+        handed_references.append({**told_reference, "sha256": hashlib.sha256(data).hexdigest(), "bytes": len(data), "given_by": "operator"})
+    handed_evidence: list[dict[str, Any]] = []
+    for extra in extra_evidence:
+        told_extra = {part: extra.get(part) for part in ("file", "what")}
+        if _EVIDENCE_FILE.fullmatch(str(told_extra["file"])) is None or not Path(str(extra.get("path"))).is_file():
+            raise ValueError("further evidence is a file below `evidence/` that the operator made and the host holds, with what it is")
+        data = Path(extra["path"]).read_bytes()
+        target = workspace / told_extra["file"]
+        if target.exists():
+            raise ValueError(f"{told_extra['file']} is already in the workspace: further evidence replaces nothing")
+        target.parent.mkdir(parents=True, exist_ok=True)
+        target.write_bytes(data)
+        handed_evidence.append({**told_extra, "sha256": hashlib.sha256(data).hexdigest(), "bytes": len(data), "made_by": "operator", "from": "public records"})
     told_task = shared_text(
         tasks=told_tasks,
         limits=limits,
@@ -698,6 +802,10 @@ def prepare_shared_workspace(
         limit_notes=tuple(limit_notes),
         interface_gaps=interface_gaps,
         interface_notes=tuple(interface_notes),
+        references=tuple({part: reference[part] for part in ("file", "what", "source")} for reference in handed_references),
+        executed=tuple(executed),
+        extra_evidence=tuple({part: extra[part] for part in ("file", "what")} for extra in handed_evidence),
+        focus_names_things=focus_names_things,
     )
     (workspace / "task.md").write_text(told_task, encoding="utf-8")
     if refusals:
@@ -705,7 +813,10 @@ def prepare_shared_workspace(
             "# What the check before an episode said of your last hand-over\n\n" + "".join(f"- {text}\n" for text in refusals), encoding="utf-8"
         )
     (workspace / "api.md").write_text(api_text, encoding="utf-8")
-    (workspace / "skill_guide.md").write_text(skill_round.skill_guide(search_bounds, account=True) + shared_guide(package_files), encoding="utf-8")
+    (workspace / "skill_guide.md").write_text(
+        skill_round.skill_guide(search_bounds, account=True) + shared_guide(package_files) + (skill_round.pool_guide(search_bounds) if candidate_pools else ""),
+        encoding="utf-8",
+    )
     (workspace / "monitor_guide.md").write_text(development.monitor_guide(feature_limits, max_recoveries=max_recoveries), encoding="utf-8")
     if feedback:
         (workspace / "feedback.md").write_text(
@@ -738,6 +849,11 @@ def prepare_shared_workspace(
         "limit_notes": [{"text": text, "source": "operator"} for text in limit_notes],
         "interface_gaps": bool(interface_gaps),
         "interface_notes": [{"text": text, "source": "operator"} for text in interface_notes],
+        # Material from outside the project that the user allows as a reference, as it was handed (framework 0.18.0).
+        "references": handed_references,
+        "candidate_pools": bool(candidate_pools),
+        "executed": list(executed),
+        "extra_evidence": handed_evidence,
         "learning_records": list(SHARED_RECORDS),
         # The registered package the session is given to read. What it hands over is another package (`out/package`).
         "package": {

@@ -224,11 +224,16 @@ def test_the_limits_of_an_episode_and_what_was_raised_are_read_from_the_campaign
     assert ("generator calls in one pass of a search", 24, 120) in changes
     assert ("solver calls while observing, searching and checking", 60, 120) in changes
     assert len(changes) == 6  # the horizon of the simulator is no limit an actor sees
-    # The newest amendments are those of round 9 (the instruction of 2026-11-16, item 5): the steps of an episode and
-    # the requests of its monitors, and nothing of the search, whose bounds were last amended in round 5 (0.14.0).
-    assert development.limit_changes(campaign) == development.limit_changes(campaign, from_round=9) == (
+    # The amendments of round 9 (the instruction of 2026-11-16, item 5): the steps of an episode and the requests of
+    # its monitors, and nothing of the search, whose bounds were then last amended in round 5 (0.14.0).
+    assert development.limit_changes(campaign, from_round=9) == (
         ("control steps of an episode, the settle steps of the reset included", 3000, 4500),
         ("perception requests the monitors of an episode may make in all", 300, 450),
+    )
+    # The newest amendment is that of round 13 (framework 0.18.0): the solver calls of observing and searching, raised
+    # for skills with a pool of candidates. Nothing else of an episode changed in that round.
+    assert development.limit_changes(campaign) == development.limit_changes(campaign, from_round=13) == (
+        ("solver calls while observing, searching and checking", 120, 360),
     )
     assert development.limit_changes(campaign, from_round=6) == ()
     # A plan made from the campaign's limits is a valid one: the horizon covers the budget.
@@ -624,3 +629,31 @@ def test_a_hand_over_without_the_required_account_is_refused_before_an_episode(t
     assert development.account_refusals(session, plan) == []
     # A fixed program has no declaration to ask it of.
     assert development.account_refusals(session, types.SimpleNamespace(planned=False, skill_model=None)) == []
+
+
+
+def test_the_guide_of_a_pool_says_what_changes_for_a_skill_that_declares_one_and_the_guide_without_it_is_unchanged():
+    """Framework 0.18.0 (the user's instruction of 2026-11-19, PROJECT.md D59, items 4 and 6). The section is about the
+    interface and nothing else: it names no thing of a scene, no value of a model and no way to order candidates."""
+    bounds = Bounds()
+    plain = skill_round.skill_guide(bounds, account=True)
+    told = skill_round.pool_guide(bounds)
+    flat = " ".join(told.split())
+
+    assert "pool" not in plain  # the guide of the earlier rounds, to the letter
+    for words in (
+        "## 13. A pool of candidates (optional)",
+        '`"pool": true`',
+        f"calls it with `limit` = {bounds.max_candidates} in every pass",
+        f"a first pass takes the first {bounds.initial_candidates} of the pool",
+        "Under the ordering `neutral` the order of the list decides nothing",
+        "which candidates are in the pool is in both orderings",
+        '`"cost_steps": <number>`',
+        '`"rejected": "<why>"`',
+        "`generation`",
+        "`pool_rank`",
+        "A `required` condition on a hard basis still excludes a candidate of a pool",
+    ):
+        assert words in flat, words
+    for word in ("bottle", "drawer", "table", "clearance", "experience"):
+        assert word not in flat.lower(), word

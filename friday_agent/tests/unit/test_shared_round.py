@@ -235,6 +235,85 @@ def test_a_session_can_be_told_facts_of_the_interfaces_as_they_are_in_sentences_
         _told(interface_notes=("  ",))
 
 
+REFERENCE = {
+    "file": "reference/library-excerpts.md",
+    "what": "excerpts of a public skill library of another project: candidates from a scene, their ranking and a filter by the solver",
+    "source": "Another Project, public page https://example.org/skills (retrieved 2026-11-19)",
+}
+
+
+def test_a_session_can_be_told_of_reference_material_from_outside_the_project_with_its_source():
+    """The instruction of 2026-11-19 (PROJECT.md D59), item 2: "Give the actor the relevant excerpts as reference
+    material and record this external assistance. Let it determine how to adapt them using available observations
+    and execution evidence. Do not provide scene-specific destination coordinates or prescribe the repair." The
+    section names the file, what it is and where it is from; it says that it is no requirement and that whether
+    and how it is adapted is the session's; it asks for the adaptation to be told with its source."""
+    raw = _told(revision=True, references=(REFERENCE,))
+    flat = " ".join(raw.split())
+    plain = _told(revision=True)
+
+    for words in (
+        "## Reference material from outside this project",
+        "`reference/library-excerpts.md`: excerpts of a public skill library of another project",
+        "Source: Another Project, public page https://example.org/skills (retrieved 2026-11-19).",
+        "It is not a requirement",
+        "its numbers, its names and its constants are its own",
+        "Whether and how any of it is adapted",
+        "under the heading **Adapted from the reference**",
+        "says so in a comment",
+    ):
+        assert words in flat, words
+    assert "Reference material" not in plain and _told(revision=True, references=()) == plain
+    assert raw.index("## Reference material from outside this project") < raw.index("## The monitor and the end of an episode")
+    for bad in ({"file": "../x.md", "what": "w", "source": "s"}, {"file": "reference/x.md", "what": "", "source": "s"}, {"file": "reference/x.md", "what": "w"}):
+        with pytest.raises(ValueError, match="reference"):
+            _told(references=(bad,))
+
+
+def test_the_users_sentences_on_a_round_may_name_things_as_the_tasks_do_and_the_text_then_says_so():
+    """Framework 0.18.0. The user's sentences of 2026-11-19 on what the round is for name a thing of the tasks
+    ("An area without a detected bottle is not automatically an observed, empty support surface"). The line under
+    the quoted sentences said that nothing in them names a thing in a scene; where a sentence does, the line says
+    what is true instead: a thing is named as the tasks name it, and no place and no remedy is named."""
+    words = ("An area without a detected bottle is not automatically an observed, empty support surface.",)
+    named = " ".join(_told(revision=True, round_focus=words, focus_names_things=True).split())
+    plain = " ".join(_told(revision=True, round_focus=("Keep what works.",)).split())
+
+    assert "> An area without a detected bottle" in _told(revision=True, round_focus=words, focus_names_things=True)
+    assert "Where a sentence names a thing, it names it as the tasks do; nothing here names a place in a scene or a remedy." in named
+    assert "of each task. Nothing here names a thing in a scene, a place or a remedy." not in named
+    assert "of each task. Nothing here names a thing in a scene, a place or a remedy." in plain
+    with pytest.raises(ValueError, match="sentences"):
+        _told(focus_names_things=True)
+
+
+EXTRA = {
+    "file": "evidence/frames/0031-step-0.md",
+    "what": "the frame of the scene camera at control step 0 of episode 0031, put into the robot's frame with the public tools: per cell the highest point",
+}
+
+
+def test_a_session_can_be_told_of_further_evidence_the_operator_made_from_public_records():
+    """Framework 0.18.0 (the instruction of 2026-11-19, PROJECT.md D59, item 3: "Audit the public inputs first"). What an
+    audit of the public inputs produced from recorded public observations can be handed as evidence: each file
+    is named with what it is, under what the session is given; it restates public observations and nothing else."""
+    raw = " ".join(_told(revision=True, extra_evidence=(EXTRA,)).split())
+
+    assert "`evidence/frames/0031-step-0.md`: the frame of the scene camera at control step 0 of episode 0031" in raw
+    assert "made by the operator from the public records with the public tools; they restate public observations" in raw
+    assert "evidence/frames" not in _told(revision=True)
+    for bad in ({"file": "frames/x.md", "what": "w"}, {"file": "evidence/../x.md", "what": "w"}, {"file": "evidence/x.md", "what": " "}):
+        with pytest.raises(ValueError, match="evidence"):
+            _told(extra_evidence=(bad,))
+
+
+def test_a_session_can_be_told_of_the_table_of_the_executions_of_a_skill():
+    raw = " ".join(_told(revision=True, executed=("raise_arm",)).split())
+
+    assert "`evidence/digest/executed-raise_arm.csv`: every execution of the skill `raise_arm` in these episodes, one line each" in raw
+    assert "executed-" not in _told(revision=True)
+
+
 def test_the_guide_says_how_a_task_takes_a_shared_skill_and_what_a_task_may_not_do():
     flat = " ".join(shared_round.shared_guide(("arm.py", "checks.py")).split())
 
@@ -414,6 +493,25 @@ def test_the_hand_over_is_split_into_one_registered_package_and_a_session_for_ea
         shared_round.split_hand_over(stage.where, "0005", label="shared-2", by="b", note="n")
 
 
+def test_a_shared_skill_that_declares_a_pool_keeps_it_through_the_split_and_into_what_runs(tmp_path):
+    """Framework 0.18.0: the entry of a shared skill is written into the declaration of every task as it is, the
+    pool with it; the check before an episode accepts it and the composed program of each task says it."""
+    stage = Stage(tmp_path)
+    _registered(stage, tmp_path)
+    _handed_over(stage, tmp_path, entries=[{**_shared_entry(), "pool": True}])
+
+    told = shared_round.split_hand_over(stage.where, "0005", label="shared-1", by="Agent A (operator)", note="a hand-over with a pool")
+
+    assert told["entry"] == "shared_hand_over_split"
+    for own in told["sessions"].values():
+        plan = revision_plan(stage.where, session=own, name="dev-1", seed_plan=_seed_plan(stage), bounds=Bounds())
+        ran = json.loads(plan.skill_model.read_text())
+        assert next(skill for skill in ran["skills"] if skill["name"] == "raise_arm")["pool"] is True
+        assert development.hand_over_refusals(plan, TOOLS) == [] and shared_refusals(stage.where, own) == []
+        composed = skill_model.compose(plan.program.read_text(), plan.skill_model.read_text(), ordering="neutral", bounds=Bounds())
+        assert composed.count("'pool': True") == 1 and "'name': 'raise_arm', 'pool': True" in composed
+
+
 def test_a_bundle_frozen_from_a_part_names_the_package_by_both_digests(tmp_path):
     stage = Stage(tmp_path)
     _registered(stage, tmp_path)
@@ -564,6 +662,44 @@ def test_the_notes_on_the_interfaces_are_written_into_the_task_and_kept_in_the_h
     assert handed.manifest["interface_notes"] == [{"text": text, "source": "operator"} for text in FACTS]
     plain = _prepared(stage, tmp_path, "0007", previous_out=kept)
     assert plain.manifest["interface_notes"] == [] and "About the interfaces as they are" not in (plain.workspace / "task.md").read_text()
+
+
+def test_reference_material_is_written_into_the_workspace_and_kept_in_the_hosts_record_of_what_was_handed(tmp_path):
+    stage = Stage(tmp_path)
+    _registered(stage, tmp_path)
+    _handed_over(stage, tmp_path)
+    kept = stage.where.host_only / "dev" / "0005" / "actor_out"
+    source = tmp_path / "excerpts.md"
+    source.write_text("# Excerpts\n\nA candidate is kept when the solver answers for it.\n")
+
+    frame = tmp_path / "frame.md"
+    frame.write_text("| x | y | top |\n")
+
+    handed = _prepared(
+        stage, tmp_path, "0006", previous_out=kept, references=({**REFERENCE, "path": source},), candidate_pools=True, executed=("raise_arm",),
+        extra_evidence=({**EXTRA, "path": frame},),
+    )
+
+    work = handed.workspace
+    assert (work / "reference" / "library-excerpts.md").read_text() == source.read_text()
+    assert "## Reference material from outside this project" in (work / "task.md").read_text()
+    assert handed.manifest["references"] == [
+        {**REFERENCE, "sha256": hashlib.sha256(source.read_bytes()).hexdigest(), "bytes": source.stat().st_size, "given_by": "operator"}
+    ]
+    # The section of the guide on a pool comes after the one on a shared package, and the record says it was told.
+    guide = (work / "skill_guide.md").read_text()
+    assert guide.index("## 12. A skill package shared by several tasks") < guide.index("## 13. A pool of candidates (optional)")
+    assert handed.manifest["candidate_pools"] is True and handed.manifest["executed"] == ["raise_arm"]
+    assert (work / "evidence" / "digest" / "executed-raise_arm.csv").is_file()
+    assert (work / "evidence" / "frames" / "0031-step-0.md").read_text() == frame.read_text()
+    assert handed.manifest["extra_evidence"] == [
+        {**EXTRA, "sha256": hashlib.sha256(frame.read_bytes()).hexdigest(), "bytes": frame.stat().st_size, "made_by": "operator", "from": "public records"}
+    ]
+    plain = _prepared(stage, tmp_path, "0007", previous_out=kept)
+    assert plain.manifest["references"] == [] and plain.manifest["candidate_pools"] is False and plain.manifest["executed"] == []
+    assert plain.manifest["extra_evidence"] == [] and not (plain.workspace / "evidence" / "frames").exists()
+    assert not (plain.workspace / "reference").exists() and "## 13." not in (plain.workspace / "skill_guide.md").read_text()
+    assert not list((plain.workspace / "evidence" / "digest").glob("executed-*"))
 
 
 def test_a_session_without_a_shared_skill_runs_its_declaration_as_it_handed_it_over(tmp_path):
