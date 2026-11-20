@@ -34,6 +34,7 @@ from friday_agent.isolation.planner import (
     SOFT_BASES,
     SOLVER_TOOLS,
     Bounds,
+    SearchPolicy,
 )
 from friday_agent.perturbation import load_spec
 from friday_agent.skill_model import EXAMPLE_PROGRAM, MODEL_FILE, example_model
@@ -758,6 +759,111 @@ Every candidate that is considered says its rank in the pool (`pool_rank`).
 Conditions, effects, checks, the estimate of a sequence and the choice among complete sequences are as in
 sections 4 to 6. A `required` condition on a hard basis still excludes a candidate of a pool, whatever its
 rank, and a candidate of a pool is judged after it ran like any other.
+"""
+
+
+def motion_guide(bounds: Bounds, policy: SearchPolicy) -> str:
+    """The section of the guide on validated motion (``validate``, ``plan_motion``; framework 0.19.0).
+
+    It is added to the guide of a session of a round that runs under search
+    policy 2 with a planner that checks collisions. It says what the planner
+    of motions answers, what the search does with a skill that declares a
+    validation and what the records then hold. It names no thing of a scene,
+    no value of a model and no remedy.
+    """
+    if policy.version < 2:
+        raise ValueError("the section on validated motion belongs to a round under search policy 2")
+    return f"""
+## 14. Validated motion (optional)
+
+The episodes of this round are built with a planner of motions that checks collisions against what the cameras
+show (`api.md`, `plan_motion` and `execute_trajectory`), and their search runs under search policy 2. Both are
+the framework's. Whether and where a skill uses them is yours to decide; a skill that uses neither runs as
+before.
+
+### 14.1 In `execute`: asking for a checked path and sending it
+
+`plan_motion(goal, carried=[...], absent=[...], hold_orientation=True)` answers with a `PlanResult`. Its
+`diagnostics["motion"]["status"]` is `validated`, `refused` or `unknown`, and the three are different things:
+
+- `validated`: a path was found against the scene of this moment; `trajectory` holds it and
+  `execute_trajectory(trajectory)` sends it, one control step at a time, behind the same gate and under the same
+  monitors as every motion. The path is the planner's, cut into steps the arm can follow (no joint is asked to
+  turn more than 0.005 rad in a control step; the planner's own waypoints are further apart than the arm turns
+  in a step): `waypoints` is the number of control steps it is sent in, `planned_waypoints` what the planner
+  returned.
+- `refused`: the planner answered that it has no path, with a `kind`. Nothing moved.
+- `unknown`: there is no answer about the motion (no answer in time, the service, a request it could not take),
+  with a `kind`. Nothing moved and nothing was found out: it is not a refusal, and the same request may be
+  answered when it is asked again.
+
+A plan that is not `ok` sent no control step. That is another thing than a motion that was sent and ended short
+of where it was sent: the result of `execute_trajectory` and of every tool that moves says how many control
+steps were sent (`steps_executed`) and why it ended (`error.code`), and the arm's state afterwards is read with
+`get_robot_state`. A function that reads only where the hand is cannot tell the two apart.
+
+A trajectory the planner issued is sent at most once. When a monitor cancels it, when it fails or when the
+episode ends, what was left of it is discarded; a second call with it is refused and sends nothing. What
+follows a cancellation is a decision of your code, made on a new observation: a new plan is asked from where
+the arm is then.
+
+A plan can be asked for a state that is not the present one: `start_joints` names the configuration it starts
+from, `carried` what the hand will hold then (where it will be at that start), `absent` what the frame still
+shows and will not be there. Such a plan says something about that state and cannot be sent from the present
+one. Every request counts as a solver call: while observing, searching and validating against the
+{bounds.max_solver_calls} solver calls of an episode (section 7), inside `execute` without a bound of its own.
+
+### 14.2 Before `execute`: a skill's `validate`
+
+A skill may add `"validate": "<name of a function>"` to its entry of the declaration, beside `candidates`. The
+function is called as `validate(facts, binding)` and returns
+`{{"status": ..., "evidence": "<text>", "motions": [...]}}`, where the status is `validated`, `refused` or
+`unknown` and `motions` (optional) is a short list of plain mappings, one for each motion it asked for, kept in
+the trace as it is.
+
+Under search policy 2 the planner calls it for the first step of the sequence it chose, before `execute`, in a
+phase in which no tool sends a control step (a tool that would is refused, as in `candidates`):
+
+1. `validated`: the step is executed.
+2. `refused`: the step is set aside and the choice is made again among the complete sequences of the same pass
+   that start otherwise: the next complete sequence in the order of section 5, under either ordering. When none
+   is left and the pass was the restricted one, the candidate lists are widened once (section 5; for a pool,
+   section 13), whatever the estimates say, and the choice is made among what that pass completes.
+3. `unknown`: the step is set aside for this search only. It is not a refusal: it is asked again at the next
+   search, and when nothing else was validated the best of the steps whose validation was unknown is executed
+   without one. A function that raises, or that returns no such status, counts as `unknown`.
+4. When every complete sequence starts with a refused step, nothing is executed and the episode ends there, with
+   your `conclude`.
+
+What a validation said holds until a fact the function read changes or a step is executed: a refusal and a
+validation are not asked again for the same step while the facts the function read through `facts` are what
+they were, and after every executed step everything is validated again on the new observation. An episode has
+at most {policy.max_validations} validations; a step that is chosen after that is executed without one and the trace says so.
+Only the first step of a sequence is validated: a later step is validated when its turn comes, on what is
+observed then. A skill without the entry is executed as before, and so is every skill under the first policy.
+
+### 14.3 What the records hold
+
+- The trace: every search has `validations`, one entry for each validation it asked for or used again (`skill`,
+  `key`, `binding`, `status`, `evidence`, `motions`, the facts the function read, the solver and perception calls
+  it made, `reused`), and its `why` says how many first steps were set aside. The counters at the end of an
+  episode count validations, refusals, unknowns, the sequences taken after a validation set another aside, the
+  widenings that followed one, and the steps executed without one.
+- The record of an episode: every request to the checking planner is a row `motion_plan` (what was asked, the
+  verdict and its kind, the waypoints it is sent in, the waypoints the planner returned and the digest of the
+  path) and every trajectory that was sent a row
+  `motion_execution` (the digest, whether the checking planner issued it, whether it was checked at all, the
+  steps sent, the waypoints not sent, how it ended: completed, cancelled, failed, the end of the episode). A
+  motion that was planned without a check (a straight line between two configurations) is told as such.
+- Every call of the planning service is a row `provider_call` of the provider `curobo`, with the time it took.
+
+### 14.4 What a validation is not
+
+It is a check against what the cameras show at that moment. A surface no camera sees is not in the scene and
+nothing is checked there. A carried thing is as large and as placed as the call says; the check covers it with
+at most 4 spheres, and it says nothing about how firmly the thing is held or about what happens to it on the way.
+The planner plans for the arm as its model has it; whether the arm follows the path is seen when it is sent.
+A validated step can still fail, and what it did is judged afterwards by its effects and checks like every step.
 """
 
 

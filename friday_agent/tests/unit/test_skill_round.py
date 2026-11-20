@@ -657,3 +657,44 @@ def test_the_guide_of_a_pool_says_what_changes_for_a_skill_that_declares_one_and
         assert words in flat, words
     for word in ("bottle", "drawer", "table", "clearance", "experience"):
         assert word not in flat.lower(), word
+
+
+def test_the_guide_of_validated_motion_says_what_a_validation_is_and_is_not_and_prescribes_nothing():
+    """Framework 0.19.0 (the user's instruction of 2026-11-19, about 23:50 CST, PROJECT.md D60): "The harness supplies
+    reliable interfaces, generic checks and structured feedback", "Do not supply our diagnosis ... or prescribe the
+    repair". The section is about the interface: it names no thing of a scene, no value of a model and no remedy."""
+    from friday_agent.isolation.planner import SearchPolicy
+
+    bounds = Bounds()
+    policy = SearchPolicy(version=2, max_validations=12)
+    plain = skill_round.skill_guide(bounds, account=True) + skill_round.pool_guide(bounds)
+    told = skill_round.motion_guide(bounds, policy)
+    flat = " ".join(told.split())
+
+    assert "validate" not in plain and "plan_motion" not in skill_round.pool_guide(bounds)  # the guides of the earlier rounds are what they were
+    for words in (
+        "## 14. Validated motion (optional)",
+        '`"validate": "<name of a function>"`',
+        "called as `validate(facts, binding)`",
+        "`validated`, `refused` or `unknown`",
+        "before `execute`",
+        "the next complete sequence",
+        "widened once",
+        "is not a refusal",
+        "asked again at the next search",
+        "until a fact the function read changes or a step is executed",
+        f"at most {policy.max_validations} validations",
+        f"the {bounds.max_solver_calls} solver calls",
+        "A plan that is not `ok` sent no control step",
+        "at most once",
+        "what the cameras show",
+        "says nothing about how firmly",
+        "`motion_plan`",
+        "`motion_execution`",
+        "Only the first step of a sequence is validated",
+    ):
+        assert words in flat, words
+    for word in ("bottle", "drawer", "cabinet", "table", "0.78", "should", "we recommend", "tilt"):
+        assert word not in flat.lower(), word
+    with pytest.raises(ValueError):
+        skill_round.motion_guide(bounds, SearchPolicy())  # the section belongs to a round under policy 2

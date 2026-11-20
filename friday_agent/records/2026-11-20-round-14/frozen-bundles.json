@@ -1,0 +1,193 @@
+{
+ "what": "The bundles frozen in round 14: digests, bounds, the search policy and the files that hold them; nothing of a start, a change or an evaluation.",
+ "written": "2026-11-20 06:52 CST, by Agent A (operator of round 14, PROJECT.md D60)",
+ "framework": {
+  "name": "friday_agent",
+  "version": "0.19.1",
+  "code_hash": "9159ec5c1b97c91d8627cbd1684e5982a2aa350914cb859c5fd779710485ecf8"
+ },
+ "per_episode_limits": {
+  "step_budget": 4500,
+  "perception_requests_per_episode": 450,
+  "validations_per_episode": 12
+ },
+ "configuration_in_this_repository": [
+  "friday_agent/configs/campaign-w0.yaml (closed_loop.motion_validation; development_clock.rounds, round 14; skill_search.policy and skill_search.motion)",
+  "friday_agent/src/friday_agent/campaign.py (the approved terms)"
+ ],
+ "bundles": [
+  {
+   "label": "round-14-earlier-drawer",
+   "what": "the engineering baseline E, earlier task (drawer): the hand-over of actor session 0017 with the operator's compatibility edits E1 to E7",
+   "task": "libero_goal_swap:0",
+   "session": "0017ed",
+   "frozen_from_episode": "drawer-dev-0043",
+   "frozen_under_framework": "0.19.1",
+   "bundle_hash": "ed1640b6564ba0f0384a410d0531d25e2d4b9bacc2bbff3ec7026b043bf1d5dd",
+   "bundle_hash_by_ordering": {
+    "guided": "ed1640b6564ba0f0384a410d0531d25e2d4b9bacc2bbff3ec7026b043bf1d5dd",
+    "neutral": "bc545b9fdf26b28445ed78c2bf3541fba846ba66a9f66434643e2f472b376afb"
+   },
+   "program_sha256": "18221e39982716c2c1813d6434e073982cc64d24e59e6cc1089758f73200294c",
+   "skill_model_sha256": "5795e330e9d396e4fe6c343456ae9c6c9dba92cd73e940bbe990617d4b37c96b",
+   "monitor_source_sha256": "655f9a46fad4701635f6b2f79c94b8759cf58663b974198ba02fc981a9d2882f",
+   "monitor_spec_sha256": "e269a258b5b0770ed77f831af13c091db2bb1b20f72a4a874bf41a59272977ee",
+   "package": {
+    "label": "shared-14-0017e",
+    "manifest_sha256": "dd379f142640dcf67cb97369ec78a48a1e46e468ad51bccb70adf584e17d13d5",
+    "model_entries_sha256": "2b7f3ead4300fd985d3fa873767b1c4738d38bbc697546940a7074d5b39aeb92",
+    "name": "standing_bottle_relocation",
+    "shared": true
+   },
+   "search_bounds": {
+    "initial_candidates": 3,
+    "max_candidates": 6,
+    "max_depth": 5,
+    "max_execution_attempts": 6,
+    "max_expansions": 120,
+    "max_focus_observations": 2,
+    "max_perception_calls": 120,
+    "max_revisions": 2,
+    "max_solver_calls": 360,
+    "tie_margin": 0.05,
+    "widen_below": 0.5
+   },
+   "search_policy": {
+    "max_validations": 12,
+    "version": 2
+   },
+   "motion_backend": "curobo",
+   "files_in_this_repository": "engineering-baseline/package/ with the task part of records/2026-11-19-round-13/actor-session-0017/tasks/drawer/ (identical to the byte)"
+  },
+  {
+   "label": "round-14-earlier-bottle",
+   "what": "the engineering baseline E, second task (bottle)",
+   "task": "libero_goal_swap:2",
+   "session": "0017eb",
+   "frozen_from_episode": "bottle-dev-0039",
+   "frozen_under_framework": "0.19.1",
+   "bundle_hash": "766710efc2205f869e664f0d6d8c5970aaa68052c6a4e6a5d6cee1b9165b3547",
+   "bundle_hash_by_ordering": {
+    "guided": "766710efc2205f869e664f0d6d8c5970aaa68052c6a4e6a5d6cee1b9165b3547",
+    "neutral": "13344122e66927365d01028eb254ad3a39b9520b65505b55a6ae8d369e32487f"
+   },
+   "program_sha256": "dd73ff1fd79eb566b545de7d26047715724c1d386ff27cd42ef29b379166c789",
+   "skill_model_sha256": "b56eabe52cd1ab74a62ba59e94ce2fb0e833f005973b98582726571a9586ba23",
+   "monitor_source_sha256": "dde442483e710b91d4b24b2989e4c48d8d13e5c0e24516d0cc0140584367d73d",
+   "monitor_spec_sha256": "b38732ac1113107b98210a9a5ae1d2898f71bb03af8bddcb4c142303e5757ef1",
+   "package": {
+    "label": "shared-14-0017e",
+    "manifest_sha256": "dd379f142640dcf67cb97369ec78a48a1e46e468ad51bccb70adf584e17d13d5",
+    "model_entries_sha256": "2b7f3ead4300fd985d3fa873767b1c4738d38bbc697546940a7074d5b39aeb92",
+    "name": "standing_bottle_relocation",
+    "shared": true
+   },
+   "search_bounds": {
+    "initial_candidates": 3,
+    "max_candidates": 6,
+    "max_depth": 5,
+    "max_execution_attempts": 6,
+    "max_expansions": 120,
+    "max_focus_observations": 2,
+    "max_perception_calls": 120,
+    "max_revisions": 2,
+    "max_solver_calls": 360,
+    "tie_margin": 0.05,
+    "widen_below": 0.5
+   },
+   "search_policy": {
+    "max_validations": 12,
+    "version": 2
+   },
+   "motion_backend": "curobo",
+   "files_in_this_repository": "engineering-baseline/package/ with the task part of records/2026-11-19-round-13/actor-session-0017/tasks/bottle/ (identical to the byte)"
+  },
+  {
+   "label": "round-14-drawer",
+   "what": "the hand-over of actor session 0018, earlier task (drawer): R",
+   "task": "libero_goal_swap:0",
+   "session": "0018d",
+   "frozen_from_episode": "drawer-dev-0051",
+   "frozen_under_framework": "0.19.1",
+   "bundle_hash": "d5edfcf244b758ee188db9dabb69de728c9ae1b54562d8b3ea6e860975ed0f39",
+   "bundle_hash_by_ordering": {
+    "guided": "d5edfcf244b758ee188db9dabb69de728c9ae1b54562d8b3ea6e860975ed0f39",
+    "neutral": "f1d5d505dc3b983d6ef91d540cd0c666e742013a36f253ed8486abd60210e7c5"
+   },
+   "program_sha256": "67c563de81cfed8c4397ac5775838d99459cc00bfbbb2c75d310754f1ff6a601",
+   "skill_model_sha256": "4dd03ecba6e7fd1416b87babc3c9e2412996f882a1fd071876a98bd5c174f8d8",
+   "monitor_source_sha256": "df882ef1efb13ad1bf7e9f6e16bec89edf15facdf866690b72a3f7280ed98a5e",
+   "monitor_spec_sha256": "e269a258b5b0770ed77f831af13c091db2bb1b20f72a4a874bf41a59272977ee",
+   "package": {
+    "label": "shared-14-0018",
+    "manifest_sha256": "397f4015c684dccca9cb179b701bd7af79d57f3cd9d11275f7a389a239a148d6",
+    "model_entries_sha256": "62d4710d34b3fc4a5479e7dd43a9406545dc9cede4f4c27c14355fa11e60b089",
+    "name": "standing_bottle_relocation",
+    "shared": true
+   },
+   "search_bounds": {
+    "initial_candidates": 3,
+    "max_candidates": 6,
+    "max_depth": 5,
+    "max_execution_attempts": 6,
+    "max_expansions": 120,
+    "max_focus_observations": 2,
+    "max_perception_calls": 120,
+    "max_revisions": 2,
+    "max_solver_calls": 360,
+    "tie_margin": 0.05,
+    "widen_below": 0.5
+   },
+   "search_policy": {
+    "max_validations": 12,
+    "version": 2
+   },
+   "motion_backend": "curobo",
+   "files_in_this_repository": "actor-session-0018/package/ and actor-session-0018/tasks/drawer/"
+  },
+  {
+   "label": "round-14-bottle",
+   "what": "the hand-over of actor session 0018, second task (bottle): R",
+   "task": "libero_goal_swap:2",
+   "session": "0018b",
+   "frozen_from_episode": "bottle-dev-0041",
+   "frozen_under_framework": "0.19.1",
+   "bundle_hash": "1d7c6df434ee64c46c0d7fed9710e1faf742af2a0a3accaae0bf61563b1c23bc",
+   "bundle_hash_by_ordering": {
+    "guided": "1d7c6df434ee64c46c0d7fed9710e1faf742af2a0a3accaae0bf61563b1c23bc",
+    "neutral": "4ab84b0f01e4435c59ed9880ed4e09b26477074da3acaa705782eb2ce12b02af"
+   },
+   "program_sha256": "2bac29bf4a9d274236098dbf89846463b2ad18cc17dbc7b48f116457e84bf67f",
+   "skill_model_sha256": "459b258a0147ed44a37151aa5b5bac5cc225c50ea52f2be203d0f9d10869a681",
+   "monitor_source_sha256": "dde442483e710b91d4b24b2989e4c48d8d13e5c0e24516d0cc0140584367d73d",
+   "monitor_spec_sha256": "b38732ac1113107b98210a9a5ae1d2898f71bb03af8bddcb4c142303e5757ef1",
+   "package": {
+    "label": "shared-14-0018",
+    "manifest_sha256": "397f4015c684dccca9cb179b701bd7af79d57f3cd9d11275f7a389a239a148d6",
+    "model_entries_sha256": "62d4710d34b3fc4a5479e7dd43a9406545dc9cede4f4c27c14355fa11e60b089",
+    "name": "standing_bottle_relocation",
+    "shared": true
+   },
+   "search_bounds": {
+    "initial_candidates": 3,
+    "max_candidates": 6,
+    "max_depth": 5,
+    "max_execution_attempts": 6,
+    "max_expansions": 120,
+    "max_focus_observations": 2,
+    "max_perception_calls": 120,
+    "max_revisions": 2,
+    "max_solver_calls": 360,
+    "tie_margin": 0.05,
+    "widen_below": 0.5
+   },
+   "search_policy": {
+    "max_validations": 12,
+    "version": 2
+   },
+   "motion_backend": "curobo",
+   "files_in_this_repository": "actor-session-0018/package/ and actor-session-0018/tasks/bottle/"
+  }
+ ],
+ "kept_on_the_host_side": "the frozen records themselves, the registration of the round with its addenda, the cases, the scene and change definitions, the audits, every run directory and every evaluation of the host"
+}

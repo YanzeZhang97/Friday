@@ -84,7 +84,7 @@ from friday_agent.perturbation import Perturbation, load_spec
 from friday_agent.providers import RecordedProvider
 from friday_agent.recording import PUBLIC_RECORD, DiskPublicRecorder
 from friday_agent.rows import read_rows
-from friday_agent.isolation.planner import ORDERINGS, Bounds
+from friday_agent.isolation.planner import ORDERINGS, Bounds, SearchPolicy
 from friday_agent.run import PLANNER_EVENT, RunRefused, run_episode
 from friday_agent.skill_model import compose
 from friday_agent.versions import framework_version, upstream_version
@@ -95,6 +95,10 @@ _MONITOR_FIELDS = ("monitor_spec", "monitor_spec_sha256", "monitor_source", "mon
 INIT_MODES = ("saved", "seeded")
 DEFAULT_SAM3_URL = "http://127.0.0.1:8114"
 DEFAULT_PYROKI_URL = "http://127.0.0.1:8116"
+# The planner that checks collisions (framework 0.19.0): Friday's motion service on ASPIRE v1's cuRobo provider.
+DEFAULT_MOTION_URL = "http://127.0.0.1:8118"
+MOTION_BACKENDS = ("curobo",)
+MOTION_TIMEOUT_S = (2.0, 30.0)  # to connect, and to wait for one answer; no answer in that time is told as unknown
 MOTION_REFERENCE_FILE = "motion_reference.json"
 SUMMARY_FILE = "summary.json"
 
@@ -189,10 +193,20 @@ class EpisodePlan:
     perturbation: Path | None = None
     perturbation_sha256: str | None = None
     perturbation_label: str | None = None
+    # The policy of the search of a skill model (framework 0.19.0), versioned by itself; None: the first policy,
+    # and the composed program is then what it was before the entry existed.
+    search_policy: SearchPolicy | None = None
+    # The planner that checks collisions (framework 0.19.0): None, or the backend the episode is built with. It is
+    # configuration of the run, like the two services of every episode; the tools are the same with and without it.
+    motion_backend: str | None = None
 
     def __post_init__(self) -> None:
         if self.purpose not in PURPOSES:
             raise ValueError(f"purpose must be one of {PURPOSES}")
+        if self.motion_backend is not None and self.motion_backend not in MOTION_BACKENDS:
+            raise ValueError(f"motion_backend is one of {MOTION_BACKENDS} or is left out")
+        if self.search_policy is not None and not isinstance(self.search_policy, SearchPolicy):
+            raise ValueError("search_policy is the policy of the search of a skill model: a SearchPolicy (it is read by a plan that names a skill model)")
         expected = self.expected_bundle_hash
         if expected is not None and (type(expected) is not str or len(expected) != 64 or any(c not in "0123456789abcdef" for c in expected)):
             raise ValueError("expected_bundle_hash is 64 lower-case hexadecimal digits")
@@ -603,13 +617,32 @@ def real_providers(sam3_url: str, pyroki_url: str) -> dict[str, Any]:
     return {"sam3": Sam3Provider(base_url=sam3_url), "pyroki": PyRokiProvider(base_url=pyroki_url)}
 
 
+def real_motion(motion_url: str) -> Any:
+    """The client of the planner that checks collisions (framework 0.19.0): ASPIRE's cuRobo client, asking once."""
+    from friday_agent.motion import MotionProvider
+
+    return MotionProvider(motion_url, timeout_s=MOTION_TIMEOUT_S)
+
+
 def api_options(providers: Mapping[str, Any], record: Callable[[Mapping[str, Any]], None]) -> dict[str, Any]:
-    """What the public API of the episode is built with: ``pyroki + interpolation + composed``."""
-    return {
+    """What the public API of the episode is built with: ``pyroki + interpolation + composed``.
+
+    With a planner that checks collisions among the providers (``motion``, framework 0.19.0) the API can also be
+    asked for it by a strategy; the default strategy stays upstream's. Every call of it is a row, like the others.
+    """
+    options: dict[str, Any] = {
         "segmentation_provider": RecordedProvider(providers["sam3"], "sam3", record),
         "ik_providers": {"pyroki": RecordedProvider(providers["pyroki"], "pyroki", record)},
         "default_camera": "agentview",
     }
+    if providers.get("motion") is not None:
+        recorded = RecordedProvider(providers["motion"], "curobo", record)
+        options.update(
+            trajectory_planning_providers={"curobo": recorded},
+            integrated_pose_planning_providers={"curobo-integrated": recorded},
+            motion_provider=providers["motion"],
+        )
+    return options
 
 
 # ------------------------------------------------------------------------------ the checks
@@ -707,9 +740,11 @@ def run_plan(
     *,
     sam3_url: str = DEFAULT_SAM3_URL,
     pyroki_url: str = DEFAULT_PYROKI_URL,
+    motion_url: str = DEFAULT_MOTION_URL,
     ledger: Any = None,
     build_adapter: Callable[..., tuple[Any, Any]] = real_adapter,
     build_providers: Callable[[str, str], Mapping[str, Any]] = real_providers,
+    build_motion: Callable[[str], Any] = real_motion,
     identity: Callable[[], Mapping[str, Any]] = environment_identity,
     answers: Callable[[str], bool] = port_answers,
     environment: Mapping[str, str] | None = None,
@@ -753,7 +788,7 @@ def run_plan(
         elif model_text:
             try:
                 # What runs: the functions of the program and one call of the planner on the declaration.
-                source = compose(source, model_text, ordering=plan.search_ordering, bounds=plan.search_bounds)
+                source = compose(source, model_text, ordering=plan.search_ordering, bounds=plan.search_bounds, policy=plan.search_policy)
             except (ValueError, KeyError, TypeError, AttributeError) as error:
                 reasons.append("skill_model_not_usable")
                 notes.append(f"{type(error).__name__}: {error}"[:1500])
@@ -787,6 +822,8 @@ def run_plan(
         # Never render on a device the operator did not name: the cards are shared.
         reasons.append("rendering_device_not_chosen")
     services = {"sam3": sam3_url, "pyroki": pyroki_url}
+    if plan.motion_backend is not None:
+        services["motion"] = motion_url  # asked for only by a plan that names the backend
     for name, url in services.items():
         if not answers(url):
             reasons.append(f"provider_does_not_answer:{name}")
@@ -863,6 +900,8 @@ def run_plan(
     try:
         adapter, task_ref = build_adapter(plan, sink=sink, recorder=recorder, **({"monitors": monitors} if monitors else {}))
         providers = build_providers(sam3_url, pyroki_url)
+        if plan.motion_backend is not None:
+            providers = {**providers, "motion": build_motion(motion_url)}
         with watch() as gpu:
             try:
                 report = run_episode(

@@ -4,7 +4,8 @@ A skill model is two files. ``skill_model.json`` is the declaration: the
 facts the model observes, the goal, and for each skill its roles and open
 parameters, the function that generates its candidates (and, since framework
 0.18.0, whether that function returns a whole bounded pool for the planner to
-restrict: ``pool``), its conditions, its
+restrict: ``pool``), optionally the function that says whether the motions of
+a step are validated (``validate``, framework 0.19.0), its conditions, its
 predicted effects, the function that executes it and its checks, each claim
 with the records that support it, the records that speak against it and its
 scope. ``program.py`` holds the functions the declaration names.
@@ -43,26 +44,27 @@ import re
 from collections.abc import Mapping, Sequence
 from typing import Any
 
-from friday_agent.isolation.planner import AFTER_CANCEL, ENTRY_POINT, HARD_BASES, KINDS, ORDERINGS, SOFT_BASES, Bounds
+from friday_agent.isolation.planner import AFTER_CANCEL, ENTRY_POINT, HARD_BASES, KINDS, ORDERINGS, SOFT_BASES, Bounds, SearchPolicy
 
 SCHEMA = 1
 MODEL_FILE = "skill_model.json"
 _NAME = re.compile(r"[a-z][a-z0-9_]{0,59}")
 _IDENTIFIER = re.compile(r"[A-Za-z][A-Za-z0-9_]{0,79}")
 _TOP = ("schema", "task", "facts", "observe", "goal", "finish", "conclude", "skills")
-_SKILL = ("name", "does", "roles", "parameters", "candidates", "pool", "conditions", "effects", "execute", "checks", "cost_steps")
+_SKILL = ("name", "does", "roles", "parameters", "candidates", "pool", "validate", "conditions", "effects", "execute", "checks", "cost_steps")
 _CONDITION = ("name", "claim", "kind", "basis", "check", "observe", "support", "counterexamples", "scope")
 _EFFECT = ("name", "claim", "predict", "tolerance", "needed_by", "support", "counterexamples", "scope")
 _CHECKS = ("progress", "completion", "deviation")
 _PROGRESS = ("watch", "by", "on_cancel")
 # How many positional arguments the planner calls each function with.
-ARITY = {"observe": 2, "goal": 1, "finish": 1, "conclude": 3, "candidates": 3, "check": 2, "predict": 2, "execute": 2, "completion": 3, "deviation": 3}
+ARITY = {"observe": 2, "goal": 1, "finish": 1, "conclude": 3, "candidates": 3, "validate": 2, "check": 2, "predict": 2, "execute": 2, "completion": 3, "deviation": 3}
 SIGNATURES = {
     "observe": "observe(previous, focus)",
     "goal": "check(facts)",
     "finish": "finish(facts)",
     "conclude": "conclude(facts, history, end)",
     "candidates": "candidates(facts, limit, history)",
+    "validate": "validate(facts, binding)",
     "check": "check(facts, binding)",
     "predict": "predict(facts, binding)",
     "execute": "execute(facts, binding)",
@@ -189,6 +191,9 @@ class _Checker:
             if "pool" in skill and type(skill["pool"]) is not bool:
                 # Optional (framework 0.18.0): the generator returns its whole bounded pool and the planner restricts a pass.
                 found.append(f"{where}.pool: true or false: whether `candidates` returns its whole pool for the planner to restrict (may be left out)")
+            if "validate" in skill:
+                # Optional (framework 0.19.0): says whether the motions of a step are validated, refused or unknown.
+                self.function(skill["validate"], "validate", f"{where}.validate")
             conditions = skill.get("conditions")
             if not isinstance(conditions, list) or not all(isinstance(item, dict) for item in conditions):
                 found.append(f"{where}.conditions: a list of conditions, each an object (an empty list when there is none)")
@@ -415,6 +420,8 @@ def runtime_form(model: Mapping[str, Any]) -> dict[str, Any]:
                 # Written only where a declaration says it: the program composed from a declaration without a pool is,
                 # to the byte, what it was before the entry existed (framework 0.18.0).
                 **({"pool": True} if skill.get("pool") is True else {}),
+                # And so is a validation of motions (framework 0.19.0): only where a declaration names one.
+                **({"validate": _reference(skill["validate"])} if skill.get("validate") is not None else {}),
                 "candidates": _reference(skill["candidates"]),
                 "conditions": [
                     {
@@ -463,18 +470,25 @@ def runtime_form(model: Mapping[str, Any]) -> dict[str, Any]:
 MARK = "# ---- composed by Friday from skill_model.json: the planner is the entry of the episode"
 
 
-def compose(program_source: str, model_text: str, *, ordering: str, bounds: Bounds) -> str:
+def compose(program_source: str, model_text: str, *, ordering: str, bounds: Bounds, policy: SearchPolicy | None = None) -> str:
     """The program that runs: the functions of ``program_source``, then one call of the planner on the model.
 
     The digest of the declaration is written into the program, so that the
     bundle hash of an episode names the declaration to the byte, and so are
     the ordering and the bounds: the same hand-over under another ordering is
-    another bundle, told apart by this one line.
+    another bundle, told apart by this one line. The policy of the search
+    (framework 0.19.0) is an entry of its own in that line and is written only
+    when it is not the first: a program composed without one is, to the byte,
+    what it was before the entry existed.
     """
     if ordering not in ORDERINGS:
         raise ValueError(f"the ordering of a search is one of: {', '.join(ORDERINGS)}")
+    if policy is not None and not isinstance(policy, SearchPolicy):
+        raise TypeError("the policy of a search is a SearchPolicy")
     model = json.loads(model_text)
     options = {"ordering": ordering, "bounds": bounds.to_mapping()}
+    if policy is not None and policy.version != 1:
+        options["policy"] = policy.to_mapping()
     return (
         f"{program_source.rstrip()}\n\n\n{MARK}\n"
         f"# skill_model.json sha256 {sha256_of(model_text)}\n"
@@ -507,6 +521,7 @@ def declared_summary(model: Mapping[str, Any]) -> dict[str, Any]:
                 ],
                 "cost_steps": skill["cost_steps"],
                 **({"pool": True} if skill.get("pool") is True else {}),
+                **({"validate": True} if skill.get("validate") is not None else {}),
             }
             for skill in model["skills"]
         ],

@@ -10,6 +10,7 @@ from __future__ import annotations
 
 import base64
 import hashlib
+import dataclasses
 import json
 import os
 import shutil
@@ -1051,3 +1052,32 @@ def test_a_session_that_was_asked_for_no_learning_records_misses_none(tmp_path):
     told = run_actor(stage.where, CAMPAIGN, session="0001", ledger=stage.ledger(), home=stage.home)
 
     assert told["learning_records"] == {"asked": [], "missing": []}
+
+
+# ------------------------------------------------------------------ the backend and the policy of an episode (0.19.0)
+def test_every_episode_planned_from_the_campaign_carries_its_planner_and_its_search_policy():
+    """The user's instruction of 2026-11-19, about 23:50 CST (PROJECT.md D60): "Compare frozen versions under the same
+    backend and resource limits", "Version any search-policy changes separately". The two entries of a plan are the
+    campaign's for a development episode and for a check alike; a registered control can name the first policy or
+    no planner on the command line."""
+    from friday_agent.development import execution_fields
+    from friday_agent.isolation.planner import SearchPolicy
+
+    assert execution_fields(CAMPAIGN) == {"search_policy": SearchPolicy(version=2, max_validations=12), "motion_backend": "curobo"}
+    assert execution_fields(CAMPAIGN, policy=1) == {"search_policy": None, "motion_backend": "curobo"}
+    assert execution_fields(CAMPAIGN, backend="none") == {"search_policy": SearchPolicy(version=2, max_validations=12), "motion_backend": None}
+    for wrong in ({"policy": 3}, {"backend": "ompl"}):
+        with pytest.raises(ValueError):
+            execution_fields(CAMPAIGN, **wrong)
+
+
+def test_a_plan_read_back_from_a_summary_has_its_policy_and_its_backend_again(tmp_path):
+    from friday_agent.development import _plan_of_summary
+    from friday_agent.isolation.planner import SearchPolicy
+    from friday_agent.libero_episode import plans
+
+    plan = dataclasses.replace(next(iter(plans().values())), search_policy=SearchPolicy(version=2, max_validations=12), motion_backend="curobo")
+    again = _plan_of_summary(json.loads(json.dumps(plan.describe(), default=str)))
+
+    assert again.search_policy == plan.search_policy and again.motion_backend == "curobo"
+    assert _plan_of_summary(json.loads(json.dumps(dataclasses.replace(plan, search_policy=None, motion_backend=None).describe(), default=str))).search_policy is None

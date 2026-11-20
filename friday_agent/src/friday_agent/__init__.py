@@ -441,8 +441,85 @@ asks for it.
 - **A margin below the allowance** (:mod:`friday_agent.roles`): a session
   can be stopped as soon as less than a margin is left, so that the
   cumulative allowance is not crossed by the message that reaches it.
+
+Version 0.19.0 (2026-11-20) is for the round that connects the candidates of
+a model, the search and the monitored execution to a validation of motions
+(the user's instruction of 2026-11-19, about 23:50 CST; PROJECT.md D60; in
+full in docs/agents/agent-a.md A-0079; round 14). Everything here is the
+framework's: engineering, and nothing of it is learned by an actor.
+
+- **The allowance** (configuration and ledger): the cumulative limit of the
+  cycle is raised from 10,000,000 to 15,000,000 by one more amendment, an
+  entry appended to the ledger. Every earlier charge stays; the subscription
+  route, the model and effort of the roles and the counting are what they
+  were.
+- **A planner of motions that checks collisions**
+  (:mod:`friday_agent.motion`, :mod:`friday_agent.motion_service`,
+  :mod:`friday_agent.api`). "Use the existing ASPIRE interfaces and cuRobo
+  where suitable": the client, the service, the scene made of the public
+  depth points, the planning context and the tool ``plan_motion`` are
+  upstream's. Friday adds what upstream's service has no way to say: what the
+  hand carries (attached to the robot model for one request, so that it is
+  checked along the whole path), what the frame shows that will not be there,
+  an orientation of the hand that is held, where the arm was when the scene
+  was seen for a plan that starts elsewhere, and a verdict in three words --
+  ``validated``, ``refused``, ``unknown``. A timeout and a missing answer are
+  ``unknown``, never a refusal. A trajectory that planner issued is sent by
+  ``execute_trajectory`` through the same gate as every motion and at most
+  once: after a cancellation what was left of it is discarded. Every request
+  and every trajectory that is sent is a public row (``motion_plan``,
+  ``motion_execution``). An episode whose plan names no such planner is built
+  and runs as before.
+- **Search policy 2** (:mod:`friday_agent.isolation.planner`), versioned by
+  itself: an entry ``policy`` of the planner's options, apart from the bounds
+  and from anything a model learned. "The selector does not certify
+  feasibility. If a candidate produces no validated motion, search must be
+  able to consider alternatives within a bound." A skill may declare
+  ``validate``; the planner calls it for the first step of the sequence it
+  chose, before anything is executed. A refused step is set aside and the
+  next complete sequence is taken; when none is left the candidate lists are
+  widened once, whatever the estimates say. An unknown validation is set
+  aside for that search only. A program composed without a policy is, to the
+  byte, what it was.
+- **A fourteenth development round** of twelve hours and thirty-six episodes
+  with its terms (``closed_loop.motion_validation``), the planner and the
+  policy as entries of every plan from that round on
+  (:func:`friday_agent.development.execution_fields`), the section of the
+  guide on validated motion (:func:`friday_agent.skill_round.motion_guide`)
+  and the part ``motion`` of a compact digest
+  (:mod:`friday_agent.evidence`).
+
+What this version does not do. A validation is a check against what the
+cameras show: unseen space is not in the scene. The carried thing is covered
+by at most four spheres, a little larger than the thing. The descent to a
+thing that is grasped, the lift after the close, the last centimetres of a
+set-down and the return to the start pose are not planned by the checking
+planner. Nothing here says how firmly a thing is held.
+
+Version 0.19.1 (2026-11-20) corrects how a checked path is sent. It is
+engineering, found by the operator on the first simulator run of round 14
+(a reading of that run's public record) before any readiness result was
+read.
+
+- **The pace of a checked path** (:func:`friday_agent.api.paced`,
+  ``CHECKED_STEP_RAD``). Upstream sends one waypoint of a planner's path per
+  control step and waits at the last one. The arm of this benchmark turns a
+  joint by about 0.008 rad in a control step, and the planner's waypoints
+  were up to 0.03 rad apart: under 0.19.0 the arm reached the end of every
+  validated path, and on the way it was up to 0.15 rad away from it (the
+  carry with a bottle in the hand) and the longest path ended in a timeout
+  with its last joint 0.26 rad short. A validation of a path the arm does
+  not follow validates little. A path the checking planner issued is now cut
+  into steps of at most 0.005 rad on the straight pieces between the
+  planner's own waypoints: every waypoint stays, no point is added off the
+  path, and the trajectory that is issued, digested, sent once and told in
+  the public rows is the paced one (``waypoints`` the control steps it is
+  sent in, ``planned_waypoints`` what the planner returned,
+  ``step_limit_rad``). Nothing else changes: the planner, its scene, the
+  verdicts, the gate and the rule of sending once are those of 0.19.0. A
+  plan that was not checked is upstream's, as before.
 """
 
-FRAMEWORK_VERSION = "0.18.0"
+FRAMEWORK_VERSION = "0.19.1"
 
 __all__ = ["FRAMEWORK_VERSION"]

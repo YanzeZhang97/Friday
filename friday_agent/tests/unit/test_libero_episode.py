@@ -925,3 +925,129 @@ def test_the_registry_of_a_scene_variation_changes_the_task_definition_and_nothi
     assert resolved.bddl_path == tmp_path / "variation.bddl"
     assert dataclasses.replace(resolved, bddl_path=inner.metadata.bddl_path) == inner.metadata
     assert registry.metadata is inner.metadata  # everything else is the suite's
+
+
+# ------------------------------------------------------------------ the planner that checks collisions (framework 0.19.0)
+# The user's instruction of 2026-11-19, about 23:50 CST (PROJECT.md D60): "Use the existing ASPIRE interfaces and
+# cuRobo where suitable", "Compare frozen versions under the same backend and resource limits". A plan names the
+# backend; an episode whose plan names none is built as before.
+CARRY = """
+state = get_robot_state()
+goal = state.end_effector_poses["primary"]
+bottle = {"shape": "cylinder", "bottom": [0.60, 0.20, 0.10], "top": [0.60, 0.20, 0.30], "radius": 0.035}
+plan = plan_motion(goal, carried=[bottle], hold_orientation=True)
+sent = None
+if plan.ok:
+    sent = execute_trajectory(plan.trajectory)
+result = {"ok": plan.ok, "status": plan.diagnostics["motion"]["status"], "kind": plan.diagnostics["motion"].get("kind"),
+          "sent": None if sent is None else [sent.ok, sent.steps_executed]}
+"""
+
+
+class Planner:
+    """In place of the client of the planning service: answers a path from where the arm is, or what it is told to."""
+
+    def __init__(self, answer="path") -> None:
+        self.answer, self.asked = answer, []
+        self._extension = {}
+
+    def extended(self, **extension):
+        import contextlib
+
+        @contextlib.contextmanager
+        def block():
+            self._extension = extension
+            try:
+                yield
+            finally:
+                self._extension = {}
+
+        return block()
+
+    def plan_to_pose(self, robot_state, target_pose, **options):
+        from cap_harness.contracts import PlanResult, Trajectory
+        from cap_harness.errors import ApiError, ErrorCode
+
+        self.asked.append({**self._extension, "points": len(options["scene"].point_cloud.points)})
+        if self.answer != "path":
+            told = {"status": "refused", "kind": self.answer}
+            return PlanResult(ok=False, error=ApiError(code=ErrorCode.PLANNING_FAILED, message="no path", details={"motion": told}), diagnostics={"motion": told})
+        start = np.array(robot_state.joint_positions["primary"], dtype=np.float64)
+        way = np.stack([start + np.eye(len(start))[0] * 0.012 * index for index in range(1, 5)])
+        trajectory = Trajectory(joint_positions=way, dt_s=0.05, joint_names=robot_state.joint_names["primary"], planner="curobo_v2_pose", collision_aware=True, expected_start=robot_state, embodiment=robot_state.embodiment, gripper_positions=np.full(len(way), robot_state.gripper_positions["primary"]))
+        return PlanResult(ok=True, trajectory=trajectory, diagnostics={"motion": {"status": "validated", "waypoints": len(way)}})
+
+
+def _carrying(tmp_path, **plan_changes):
+    stage = Stage(tmp_path)
+    stage.program.write_text(CARRY, encoding="utf-8")
+    plan = dataclasses.replace(stage.plan, program_sha256=hashlib.sha256(CARRY.encode()).hexdigest(), **plan_changes)
+    return stage, plan
+
+
+def test_a_plan_that_names_the_planner_is_refused_while_its_service_does_not_answer(tmp_path):
+    stage, plan = _carrying(tmp_path, motion_backend="curobo")
+    built: list[str] = []
+
+    with pytest.raises(PlanRefused) as refused:
+        stage.run(plan, motion_url="http://motion", build_motion=lambda url: built.append(url) or Planner())
+
+    assert refused.value.reasons == ("provider_does_not_answer:motion",) and built == [] and stage.built == 0
+
+
+def test_an_episode_with_the_planner_checks_a_carried_thing_and_sends_the_path_through_the_gate(tmp_path):
+    stage, plan = _carrying(tmp_path, motion_backend="curobo")
+    stage.answering.add("motion")
+    planner = Planner()
+
+    summary = stage.run(plan, motion_url="http://motion", build_motion=lambda url: planner)
+
+    assert summary["valid"] is True and summary["services"]["motion"] == "http://motion" and summary["plan"]["motion_backend"] == "curobo"
+    assert len(planner.asked) == 1 and len(planner.asked[0]["carried"]) == 1 and planner.asked[0]["hold_orientation"] is True
+    rows = stage.public()
+    calls = [row for row in rows if row.get("event") == "provider_call" and row["provider"] == "curobo"]
+    assert len(calls) == 1 and calls[0]["method"] == "plan_to_pose" and calls[0]["ok"] is True
+    plans = [row for row in rows if row.get("event") == "motion_plan"]
+    sent = [row for row in rows if row.get("event") == "motion_execution"]
+    assert [(row["status"], row["carried"], row["hold_orientation"]) for row in plans] == [("validated", 1, True)]
+    # The stand-in planner's four waypoints are 0.012 rad apart: they are sent in twelve steps of 0.004 rad, none above the limit of 0.005 (framework 0.19.1).
+    assert [(row["planned_waypoints"], row["waypoints"], row["step_limit_rad"]) for row in plans] == [(4, 12, 0.005)]
+    assert [(row["issued"], row["collision_aware"], row["outcome"], row["steps"], row["waypoints"]) for row in sent] == [(True, True, "completed", 12, 12)]
+    assert sent[0]["trajectory_sha256"] == plans[0]["trajectory_sha256"] and len(stage.envs[0].actions) >= 12 + 2
+
+
+def test_a_refusal_of_the_planner_reaches_the_program_and_no_step_is_sent(tmp_path):
+    stage, plan = _carrying(tmp_path, motion_backend="curobo")
+    stage.answering.add("motion")
+
+    summary = stage.run(plan, motion_url="http://motion", build_motion=lambda url: Planner("goal_scene_collision"))
+
+    assert summary["valid"] is True
+    rows = stage.public()
+    assert [(row["status"], row["kind"]) for row in rows if row.get("event") == "motion_plan"] == [("refused", "goal_scene_collision")]
+    assert not [row for row in rows if row.get("event") == "motion_execution"]
+    assert len(stage.envs[0].actions) == 2  # the settle steps of the reset and nothing more
+
+
+def test_an_episode_whose_plan_names_no_planner_is_built_as_before(tmp_path):
+    stage, plan = _carrying(tmp_path)
+    built: list[str] = []
+
+    summary = stage.run(plan, motion_url="http://motion", build_motion=lambda url: built.append(url) or Planner())
+
+    # The service is neither asked whether it answers nor built; the program's request is unknown, not refused.
+    assert built == [] and "motion" not in summary["services"] and summary["plan"]["motion_backend"] is None
+    rows = stage.public()
+    assert [(row["status"], row["kind"]) for row in rows if row.get("event") == "motion_plan"] == [("unknown", "not_configured")]
+    assert not [row for row in rows if row.get("event") == "provider_call" and row["provider"] == "curobo"]
+
+
+def test_a_plan_names_its_backend_and_its_search_policy_in_the_forms_that_exist(tmp_path):
+    from friday_agent.isolation.planner import SearchPolicy
+
+    stage = Stage(tmp_path)
+    for bad in ({"motion_backend": "ompl"}, {"motion_backend": True}, {"search_policy": {"version": 2, "max_validations": 8}}, {"search_policy": 2}):
+        with pytest.raises(ValueError):
+            dataclasses.replace(stage.plan, **bad)  # a backend is one that exists; a policy is a SearchPolicy
+    told = dataclasses.replace(stage.plan, motion_backend="curobo", search_policy=SearchPolicy(version=2, max_validations=8)).describe()
+    assert told["motion_backend"] == "curobo" and told["search_policy"] == {"version": 2, "max_validations": 8}

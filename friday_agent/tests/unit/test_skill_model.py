@@ -152,6 +152,61 @@ def test_a_skill_may_declare_a_pool_and_a_declaration_without_one_composes_as_be
     assert any("pool: true or false" in line for line in skill_model.check(text_of(wrong), PROGRAM, tools(tmp_path)))
 
 
+def test_a_skill_may_declare_a_validation_and_a_declaration_without_one_composes_as_before(tmp_path):
+    """Framework 0.19.0 (the user's instruction of 2026-11-19, about 23:50 CST, PROJECT.md D60): a skill may name a
+    function that says whether the motions of a step are validated. Written into the composed program only where a
+    declaration names it, so that the program composed from a declaration without it is what it was, to the byte."""
+    before = skill_model.compose(PROGRAM, text_of(model()), ordering="guided", bounds=Bounds())
+    assert "'validate'" not in before
+    program = PROGRAM + "\n\ndef press_validate(facts, binding):\n    return {'status': 'validated', 'evidence': 'nothing is in the way of a joint'}\n"
+    named = copy.deepcopy(model())
+    named["skills"][0]["validate"] = "press_validate"
+    assert skill_model.check(text_of(named), program, tools(tmp_path)) == []
+    composed = skill_model.compose(program, text_of(named), ordering="guided", bounds=Bounds())
+    assert composed.count("'validate': press_validate") == 1
+    assert skill_model.declared_summary(named)["skills"][0]["validate"] is True and "validate" not in skill_model.declared_summary(model())["skills"][0]
+    assert any("defines no function `press_validate`" in line for line in skill_model.check(text_of(named), PROGRAM, tools(tmp_path)))
+    wrong = PROGRAM + "\n\ndef press_validate(facts):\n    return {}\n"
+    assert any("it is called as `validate(facts, binding)`" in line for line in skill_model.check(text_of(named), wrong, tools(tmp_path)))
+    for bad in (True, 3, ""):
+        broken = copy.deepcopy(model())
+        broken["skills"][0]["validate"] = bad
+        assert any("validate" in line for line in skill_model.check(text_of(broken), program, tools(tmp_path)))
+
+
+def test_the_search_policy_is_written_into_the_composed_program_only_when_one_is_given():
+    """The policy of a search is versioned by itself: it is an entry of its own beside the ordering and the bounds, and
+    a program composed without one is, to the byte, the program of framework 0.18.0."""
+    from friday_agent.isolation.planner import SearchPolicy
+
+    before = skill_model.compose(PROGRAM, text_of(model()), ordering="guided", bounds=Bounds())
+    assert skill_model.compose(PROGRAM, text_of(model()), ordering="guided", bounds=Bounds(), policy=None) == before
+    assert skill_model.compose(PROGRAM, text_of(model()), ordering="guided", bounds=Bounds(), policy=SearchPolicy()) == before
+    second = skill_model.compose(PROGRAM, text_of(model()), ordering="guided", bounds=Bounds(), policy=SearchPolicy(version=2, max_validations=8))
+    assert "'policy': {'version': 2, 'max_validations': 8}" in second.splitlines()[-1]
+    assert second.splitlines()[:-1] == before.splitlines()[:-1]  # nothing else differs: one line tells the two bundles apart
+    with pytest.raises(TypeError):
+        skill_model.compose(PROGRAM, text_of(model()), ordering="guided", bounds=Bounds(), policy={"version": 2, "max_validations": 8})
+
+
+def test_an_episode_under_policy_2_validates_before_it_executes(tmp_path):
+    from friday_agent.isolation.planner import SearchPolicy
+
+    rig = Rig(tmp_path)
+    program = PROGRAM + "\n\ndef press_validate(facts, binding):\n    return {'status': 'validated', 'evidence': 'nothing is in the way of a joint'}\n"
+    named = copy.deepcopy(model())
+    named["skills"][0]["validate"] = "press_validate"
+
+    report = _run(rig, program, named, policy=SearchPolicy(version=2, max_validations=4))
+
+    assert report.valid, report.invalid_reasons
+    trace = _trace(rig)
+    assert trace[0]["search_policy"] == {"version": 2, "max_validations": 4}
+    told = [item for row in trace if row["kind"] == "search" for item in row["validations"]]
+    assert told and all(item["skill"] == "press" and item["status"] == "validated" for item in told)
+    assert trace[-1]["kind"] == "end" and trace[-1]["goal_observed"] is True and trace[-1]["counters"]["validations"] == len(told)
+
+
 def test_an_episode_with_a_pool_records_what_its_generator_returned(tmp_path):
     rig = Rig(tmp_path)
     pooled = copy.deepcopy(model())
@@ -188,9 +243,9 @@ def test_the_summary_of_a_declaration_names_no_function():
 
 
 # --------------------------------------------------------------- one episode in the worker
-def _run(rig: Rig, source: str, model_mapping: dict | None = None, ordering: str = "guided", **bounds):
+def _run(rig: Rig, source: str, model_mapping: dict | None = None, ordering: str = "guided", policy=None, **bounds):
     composed = skill_model.compose(
-        source, text_of(model_mapping if model_mapping is not None else model()), ordering=ordering, bounds=Bounds(**bounds)
+        source, text_of(model_mapping if model_mapping is not None else model()), ordering=ordering, bounds=Bounds(**bounds), policy=policy
     )
     return run_episode(
         adapter=rig.adapter,

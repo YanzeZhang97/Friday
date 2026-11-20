@@ -1,0 +1,8 @@
+drawer-dev-0035        steps  1670 largest change per joint [0.0081, 0.0081, 0.0081, 0.008, 0.0086, 0.0119, 0.0079] overall 0.0119; with the target more than 0.06 rad ahead: median 0.0078 (n 2932); change / error for errors 0.005..0.04: median 0.169
+bottle-dev-0037        steps   810 largest change per joint [0.0081, 0.0081, 0.008, 0.008, 0.0079, 0.0081, 0.0085] overall 0.0085; with the target more than 0.06 rad ahead: median 0.0079 (n 1025); change / error for errors 0.005..0.04: median 0.068
+r13G-usable-one        steps  1450 largest change per joint [0.0081, 0.0081, 0.008, 0.008, 0.0084, 0.0118, 0.0081] overall 0.0118; with the target more than 0.06 rad ahead: median 0.0076 (n 1821); change / error for errors 0.005..0.04: median 0.168
+r13G-top-usable        steps   750 largest change per joint [0.008, 0.0081, 0.0079, 0.008, 0.0069, 0.0082, 0.008] overall 0.0082; with the target more than 0.06 rad ahead: median 0.0076 (n 618); change / error for errors 0.005..0.04: median 0.024
+r13G-usable-two        steps  2390 largest change per joint [0.0081, 0.0081, 0.008, 0.008, 0.0086, 0.0119, 0.0082] overall 0.0119; with the target more than 0.06 rad ahead: median 0.0077 (n 2977); change / error for errors 0.005..0.04: median 0.168
+r12-VD-both            steps  2470 largest change per joint [0.0081, 0.0081, 0.008, 0.008, 0.0085, 0.0118, 0.0081] overall 0.0118; with the target more than 0.06 rad ahead: median 0.0077 (n 3113); change / error for errors 0.005..0.04: median 0.165
+r11-B-none             steps   770 largest change per joint [0.008, 0.008, 0.0079, 0.008, 0.0071, 0.0082, 0.0081] overall 0.0082; with the target more than 0.06 rad ahead: median 0.0077 (n 656); change / error for errors 0.005..0.04: median 0.028
+largest over the runs: 0.0119

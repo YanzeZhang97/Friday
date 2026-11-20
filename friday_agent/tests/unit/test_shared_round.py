@@ -700,6 +700,25 @@ def test_reference_material_is_written_into_the_workspace_and_kept_in_the_hosts_
     assert plain.manifest["extra_evidence"] == [] and not (plain.workspace / "evidence" / "frames").exists()
     assert not (plain.workspace / "reference").exists() and "## 13." not in (plain.workspace / "skill_guide.md").read_text()
     assert not list((plain.workspace / "evidence" / "digest").glob("executed-*"))
+    assert plain.manifest["validated_motion"] is None and "## 14." not in (plain.workspace / "skill_guide.md").read_text()
+
+
+def test_a_session_of_a_round_with_validated_motion_is_told_of_the_interface_and_the_record_says_so(tmp_path):
+    """Framework 0.19.0 (PROJECT.md D60): the section of the guide on validated motion is handed when the round runs
+    under search policy 2 with the planner that checks collisions, and the host's record names the policy."""
+    from friday_agent.isolation.planner import SearchPolicy
+
+    stage = Stage(tmp_path)
+    _registered(stage, tmp_path)
+    _handed_over(stage, tmp_path)
+    kept = stage.where.host_only / "dev" / "0005" / "actor_out"
+
+    handed = _prepared(stage, tmp_path, "0006", previous_out=kept, candidate_pools=True, validated_motion=SearchPolicy(version=2, max_validations=12))
+
+    guide = (handed.workspace / "skill_guide.md").read_text()
+    assert guide.index("## 13. A pool of candidates (optional)") < guide.index("## 14. Validated motion (optional)")
+    assert "at most 12 validations" in " ".join(guide.split())
+    assert handed.manifest["validated_motion"] == {"version": 2, "max_validations": 12}
 
 
 def test_a_session_without_a_shared_skill_runs_its_declaration_as_it_handed_it_over(tmp_path):

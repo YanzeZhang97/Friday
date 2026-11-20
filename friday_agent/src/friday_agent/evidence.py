@@ -14,7 +14,11 @@ it also writes, for each skill named, a table of every execution of that
 skill in the episodes, one line each, with the binding that was executed
 beside how it ended and how it was judged (framework 0.18.0): what a model
 learns of a skill across episodes needs both, and a digest of an episode
-holds the outcome only.
+holds the outcome only. An episode whose search validated motions, or that asked the
+planner that checks collisions, has a part ``motion`` (framework 0.19.0): what
+each validation said, every request to that planner with its verdict, and
+every trajectory that was sent with how it ended; an episode without such
+rows has no such part.
 
 Everything is read from the public record of the episode (its
 ``record.jsonl``), or from an export of it, which is made from the public
@@ -47,6 +51,7 @@ LISTED = 40  # entries of a list that a digest keeps
 EXECUTED_PREFIX = "executed-"  # the table of the executions of one skill: executed-<skill>.csv
 CELL = 60  # characters of a text in a cell of that table
 _SKILL = re.compile(r"[a-z][a-z0-9_]{0,59}")
+MOTION_EVENTS = ("motion_plan", "motion_execution")  # the rows of the planner that checks collisions (framework 0.19.0)
 
 
 def _cut(value: Any) -> str | None:
@@ -77,6 +82,7 @@ def _read(source: Path) -> dict[str, Any]:
             ],
             "monitors": [row for row in rows if row.get("record") == "monitor"],
             "requests": [row for row in rows if row.get("event") == "monitor_request"],
+            "motion": [row for row in rows if row.get("event") in MOTION_EVENTS],
             "termination_reason": end.get("termination_reason"),
             "declaration": end.get("declaration"),
             "control_steps": sum(1 for row in rows if row.get("record") == "step"),
@@ -90,6 +96,7 @@ def _read(source: Path) -> dict[str, Any]:
             "planner": _jsonl(source / "trace" / "search.jsonl"),
             "monitors": _jsonl(source / "trace" / "monitors.jsonl"),
             "requests": [row for row in _jsonl(source / "trace" / "other-events.jsonl") if row.get("event") == "monitor_request"],
+            "motion": [row for row in _jsonl(source / "trace" / "other-events.jsonl") if row.get("event") in MOTION_EVENTS],
             "termination_reason": episode.get("termination_reason"),
             "declaration": episode.get("declaration"),
             "control_steps": episode.get("control_steps"),
@@ -222,7 +229,79 @@ def evidence_digest(source: Path | str) -> dict[str, Any]:
     }
     if account is not None:
         digest["account"] = account
+    motion = _motion(told)
+    if motion is not None:
+        digest["motion"] = motion
     return digest
+
+
+def _plain_list(value: Any) -> list[Any] | None:
+    """A short list of plain mappings as a row holds it (texts cut); ``None`` for anything else."""
+    if not isinstance(value, list):
+        return None
+    kept = []
+    for item in value[:LISTED]:
+        if not isinstance(item, Mapping):
+            return None
+        kept.append({str(key): (_cut(entry) if isinstance(entry, str) else entry) for key, entry in item.items() if entry is None or isinstance(entry, str | int | float | bool)})
+    return kept
+
+
+def _motion(told: Mapping[str, Any]) -> dict[str, Any] | None:
+    """What an episode's public rows say of validated motion (framework 0.19.0); ``None`` when they say nothing.
+
+    ``validations``: what each validation of a first step said, by search. ``plans``: every request to the planner
+    that checks collisions, with its verdict. ``executions``: every trajectory that was sent, whether that planner
+    issued it, whether it was checked at all, and how it ended. Each entry restates named fields of one public row.
+    """
+    validations: list[dict[str, Any]] = []
+    for row in told["planner"]:
+        if row.get("kind") != "search" or not isinstance(row.get("validations"), list):
+            continue
+        for item in row["validations"]:
+            if isinstance(item, Mapping):
+                validations.append(
+                    {
+                        "search": row.get("index"),
+                        "at_step": row.get("step_index"),
+                        "skill": item.get("skill"),
+                        "key": item.get("key"),
+                        "status": item.get("status"),
+                        "evidence": _cut(item.get("evidence")),
+                        "motions": _plain_list(item.get("motions")),
+                        "reused": item.get("reused"),
+                    }
+                )
+    plans = [
+        {"at_step": row.get("step_index"), **{name: row.get(name) for name in ("status", "kind", "carried", "absent", "hold_orientation", "start", "waypoints", "planned_waypoints", "duration_s", "max_orientation_deviation_deg")}}
+        for row in told.get("motion") or ()
+        if row.get("event") == "motion_plan"
+    ]
+    executions = [
+        {"at_step": row.get("step_index"), **{name: row.get(name) for name in ("issued", "collision_aware", "planner", "within", "outcome", "steps", "waypoints", "waypoints_not_sent")}}
+        for row in told.get("motion") or ()
+        if row.get("event") == "motion_execution"
+    ]
+    if not validations and not plans and not executions:
+        return None
+
+    def counted(rows: list[dict[str, Any]], name: str) -> dict[str, int]:
+        found: dict[str, int] = {}
+        for row in rows:
+            found[str(row.get(name))] = found.get(str(row.get(name)), 0) + 1
+        return dict(sorted(found.items()))
+
+    return {
+        "validations": validations[: 2 * LISTED],
+        "plans": plans[: 4 * LISTED],
+        "executions": executions[: 4 * LISTED],
+        "counts": {
+            "validations": counted(validations, "status"),
+            "plans": counted(plans, "status"),
+            "executions": counted(executions, "outcome"),
+            "unchecked_executions": sum(1 for row in executions if row["collision_aware"] is not True),
+        },
+    }
 
 
 def _difference(predicted: Any, observed: Any) -> float | None:

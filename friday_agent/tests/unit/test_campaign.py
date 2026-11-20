@@ -129,15 +129,16 @@ def test_the_route_is_the_team_subscription_and_nothing_falls_back_by_itself():
 def test_the_budget_is_one_shared_allowance_counted_without_cache_reads():
     budget = _shipped()["budget"]
 
-    assert budget["shared_tokens"] == 10_000_000
-    # Raised twice on 2026-11-14 from the 2,000,000 of the budget decision and three times on 2026-11-15; what was
-    # charged before stays charged.
+    assert budget["shared_tokens"] == 15_000_000
+    # Raised twice on 2026-11-14 from the 2,000,000 of the budget decision, three times on 2026-11-15 and once by the
+    # instruction of 2026-11-19 (about 23:50 CST); what was charged before stays charged.
     assert budget["amendments"] == [
         {"date": "2026-11-14", "from_tokens": 2_000_000, "to_tokens": 3_000_000, "earlier_charges": "retained"},
         {"date": "2026-11-14", "from_tokens": 3_000_000, "to_tokens": 4_500_000, "earlier_charges": "retained"},
         {"date": "2026-11-15", "from_tokens": 4_500_000, "to_tokens": 5_000_000, "earlier_charges": "retained"},
         {"date": "2026-11-15", "from_tokens": 5_000_000, "to_tokens": 6_000_000, "earlier_charges": "retained"},
         {"date": "2026-11-15", "from_tokens": 6_000_000, "to_tokens": 10_000_000, "earlier_charges": "retained"},
+        {"date": "2026-11-19", "from_tokens": 10_000_000, "to_tokens": 15_000_000, "earlier_charges": "retained"},
     ]
     assert budget["counting"] == "cache_reads_excluded"
     assert budget["keep_full_usage"] is True
@@ -207,16 +208,19 @@ def test_the_rounds_of_2026_11_14_each_have_four_hours_and_three_episodes_and_ke
     Round 13: the instruction of 2026-11-19, about 04:00 CST, items 2 to 8, for placement candidates from the
     current scene, several of them kept for the planner, and experience to order them: two episodes of the bundles
     frozen in round 12 under the new framework, eight for the one hand-over that the allowance holds, two in
-    reserve, so six hours and twelve episodes."""
+    reserve, so six hours and twelve episodes.
+    Round 14: the instruction of 2026-11-19, about 23:50 CST, for the validation of motions: the readiness tests of
+    the round-13 hand-over with its compatibility edits come before the first session, then the episodes of what one
+    or two sessions hand over, and a reserve, so twelve hours and thirty-six episodes."""
     rounds = _shipped()["development_clock"]["rounds"]
 
-    assert [entry["round"] for entry in rounds] == [2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13]
+    assert [entry["round"] for entry in rounds] == [2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14]
     assert [entry["date"] for entry in rounds] == [
         "2026-11-14", "2026-11-14", "2026-11-14", "2026-11-15", "2026-11-15", "2026-11-15", "2026-11-16", "2026-11-16", "2026-11-16", "2026-11-17",
-        "2026-11-18", "2026-11-19",
+        "2026-11-18", "2026-11-19", "2026-11-20",
     ]
     for entry in rounds:
-        assert (entry["hours"], entry["development_episodes"]) == {8: (4, 4), 9: (6, 14), 10: (6, 14), 11: (6, 16), 12: (6, 20), 13: (6, 12)}.get(entry["round"], (4, 3))
+        assert (entry["hours"], entry["development_episodes"]) == {8: (4, 4), 9: (6, 14), 10: (6, 14), 11: (6, 16), 12: (6, 20), 13: (6, 12), 14: (12, 36)}.get(entry["round"], (4, 3))
         assert entry["starts_at"] == "earlier_of_first_actor_session_or_development_reset_after_readiness_checkpoint"
         assert entry["preparation_counts"] is False and entry["waiting_counts_once_started"] is True
         assert entry["previous_clock_preserved"] is True and entry["charges_and_history_retained"] is True
@@ -285,6 +289,101 @@ def test_the_search_of_a_skill_model_is_bounded_generic_and_without_a_model_or_t
     assert (amendment["date"], amendment["from_round"]) == ("2026-11-15", 5)
     assert amendment["registered_before_collection"] is True and amendment["same_for_earlier_and_revised_models"] is True
     assert amendment["earlier_results"] == "kept_under_their_bounds"
+
+
+def test_the_policy_of_a_search_is_versioned_by_itself_and_the_planner_that_checks_collisions_is_named():
+    """The user's instruction of 2026-11-19, about 23:50 CST (PROJECT.md D60): "Version any search-policy changes
+    separately", "Use the existing ASPIRE interfaces and cuRobo where suitable", "A timeout is not proof of permanent
+    impossibility", "Compare frozen versions under the same backend and resource limits"."""
+    from friday_agent import motion, motion_service
+    from friday_agent.isolation.planner import Bounds, SearchPolicy
+    from friday_agent.libero_episode import MOTION_BACKENDS, MOTION_TIMEOUT_S
+
+    search = _shipped()["skill_search"]
+
+    policy = SearchPolicy.from_mapping(search["policy"])
+    assert (policy.version, policy.max_validations) == (2, 12)
+    # An entry of its own: the bounds are what they were, and the planner reads the policy apart from them.
+    assert "max_validations" not in search["bounds"] and Bounds.from_mapping(search["bounds"]).max_solver_calls == 360
+    amendment = search["policy_amendments"][0]
+    assert (amendment["date"], amendment["from_round"], amendment["changed"]) == ("2026-11-20", 14, {"version": [1, 2]})
+    assert amendment["versioned_apart_from"] == ["the_bounds", "the_actors_learned_revision", "the_motion_interface"]
+    assert amendment["registered_before_collection"] is True and amendment["same_for_every_bundle_that_is_compared"] is True
+    assert amendment["earlier_results"] == "kept_under_the_first_policy" and amendment["a_bundle_composed_without_a_policy"] == "is_to_the_byte_what_it_was"
+
+    planner = search["motion"]
+    assert planner["backend"] in MOTION_BACKENDS and planner["from_round"] == 14 and planner["same_for_every_bundle_that_is_compared"] is True
+    assert (planner["connect_timeout_s"], planner["answer_timeout_s"]) == MOTION_TIMEOUT_S and planner["retries_by_the_client"] == 0
+    assert planner["carried_spheres_at_most"] == motion.CARRIED_SLOTS == motion_service.MAX_SPHERES
+    assert planner["hold_orientation_max_deg"] == motion_service.HOLD_MAX_DEG and tuple(planner["verdicts"]) == motion.STATUSES
+    assert planner["a_timeout_is"] == "unknown" and planner["an_issued_trajectory_is_sent"] == "at_most_once" and planner["counted_as"] == "solver_call"
+    assert planner["simulator_state_access"] is False and planner["additional_sensors"] is False
+    assert planner["unseen_space"] == "not_in_the_scene_and_not_checked"
+
+
+def test_the_round_on_motion_validation_is_registered_before_collection():
+    """The user's instruction of 2026-11-19, about 23:50 CST (PROJECT.md D60; in full in docs/agents/agent-a.md A-0079)."""
+    shipped = _shipped()
+    step = shipped["closed_loop"]["motion_validation"]
+    rounds = shipped["development_clock"]["rounds"]
+
+    assert rounds[-1] == {
+        "round": 14,
+        "date": "2026-11-20",
+        "hours": 12,
+        "development_episodes": 36,
+        "starts_at": "earlier_of_first_actor_session_or_development_reset_after_readiness_checkpoint",
+        "preparation_counts": False,
+        "waiting_counts_once_started": True,
+        "previous_clock_preserved": True,
+        "charges_and_history_retained": True,
+    }
+    assert (step["round"], step["date"], step["source_package"]) == (14, "2026-11-20", "the_registered_package_of_round_13")
+    # The decisions.
+    assert step["registered_outcome_of_round_13"].startswith("c1_not_met_under_its_registered_criterion")
+    assert step["limitations_of_round_13_retained"] == ["carry_monitor", "uncertainty", "cost"] and step["carry_only_repair_session"] == "deferred"
+    assert step["order"] == ["motion_interface", "readiness", "learning_from_the_resulting_evidence"]
+    assert step["cumulative_token_limit"] == shipped["budget"]["shared_tokens"] == shipped["budget"]["amendments"][-1]["to_tokens"] == 15_000_000
+    # Motion integration.
+    assert step["chain"] == ["scene_derived_candidates", "experience_based_prioritization", "task_search_and_motion_validation", "monitored_execution"]
+    assert step["reused"] == ["existing_aspire_interfaces", "curobo"] and step["retained_of_friday"] == ["skill_model", "task_search", "execution_loop"]
+    assert step["starts_with"] == ["free_space_movement", "carried_object_transport"] and step["carried_object_in_collision_checking"] is True
+    assert step["additional_sensors"] is False and step["hidden_simulator_state"] is False
+    assert step["selector_certifies_feasibility"] is False and step["a_timeout_is_proof_of_permanent_impossibility"] is False
+    assert step["a_candidate_without_validated_motion"] == "search_considers_alternatives_within_a_bound"
+    assert step["candidates_deferred_for_weak_experience_or_low_scores"] == "remain_recoverable"
+    assert step["widening_stops_unconditionally_because_a_symbolic_plan_exists"] is False and step["search_policy_changes"] == "versioned_separately"
+    assert step["full_plan_geometric_certification"] == "not_required"
+    assert step["partly_unseen_placements"] == "may_remain_uncertain_candidates" and step["the_85_percent_rule_is_a_certificate_of_support_or_clearance"] is False
+    assert step["evidence_required_for_execution"] == "registered" and step["universal_requirement_for_complete_raw_depth_coverage"] == "not_imposed_silently"
+    # The learning boundary and the execution loop.
+    assert step["harness_supplies"] == ["reliable_interfaces", "generic_checks", "structured_feedback"]
+    assert step["actor_learns"] == ["scene_dependent_applicability_conditions", "candidate_priorities", "recovery_decisions"]
+    assert step["compatibility_edits"] == "recorded_as_engineering_changes_not_actor_learning"
+    assert step["planning_refusal_and_executed_motion_encountering_contact"] == "distinguished"
+    assert step["a_refused_downward_movement_read_as_contact_followed_by_permission_to_release"] is False
+    assert step["all_trajectories_retain"] == ["step_gate", "monitoring", "cancellation", "fresh_pre_close_check", "object_protection_evaluation", "completion_confirmation"]
+    assert step["cancellation"] == "discards_the_remaining_motion" and step["remaining_motion_resent_silently"] is False and step["fallback_to_unchecked_interpolation"] is False
+    assert step["generative_agent_calls_during_an_episode"] is False and shipped["experiment"]["llm_calls_during_episodes"] == 0
+    assert step["collision_checking_establishes_grasp_stability"] is False and step["collision_checking_resolves_the_carry_failures_of_round_13_by_itself"] is False
+    # Readiness and learning.
+    assert step["readiness"] == ["cpu_contract_checks", "matched_start_simulator_tests"] and len(step["readiness_shows"]) == 3 and step["rejecting_everything_passes"] is False
+    assert step["perturbations_registered_by"] == "action_phase" and step["perturbations_registered_by_historical_step_numbers"] is False
+    assert step["our_diagnosis_given"] is False and step["repair_prescribed"] is False and step["actor_predicts"] == "the_consequences"
+    assert step["evidence_wanted"] == ["experience", "agent_generated_model_revision", "changed_search_decisions", "validated_execution_on_new_starts"]
+    assert step["compared"] == "frozen_versions_under_the_same_backend_and_resource_limits"
+    assert step["reported_apart"] == ["complete_task_outcomes_including_object_protection", "computational_cost"]
+    assert step["if_several_components_change"] == "attribution_is_limited_accordingly"
+    # Scope and operation.
+    assert step["deferred"] == ["perception_acceleration", "extra_roles", "smoothing", "full_dynamics_prediction"]
+    assert step["user_notified_before"] == ["gpu_or_simulator_work", "service_starts", "experimental_model_sessions"]
+    assert step["per_episode_limits"] == {
+        "step_budget": shipped["episode_limits"]["step_budget"],
+        "perception_requests_per_episode": shipped["monitoring"]["resource_limits"]["perception_requests_per_episode"],
+    }
+    assert step["search_policy_of_this_version"]["version"] == shipped["skill_search"]["policy"]["version"] == 2
+    assert step["search_policy_of_this_version"]["an_unknown_validation"] == "set_aside_for_one_search_and_never_remembered"
+    assert len(step["interface_of_this_version"]) == 7 and step["session_started_by_a_bundle"] is False
 
 
 def test_the_limits_of_an_episode_from_round_5_on_are_registered_with_what_they_were():
@@ -419,8 +518,8 @@ def test_every_approved_entry_has_to_be_there(path):
     ("path", "value"),
     [
         # Python compares these equal to the approved value; the file must not.
-        ("budget.shared_tokens", 10_000_000.0),
-        ("budget.shared_tokens", "10000000"),
+        ("budget.shared_tokens", 15_000_000.0),
+        ("budget.shared_tokens", "15000000"),
         ("budget.report_to_user_at_tokens", 9_000_000.0),
         ("experiment.llm_calls_during_episodes", False),
         ("experiment.llm_calls_during_episodes", 0.0),
@@ -1222,7 +1321,8 @@ def test_the_round_on_placement_candidates_is_registered_before_collection():
     assert step["historical_records_frozen_results_and_original_acceptance_outcomes"] == "preserved"
     assert step["regressions_kept_visible_and_diagnosed_by"] == "the_actor_from_permitted_evidence"
     # Item 8: the allowance, what is reported before a session, and the limits of an episode.
-    assert step["cumulative_token_limit"] == shipped["budget"]["amendments"][-1]["to_tokens"] == 10_000_000
+    # Round 13 ran under the fifth amendment; the sixth (the instruction of 2026-11-19, about 23:50 CST) came after it.
+    assert step["cumulative_token_limit"] == shipped["budget"]["amendments"][4]["to_tokens"] == 10_000_000
     assert step["before_the_next_actor_session_reported_to_the_user"] == ["remaining_allowance", "readiness_findings", "bounded_experiment_scope", "expected_usage"]
     assert step["if_the_necessary_work_does_not_fit"] == "the_shortfall_is_explained_before_the_allowance_is_exceeded"
     assert step["user_notified_before"] == ["gpu_runs", "service_starts", "model_sessions"]

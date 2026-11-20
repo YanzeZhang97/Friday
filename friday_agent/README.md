@@ -242,6 +242,59 @@ steps before the close; the same change inside the shared skill of the drawer ta
 perception is synchronous, so nothing here shows a response in wall-clock time. See "Round 10" (two sections) and
 `records/2026-11-16-round-10/report.md`.
 
+**Addition, 2026-11-20 15:58 CST, by Agent A (operator; the user's instruction of 2026-11-20, about 15:40 CST, PROJECT.md
+D61, in full in `docs/agents/agent-a.md` A-0086): framework 0.19.1 and the records of round 14 are committed as a scoped
+milestone, with the registered verdicts, every limit and the earlier frozen results unchanged.** The commit holds the
+28 framework files of 0.19.1 (twelve sources, two of them new: `motion.py` and `motion_service.py`; the
+configuration; the project file; fourteen test files, four of them new), the public records of round 14
+(`records/2026-11-20-round-14/`, 82 files), this file, `PROJECT.md`, Agent A's log and the dated notes at the ends of
+the plan and the runbook; it holds no run directory, session record, registration or evaluation of the host. In the
+user's words: "Preserve the original acceptance verdicts, limitations, and earlier frozen results." So: of the
+readiness tests, the clause the operator had added to the second one ("judged as predicted") stays not met for the
+baseline, beside the three sentences of the user that hold; on new starts the baseline and the revision each
+complete the same 7 of 8 cases with object protection, the revision changed search decisions and no outcome; the
+eighth case stays a failure of object protection of the complete system; round 13's C1 stays not met. The limits
+stay as written (what the cameras do not show, the conservative cover of a carried thing and the one marginal
+refusal it produced, the moves that are not on checked paths, the unwatched tilt during the lift, refusals that name
+no constraint, one run per case, synchronous perception, cost reported apart). The four bundles frozen in round 14
+and the two frozen in round 13 were rebuilt from the committed files under 0.19.1 with every digest equal to the
+freeze record; no file of an earlier round's records is changed. Before the commit: 3016 passed, 1 skipped; ruff
+clean on sources and tests; code hash `9159ec5c1b97...`, that of the 32 run summaries made after the correction.
+Next, by the same instruction (round 15, not started): the actor is to diagnose, from the permitted public failure
+records, and revise its state representation, skill preconditions and recovery logic, so that a skill that ends
+unsuccessful or partly completed does not lose track of the actual execution state; it gets the task requirements
+and accurate interface documentation and neither a diagnosis, nor the predicate to change, nor a recovery sequence;
+the collision model stays fixed for this comparison, and its calibration is a separately versioned engineering
+change with separate evidence; the revised bundle is frozen and validated on newly registered starts with the
+baseline under the same framework, backend and limits, safe stopping reported apart from successful recovery.
+
+**Addition, 2026-11-20 07:56 CST, by Agent A (operator): round 14 has run (framework 0.19.1 and its records uncommitted).**
+One actor session (0018; 317,022 budget tokens; cumulative 10,195,243 of 15,000,000, 4,804,757 left) revised the
+shared skill from public candidate, planning and execution records, without a diagnosis: a recheck of the place
+before the carry, a second request after a refusal that names no collision, a return on a checked path, a wider gap
+and a monitor event, each with a prediction. Frozen, it was compared with the engineering baseline under the same
+framework, backend, search policy and limits on eight cases on new starts, one run each: **complete tasks with
+object protection, baseline 7 of 8, revision 7 of 8, the same seven; the revision changed pools and requests as it
+said it would and changed no outcome.** In the eighth case, a place taken during the relocation, the checked way
+back down was refused, the bottle stayed in the hand by the operator's engineering edits, nothing in either version
+is written for a bottle that is still in the hand, and it was lost from the gripper in both: a failure of object
+protection of the complete system. Since the correction every checked path was followed within 0.008 rad (116
+trajectories). Cost is reported apart. See "Round 14: validated motion, the learning session and the comparison on
+new starts" and `records/2026-11-20-round-14/report.md`. The motion service and PyRoki are stopped; SAM3 is left
+running. Nothing after `c317f76` is committed.
+
+**Addition, 2026-11-20 04:06 CST, by Agent A (operator; the user's instruction of 2026-11-19, about 23:50 CST, PROJECT.md
+D60): framework 0.19.1 (uncommitted; 0.18.0 is commit `c317f76`), round 14's readiness is read and the learning session
+has started.** The cumulative allowance is 15,000,000 (ledger line 189; balance before the session 5,121,779). A
+planner of motions that checks collisions is connected through ASPIRE v1's cuRobo interfaces, with the carried thing
+in the check; the search validates the first step of what it chose and takes an alternative when it is refused
+(search policy 2). On the first simulator run the operator found that the arm reached the end of every validated
+path without following it; 0.19.1 sends a checked path at a pace the arm can follow, and readiness was read only on
+corrected runs: following, the path constraint endpoint IK misses and the closed loop of both tasks hold; "failure on
+one candidate leads to a feasible alternative that is actually executed" holds in the user's words, while one
+clause the operator had registered beyond that sentence ("judged as predicted") does not. See "Round 14: validated
+motion, preparation and readiness". Nothing after `c317f76` is committed.
+
 **Addition, 2026-11-19 23:58 CST, by Agent A (operator; the user's instruction of 2026-11-19, about 23:50 CST, PROJECT.md
 D60, in full in `docs/agents/agent-a.md` A-0079): framework 0.18.0 and the records of round 13 are committed as a scoped
 milestone, with the registered verdicts and every limit unchanged.** The commit holds the 21 framework files of 0.18.0
@@ -4663,6 +4716,462 @@ registration and the registered one in all 31 run summaries. The count is one hi
 test of `tests/unit/test_shared_round.py` was added at 05:19:51, before the session, when the operator's sentence about
 the workspace was corrected; no source file changed after the registration.
 
+## Round 14: validated motion, preparation and readiness, 2026-11-20 (framework 0.19.1)
+
+Agent A, operator; written 2026-11-20 04:07 CST, while the actor session ran; everything in it was read before that session started. The user's instruction of 2026-11-19, about
+23:50 CST (PROJECT.md D60; in full in `docs/agents/agent-a.md` A-0079): "This round should connect experience-guided
+candidates to stronger motion validation while preserving the existing closed loop." "Use the existing ASPIRE
+interfaces and cuRobo where suitable, while retaining Friday's skill model, task search and execution loop: Scene-derived
+candidates → experience-based prioritization → task search and motion validation → monitored execution."
+
+### 1. What is reused and what Friday adds
+
+- **Reused from ASPIRE v1, unchanged:** the cuRobo service and its client (`cap_harness.providers.curobo`), the scene
+  made of the public depth points of both cameras (voxels of 1 cm), the planning context, the public tools
+  `plan_motion` and `execute_trajectory`, and the environment `.venv-curobo`. ASPIRE-v1 is not modified.
+- **Added by Friday (`friday_agent.motion`, `friday_agent.motion_service`, `friday_agent.api`):** what upstream's
+  service has no way to say. The thing the hand carries is attached to the robot model for one request (at most four
+  spheres) and checked along the whole path; a thing the frame still shows and that will not be there (`absent`); an
+  orientation of the hand that is held; where the arm was when the scene was seen, for a plan that starts elsewhere;
+  and a verdict in three words, `validated`, `refused`, `unknown`. A timeout, a missing answer and a request that
+  could not be read are `unknown`, never a refusal.
+- **Search policy 2 (`friday_agent.isolation.planner`), versioned by itself.** A skill may declare
+  `validate(facts, binding)`. The planner calls it for the first step of the sequence it chose, before anything is
+  executed. A refused step is set aside and the next complete sequence of the pass is taken; when none is left the
+  candidate lists are widened once, whatever the estimates say; an unknown validation is set aside for that search
+  only and is taken without one when nothing else was validated; when everything is refused nothing is executed. At
+  most 12 validations in an episode. A program composed without a policy is, to the byte, what it was.
+- **Sending.** A trajectory the checking planner issued goes through the same step gate as every motion, under the
+  same monitors, and at most once: after a cancellation, a failure or the end of the episode what was left of it is
+  discarded, and a second call with it is refused. Every request and every trajectory sent is a public row
+  (`motion_plan`, `motion_execution`).
+- **The environment.** ASPIRE's cuRobo environment ships a Warp built for CUDA 13, which needs a driver of the R580
+  series; this machine has R535. The CUDA-12 build of Warp that ASPIRE's own BEHAVIOR environment holds is put first
+  on the path (`~/friday-runs/motion-backend/warp-cu12-overlay`, one symbolic link). Nothing was downloaded. The
+  service runs on GPU 0, port 8118, with under 1 GB of memory.
+
+### 2. The engineering baseline E0, and what is not actor learning
+
+The hand-over of actor session 0017 (round 13) with seven compatibility edits by the operator, each marked
+`ENGINEERING` in the code and described in the package's README: package `shared-14-0017e`, sessions `0017ed` and
+`0017eb`. Against `shared-13-0017`: 107 functions identical, 8 changed, 7 new, none removed; the tasks' own programs,
+declarations and monitors identical to the byte. On checked paths: the approach to the pre-grasp above the bound
+bottle, the carry at the carry height with the bottle in the hand, the way down to the height from which the
+set-down starts. Not on checked paths: the descent to a bottle and the lift after the close, the last centimetres of
+a set-down, the rise after a release, the return to the start pose, every move of a task's own skills. "Distinguish
+planning refusal from executed motion encountering contact": the hand opens only after a descent that was executed;
+a downward move that was refused before any control step is not a contact; without that evidence the bottle is put
+back where it was taken from, and when that cannot be done either it stays in the hand. The unedited hand-over is
+called G13 here (sessions `0017d`, `0017b`); it declares no validation and asks the checking planner for nothing.
+
+### 3. A defect found on the first simulator run, and framework 0.19.1
+
+The first batch of readiness runs ran under 0.19.0. On its first run the operator compared the measured joint angles
+of every control step with the waypoints that were sent (public record only): **the arm reached the end of every
+validated path and did not follow it.** Upstream's `execute_trajectory` sends one waypoint per control step and then
+waits at the last one; the arm of this benchmark turns a joint by about 0.008 rad in a control step; the planner's
+waypoints were up to 0.035 rad apart. During the carry with the bottle the first six joints were up to 0.15 rad away
+from every point of the validated path; the longest path ended in upstream's timeout with its last joint 0.26 rad
+short. Rows that say "validated, issued, completed" did not show it. In that batch one run was not a complete task
+by the host's evaluation because the carried bottle tilted beyond the registered line during such a carry, and in the
+run with the rack the carried bottle's cylinder, read from public records, overlapped a cell of the rack.
+
+Readiness was therefore not read on runs of 0.19.0. The seven runs of that batch stay on record as a rehearsal and
+are not handed to the actor. **Framework 0.19.1** (engineering) cuts a path the checking planner issued into steps
+of at most 0.005 rad on the straight pieces between the planner's own waypoints, from the plan's own start
+(`friday_agent.api.paced`, `CHECKED_STEP_RAD`): every waypoint of the planner stays, no point is added off the path,
+and what is digested, sent once and told in the rows is that paced path (`waypoints` the control steps it is sent
+in, `planned_waypoints` what the planner returned). 0.005 rad is below the 0.036 rad a joint then runs behind, short
+of the 0.05 rad at which it runs at its limit. A second defect, in the first form of that correction, was found by
+the offline check before any corrected run (a plan asked from another configuration was paced from where the arm
+is; no motion was affected). Whole suite: 3016 passed, 1 skipped (02:48:20 to 02:50:58 CST); ruff clean; code hash
+`9159ec5c1b97...`.
+
+### 4. What is registered
+
+`host_only/motion-validation-round-14.json` (2026-11-20 01:26:33 CST, before any episode of the round) and its
+addenda, each written before the runs it concerns (`-cases`, `-taken`, `-pace`, `-clearance`, `-pace-2`, `-gate`,
+`-corrected`); ledger lines 190 and 191. Readiness in the user's three sentences, with two readings added after the
+defect was found, both of which can only make passing harder:
+
+- **R0, following:** while a checked trajectory is sent, every measured configuration is within 0.02 rad of the
+  path the planner returned.
+- **R1:** "Motion validation handles a path constraint missed by endpoint IK, including carried-object geometry."
+  A scene made for development has the wine rack between the bottle in the way and the free places. Read: the
+  model's own reachability condition holds for the relocation it executes; the straight line at the carry height
+  passes observed points above the bottom of the carried bottle; the carry is on a validated path with the bottle
+  attached, the carried bottle stays clear of everything observed (a reading of public records: the bottle as an
+  upright cylinder under the hand), and the run is a complete task. The earlier version runs the same start.
+- **R2:** "Failure on one candidate leads to a feasible alternative that is actually executed. Rejecting everything
+  does not pass." While the hand comes down on the bottle it is bound to take, the other bottle is moved onto the
+  place the baseline chose in its own unchanged run of the same start.
+- **R3:** "Both existing tasks retain their key closed-loop capabilities and object protection." Three unchanged
+  cases and three with a change registered by action phase (the hand within a distance of a thing, never a step):
+  the bound bottle displaced during the descent in both tasks and during the approach on the checked path.
+- **The evidence required for a set-down** ("the 85% rule is not a certificate of support or clearance"): no seen
+  cell of the foot contradicts; the way with the carried thing was on a checked path that was followed; the hand
+  opened after an executed descent; the model's own completion check holds afterwards. Complete depth coverage is
+  not required: a partly unseen place may be a candidate and may be executed, and is reported in its own column.
+
+### 5. Readiness, read on the corrected runs (framework 0.19.1; one run per case and bundle, which is not a rate)
+
+Eight runs of E0 (`drawer-dev-0043`, `0044`, `0045`, `0047`, `0048`, `0049`; `bottle-dev-0039`, `0040`) and the earlier
+version's two runs of the first batch on the matched starts (`drawer-dev-0038`, `0042`; that version asks the
+checking planner for nothing, and 0.19.1 changes only paths that planner issued). Complete task: the benchmark's
+criterion at the end, a correct declaration, and no effect on an object attributable to the robot by the host's
+registered evaluation. Read with `read/r14_rows.py` and `read/ready14.py`; the host's numbers stay on the host.
+
+| | what the rows show | registered reading |
+| --- | --- | --- |
+| **R0** following | 26 checked trajectories; the furthest a measured configuration was from the planner's path: 0.0077 rad (line 0.02); none ended in upstream's timeout. Largest step asked 0.005 rad; a joint was at most 0.029 rad behind its waypoint. Under 0.19.0: 0.25 to 0.26 rad | holds |
+| **R1** a path constraint endpoint IK misses | the model's reachability condition holds; the straight line at the carry height passes 94 observed cells above the bottom of the carried bottle (the rack); the carry is a validated detour of 320 control steps, followed within 0.0023 rad; the carried bottle stays 0.018 m clear of everything observed (under 0.19.0 it overlapped a cell of the rack by 0.009 m); complete task. **The earlier version on the same start is not a complete task**: its straight carry did not get above the place, it put the bottle back, and at a second place it opened the hand well above the table | holds |
+| **R2** failure, then an alternative that is executed | the registered change was applied; the request for the carry to the taken place was **refused** by the checking planner (`no_result`); the bottle was set down again where it was taken from on an executed, checked descent (the hand 0.0015 m above the height it grasped at) and nowhere else; the next search validated a relocation to another place and executed it, the bottle stands there and the model's completion check of the relocation holds; complete task with object protection. The planner judged that second relocation `failed`: one predicted effect was contradicted, the hand's pose after the skill (the hand-over's own return to the start pose, on moves that are not checked paths, met upstream's timeout twice and ended 0.15 m from the start pose); it planned again and finished. **The earlier version on the same start and change is not a complete task**: it set its bottle down at the taken place | met in the user's words; clause (d) of the registration ("... and judged as predicted") not met in its last part |
+| **R3** both tasks keep their closed loop and object protection | three unchanged cases complete (one bottle, two bottles, the second task). Three change cases: the change applied; no close on nothing and none where the bottle had stood; each found by the task's own monitor, which cancelled; the search went on from the bottle where it stood (re-bound and set on the cabinet top in the second task; no longer in the way in the earlier task); all complete with object protection. **(c) was exercised on the simulator:** a monitor cancelled a checked trajectory after 240 of 361 waypoints; the 121 left were not sent and its digest occurs in no later row | holds |
+
+The evidence registered for a set-down held for all eight executed set-downs of E0: every cell of the foot was seen
+and none contradicted; the way with the bottle was on checked paths that were followed; on the table the hand opened
+0.002 to 0.003 m above the height it grasped at, after an executed descent; on the cabinet top after a downward move
+that sent 120 control steps and ended 0.012 m short; the model's completion check held after each. No executed
+set-down of this batch was at a partly unseen place, so that column is empty here.
+
+**How the gate was applied.** The rehearsal under 0.19.0 had already shown the second relocation judged `failed` for
+the hand's pose. Before any corrected run it was registered (`-gate`, 02:36:40 CST) that clause (d) is read as
+registered and is not reworded; that an engineering edit to make it hold (the return to the start pose on a checked
+path) would expand the integration and take from the actor a prediction of its own model that its records
+contradict; and that, where the last clause of (d) is the only one that does not hold and no fact of the placement
+is contradicted, the gate follows the user's sentence, the clause is reported as not met, and the user is told so in
+the notice before the session. That is what was read (`-readiness`, 04:01:00 CST), and what the user was told.
+
+### 6. Computational cost, apart from the outcomes
+
+| start | the earlier version (round 13, or this round where named) | E0 under 0.19.1 |
+| --- | --- | --- |
+| earlier task, one bottle | 1500 control steps, 377 s | 1780 steps, 466 s; 6 requests to the checking planner |
+| earlier task, two bottles | 2400 steps, 606 s | 3120 steps, 815 s; 12 requests |
+| second task | 760 steps, 191 s | 1000 steps, 290 s; 6 requests |
+| earlier task, the rack in the way | 3600 steps, 902 s, not a complete task (this round) | 1940 steps, 487 s; 6 requests |
+
+A relocation asks the checking planner six times (three in the validation before it, three while it is executed).
+On unchanged starts E0 sends 19% to 32% more control steps than the earlier version and takes 24% to 52% more wall
+clock; the paced checked paths are most of it (226 to 373 control steps to a pre-grasp, 183 to 322 for a carry, 27 to 106 for the way down).
+The planner's own wall time was 0.6 to 1.2 s a request in the first batch and 0.65 to 6.4 s in the corrected one,
+with the same service module on a GPU shared with another user's job; it is reported as measured there. The
+perception calls rise with the control steps (the monitors look every 20 steps).
+
+### 7. What this does not show, and limits that stay
+
+- A validation is a check against what the cameras show: space no camera sees is not in the scene. The carried
+  bottle is covered by at most four spheres, a little larger than the bottle.
+- The descent to a bottle, **the lift after the close**, the last centimetres of a set-down, the rise after a
+  release and the return to the start pose are not on checked paths. The lift is upstream's straight line between
+  two joint configurations: the carried bottle tilts on it, and nothing watches or checks that. After the
+  correction the tilt during the checked carries is near zero by the host's reading; the peaks that remain are in
+  the lift (the numbers stay on the host). "Collision checking does not establish grasp stability."
+- The clearance reading of R1 takes the bottle as an upright cylinder and a cell as a column; contact itself is in
+  no public record.
+- One run per case and bundle. Perception is synchronous and the simulator does not advance while a call runs:
+  nothing here is evidence of low-latency response.
+- The first batch (seven runs under 0.19.0) is on record as a rehearsal: three change cases were not run under that
+  version, and no criterion was read on it.
+
+### 8. The learning session
+
+Actor session 0018 (`claude-opus-5-5`, `xhigh`, the subscription route; the client reported version 2.1.329, round
+13's sessions 2.1.328) started 2026-11-20 04:03:35 CST after the notice to the user; estimate 650,000, stopped by the
+launcher at about 700,000; balance before it 5,121,779 of 15,000,000. Handed (`-session`, 04:01:00 CST): the package
+`shared-14-0017e`, whose README names the operator's edits as engineering; as compact evidence with the part
+`motion`, the ten readiness runs (eight corrected ones of the baseline, two of the earlier version), the five development runs and the twenty-four validation runs of round
+13 (released for this round), and every episode it was handed before; three recorded frames; the guides with
+sections 13 and 14; eight sentences of the user on what the round is for and eleven requirements; the operator's
+sentences on the framework, the limits and the interfaces. Not handed: any evaluation of the host; the registration
+and its addenda; the cases and changes; the first batch and what was found in it; the operator's readings; a
+diagnosis or a remedy of any kind. Two things of the user's instruction were kept back and registered as kept back:
+the sentence on the 85% rule, which names a rule of the actor's own hand-over and would direct a repair, and the
+half sentence on round 13's carry failures, which is an outcome of the host's evaluation. The workspace was searched
+with 175 patterns before the session; every hit was a word of the actor's own documents, of the public guides or of
+the user's sentences quoted in the task.
+
+## Round 14: validated motion, the learning session and the comparison on new starts, 2026-11-20 (framework 0.19.1)
+
+**Addition, 2026-11-20 15:58 CST, by Agent A.** Framework 0.19.1 and the records of this round are committed at the user's
+word of 2026-11-20, about 15:40 CST (PROJECT.md D61, the first item), with nothing of the subsections below
+changed. The report has a section 17 that says what was checked and which verdicts and limits stay with the result;
+`records/2026-11-20-round-14/frozen-bundles.json` names the four frozen bundles, of which `round-14-drawer` and
+`round-14-bottle` (the hand-over of session 0018) are the baseline of the next round. The statements that nothing
+after `c317f76` is committed, in the two earlier additions at the head of this file (04:06 and 07:56 CST) and in the
+report's section 15, describe the state before this commit.
+
+Agent A, operator; written 2026-11-20 07:54 CST. "The evidence we want is: Experience → agent-generated model revision
+→ changed search decisions → validated execution on new starts. Compare frozen versions under the same backend and
+resource limits. Report complete-task outcomes -- including object protection -- and computational cost separately."
+The host's numbers stay on the host; the public report of the round is `records/2026-11-20-round-14/report.md`.
+
+### 1. Ledger, sessions, windows
+
+Round 14 is ledger lines 190 (authorised, by the user's instruction) and 191 (readiness checkpoint); its twelve
+hours run from the first development reset, 2026-11-20 01:36:51 CST. One actor session, 0018: 04:03:35 to 04:15:41
+CST, `claude-opus-5-5` at `xhigh` on the subscription route (client 2.1.329), status ok, **317,022** budget tokens
+(input 132, cache creation 241,012, output 75,878), reconciled with the client's own count. Cumulative
+**10,195,243 of 15,000,000; 4,804,757 left.** Development episodes: 7 in the first batch (framework 0.19.0, a
+rehearsal), 8 corrected readiness runs, 8 of the hand-over: 23 of 36.
+
+### 2. The hand-over of session 0018
+
+Accepted as it was handed over: package `shared-14-0018` (manifest `397f4015...`), sessions `0018d` and `0018b`, no
+refusal. Against the package it was given (`shared-14-0017e`): 115 functions identical, 7 changed, 2 new, none
+removed. Every change names the records it rests on, is marked a hypothesis ("nothing was run"), and comes with a
+prediction that a run can contradict (`actor-session-0018/`: `revision.md`, `assumptions.md` A38 to A44,
+`expected_outcomes.md`, `lessons.md`). In its own words and order:
+
+- **A place judged at the search is judged again before the carry** (`place_recheck`, new; sends no control step).
+  From the earlier version's run in which the other bottle was moved beside the chosen place while the hand was at
+  the bound bottle, and the bottle was set down there all the same; and from the baseline's run of the same case, in
+  which "the checking planner was the only thing that stopped it". Invalid on positive evidence only (a standing
+  bottle-like thing by the place, or cells of a fresh frame standing in the footprint); unknown keeps the place. An
+  invalid place: the bottle is put back and the step fails with `place_invalidated`.
+- **A refusal of kind `no_result` or `plan_failed` is asked once more** (`free_move`); a refusal that names a
+  collision or the goal is final. It says itself that the records do not show whether a second request would have
+  answered differently.
+- **The return to the start pose goes on a checked path** (`return_to_start`, with a joint servo at the end; after a
+  cancel nothing more is sent; the records' unchecked return only after a refusal or no answer, and the record says
+  so). From the baseline's runs: in every return one unchecked move ended failed after about 145 control steps, and
+  in the run with the taken place the hand ended 0.12 m from the start pose, "which turned a good placement into a
+  'failed' judgement". This is the prediction whose failure made clause (d) of R2 not hold; the operator had left
+  it to the actor.
+- **The body gap to a known bottle is 0.02 m, not 0.005 m.** From a validation run of round 13 in which a bottle fell
+  beside a place 0.006 m from another; it notes that the same run has a second possible cause the records do not
+  separate.
+- **The drawer task's monitor reports a carried bottle that left the gripper** (`carried_bottle_lost`, no cancel).
+  From the earlier version's run with the rack, in which the bottle left the gripper during an unchecked carry, the
+  monitor raised nothing and declared the task done.
+- **Timing.** Every timing prediction of session 0017 missed under the checked paths; predictions are now taken
+  from runs of the same motion interface, and the step guard of a relocation is 1450.
+- Kept: the skill's entry with its pool, conditions, effects and `validate`; the gate before the close; the
+  operator's edits E1 to E7. No missing interface is named.
+
+### 3. The registered checks on the CPU, before any simulator run of the hand-over
+
+Registered while the session ran and before any file of its hand-over was opened (`-verification`, 04:08:37 CST).
+
+- **V1, accepted:** holds (above).
+- **V2, first searches:** on five recorded public observations of the corrected readiness runs, with the planner
+  live and no tool that sends a control step, the hand-over's first search ends in a choice without an error and
+  every validation returns one of the three statuses (here `validated`). It chooses the places the baseline chooses.
+  **On a first, unchanged frame the revision does not change what the search chooses**: what it changes is what is
+  done when the scene has changed since (the recheck), the return, and the gap (two sequences within the tie margin
+  where the baseline has three).
+- **V3, contracts:** of the functions that send control steps, eight are identical, four changed (`free_move`,
+  `relocate_bottle`, `relocate_execute`, `return_to_start`) and one is new (`home_joints`). The drawer task's
+  program changed in its account only and its monitor in its judging function (its declared requests unchanged);
+  the second task's program and monitor are unchanged. Read change by change: nothing is sent after a cancel; the
+  unchecked return is used only after a refusal or no answer (in the baseline every return was unchecked).
+### 4. Development episodes of the hand-over (the eight readiness cases; one run each, which is not a rate)
+
+The hand-over ran the eight cases the baseline had run (sessions `0018d`, `0018b`; `drawer-dev-0051` to `0056`,
+`bottle-dev-0041`, `0042`). They are development: nothing of them decides the comparison. All eight are complete
+tasks with object protection by the host's evaluation, as the baseline's eight were. What the rows show, the
+baseline (E) beside the hand-over (R):
+
+| case | E: control steps, how it went | R: control steps, how it went |
+| --- | --- | --- |
+| one bottle | 1770; one unchecked move of the return ended in a timeout | 1730; place rechecked: valid; the return on a checked path, reached |
+| second task | 990 | 990; rechecked: valid |
+| two bottles | 3110 | 2910; both places rechecked: valid; both returns reached |
+| the rack in the way | 1930; a validated detour, the carried bottle 0.018 m clear | 1810; the same detour and clearance |
+| change in the descent, earlier task | 1330; the monitor cancelled, no close on nothing | 1370; the same, and a checked return |
+| change in the descent, second task | 1670; cancelled, re-bound, placed | 1550; the same |
+| change in the approach | 1130; a checked path cancelled after 240 of 361 waypoints, the rest not sent | 1050; the same, the rest not sent |
+| **the chosen place is taken during the relocation** | 3050; the carry to the place **refused by the checking planner**; put back; another place, (0.72, 0.20), validated and executed; that step judged `failed` for the hand's pose; planned again; the model's own account `unknown` | 3150; **its own recheck found the place invalid before the carry was asked** (a standing bottle-like thing at the place, ten cells standing in the footprint); put back; another place, (0.78, 0.17), validated and executed; **judged as predicted**; the account `complete` |
+
+Read against the hand-over's own predictions (`expected_outcomes.md`): a recheck line in every relocation that
+lifted a bottle, and valid in every quiet run (no false alarm); no chosen place with a body gap below 0.02 m; no
+unchecked return move ending failed after about 145 control steps in the earlier task; the hand's pose confirmed
+after every relocation there; declarations inside the predicted ranges in five cases (1730 in 1650 to 1900; 2910 in 2850 to 3110; 990 in
+950 to 1030; 3150 in 2800 to 3300; 1810 in 1650 to 1900) and a little outside in three (1550 against 1600 to 1700;
+1370 and 1050 against 1100 to 1350). One prediction was not
+exercised: the refusal that is asked once more (no request of the hand-over was refused in these runs). Over the
+eight cases the hand-over sent 14,560 control steps and the baseline 14,980; its 35 checked trajectories stayed
+within 0.0042 rad of the planner's paths.
+
+### 5. The freeze, and what was registered for the comparison
+
+Four bundles were frozen after the development episodes and before any validation episode (`frozen-bundles.json`;
+`-validation`, 05:22:40 CST): the engineering baseline **E** (`round-14-earlier-drawer` `ed1640b6564b...`,
+`round-14-earlier-bottle` `766710efc220...`) and the hand-over of session 0018 as it was handed over, **R**
+(`round-14-drawer` `d5edfcf244b7...`, `round-14-bottle` `1d7c6df434ee...`). "Compare frozen versions under the same
+backend and resource limits": the framework (0.19.1), the planner that checks collisions (the same service), search
+policy 2 with 12 validations, the guided ordering, the limits of an episode and the bounds of the search are the
+same for both; what differs is the actor's revision. Eight cases on five starts that no bundle had run and no role
+had been handed, each audited by a reset alone: the earlier task with two bottles in the way, with one, with things
+standing where the remembered places are, and with the rack between the bottle and the free places in another
+layout than the development scene; the second task; the bound bottle displaced while the hand comes down on it, in
+both tasks; and the other bottle moved, in that same phase, onto the place of the first relocation the bundle
+executed in its own run of the one-bottle case. One run per case and bundle, E then R. Ledger line 218 opens the
+stage of frozen checks (05:22:54 CST) and line 219 reopens it once, as registered in advance (06:50:59 CST).
+
+Registered readings: a **complete task** is the benchmark's criterion at the end, a confirmed declaration,
+validity, and no effect on an object attributable to the robot by the host's registered evaluation, as in round 13.
+**L1, changed search decisions:** on at least one new start the first chosen sequence, the pool, the outcome of a
+validation or the executed steps differ between E and R, and the difference follows from a change the actor names.
+**L2, validated execution:** R is a complete task on every start on which E is one, and every carry of R with a
+thing in the hand is on a checked path followed within 0.02 rad. **L3, outcome:** case by case, helps, hurts or no
+difference, with object protection named. Cost apart. A difference in an outcome is attributed to the revision only
+where the rows show a named change of it at work.
+
+### 6. Validation on new starts: sixteen runs, all valid, no model call in any
+
+05:22:52 to 07:35:28 CST. Control steps and wall clock are cost and are repeated in section 8.
+
+| case | E (engineering baseline) | R (hand-over of session 0018) |
+| --- | --- | --- |
+| earlier task, two bottles in the way | complete, objects protected; 3150 steps | complete, objects protected; 3110 steps |
+| earlier task, one bottle in the way | complete, protected; 1710 | complete, protected; 1690 |
+| earlier task, the remembered places occupied | complete, protected; 1950; a place of class `similar` | complete, protected; 1870; the same place |
+| earlier task, the rack in the way (new layout) | complete, protected; 2290; a place of class `untested`; the straight line at the carry height passes 46 observed cells above the carried bottle's bottom, the validated carry keeps it 0.054 m clear | complete, protected; 2250; the same place, carry and clearance |
+| second task | complete, protected; 990 | complete, protected; 990 |
+| the bound bottle displaced during the descent, earlier task | complete, protected; 1330; the monitor cancelled, no close on nothing, re-planned | complete, protected; 1350; the same |
+| the bound bottle displaced during the descent, second task | complete, protected; 1690; cancelled, bound again where it stood, placed | complete, protected; 1570; the same, at another place of the top |
+| **the chosen place is taken during the relocation** | **not complete; the carried bottle was lost from the gripper**; 2042 | **not complete; the carried bottle was lost from the gripper**; 2042 |
+
+**Complete tasks with object protection: E 7 of 8, R 7 of 8, the same seven.** Every executed step of the fourteen
+complete runs was judged as predicted by the planner, except the two cancelled relocations of the descent cases in
+each bundle, which are judged failed as a cancel is. The fourteen executed set-downs of the complete runs satisfy the
+evidence registered for a set-down (the readiness part above): every foot seen whole; the way with the bottle
+on checked paths, followed within 0.0023 rad; on the table the hand opened 0.002 to 0.004 m above the height it had
+grasped at, on the cabinet top after an executed descent; the completion check held after each. None was at a
+partly unseen place. R0 over all sixteen runs: 55 checked trajectories (E 24, R 31), furthest 0.0074 rad from the
+planner's path (R: 0.0040), none ended in upstream's timeout. The carried bottle's clearance from everything
+observed was at least 0.054 m on every checked path; the smallest readings of all, about zero and 0.007 m, are in
+the unchecked lift beside a low thing that stands next to the bottle on two of the starts.
+
+### 7. The case neither version completes
+
+Both runs are the same up to the lift (the same commands on the same start). The other bottle is moved onto the
+chosen place while the hand comes down on the bound one; the task's monitor sees it displaced (no cancel: it is not
+the bound bottle); the bound bottle is grasped and lifted. Then, from the public rows:
+
+- **E** asks the checking planner for the carry to the place and is refused (`no_result`). **R** asks for no carry:
+  its own recheck, the actor's revision, finds the place invalid first ("a standing bottle-like thing" at the place,
+  ten cells standing in the footprint). Both are right about the place.
+- Both then ask for the checked way down at the spot the bottle was lifted from, to put it back. **The planner
+  refuses it** (`plan_failed`, the start state feasible, no constraint named). R asks once more, as its revision
+  says for a refusal that names no collision, and gets the same answer.
+- By the operator's engineering edits the hand does not open without an executed descent ("refusing a downward
+  movement must not be interpreted as contact followed by permission to release"), so the relocation ends
+  `bottle_held`: "the bottle could neither be set down at the place nor put back with the evidence a release needs;
+  it is still in the hand".
+- **Nothing in either bundle is written for a bottle that is still in the hand.** The next search chooses the
+  drawer's grasp skill, whose conditions do not ask whether the hand is empty. Its fourteen moves towards the
+  handle are sent with the bottle in the closed gripper, nine of them ending in upstream's timeout; the hand is not
+  opened at any control step after the close on the bottle; the bottle leaves the gripper at the end of that skill.
+  The drawer is not opened, the search ends at its bound on revisions, there is no declaration. Both models' own
+  accounts say `incomplete` (`recover_not_stop` violated, `stable_relocation` unknown).
+- One difference in what the bundles noticed: R's monitor raised the event the actor added in session 0018,
+  `carried_bottle_lost`, at control step 1920, without a cancel. E's monitor raised nothing about the carried
+  bottle. The event came after the loss and changed no outcome.
+
+No run of the development or readiness stages had ended `bottle_held`: on the development start the same way down
+was validated in both bundles' runs, and the actor had never been handed a record of this ending. The ending itself
+is the operator's (edits E6 and E7 of the engineering baseline); what to do in it is a recovery decision neither
+the baseline nor the revision has. The operator replayed the two refused requests on the recorded public frame
+(host side; no simulator; not handed to an actor): the refusal of the carry comes from the thing standing at the
+place, and the refusal of the way down is reproducible and marginal, a product of the conservative cover the
+framework puts around a carried bottle and no evidence that the way down was blocked. It is told to the user in
+full; the numbers stay on the host.
+
+### 8. The registered readings
+
+- **L1, changed search decisions: holds.** The content of the pool differs on the two-bottle start and on the
+  one-bottle start (and so in the two change cases on it): on the one-bottle start a place whose body gap to the
+  other bottle is 0.012 m is in E's pool and not in R's, which is the revision's gap rule. The first chosen sequence
+  and the executed steps are the same in E and R on all five unchanged starts. In the place-taken case the requests
+  differ as the revision says: R asks for no carry to the taken place and asks the refused way down a second time.
+  In the second task's descent case the second relocation goes to another place of the top in R than in E; the two
+  second searches start from different frames (R's return went on a checked path, E's unchecked return ended in a
+  timeout), no named change of the revision is shown at work in that choice, and it is not counted.
+- **L2, validated execution: holds.** R is a complete task on all seven starts on which E is one; each of R's 14
+  checked trajectories with the bottle in the hand was followed within 0.0023 rad.
+- **L3, outcome: no difference.** Helps: none. Hurts: none. Both complete: seven. Neither: one.
+- **Attribution.** On new starts the revision changed pools and requests, and no outcome. Its effect on the planner's
+  judgement and on the model's own account (a relocation judged as predicted where the baseline's was judged
+  failed) is shown on one development start, the place-taken readiness case, and not on a new start: on the new
+  start that case ended in `bottle_held` in both versions before the revision's other changes could matter.
+
+"The evidence we want is: Experience → agent-generated model revision → changed search decisions → validated
+execution on new starts." This round has the first three links, and the fourth in the sense of L2 (the revised
+version executes on checked paths wherever the baseline completes). It does not have an outcome on a new start
+that the revision improved.
+
+### 9. Computational cost, apart from the outcomes
+
+| | E | R |
+| --- | --- | --- |
+| control steps, the seven cases both complete | 13,110 | 12,830 |
+| control steps, all eight | 15,152 | 14,872 |
+| wall clock, all eight | 3,910 s | 3,903 s |
+| searches / expansions | 23 / 588 | 23 / 588 |
+| solver calls (inverse kinematics) | 184 | 171 |
+| validations of a first step / refused | 10 / 0 | 10 / 0 |
+| requests to the checking planner / refused | 56 / 2 | 63 / 2 |
+| the planner's own wall time | 134 s | 217 s |
+
+R's relocations take fewer control steps: its returns to the start pose are on checked paths and reach it, where
+the baseline's unchecked return ends in upstream's timeout after about 150 control steps in every relocation of the
+earlier task. In three of R's runs the drawer's own grasp of the handle, which the actor did not change, then took
+about 160 to 420 control steps more than in E's run of the same case, with two to four moves ending in upstream's
+timeout that E's runs do not have. Net over the seven completed cases: 280 control steps fewer (2%). R asks the
+checking planner seven more times. The planner's wall time is as measured on a GPU shared with another user's job
+and is no property of either bundle. Against the earlier version without checked motion the cost of the interface
+is in section 6 of the readiness part (19% to 32% more control steps on unchanged starts).
+
+### 10. What round 14 shows, and what it does not
+
+**Shows, in the tested cases, one run each:**
+
+- Friday's candidates, ranked by the actor's experience, are connected to a planner that checks collisions with the
+  carried bottle attached, and the checked paths are what the arm follows (within 0.008 rad on 116 checked
+  trajectories since the correction: 26 readiness, 35 development, 55 validation). Before the correction they were
+  not, and the rows did not show it; the operator's own reading did.
+- A path constraint that endpoint reachability misses is handled (the rack: a validated carry around what the
+  straight line at the carry height passes through), on the development scene, where the earlier version's carry
+  is blocked, and again on a new layout.
+- A candidate that fails (refused by the checking planner in the baseline, invalidated by the hand-over's own
+  recheck) leads to another that is validated and executed, on the development start.
+- Both tasks keep the closed loop under the new motion interface: gate, monitor, cancel that discards the rest of
+  a checked path, the look before the close, completion check; object protection held in every run that completed.
+- An actor given public candidate, planning and execution records, without a diagnosis, revised the shared model
+  (a recheck of the place before the carry, a second request after a refusal that names no collision, a checked
+  return, a wider gap, a monitor event), each with a prediction; the revision changed search decisions as
+  predicted and cost no completed case.
+
+**Does not show:**
+
+- An outcome on a new start improved by the revision (L3: no difference).
+- A recovery for a bottle that stays in the hand: both versions lose it in the one case where the put-back was
+  refused. This is a failure of object protection of the complete system, on record as such.
+- That a refusal of kind `plan_failed` or `no_result` means the motion is impossible: upstream's planner names no
+  violated constraint in them, and one of them here was marginal.
+- Anything about how firmly a thing is held, about the unchecked moves (the descent to a bottle, the lift after the
+  close, the last centimetres of a set-down, the rise after a release), or about space no camera sees. The lift
+  still tilts the carried bottle, unwatched.
+- A rate, or low-latency response: one run per case and bundle; perception is synchronous.
+- The registered clause (d) of R2 in its last part stays not met for the baseline (readiness); C1 of round 13
+  stays not met under its registered criterion.
+
+### 11. Services and processes
+
+SAM3 (`cap-sam3`, GPU 1, port 8114) was used as it was found and is left running. PyRoki (`friday-pyroki`, CPU,
+port 8116) and Friday's motion service on ASPIRE v1's cuRobo (`friday-curobo`, GPU 0, port 8118, about 1 GB) were
+started by the operator for this round after notices to the user; both were stopped by the operator at 07:54:23 CST, after the last reading (ports 8116 and 8118 are silent, port 8114 answers). No process of
+another user and nothing on GPU 1 besides the SAM3 service was touched. One slip is on record: the service's doctor
+was run once while an episode was running (no request collided; no `unknown` row followed); the rule is that the
+motion service is never asked during an episode.
+
+### 12. Tests
+
+Whole suite of 0.19.1 on the CPU: 3016 passed, 1 skipped (2026-11-20 07:51:16 to 07:53:53 CST, after the last run; the same count as at 02:50:58 CST, before the corrected runs); `ruff` clean. The code hash of the framework is
+`9159ec5c1b97...`, unchanged since the correction and through every run that was read.
+
 ## Operating a round: what an operator needs (as of 0.10.0, 2026-11-15)
 
 Written so that a second operator can continue the work (the user's word of 2026-11-15: Agent B
@@ -4927,6 +5436,44 @@ Added with 0.18.0 (round 13, Agent A; the design files are in `~/friday-runs/age
   13 that failed under the neutral order did so at `untested` places at the edge of reach. Read the host's
   evaluation of the carried thing, not only of the things around it.
 
+Added with 0.19.0 and 0.19.1 (round 14, Agent A; the design files are in `~/friday-runs/agent-a-checks/2026-11-20-round-14/`):
+
+- **The planner that checks collisions is a service of its own.** `$T/motion.sh selftest` plans on made-up points in
+  one process (no service); `tmux new -d -s friday-curobo "GPU=0 $T/motion.sh serve > ~/friday-runs/motion-backend/service.log 2>&1"`
+  serves on port 8118; `$T/motion_doctor.sh` asks seven things over HTTP (a self-test in one process does not find a
+  fault of the web layer: the first service answered every request with the status of a refusal). The user is told
+  before it is started. It runs in ASPIRE's `.venv-curobo` with the Warp of `.venv-behavior` first on the path
+  (`~/friday-runs/motion-backend/warp-cu12-overlay`): the machine's driver does not run the Warp that environment ships.
+  **Do not ask the service anything while an episode runs** (it takes one request at a time; a second gets no answer
+  and the episode is told `unknown`).
+- **After connecting a planner, measure on the first run whether the arm follows what was validated.**
+  `agent-a-checks/2026-11-20-round-14/read/run.sh r14_rows.py RUN` prints for every checked trajectory how far the
+  measured configuration was from the planner's path (`followed:`) and how near the carried thing came to anything
+  observed; `read/tracking2.py RUN` the per-joint detail; `read/rate.py RUN...` how fast the arm turns a joint. Rows
+  that say "validated, issued, completed" are not that measurement: under 0.19.0 they held in runs in which the arm
+  was 0.15 rad off the validated path.
+- **Framework code does not change while a batch runs.** Every episode is a new process and records the hash of the
+  code it ran. A correction is developed test-first in a copy outside the repository (`fix/`, with its own
+  `pytest.sh`) and copied in between batches (`fix/apply_0191.sh` refuses while an episode runs and when any file
+  other than the correction's differs); the whole suite is then run in the working tree before the next run.
+- **To skip queued runs without touching a running one**, use the run script's own checks: `one()` prints "not run"
+  when a registered case or a service port is missing. Stopping the planner service while a run that never asks it
+  is under way makes the script skip what follows. No file is ever put where a record would be. (`kill -STOP` shows
+  no effect on processes on this machine; `kill -TERM` works.)
+- **The offline check before a simulator run** (`offline/run.sh offline14.py PACKAGE_DIR TASK_DIR RUN [STEP]`): the
+  first search of a hand-over under search policy 2 on a recorded public observation, with the planner live and no
+  tool that sends a control step. It found the second defect of 0.19.1's first form before any corrected run. The
+  script borrows the API's methods by name: a new method of `FridayApi.plan_motion`'s path has to be added there.
+- **The steps of round 14:** `$T/derive_e0_14.sh` (the engineering baseline from a hand-over and `e0/make_e0.py`);
+  `design/write_registration14.py`, `design/make_offsets14.py` (changes by action phase: the hand within a distance
+  of a thing; `design/phase_check.py` shows where a distance falls on a start), `$T/dev.sh cases|round|round-ready`;
+  `$T/devset14b.sh A`, `B`, then `design/taken14.py place RUN` and `$T/devset14b.sh C [LABEL [G13]]`;
+  `read/run.sh r14_rows.py --json OUT RUN...`, `read/ready14.py OUT` (the registered criteria, clause by clause).
+  After the session: `$T/split14.sh SESSION`, the offline check, the development episodes, the freeze, validation.
+- **A criterion is not reworded after a run of its case was seen**, whatever the framework of that run. When a
+  rehearsal shows that a clause is stricter than the user's sentence it stands for, say before the registered run
+  how the gate will be applied, report the clause as it is registered, and tell the user in the notice.
+
 Services: SAM3 (`pilot/serve_sam3.sh`, tmux `cap-sam3`, GPU 1, port 8114) is left running and is not
 restarted without the user. PyRoki runs on the CPU only for the episodes:
 `tmux new -d -s friday-pyroki "env -i HOME=$HOME PATH=/usr/bin:/bin CUDA_VISIBLE_DEVICES= JAX_PLATFORMS=cpu
@@ -5018,6 +5565,13 @@ environment and in one docstring that names the runbook.
 | what a session can be handed (0.18.0, 2026-11-19) | `shared_round.shared_text` and `prepare_shared_workspace`: `references` (material from outside the project that the user allows, named with what it is and its source, under a heading of its own that says it is no requirement and asks for what was adapted to be told with its source; kept in the host's record as given by the operator); `candidate_pools` (the guide's section 13, `skill_round.pool_guide`); `executed` (in the compact evidence, `executed-<skill>.csv`: every execution of a named skill with the parameters of its binding beside how it ended and how it was judged, `evidence.executed_rows`); `extra_evidence` (files the operator made from public records with the public tools, each named with what it is); `focus_names_things` (the line under the user's quoted sentences says that a sentence names a thing as the tasks do, in place of saying that none does). | The same instruction, item 2 ("Give the actor the relevant excerpts as reference material and record this external assistance") and item 3 ("Audit the public inputs first"; "Experience should generalize through relevant scene and action properties"). The texts name no place, no value and no way to make or order candidates. |
 | a margin below the allowance (0.18.0, 2026-11-19) | `roles.RoleRequest.stop_margin_tokens`, `development.run_actor(..., stop_margin_tokens=)`, `dev.sh actor --stop-margin-tokens N`: the launcher stops a session as soon as less than the margin is left of the allowance (`stopped_before_allowance`), where a stop at the allowance has already crossed it by the message that reached it. 0 is the behaviour of before. | The same instruction, item 8: "Keep the cumulative token limit at 10,000,000." With 587,082 left and sessions of about 500,000, one message beyond the allowance would have crossed the ceiling. |
 | a contract of the public tools (0.18.0, 2026-11-19; a test, no code) | `tests/contract/test_monitor_perception.py`: a program can put the whole frame of a camera into the robot's frame with `mask_to_point_cloud` (a comparison of the depth frame, or a list of rows, as the mask) and crop it. The interface is upstream's; nothing was added for it. | "Audit the public inputs first." It is what makes a scene readable beyond the masks of a prompt. |
+| a planner of motions that checks collisions (0.19.0, 2026-11-20) | `motion.py` (the client: ASPIRE's `CuRoboProvider` asking once, with what a request can say besides upstream's), `motion_service.py` (Friday's service on ASPIRE v1's cuRobo V2 provider: the carried thing as at most four spheres attached for one request, `absent` things, a held orientation, the arm's points removed where it was seen, a refusal with a kind). Upstream's service, client, scene and tools are used as they are; ASPIRE-v1 is not modified. | The user's instruction of 2026-11-19, about 23:50 CST (D60): "Use the existing ASPIRE interfaces and cuRobo where suitable ... including the carried object in collision checking. No additional sensors or hidden simulator state." Engineering; nothing of it is learned by an actor. |
+| three verdicts (0.19.0) | `validated`, `refused` (the planner's own answer), `unknown` (a timeout, no service, a request that could not be read, a plan that could not be used). A timeout is never a refusal. | "A timeout is not proof of permanent impossibility." |
+| what `plan_motion` and `execute_trajectory` add (0.19.0) | `FridayApi.plan_motion(..., carried=, absent=, hold_orientation=)`; a trajectory the checking planner issued is sent through the same gate, step by step, and at most once (a second call is refused); public rows `motion_plan` and `motion_execution` for every request and every trajectory sent. An episode without the planner runs as before, row for row. | "All trajectories must retain Friday's step gate, monitoring, cancellation ... Cancellation must discard the remaining motion; do not silently resend it or fall back to unchecked interpolation." |
+| search policy 2 and a skill's `validate` (0.19.0) | `isolation/planner.py`: the option `policy` (`{"version": 2, "max_validations": N}`), versioned apart from the bounds; `skill_model.py`: the optional entry `validate(facts, binding)`. The first step of the chosen sequence is validated before it is executed; refused: the next complete sequence, then one widening; unknown: set aside for that search only; all refused: nothing is executed. Without the option the composed program is, to the byte, what it was. | "The selector does not certify feasibility. If a candidate produces no validated motion, search must be able to consider alternatives within a bound ... Version any search-policy changes separately." |
+| the fourteenth round, its terms and the sixth amendment of the allowance (0.19.0) | `development_clock.rounds`: round 14, twelve hours, thirty-six development episodes; `closed_loop.motion_validation`; `skill_search.policy` and `skill_search.motion`; `budget.shared_tokens` 10,000,000 to 15,000,000 with every earlier charge retained (ledger line 189). | D60, the second decision and the scope of the round. |
+| what a session is told of validated motion (0.19.0) | `skill_round.motion_guide` (section 14 of the guide), `prepare_shared_workspace(validated_motion=)`, the part `motion` of a compact digest (`evidence._motion`). They say what the interfaces do; they name no thing of a scene and no remedy. | "Give the actor public candidate, planning and execution records without our diagnosis or a prescribed repair." |
+| the pace of a checked path (0.19.1, 2026-11-20; a correction) | `api.paced`, `CHECKED_STEP_RAD` (0.005 rad): a path the checking planner issued is cut into steps the arm can follow, on the straight pieces between the planner's own waypoints and from the plan's own start; what is digested, sent once and told in the rows is the paced path (`waypoints`, `planned_waypoints`, `step_limit_rad`). A plan that was not checked is upstream's, as before. | Found by the operator on the first simulator run of round 14: upstream sends one waypoint per control step and waits at the end, the arm turns a joint by about 0.008 rad a step, the planner's waypoints were up to 0.035 rad apart, and the arm was up to 0.15 rad away from a validated path while "validated, issued, completed" held. |
 | code hashes | `tree_hash` covers `*.py` below a package. Data files (robot descriptions, default configurations) are outside it. | Stated so that the hash is not read as more than it is. |
 | end by record failure | A row that cannot be written, host or public, ends the episode and makes it invalid (`record_failed`). | An episode that cannot be accounted for is not counted. |
 

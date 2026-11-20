@@ -93,6 +93,30 @@ why, what was cut beyond the bound, and the solver and perception calls the
 call made. A skill without the entry is asked for the limit of a pass and
 restricts itself, and a model without a pool runs as before, row for row.
 
+Search policy 2 (framework 0.19.0; versioned by itself: the entry ``policy``
+of the options, apart from the bounds and from anything a model has learned).
+A search chooses a sequence; it does not certify that its first step can be
+carried out. A skill may declare ``validate``: a function of the facts and a
+binding that says whether the motions the step needs are ``validated``,
+``refused`` or ``unknown``, with its evidence. Under policy 2 the planner
+calls it for the first step of the sequence it chose, before anything is
+executed and in a phase in which no tool sends a control step. A step that
+is refused is set aside and the choice is made again among the complete
+sequences of the same pass that start otherwise; when none is left and the
+pass was restricted, the candidate lists are widened once, whatever the
+estimates say, so that a candidate deferred by the restriction can still be
+taken. ``unknown`` (a timeout, a bound, a function that failed) is not a
+refusal: such a step is set aside for this search only, is asked again at the
+next, and is taken without a validation when nothing else was validated. A
+refusal, and a validation, hold until a fact the function read changes or a
+step is executed; after an executed step everything is validated again on
+the new observation. The validations of an episode are bounded
+(``max_validations``); beyond the bound a step is taken without one and told
+as such. The validation of the first step is all that is asked: no later
+step of a sequence is validated before its turn. Without the entry, or with
+``{"version": 1}``, a search is what it was, row for row, also for a model
+that declares ``validate``.
+
 The module imports nothing of Friday outside this package and runs in the
 program worker. The rows it hands to ``note`` are plain data.
 """
@@ -115,6 +139,8 @@ HARD_BASES = ("geometry", "solver", "definition")
 SOFT_BASES = ("learned", "hypothesis")
 ORDERINGS = ("guided", "neutral")
 EXECUTION_STATUSES = ("done", "failed", "cancelled")
+VALIDATION_STATUSES = ("validated", "refused", "unknown")  # what a skill's `validate` says of the motions of a step (0.19.0)
+SEARCH_POLICIES = (1, 2)  # 1: a search as it was up to 0.18.0; 2: the first step of what is chosen is validated first
 AFTER_CANCEL = ("check", "failed")
 ENTRY_POINT = "run_skill_model"
 TASK_ACCOUNTS = ("complete", "incomplete", "unknown")  # what a model's `conclude` says of the complete task
@@ -183,6 +209,37 @@ class Bounds:
 
     def to_mapping(self) -> dict[str, Any]:
         return asdict(self)
+
+
+@dataclass(frozen=True)
+class SearchPolicy:
+    """How a search settles on what is executed. Versioned by itself (framework 0.19.0).
+
+    Version 1 is the search of every framework up to 0.18.0. Version 2 has the first step of the chosen sequence
+    validated before it is executed, at most ``max_validations`` times in an episode.
+    """
+
+    version: int = 1
+    max_validations: int = 0
+
+    @classmethod
+    def from_mapping(cls, mapping: Any) -> SearchPolicy:
+        if mapping is None:
+            return cls()
+        wrong = ValueError('the search policy is {"version": 1} or {"version": 2, "max_validations": N} with N an integer of at least 1')
+        if not isinstance(mapping, Mapping) or type(mapping.get("version")) is not int or mapping["version"] not in SEARCH_POLICIES:
+            raise wrong
+        if mapping["version"] == 1:
+            if set(mapping) != {"version"}:
+                raise wrong
+            return cls()
+        bound = mapping.get("max_validations")
+        if set(mapping) != {"version", "max_validations"} or type(bound) is not int or bound < 1:
+            raise wrong
+        return cls(version=2, max_validations=bound)
+
+    def to_mapping(self) -> dict[str, Any]:
+        return {"version": 1} if self.version == 1 else {"version": self.version, "max_validations": self.max_validations}
 
 
 # ------------------------------------------------------------------------------ plain data
@@ -392,6 +449,7 @@ class _Skill:
     after_cancel: Mapping[str, str]
     cost_steps: float
     pool: bool = False  # its generator returns a whole bounded pool and the planner restricts a pass (0.18.0)
+    validate: Callable[..., Any] | None = None  # says whether the motions of a step are validated (0.19.0, search policy 2)
 
 
 @dataclass(frozen=True)
@@ -484,6 +542,7 @@ def read_model(mapping: Any) -> _Model:
                 after_cancel=after_cancel,
                 cost_steps=float(cost),
                 pool=pool,
+                validate=_function(entry.get("validate"), f"{name}.validate", optional=True),
             )
         )
     if len({skill.name for skill in skills}) != len(skills):
@@ -624,6 +683,7 @@ class Planner:
             raise ValueError(f"the ordering of a search is one of: {', '.join(ORDERINGS)}")
         self.ordering: str = ordering
         self.bounds = Bounds.from_mapping(options.get("bounds"))
+        self.policy = SearchPolicy.from_mapping(options.get("policy"))
         self.gate = gate if gate is not None else ToolGate()
         self.gate.bounds = self.bounds
         self._note = note if note is not None else (lambda row: None)
@@ -654,6 +714,23 @@ class Planner:
         if self._pools:
             self.counters.update(
                 {"pool_generator_calls": 0, "pool_candidates": 0, "candidates_rejected": 0, "solver_calls_generation": 0, "perception_calls_generation": 0}
+            )
+        # Search policy 2 (0.19.0): what the validations of first steps said, kept until a fact they read changes or a
+        # step is executed. An unknown validation is never kept.
+        self._validated: dict[tuple[str, str], dict[str, Any]] = {}
+        self._no_plan_why: str | None = None
+        if self.policy.version >= 2:
+            self.counters.update(
+                {
+                    "validations": 0,
+                    "validation_reuses": 0,
+                    "validations_refused": 0,
+                    "validations_unknown": 0,
+                    "alternatives_after_validation": 0,
+                    "widened_after_validation": 0,
+                    "chosen_without_validation": 0,
+                    "solver_calls_validation": 0,
+                }
             )
 
     # ---- calling the model
@@ -1033,25 +1110,139 @@ class Planner:
         complete, told = self._pass(facts, bounds.initial_candidates, search, 0)
         passes = [told]
         chosen, why = self._choose(complete)
+        listed, widened = complete, False
         if (chosen is None or chosen.estimate < bounds.widen_below) and bounds.max_candidates > bounds.initial_candidates:
             wider, told = self._pass(facts, bounds.max_candidates, search, 1)
             passes.append(told)
+            widened = True
             again, why_again = self._choose(wider)
             if again is not None:
                 chosen, why = again, why_again + " (after the candidate lists were widened)"
-        self.tell(
+                listed = wider
+        row: dict[str, Any] = {"kind": "search", "index": search, "ordering": self.ordering, "passes": passes}
+        self._no_plan_why = None
+        if self.policy.version >= 2:
+            chosen, why, row["validations"] = self._settle(facts, chosen, why, listed, passes, widened, search)
+            if chosen is None:
+                self._no_plan_why = why
+        row.update(
             {
-                "kind": "search",
-                "index": search,
-                "ordering": self.ordering,
-                "passes": passes,
                 "chosen": None if chosen is None else self._told_plan(chosen),
                 "why": why,
                 "solver_calls": self.gate.planning["solver"] - before["solver"],
                 "perception_calls": self.gate.planning["perception"] - before["perception"],
             }
         )
+        self.tell(row)
         return chosen, sorted({name for told in passes for name in told["unknown_names_to_observe"]})
+
+    # ---- search policy 2: the first step of what is chosen is validated before it is executed
+    def _validation(self, skill: _Skill, step: Mapping[str, Any], facts: Facts) -> tuple[str | None, dict[str, Any] | None]:
+        """What ``skill.validate`` says of ``step`` on ``facts``; ``(None, None)`` when the bound on validations is reached.
+
+        A validation and a refusal are kept and told again, without a call, while every fact the function read is
+        what it was. ``unknown`` is never kept: it is asked again whenever the step is chosen again.
+        """
+        identity = (skill.name, step["key"])
+        kept = self._validated.get(identity)
+        if kept is not None and all(_fingerprint(facts._records.get(name)) == mark for name, mark in kept["snapshot"].items()):
+            self.counters["validation_reuses"] += 1
+            return kept["row"]["status"], {**kept["row"], "reused": True}
+        if self.counters["validations"] >= self.policy.max_validations:
+            return None, None
+        self.counters["validations"] += 1
+        before = dict(self.gate.planning)
+        value, reads, error = self._read("validate", skill.validate, facts, copy.deepcopy(step["binding"]))
+        motions: Any = None
+        if error is not None:
+            status, evidence = "unknown", f"`validate` raised {error}"
+        elif isinstance(value, Mapping) and value.get("status") in VALIDATION_STATUSES:
+            status, evidence = value["status"], _text(value.get("evidence"))
+            listed = value.get("motions")
+            if isinstance(listed, list | tuple):
+                try:
+                    motions = plain(list(listed[:LISTED]))
+                except ValueError:
+                    motions = None  # what is not plain data is not kept
+        else:
+            status, evidence = "unknown", f"`validate` returned no status of a validation ({', '.join(VALIDATION_STATUSES)})"
+        spent = {kind: self.gate.planning[kind] - before[kind] for kind in ("solver", "perception")}
+        self.counters["solver_calls_validation"] += spent["solver"]
+        if status != "validated":
+            self.counters[f"validations_{status}"] += 1
+        row = {
+            "skill": skill.name,
+            "key": step["key"],
+            "binding": step["binding"],
+            "status": status,
+            "evidence": evidence,
+            "motions": motions,
+            "reads": [read["fact"] for read in reads],
+            "solver_calls": spent["solver"],
+            "perception_calls": spent["perception"],
+            "reused": False,
+        }
+        if status != "unknown":
+            snapshot = {read["fact"]: _fingerprint(facts._records.get(read["fact"])) for read in reads}
+            self._validated[identity] = {"snapshot": snapshot, "row": row}
+        else:
+            self._validated.pop(identity, None)
+        return status, row
+
+    def _settle(
+        self, facts: Facts, chosen: _Node | None, why: str, listed: list[_Node], passes: list[dict[str, Any]], widened: bool, search: int
+    ) -> tuple[_Node | None, str, list[dict[str, Any]]]:
+        """Have the first step of ``chosen`` validated; on a refusal take the next complete sequence, widening once.
+
+        Returns what is executed next (``None``: nothing), why, and what every validation of this search said.
+        """
+        bounds = self.bounds
+        told: list[dict[str, Any]] = []
+        aside: dict[tuple[str, str], str] = {}  # first steps set aside in this search: refused or unknown
+        waiting: list[_Node] = []  # complete sequences whose first step's validation was unknown
+        while chosen is not None:
+            step = chosen.steps[0]
+            skill = next(item for item in self.model.skills if item.name == step["skill"])
+            if skill.validate is None:
+                break  # the skill declares no validation: its step is taken as before
+            status, row = self._validation(skill, step, facts)
+            if status is None:
+                self.counters["chosen_without_validation"] += 1
+                why += f"; the bound on validations is reached ({self.policy.max_validations} in an episode): taken without one"
+                break
+            told.append(row)
+            if status == "validated":
+                break
+            aside[(skill.name, step["key"])] = status
+            if status == "unknown":
+                waiting.append(chosen)
+            remaining = [node for node in listed if (node.steps[0]["skill"], node.steps[0]["key"]) not in aside]
+            chosen, why_next = self._choose(remaining)
+            if chosen is None and not widened and bounds.max_candidates > bounds.initial_candidates:
+                # A candidate the restriction deferred stays recoverable: a complete sequence in the restricted pass
+                # is no reason to stop when none of its first steps has a validated motion.
+                listed, told_pass = self._pass(facts, bounds.max_candidates, search, len(passes))
+                passes.append(told_pass)
+                widened = True
+                self.counters["widened_after_validation"] += 1
+                remaining = [node for node in listed if (node.steps[0]["skill"], node.steps[0]["key"]) not in aside]
+                chosen, why_next = self._choose(remaining)
+                if chosen is not None:
+                    why_next += " (the candidate lists were widened because no complete sequence of the restricted pass was left)"
+            if chosen is not None:
+                self.counters["alternatives_after_validation"] += 1
+                refused = sum(1 for said in aside.values() if said == "refused")
+                why = why_next + f"; {len(aside)} first step(s) set aside by a validation ({refused} refused, {len(aside) - refused} unknown)"
+        if chosen is None and aside:
+            if waiting:
+                # Unknown is not refused: with nothing validated, the best of those is taken, and its `execute`
+                # still asks for every motion it sends.
+                chosen, why_kept = self._choose(waiting)
+                self.counters["chosen_without_validation"] += 1
+                why = why_kept + "; no first step was validated, and this one's validation was unknown, not a refusal: taken without a validation"
+            else:
+                why = "no complete sequence has a first step with a validated motion: every one was refused"
+        return chosen, why, told
 
     def plan(self, facts: Facts) -> tuple[_Node | None, Facts]:
         """Search; while a condition of a first step is unknown and names facts not yet looked for, observe them and search again.
@@ -1076,6 +1267,7 @@ class Planner:
         index = self.counters["execution_attempts"]
         self.counters["execution_attempts"] += 1
         self._focused.clear()
+        self._validated.clear()  # the scene is another one after a step: everything is validated again (search policy 2)
         self.tell({"kind": "step_start", "index": index, "skill": skill.name, "key": step["key"], "binding": binding})
         value, error = self._call("execute", skill.execute, facts, copy.deepcopy(binding))
         if error is not None:
@@ -1189,6 +1381,7 @@ class Planner:
                 "kind": "start",
                 "ordering": self.ordering,
                 "bounds": bounds.to_mapping(),
+                **({"search_policy": self.policy.to_mapping()} if self.policy.version >= 2 else {}),
                 "skills": [
                     {
                         "name": skill.name,
@@ -1225,7 +1418,7 @@ class Planner:
                 break
             node, facts = self.plan(facts)
             if node is None:
-                why = "no sequence within the bounds is predicted to reach the goal"
+                why = self._no_plan_why or "no sequence within the bounds is predicted to reach the goal"
                 break
             names = node.signature
             if remainder is not None and (names != remainder or judgement in ("failed", "deviated")):
@@ -1266,5 +1459,5 @@ def run_skill_model(
     gate: ToolGate | None = None,
     note: Callable[[dict[str, Any]], None] | None = None,
 ) -> dict[str, Any]:
-    """Run one episode of ``model`` under ``options`` (``ordering``, ``bounds``); the result is a short summary."""
+    """Run one episode of ``model`` under ``options`` (``ordering``, ``bounds`` and, since 0.19.0, optionally ``policy``); the result is a short summary."""
     return Planner(model, options, gate=gate, note=note).run()

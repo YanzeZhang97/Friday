@@ -1,0 +1,349 @@
+"""Validated motion: ASPIRE v1's cuRobo provider, with what a plan carries and what it takes to be absent. Host side.
+
+The user's instruction of 2026-11-19, about 23:50 CST (PROJECT.md D60): "Use the existing ASPIRE interfaces and
+cuRobo where suitable, while retaining Friday's skill model, task search and execution loop", "Start with
+free-space movement and carried-object transport. Use permitted observations and existing robot/calibration
+assumptions, including the carried object in collision checking. No additional sensors or hidden simulator state."
+
+What is upstream's and is used as it is: the client (:class:`cap_harness.providers.curobo.client.CuRoboProvider`),
+its request and its answer, the scene (every valid depth point of the public cameras whose pose is known in the
+base frame, one point to a 1 cm cell), the robot's planning context, the trajectory that comes back resampled to the
+control period, and the tool that asks for a plan (``plan_motion`` with a ``MotionStrategy``).
+
+What Friday adds, and nothing more (engineering, not something an actor learned):
+
+* **A carried thing.** Upstream's service has no way to say that the hand holds something. A plan may name the
+  things it carries, as cylinders and spheres in the base frame where they are at the start of the plan. They are
+  covered with spheres (:func:`cover`) and sent with the request; Friday's service attaches them to the hand for
+  that one request, so that they are checked against the scene along the whole path and are not themselves taken
+  for an obstacle. The robot model has room for :data:`CARRIED_SLOTS` such spheres.
+* **A thing taken to be absent.** A plan that starts after something was picked up is asked for while that thing
+  still stands in the frame. The points inside the regions a plan names are left out of its scene
+  (:func:`without`), and the answer tells how many.
+* **Holding the orientation of the hand** along a path, asked for per plan and reported with the largest deviation
+  the service measured on the path it returns.
+* **Where the arm was when the scene was seen.** Upstream's service leaves the arm's own points out of a scene at
+  the configuration a plan starts from. A plan that starts elsewhere (a validation before the step is executed)
+  would keep the arm as the cameras saw it as an obstacle; the measured configuration travels with such a request
+  and Friday's service leaves the arm's points out there too.
+* **A verdict in three words** (:func:`verdict`): ``validated`` (a path was found against the observed scene),
+  ``refused`` (the planner answered that there is none, with its kind), ``unknown`` (no answer, a timeout, a
+  failure of the service, an answer that is no plan). A timeout is not a refusal: nothing is known of the motion.
+  The client asks once; whether to ask again is the caller's decision.
+
+What a validation is not. The scene is what the cameras show now: a surface nobody sees is not in it, and a path
+through unseen space is not checked there. A carried thing is as large and as placed as the plan says, and the
+check says nothing about how firmly it is held. The service plans for the arm as cuRobo models it; whether the
+simulated arm follows the path is seen when it is executed, under the step gate like every motion.
+"""
+
+from __future__ import annotations
+
+import contextlib
+import dataclasses
+import json
+import math
+import re
+from collections.abc import Iterator, Mapping, Sequence
+from typing import Any
+
+import numpy as np
+from cap_harness.contracts import PlanningScene, PlanResult, PointCloud, Pose, RobotPlanningContext, RobotState
+from cap_harness.errors import ApiError, ErrorCode
+from cap_harness.providers.curobo.client import CuRoboProvider
+
+CARRIED_SLOTS = 4  # the spheres of `attached_object` in the robot description cuRobo ships for the Panda
+MAX_THINGS = 4  # of one list: carried things, or things taken to be absent
+RADIUS_M = (0.005, 0.15)
+MAX_LENGTH_M = 0.60
+MAX_REACH_M = 1.5  # a thing of a plan lies within this of the origin of the base frame
+ABSENT_MARGIN_M = 0.01  # points this near a thing that is taken to be absent are left out with it
+STATUSES = ("validated", "refused", "unknown")
+SHAPES = ("cylinder", "sphere")
+_FIELDS = {"cylinder": ("shape", "bottom", "top", "radius"), "sphere": ("shape", "center", "radius")}
+
+
+@dataclasses.dataclass(frozen=True)
+class Thing:
+    """A cylinder (``a`` to ``b`` along its axis) or a sphere (``a`` is ``b``), with its radius, in the base frame."""
+
+    shape: str
+    a: tuple[float, float, float]
+    b: tuple[float, float, float]
+    radius: float
+
+    @property
+    def length(self) -> float:
+        return float(math.dist(self.a, self.b))
+
+    def to_mapping(self) -> dict[str, Any]:
+        if self.shape == "sphere":
+            return {"shape": "sphere", "center": list(self.a), "radius": self.radius}
+        return {"shape": "cylinder", "bottom": list(self.a), "top": list(self.b), "radius": self.radius}
+
+
+def _point(value: Any, what: str) -> tuple[float, float, float]:
+    try:
+        numbers = [float(item) for item in value]
+    except (TypeError, ValueError):
+        numbers = []
+    if len(numbers) != 3 or not all(math.isfinite(number) for number in numbers):
+        raise ValueError(f"{what} is three numbers of metres in the base frame")
+    if math.dist(numbers, (0.0, 0.0, 0.0)) > MAX_REACH_M:
+        raise ValueError(f"{what} lies within {MAX_REACH_M} m of the origin of the base frame")
+    return (numbers[0], numbers[1], numbers[2])
+
+
+def things_of(value: Any, what: str) -> tuple[Thing, ...]:
+    """The things a plan names under ``what`` (``carried`` or ``absent``); ``ValueError`` with the reason otherwise."""
+    if value is None:
+        return ()
+    if not isinstance(value, list | tuple):
+        raise ValueError(f"{what} is a list of things: cylinders and spheres in the base frame")
+    if len(value) > MAX_THINGS:
+        raise ValueError(f"{what} names at most {MAX_THINGS} things")
+    found = []
+    for index, item in enumerate(value):
+        where = f"{what}[{index}]"
+        shape = item.get("shape") if isinstance(item, Mapping) else None
+        if shape not in SHAPES:
+            raise ValueError(f"{where} is a cylinder ({', '.join(_FIELDS['cylinder'])}) or a sphere ({', '.join(_FIELDS['sphere'])})")
+        if set(item) != set(_FIELDS[shape]):
+            raise ValueError(f"{where}: a {shape} has exactly {', '.join(_FIELDS[shape])}")
+        radius = item["radius"]
+        if type(radius) not in (int, float) or not math.isfinite(radius) or not RADIUS_M[0] <= radius <= RADIUS_M[1]:
+            raise ValueError(f"{where}.radius is a number of metres from {RADIUS_M[0]} to {RADIUS_M[1]}")
+        if shape == "sphere":
+            centre = _point(item["center"], f"{where}.center")
+            found.append(Thing("sphere", centre, centre, float(radius)))
+            continue
+        bottom, top = _point(item["bottom"], f"{where}.bottom"), _point(item["top"], f"{where}.top")
+        length = math.dist(bottom, top)
+        if not 2 * RADIUS_M[0] <= length <= MAX_LENGTH_M:
+            raise ValueError(f"{where}: the length of a cylinder, from bottom to top, is from {2 * RADIUS_M[0]} to {MAX_LENGTH_M} m")
+        found.append(Thing("cylinder", bottom, top, float(radius)))
+    return tuple(found)
+
+
+def cover(things: Sequence[Thing], slots: int = CARRIED_SLOTS) -> np.ndarray:
+    """Spheres ``(x, y, z, r)`` that hold every point of ``things``: what is attached to the hand for one plan.
+
+    A sphere takes one slot. The slots that are left are shared by the cylinders in equal parts; a cylinder is
+    covered by that many spheres along its axis, each as wide as it has to be to hold its part of the cylinder
+    (so the spheres reach a little beyond the thing, never short of it). ``ValueError`` when the robot model has
+    no room: nothing is dropped.
+    """
+    if not things:
+        return np.zeros((0, 4), dtype=np.float64)
+    cylinders = [thing for thing in things if thing.shape == "cylinder"]
+    left = slots - (len(things) - len(cylinders))
+    if left < len(cylinders) or left < 0:
+        raise ValueError(f"the robot model has room for {slots} spheres of carried things: fewer things, or spheres only")
+    share = left // len(cylinders) if cylinders else 0
+    rows = []
+    for thing in things:
+        if thing.shape == "sphere":
+            rows.append((*thing.a, thing.radius))
+            continue
+        a, b = np.asarray(thing.a), np.asarray(thing.b)
+        part = thing.length / share
+        radius = float(math.hypot(thing.radius, part / 2.0))
+        for index in range(share):
+            rows.append((*(a + (b - a) * ((index + 0.5) / share)), radius))
+    return np.asarray(rows, dtype=np.float64).reshape(-1, 4)
+
+
+def inside(points: np.ndarray, things: Sequence[Thing], margin: float = ABSENT_MARGIN_M) -> np.ndarray:
+    """Which of ``points`` (N, 3) lie in one of ``things``, each widened by ``margin``.
+
+    A cylinder is widened around its axis and beyond its top, not below its bottom: what it stands on is not part
+    of it, and the surface under a thing that is taken to be absent stays in the scene.
+    """
+    points = np.asarray(points, dtype=np.float64).reshape(-1, 3)
+    found = np.zeros(len(points), dtype=bool)
+    for thing in things:
+        a, b = np.asarray(thing.a), np.asarray(thing.b)
+        if thing.shape == "sphere":
+            found |= np.linalg.norm(points - a, axis=1) <= thing.radius + margin
+            continue
+        axis = (b - a) / thing.length
+        along = (points - a) @ axis
+        radial = np.linalg.norm(points - a - np.outer(along, axis), axis=1)
+        found |= (along >= 0.0) & (along <= thing.length + margin) & (radial <= thing.radius + margin)
+    return found
+
+
+def without(points: np.ndarray, things: Sequence[Thing], margin: float = ABSENT_MARGIN_M) -> np.ndarray:
+    """``points`` without those that lie in a thing that is taken to be absent."""
+    points = np.asarray(points)
+    return points[~inside(points, things, margin)] if things else points
+
+
+# ----------------------------------------------------------------------------- the verdict
+def _refusal_body(details: Mapping[str, Any]) -> dict[str, Any] | None:
+    """What the service said when it refused (HTTP 422), as far as it can be read from the client's error.
+
+    ``None`` when the answer is not the planner's: the web framework answers a request it could not read with the
+    same status and a list of what it missed, which says nothing about a motion.
+    """
+    raw = details.get("response")
+    try:
+        body = json.loads(raw) if isinstance(raw, str) else None
+    except ValueError:
+        body = None
+    detail = body.get("detail") if isinstance(body, Mapping) else None
+    if isinstance(detail, list) or (isinstance(raw, str) and raw.lstrip().startswith('{"detail":[')):
+        return None
+    if isinstance(detail, Mapping):
+        told: dict[str, Any] = {"kind": detail.get("failure_kind") if isinstance(detail.get("failure_kind"), str) else "not_given"}
+        for name in ("start_state_feasible", "goal_state_feasible", "max_orientation_deviation_deg"):
+            if type(detail.get(name)) in (bool, int, float):
+                told[name] = detail[name]
+        return told
+    return {"kind": "not_given"}
+
+
+def verdict(result: PlanResult) -> dict[str, Any]:
+    """``validated``, ``refused`` or ``unknown`` for what the client returned, with the kind of a failure.
+
+    Refused is only what the planner itself answered: the service's own refusal (HTTP 422). Everything else that
+    is not a plan is unknown -- no answer in time, a service that failed or is not there, a request the service
+    did not accept, an answer that is no trajectory.
+    """
+    if result.ok:
+        return {"status": "validated"}
+    error = result.error
+    details = dict(error.details) if error is not None and isinstance(error.details, Mapping) else {}
+    status = details.get("status_code")
+    if status == 422:
+        body = _refusal_body(details)
+        if body is not None:
+            return {"status": "refused", **body}
+    text = f"{'' if error is None else error.message} {details.get('error', '')}".lower()
+    if type(status) is not int:
+        # Upstream's client tells a status it would try again (500, 503, ...) only in the text of its error.
+        told = re.search(r"\bhttp (\d{3})\b", text)
+        status = int(told.group(1)) if told else None
+    if type(status) is int and 400 <= status < 500:
+        kind = "invalid_request"
+    elif type(status) is int and status >= 500:
+        kind = "service_error"
+    elif "timed out" in text or "timeout" in text:
+        kind = "timeout"
+    elif error is not None and error.code is ErrorCode.PROVIDER_UNAVAILABLE:
+        kind = "unavailable"
+    elif error is not None and error.code is ErrorCode.PLANNING_FAILED:
+        kind = "invalid_plan"  # the client could not read a trajectory out of the answer
+    else:
+        kind = "not_given"
+    return {"status": "unknown", "kind": kind}
+
+
+class _EmptyScene(Exception):
+    """Nothing of the scene is left after the things taken to be absent were left out."""
+
+
+class _Post:
+    """The client's JSON transport, keeping what Friday's service adds to an answer."""
+
+    def __init__(self, inner: Any, owner: MotionProvider) -> None:
+        self._inner, self._owner = inner, owner
+
+    def post_json(self, path: str, payload: Mapping[str, Any]) -> dict[str, Any]:
+        answer = self._inner.post_json(path, payload)
+        kept = {}
+        for name in ("max_orientation_deviation_deg", "robot_points_removed_as_seen", "plan_wall_s"):
+            if type(answer.get(name)) in (int, float):
+                kept[name] = answer[name]
+        self._owner._answer = kept
+        return answer
+
+    def __getattr__(self, name: str) -> Any:
+        return getattr(self._inner, name)
+
+
+class MotionProvider(CuRoboProvider):
+    """ASPIRE's cuRobo client, asking once, with the three entries Friday adds to a request and a verdict in its answer."""
+
+    def __init__(self, base_url: str, **options: Any) -> None:
+        options.setdefault("max_retries", 0)  # one request: a timeout is told as unknown, the caller may ask again
+        super().__init__(base_url, **options)
+        self._http = _Post(self._http, self)  # keeps what Friday's service adds to an answer
+        self._answer: dict[str, Any] = {}
+        self._carried: tuple[Thing, ...] = ()
+        self._absent: tuple[Thing, ...] = ()
+        self._hold = False
+        self._observed: dict[str, list[float]] | None = None
+        self._removed = 0
+        self._sent: dict[str, Any] | None = None
+
+    @contextlib.contextmanager
+    def extended(
+        self, *, carried: Any = None, absent: Any = None, hold_orientation: bool = False, observed_joints: Mapping[str, Any] | None = None
+    ) -> Iterator[None]:
+        """For the requests made inside the block: what the plan carries, what it takes to be absent, whether the
+        hand's orientation is held, and -- for a plan that does not start where the arm is -- the configuration
+        the arm was in when the scene was seen."""
+        if type(hold_orientation) is not bool:
+            raise ValueError("hold_orientation is true or false")
+        seen: dict[str, list[float]] | None = None
+        if observed_joints is not None:
+            try:
+                seen = {str(arm): [float(value) for value in joints] for arm, joints in observed_joints.items()}
+            except (TypeError, ValueError, AttributeError) as error:
+                raise ValueError("observed_joints maps an arm to its measured joint positions") from error
+            if not seen or any(len(joints) != 7 or not all(math.isfinite(value) for value in joints) for joints in seen.values()):
+                raise ValueError("observed_joints maps an arm to its seven measured joint positions")
+        before = (self._carried, self._absent, self._hold, self._observed)
+        self._carried = carried if isinstance(carried, tuple) and all(isinstance(item, Thing) for item in carried) else things_of(carried, "carried")
+        self._absent = absent if isinstance(absent, tuple) and all(isinstance(item, Thing) for item in absent) else things_of(absent, "absent")
+        self._hold = hold_orientation
+        self._observed = seen
+        try:
+            cover(self._carried)  # refuses here, before anything is asked, what the robot model has no room for
+            yield
+        finally:
+            self._carried, self._absent, self._hold, self._observed = before
+
+    def _base_payload(self, state: RobotState, context: RobotPlanningContext, scene: PlanningScene | None = None) -> dict[str, object]:
+        self._removed = 0
+        if scene is not None and self._absent:
+            kept = without(scene.point_cloud.points, self._absent)
+            self._removed = int(len(scene.point_cloud.points) - len(kept))
+            if len(kept) == 0:
+                raise _EmptyScene
+            scene = dataclasses.replace(scene, point_cloud=PointCloud(points=kept, frame=scene.point_cloud.frame))
+        payload = super()._base_payload(state, context, scene)
+        spheres = cover(self._carried)
+        if len(spheres):
+            payload["attached_spheres_base"] = [[float(value) for value in row] for row in spheres]
+        if self._hold:
+            payload["hold_orientation"] = True
+        if self._observed is not None:
+            payload["observed_joint_positions"] = {arm: list(joints) for arm, joints in self._observed.items()}
+        self._sent = {
+            "carried_spheres": [[round(float(value), 4) for value in row] for row in spheres],
+            "absent_points_removed": self._removed,
+            "hold_orientation": self._hold,
+        }
+        return payload
+
+    def _plan(self, robot_state: RobotState, target: Pose | np.ndarray, **options: Any) -> PlanResult:
+        self._sent = None
+        self._answer = {}
+        try:
+            result = super()._plan(robot_state, target, **options)
+        except _EmptyScene:
+            told = {"status": "unknown", "kind": "empty_scene", "carried_spheres": [], "absent_points_removed": 0, "hold_orientation": self._hold}
+            error = ApiError(code=ErrorCode.PLANNING_FAILED, message="nothing of the observed scene is left once the things taken to be absent are left out", details={"motion": told})
+            return PlanResult(ok=False, error=error, diagnostics={"motion": told})
+        told = {**verdict(result), **(self._sent or {"carried_spheres": [], "absent_points_removed": 0, "hold_orientation": self._hold})}
+        if result.ok:
+            told["waypoints"] = int(len(result.trajectory.joint_positions))
+            told["duration_s"] = round(float(len(result.trajectory.joint_positions) * result.trajectory.dt_s), 3)
+            told.update(self._answer)
+            return dataclasses.replace(result, diagnostics={**result.diagnostics, "motion": told})
+        error = result.error
+        if error is not None:
+            error = ApiError(code=error.code, message=error.message, recoverable=error.recoverable, details={**dict(error.details), "motion": told})
+        return PlanResult(ok=False, error=error, diagnostics={**result.diagnostics, "motion": told})

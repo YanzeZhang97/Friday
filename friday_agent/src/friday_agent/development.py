@@ -85,6 +85,7 @@ from friday_agent.geometry_stats import GEOMETRY_SCHEMA
 from friday_agent.isolation.loading import SOURCE_FILE, executor_names, undefined_names
 from friday_agent.ledger import STAGES, LedgerRefusal, UsageLedger
 from friday_agent.libero_episode import (
+    DEFAULT_MOTION_URL,
     DEFAULT_PYROKI_URL,
     DEFAULT_SAM3_URL,
     EpisodePlan,
@@ -95,7 +96,7 @@ from friday_agent.libero_episode import (
 from friday_agent.monitoring import FEATURE_MODULES
 from friday_agent import skill_model as skill_models
 from friday_agent import skill_round
-from friday_agent.isolation.planner import ORDERINGS, Bounds
+from friday_agent.isolation.planner import ORDERINGS, Bounds, SearchPolicy
 from friday_agent.rehearsal import MAX_FILE_BYTES, Places, _monitor_guide, places
 from friday_agent.roles import WORKSPACE, RoleHome, RoleRefused, RoleRequest, run_role_session
 from friday_agent.trajectory import export_trajectory
@@ -1811,6 +1812,9 @@ def freeze_bundle(
         "bundle_hash": summary["bundle_hash"],
         **digests,
         **({"bundle_hash_by_ordering": orderings, "search_bounds": ran.get("search_bounds")} if orderings else {}),
+        # The policy of the search and the planner the frozen episode ran with (framework 0.19.0): a check runs with the same.
+        **({"search_policy": ran.get("search_policy")} if ran.get("search_policy") is not None else {}),
+        **({"motion_backend": ran.get("motion_backend")} if ran.get("motion_backend") is not None else {}),
         # The skill package the frozen program was assembled with, by its label and the digest of its manifest.
         # With a shared package also the digest of its entries of the declaration (framework 0.14.0): two bundles that
         # name the same two digests run the same shared implementation and the same shared model.
@@ -1834,14 +1838,42 @@ def freeze_bundle(
 
 
 def _plan_of_summary(told: Mapping[str, Any]) -> EpisodePlan:
-    """The plan a summary describes, as a plan again (its paths, its bounds)."""
+    """The plan a summary describes, as a plan again (its paths, its bounds, the policy of its search)."""
     fields = {field.name: told.get(field.name) for field in dataclasses.fields(EpisodePlan) if field.name in told}
     for name in ("program", "monitor_spec", "monitor_source", "skill_model", "scene_variant", "perturbation"):
         if fields.get(name) is not None:
             fields[name] = Path(fields[name])
     if fields.get("search_bounds") is not None:
         fields["search_bounds"] = Bounds.from_mapping(fields["search_bounds"])
+    if fields.get("search_policy") is not None:
+        fields["search_policy"] = SearchPolicy.from_mapping(fields["search_policy"])
+        if fields["search_policy"].version == 1:
+            fields["search_policy"] = None
     return EpisodePlan(**fields)
+
+
+def execution_fields(campaign: Mapping[str, Any], *, policy: int | None = None, backend: str | None = None) -> dict[str, Any]:
+    """The two entries of a plan that are the campaign's for every episode from round 14 on (framework 0.19.0).
+
+    ``search_policy``: the policy of the search of a skill model, versioned by itself. ``motion_backend``: the
+    planner that checks collisions the episode is built with. A development episode and a check of a frozen bundle
+    are planned with the same two, so that what is compared runs under the same backend and the same policy. A
+    registered control can name the first policy (``policy=1``) or no planner (``backend="none"``).
+    """
+    search = campaign["skill_search"]
+    told = SearchPolicy.from_mapping(search.get("policy"))
+    if policy is not None:
+        if policy == 1:
+            told = SearchPolicy()
+        elif policy != told.version:
+            raise ValueError(f"the campaign names search policy {told.version}: a command line can name that one or the first")
+    named = (search.get("motion") or {}).get("backend")
+    if backend is not None:
+        if backend == "none":
+            named = None
+        elif backend != named:
+            raise ValueError(f"the campaign names the planner {named}: a command line can name that one or `none`")
+    return {"search_policy": None if told.version == 1 else told, "motion_backend": named}
 
 
 def bundle_hash_of_plan(plan: EpisodePlan) -> str:
@@ -1858,7 +1890,7 @@ def bundle_hash_of_plan(plan: EpisodePlan) -> str:
     source = plan.program.read_text(encoding="utf-8")
     if plan.planned:
         source = skill_models.compose(
-            source, plan.skill_model.read_text(encoding="utf-8"), ordering=plan.search_ordering, bounds=plan.search_bounds
+            source, plan.skill_model.read_text(encoding="utf-8"), ordering=plan.search_ordering, bounds=plan.search_bounds, policy=plan.search_policy
         )
     return episode_manifest(adapter=adapter, program_source=source)["bundle_hash"]
 
@@ -2455,6 +2487,8 @@ def main(arguments: list[str] | None = None) -> int:
     parser.add_argument("--cases-file", type=Path, help="cases: a JSON file with `situations` and `cases` to register")
     parser.add_argument("--case", help="plan, episode: a registered development case; check: a registered validation case or spare")
     parser.add_argument("--ordering", default="guided", choices=ORDERINGS, help="plan, episode, check: the ordering of a skill model's search")
+    parser.add_argument("--search-policy", type=int, default=None, help="plan, episode, check: the campaign's search policy (the default) or 1, the first, for a registered control")
+    parser.add_argument("--motion-backend", default=None, help="plan, episode, check: the campaign's planner that checks collisions (the default) or `none`, for a registered control")
     parser.add_argument("--revision", action="store_true", help="prepare: the session is handed the runs of its skill model and revises it")
     parser.add_argument("--stage", choices=STAGES, help="stage-reopen: the stage after development that gets a fresh window")
     parser.add_argument("--judgement", action="store_true", help="prepare: the session examines what its monitor judged in the runs of its bundle")
@@ -2487,6 +2521,13 @@ def main(arguments: list[str] | None = None) -> int:
     if options.plan not in plans():
         parser.error(f"--plan names one of: {', '.join(sorted(plans()))}")
     seed_plan = dataclasses.replace(plans()[options.plan], **episode_limits(campaign))
+    # The planner that checks collisions and the policy of a search (framework 0.19.0): the campaign's for every
+    # episode that is planned from here, a development episode and a check of a frozen bundle alike.
+    try:
+        seed_plan = dataclasses.replace(seed_plan, **execution_fields(campaign, policy=options.search_policy, backend=options.motion_backend))
+    except ValueError as refused:
+        parser.error(str(refused))
+    motion_url = os.environ.get("FRIDAY_MOTION_URL", DEFAULT_MOTION_URL)
     limits = {"step_budget": seed_plan.step_budget, "settle_steps": seed_plan.settle_steps, "wall_clock_s": seed_plan.wall_clock_s}
     search_bounds = Bounds.from_mapping(campaign["skill_search"]["bounds"])
     case = None
@@ -2731,6 +2772,7 @@ def main(arguments: list[str] | None = None) -> int:
                 where.root,
                 sam3_url=os.environ.get("CAP_HARNESS_SAM3_URL", DEFAULT_SAM3_URL),
                 pyroki_url=DEFAULT_PYROKI_URL,
+                motion_url=motion_url,
                 ledger=ledger,
                 feature_limits=FeatureLimits.of_campaign(campaign),
             )
@@ -2783,6 +2825,7 @@ def main(arguments: list[str] | None = None) -> int:
             where.root,
             sam3_url=os.environ.get("CAP_HARNESS_SAM3_URL", DEFAULT_SAM3_URL),
             pyroki_url=DEFAULT_PYROKI_URL,
+            motion_url=motion_url,
             ledger=ledger,
             feature_limits=FeatureLimits.of_campaign(campaign),
         )

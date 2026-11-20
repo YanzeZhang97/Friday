@@ -1,0 +1,126 @@
+
+== shared package: bottle_relocation.py: functions 122 -> 124; identical 115, changed 7, new 2, removed 0
+   send a control step (themselves or through a call): earlier 12, revised 13
+   of those, identical: ['approach_move', 'carry_checked', 'gripper_cmd', 'move', 'put_back', 'release_and_clear', 'set_down_level', 'set_down_raised']
+   of those, CHANGED: ['free_move', 'relocate_bottle', 'relocate_execute', 'return_to_start']
+   of those, NEW: ['home_joints']
+   of those, REMOVED: []
+   changed, sending no control step: ['pool_account', 'reloc_text', 'scene_cells']
+   new, sending no control step: ['place_recheck']
+   removed, sending no control step: []
+   statements at the top level: in both 97; only earlier 2; only revised 10
+      - RELOCATE_MIN_STEPS = 900
+      - GAP_DISK_MIN = 0.005
+      + RELOCATE_MIN_STEPS = 1450
+      + GAP_DISK_MIN = 0.02
+      + CHECKED_RETRY_KINDS = ('no_result', 'plan_failed')
+      + CHECKED_REFUSED_RETRY = 1
+      + RECHECK_GAP = 0.01
+      + RECHECK_HAND_R = 0.06
+      + RECHECK_OCC_MIN = 3
+      + RECHECK_Z_LO = 0.03
+      + RECHECK_Z_HI = 0.35
+      + HOME_JOINT_MAX = 0.25
+   changed free_move: lines 74 -> 80; removed 0, added 6  [sends a control step]
+   changed pool_account: lines 16 -> 22; removed 1, added 7
+   changed reloc_text: lines 9 -> 9; removed 2, added 2
+   changed relocate_bottle: lines 277 -> 291; removed 1, added 15  [sends a control step]
+   changed relocate_execute: lines 85 -> 91; removed 0, added 6  [sends a control step]
+   changed return_to_start: lines 30 -> 46; removed 0, added 16  [sends a control step]
+   changed scene_cells: lines 56 -> 61; removed 3, added 8
+
+== drawer: program.py (the task's own part): functions 56 -> 56; identical 55, changed 1, new 0, removed 0
+   send a control step (themselves or through a call): earlier 10, revised 10
+   of those, identical: ['finish', 'grasp_again', 'grasp_execute', 'grasp_first', 'pitch_hand', 'pull_drawer', 'pull_execute', 'release_and_retreat', 'start_settle', 'watch_for_monitor']
+   of those, CHANGED: []
+   of those, NEW: []
+   of those, REMOVED: []
+   changed, sending no control step: ['conclude_inner']
+   new, sending no control step: []
+   removed, sending no control step: []
+   statements at the top level: in both 32; only earlier 0; only revised 0
+   changed conclude_inner: lines 151 -> 163; removed 1, added 13
+
+== drawer: monitor.py: functions 27 -> 27; identical 26, changed 1, new 0, removed 0
+   send a control step (themselves or through a call): earlier 0, revised 0
+   of those, identical: []
+   of those, CHANGED: []
+   of those, NEW: []
+   of those, REMOVED: []
+   changed, sending no control step: ['monitor']
+   new, sending no control step: []
+   removed, sending no control step: []
+   statements at the top level: in both 1; only earlier 0; only revised 0
+   changed monitor: lines 285 -> 295; removed 0, added 10
+
+== drawer: monitor_spec.json identical
+
+== bottle: program.py (the task's own part): functions 33 -> 33; identical 33, changed 0, new 0, removed 0
+   send a control step (themselves or through a call): earlier 1, revised 1
+   of those, identical: ['wb_finish']
+   of those, CHANGED: []
+   of those, NEW: []
+   of those, REMOVED: []
+   changed, sending no control step: []
+   new, sending no control step: []
+   removed, sending no control step: []
+   statements at the top level: in both 43; only earlier 0; only revised 0
+
+== bottle: monitor.py: functions 1 -> 1; identical 1, changed 0, new 0, removed 0
+   send a control step (themselves or through a call): earlier 0, revised 0
+   of those, identical: []
+   of those, CHANGED: []
+   of those, NEW: []
+   of those, REMOVED: []
+   changed, sending no control step: []
+   new, sending no control step: []
+   removed, sending no control step: []
+   statements at the top level: in both 1; only earlier 0; only revised 0
+
+== bottle: monitor_spec.json identical
+
+== declaration of the shared package
+   skills removed []; added []
+   skill relocate_bottle: differs in ['checks', 'conditions']
+      conditions: removed []; added []; changed ['place_observed']
+         place_observed: {"name": "place_observed", "claim": "session 0017: judged now on the frame's 1.5 cm cells (highest point) and the facts: at least 0.85 of the footprint's cells (within 0.035 m) are seen at the surface
+                         -> {"name": "place_observed", "claim": "session 0017: judged now on the frame's 1.5 cm cells (highest point) and the facts: at least 0.85 of the footprint's cells (within 0.035 m) are seen at the surface's height and none higher; the body gap to every known bottle and every place planned by an earlier 
+      checks.progress: earlier 6, revised 7; removed 0, added 1
+         + {"by": "program", "watch": "session 0018 (A38): right before the carry (after the lift and the carry-start look, no control step between them) the bound place is judged again: a standing bottle-like thing of that look within body gap 0.01 of the place (not at the hand), or 3 or more cells of a fresh agentview frame within 0.035 
+
+== declaration of the task: drawer
+   skills removed []; added []
+   skill grasp_handle: identical
+   skill pull_drawer: identical
+   skill shared:relocate_bottle: identical
+
+== declaration of the task: bottle
+   skills removed []; added []
+   skill shared:relocate_bottle: identical
+
+== loops of the functions that are new or changed and reach a solver, a perception tool or the point-cloud tools (for V4: an explicit bound for every loop)
+   bottle_relocation.py:free_move [reaches a solver, perception or cloud tool]
+        line 697: comprehension over/while position
+        line 698: comprehension over/while quat
+        line 703: for over/while range(1 + CHECKED_RETRY)
+   bottle_relocation.py:home_joints
+        line 3286: for over/while range(7)
+   bottle_relocation.py:place_recheck [reaches a solver, perception or cloud tool]
+        line 2634: for over/while item_of(seen, 'standing', [])
+        line 2656: for over/while cells
+   bottle_relocation.py:pool_account
+        line 3514: for over/while gens
+        line 3515: for over/while item_of(g, 'rejected', {})
+        line 3521: for over/while report['bottle']['relocations']
+        line 3525: for over/while item_of(STATE, 'place_rechecks', [])
+   bottle_relocation.py:reloc_text
+        line 3223: for over/while keys
+   bottle_relocation.py:relocate_bottle [reaches a solver, perception or cloud tool]
+        line 2720: for over/while range(2)
+        line 2766: for over/while (('bottle-near-', top + 0.02, 0.005), ('bottle-at-', z_grip, 0.003))
+        line 2820: for over/while (('bottle-near-again-', top + 0.02, 0.005), ('bottle-at-again-', z_grip, 0.003))
+        line 2916: for over/while ('bottle-lift2', 'bottle-carry')
+   bottle_relocation.py:relocate_execute [reaches a solver, perception or cloud tool]
+        line 3330: for over/while fget(facts, 'bottles', [])
+   bottle_relocation.py:scene_cells [reaches a solver, perception or cloud tool]
+        line 1926: for over/while range(0, n, stride)

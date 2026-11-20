@@ -1,0 +1,8 @@
+program ok: True 
+observation 0 unknown [] error None problems []
+search 0 passes [(3, 3, 3)] solver calls 18
+   validation 3d434d390acf place (0.3728, -0.2464) observed -> validated | approach validated; carry validated; descent validated; carry height 0.4069, place [0.3728, -0.2464] | solver 4
+   chosen: [('relocate_bottle', 0.3728, -0.2464)]
+   why: guided ordering: best estimate 0.691
+gate planning {'solver': 18, 'perception': 6} | motion rows [('validated', None, 321), ('validated', None, 120), ('validated', None, 31)]
+segmentation {'recorded': 6} ik {'recorded': 15}

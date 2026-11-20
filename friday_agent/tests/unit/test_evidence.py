@@ -215,3 +215,49 @@ def test_nothing_a_row_holds_besides_the_named_fields_reaches_the_table_of_execu
     for word in ("task_success", "withheld_observation", "sim_state", "bddl_path", "/host/scene.bddl", "seed", str(tmp_path)):
         assert word not in text, word
 
+
+
+# ------------------------------------------------------------------ validated motion in a digest (framework 0.19.0)
+VALIDATING = skill_model.EXAMPLE_PROGRAM + """
+
+def press_validate(facts, binding):
+    return {"status": "validated", "evidence": "nothing is in the way of a joint", "motions": [{"leg": "press", "status": "validated", "waypoints": 3}]}
+"""
+
+
+def _validated_episode(tmp_path, name: str = "validated"):
+    from friday_agent.isolation.planner import SearchPolicy
+
+    (tmp_path / name).mkdir(parents=True)
+    recorder = DiskPublicRecorder(tmp_path / "public" / name)
+    rig = Rig(tmp_path / name, recorder=recorder)
+    declaration = skill_model.example_model()
+    declaration["skills"][0]["validate"] = "press_validate"
+    composed = skill_model.compose(VALIDATING, json.dumps(declaration), ordering="guided", bounds=Bounds(), policy=SearchPolicy(version=2, max_validations=4))
+    report = run_episode(adapter=rig.adapter, task_ref=rig.task_ref, seed=1, program_source=composed, process_limits=ProcessLimits(program_s=60.0, monitor_callback_s=30.0), planner=True)
+    # Two rows as an episode with the checking planner writes them (the stand-in arm has no such planner).
+    rig.adapter.record_event("motion_plan", {"status": "refused", "kind": "goal_scene_collision", "ok": False, "carried": 1, "absent": 1, "hold_orientation": True, "goal": "pose", "start": "given"})
+    rig.adapter.record_event("motion_execution", {"trajectory_sha256": "a" * 64, "issued": True, "planner": "curobo_v2_pose", "collision_aware": True, "waypoints": 52, "within": None, "outcome": "cancelled", "steps": 20, "waypoints_not_sent": 32})
+    recorder.close()
+    assert report.valid, report.invalid_reasons
+    return recorder.directory
+
+
+def test_a_digest_tells_what_was_validated_planned_and_sent_and_a_digest_without_such_rows_is_what_it_was(tmp_path):
+    """Framework 0.19.0 (the user's instruction of 2026-11-19, about 23:50 CST, PROJECT.md D60: "Give the actor public
+    candidate, planning and execution records"; "structured feedback"). The entries restate public rows, field by
+    field; an episode without them has no such part, so that the digests of the earlier rounds are what they were."""
+    digest = evidence_digest(_validated_episode(tmp_path))
+
+    motion = digest["motion"]
+    assert [(item["skill"], item["status"], item["evidence"], item["reused"]) for item in motion["validations"]] == [("press", "validated", "nothing is in the way of a joint", False)] * len(motion["validations"])
+    assert motion["validations"] and motion["validations"][0]["motions"] == [{"leg": "press", "status": "validated", "waypoints": 3}]
+    assert isinstance(motion["validations"][0]["search"], int) and isinstance(motion["validations"][0]["at_step"], int)
+    assert motion["plans"] == [{"at_step": motion["plans"][0]["at_step"], "status": "refused", "kind": "goal_scene_collision", "carried": 1, "absent": 1, "hold_orientation": True, "start": "given", "waypoints": None, "planned_waypoints": None, "duration_s": None, "max_orientation_deviation_deg": None}]
+    assert motion["executions"] == [{"at_step": motion["executions"][0]["at_step"], "issued": True, "collision_aware": True, "planner": "curobo_v2_pose", "within": None, "outcome": "cancelled", "steps": 20, "waypoints": 52, "waypoints_not_sent": 32}]
+    assert motion["counts"] == {"validations": {"validated": len(motion["validations"])}, "plans": {"refused": 1}, "executions": {"cancelled": 1}, "unchecked_executions": 0}
+    assert "motion" not in evidence_digest(_planned_episode(tmp_path, "plain"))
+    # The same from an export of the episode.
+    exported = tmp_path / "export"
+    export_trajectory(tmp_path / "public" / "validated", exported)
+    assert evidence_digest(exported)["motion"] == motion

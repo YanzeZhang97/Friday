@@ -1,0 +1,7 @@
+step     0 waypoints  77 net travel [0.34, 0.01, 0.46, 0.06, 0.1, 0.14, 1.62] travelled [0.34, 0.01, 0.46, 0.06, 0.1, 0.14, 1.62] largest step 0.0347 -> 361 control steps at 0.005 rad
+step     0 waypoints  77 net travel [0.23, 0.84, 0.38, 1.16, 0.08, 0.33, 0.59] travelled [0.35, 1.01, 0.38, 1.16, 0.2, 0.43, 0.6] largest step 0.0299 -> 311 control steps at 0.005 rad
+step     0 waypoints  27 net travel [0.0, 0.12, 0.02, 0.09, 0.02, 0.21, 0.01] travelled [0.0, 0.12, 0.02, 0.09, 0.02, 0.21, 0.01] largest step 0.0137 -> 54 control steps at 0.005 rad
+step     0 waypoints  77 net travel [0.34, 0.01, 0.46, 0.06, 0.1, 0.14, 1.62] travelled [0.34, 0.01, 0.46, 0.06, 0.1, 0.14, 1.62] largest step 0.0347 -> 361 control steps at 0.005 rad
+step   196 waypoints  27 net travel [0.02, 0.0, 0.02, 0.0, 0.01, 0.0, 0.26] travelled [0.02, 0.0, 0.02, 0.0, 0.01, 0.0, 0.26] largest step 0.0173 -> 65 control steps at 0.005 rad
+step   365 waypoints  77 net travel [0.17, 0.89, 0.3, 1.16, 0.36, 0.33, 0.34] travelled [0.18, 1.02, 0.5, 1.16, 0.36, 0.49, 0.54] largest step 0.0357 -> 321 control steps at 0.005 rad
+step   530 waypoints  27 net travel [0.01, 0.12, 0.02, 0.08, 0.03, 0.21, 0.02] travelled [0.01, 0.12, 0.02, 0.08, 0.03, 0.21, 0.02] largest step 0.0137 -> 55 control steps at 0.005 rad

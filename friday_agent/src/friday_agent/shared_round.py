@@ -635,6 +635,7 @@ def prepare_shared_workspace(
     executed: Sequence[str] = (),
     extra_evidence: Sequence[Mapping[str, Any]] = (),
     focus_names_things: bool = False,
+    validated_motion: Any = None,
 ) -> development.Handover:
     """Write the workspace of a session that revises a shared skill package, and the host's record of what was handed.
 
@@ -814,7 +815,11 @@ def prepare_shared_workspace(
         )
     (workspace / "api.md").write_text(api_text, encoding="utf-8")
     (workspace / "skill_guide.md").write_text(
-        skill_round.skill_guide(search_bounds, account=True) + shared_guide(package_files) + (skill_round.pool_guide(search_bounds) if candidate_pools else ""),
+        skill_round.skill_guide(search_bounds, account=True)
+        + shared_guide(package_files)
+        + (skill_round.pool_guide(search_bounds) if candidate_pools else "")
+        # The section on validated motion (framework 0.19.0): for a round under search policy 2 with the planner that checks collisions.
+        + (skill_round.motion_guide(search_bounds, validated_motion) if validated_motion is not None else ""),
         encoding="utf-8",
     )
     (workspace / "monitor_guide.md").write_text(development.monitor_guide(feature_limits, max_recoveries=max_recoveries), encoding="utf-8")
@@ -852,6 +857,7 @@ def prepare_shared_workspace(
         # Material from outside the project that the user allows as a reference, as it was handed (framework 0.18.0).
         "references": handed_references,
         "candidate_pools": bool(candidate_pools),
+        "validated_motion": None if validated_motion is None else validated_motion.to_mapping(),
         "executed": list(executed),
         "extra_evidence": handed_evidence,
         "learning_records": list(SHARED_RECORDS),
