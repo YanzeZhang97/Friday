@@ -7,7 +7,7 @@ chosen point, so a situation may carry a perturbation: a small specification,
 registered before any result, of one thing the host does once, when a
 condition on the simulator's state holds.
 
-Four kinds exist.
+Five kinds exist.
 
 ``carried_object_set_down``. When the named object has risen by at least
 ``lifted_m`` above its height at the start of the episode and has moved at
@@ -68,6 +68,25 @@ step. For a program and its monitor this is a thing that was displaced when
 the hand was about to take hold of something, after whatever the program
 looked at on its way.
 
+``standing_object_shifted_after_lift`` (framework 0.21.0; the user's
+instruction of 2026-11-21, 20:23 CST, PROJECT.md D62, item 4: "The chosen
+destination becomes occupied after pickup"). At the first native step at
+which the thing named ``lifted`` has risen at least ``lifted_m`` above its
+height at the start of the episode, and the named object stands where nothing
+lifts it and is at rest (the two tests of ``standing_object_shifted``), the
+object is moved by ``offset_xy`` on the surface it stands on, keeping the
+height and the orientation it has at that moment, and left at rest. The
+object is never the thing that is taken up. ``also`` names up to three more
+standing things, each with its own offset: all are moved at that same step,
+once each of them stands at rest, so that a registration can make a region
+occupied and not only a point. The condition is on the thing a
+hand takes up and not on a step, a skill or a program: the change comes after
+the pickup whatever a program did before it, so that two bundles meet it at
+the same point of their own work. A registration chooses the offset from where
+the object stands at the start, so that it ends where the registration says
+(for instance, on the place a bundle chose for the thing it took up); the
+host's record keeps where it was before and after.
+
 The condition is read from the simulator's state and the change is made in
 it. Both are the host's. Nothing of a perturbation reaches a role, a program,
 a monitor or a public record: a program learns of it only through what its
@@ -100,7 +119,13 @@ from typing import Any
 
 import numpy as np
 
-KINDS = ("carried_object_set_down", "standing_object_shifted", "standing_object_shifted_in_motion", "standing_object_shifted_on_approach")
+KINDS = (
+    "carried_object_set_down",
+    "standing_object_shifted",
+    "standing_object_shifted_in_motion",
+    "standing_object_shifted_on_approach",
+    "standing_object_shifted_after_lift",
+)
 FREE_JOINT_SUFFIX = "_joint0"  # the name the simulator gives the free joint of a movable object
 HAND_BODY = "gripper0_eef"  # the body of the robot's hand; its position is read by its name
 # What a registered file holds, by kind: exactly these entries.
@@ -109,8 +134,11 @@ _FIELDS_OF = {
     "standing_object_shifted": ("kind", "object", "at_native_step", "offset_xy", "note"),
     "standing_object_shifted_in_motion": ("kind", "object", "after_hand_travel_m", "offset_xy", "note"),
     "standing_object_shifted_on_approach": ("kind", "object", "approached", "within_m", "offset_xy", "note"),
+    "standing_object_shifted_after_lift": ("kind", "object", "lifted", "lifted_m", "offset_xy", "also", "note"),
 }
 _NEAR_ONLY = "only a shift on approach names a thing the hand comes near and a distance to it"
+_LIFT_ONLY = "only a shift after a lift names a thing taken up and more things to move"
+MAX_ALSO = 3  # more things a shift after a lift moves at the same step
 STANDING_TOLERANCE_M = 0.01  # a standing object is at the height it started at, within this
 REST_SPEED_M_S = 0.05  # and slower than this
 
@@ -136,6 +164,8 @@ class PerturbationSpec:
     after_hand_travel_m: float | None = None
     approached: str | None = None
     within_m: float | None = None
+    lifted: str | None = None  # the thing taken up, for a shift after a lift (0.21.0)
+    also: tuple[tuple[str, tuple[float, float]], ...] = ()  # more standing things moved at that step, each with its offset
 
     def __post_init__(self) -> None:
         if self.kind not in KINDS:
@@ -143,7 +173,37 @@ class PerturbationSpec:
         if type(self.object) is not str or not self.object or not all(part.isalnum() for part in self.object.split("_")):
             raise ValueError("a perturbation names its object by letters, digits and '_'")
         named_near = self.approached is not None or self.within_m is not None
-        if self.kind == "carried_object_set_down":
+        if self.kind != "standing_object_shifted_after_lift" and (self.lifted is not None or self.also != ()):
+            raise ValueError(_LIFT_ONLY)
+        if self.kind == "standing_object_shifted_after_lift":
+            taken = self.lifted
+            if type(taken) is not str or not taken or not all(part.isalnum() for part in taken.split("_")):
+                raise ValueError("a shift after a lift names the thing taken up by letters, digits and '_'")
+            if taken == self.object:
+                raise ValueError("the object of a shift after a lift stands: it is not the thing taken up")
+            if not isinstance(self.also, tuple) or len(self.also) > MAX_ALSO:
+                raise ValueError(f"also names at most {MAX_ALSO} more things, each with its offset")
+            moved = [self.object]
+            for entry in self.also:
+                if not isinstance(entry, tuple) or len(entry) != 2:
+                    raise ValueError("an entry of also is a thing and its offset")
+                name, offset = entry
+                if type(name) is not str or not name or not all(part.isalnum() for part in name.split("_")):
+                    raise ValueError("also names a thing by letters, digits and '_'")
+                if name == taken or name in moved:
+                    raise ValueError("a thing of also stands and is moved once: not the thing taken up, not another of the things moved")
+                if not isinstance(offset, tuple) or len(offset) != 2 or any(type(value) not in (int, float) or not math.isfinite(value) for value in offset):
+                    raise ValueError("the offset of a thing of also is two numbers of metres")
+                moved.append(name)
+            rise = self.lifted_m
+            if type(rise) not in (int, float) or not math.isfinite(rise) or rise <= 0:
+                raise ValueError("lifted_m is a number of metres greater than 0")
+            if self.at_native_step is not None or self.moved_m is not None or self.after_hand_travel_m is not None or named_near:
+                raise ValueError(
+                    "a standing object is shifted after a lift when another thing has been taken up, "
+                    "not at a step, on the travel of the hand, near a thing or on its own pose"
+                )
+        elif self.kind == "carried_object_set_down":
             for name in ("lifted_m", "moved_m"):
                 value = getattr(self, name)
                 if type(value) not in (int, float) or not math.isfinite(value):
@@ -204,6 +264,17 @@ class PerturbationSpec:
         offset = mapping["offset_xy"]
         if not isinstance(offset, list | tuple):
             raise ValueError("offset_xy is two numbers of metres")
+        also: tuple[tuple[str, tuple[float, float]], ...] = ()
+        if "also" in fields:
+            listed = mapping["also"]
+            if not isinstance(listed, list):
+                raise ValueError("also is a list of things to move, each with its offset")
+            entries = []
+            for item in listed:
+                if not isinstance(item, Mapping) or set(item) != {"object", "offset_xy"} or not isinstance(item["offset_xy"], list | tuple):
+                    raise ValueError("an entry of also is exactly: object, offset_xy")
+                entries.append((item["object"], tuple(item["offset_xy"])))
+            also = tuple(entries)
         return cls(
             kind=mapping["kind"],
             object=mapping["object"],
@@ -215,10 +286,13 @@ class PerturbationSpec:
             after_hand_travel_m=mapping.get("after_hand_travel_m"),
             approached=mapping.get("approached"),
             within_m=mapping.get("within_m"),
+            lifted=mapping.get("lifted"),
+            also=also,
         )
 
     def to_mapping(self) -> dict[str, Any]:
         told = {**dataclasses.asdict(self), "offset_xy": list(self.offset_xy)}
+        told["also"] = [{"object": name, "offset_xy": list(offset)} for name, offset in self.also]
         return {name: told[name] for name in _FIELDS_OF[self.kind]}
 
 
@@ -249,6 +323,8 @@ class Perturbation:
         self.settle_steps = settle_steps
         self._start: np.ndarray | None = None
         self._hand_start: np.ndarray | None = None  # read for a shift in motion only
+        self._lifted_start: np.ndarray | None = None  # read for a shift after a lift only
+        self._also_start: dict[str, np.ndarray] = {}  # and where its further things stand
         self.applied: dict[str, Any] | None = None
         self.error: str | None = None
 
@@ -256,6 +332,8 @@ class Perturbation:
         """A reset came: the pose the object starts from, and where the hand starts, are read again at the next step."""
         self._start = None
         self._hand_start = None
+        self._lifted_start = None
+        self._also_start = {}
         self.applied = None
         self.error = None
 
@@ -284,11 +362,15 @@ class Perturbation:
         pose = np.array(sim.data.qpos[first:end], dtype=np.float64, copy=True)
         in_motion = self.spec.kind == "standing_object_shifted_in_motion"
         on_approach = self.spec.kind == "standing_object_shifted_on_approach"
+        after_lift = self.spec.kind == "standing_object_shifted_after_lift"
         if self._start is None:
             # Where the object stands when the program starts: after the settle steps of the reset.
             if native_step >= max(1, self.settle_steps):
                 if in_motion:
                     self._hand_start = _hand_position(sim)  # and where the hand is then; no other kind reads it
+                if after_lift:
+                    self._lifted_start = self._free_pose(sim, self.spec.lifted)  # and where the thing to be taken up stands
+                    self._also_start = {name: self._free_pose(sim, name) for name, _ in self.spec.also}
                 self._start = pose
             return None
         start = self._start
@@ -298,6 +380,7 @@ class Perturbation:
         v_first, v_end = velocity if isinstance(velocity, tuple) else (velocity, velocity + 1)
         travel: float | None = None
         distance: float | None = None
+        lifted_rise: float | None = None
         if self.spec.kind == "carried_object_set_down":
             if rise < self.spec.lifted_m or moved < self.spec.moved_m:
                 return None
@@ -316,16 +399,32 @@ class Perturbation:
                 distance = float(np.linalg.norm(_hand_position(sim) - near))
                 if distance > self.spec.within_m:
                     return None  # the hand is not that near the approached thing, at this step
+            elif after_lift:
+                lifted_rise = float(self._free_pose(sim, self.spec.lifted)[2] - self._lifted_start[2])
+                if lifted_rise < self.spec.lifted_m:
+                    return None  # the other thing has not been taken up that far, at this step
             elif native_step < self.spec.at_native_step:
                 return None
             speed = float(np.linalg.norm(np.asarray(sim.data.qvel[v_first : v_first + 3], dtype=np.float64)))
             if abs(rise) > STANDING_TOLERANCE_M or speed > REST_SPEED_M_S:
                 return None  # something lifts it or it moves: the shift waits for a step at which it stands at rest
+            if after_lift and not all(self._stands_at_rest(sim, name) for name, _ in self.spec.also):
+                return None  # every thing moved at this step stands at rest, or the shift waits
             target = pose.copy()  # the height and the orientation it has now
         target[0] = pose[0] + self.spec.offset_xy[0]
         target[1] = pose[1] + self.spec.offset_xy[1]
         sim.data.qpos[first:end] = target
         sim.data.qvel[v_first:v_end] = 0.0
+        also_told = []
+        for name, offset in self.spec.also if after_lift else ():
+            other_first, other_end, other_v_first, other_v_end = self._addresses(sim, name)
+            before = np.array(sim.data.qpos[other_first:other_end], dtype=np.float64, copy=True)
+            after = before.copy()
+            after[0] = before[0] + offset[0]
+            after[1] = before[1] + offset[1]
+            sim.data.qpos[other_first:other_end] = after
+            sim.data.qvel[other_v_first:other_v_end] = 0.0
+            also_told.append({"object": name, "pose_before": [float(value) for value in before], "pose_after": [float(value) for value in after]})
         sim.forward()
         self.applied = {
             "kind": self.spec.kind,
@@ -341,4 +440,35 @@ class Perturbation:
         if distance is not None:
             self.applied["approached"] = self.spec.approached
             self.applied["hand_distance_m"] = distance  # how far the hand was from the approached thing at that step
+        if lifted_rise is not None:
+            self.applied["lifted"] = self.spec.lifted
+            self.applied["lifted_rise_m"] = lifted_rise  # how far the thing taken up had risen at the step of the change
+            self.applied["also"] = also_told  # the further things moved at that step, each before and after
         return dict(self.applied)
+
+    @staticmethod
+    def _addresses(sim: Any, name: str) -> tuple[int, int, int, int]:
+        """Where the free joint of the thing named ``name`` is in the positions and in the velocities of the simulator."""
+        address = sim.model.get_joint_qpos_addr(name + FREE_JOINT_SUFFIX)
+        first, end = address if isinstance(address, tuple) else (address, address + 1)
+        velocity = sim.model.get_joint_qvel_addr(name + FREE_JOINT_SUFFIX)
+        v_first, v_end = velocity if isinstance(velocity, tuple) else (velocity, velocity + 1)
+        if end - first != 7 or v_end - v_first != 6:
+            raise ValueError("the thing has no free joint")
+        return first, end, v_first, v_end
+
+    def _stands_at_rest(self, sim: Any, name: str) -> bool:
+        """Whether a further thing of a shift after a lift stands where it stood at the start (in height) and is at rest."""
+        first, end, v_first, _ = self._addresses(sim, name)
+        rise = float(sim.data.qpos[first + 2] - self._also_start[name][2])
+        speed = float(np.linalg.norm(np.asarray(sim.data.qvel[v_first : v_first + 3], dtype=np.float64)))
+        return abs(rise) <= STANDING_TOLERANCE_M and speed <= REST_SPEED_M_S
+
+    @staticmethod
+    def _free_pose(sim: Any, name: str) -> np.ndarray:
+        """The pose (position and orientation, seven numbers) of the free joint of the thing named ``name``."""
+        address = sim.model.get_joint_qpos_addr(name + FREE_JOINT_SUFFIX)
+        first, end = address if isinstance(address, tuple) else (address, address + 1)
+        if end - first != 7:
+            raise ValueError("the thing has no free joint")
+        return np.array(sim.data.qpos[first:end], dtype=np.float64, copy=True)

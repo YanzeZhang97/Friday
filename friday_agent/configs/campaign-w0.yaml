@@ -349,6 +349,19 @@ development_clock:
       waiting_counts_once_started: true
       previous_clock_preserved: true
       charges_and_history_retained: true
+    # The user's instruction of 2026-11-21, 20:23 CST (PROJECT.md D62): a sixteenth round
+    # (`closed_loop.reached_state_continuation`). Development episodes of the bundles frozen in round 15 under the new
+    # framework in the registered situations, eight for each of at most two hand-overs, the rest in reserve. Eight
+    # hours. Round 15's window stays in the ledger as it is. Registered before collection.
+    - round: 16
+      date: "2026-11-21"
+      hours: 8
+      development_episodes: 24
+      starts_at: earlier_of_first_actor_session_or_development_reset_after_readiness_checkpoint
+      preparation_counts: false
+      waiting_counts_once_started: true
+      previous_clock_preserved: true
+      charges_and_history_retained: true
 
 # Runbook, section 4, kept by the user's instruction of 2026-11-14 (item 4): after development
 # the frozen checks have 120 minutes and the final report 60, each counted from entering the
@@ -1269,6 +1282,79 @@ closed_loop:
       - the_robot_state_and_the_entries_of_the_history_documented_exactly
     a_fault_of_an_interface_changes_the_collision_model_or_an_answered_request: false
     a_fault_of_an_interface_is_in_a_public_record_or_a_bundle: false
+    perturbations_registered_by: action_phase
+    per_episode_limits:
+      step_budget: 4500
+      perception_requests_per_episode: 450
+    limits_equal_for_compared_bundles: true
+    session_started_by_a_bundle: false
+  # The user's instruction of 2026-11-21, 20:23 CST (PROJECT.md D62; in full in docs/agents/agent-a.md A-0093):
+  # framework 0.20.0 and round 15 are committed with their attribution; round 16 checks the interfaces on the CPU first,
+  # versions generic harness fixes apart and leaves task-specific repairs to the actor, gives the actor one instruction
+  # in the user's words, keeps the CPU diagnosis, the private evaluation, the validation cases and the rest of the
+  # instruction out of its workspace, and compares the frozen revision with the round-15 baseline on fresh starts,
+  # three cases of it on the host side, execution and search evaluated apart. What the framework adds is engineering:
+  # a failing listener of the host is seen (0.20.1) and a standing thing can be moved after another was taken up
+  # (0.21.0); no interface of a program and no collision model changes.
+  reached_state_continuation:
+    round: 16
+    date: "2026-11-21"
+    tasks: ["libero_goal_swap:0", "libero_goal_swap:2"]
+    plans: [drawer-collection, bottle-on-cabinet-collection]
+    source_package: the_registered_package_of_round_15
+    previous_settings: kept_unless_explicitly_changed
+    previous_experiment_records: kept_intact
+    frozen_bundles_and_historical_results_of_round_15: preserved
+    round_15_closed_with_its_attribution: true
+    implementation_and_operator_model: {model: claude-opus-5-5, effort: max}
+    experimental_actor_and_offline_roles: {model: claude-opus-5-5, effort: xhigh, route: the_existing_team_subscription}
+    cumulative_token_limit: 15000000
+    during_episodes: [the_frozen_code, the_perception_tools, the_bounded_planner]
+    generative_model_calls_during_episodes: false
+    interfaces_checked_on_the_cpu: before_the_learning_session
+    generic_harness_fixes: versioned_separately
+    task_specific_repairs: left_to_the_actor
+    actor_instruction: >-
+      Review the execution records and identify where your skills or plans cease to match what the robot observes.
+      Revise your model so the robot can continue from the state it actually reaches, complete the task when feasible,
+      and protect objects throughout execution. Explain the evidence for each change and state your testable
+      expectations before running it.
+    actor_is_given: [the_permitted_public_failure_records, task_requirements, limits, accurate_interface_documentation]
+    kept_out_of_the_actor_workspace: [the_cpu_diagnosis, the_private_evaluation, the_validation_cases, the_rest_of_the_instruction]
+    reuse_of_earlier_candidates_or_expansion_of_the_search: the_actors_decision
+    revised_bundle: frozen_then_validated_on_fresh_starts
+    comparison: a_small_matched_comparison_against_the_round_15_baseline_registered_in_advance
+    equal_for_both_bundles: [framework, curobo_backend, execution_rules, resource_limits]
+    feasibility_assumptions: verified_from_the_actual_held_pose
+    host_side_cases:
+      - the_chosen_destination_becomes_occupied_after_pickup_and_at_least_one_earlier_candidate_remains_reachable_with_the_object_in_hand
+      - the_same_kind_of_change_with_no_earlier_candidate_feasible_from_the_held_pose_and_a_reachable_placement_outside_the_old_pool
+      - a_skill_returns_with_the_object_still_held_and_no_carried_path_validated_within_budget
+    evaluated_apart: [execution, search]
+    execution_records: [grasp_retained, goal_reached, completion_declared_correctly, objects_protected_throughout_the_trajectory]
+    endings_distinguished: [successful_recovery, deliberate_safe_stopping, retry_limit_exhaustion]
+    search_records:
+      - candidates_retained
+      - candidates_re_evaluated
+      - candidates_newly_generated
+      - motion_validation_calls
+      - control_steps
+      - extra_releases_or_re_grasps
+    regenerating_all_candidates_and_succeeding: may_demonstrate_held_object_replanning
+    adaptive_search_credited: only_when_the_traces_show_how_the_search_decision_changed_with_the_evidence
+    coordinate_equality_distinguishes_reuse_from_regeneration: false
+    newly_selected_carried_paths: validated_by_curobo_from_the_current_pose_with_the_object_attached_and_the_checked_trajectory_executed
+    a_refusal_a_timeout_or_a_cancellation: keeps_its_meaning_through_the_caller
+    collision_model: fixed
+    collision_model_calibration: a_separate_engineering_change_with_its_own_evidence
+    regressions: retained_on_both_existing_tasks
+    user_notified_before: [model_sessions, gpu_runs, service_starts, development_runs]
+    ordinary_implementation_decisions: made_independently
+    engineering_of_this_version:
+      - a_failing_host_listener_made_visible_to_the_evaluator
+      - a_registered_shift_of_a_standing_thing_after_another_thing_was_taken_up
+    engineering_changes_the_collision_model_or_an_interface_of_a_program: false
+    a_shift_after_a_lift_is_in_a_public_record_or_a_bundle: false
     perturbations_registered_by: action_phase
     per_episode_limits:
       step_budget: 4500

@@ -595,6 +595,21 @@ def _first_sample_after(pose: Mapping[str, Any], change: Mapping[str, Any], sett
     raise ValueError("the host's record does not show the object where the change left it")
 
 
+def host_changes_of(applied: Mapping[str, Any] | None) -> list[Mapping[str, Any]]:
+    """The host's changes in the record of one applied perturbation, one for each thing it moved.
+
+    A perturbation of the earlier kinds moved one thing: it is the one change. A shift after a lift (framework 0.21.0)
+    may move up to three more things at the same native step (``also``); each of those moves is a change of its own,
+    with that step. Nothing applied is no change.
+    """
+    if applied is None:
+        return []
+    told: list[Mapping[str, Any]] = [applied]
+    for entry in applied.get("also") or ():
+        told.append({"object": entry["object"], "native_step": applied["native_step"], "pose_before": entry["pose_before"], "pose_after": entry["pose_after"]})
+    return told
+
+
 def attribute_host_changes(
     host_directory: Path | str,
     public_directory: Path | str,
@@ -692,7 +707,7 @@ def main(arguments: list[str] | None = None) -> int:
         if applied is None:
             print(json.dumps({"host_changes": [], "note": "the host's summary names no applied perturbation: nothing to take apart"}, indent=1))
         else:
-            taken = attribute_host_changes(options.host, options.public, reference, [applied])
+            taken = attribute_host_changes(options.host, options.public, reference, host_changes_of(applied))
             print(
                 json.dumps(
                     {"host_changes": taken["host_changes"], "attributable_to_the_robot": taken["attributable_to_the_robot"]},

@@ -1094,7 +1094,8 @@ def test_a_fault_of_the_interface_is_named_by_file_digest_and_label_needs_the_pl
     # The client of the episode was given the fault of the registered file (the real client asks it before every request: test_motion).
     assert isinstance(planner.fault, InterfaceFault) and planner.fault.spec.to_mapping() == FAULT
     # The stand-in planner does not ask it, and this program is no skill model: nothing started and nothing was silenced.
-    assert summary["interface_fault"] == {"label": "f-quiet-case", "started": None, "ended": None, "requests": 0, "silenced": 0}
+    assert summary["interface_fault"] == {"label": "f-quiet-case", "started": None, "ended": None, "requests": 0, "silenced": 0, "listener_failures": 0}
+    assert summary["host_listener"] == {"failures": 0, "first": None}  # framework 0.20.1: the fault's listener never failed
     # It is the host's: neither its file, its label nor its kind is in the public record.
     public = json.dumps(stage.public(), default=str)
     assert "f-quiet-case" not in public and "interface_fault" not in public and "checking_planner_silent" not in public and "quiet.json" not in public
@@ -1105,3 +1106,39 @@ def test_a_fault_of_the_interface_is_named_by_file_digest_and_label_needs_the_pl
     plain_summary = plain_stage.run(plain_plan, motion_url="http://motion", build_motion=lambda url: plain_planner)
     assert plain_summary["bundle_hash"] == summary["bundle_hash"]
     assert "interface_fault" not in plain_summary and getattr(plain_planner, "fault", None) is None
+
+
+def test_a_listener_that_failed_is_in_the_summary_and_the_fault_it_drives_is_marked(tmp_path, monkeypatch):
+    # The user's instruction of 2026-11-21, 20:23 CST (PROJECT.md D62, item 2): "If the host listener that stages a test
+    # fails, make that failure visible to the evaluator." (framework 0.20.1)
+    real = libero_episode.run_episode
+    failure = {"row": {"kind": "step", "index": 0, "skill": "relocate"}, "exception_type": "RuntimeError", "message": "boom"}
+    handed = []
+
+    def failing(**options):
+        handed.append(options.get("on_planner_note"))
+        return dataclasses.replace(real(**options), listener_failures=(failure, failure))
+
+    monkeypatch.setattr(libero_episode, "run_episode", failing)
+    stage, plan = _carrying(tmp_path, motion_backend="curobo")
+    stage.answering.add("motion")
+    spec = tmp_path / "quiet.json"
+    spec.write_text(json.dumps({**FAULT, "until": "end_of_skill"}), encoding="utf-8")
+    named = {"interface_fault": spec, "interface_fault_sha256": hashlib.sha256(spec.read_bytes()).hexdigest(), "interface_fault_label": "f-quiet-case"}
+
+    summary = stage.run(dataclasses.replace(plan, **named), motion_url="http://motion", build_motion=lambda url: Planner())
+
+    assert handed and handed[0] is not None  # the fault's listener was handed to the episode
+    assert summary["valid"] is True  # the episode is what it is
+    assert summary["host_listener"] == {"failures": 2, "first": failure}
+    assert summary["interface_fault"]["listener_failures"] == 2
+    assert "boom" not in json.dumps(stage.public(), default=str)
+    # A run with a listener that never failed says so; a run without a listener says nothing.
+    monkeypatch.setattr(libero_episode, "run_episode", real)
+    quiet_stage, quiet_plan = _carrying(tmp_path / "quiet", motion_backend="curobo")
+    quiet_stage.answering.add("motion")
+    quiet = quiet_stage.run(dataclasses.replace(quiet_plan, **named), motion_url="http://motion", build_motion=lambda url: Planner())
+    assert quiet["host_listener"] == {"failures": 0, "first": None} and quiet["interface_fault"]["listener_failures"] == 0
+    plain_stage, plain_plan = _carrying(tmp_path / "plain", motion_backend="curobo")
+    plain_stage.answering.add("motion")
+    assert "host_listener" not in plain_stage.run(plain_plan, motion_url="http://motion", build_motion=lambda url: Planner())

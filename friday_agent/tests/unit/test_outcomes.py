@@ -295,3 +295,27 @@ def test_a_row_names_the_situation_of_a_run_with_a_fault_of_an_interface_and_wha
     _scores(plain_host, steps=12)
     plain = outcome_row(plain_host, plain_public)
     assert plain["interface_fault"] is None and plain["registered_fault"] is None and plain["situation"] is None
+
+
+def test_a_row_tells_a_fault_whose_listener_failed_and_how_many_notes_the_listener_failed_on(tmp_path):
+    # Framework 0.20.1 (PROJECT.md D62, item 2): a failed listener is visible to the evaluator.
+    checks = [check(5, "unknown"), check(10, "not_supported")]
+    host, public = write_episode(tmp_path, steps=12, held_from=None, checks=checks, requests=[], ending="program_end", declaration="unknown")
+    _scores(host, steps=12)
+    summary = json.loads((host / "summary.json").read_text())
+    told = {"label": "f-quiet", "started": {"request": 4, "step": 0, "skill": "relocate"}, "ended": None, "requests": 9, "silenced": 5, "listener_failures": 2}
+    summary["plan"].update(interface_fault_label="f-quiet")
+    summary["interface_fault"] = told
+    summary["host_listener"] = {"failures": 2, "first": {"row": {"kind": "step", "index": 0}, "exception_type": "RuntimeError", "message": "boom"}}
+    (host / "summary.json").write_text(json.dumps(summary))
+
+    row = outcome_row(host, public)
+
+    # A fault whose listener failed may have started and ended at other points than registered: it is not read as one that ran.
+    assert row["registered_fault"] == "listener_failed" and row["host_listener_failures"] == 2
+    (host / "summary.json").write_text(json.dumps({**summary, "interface_fault": {**told, "listener_failures": 0}, "host_listener": {"failures": 0, "first": None}}))
+    quiet = outcome_row(host, public)
+    assert quiet["registered_fault"] == "started" and quiet["host_listener_failures"] == 0
+    plain_host, plain_public = write_episode(tmp_path / "plain", steps=12, held_from=None, checks=checks, requests=[], ending="program_end", declaration="unknown")
+    _scores(plain_host, steps=12)
+    assert outcome_row(plain_host, plain_public)["host_listener_failures"] is None

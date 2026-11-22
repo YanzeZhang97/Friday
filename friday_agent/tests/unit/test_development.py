@@ -299,7 +299,7 @@ def test_only_the_actors_own_regular_files_are_taken(tmp_path):
     workspace = stage.prepare().workspace
     (workspace / "out" / "program.py").write_text(REVISED)
     (workspace / "out" / "stolen").symlink_to(stage.where.host_only / "motion_reference.json")
-    (workspace / "out" / "big.bin").write_bytes(b"x" * 300_000)
+    (workspace / "out" / "big.bin").write_bytes(b"x" * 2_000_000)
 
     with permissive_umask():
         taken = take_output(stage.where, "0001")
@@ -307,6 +307,29 @@ def test_only_the_actors_own_regular_files_are_taken(tmp_path):
     kept = stage.where.host_only / "dev" / "0001" / "actor_out"
     assert [entry["path"] for entry in taken] == ["program.py"] and sorted(path.name for path in kept.iterdir()) == ["program.py"]
     assert stat.S_IMODE(os.stat(kept / "program.py").st_mode) == 0o600
+
+
+def test_a_handed_over_file_may_be_as_large_as_a_source_of_a_package_and_what_is_left_out_is_told(tmp_path):
+    """Framework 0.21.1 (PROJECT.md D62, item 2: generic fixes of the harness, versioned apart). Session 0020 handed over a
+    package source of 201,083 bytes; the copy left out every file over 200,000 bytes without a word, and the package was
+    refused for a file it had. A file is now taken up to the size a source of a package may have, and a file left out
+    for its size is named with its size, so that the host sees it."""
+    from friday_agent.development import left_out_for_size
+    from friday_agent.rehearsal import MAX_FILE_BYTES
+    from friday_agent.skill_package import MAX_SOURCE_BYTES
+
+    assert MAX_FILE_BYTES == MAX_SOURCE_BYTES
+    stage = Stage(tmp_path)
+    workspace = stage.prepare().workspace
+    (workspace / "out" / "package").mkdir(parents=True, exist_ok=True)
+    (workspace / "out" / "package" / "skill.py").write_text("# x\n" * 70_000)  # 280,000 bytes: within a source's size
+    (workspace / "out" / "huge.txt").write_bytes(b"y" * (MAX_SOURCE_BYTES + 1))
+
+    with permissive_umask():
+        taken = take_output(stage.where, "0001")
+
+    assert "package/skill.py" in [entry["path"] for entry in taken]
+    assert left_out_for_size(workspace / "out") == [{"path": "huge.txt", "bytes": MAX_SOURCE_BYTES + 1, "limit_bytes": MAX_FILE_BYTES}]
 
 
 # ----------------------------------------------------------------------- the plan of the next episode

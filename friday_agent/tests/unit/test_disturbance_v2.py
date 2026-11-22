@@ -460,3 +460,29 @@ def test_a_change_the_record_does_not_show_is_not_taken_apart(tmp_path):
         attribute_host_changes(host, public, V2, [moved, moved])
     with pytest.raises(ValueError, match="version 2"):
         attribute_host_changes(host, public, V1, [moved])
+
+
+def test_a_change_that_moved_more_than_one_thing_is_taken_apart_thing_by_thing():
+    """Framework 0.21.0: a shift after a lift moves its object and up to three more (`also`) at one step; every one of
+    those moves is the host's, so each is a change of its own when the host's changes are taken apart."""
+    from friday_agent.disturbance import host_changes_of
+
+    applied = {
+        "kind": "standing_object_shifted_after_lift",
+        "object": "bowl_1",
+        "native_step": 40,
+        "pose_before": [0.1, 0.0, 0.9, 1, 0, 0, 0],
+        "pose_after": [0.2, 0.1, 0.9, 1, 0, 0, 0],
+        "lifted": "bottle_1",
+        "lifted_rise_m": 0.06,
+        "also": [{"object": "cheese_1", "pose_before": [0.3, 0.0, 0.9, 1, 0, 0, 0], "pose_after": [0.3, 0.2, 0.9, 1, 0, 0, 0]}],
+    }
+
+    told = host_changes_of(applied)
+
+    assert [change["object"] for change in told] == ["bowl_1", "cheese_1"]
+    assert all(change["native_step"] == 40 for change in told)
+    assert told[0] is applied and told[1]["pose_after"] == [0.3, 0.2, 0.9, 1, 0, 0, 0]
+    # A change of one of the earlier kinds is the one change it was; none is none.
+    single = {key: value for key, value in applied.items() if key != "also"}
+    assert host_changes_of(single) == [single] and host_changes_of(None) == []

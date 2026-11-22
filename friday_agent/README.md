@@ -242,6 +242,23 @@ steps before the close; the same change inside the shared skill of the drawer ta
 perception is synchronous, so nothing here shows a response in wall-clock time. See "Round 10" (two sections) and
 `records/2026-11-16-round-10/report.md`.
 
+**Addition, 2026-11-22 04:45 CST, by Agent A (operator): round 16 has run (framework 0.21.1 and its records
+uncommitted).** The user's instruction of 2026-11-21, 20:23 CST (PROJECT.md D62): check the interfaces on the CPU before
+the learning session, let the actor diagnose from public failure records under the user's new sentence, freeze, and
+compare with round 15's frozen hand-over on fresh starts in three host-side cases, execution and search apart. The CPU
+checks found two generic faults of the harness, each fixed and versioned on its own (0.20.1: a failing host listener is
+now visible to the evaluator; 0.21.1: the copy of a session's work no longer leaves a large file out silently); 0.21.0
+adds the host-only change "a standing thing moved after the pickup". Two actor sessions (0020: 349,079 budget tokens;
+0021: 313,363; cumulative 11,229,667 of 15,000,000, 3,770,333 left): the second repaired a failure of the first's
+hand-over in development. On fourteen validation runs: **complete tasks with object protection, baseline 6 of 7,
+revision 6 of 7, no difference in any case by the registered comparison**; both recovered when the chosen place, or
+every earlier place, was taken after the pickup, and when the checking planner gave no answer while carrying in the
+first task; in the second task both struck the bowl with an unchecked put-back (the revision harder). Every recovery
+released the bottle first: no held-object replanning, no reuse of earlier candidates, and no skill returned with the
+bottle held, so the third situation of the instruction was read on the CPU only. See "Round 16: continuing from the
+state the robot actually reaches" and `records/2026-11-21-round-16/report.md`. The motion service and PyRoki are
+stopped; SAM3 is left running. Nothing after `40e0711` is committed.
+
 **Addition, 2026-11-21 20:45 CST, by Agent A (operator; the user's instruction of 2026-11-21, 20:23 CST, PROJECT.md
 D62, in full in `docs/agents/agent-a.md` A-0093): framework 0.20.0 and the public records of round 15 are committed as
 a scoped milestone, with the attribution, the registered readings, every limit and the frozen bundles unchanged.** The
@@ -5341,6 +5358,121 @@ of the implementation model and narrows one sentence of its opening paragraph (w
 `round-15-bottle` (the hand-over of session 0019) are the baseline of the next round. The statements that framework
 0.20.0 and the records of round 15 are not committed, in section 9 above, in the addition of 2026-11-20 21:45 CST at
 the head of this file and in the report, describe the state before this commit.
+
+## Round 16: continuing from the state the robot actually reaches, 2026-11-21 to 22 (framework 0.21.1)
+
+Agent A, operator. "Review the execution records and identify where your skills or plans cease to match what the robot
+observes. Revise your model so the robot can continue from the state it actually reaches, complete the task when
+feasible, and protect objects throughout execution. Explain the evidence for each change and state your testable
+expectations before running it." (the actor-facing instruction, the user's words; the whole instruction of 2026-11-21,
+20:23 CST is PROJECT.md D62 and `docs/agents/agent-a.md` A-0093). The host's numbers stay on the host; the public report
+of the round is `records/2026-11-21-round-16/report.md`.
+
+### 1. Ledger, sessions, windows, models
+
+Development round 16 (ledger lines 239 and 240; eight hours, 24 episodes; 21 used). Two actor sessions, both
+`claude-opus-5-5` at `xhigh` on the subscription route, status ok, reconciled: **0020**, 22:15:52 to 22:29:35 CST,
+349,079 budget tokens; **0021**, 2026-11-22 00:06:25 to 00:18:38 CST, 313,363. Cumulative **11,229,667 of 15,000,000,
+3,770,333 left**. Frozen checks: phase A in the first window (from 01:43:39 CST), phase B after the one reopening that
+was registered in advance (03:23:05). The operator's session ran on Claude Opus 5.5 at `max` throughout; the actor's
+model did not change.
+
+### 2. The interfaces checked on the CPU, and the framework
+
+Before the learning session, on recorded public frames, with no GPU, service, simulator or model call (the user's item
+2; the operator's note is host-side and was given to no actor):
+
+- after a skill returned with the bottle in the hand, the state that reached the planner had no fact saying so, and
+  round 15's baseline chose the handle skill; round 15's hand-over offers nothing from a held bottle when its program
+  remembers its own grasp, and the handle skill when it does not;
+- Friday's client rebuilds the recorded request from the measured arm pose with the bottle attached byte for byte, and
+  it is accepted; the planner had answered that the start is feasible and found no path;
+- a cancellation keeps its meaning in the framework; in the task code a set-down cancelled within its tolerance counts
+  as reached and the hand opens, and one cancelled partway is followed by a second unchecked descent (left to the
+  actor);
+- what the host's listener raised was dropped without a word.
+
+Framework **0.20.1** (generic): a listener's failure is kept, told to the host's record, counted in the summary and
+read in the outcome table. **0.21.0**: a fifth kind of host-only perturbation, `standing_object_shifted_after_lift`
+(standing things moved on their surface once the bottle a bundle takes has risen a registered height), and the round's
+terms. **0.21.1** (generic, found after session 0020): the copy of what a session wrote left out files above 200,000
+bytes without a word, though a package source may have 1 MiB; the limit is now that one, and a session's record names
+every file left out. The motion client and service, the API, the planner, the skill model and the package code are
+those of `40e0711`: **the collision model was not touched.**
+
+### 3. The cases, and feasibility from the held pose
+
+Registered before any episode (host-only): **a**, the other bottle moved onto the chosen place after the pickup, with
+at least one other earlier candidate free; **b**, movable standing things moved so that every candidate of the held
+bottle's earlier pool is occupied (on the two-bottle layout: the one-bottle pools cannot be covered), with a place
+outside the old pool and the drawer's sweep free; **c**, round 15's fault (the checking planner gives no answer to a
+carried request until the skill ends). Each case is made for each bundle from its own unchanged run of the same start.
+After every run of a and b the live checking planner is asked, from the measured arm configuration with the bottle
+attached at the record's first step after the change, for carried paths to 3 cm above each place; the case's assumption
+must hold, or the run is not one of its situation.
+
+### 4. Development and the sessions
+
+The baseline (round 15's hand-over) completed a, b and c before any session; those three records were the public
+failure records the actor was given. **Session 0020** put the retrace first at the origin, retried once after a
+put-back, and descended unchecked after a fresh look where the way down at a place got no answer. Its package source was
+left out of the copy (fixed in 0.21.1; the hand-over taken again). Its eight runs were complete except **b**, where the
+retrace beside the second bottle stalled, the move was sent again, the carried bottle dropped and the second bottle
+toppled, and c of the second task (the bowl tilted, as in the baseline's run). The object effect in a case the baseline
+completed opened the second session under the registered rule. **Session 0021**, given the records of those runs,
+restored the checked way down first everywhere, allowed a retrace only after the way down got no answer or was refused
+for lack of a path (along the lift's own joint path when the arm is still where the lift left it, otherwise only with no
+standing bottle within 12 cm), removed the retry, and records an empty reading after a set-down as lost. Seven of its
+eight runs were complete, b included; in c of the second task the bowl toppled and dropped during the put-back. Frozen:
+the baseline as `round-16-earlier-*`, the second hand-over as `round-16-*`.
+
+### 5. Validation on new starts (fourteen runs, all valid, no model call)
+
+Three new starts by the registered rule; seven cases each; phase A 01:43 to 03:22, phase B 03:23 to 04:23 CST on
+2026-11-22. The instruments held in every run that carried one; the assumptions of a and b held from the actual held
+pose in both bundles' runs.
+
+| case | B (round 15's hand-over) | V (session 0021's hand-over) |
+|---|---|---|
+| one bottle; two bottles; second task (unchanged) | complete tasks | complete tasks, step for step the same |
+| a: the chosen place taken after the pickup | successful recovery (put back on a validated path, new pool, placed elsewhere) | the same, step for step |
+| b: every earlier place taken after the pickup | successful recovery (the same way) | the same, step for step |
+| c: no answer while carrying, first task | successful recovery (put back unchecked by two straight moves) | successful recovery (put back unchecked along the lift's joint path) |
+| c: no answer while carrying, second task | goal and declaration, **the bowl tilted**: not a complete task | goal and declaration, **the bowl tilted, toppled and dropped**: not a complete task |
+
+**Complete tasks with object protection: B 6 of 7, V 6 of 7; by the registered comparison no difference in all seven
+cases** (V's effect on the bowl in the last case the more severe, beside the verdict). No safe stop, no exhausted limit,
+no skill started with a bottle in the hand, no bottle slipped from the hand.
+
+### 6. Search, and the third situation
+
+Every recovery, in both bundles, put the bottle back at its origin, released it and searched again from the new frame
+with new keys only: no held-object replanning, no reuse or re-evaluation of an earlier candidate. The held-pose checks
+show that two earlier candidates in a, and one place outside the old pool in b, could have been reached without letting
+go. The failed place was left out of the new pools, and in a the planner's words name a changed grasp after "a failed
+relocation here"; both are behaviours of the frozen program, the same in B and V, so no adaptive search decision of the
+revision is credited. In c no skill returned holding the bottle: each put it back along a path that was not validated.
+At the next search the facts agreed with the host (nothing in the hand), no incompatible action followed, and the robot
+continued because that search validated its first step's carried path. The situation the instruction names, a skill
+that returns with the object still held, therefore did not occur in validation and was read only on the CPU.
+
+### 7. What the round shows, and its limits
+
+The revision repaired its own development failure (b) from public records and met most of the expectations it wrote
+before running, but on new starts it is not better than the baseline in any case, and its changes came into play only in
+c. Unchecked put-backs remain the risk to objects: both bundles struck the bowl with them in c of the second task, as in
+development; the revision changed how the retrace is sent, not that it is unchecked. A recording gap was found in the
+reading: a joint move (`move_to_joints`) sends control steps without a `motion_execution` row, although the framework's
+documentation says every trajectory sent is one; the readings count by action from the control-step rows, and the gap is
+not repaired (a generic fix, to version on its own if the user wants it). One run per case and bundle; nothing about
+real time.
+
+### 8. Services, tests, state
+
+The motion service and PyRoki (started after a notice at 21:21 on 2026-11-21) were stopped at 04:26:38 CST on
+2026-11-22; SAM3 left running. Whole suite after the last run: 3241 passed, 1 skipped (04:28:27 to 04:31:22 CST). `ruff` clean; code hash
+`f616c7f63935...`, that of every validation run. Framework 0.20.1 to 0.21.1 and the records of round 16 are not
+committed.
 
 ## Operating a round: what an operator needs (as of 0.10.0, 2026-11-15)
 

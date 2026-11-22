@@ -65,9 +65,16 @@ OBJECT_LISTS = (
 
 
 def _registered_fault(fault: Any) -> str | None:
-    """Whether the registered fault of an interface started, read from the `interface_fault` entry of a summary; None without one."""
+    """Whether the registered fault of an interface started, read from the `interface_fault` entry of a summary; None without one.
+
+    ``listener_failed`` (framework 0.20.1): the host's listener that told the fault which skill executes raised on at
+    least one note, so the fault may have started or ended at other points than registered; it is not read as a fault
+    that ran as registered, whatever else its entry says.
+    """
     if not isinstance(fault, Mapping):
         return None
+    if fault.get("listener_failures"):
+        return "listener_failed"
     return "started" if fault.get("started") is not None else "not_started"
 
 
@@ -241,6 +248,9 @@ def outcome_row(host_directory: Path | str, public_directory: Path | str, *, win
         # skill it started, how many requests it silenced and when it ended; and "started" or "not_started". None: none.
         "interface_fault": summary.get("interface_fault"),
         "registered_fault": _registered_fault(summary.get("interface_fault")),
+        # Host-only (framework 0.20.1): on how many notes of the planner the host's own listener raised; None for a run
+        # without a listener (and for a run of an earlier framework, which did not count them).
+        "host_listener_failures": (summary.get("host_listener") or {}).get("failures") if isinstance(summary.get("host_listener"), Mapping) else None,
         "search_ordering": plan.get("search_ordering"),  # of a skill model; None: a fixed program
         "bundle_hash": summary.get("bundle_hash"),
         "framework_version": ((summary.get("identity") or {}).get("framework") or {}).get("version"),

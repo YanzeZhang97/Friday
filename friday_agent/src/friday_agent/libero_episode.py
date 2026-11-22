@@ -971,6 +971,12 @@ def run_plan(
                     # it silenced and when it ended. A fault that never started (no thing was carried while a skill
                     # executed) says so: the run is then not a run of its registered situation.
                     summary["interface_fault"] = {"label": plan.interface_fault_label, **fault.told()}
+                    # Host-only (framework 0.20.1; PROJECT.md D62, item 2): the host's listener told the fault which
+                    # skill executes. Every note it raised on is counted, and the first is kept: a fault whose listener
+                    # failed may have started or ended at other points than registered, and is not read as one that ran.
+                    failed = tuple(report.listener_failures)
+                    summary["host_listener"] = {"failures": len(failed), "first": dict(failed[0]) if failed else None}
+                    summary["interface_fault"]["listener_failures"] = len(failed)
                 if plan.perturbation is not None:
                     # Host-only: whether the registered perturbation was applied, at which native step, and what it changed.
                     told = getattr(adapter, "perturbation_told", None) or {}

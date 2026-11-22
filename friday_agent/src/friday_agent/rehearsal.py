@@ -73,7 +73,10 @@ from friday_agent.sandbox import IsolationUnavailable, verified_sandbox
 
 REPOSITORY = Path(__file__).resolve().parents[3]
 DEFAULT_CAMPAIGN = Path(__file__).resolve().parents[2] / "configs" / "campaign-w0.yaml"
-MAX_FILE_BYTES = 200_000
+# The largest file a role hands over or a workspace file the host reads: the size a source of a skill package may have
+# (skill_package.MAX_SOURCE_BYTES). Up to framework 0.21.0 it was 200,000 bytes, smaller than a valid package source, and
+# a larger file was left out of a hand-over without a word (session 0020; framework 0.21.1).
+MAX_FILE_BYTES = 1024 * 1024
 NOT_USABLE_TEXT = 1500
 EPISODE_LIMITS = LifecycleLimits(step_budget=200, native_horizon=200, settle_steps=2, wall_clock_s=120.0, max_recoveries=1)
 # Estimates of what a session will charge to the allowance; reconciled with what it returns.

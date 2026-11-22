@@ -50,6 +50,7 @@ from __future__ import annotations
 
 import copy
 import dataclasses
+import json
 import traceback
 from collections.abc import Callable, Mapping
 from pathlib import Path
@@ -114,7 +115,10 @@ class EpisodeReport:
     ``host_failures`` are the records of this run that could not be written;
     they are host-only. ``process`` says how the worker processes were used
     (how each ended, how much was sent to it and the digest of those bytes);
-    it is host-only as well.
+    it is host-only as well. ``listener_failures`` (framework 0.20.1) are the
+    notes of the planner on which the host's own listener raised, each with
+    the kind, index and skill of the note and the type and text of what was
+    raised: host-only, and they neither end nor void the episode.
     """
 
     started: bool
@@ -124,6 +128,7 @@ class EpisodeReport:
     sealed: Mapping[str, object] | None
     host_failures: tuple[Mapping[str, Any], ...]
     process: Mapping[str, Any] | None = None
+    listener_failures: tuple[Mapping[str, Any], ...] = ()
 
     @property
     def valid(self) -> bool:
@@ -381,6 +386,7 @@ def _run_open_episode(
     program_row: dict[str, Any] | None = None
     skipped: str | None = None
     entry_failure: tuple[str, str, str] | None = None
+    listener_failures: list[dict[str, Any]] = []
     try:
         _record(adapter, "run_manifest", {"manifest": copy.deepcopy(manifest), "validation": dict(validation)})
         if lifecycle.terminated:
@@ -415,7 +421,7 @@ def _run_open_episode(
                     limits=limits,
                     on_call=adapter.serving_call,
                     planner=planner,
-                    on_note=lambda row: _noted(adapter, row, on_planner_note),
+                    on_note=lambda row: _noted(adapter, row, on_planner_note, listener_failures),
                 )
                 program = outcome.result
                 if outcome.ending == "timeout":
@@ -490,18 +496,42 @@ def _run_open_episode(
         program=program,
         sealed=sealed,
         host_failures=host_failures,
+        listener_failures=tuple(listener_failures),
     )
 
 
-def _noted(adapter: GatedLiberoAdapter, row: dict[str, Any], listener: Callable[[dict[str, Any]], None] | None) -> None:
-    """Write one row of the planner's trace to the public record, then tell the host's listener, when there is one."""
+def _noted(
+    adapter: GatedLiberoAdapter,
+    row: dict[str, Any],
+    listener: Callable[[dict[str, Any]], None] | None,
+    failures: list[dict[str, Any]] | None = None,
+) -> None:
+    """Write one row of the planner's trace to the public record, then tell the host's listener, when there is one.
+
+    What the listener raises does not end the episode (framework 0.20.0). Since framework 0.20.1 it is not dropped
+    either: it is kept in ``failures`` with the note it failed on, and told to the host's record as a fault
+    ``listener_failed``. A listener that stages a test (a registered fault of an interface, a registered change) and
+    failed has left the run in a situation other than the registered one, and the evaluator has to be able to see it
+    (the user's instruction of 2026-11-21, PROJECT.md D62, item 2). Nothing of it reaches the public record.
+    """
     plain = _plain(row)
     _record(adapter, PLANNER_EVENT, {"planner": plain})
     if listener is not None:
         try:
             listener(copy.deepcopy(plain))
-        except Exception:  # noqa: BLE001 - the host's own listener must not end the episode
-            pass
+        except Exception as exc:  # noqa: BLE001 - the host's own listener must not end the episode
+            note = {name: plain.get(name) for name in ("kind", "index", "skill") if isinstance(plain, Mapping)}
+            failure = {"row": note, "exception_type": type(exc).__name__, "message": str(exc)[:500]}
+            if failures is not None:
+                failures.append(failure)
+            _tell_host_fault(
+                adapter,
+                "listener_failed",
+                type(exc).__name__,
+                message=str(exc)[:500],
+                note=json.dumps(note, sort_keys=True, default=str),
+                traceback=traceback.format_exc()[-4000:],
+            )
 
 
 def _record(adapter: GatedLiberoAdapter, event: str, fields: Mapping[str, Any]) -> None:

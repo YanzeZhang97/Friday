@@ -680,6 +680,26 @@ def _own_files(source: Path) -> list[Path]:
     return found
 
 
+def left_out_for_size(source: Path) -> list[dict[str, Any]]:
+    """The regular files below ``source`` that are a role's own and were not taken for their size, each with its size.
+
+    Framework 0.21.1: a file over the limit is still not taken, and is no longer left out without a word: the record of
+    the session names it, so that the host sees why a hand-over lacks it.
+    """
+    found = []
+    root = source.resolve()
+    for directory, names, files in os.walk(source, followlinks=False):
+        names[:] = sorted(name for name in names if not (Path(directory) / name).is_symlink())
+        for name in sorted(files):
+            path = Path(directory) / name
+            if path.is_symlink() or not path.is_file() or not path.resolve().is_relative_to(root):
+                continue
+            size = path.stat().st_size
+            if size > MAX_FILE_BYTES:
+                found.append({"path": str(path.relative_to(source)), "bytes": size, "limit_bytes": MAX_FILE_BYTES})
+    return found
+
+
 def _bundle_of(public_dir: Path) -> str | None:
     """The bundle hash a public record names in its manifest row, or None. Only that row is parsed."""
     try:
@@ -1465,6 +1485,7 @@ def run_actor(
         ledger=ledger.summary(),
     )
     told["handed_over"] = take_output(where, session)
+    told["left_out_for_size"] = left_out_for_size(_workspace(where, session) / "out")  # framework 0.21.1: never left out unseen
     # The learning records the session was asked for: which came with the code and which did not. A missing
     # one does not keep the code from running; it is told, so that a report does not pass over it.
     asked = json.loads((directory / "handover.json").read_text(encoding="utf-8")).get("learning_records") or []

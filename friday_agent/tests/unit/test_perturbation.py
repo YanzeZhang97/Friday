@@ -424,7 +424,8 @@ def _approach(**changes) -> Perturbation:
 def test_the_fourth_kind_has_its_own_entries_and_the_other_three_keep_theirs():
     spec = PerturbationSpec.from_mapping(APPROACH)
 
-    assert KINDS == ("carried_object_set_down", "standing_object_shifted", "standing_object_shifted_in_motion", "standing_object_shifted_on_approach")
+    # The first four kinds (a fifth came with framework 0.21.0: test_the_fifth_kind_has_its_own_entries_and_the_other_four_keep_theirs).
+    assert KINDS[:4] == ("carried_object_set_down", "standing_object_shifted", "standing_object_shifted_in_motion", "standing_object_shifted_on_approach")
     assert (spec.approached, spec.within_m) == ("thing_1", 0.20)
     assert (spec.at_native_step, spec.lifted_m, spec.moved_m, spec.after_hand_travel_m) == (None, None, None, None)
     assert spec.to_mapping() == APPROACH and list(spec.to_mapping()) == ["kind", "object", "approached", "within_m", "offset_xy", "note"]
@@ -586,6 +587,192 @@ def test_a_shift_on_approach_is_registered_with_a_situation_like_the_other_kinds
     start = skill_round.case_start(tmp_path, "round-y", "p-1", groups=("validation",))["start"]
     assert load_spec(start["perturbation"]).within_m == 0.20 and load_spec(start["perturbation"]).approached == "thing_1"
 
+
+
+# ------------------------------------------------------- the fifth kind: a thing moved after another was taken up (0.21.0)
+# The user's instruction of 2026-11-21, 20:23 CST (PROJECT.md D62), item 4: "The chosen destination becomes occupied after
+# pickup". The condition is on the thing the hand takes up: once it has risen, a standing thing is moved.
+AFTER_LIFT = {
+    "kind": "standing_object_shifted_after_lift",
+    "object": "thing_1",
+    "lifted": "thing_2",
+    "lifted_m": 0.05,
+    "offset_xy": [0.08, 0.0],
+    "also": [],
+    "note": "a standing thing is moved once, after the hand has taken up another",
+}
+
+
+def _after_lift(**changes) -> Perturbation:
+    return Perturbation(PerturbationSpec.from_mapping({**AFTER_LIFT, **changes}))
+
+
+def test_the_fifth_kind_has_its_own_entries_and_the_other_four_keep_theirs():
+    spec = PerturbationSpec.from_mapping(AFTER_LIFT)
+
+    assert KINDS == (
+        "carried_object_set_down",
+        "standing_object_shifted",
+        "standing_object_shifted_in_motion",
+        "standing_object_shifted_on_approach",
+        "standing_object_shifted_after_lift",
+    )
+    assert (spec.lifted, spec.lifted_m) == ("thing_2", 0.05)
+    assert (spec.at_native_step, spec.moved_m, spec.after_hand_travel_m, spec.approached, spec.within_m) == (None, None, None, None, None)
+    assert spec.to_mapping() == AFTER_LIFT and list(spec.to_mapping()) == ["kind", "object", "lifted", "lifted_m", "offset_xy", "also", "note"]
+    assert spec.also == ()
+    two = PerturbationSpec.from_mapping({**AFTER_LIFT, "also": [{"object": "thing_3", "offset_xy": [0.0, 0.1]}]})
+    assert two.also == (("thing_3", (0.0, 0.1)),) and two.to_mapping()["also"] == [{"object": "thing_3", "offset_xy": [0.0, 0.1]}]
+    others = [PerturbationSpec.from_mapping(mapping) for mapping in (SPEC, SHIFT, MOTION, APPROACH)]
+    assert [other.to_mapping() for other in others] == [SPEC, SHIFT, MOTION, APPROACH] and all(other.lifted is None for other in others)
+    for change in (
+        {"lifted_m": 0},
+        {"lifted_m": -0.1},
+        {"lifted_m": "0.05"},
+        {"lifted_m": None},
+        {"lifted_m": True},
+        {"lifted_m": float("nan")},
+        {"lifted": "thing_1"},  # the thing that is moved stands: it is not the one taken up
+        {"also": [{"object": "thing_2", "offset_xy": [0.0, 0.1]}]},  # nor is any other thing that is moved
+        {"also": [{"object": "thing_1", "offset_xy": [0.0, 0.1]}]},  # a thing is moved once
+        {"also": [{"object": "thing_3", "offset_xy": [0.0]}]},
+        {"also": [{"object": "thing_3"}]},
+        {"also": [{"object": "../x", "offset_xy": [0.0, 0.1]}]},
+        {"also": [{"object": f"thing_{n}", "offset_xy": [0.0, 0.1]} for n in range(3, 7)]},  # at most three more
+        {"also": None},
+        {"also": "thing_3"},
+        {"lifted": "../x"},
+        {"lifted": ""},
+        {"lifted": None},
+        {"object": "../x"},
+        {"offset_xy": [0.08]},
+        {"note": ""},
+    ):
+        with pytest.raises(ValueError):
+            PerturbationSpec.from_mapping({**AFTER_LIFT, **change})
+    for mapping in (
+        {**AFTER_LIFT, "moved_m": 0.03},
+        {**AFTER_LIFT, "within_m": 0.2},
+        {key: value for key, value in AFTER_LIFT.items() if key != "lifted"},
+        {**APPROACH, "lifted": "thing_2"},
+        {**SPEC, "lifted": "thing_2"},
+        {**AFTER_LIFT, "kind": "standing_object_shifted_on_approach"},
+    ):
+        with pytest.raises(ValueError, match="exactly"):
+            PerturbationSpec.from_mapping(mapping)
+    for change in ({"at_native_step": 5}, {"moved_m": 0.03}, {"after_hand_travel_m": 0.1}, {"approached": "thing_2"}, {"within_m": 0.2}):
+        with pytest.raises(ValueError, match="taken up"):
+            dataclasses.replace(spec, **change)
+    for other in others[1:]:
+        with pytest.raises(ValueError, match="taken up"):
+            dataclasses.replace(other, lifted="thing_2")
+        with pytest.raises(ValueError, match="taken up"):
+            dataclasses.replace(other, also=(("thing_3", (0.0, 0.1)),))
+
+
+def test_a_standing_object_is_moved_once_after_another_thing_has_been_taken_up_and_keeps_its_height_and_orientation():
+    sim, perturbation = _PairSim(), _after_lift()
+    inner = SimpleNamespace(sim=sim)
+    sim.qpos[15:19] = (np.cos(0.4), 0.0, 0.0, np.sin(0.4))  # turned about the upright axis
+    sim.qvel[11:17] = 0.01  # at rest
+    taken = sim.qpos[0:7].copy()
+
+    assert perturbation.after_step(inner, 1) is None  # where both stand when the program starts
+    for step in range(2, 5):
+        assert perturbation.after_step(inner, step) is None  # nothing is taken up: no step is the one
+    sim.qpos[2] = taken[2] + 0.04  # the other thing 4 cm up: not yet
+    assert perturbation.after_step(inner, 5) is None and sim.forwarded == 0
+    sim.qpos[0:3] = (taken[0] + 0.02, taken[1], taken[2] + 0.06)  # 6 cm up, in the hand
+
+    told = perturbation.after_step(inner, 6)
+
+    assert told is not None and (told["kind"], told["object"], told["native_step"]) == ("standing_object_shifted_after_lift", "thing_1", 6)
+    assert set(told) == {"kind", "object", "native_step", "rise_m", "moved_m", "pose_before", "pose_after", "lifted", "lifted_rise_m", "also"}
+    assert told["lifted"] == "thing_2" and told["lifted_rise_m"] == pytest.approx(0.06) and told["also"] == []
+    assert sim.qpos[12:19].tolist() == pytest.approx([0.48, -0.05, 0.90, np.cos(0.4), 0.0, 0.0, np.sin(0.4)])
+    assert not sim.qvel[11:17].any() and sim.forwarded == 1
+    assert sim.qpos[0:3].tolist() == pytest.approx([taken[0] + 0.02, taken[1], taken[2] + 0.06])  # the thing in the hand is not touched
+    assert perturbation.applied == told
+    sim.qpos[2] = taken[2] + 0.20
+    assert perturbation.after_step(inner, 7) is None and sim.forwarded == 1  # once
+
+
+def test_the_shift_after_a_lift_waits_while_the_object_is_lifted_or_moving_and_fails_without_the_lifted_thing():
+    sim, perturbation = _PairSim(), _after_lift(offset_xy=[0.0, -0.06])
+    inner = SimpleNamespace(sim=sim)
+    _rest(sim)
+    taken = sim.qpos[0:7].copy()
+    perturbation.after_step(inner, 1)
+    sim.qpos[2] = taken[2] + 0.10  # the other thing is up
+    sim.carry(0.45, 0.10, 1.04)  # and the one to be moved is in motion as well
+    assert perturbation.after_step(inner, 2) is None and sim.forwarded == 0
+    sim.qpos[12:15] = (0.50, 0.20, 0.901)
+    sim.qpos[15:19] = (np.cos(0.4), 0.0, 0.0, np.sin(0.4))
+    _rest(sim)
+
+    told = perturbation.after_step(inner, 3)
+
+    assert told is not None and told["native_step"] == 3
+    assert sim.qpos[12:19].tolist() == pytest.approx([0.50, 0.14, 0.901, np.cos(0.4), 0.0, 0.0, np.sin(0.4)])
+    sim, perturbation = _Sim(), _after_lift(lifted="thing_9")  # a thing the scene does not have
+    assert perturbation.after_step(SimpleNamespace(sim=sim), 1) == {"error": "ValueError"} and perturbation.applied is None
+
+
+def test_more_than_one_standing_thing_is_moved_at_the_same_step_once_all_stand_at_rest():
+    sim, perturbation = _PairSim(), _after_lift(also=[{"object": "thing_2", "offset_xy": [0.0, 0.1]}], lifted="thing_9")
+    assert perturbation.after_step(SimpleNamespace(sim=sim), 1) == {"error": "ValueError"}  # a thing the scene does not have
+
+    class Trio(_PairSim):
+        def __init__(self) -> None:
+            super().__init__()
+            self.qpos = np.zeros(27)
+            self.qvel = np.zeros(25)
+            self.qpos[12:19] = START
+            self.qpos[0:7] = (0.10, 0.30, 0.90, 1.0, 0.0, 0.0, 0.0)  # thing_2, the one taken up
+            self.qpos[20:27] = (0.20, -0.30, 0.90, 1.0, 0.0, 0.0, 0.0)  # thing_3
+            self.data = SimpleNamespace(qpos=self.qpos, qvel=self.qvel, get_body_xpos=self._body_xpos)
+
+        def _qpos_addr(self, name: str):
+            return (20, 27) if name == "thing_3_joint0" else super()._qpos_addr(name)
+
+        def _qvel_addr(self, name: str):
+            return (19, 25) if name == "thing_3_joint0" else super()._qvel_addr(name)
+
+    sim = Trio()
+    perturbation = _after_lift(also=[{"object": "thing_3", "offset_xy": [0.05, 0.10]}])
+    inner = SimpleNamespace(sim=sim)
+    assert perturbation.after_step(inner, 1) is None
+    sim.qpos[2] = 0.90 + 0.06  # thing_2 is taken up
+    sim.qvel[19:22] = 0.3  # but thing_3 is moving: nothing is moved yet
+    assert perturbation.after_step(inner, 2) is None and sim.forwarded == 0
+    sim.qvel[19:25] = 0.0
+
+    told = perturbation.after_step(inner, 3)
+
+    assert told is not None and told["native_step"] == 3 and told["object"] == "thing_1"
+    assert sim.qpos[12:15].tolist() == pytest.approx([0.48, -0.05, 0.90]) and sim.qpos[20:23].tolist() == pytest.approx([0.25, -0.20, 0.90])
+    assert [entry["object"] for entry in told["also"]] == ["thing_3"]
+    assert told["also"][0]["pose_before"][:3] == pytest.approx([0.20, -0.30, 0.90]) and told["also"][0]["pose_after"][:3] == pytest.approx([0.25, -0.20, 0.90])
+    assert not sim.qvel[11:17].any() and not sim.qvel[19:25].any() and sim.forwarded == 1
+    assert perturbation.after_step(inner, 4) is None and sim.forwarded == 1  # once
+
+
+def test_a_shift_after_a_lift_is_registered_with_a_situation_like_the_other_kinds(tmp_path):
+    file = tmp_path / "after-lift.json"
+    file.write_text(json.dumps(AFTER_LIFT), encoding="utf-8")
+
+    told = skill_round.register_cases(
+        tmp_path,
+        "round-z",
+        situations={"taken": {"variation": "v", "intent": "i", "scene": None, "perturbation": str(file)}},
+        cases={"p-1": {"situation": "taken", "seed": 3, "group": "validation"}},
+        by="operator",
+        note="n",
+    )
+
+    assert told["situations"]["taken"]["perturbation_sha256"] == hashlib.sha256(file.read_bytes()).hexdigest()
+    start = skill_round.case_start(tmp_path, "round-z", "p-1", groups=("validation",))["start"]
+    assert load_spec(start["perturbation"]).lifted == "thing_2" and load_spec(start["perturbation"]).lifted_m == 0.05
 
 # ------------------------------------------------------------------------------------ what it does
 def test_nothing_happens_until_the_object_is_lifted_and_moved_and_then_it_stands_below_once():

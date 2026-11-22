@@ -562,8 +562,71 @@ A bundle frozen under 0.19.1 is, under 0.20.0, the bundle it was: the tools
 and their registered texts, the planner of a search and the policy are
 unchanged, and a run without a fault asks the checking planner what it asked
 before.
+
+Version 0.20.1 (2026-11-21) is one generic fix of the harness, versioned on
+its own (the user's instruction of 2026-11-21, 20:23 CST, PROJECT.md D62,
+item 2: "If the host listener that stages a test fails, make that failure
+visible to the evaluator. Version any necessary generic harness fixes
+separately and leave task-specific repairs to the actor."):
+
+- **A listener of the host that fails is seen.** Under 0.20.0 what the
+  host's listener to the planner's notes raised was dropped, so that a fault
+  of an interface whose listener failed could start or end at other points
+  than registered without anything saying so. Now each note the listener
+  raised on is kept with the type and text of what was raised
+  (``EpisodeReport.listener_failures``) and told to the host's record as a
+  fault ``listener_failed``; the summary of a run with a listener counts them
+  (``host_listener``: how many, and the first) and the entry of its fault
+  says how many (``listener_failures``); the row of the outcome table tells
+  the count (``host_listener_failures``) and reads such a fault as
+  ``listener_failed``, not as one that ran. As before, a listener never ends
+  or voids the episode, and nothing of it reaches a public row.
+
+A bundle frozen under 0.20.0 is, under 0.20.1, the bundle it was: no tool,
+text, planner, policy or collision model changed.
+
+Version 0.21.0 (2026-11-21) is what the sixteenth round needs (the user's
+instruction of 2026-11-21, 20:23 CST, PROJECT.md D62; in full in
+docs/agents/agent-a.md A-0093), apart from the fix of 0.20.1:
+
+- **A standing thing moved after another was taken up**
+  (:mod:`friday_agent.perturbation`, the fifth kind
+  ``standing_object_shifted_after_lift``): at the first native step at which
+  a named thing has risen a registered height above where it started, a
+  standing thing at rest is moved by a registered offset on its surface, and
+  up to three more standing things with offsets of their own (``also``), all
+  at that same step, so that a region can be made occupied. It
+  is how the host makes "the chosen destination becomes occupied after
+  pickup" happen at the same point of any bundle's own work. Like every
+  perturbation it is the host's: configuration of a run, in no bundle and in
+  no public row. When the host's own changes are taken apart from what the
+  robot did (``disturbance.host_changes_of``), each thing such a change moved
+  is a change of its own.
+- **The terms of round 16** (``closed_loop.reached_state_continuation``, and
+  the sixteenth round of the development clock: eight hours, twenty-four
+  episodes).
+
+A bundle frozen under 0.20.1 is, under 0.21.0, the bundle it was: no tool,
+text, planner, policy or collision model changed, and a run without a
+perturbation of the fifth kind is the run it was.
+
+Version 0.21.1 (2026-11-21) is a second generic fix of the harness, versioned
+on its own (the user's instruction of 2026-11-21, PROJECT.md D62, item 2):
+
+- **A hand-over is taken whole, up to the size a package source may have.**
+  The copy of what a session wrote left out every file over 200,000 bytes
+  without a word, although a source of a skill package may have up to
+  1 MiB (``skill_package.MAX_SOURCE_BYTES``): session 0020 handed over a
+  package source of 201,083 bytes, the copy dropped it, and the package was
+  refused for a file it had. The limit of a handed-over file is now that of
+  a package source (``rehearsal.MAX_FILE_BYTES``), and the record of a
+  session names every file it left out for its size
+  (``development.left_out_for_size``).
+
+A bundle frozen under 0.21.0 is, under 0.21.1, the bundle it was: nothing a
+program or an episode uses changed.
 """
 
-FRAMEWORK_VERSION = "0.20.0"
+FRAMEWORK_VERSION = "0.21.1"
 
 __all__ = ["FRAMEWORK_VERSION"]
