@@ -1,0 +1,120 @@
+
+== shared package: bottle_relocation.py: functions 124 -> 130; identical 119, changed 5, new 6, removed 0
+   send a control step (themselves or through a call): earlier 13, revised 14
+   of those, identical: ['approach_move', 'carry_checked', 'gripper_cmd', 'home_joints', 'move', 'release_and_clear', 'relocate_bottle', 'return_to_start', 'set_down_raised']
+   of those, CHANGED: ['free_move', 'put_back', 'relocate_execute', 'set_down_level']
+   of those, NEW: ['retrace_down']
+   of those, REMOVED: []
+   changed, sending no control step: ['relocate_candidates']
+   new, sending no control step: ['bottle_in_hand_now', 'held_absent', 'held_account', 'origin_free', 'safe_stop_account']
+   removed, sending no control step: []
+   statements at the top level: in both 107; only earlier 0; only revised 3
+      + HELD_ABSENT_PAD = 0.01
+      + RETRACE_XY = 0.02
+      + RETRACE_BELOW_HELD = 0.02
+   changed free_move: lines 80 -> 87; removed 1, added 8  [sends a control step]
+   changed put_back: lines 29 -> 34; removed 2, added 7  [sends a control step]
+   changed relocate_candidates: lines 103 -> 110; removed 0, added 7
+   changed relocate_execute: lines 91 -> 94; removed 0, added 3  [sends a control step]
+   changed set_down_level: lines 31 -> 51; removed 10, added 30  [sends a control step]
+
+== drawer: program.py (the task's own part): functions 56 -> 56; identical 50, changed 6, new 0, removed 0
+   send a control step (themselves or through a call): earlier 10, revised 10
+   of those, identical: ['finish', 'grasp_again', 'grasp_first', 'pitch_hand', 'pull_drawer', 'pull_execute', 'release_and_retreat', 'start_settle', 'watch_for_monitor']
+   of those, CHANGED: ['grasp_execute']
+   of those, NEW: []
+   of those, REMOVED: []
+   changed, sending no control step: ['conclude', 'conclude_inner', 'grasp_candidates', 'hand_free', 'observe']
+   new, sending no control step: []
+   removed, sending no control step: []
+   statements at the top level: in both 32; only earlier 0; only revised 0
+   changed conclude: lines 16 -> 17; removed 0, added 1
+   changed conclude_inner: lines 163 -> 182; removed 2, added 21
+   changed grasp_candidates: lines 56 -> 59; removed 0, added 3
+   changed grasp_execute: lines 35 -> 39; removed 0, added 4  [sends a control step]
+   changed hand_free: lines 4 -> 9; removed 0, added 5
+   changed observe: lines 157 -> 164; removed 2, added 9
+
+== drawer: monitor.py: functions 27 -> 27; identical 27, changed 0, new 0, removed 0
+   send a control step (themselves or through a call): earlier 0, revised 0
+   of those, identical: []
+   of those, CHANGED: []
+   of those, NEW: []
+   of those, REMOVED: []
+   changed, sending no control step: []
+   new, sending no control step: []
+   removed, sending no control step: []
+   statements at the top level: in both 1; only earlier 0; only revised 0
+
+== drawer: monitor_spec.json identical
+
+== bottle: program.py (the task's own part): functions 33 -> 33; identical 32, changed 1, new 0, removed 0
+   send a control step (themselves or through a call): earlier 1, revised 1
+   of those, identical: ['wb_finish']
+   of those, CHANGED: []
+   of those, NEW: []
+   of those, REMOVED: []
+   changed, sending no control step: ['conclude']
+   new, sending no control step: []
+   removed, sending no control step: []
+   statements at the top level: in both 43; only earlier 0; only revised 0
+   changed conclude: lines 105 -> 120; removed 1, added 16
+
+== bottle: monitor.py: functions 1 -> 1; identical 1, changed 0, new 0, removed 0
+   send a control step (themselves or through a call): earlier 0, revised 0
+   of those, identical: []
+   of those, CHANGED: []
+   of those, NEW: []
+   of those, REMOVED: []
+   changed, sending no control step: []
+   new, sending no control step: []
+   removed, sending no control step: []
+   statements at the top level: in both 1; only earlier 0; only revised 0
+
+== bottle: monitor_spec.json identical
+
+== declaration of the shared package
+   skills removed []; added []
+   skill relocate_bottle: differs in ['checks', 'does']
+      checks.progress: earlier 7, revised 8; removed 0, added 1
+         + {"by": "program", "watch": "session 0019 (A45/A46): the verdict of every checked request with the bottle in the hand (validated / refused / unknown, and whether the held bottle's points were left out); for a put-back without a validated way down: the hand's distance from the vertical over the origin (at most 0.02 m), the origin'
+      does: "opens the gripper (letting go of what it holds), picks one standing bottle by its neck from above (hand turned about th -> "opens the gripper (letting go of what it holds), picks one standing bottle by its neck from above (hand turned about the vertical), after a look from the pre-grasp that it still stands there; lifts it and carries it `lift` above its grasp height (0.14, more for standing bottles, named things or a raised surface near the path); sets it down at the bound place: on the surface it stood on 4 mm below the grasp height (the drawer records), on a raised surface by stepping down to contact (the bottle task's records); opens, rises, and returns the arm to its start pose (raised over named things). Stops early when the bound bottle is seen standing elsewhere: at the pre-grasp look, at the look after 
+
+== declaration of the task: drawer
+   facts: differs
+      removed []; added ['bottle_in_hand']; changed ['holding_handle']
+   skills removed []; added []
+   skill grasp_handle: differs in ['conditions']
+      conditions: removed []; added []; changed ['hand_free']
+         hand_free: {"name": "hand_free", "claim": "the hand does not hold the bar already", "kind": "required", "basis": "definition", "check": "hand_free", "observe": ["holding_handle"], "support": [], "counterexamples
+                    -> {"name": "hand_free", "claim": "the hand holds neither the bar nor a bottle (session 0019: a bottle a relocation could not set down)", "kind": "required", "basis": "definition", "check": "hand_free", "observe": ["holding_handle", "bottle_in_hand"], "support": [], "counterexamples": [], "scope": "a d
+   skill pull_drawer: identical
+   skill shared:relocate_bottle: identical
+
+== declaration of the task: bottle
+   skills removed []; added []
+   skill shared:relocate_bottle: identical
+
+== loops of the functions that are new or changed and reach a solver, a perception tool or the point-cloud tools (for V4: an explicit bound for every loop)
+   bottle_relocation.py:free_move [reaches a solver, perception or cloud tool]
+        line 723: comprehension over/while position
+        line 724: comprehension over/while quat
+        line 729: for over/while range(1 + CHECKED_RETRY)
+   bottle_relocation.py:held_account
+        line 3651: for over/while report['bottle']['relocations']
+   bottle_relocation.py:origin_free [reaches a solver, perception or cloud tool]
+        line 3294: for over/while cells
+   bottle_relocation.py:relocate_candidates [reaches a solver, perception or cloud tool]
+        line 2380: for over/while STATE['invalidations']
+        line 2383: comprehension over/while wanted
+        line 2392: for over/while wanted
+        line 2395: for over/while prior
+        line 2414: for over/while rejected
+        line 2419: for over/while range(len(pool))
+        line 2435: for over/while c['log']
+        line 2442: for over/while yaws
+        line 2451: comprehension over/while rejected[:4]
+        line 2457: while over/while len(out) < POOL_MAX
+        line 2459: for over/while lists
+   bottle_relocation.py:relocate_execute [reaches a solver, perception or cloud tool]
+        line 3466: for over/while fget(facts, 'bottles', [])

@@ -1,0 +1,24 @@
+same      friday_agent/src/friday_agent/motion_service.py (whole file) 774084ddc66b9158
+same      motion.CARRIED_SLOTS 379ebdb24d152762
+same      motion.MAX_THINGS 7df4f50bdd2d4abc
+same      motion.RADIUS_M acb759674090056c
+same      motion.MAX_LENGTH_M d64aef071c9d5318
+same      motion.MAX_REACH_M 1d3d8dfa3352e27d
+same      motion.ABSENT_MARGIN_M 17af5439417a9037
+same      motion.STATUSES 6fec94bf14f1eae5
+same      motion.SHAPES 8bd2428eafca10a1
+same      motion._FIELDS 5fc1b029a8ebd78a
+same      motion.Thing 04ab66c86354e6f8
+same      motion._point c8b6797991298103
+same      motion.things_of f8a76d4eb0d77550
+same      motion.cover c358d2dad45e8ec7
+same      motion.inside 5c2d0c70fb410af5
+same      motion.without 5dc7cc9c8b573f83
+same      motion._refusal_body b63f74874a76da55
+same      motion.verdict f66b760f8bd7425d
+same      motion._EmptyScene 380d788d69093556
+definitions of the client's file that differ: ['MotionProvider', '_Post']
+different MotionProvider.__init__
+same      MotionProvider._base_payload
+same      MotionProvider._plan
+same      MotionProvider.extended

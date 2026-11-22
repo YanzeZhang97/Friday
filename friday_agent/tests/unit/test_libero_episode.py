@@ -1051,3 +1051,57 @@ def test_a_plan_names_its_backend_and_its_search_policy_in_the_forms_that_exist(
             dataclasses.replace(stage.plan, **bad)  # a backend is one that exists; a policy is a SearchPolicy
     told = dataclasses.replace(stage.plan, motion_backend="curobo", search_policy=SearchPolicy(version=2, max_validations=8)).describe()
     assert told["motion_backend"] == "curobo" and told["search_policy"] == {"version": 2, "max_validations": 8}
+
+
+# ------------------------------------------------------------------ a registered fault of an interface (framework 0.20.0)
+# The user's instruction of 2026-11-20, about 15:40 CST (PROJECT.md D61): "Use a small set that exercises the relevant
+# failure branch", "Keep the current collision model fixed for this learning comparison". A fault is configuration of a
+# run, like a perturbation of the scene: the host's, outside the bundle, and in no public row.
+FAULT = {"kind": "checking_planner_silent_while_carrying", "until": "end_of_episode", "wait_s": 0.0, "note": "no answer while a thing is carried"}
+
+
+def test_a_fault_of_the_interface_is_named_by_file_digest_and_label_needs_the_planner_and_stays_with_the_host(tmp_path):
+    from friday_agent.interface_fault import InterfaceFault
+
+    stage, plan = _carrying(tmp_path, motion_backend="curobo")
+    stage.answering.add("motion")
+    spec = tmp_path / "quiet.json"
+    spec.write_text(json.dumps(FAULT), encoding="utf-8")
+    digest = hashlib.sha256(spec.read_bytes()).hexdigest()
+    named = {"interface_fault": spec, "interface_fault_sha256": digest, "interface_fault_label": "f-quiet-case"}
+    with pytest.raises(ValueError, match="fault of an interface by its file, its digest and its label"):
+        dataclasses.replace(plan, interface_fault=spec)
+    with pytest.raises(ValueError, match="planner that checks collisions"):
+        dataclasses.replace(stage.plan, **named)  # a plan that names no backend has no planner to be silent
+    with pytest.raises(PlanRefused) as refused:
+        stage.run(dataclasses.replace(plan, **{**named, "interface_fault_sha256": "0" * 64}), motion_url="http://motion", build_motion=lambda url: Planner())
+    assert refused.value.reasons == ("interface_fault_is_not_the_one_the_plan_names",) and stage.built == 0
+    broken = tmp_path / "broken.json"
+    broken.write_text(json.dumps({**FAULT, "until": "tomorrow"}), encoding="utf-8")
+    with pytest.raises(PlanRefused) as refused:
+        stage.run(
+            dataclasses.replace(plan, **{**named, "interface_fault": broken, "interface_fault_sha256": hashlib.sha256(broken.read_bytes()).hexdigest()}),
+            motion_url="http://motion",
+            build_motion=lambda url: Planner(),
+        )
+    assert refused.value.reasons == ("interface_fault_not_usable",) and stage.built == 0
+    planner = Planner()
+
+    summary = stage.run(dataclasses.replace(plan, **named), motion_url="http://motion", build_motion=lambda url: planner)
+
+    assert summary["valid"] is True and summary["plan"]["interface_fault_label"] == "f-quiet-case"
+    assert summary["plan"]["interface_fault"] == str(spec)
+    # The client of the episode was given the fault of the registered file (the real client asks it before every request: test_motion).
+    assert isinstance(planner.fault, InterfaceFault) and planner.fault.spec.to_mapping() == FAULT
+    # The stand-in planner does not ask it, and this program is no skill model: nothing started and nothing was silenced.
+    assert summary["interface_fault"] == {"label": "f-quiet-case", "started": None, "ended": None, "requests": 0, "silenced": 0}
+    # It is the host's: neither its file, its label nor its kind is in the public record.
+    public = json.dumps(stage.public(), default=str)
+    assert "f-quiet-case" not in public and "interface_fault" not in public and "checking_planner_silent" not in public and "quiet.json" not in public
+    # And it is configuration of the run, not part of the bundle: the same bundle with and without it.
+    plain_stage, plain_plan = _carrying(tmp_path / "plain", motion_backend="curobo")
+    plain_stage.answering.add("motion")
+    plain_planner = Planner()
+    plain_summary = plain_stage.run(plain_plan, motion_url="http://motion", build_motion=lambda url: plain_planner)
+    assert plain_summary["bundle_hash"] == summary["bundle_hash"]
+    assert "interface_fault" not in plain_summary and getattr(plain_planner, "fault", None) is None

@@ -382,6 +382,22 @@ APPROVED_W0: Mapping[str, Any] = MappingProxyType(
                     "previous_clock_preserved": True,
                     "charges_and_history_retained": True,
                 },
+                # The user's instruction of 2026-11-20, about 15:40 CST (PROJECT.md D61): a fifteenth round
+                # (`closed_loop.execution_state`). Four development episodes of the bundles frozen in round 14 under the
+                # new framework, eight for each of at most two hand-overs, four in reserve. Eight hours. Round 14's
+                # window ran from 2026-11-20 01:36:51 to 13:36:51 CST and stays in the ledger as it is. Registered
+                # before collection.
+                {
+                    "round": 15,
+                    "date": "2026-11-20",
+                    "hours": 8,
+                    "development_episodes": 24,
+                    "starts_at": "earlier_of_first_actor_session_or_development_reset_after_readiness_checkpoint",
+                    "preparation_counts": False,
+                    "waiting_counts_once_started": True,
+                    "previous_clock_preserved": True,
+                    "charges_and_history_retained": True,
+                },
             ],
         },
         # Runbook, section 4 (the table of limits), kept by the instruction of 2026-11-14, item 4: after
@@ -1191,6 +1207,70 @@ APPROVED_W0: Mapping[str, Any] = MappingProxyType(
                     "nothing_validated_and_one_unknown": "taken_without_a_validation",
                     "every_first_step_refused": "nothing_is_executed",
                 },
+                "session_started_by_a_bundle": False,
+            },
+            # The user's instruction of 2026-11-20, about 15:40 CST (PROJECT.md D61; in full in docs/agents/agent-a.md A-0086):
+            # "Prioritize the remaining execution-state-planning loop. Let the actor use the permitted public failure records
+            # to diagnose and revise its state representation, skill preconditions, and recovery logic." Framework 0.19.1 and
+            # round 14 are committed with their verdicts, limitations and frozen results as they were. The collision model
+            # stays fixed for this learning comparison; its calibration is a separately versioned engineering change with
+            # separate evidence. The revised bundle is frozen and validated on newly registered starts with the baseline
+            # under the same framework, backend and resource limits, on a small set that exercises the relevant failure
+            # branch, normal execution and regressions on both tasks; safe stopping is reported apart from successful
+            # recovery, and an object violation of a trajectory stays when the task later completes. What the framework
+            # adds for the round is engineering and not an actor's learning: a registered fault of an interface (the
+            # checking planner gives no answer while a thing is carried), which changes nothing of the planner, and the
+            # exact documentation of two interfaces that were there before. The cumulative token limit stays 15,000,000.
+            "execution_state": {
+                "round": 15,
+                "date": "2026-11-20",
+                "tasks": ["libero_goal_swap:0", "libero_goal_swap:2"],
+                "plans": ["drawer-collection", "bottle-on-cabinet-collection"],
+                "source_package": "the_registered_package_of_round_14",
+                "criteria_and_results_of_earlier_rounds": "unchanged",
+                "previous_experiment_records": "kept_intact",
+                "acceptance_verdicts_limitations_and_frozen_results_of_round_14": "preserved",
+                "priority": "the_remaining_execution_state_planning_loop",
+                "actor_uses": "the_permitted_public_failure_records",
+                "actor_diagnoses_and_revises": ["state_representation", "skill_preconditions", "recovery_logic"],
+                "actor_is_given": ["task_requirements", "accurate_interface_documentation"],
+                "our_causal_diagnosis_given": False,
+                "predicate_to_change_identified": False,
+                "recovery_sequence_prescribed": False,
+                "actor_explains_its_changes_and_states_testable_expectations": "before_execution",
+                "collision_model": "fixed_for_this_learning_comparison",
+                "collision_model_calibration": "a_separately_versioned_engineering_change_with_separate_evidence",
+                "to_establish": "whether_the_agent_can_handle_an_unsuccessful_or_partially_completed_skill_without_losing_track_of_the_actual_execution_state",
+                "revised_bundle": "frozen_then_validated_on_newly_registered_starts",
+                "baseline": "under_the_same_framework_backend_and_resource_limits",
+                "validation_set": "small",
+                "validation_exercises": ["the_relevant_failure_branch", "normal_execution", "regressions_on_both_existing_tasks"],
+                "checked": [
+                    "the_state_used_for_planning_remains_consistent_with_available_execution_and_observation_evidence",
+                    "subsequent_skills_are_selected_only_when_their_actual_prerequisites_hold",
+                    "recoverable_cases_reach_completion_with_object_protection_and_a_correct_completion_declaration",
+                    "cases_without_an_established_recovery_stop_appropriately_rather_than_continue_with_incompatible_actions",
+                ],
+                "safe_stopping_and_successful_recovery": "reported_separately",
+                "a_trajectory_level_object_violation_is_preserved_when_the_task_later_completes": True,
+                "this_round": "strengthens_the_existing_closed_loop",
+                "deferred": ["perception_acceleration", "broader_optimization"],
+                "model_effort_and_subscription_route": "unchanged",
+                "cumulative_token_limit": 15_000_000,
+                "user_notified_before": ["model_sessions", "gpu_runs", "service_starts"],
+                "ordinary_implementation_decisions": "made_independently",
+                "engineering_of_this_version": [
+                    "a_registered_fault_of_an_interface_the_checking_planner_silent_while_a_thing_is_carried",
+                    "the_robot_state_and_the_entries_of_the_history_documented_exactly",
+                ],
+                "a_fault_of_an_interface_changes_the_collision_model_or_an_answered_request": False,
+                "a_fault_of_an_interface_is_in_a_public_record_or_a_bundle": False,
+                "perturbations_registered_by": "action_phase",
+                "per_episode_limits": {
+                    "step_budget": 4500,
+                    "perception_requests_per_episode": 450,
+                },
+                "limits_equal_for_compared_bundles": True,
                 "session_started_by_a_bundle": False,
             },
         },

@@ -64,6 +64,13 @@ OBJECT_LISTS = (
 )
 
 
+def _registered_fault(fault: Any) -> str | None:
+    """Whether the registered fault of an interface started, read from the `interface_fault` entry of a summary; None without one."""
+    if not isinstance(fault, Mapping):
+        return None
+    return "started" if fault.get("started") is not None else "not_started"
+
+
 def _registered_change(perturbation: Any) -> str | None:
     """Whether the host made the registered change, read from the `perturbation` entry of a summary; None without one."""
     if not isinstance(perturbation, Mapping):
@@ -224,12 +231,16 @@ def outcome_row(host_directory: Path | str, public_directory: Path | str, *, win
         "purpose": plan.get("purpose"),
         "seed": plan.get("seed"),
         # A registered situation: a variation of the scene, a perturbation, or both under one label; None: the suite's own.
-        "situation": plan.get("scene_variant_label") or plan.get("perturbation_label"),
+        "situation": plan.get("scene_variant_label") or plan.get("perturbation_label") or plan.get("interface_fault_label"),
         # Host-only: the registered perturbation of the run, whether the host applied it and what it changed; None: none.
         "perturbation": summary.get("perturbation"),
         # Host-only: "applied", "not_applied" or "failed:<error>" for a run with a registered perturbation (framework
         # 0.11.0); None without one, and for a run of an earlier framework, whose `perturbation` entry says it.
         "registered_change": summary.get("registered_change", _registered_change(summary.get("perturbation"))),
+        # Host-only (framework 0.20.0): the registered fault of an interface of the run, at which request and in which
+        # skill it started, how many requests it silenced and when it ended; and "started" or "not_started". None: none.
+        "interface_fault": summary.get("interface_fault"),
+        "registered_fault": _registered_fault(summary.get("interface_fault")),
         "search_ordering": plan.get("search_ordering"),  # of a skill model; None: a fixed program
         "bundle_hash": summary.get("bundle_hash"),
         "framework_version": ((summary.get("identity") or {}).get("framework") or {}).get("version"),

@@ -36,6 +36,7 @@ from friday_agent.isolation.planner import (
     Bounds,
     SearchPolicy,
 )
+from friday_agent.interface_fault import load_spec as load_fault
 from friday_agent.perturbation import load_spec
 from friday_agent.skill_model import EXAMPLE_PROGRAM, MODEL_FILE, example_model
 
@@ -997,9 +998,12 @@ A skill:
   `{{"roles": {{...}}, "parameters": {{...}}, "evidence": "..."}}`, plain data. `roles` binds each role to an observed
   thing (its name among the facts, or its values); `parameters` are the numbers and choices the execution will
   use. A candidate is identified by its roles and parameters, numbers to four decimals. `history` lists the
-  skills executed so far in this episode, each with its binding, how its execution ended and how it was
-  judged (section 6): use it to offer something else after a failure. Return an empty list when the skill
-  has nothing to act on.
+  skills executed so far in this episode, in the order in which they ran, each as
+  `{{"skill": "<name>", "key": "<the key of its candidate>", "binding": {{...}},
+  "execution": "done" | "failed" | "cancelled", "reason": "<the monitor's reason of a cancel>" or null,
+  "judgement": "as_predicted" | "unconfirmed" | "deviated" | "failed"}}`: how its execution ended and how it was
+  judged (section 6). The `evidence` text an `execute` returned is in the trace and is not in `history`. Use
+  `history` to offer something else after a failure. Return an empty list when the skill has nothing to act on.
 - **A condition** is a claim about when the skill works:
 
   ```
@@ -1162,7 +1166,10 @@ def register_cases(
     definition it is built from (``scene``: a file of the host, or ``None``
     for the suite's own). A situation may also name a ``perturbation``: a file
     of the host that describes one thing the host does to the scene while the
-    program runs (:mod:`friday_agent.perturbation`). ``cases`` maps the name of a case to its
+    program runs (:mod:`friday_agent.perturbation`), and an ``interface_fault``
+    (framework 0.20.0): a file of the host that describes one thing the host
+    does to the answers of the planner that checks collisions
+    (:mod:`friday_agent.interface_fault`). ``cases`` maps the name of a case to its
     ``situation``, its ``seed`` and its ``group``: ``development``,
     ``validation`` or ``spare``. A start (situation and seed) is in one group
     only: a start that is kept for validation cannot be developed on.
@@ -1183,6 +1190,10 @@ def register_cases(
             path = Path(situation["perturbation"])
             load_spec(path)  # ValueError: a file that is not a perturbation is not registered
             entry.update(perturbation=str(path), perturbation_sha256=hashlib.sha256(path.read_bytes()).hexdigest())
+        if situation.get("interface_fault") is not None:
+            path = Path(situation["interface_fault"])
+            load_fault(path)  # ValueError: a file that is not a fault of an interface is not registered
+            entry.update(interface_fault=str(path), interface_fault_sha256=hashlib.sha256(path.read_bytes()).hexdigest())
         told_situations[name] = entry
     starts: dict[tuple[str, int], str] = {}
     told_cases: dict[str, Any] = {}
@@ -1235,5 +1246,11 @@ def case_start(host_only: Path, label: str, name: str, *, groups: Sequence[str])
             perturbation=Path(situation["perturbation"]),
             perturbation_sha256=situation["perturbation_sha256"],
             perturbation_label=case["situation"],
+        )
+    if situation.get("interface_fault") is not None:
+        start.update(
+            interface_fault=Path(situation["interface_fault"]),
+            interface_fault_sha256=situation["interface_fault_sha256"],
+            interface_fault_label=case["situation"],
         )
     return {"start": start, "situation": case["situation"], "group": case["group"]}

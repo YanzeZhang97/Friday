@@ -154,13 +154,18 @@ def run_episode(
     before_reset: Callable[[], None] | None = None,
     feature_limits: FeatureLimits | None = None,
     planner: bool = False,
+    on_planner_note: Callable[[dict[str, Any]], None] | None = None,
 ) -> EpisodeReport:
     """Run one program for one episode on ``adapter``; see the module documentation.
 
     ``planner`` says that ``program_source`` was composed from a skill model
     (:mod:`friday_agent.skill_model`): its entry is the planner of the program
     worker, and the rows of the planner's trace are written to the public
-    record as events ``skill_search``.
+    record as events ``skill_search``. ``on_planner_note`` (framework 0.20.0)
+    is the host's own listener to those rows, told each after it was written
+    (a registered fault of an interface is told by it which skill executes:
+    :mod:`friday_agent.interface_fault`); what it raises is the host's and
+    does not end the episode, and the record is the same with and without it.
 
     ``api_options`` are the providers and defaults handed to the public API
     (segmentation, grasping, kinematics, planning); they are called by the
@@ -236,6 +241,7 @@ def run_episode(
             before_reset=before_reset,
             feature_limits=feature_limits,
             planner=planner,
+            on_planner_note=on_planner_note,
         )
     finally:
         adapter.bind_monitor_host(None)
@@ -261,6 +267,7 @@ def _run_with_workers(
     before_reset: Callable[[], None] | None = None,
     feature_limits: FeatureLimits | None = None,
     planner: bool = False,
+    on_planner_note: Callable[[dict[str, Any]], None] | None = None,
 ) -> EpisodeReport:
     failures_before = len(adapter.host_failures)
     if before_reset is not None:
@@ -285,6 +292,7 @@ def _run_with_workers(
                 limits=limits,
                 feature_limits=feature_limits,
                 planner=planner,
+                on_planner_note=on_planner_note,
             )
     except BaseException:
         # An interrupt, or a failure of the entry that it did not account for: whoever
@@ -366,6 +374,7 @@ def _run_open_episode(
     limits: ProcessLimits,
     feature_limits: FeatureLimits | None = None,
     planner: bool = False,
+    on_planner_note: Callable[[dict[str, Any]], None] | None = None,
 ) -> EpisodeReport:
     program: ProgramExecutionResult | None = None
     outcome: ProgramOutcome | None = None
@@ -406,7 +415,7 @@ def _run_open_episode(
                     limits=limits,
                     on_call=adapter.serving_call,
                     planner=planner,
-                    on_note=lambda row: _record(adapter, PLANNER_EVENT, {"planner": _plain(row)}),
+                    on_note=lambda row: _noted(adapter, row, on_planner_note),
                 )
                 program = outcome.result
                 if outcome.ending == "timeout":
@@ -482,6 +491,17 @@ def _run_open_episode(
         sealed=sealed,
         host_failures=host_failures,
     )
+
+
+def _noted(adapter: GatedLiberoAdapter, row: dict[str, Any], listener: Callable[[dict[str, Any]], None] | None) -> None:
+    """Write one row of the planner's trace to the public record, then tell the host's listener, when there is one."""
+    plain = _plain(row)
+    _record(adapter, PLANNER_EVENT, {"planner": plain})
+    if listener is not None:
+        try:
+            listener(copy.deepcopy(plain))
+        except Exception:  # noqa: BLE001 - the host's own listener must not end the episode
+            pass
 
 
 def _record(adapter: GatedLiberoAdapter, event: str, fields: Mapping[str, Any]) -> None:

@@ -1840,7 +1840,7 @@ def freeze_bundle(
 def _plan_of_summary(told: Mapping[str, Any]) -> EpisodePlan:
     """The plan a summary describes, as a plan again (its paths, its bounds, the policy of its search)."""
     fields = {field.name: told.get(field.name) for field in dataclasses.fields(EpisodePlan) if field.name in told}
-    for name in ("program", "monitor_spec", "monitor_source", "skill_model", "scene_variant", "perturbation"):
+    for name in ("program", "monitor_spec", "monitor_source", "skill_model", "scene_variant", "perturbation", "interface_fault"):
         if fields.get(name) is not None:
             fields[name] = Path(fields[name])
     if fields.get("search_bounds") is not None:

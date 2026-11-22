@@ -211,16 +211,19 @@ def test_the_rounds_of_2026_11_14_each_have_four_hours_and_three_episodes_and_ke
     reserve, so six hours and twelve episodes.
     Round 14: the instruction of 2026-11-19, about 23:50 CST, for the validation of motions: the readiness tests of
     the round-13 hand-over with its compatibility edits come before the first session, then the episodes of what one
-    or two sessions hand over, and a reserve, so twelve hours and thirty-six episodes."""
+    or two sessions hand over, and a reserve, so twelve hours and thirty-six episodes.
+    Round 15: the instruction of 2026-11-20, about 15:40 CST, for the execution-state-planning loop: four episodes of
+    the bundles frozen in round 14 under the new framework, eight for each of at most two hand-overs, four in
+    reserve, so eight hours and twenty-four episodes."""
     rounds = _shipped()["development_clock"]["rounds"]
 
-    assert [entry["round"] for entry in rounds] == [2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14]
+    assert [entry["round"] for entry in rounds] == [2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15]
     assert [entry["date"] for entry in rounds] == [
         "2026-11-14", "2026-11-14", "2026-11-14", "2026-11-15", "2026-11-15", "2026-11-15", "2026-11-16", "2026-11-16", "2026-11-16", "2026-11-17",
-        "2026-11-18", "2026-11-19", "2026-11-20",
+        "2026-11-18", "2026-11-19", "2026-11-20", "2026-11-20",
     ]
     for entry in rounds:
-        assert (entry["hours"], entry["development_episodes"]) == {8: (4, 4), 9: (6, 14), 10: (6, 14), 11: (6, 16), 12: (6, 20), 13: (6, 12), 14: (12, 36)}.get(entry["round"], (4, 3))
+        assert (entry["hours"], entry["development_episodes"]) == {8: (4, 4), 9: (6, 14), 10: (6, 14), 11: (6, 16), 12: (6, 20), 13: (6, 12), 14: (12, 36), 15: (8, 24)}.get(entry["round"], (4, 3))
         assert entry["starts_at"] == "earlier_of_first_actor_session_or_development_reset_after_readiness_checkpoint"
         assert entry["preparation_counts"] is False and entry["waiting_counts_once_started"] is True
         assert entry["previous_clock_preserved"] is True and entry["charges_and_history_retained"] is True
@@ -327,7 +330,7 @@ def test_the_round_on_motion_validation_is_registered_before_collection():
     step = shipped["closed_loop"]["motion_validation"]
     rounds = shipped["development_clock"]["rounds"]
 
-    assert rounds[-1] == {
+    assert rounds[-2] == {
         "round": 14,
         "date": "2026-11-20",
         "hours": 12,
@@ -1334,3 +1337,68 @@ def test_the_round_on_placement_candidates_is_registered_before_collection():
     assert step["hand_overs_at_most"] == 1 and step["report_session"] is False and step["session_started_by_a_bundle"] is False
     assert step["validation_window"] == "frozen_checks_stage_of_round_13_with_one_reopening_registered_in_advance"
 
+
+
+def test_the_round_on_the_execution_state_planning_loop_is_registered_before_collection():
+    """The user's instruction of 2026-11-20, about 15:40 CST (PROJECT.md D61; in full in docs/agents/agent-a.md A-0086)."""
+    shipped = _shipped()
+    step = shipped["closed_loop"]["execution_state"]
+    rounds = shipped["development_clock"]["rounds"]
+
+    assert rounds[-1] == {
+        "round": 15,
+        "date": "2026-11-20",
+        "hours": 8,
+        "development_episodes": 24,
+        "starts_at": "earlier_of_first_actor_session_or_development_reset_after_readiness_checkpoint",
+        "preparation_counts": False,
+        "waiting_counts_once_started": True,
+        "previous_clock_preserved": True,
+        "charges_and_history_retained": True,
+    }
+    assert (step["round"], step["date"], step["source_package"]) == (15, "2026-11-20", "the_registered_package_of_round_14")
+    assert step["tasks"] == ["libero_goal_swap:0", "libero_goal_swap:2"] and step["plans"] == ["drawer-collection", "bottle-on-cabinet-collection"]
+    # Item 1: what is kept.
+    assert step["criteria_and_results_of_earlier_rounds"] == "unchanged" and step["previous_experiment_records"] == "kept_intact"
+    assert step["acceptance_verdicts_limitations_and_frozen_results_of_round_14"] == "preserved"
+    # Item 2: what the actor does and what it is given.
+    assert step["priority"] == "the_remaining_execution_state_planning_loop"
+    assert step["actor_uses"] == "the_permitted_public_failure_records"
+    assert step["actor_diagnoses_and_revises"] == ["state_representation", "skill_preconditions", "recovery_logic"]
+    assert step["actor_is_given"] == ["task_requirements", "accurate_interface_documentation"]
+    assert step["our_causal_diagnosis_given"] is False and step["predicate_to_change_identified"] is False and step["recovery_sequence_prescribed"] is False
+    assert step["actor_explains_its_changes_and_states_testable_expectations"] == "before_execution"
+    # Item 3: the collision model.
+    assert step["collision_model"] == "fixed_for_this_learning_comparison"
+    assert step["collision_model_calibration"] == "a_separately_versioned_engineering_change_with_separate_evidence"
+    assert step["to_establish"] == "whether_the_agent_can_handle_an_unsuccessful_or_partially_completed_skill_without_losing_track_of_the_actual_execution_state"
+    # Item 4: the comparison.
+    assert step["revised_bundle"] == "frozen_then_validated_on_newly_registered_starts"
+    assert step["baseline"] == "under_the_same_framework_backend_and_resource_limits" and step["validation_set"] == "small"
+    assert step["validation_exercises"] == ["the_relevant_failure_branch", "normal_execution", "regressions_on_both_existing_tasks"]
+    assert step["checked"] == [
+        "the_state_used_for_planning_remains_consistent_with_available_execution_and_observation_evidence",
+        "subsequent_skills_are_selected_only_when_their_actual_prerequisites_hold",
+        "recoverable_cases_reach_completion_with_object_protection_and_a_correct_completion_declaration",
+        "cases_without_an_established_recovery_stop_appropriately_rather_than_continue_with_incompatible_actions",
+    ]
+    assert step["safe_stopping_and_successful_recovery"] == "reported_separately"
+    assert step["a_trajectory_level_object_violation_is_preserved_when_the_task_later_completes"] is True
+    # Scope and operation.
+    assert step["this_round"] == "strengthens_the_existing_closed_loop" and step["deferred"] == ["perception_acceleration", "broader_optimization"]
+    assert step["model_effort_and_subscription_route"] == "unchanged"
+    assert step["cumulative_token_limit"] == shipped["budget"]["shared_tokens"] == 15_000_000
+    assert step["user_notified_before"] == ["model_sessions", "gpu_runs", "service_starts"]
+    assert step["ordinary_implementation_decisions"] == "made_independently"
+    # What the framework adds for the round is engineering, versioned with it, and touches nothing of the planner.
+    assert step["engineering_of_this_version"] == [
+        "a_registered_fault_of_an_interface_the_checking_planner_silent_while_a_thing_is_carried",
+        "the_robot_state_and_the_entries_of_the_history_documented_exactly",
+    ]
+    assert step["a_fault_of_an_interface_changes_the_collision_model_or_an_answered_request"] is False
+    assert step["a_fault_of_an_interface_is_in_a_public_record_or_a_bundle"] is False
+    assert step["perturbations_registered_by"] == "action_phase"
+    assert step["per_episode_limits"] == shipped["closed_loop"]["motion_validation"]["per_episode_limits"]
+    assert step["limits_equal_for_compared_bundles"] is True and step["session_started_by_a_bundle"] is False
+    # Round 14's terms stay as they were registered.
+    assert shipped["closed_loop"]["motion_validation"]["round"] == 14

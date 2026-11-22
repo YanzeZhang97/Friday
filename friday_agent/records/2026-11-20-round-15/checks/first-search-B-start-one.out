@@ -1,0 +1,8 @@
+program ok: True 
+observation 0 unknown ['changes', 'grasp_depth'] error None problems []
+search 0 passes [(3, 10, 3), (6, 19, 6)] solver calls 12
+   validation 2f5216c2a0dc place (0.6, 0.23) observed -> validated | approach validated; carry validated; descent validated; carry height 0.2632, place [0.6, 0.23] | solver 4
+   chosen: [('relocate_bottle', 0.6, 0.23), ('grasp_handle', None, None), ('pull_drawer', None, None)]
+   why: guided ordering: best estimate 0.324; 2 sequences within 0.05 of it, the cheapest taken (after the candidate lists were widened)
+gate planning {'solver': 12, 'perception': 2} | motion rows [('validated', None, 371), ('validated', None, 158), ('validated', None, 55)]
+segmentation {'recorded': 2} ik {'recorded': 9}

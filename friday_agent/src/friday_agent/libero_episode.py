@@ -80,6 +80,8 @@ from friday_agent.lifecycle import LifecycleLimits
 from friday_agent.monitor_source import declare_monitor
 from friday_agent.monitoring import MonitorSpec
 from friday_agent.motion_score import score_motion
+from friday_agent.interface_fault import InterfaceFault
+from friday_agent.interface_fault import load_spec as load_fault
 from friday_agent.perturbation import Perturbation, load_spec
 from friday_agent.providers import RecordedProvider
 from friday_agent.recording import PUBLIC_RECORD, DiskPublicRecorder
@@ -132,6 +134,9 @@ HOST_ONLY_KEYS = frozenset(
         "perturbation",
         "perturbation_sha256",
         "perturbation_label",
+        "interface_fault",
+        "interface_fault_sha256",
+        "interface_fault_label",
     }
 )
 # Parts of public rows that are the program's own words (built from what it was given).
@@ -199,6 +204,13 @@ class EpisodePlan:
     # The planner that checks collisions (framework 0.19.0): None, or the backend the episode is built with. It is
     # configuration of the run, like the two services of every episode; the tools are the same with and without it.
     motion_backend: str | None = None
+    # A registered fault of an interface (host-only, framework 0.20.0): the file that describes one thing the host
+    # does to the answers of the planner that checks collisions while the program runs
+    # (:mod:`friday_agent.interface_fault`), with its SHA-256 and the label it was registered under. It is
+    # configuration of the run, like a perturbation of the scene, and not part of the bundle.
+    interface_fault: Path | None = None
+    interface_fault_sha256: str | None = None
+    interface_fault_label: str | None = None
 
     def __post_init__(self) -> None:
         if self.purpose not in PURPOSES:
@@ -229,6 +241,12 @@ class EpisodePlan:
         perturbed = (self.perturbation, self.perturbation_sha256, self.perturbation_label)
         if any(value is not None for value in perturbed) and any(value is None for value in perturbed):
             raise ValueError("a plan names a perturbation by its file, its digest and its label, or names none")
+        faulted = (self.interface_fault, self.interface_fault_sha256, self.interface_fault_label)
+        if any(value is not None for value in faulted):
+            if any(value is None for value in faulted):
+                raise ValueError("a plan names a fault of an interface by its file, its digest and its label, or names none")
+            if self.motion_backend is None:
+                raise ValueError("a fault of an interface is of the planner that checks collisions: the plan names its backend")
         if self.init_mode not in INIT_MODES:
             raise ValueError(f"init_mode must be one of {INIT_MODES}")
         if not self.name or any(part in self.name for part in ("/", "\\", "..")) or self.name.startswith("."):
@@ -261,7 +279,7 @@ class EpisodePlan:
 
     def describe(self) -> dict[str, Any]:
         told = dataclasses.asdict(self)
-        for name in ("program", "monitor_spec", "monitor_source", "skill_model", "scene_variant", "perturbation"):
+        for name in ("program", "monitor_spec", "monitor_source", "skill_model", "scene_variant", "perturbation", "interface_fault"):
             told[name] = None if told[name] is None else str(told[name])
         return told
 
@@ -816,6 +834,21 @@ def run_plan(
             except ValueError as error:
                 reasons.append("perturbation_not_usable")
                 notes.append(str(error)[:500])
+    if plan.interface_fault is not None:
+        try:
+            fault_digest = hashlib.sha256(plan.interface_fault.read_bytes()).hexdigest()
+        except OSError as error:
+            fault_digest = ""
+            reasons.append("interface_fault_not_readable")
+            notes.append(type(error).__name__)
+        if fault_digest and fault_digest != plan.interface_fault_sha256:
+            reasons.append("interface_fault_is_not_the_one_the_plan_names")
+        elif fault_digest:
+            try:
+                load_fault(plan.interface_fault)
+            except ValueError as error:
+                reasons.append("interface_fault_not_usable")
+                notes.append(str(error)[:500])
     told_identity = dict(identity())
     reasons.extend(upstream_refusals(told_identity))
     if environment.get("MUJOCO_GL") != "egl" or not environment.get("MUJOCO_EGL_DEVICE_ID", "").isdigit():
@@ -900,8 +933,14 @@ def run_plan(
     try:
         adapter, task_ref = build_adapter(plan, sink=sink, recorder=recorder, **({"monitors": monitors} if monitors else {}))
         providers = build_providers(sam3_url, pyroki_url)
+        fault: InterfaceFault | None = None
         if plan.motion_backend is not None:
             providers = {**providers, "motion": build_motion(motion_url)}
+            if plan.interface_fault is not None:
+                # Host-only: the client of this episode asks the registered fault before every request, and the
+                # planner's notes tell the fault which skill is being executed.
+                fault = InterfaceFault(load_fault(plan.interface_fault))
+                providers["motion"].fault = fault
         with watch() as gpu:
             try:
                 report = run_episode(
@@ -916,6 +955,7 @@ def run_plan(
                     feature_limits=feature_limits,
                     expected_bundle_hash=plan.expected_bundle_hash,
                     planner=plan.planned,
+                    **({} if fault is None else {"on_planner_note": fault.note}),
                 )
                 summary.update(
                     valid=report.valid,
@@ -926,6 +966,11 @@ def run_plan(
                     host_failures=len(report.host_failures),
                     process=report.process,
                 )
+                if fault is not None:
+                    # Host-only: at which request and in which skill the registered fault started, how many requests
+                    # it silenced and when it ended. A fault that never started (no thing was carried while a skill
+                    # executed) says so: the run is then not a run of its registered situation.
+                    summary["interface_fault"] = {"label": plan.interface_fault_label, **fault.told()}
                 if plan.perturbation is not None:
                     # Host-only: whether the registered perturbation was applied, at which native step, and what it changed.
                     told = getattr(adapter, "perturbation_told", None) or {}

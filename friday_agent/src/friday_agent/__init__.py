@@ -518,8 +518,52 @@ read.
   ``step_limit_rad``). Nothing else changes: the planner, its scene, the
   verdicts, the gate and the rule of sending once are those of 0.19.0. A
   plan that was not checked is upstream's, as before.
+
+Version 0.20.0 (2026-11-20) is what the fifteenth round needs (the user's
+instruction of 2026-11-20, about 15:40 CST, PROJECT.md D61: "Prioritize the
+remaining execution-state-planning loop", "Give it the task requirements and
+accurate interface documentation", "Keep the current collision model fixed
+for this learning comparison"). All of it is engineering and none of it is
+something an actor learned. **The collision model is not touched**: the cover
+of a carried thing (:func:`friday_agent.motion.cover`), what is left out of a
+scene, the verdicts and the service are those of 0.19.1, byte for byte.
+
+- **A registered fault of an interface**
+  (:mod:`friday_agent.interface_fault`, host-only). One kind:
+  ``checking_planner_silent_while_carrying``. From the first request that
+  names a carried thing while a skill is being executed, a request that
+  names a carried thing is not sent: the host lets the registered time pass
+  and the client returns what a request returns that got no answer in time
+  (``unknown``, kind ``timeout``), until the end of that skill or of the
+  episode. A request that carries nothing, and every request of an episode
+  without a fault, is the request the client sent before. A skill then ends
+  with the thing still in the hand on any start, without a change of the
+  scene and without relying on where the planner happens to refuse. Like a
+  perturbation of the scene it is configuration of a run (a plan names it by
+  file, digest and label; a registered situation may carry it), it is in no
+  bundle and in no public row, and the host's summary says at which request
+  and in which skill it started, how many requests it silenced and when it
+  ended.
+- **The host can listen to the planner's notes**
+  (:func:`friday_agent.run.run_episode`, ``on_planner_note``): the rows the
+  public record keeps as ``skill_search`` are told to a listener of the
+  host after they are written. The record is the same with and without one.
+- **Two interfaces documented exactly.** ``get_robot_state`` had no text:
+  it now says what each field is, and that the opening of the gripper is a
+  measurement and not the last command. The guide of a skill model names
+  the keys of an entry of ``history`` as the planner writes them and says
+  that the text an ``execute`` returned is not among them. Both interfaces
+  are what they were.
+- **The terms of round 15** (``closed_loop.execution_state``, and the
+  fifteenth round of the development clock: eight hours, twenty-four
+  episodes).
+
+A bundle frozen under 0.19.1 is, under 0.20.0, the bundle it was: the tools
+and their registered texts, the planner of a search and the policy are
+unchanged, and a run without a fault asks the checking planner what it asked
+before.
 """
 
-FRAMEWORK_VERSION = "0.19.1"
+FRAMEWORK_VERSION = "0.20.0"
 
 __all__ = ["FRAMEWORK_VERSION"]

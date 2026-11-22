@@ -269,3 +269,21 @@ def test_the_other_tools_carry_no_note_about_the_oriented_box(tmp_path):
     adapter = build_fake_adapter(tmp_path, sink=_NoSink(), recorder=None, limits=EPISODE_LIMITS)
 
     assert "decreasing spread" not in _section(public_api_documentation(adapter), "move_to_pose")
+
+
+def test_the_robot_state_is_documented_as_what_is_measured_and_not_as_what_was_commanded(tmp_path):
+    """Upstream documents `get_robot_state` with no text (framework 0.20.0: the user's instruction of 2026-11-20,
+    PROJECT.md D61, asks for "accurate interface documentation"): what the fields are, and that the opening of the
+    gripper is a measurement."""
+    adapter = build_fake_adapter(tmp_path, sink=_NoSink(), recorder=None, limits=EPISODE_LIMITS)
+    section = " ".join(_section(public_api_documentation(adapter), "get_robot_state").split())
+
+    assert "(no description)" not in section and "sends no control step" in section
+    for field in ("joint_positions[arm]", "joint_velocities[arm]", "end_effector_poses[arm]", "gripper_positions[arm]", "base_frame"):
+        assert f"`{field}`" in section
+    assert "measured" in section and "not the opening that was last commanded" in section
+    assert "`1.0`" in section and "`0.0`" in section and "stopped" in section
+    # It says what the reading is, and nothing about what a reading means for a task or a thing.
+    for word in ("bottle", "holding a", "threshold", "drawer", "handle"):
+        assert word not in section
+    assert "not the opening that was last commanded" not in _section(public_api_documentation(adapter), "move_to_pose")

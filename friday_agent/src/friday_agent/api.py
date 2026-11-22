@@ -168,6 +168,27 @@ _GEOMETRY_NOTE = (
 )
 
 
+# Upstream registers ``get_robot_state`` without a text (framework 0.20.0; the user's instruction of 2026-11-20, about
+# 15:40 CST, PROJECT.md D61: "Give it the task requirements and accurate interface documentation"). The note says
+# what the fields are as this adapter fills them: the opening of the gripper is the measured position of a finger
+# divided by its largest opening, clipped to 0 and 1 -- a measurement, not the last command. It is the framework's
+# documentation of an interface that was there before; it names no thing of a scene and no value to compare with.
+_STATE_TOOLS = ("get_robot_state",)
+_STATE_NOTE = (
+    "Friday: the state of the arm as it is measured at the last control step that was executed. The call sends no\n"
+    "control step and can be made in every phase. Per arm (the arm of this robot is `\"primary\"`):\n\n"
+    "- `joint_positions[arm]`, `joint_velocities[arm]`: the seven joints, in radians and radians per second;\n"
+    "  `joint_names[arm]` names them.\n"
+    "- `end_effector_poses[arm]`: the `Pose` of the end effector in `base_frame`.\n"
+    "- `gripper_positions[arm]`: how far the gripper is open, measured: the position of a finger as a share of its\n"
+    "  largest opening, from `0.0` (the fingers are together) to `1.0` (fully open). It is a reading of where the\n"
+    "  fingers are, not the opening that was last commanded: fingers that were commanded closed and stopped on\n"
+    "  something read the opening at which they stopped, and fingers that close on nothing go on until they meet\n"
+    "  (a reading near `0.0`). The reading changes only while control steps are sent.\n"
+    "- `base_frame`: the frame of the poses. `timestamp_s` may be `None`."
+)
+
+
 # The planner that checks collisions (framework 0.19.0). The note is the framework's documentation of what it added
 # to upstream's tool and of what a validation is and is not; it is not something an agent learned.
 CHECKED_STRATEGY = MotionStrategy(pose_planner="curobo-integrated")
@@ -635,6 +656,8 @@ def public_api_documentation(adapter: GatedLiberoAdapter) -> str:
             text = f"{_GRIPPER_NOTE}\n\n{text}"
         if spec.name in _GEOMETRY_TOOLS:
             text = _GEOMETRY_NOTE if not spec.docstring else f"{_GEOMETRY_NOTE}\n\n{text}"
+        if spec.name in _STATE_TOOLS:
+            text = _STATE_NOTE if not spec.docstring else f"{_STATE_NOTE}\n\n{text}"
         parts += [f"## {spec.documented_signature}", "", text, ""]
     return "\n".join(parts)
 

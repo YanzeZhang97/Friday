@@ -283,3 +283,68 @@ def test_taking_the_whole_scene_to_be_absent_is_unknown_and_sends_nothing():
         result = asking.plan_to_pose(state(), goal(), scene=scene(points=[[0.6, 0.2, 0.0], [0.62, 0.2, 0.1]]), context=context())
 
     assert session.asked == [] and (result.diagnostics["motion"]["status"], result.diagnostics["motion"]["kind"]) == ("unknown", "empty_scene")
+
+
+# ------------------------------------------------------------------------- a registered fault of the interface
+def _silencing(until: str = "end_of_skill", slept: list | None = None):
+    from friday_agent.interface_fault import InterfaceFault, InterfaceFaultSpec
+
+    spec = InterfaceFaultSpec.from_mapping({"kind": "checking_planner_silent_while_carrying", "until": until, "wait_s": 0.25, "note": "a test"})
+    one = InterfaceFault(spec, sleep=(slept.append if slept is not None else (lambda seconds: None)))
+    one.note({"kind": "step_start", "index": 0, "skill": "relocate"})
+    return one
+
+
+def test_a_silenced_request_is_not_sent_and_is_told_exactly_as_one_that_got_no_answer_in_time():
+    # What a request returns that the service did not answer in time, as `requests` words it.
+    genuine = provider(Session(requests.ReadTimeout("HTTPConnectionPool(host='127.0.0.1', port=8118): Read timed out. (read timeout=20.0)")))
+    with genuine.extended(carried=[BOTTLE], hold_orientation=True):
+        expected = genuine.plan_to_pose(state(), goal(), scene=scene(), context=context())
+    session, slept = Session(planned()), []
+    silenced = provider(session)
+    silenced.fault = _silencing(slept=slept)
+
+    with silenced.extended(carried=[BOTTLE], hold_orientation=True):
+        result = silenced.plan_to_pose(state(), goal(), scene=scene(), context=context())
+
+    assert session.asked == [] and slept == [0.25]  # nothing went to the service; the host let the registered time pass
+    assert result.ok is False and result.diagnostics["motion"] == expected.diagnostics["motion"]
+    assert (result.diagnostics["motion"]["status"], result.diagnostics["motion"]["kind"]) == ("unknown", "timeout")
+    told, told_expected = public_result(result, provider="curobo"), public_result(expected, provider="curobo")
+    assert (told.error.code, told.error.message) == (told_expected.error.code, told_expected.error.message)
+    assert dict(told.error.details) == dict(told_expected.error.details)  # a program and the public record cannot tell them apart
+    assert "fault" not in json.dumps(dict(told.error.details)) and "fault" not in told.error.message
+
+
+def test_a_request_the_fault_leaves_alone_is_the_request_a_client_without_a_fault_sends():
+    plain_session, session = Session(planned(), planned()), Session(planned(), planned())
+    plain, faulted = provider(plain_session), provider(session)
+    faulted.fault = _silencing()
+    faulted.fault.note({"kind": "step", "index": 0, "skill": "relocate"})  # no skill executes: a carried request does not start it
+
+    for one in (plain, faulted):
+        assert one.plan_to_pose(state(), goal(), scene=scene(), context=context()).ok
+        with one.extended(carried=[BOTTLE]):
+            assert one.plan_to_pose(state(), goal(), scene=scene(), context=context()).ok
+
+    assert [asked["json"] for asked in session.asked] == [asked["json"] for asked in plain_session.asked]
+    assert faulted.fault.told() == {"started": None, "ended": None, "requests": 2, "silenced": 0}
+
+
+def test_what_carries_nothing_is_answered_while_the_planner_is_silent_for_what_is_carried():
+    session = Session(planned(), planned())
+    one = provider(session)
+    one.fault = _silencing("end_of_episode")
+
+    with one.extended(carried=[BOTTLE]):
+        first = one.plan_to_pose(state(), goal(), scene=scene(), context=context())
+    free = one.plan_to_pose(state(), goal(), scene=scene(), context=context())
+    with one.extended(carried=[BOTTLE]):
+        again = one.plan_to_pose(state(), goal(), scene=scene(), context=context())
+
+    assert (first.ok, free.ok, again.ok) == (False, True, False) and len(session.asked) == 1
+    assert one.fault.told()["silenced"] == 2 and one.fault.told()["requests"] == 3
+
+
+def test_a_client_has_no_fault_unless_one_is_given():
+    assert provider(Session()).fault is None

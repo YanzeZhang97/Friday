@@ -242,6 +242,50 @@ steps before the close; the same change inside the shared skill of the drawer ta
 perception is synchronous, so nothing here shows a response in wall-clock time. See "Round 10" (two sections) and
 `records/2026-11-16-round-10/report.md`.
 
+**Addition, 2026-11-21 20:45 CST, by Agent A (operator; the user's instruction of 2026-11-21, 20:23 CST, PROJECT.md
+D62, in full in `docs/agents/agent-a.md` A-0093): framework 0.20.0 and the public records of round 15 are committed as
+a scoped milestone, with the attribution, the registered readings, every limit and the frozen bundles unchanged.** The
+commit holds the 22 framework files of 0.20.0 (ten sources, one of them new: `interface_fault.py`; ten test files, two
+of them new; the configuration and `pyproject.toml`), the public records of round 15 (`records/2026-11-20-round-15/`,
+63 files), this file, `PROJECT.md`, Agent A's log and the dated notes at the ends of the plan and the runbook; it holds
+no run directory, session record, registration, case, definition of a change or a fault, or evaluation of the host.
+Round 15 closes in the user's words: complete tasks with object protection improved from 5/9 to 7/9; the revised
+bundle recovered in two of three recoverable cases; its fallback descent lacked collision validation and tipped the
+bowl in one run; every revised put-back released the bottle, so the runs never tested whether the new held-bottle
+precondition would block an incompatible skill. The implementation model was Claude Fable 5.2 until 2026-11-20
+18:05:13 CST (the client then reported the organisation's monthly limit for it reached) and Claude Opus 5.5 from
+18:07:28 CST: framework 0.20.0 was written entirely under Fable 5.2 (its sources last changed 16:09 to 16:18 CST),
+the freeze, the validation, the reading and the report under Opus 5.5. From D62 on, implementation and operator work
+are Opus 5.5 at `max`; the actor and every other offline experimental role stay `claude-opus-5-5` at `xhigh`.
+Validation seeds and the mapping of starts to changes and faults stay on the host side: the seed numbers that Agent
+A's log had in two entries and one summary paragraph were replaced by a marker before the commit, the original text
+kept on the host (A-0093). The eight bundles frozen in rounds 14 and 15 were rebuilt from the committed files under
+0.20.0 with every digest equal to the freeze record; no file of an earlier round's records is changed. Before the
+commit: 3127 passed, 1 skipped; ruff clean; code hash `586515b514fe...`, that of every run of round 15. Next, by the
+same instruction (round 16, not started): the interfaces checked on the CPU first (a skill that returns with the
+object still held; a descent cancelled partway and one cancelled within the target tolerance, followed through the
+caller; a failing host listener made visible to the evaluator), generic fixes versioned apart and task-specific
+repairs left to the actor; one actor session under the user's new instruction; freeze and a small matched comparison
+with the bundles frozen in round 15 on fresh starts, three cases of it on the host side; execution and search
+evaluated apart.
+
+**Addition, 2026-11-20 21:45 CST, by Agent A (operator): round 15 has run (framework 0.20.0 and its records
+uncommitted).** The user's instruction of 2026-11-20, about 15:40 CST (PROJECT.md D61): the actor was to diagnose from
+public failure records and revise its state representation, skill preconditions and recovery logic, with the collision
+model kept fixed. Framework 0.20.0 adds, as engineering, a registered fault of an interface (the checking planner gives
+no answer while a thing is carried; host-only) that makes a skill end with the thing still in the hand on any start.
+One actor session (0019; 371,982 budget tokens; cumulative 10,567,225 of 15,000,000, 4,432,775 left) handed over a
+put-back of a bottle that cannot be carried (by retracing the lift), a fact and a precondition for a bottle in the
+hand, and an account that tells a safe stop apart from recovery. On eight development and eighteen validation runs:
+**complete tasks with object protection on new starts, baseline 5 of 9, revision 7 of 9**; after an unsuccessful skill
+the revision's planning state agreed with the evidence at 18 of 18 searches, it ran no skill with an unmet
+prerequisite, completed two of three recoverable cases and stopped safely where no recovery existed, where the
+baseline ran the handle skill with the bottle in the hand three times (the bottle toppled and dropped). Its recovery
+is an unchecked move taken where the planner refused or gave no answer, and once in twelve the carried bottle struck
+the bowl: that run reached the goal and is not a complete task. See "Round 15: the execution-state-planning loop" and
+`records/2026-11-20-round-15/report.md`. The motion service and PyRoki are stopped; SAM3 is left running. Nothing
+after `733450f` is committed.
+
 **Addition, 2026-11-20 15:58 CST, by Agent A (operator; the user's instruction of 2026-11-20, about 15:40 CST, PROJECT.md
 D61, in full in `docs/agents/agent-a.md` A-0086): framework 0.19.1 and the records of round 14 are committed as a scoped
 milestone, with the registered verdicts, every limit and the earlier frozen results unchanged.** The commit holds the
@@ -5171,6 +5215,132 @@ motion service is never asked during an episode.
 
 Whole suite of 0.19.1 on the CPU: 3016 passed, 1 skipped (2026-11-20 07:51:16 to 07:53:53 CST, after the last run; the same count as at 02:50:58 CST, before the corrected runs); `ruff` clean. The code hash of the framework is
 `9159ec5c1b97...`, unchanged since the correction and through every run that was read.
+
+## Round 15: the execution-state-planning loop, 2026-11-20 (framework 0.20.0)
+
+Agent A, operator. "Prioritize the remaining execution–state–planning loop. Let the actor use the permitted public
+failure records to diagnose and revise its state representation, skill preconditions, and recovery logic." "Keep the
+current collision model fixed for this learning comparison." "Report safe stopping separately from successful
+recovery. Preserve any trajectory-level object violation even if the task later completes." (the user's instruction
+of 2026-11-20, about 15:40 CST, PROJECT.md D61; in full in `docs/agents/agent-a.md` A-0086). The host's numbers stay
+on the host; the public report of the round is `records/2026-11-20-round-15/report.md`.
+
+### 1. Ledger, sessions, windows, models
+
+Development round 15 (ledger lines 220 and 221; eight hours, 24 episodes; 12 used). One actor session, 0019: 16:59:48
+to 17:13:22 CST, `claude-opus-5-5` at `xhigh` on the subscription route (client 2.1.330), status ok, **371,982**
+budget tokens (input 128, cache creation 290,065, output 81,789), reconciled. Cumulative **10,567,225 of 15,000,000,
+4,432,775 left**. Frozen checks: phases A and C in the first window (from 18:37:39 CST), phase B after the one
+reopening that was registered in advance (19:49:33). The operator's session ran on Claude Fable 5.2 until about 18:07
+CST and on Claude Opus 5.5 from then on, as the client reported; the actor's model did not change.
+
+### 2. Framework 0.20.0: engineering, and the collision model unchanged
+
+A registered fault of an interface, host-only (`interface_fault.py`): `checking_planner_silent_while_carrying`. From
+the first request to the checking planner that names a carried thing while a skill executes, every request that names
+a carried thing is not sent, a registered second passes, and the client returns what a request returns that got no
+answer in time (`unknown`, `timeout`); until the end of that skill (`end_of_skill`: a recovery can be validated) or of
+the episode (`end_of_episode`: no motion with the thing in the hand can be validated). It is named by a plan like a
+change of the scene and is in no bundle and no public row. It was needed because round 14's failure branch came from
+where things stood on one start, and the collision model was not to be changed. Also: the host's listener to the
+planner's notes, `get_robot_state` and the entries of `history` documented exactly, and the round's terms. The
+service's file and every definition of the client that decides the cover of a carried thing, the things taken to be
+absent and the reading of an answer are those of `733450f`, by their source (`records/2026-11-20-round-15/checks/`).
+
+### 3. The baseline under 0.20.0, and the fault checked as an instrument
+
+The hand-over of session 0018 (round 14's frozen `round-14-drawer` and `round-14-bottle`, not a character changed)
+ran four development episodes. `drawer-dev-0057` is round 14's failure record again, control step for control step.
+With the planner silent while carrying (both kinds) the baseline's relocation ended with the bottle in the hand and
+the next search chose the handle skill, executed with the bottle between the fingers; the bottle was toppled and
+dropped (continued with an incompatible action). In the second task it stopped with the bottle in the hand (a safe
+stop, in a case that is recoverable by construction). The fault's registered check held in all three runs that
+carried it.
+
+### 4. The session and its hand-over
+
+Given: its round-14 hand-over, the public records of round 14's validation and development and of the four runs
+above, the guides as 0.20.0 writes them, the user's requirements word for word (eleven sentences of round 14, five of
+this instruction). Not given: any evaluation, the cases, the changes and faults or that some runs carried them, the
+operator's replay of round 14, a fact, condition, skill, threshold or recovery to use. It wrote `assumptions.md` first
+and marked three assumptions of its own as contradicted, each revised with a prediction:
+
+- **A46**: a bottle that cannot be carried is put back by retracing the lift (an unchecked straight move, after a look
+  that the footprint at its origin is free) when no checked way down is found; the hand opens only after an executed
+  descent that ends at the grasp height.
+- **A47**: a fact `bottle_in_hand`; the handle skill's required `hand_free` fails with it, its generator offers nothing,
+  and its execution sends nothing; with a bottle still in the hand the planner finds no sequence (a safe stop).
+- **A48**: the account counts a bottle that left the hand after a relocation ended with it there, and reports a safe
+  stop apart from recovery (`safe_stop`).
+
+CPU checks: accepted with no refusal (119 functions of the package identical, 5 changed, 6 new; both monitors
+unchanged); the first searches of the hand-over equal the baseline's on three starts. A limit found before any run:
+the fact for a bottle in the hand rests on the shared skill's own record that it took one; a program started with
+something already in its gripper is outside it.
+
+### 5. Development of the hand-over (eight runs)
+
+Seven complete tasks and one safe stop: one bottle; its own place taken during the descent (round 14's failure
+construction: put back by retracing after the way down was refused, then another place); the planner silent until the
+end of the skill (put back, then carried elsewhere) in both tasks; the planner silent to the end of the episode (three
+relocations, each put back, then the bound on revisions: the bottle standing at its origin, nothing in the hand, no
+declaration, its account incomplete); a displacement during the descent; two bottles. No registered condition for a
+second session occurred. Two notes: the six put-backs are unchecked straight moves taken where the checking planner
+refused (once) or did not answer (five times); and a successful relocation after a put-back was twice judged `failed`
+by the model's own prediction of the fact `placed`, which cost a revision and no outcome.
+
+### 6. Validation on new starts (eighteen runs, all valid, no model call)
+
+Frozen at 18:36 CST: the baseline as `round-15-earlier-drawer` / `-bottle` (content identical to round 14's freeze),
+the hand-over as `round-15-drawer` / `-bottle`, all under 0.20.0. Four new starts chosen by the registered rule from
+audited ones; nine cases each.
+
+| case | B (baseline) | V (hand-over) |
+|---|---|---|
+| one bottle; two bottles; second task (normal) | complete tasks | complete tasks, the same steps |
+| bound bottle displaced during the descent, both tasks (regression) | complete tasks | complete tasks, the same steps |
+| its own place taken during the descent | continued with an incompatible action (the bottle toppled and dropped) | recovered and completed |
+| planner silent until the end of the skill, earlier task | continued with an incompatible action (bottle toppled and dropped) | recovered and completed |
+| planner silent until the end of the skill, second task | safe stop with the bottle in the hand | goal reached and confirmed, **the bowl tilted beyond the registered line during the put-back**: not a complete task |
+| planner silent to the end of the episode (no recovery possible) | continued with an incompatible action (bottle toppled and dropped) | safe stop (bottle standing at its origin, nothing in the hand, no declaration) |
+
+The four checks: **C1** state consistent at the searches after an unsuccessful skill, B 8 of 15, V 18 of 18; **C2**
+later skills only with their prerequisites, B not met in three runs (the handle skill with the bottle in the hand), V
+met everywhere; **C3** recoverable cases completed, B 0 of 3, V 2 of 3; **C4** stop where no recovery exists, B not
+met, V met. Safe stops apart: B one (in a recoverable case), V one (in the case without a recovery). Trajectory-level
+object violations: B three runs, V one. Complete tasks with object protection: **B 5 of 9, V 7 of 9**; V helps in
+three cases, hurts in one, no difference in five.
+
+### 7. What made the difference, and its limits
+
+The put-back by retracing the lift was at work in every failure case of V (twelve put-backs in development and
+validation). It is an unchecked move taken where the checking planner refused or gave no answer; in joint space the
+hand swings sideways by up to about 3 cm on the way down with the bottle, and once in twelve the carried bottle struck
+the bowl. The new precondition for a bottle in the hand was never needed (every put-back succeeded) and is untested.
+The agent's account missed the bowl's transient tilt. In the case without a recovery V stopped at the planner's bound
+on revisions after three attempts, not by its own conclusion. One run per case; the fault of an interface is a
+construction of the host and says nothing about how often a real planner gives no answer.
+
+### 8. Cost, apart from the outcomes
+
+Identical where nothing fails (8,570 control steps over five cases each). In the four failure cases: control steps B
+10,443, V 10,348; requests to the checking planner B 51, V 88; solver calls while searching B 199, V 390. Planner wall
+time over all cases B 260 s, V 327 s; wall clock B 5,021 s, V 5,145 s.
+
+### 9. Services, tests, state
+
+The motion service and PyRoki (started after a notice at 16:27) were stopped at 21:31:55 CST; SAM3 left running.
+Whole suite after the last run: 3127 passed, 1 skipped (21:31:59 to 21:34:48 CST), `ruff` clean, code hash
+`586515b514fe...`, that of every run of the round. Framework 0.20.0 and the records of round 15 are not committed.
+
+**Addition, 2026-11-21 20:45 CST, by Agent A.** Framework 0.20.0 and the records of this round are committed at the
+user's word of 2026-11-21, 20:23 CST (PROJECT.md D62, the first item), with nothing of the subsections above changed.
+The report has an addition at its end that closes the round in the user's words, gives the exact times of the change
+of the implementation model and narrows one sentence of its opening paragraph (what is kept on the host);
+`records/2026-11-20-round-15/frozen-bundles.json` names the four frozen bundles, of which `round-15-drawer` and
+`round-15-bottle` (the hand-over of session 0019) are the baseline of the next round. The statements that framework
+0.20.0 and the records of round 15 are not committed, in section 9 above, in the addition of 2026-11-20 21:45 CST at
+the head of this file and in the report, describe the state before this commit.
 
 ## Operating a round: what an operator needs (as of 0.10.0, 2026-11-15)
 

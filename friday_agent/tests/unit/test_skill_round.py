@@ -698,3 +698,25 @@ def test_the_guide_of_validated_motion_says_what_a_validation_is_and_is_not_and_
         assert word not in flat.lower(), word
     with pytest.raises(ValueError):
         skill_round.motion_guide(bounds, SearchPolicy())  # the section belongs to a round under policy 2
+
+
+def test_the_guide_says_exactly_what_an_entry_of_the_history_holds_and_what_it_does_not():
+    """Framework 0.20.0 (the user's instruction of 2026-11-20, PROJECT.md D61: "accurate interface documentation"): the
+    entries are those the planner appends after a step, key for key, and the text an `execute` returned is not among them."""
+    import inspect
+    import re
+
+    from friday_agent.isolation import planner as planner_module
+
+    guide = " ".join(skill_round.skill_guide(Bounds()).split())
+
+    for key in ("skill", "key", "binding", "execution", "reason", "judgement"):
+        assert f'"{key}":' in guide
+    assert '"execution": "done" | "failed" | "cancelled"' in guide
+    assert '"judgement": "as_predicted" | "unconfirmed" | "deviated" | "failed"' in guide
+    assert "The `evidence` text an `execute` returned is in the trace and is not in `history`" in guide
+    # The keys the guide names are the keys the planner writes.
+    source = inspect.getsource(planner_module)
+    appended = source[source.index("self.history.append(") :]
+    appended = appended[: appended.index(")\n")]
+    assert sorted(re.findall(r'"(\w+)":', appended)) == sorted(("skill", "key", "binding", "execution", "reason", "judgement"))

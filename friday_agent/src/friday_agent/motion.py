@@ -44,10 +44,12 @@ import dataclasses
 import json
 import math
 import re
+import urllib.parse
 from collections.abc import Iterator, Mapping, Sequence
 from typing import Any
 
 import numpy as np
+import requests
 from cap_harness.contracts import PlanningScene, PlanResult, PointCloud, Pose, RobotPlanningContext, RobotState
 from cap_harness.errors import ApiError, ErrorCode
 from cap_harness.providers.curobo.client import CuRoboProvider
@@ -250,6 +252,19 @@ class _Post:
         self._inner, self._owner = inner, owner
 
     def post_json(self, path: str, payload: Mapping[str, Any]) -> dict[str, Any]:
+        fault = self._owner.fault
+        if fault is not None and fault.silent(carried=bool(self._owner._carried)):
+            # A registered fault of the interface (:mod:`friday_agent.interface_fault`, host-only): the request is not
+            # sent, the registered time passes, and what is raised is what the transport raises for a request that got
+            # no answer in time. The text names the host, so it is withheld from a program like that of every timeout.
+            fault.wait()
+            url = self._inner._url(path)
+            address = urllib.parse.urlsplit(url)
+            unanswered = requests.ReadTimeout(
+                f"HTTPConnectionPool(host={address.hostname!r}, port={address.port}): Read timed out. "
+                "(no request was sent: a registered fault of the interface)"
+            )
+            raise self._inner._unavailable_error(url, 1, unanswered)
         answer = self._inner.post_json(path, payload)
         kept = {}
         for name in ("max_orientation_deviation_deg", "robot_points_removed_as_seen", "plan_wall_s"):
@@ -276,6 +291,9 @@ class MotionProvider(CuRoboProvider):
         self._observed: dict[str, list[float]] | None = None
         self._removed = 0
         self._sent: dict[str, Any] | None = None
+        # A registered fault of the interface for this episode, or None (:mod:`friday_agent.interface_fault`): host-only,
+        # set by the host that builds the episode. Without one every request is sent.
+        self.fault: Any = None
 
     @contextlib.contextmanager
     def extended(

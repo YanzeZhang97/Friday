@@ -1081,3 +1081,15 @@ def test_a_plan_read_back_from_a_summary_has_its_policy_and_its_backend_again(tm
 
     assert again.search_policy == plan.search_policy and again.motion_backend == "curobo"
     assert _plan_of_summary(json.loads(json.dumps(dataclasses.replace(plan, search_policy=None, motion_backend=None).describe(), default=str))).search_policy is None
+
+
+def test_a_plan_read_back_from_a_summary_names_its_fault_of_an_interface_by_a_path_again(tmp_path):
+    from friday_agent.development import _plan_of_summary
+    from friday_agent.libero_episode import plans
+
+    named = {"interface_fault": tmp_path / "quiet.json", "interface_fault_sha256": "a" * 64, "interface_fault_label": "f-quiet"}
+    plan = dataclasses.replace(next(iter(plans().values())), motion_backend="curobo", **named)
+    again = _plan_of_summary(json.loads(json.dumps(plan.describe(), default=str)))
+
+    assert again.interface_fault == tmp_path / "quiet.json" and isinstance(again.interface_fault, Path)
+    assert (again.interface_fault_sha256, again.interface_fault_label) == ("a" * 64, "f-quiet")

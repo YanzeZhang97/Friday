@@ -271,3 +271,27 @@ def test_a_row_names_the_situation_of_a_perturbed_run_and_what_the_host_did_in_i
     _scores(plain_host, steps=12)
     assert outcome_row(plain_host, plain_public)["perturbation"] is None and outcome_row(plain_host, plain_public)["situation"] is None
     assert outcome_row(plain_host, plain_public)["registered_change"] is None
+
+
+def test_a_row_names_the_situation_of_a_run_with_a_fault_of_an_interface_and_what_the_host_did_in_it(tmp_path):
+    checks = [check(5, "unknown"), check(10, "not_supported")]
+    host, public = write_episode(tmp_path, steps=12, held_from=None, checks=checks, requests=[], ending="program_end", declaration="unknown")
+    _scores(host, steps=12)
+    summary = json.loads((host / "summary.json").read_text())
+    told = {"label": "f-quiet", "started": {"request": 4, "step": 0, "skill": "relocate"}, "ended": None, "requests": 9, "silenced": 5}
+    summary["plan"].update(interface_fault_label="f-quiet")
+    summary["interface_fault"] = told
+    (host / "summary.json").write_text(json.dumps(summary))
+
+    row = outcome_row(host, public)
+
+    assert row["situation"] == "f-quiet" and row["interface_fault"] == told
+    # Whether the registered fault started is told like a change of the scene that was or was not made.
+    assert row["registered_fault"] == "started"
+    (host / "summary.json").write_text(json.dumps({**summary, "interface_fault": {**told, "started": None, "silenced": 0}}))
+    assert outcome_row(host, public)["registered_fault"] == "not_started"
+    # A run without one says so by saying nothing.
+    plain_host, plain_public = write_episode(tmp_path / "plain", steps=12, held_from=None, checks=checks, requests=[], ending="program_end", declaration="unknown")
+    _scores(plain_host, steps=12)
+    plain = outcome_row(plain_host, plain_public)
+    assert plain["interface_fault"] is None and plain["registered_fault"] is None and plain["situation"] is None

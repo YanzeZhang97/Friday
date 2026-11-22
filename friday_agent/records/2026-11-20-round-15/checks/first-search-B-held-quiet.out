@@ -1,0 +1,7 @@
+program ok: True 
+observation 0 unknown ['changes', 'grasp_depth'] error None problems []
+search 0 passes [(3, 2, 1)] solver calls 1
+   chosen: [('grasp_handle', None, None), ('pull_drawer', None, None)]
+   why: guided ordering: best estimate 0.678
+gate planning {'solver': 1, 'perception': 2} | motion rows []
+segmentation {'recorded': 2} ik {'recorded': 1}
