@@ -312,6 +312,19 @@ fault's registered second) a 149 s against 72 s, b 227 s against 144 s, c 139 s 
 task 96 s against 50 s. Wall clock per run: 5 to 18 minutes. Perception and planning are synchronous and the
 simulation waits for them, so none of this is a claim about real time.
 
+**Correction, 2026-11-22 16:27 CST, by Agent B at the user's word (the paragraph above is kept as written; this report
+was committed unchanged in `b440a8a` and this correction is added after it).** The figures above called "time the
+checking planner spent" (a 149 s against 72 s, b 227 s against 144 s, c 139 s (V 140 s) against 72 s, c in the second
+task 96 s against 50 s) are, to the rounding, the sums of the field `duration_s` over the public `motion_plan` rows of
+those runs (B: one 71.5 s, a 149.0 s, b 226.5 s, c 139.3 s, the second task 50.2 s and its c 95.9 s; V: c 140.0 s).
+`duration_s` is the duration of the planned trajectory: the number of its waypoints times the trajectory's time step
+(`motion.py`: `len(result.trajectory.joint_positions) * result.trajectory.dt_s`). It says how long the planned motion
+lasts, not how long the planner took to compute it; the row of an unanswered request holds no `duration_s` at all.
+These figures therefore cannot support a claim about planner compute time, and the public rows of these runs carry no
+measurement of it. Read correctly, they are the total duration of the trajectories the checking planner returned in a
+run. The other figures of this section (control steps, plans asked, solver calls, wall clock per run) are what they
+are called. No outcome, verdict or comparison of round 16A depends on the corrected figures.
+
 ## 14. Corrections and disclosures by the operator
 
 1. **"The Round 15 baseline"** was read as the bundles frozen at the end of round 15 (its hand-over, session 0019), and

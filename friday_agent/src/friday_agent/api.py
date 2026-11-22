@@ -44,6 +44,15 @@ and every trajectory that was sent is one row of the public record
 checked is told as such and none is sent unseen. An episode without that
 planner runs as before, row for row.
 
+Every action is a row (framework 0.21.2, a generic correction of the record). A trajectory that was sent had a
+row; a servo of the joints, the gripper, ``go_home`` and a single ``step`` had none, so that control steps were
+sent which no row named as a motion, and a trajectory sent inside another tool was told ``completed`` when the
+action around it had been cancelled on its last step. Each call of one of the ten tools that send control steps
+now ends with one row ``action_execution``: the tool, the control steps sent while it was open (its own, those
+of whatever it called underneath, and the steps the arm was held for after a declaration made during it), how the action ended
+(``completed``, ``cancelled``, ``episode_ended``, ``failed``, ``raised``), and whether what it sent was a path
+the checking planner issued (``checked_path``). The rows that were written before are what they were.
+
 The pace of a checked path (framework 0.19.1). Upstream sends one waypoint of
 a planner's path per control step and waits at the last one; this arm turns a
 joint far less in a step than the planner's waypoints are apart, so it
@@ -317,6 +326,9 @@ class FridayApi(CapApi):
         # issued in this episode by the digest of their waypoints: issued, or sent.
         self._motion = options.pop("motion_provider", None)
         self._issued: dict[str, str] = {}
+        # Whether the trajectory that `execute_trajectory` is sending as an action of its own is a path the checking
+        # planner issued (framework 0.21.2): read by the row of that action, None outside such a call.
+        self._sending_checked: bool | None = None
         super().__init__(adapter, **options)
 
     def _own_episode(self) -> None:
@@ -340,18 +352,61 @@ class FridayApi(CapApi):
             if refusal is not None and refusal.kind == "terminated":
                 # Upstream is not consulted: some tools plan, or report a target that is
                 # already reached as a success, before they send anything.
-                return refused_execution_result(refusal, details={"action": name, "action_completed": False})
+                refused = refused_execution_result(refusal, details={"action": name, "action_completed": False})
+                self._told_action(name, refused, steps=0, completed=False)
+                return refused
         sent_before = lifecycle.sent_steps
         asked_before = len(self._gated.monitor_requests)
         self._depth += 1
         try:
             with lifecycle.action(name) as scope:
                 result = upstream(self, *args, **kwargs)
-        finally:
+        except BaseException as raised:
+            # What the action sent before it raised is told like every action; the exception is the caller's as before.
             self._depth -= 1
+            self._told_action(name, None, steps=lifecycle.sent_steps - sent_before, completed=False, raised=type(raised).__name__)
+            raise
+        self._depth -= 1
         if name == "step":
-            return self._settled_step(result)
-        return self._settled(name, scope, result, sent_before=sent_before, asked_before=asked_before)
+            settled: Any = self._settled_step(result)
+        else:
+            settled = self._settled(name, scope, result, sent_before=sent_before, asked_before=asked_before)
+        self._told_action(name, settled, steps=lifecycle.sent_steps - sent_before, completed=bool(result.ok))
+        return settled
+
+    def _told_action(self, name: str, result: Any, *, steps: int, completed: bool, raised: str | None = None) -> None:
+        """Write the row of one action (framework 0.21.2): the tool, the control steps it sent and how it ended.
+
+        ``completed`` is what upstream said of the action before the lifecycle's correction (the tool reached its
+        end); ``checked_path`` is true only for a trajectory the checking planner issued that is sent as an action of
+        its own. A servo of the joints, a straight line between two configurations, the gripper and a single step
+        are not checked against the scene, and their rows say so.
+        """
+        if raised is not None:
+            outcome = "raised"
+        elif result.ok:
+            outcome = "completed"
+        elif getattr(getattr(result, "error", None), "code", None) is ErrorCode.CANCELLED:
+            outcome = "cancelled"
+        elif result.truncated:
+            outcome = "episode_ended"
+        else:
+            outcome = "failed"
+        row: dict[str, Any] = {
+            "action": name,
+            "call_index": self._gated.call_index,
+            "steps": int(steps),
+            "outcome": outcome,
+            "checked_path": name == "execute_trajectory" and self._sending_checked is True,
+        }
+        if outcome in ("cancelled", "episode_ended"):
+            row["action_completed"] = completed
+        if outcome == "failed":
+            code = getattr(getattr(result, "error", None), "code", None)
+            row["error_code"] = None if code is None else code.value
+        if raised is not None:
+            row["exception_type"] = raised
+        self._gated.record_event("action_execution", row)
 
     def _settled_step(self, result: StepResult) -> StepResult:
         """Upstream's result of one step, with the end of the episode told by its public reason."""
@@ -561,7 +616,7 @@ def _send_tool() -> Callable[..., Any]:
         }
         if state == "sent":
             self._gated.record_event("motion_execution", {**row, "outcome": "refused_already_sent", "steps": 0, "waypoints_not_sent": row["waypoints"]})
-            return ExecutionResult(
+            refused = ExecutionResult(
                 ok=False,
                 steps_executed=0,
                 error=ApiError(
@@ -570,10 +625,20 @@ def _send_tool() -> Callable[..., Any]:
                     details={"trajectory": "already_sent"},
                 ),
             )
+            if not self._depth:
+                self._told_action("execute_trajectory", refused, steps=0, completed=False)  # asked as an action, nothing sent
+            return refused
         if state == "issued":
             self._issued[digest] = "sent"
         before = self._lifecycle.sent_steps
-        result = gated(self, trajectory, stop_on_termination)
+        top = not self._depth
+        if top:
+            self._sending_checked = state == "issued" and row["collision_aware"]
+        try:
+            result = gated(self, trajectory, stop_on_termination)
+        finally:
+            if top:
+                self._sending_checked = None
         steps = self._lifecycle.sent_steps - before
         code = result.error.code if result.error is not None else None
         outcome = "completed" if result.ok else "cancelled" if code is ErrorCode.CANCELLED else "episode_ended" if result.truncated else "failed"

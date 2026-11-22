@@ -18,7 +18,10 @@ holds the outcome only. An episode whose search validated motions, or that asked
 planner that checks collisions, has a part ``motion`` (framework 0.19.0): what
 each validation said, every request to that planner with its verdict, and
 every trajectory that was sent with how it ended; an episode without such
-rows has no such part.
+rows has no such part. Since framework 0.21.2 every action of an episode has
+a row of its own, and the part restates them too (``actions``): the tool, the
+control steps it sent, how it ended, and whether what it sent was a path that
+planner issued, with the control steps counted on such paths and off them.
 
 Everything is read from the public record of the episode (its
 ``record.jsonl``), or from an export of it, which is made from the public
@@ -51,7 +54,8 @@ LISTED = 40  # entries of a list that a digest keeps
 EXECUTED_PREFIX = "executed-"  # the table of the executions of one skill: executed-<skill>.csv
 CELL = 60  # characters of a text in a cell of that table
 _SKILL = re.compile(r"[a-z][a-z0-9_]{0,59}")
-MOTION_EVENTS = ("motion_plan", "motion_execution")  # the rows of the planner that checks collisions (framework 0.19.0)
+# The rows of the planner that checks collisions (framework 0.19.0) and the row of every action (framework 0.21.2).
+MOTION_EVENTS = ("motion_plan", "motion_execution", "action_execution")
 
 
 def _cut(value: Any) -> str | None:
@@ -252,7 +256,9 @@ def _motion(told: Mapping[str, Any]) -> dict[str, Any] | None:
 
     ``validations``: what each validation of a first step said, by search. ``plans``: every request to the planner
     that checks collisions, with its verdict. ``executions``: every trajectory that was sent, whether that planner
-    issued it, whether it was checked at all, and how it ended. Each entry restates named fields of one public row.
+    issued it, whether it was checked at all, and how it ended. ``actions`` (framework 0.21.2): every action that was
+    asked, the control steps it sent, how it ended and whether what it sent was a path that planner issued. Each entry
+    restates named fields of one public row.
     """
     validations: list[dict[str, Any]] = []
     for row in told["planner"]:
@@ -282,7 +288,12 @@ def _motion(told: Mapping[str, Any]) -> dict[str, Any] | None:
         for row in told.get("motion") or ()
         if row.get("event") == "motion_execution"
     ]
-    if not validations and not plans and not executions:
+    actions = [
+        {"at_step": row.get("step_index"), **{name: row.get(name) for name in ("action", "steps", "outcome", "checked_path", "action_completed", "error_code") if name in row}}
+        for row in told.get("motion") or ()
+        if row.get("event") == "action_execution"
+    ]
+    if not validations and not plans and not executions and not actions:
         return None
 
     def counted(rows: list[dict[str, Any]], name: str) -> dict[str, int]:
@@ -300,7 +311,18 @@ def _motion(told: Mapping[str, Any]) -> dict[str, Any] | None:
             "plans": counted(plans, "status"),
             "executions": counted(executions, "outcome"),
             "unchecked_executions": sum(1 for row in executions if row["collision_aware"] is not True),
+            **(
+                {
+                    "actions": counted(actions, "outcome"),
+                    "control_steps_on_checked_paths": sum(int(row.get("steps") or 0) for row in actions if row.get("checked_path") is True),
+                    "control_steps_not_on_checked_paths": sum(int(row.get("steps") or 0) for row in actions if row.get("checked_path") is not True),
+                }
+                if actions
+                else {}
+            ),
         },
+        # Framework 0.21.2. An episode recorded before it has no such rows and its digest is what it was.
+        **({"actions": actions[: 8 * LISTED], "actions_omitted": max(0, len(actions) - 8 * LISTED)} if actions else {}),
     }
 
 

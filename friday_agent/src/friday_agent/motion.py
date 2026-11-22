@@ -253,7 +253,7 @@ class _Post:
 
     def post_json(self, path: str, payload: Mapping[str, Any]) -> dict[str, Any]:
         fault = self._owner.fault
-        if fault is not None and fault.silent(carried=bool(self._owner._carried)):
+        if fault is not None and fault.silent(carried=bool(self._owner._carried), hand=self._owner._hand):
             # A registered fault of the interface (:mod:`friday_agent.interface_fault`, host-only): the request is not
             # sent, the registered time passes, and what is raised is what the transport raises for a request that got
             # no answer in time. The text names the host, so it is withheld from a program like that of every timeout.
@@ -294,6 +294,9 @@ class MotionProvider(CuRoboProvider):
         # A registered fault of the interface for this episode, or None (:mod:`friday_agent.interface_fault`): host-only,
         # set by the host that builds the episode. Without one every request is sent.
         self.fault: Any = None
+        # Where the hand is at the start of the plan that is being asked for, when the plan starts where the arm is
+        # (framework 0.22.0): told to a registered fault and to nothing else. None for a plan that starts elsewhere.
+        self._hand: tuple[float, float, float] | None = None
 
     @contextlib.contextmanager
     def extended(
@@ -323,6 +326,20 @@ class MotionProvider(CuRoboProvider):
         finally:
             self._carried, self._absent, self._hold, self._observed = before
 
+    def _hand_of(self, robot_state: RobotState, arm: str) -> tuple[float, float, float] | None:
+        """Where the hand is at the start of a plan: the measured pose of the end effector, for a plan from where the arm is.
+
+        A plan that starts from another configuration (``observed_joints`` travels with it) is a statement about a state
+        that is not the present one, and the state handed to the client still carries the measured pose: nothing is told.
+        """
+        if self._observed is not None:
+            return None
+        try:
+            position = [float(value) for value in robot_state.end_effector_poses[arm].position]
+        except (AttributeError, KeyError, TypeError, ValueError):
+            return None
+        return (position[0], position[1], position[2]) if len(position) == 3 and all(math.isfinite(value) for value in position) else None
+
     def _base_payload(self, state: RobotState, context: RobotPlanningContext, scene: PlanningScene | None = None) -> dict[str, object]:
         self._removed = 0
         if scene is not None and self._absent:
@@ -349,6 +366,7 @@ class MotionProvider(CuRoboProvider):
     def _plan(self, robot_state: RobotState, target: Pose | np.ndarray, **options: Any) -> PlanResult:
         self._sent = None
         self._answer = {}
+        self._hand = self._hand_of(robot_state, str(options.get("arm", "primary")))
         try:
             result = super()._plan(robot_state, target, **options)
         except _EmptyScene:

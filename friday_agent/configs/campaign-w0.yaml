@@ -362,6 +362,20 @@ development_clock:
       waiting_counts_once_started: true
       previous_clock_preserved: true
       charges_and_history_retained: true
+    # The user's instruction of 2026-11-22 to Agent B (PROJECT.md D63): round 16 as it stands is kept as 16A and the
+    # work goes on as round 16B (`closed_loop.held_state_handoff`). The development clock counts 16B as its seventeenth
+    # round: two episodes of the baseline under the new framework in the situation that makes a skill end with the
+    # bottle held, ten for each of at most two hand-overs, the rest in reserve. Eight hours. Round 16's window and
+    # every charge of 16A stay in the ledger as they are. Registered before collection.
+    - round: 17
+      date: "2026-11-22"
+      hours: 8
+      development_episodes: 26
+      starts_at: earlier_of_first_actor_session_or_development_reset_after_readiness_checkpoint
+      preparation_counts: false
+      waiting_counts_once_started: true
+      previous_clock_preserved: true
+      charges_and_history_retained: true
 
 # Runbook, section 4, kept by the user's instruction of 2026-11-14 (item 4): after development
 # the frozen checks have 120 minutes and the final report 60, each counted from entering the
@@ -1359,6 +1373,81 @@ closed_loop:
     per_episode_limits:
       step_budget: 4500
       perception_requests_per_episode: 450
+    limits_equal_for_compared_bundles: true
+    session_started_by_a_bundle: false
+  # The user's instruction of 2026-11-22 to Agent B (PROJECT.md D63; in full in docs/agents/agent-b.md B-0102): round 16
+  # as it stands is 16A, its result stands, and neither version is committed before the user's review. Round 16B checks
+  # the hand-off with the bottle held on the CPU first, starting from the round-15 baseline; fixes and versions apart a
+  # generic defect of an interface or of the record that keeps the hand-off from being tested; lets the actor diagnose
+  # and revise from public evidence, the choice and its rule the actor's; registers what counts as evidence before
+  # validation; and compares the frozen bundle with the round-15 baseline on fresh, matched starts under the same
+  # limits, with regressions on both existing tasks. What the framework adds is engineering: the row of every action
+  # (0.21.2) and a second registered fault of an interface (0.22.0); no interface of a program and no collision model
+  # changes.
+  held_state_handoff:
+    round: 17
+    known_as: "16B"
+    date: "2026-11-22"
+    tasks: ["libero_goal_swap:0", "libero_goal_swap:2"]
+    plans: [drawer-collection, bottle-on-cabinet-collection]
+    source_package: the_registered_package_of_round_15
+    previous_settings: kept_unless_explicitly_changed
+    previous_experiment_records: kept_intact
+    round_16_as_it_stands: preserved_as_16A_and_kept_reproducible
+    result_of_16A: stands
+    freezing_or_committing_round_16_as_the_final_milestone: held_off
+    implementation_and_harness_model: {model: claude-fable-5-2, effort: max}
+    if_that_model_is_unavailable: pause_and_tell_the_user_before_switching_models
+    experimental_actor: {model: claude-opus-5-5, effort: xhigh, route: the_existing_team_subscription}
+    cumulative_token_limit: 15000000
+    same_ledger_including_all_16A_charges: true
+    reported_balance_entering_16B: 3770333
+    generative_model_calls_during_episodes: false
+    handoff_checked_on_the_cpu: "first"
+    cpu_check_starts_from: the_round_15_baseline
+    cpu_check_traces:
+      - what_the_skill_returns_when_it_ends_with_the_bottle_still_in_the_gripper
+      - what_the_next_planner_invocation_can_observe
+      - which_actions_it_can_actually_consider
+      - a_handoff_within_the_same_episode_apart_from_a_fresh_program_on_the_same_camera_frame
+      - whether_cancellation_retains_its_meaning_through_the_caller
+    generic_interface_or_recording_defects: fixed_and_versioned_separately
+    newly_selected_carried_paths: validated_by_curobo_from_the_measured_arm_pose_with_the_bottle_attached
+    collision_model: fixed
+    collision_model_calibration: kept_separate_from_this_comparison
+    actor_instruction: >-
+      Review the execution records and identify where your skills or plans cease to match what the robot observes.
+      Revise your model so the robot can continue from the state it actually reaches, complete the task when
+      feasible, and protect objects throughout execution. Explain the evidence for each change and state your
+      testable expectations before running it.
+    actor_instruction_source: the_users_sentence_of_round_16_unchanged_no_new_actor_facing_words_were_given
+    actor_is_given: [the_task, the_documented_interfaces, the_public_development_records_allowed_by_the_protocol]
+    kept_out_of_the_actor_workspace: [our_diagnosis, host_feasibility_checks, validation_cases]
+    the_actors_decision: [retain_the_grasp, put_the_bottle_down_safely, reconsider_an_earlier_candidate, generate_new_ones, stop]
+    candidate_reuse_and_search_expansion: questions_for_us_to_evaluate
+    the_choice_and_the_rule_for_making_it: left_to_the_actor
+    evidence_registered: before_validation
+    revised_bundle: frozen_for_the_checks
+    comparison: with_the_round_15_baseline_on_fresh_matched_starts_under_the_same_limits
+    regressions: included_for_both_existing_tasks
+    recorded_of_a_handoff:
+      - whether_a_held_state_handoff_actually_occurred
+      - what_the_planner_knew_at_that_point
+      - which_candidates_it_considered
+      - what_it_executed
+    candidates_tracked_by: [object_binding, physical_location]
+    a_regenerated_coordinate_is_distinguishable_from_a_reused_candidate: true
+    reported_separately: [benchmark_completion, object_protection_throughout_execution, the_agents_completion_declaration]
+    a_handoff_that_never_occurs: marks_the_capability_untested_even_if_the_task_succeeds
+    user_notified_before: [model_sessions, gpu_runs]
+    final_report: [what_changed_in_the_harness, what_friday_changed_from_experience, which_decisions_the_frozen_runs_actually_exercised]
+    brought_back_for_review_before_committing_either_version: true
+    engineering_of_this_version:
+      - every_action_that_sends_control_steps_is_a_row_of_the_record
+      - a_registered_fault_of_an_interface_the_checking_planner_silent_once_a_carried_thing_was_carried_away
+    engineering_changes_the_collision_model_or_an_interface_of_a_program: false
+    a_fault_of_an_interface_is_in_a_public_record_or_a_bundle: false
+    per_episode_limits: {step_budget: 4500, perception_requests_per_episode: 450}
     limits_equal_for_compared_bundles: true
     session_started_by_a_bundle: false
 

@@ -467,11 +467,14 @@ def test_the_public_record_says_which_functions_of_the_program_made_each_call(tm
         "call_origin",
         "call_origin",
         *["step"] * 4,
+        "action_execution",  # framework 0.21.2: every action ends with a row of its own
         "call_origin",
         *["step"] * 4,
+        "action_execution",
         "program_end",
         "episode_end",
     ]
+    assert [(row["call_index"], row["action"], row["steps"]) for row in events_named(rig, "action_execution")] == [(2, "move_to_joints", 4), (3, "go_home", 4)]
     assert [row["step_index"] for row in told] == [0, 0, 4]
 
 

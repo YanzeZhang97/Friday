@@ -9,6 +9,7 @@ the session is a stand-in.
 
 from __future__ import annotations
 
+import dataclasses
 import json
 
 import numpy as np
@@ -348,3 +349,63 @@ def test_what_carries_nothing_is_answered_while_the_planner_is_silent_for_what_i
 
 def test_a_client_has_no_fault_unless_one_is_given():
     assert provider(Session()).fault is None
+
+
+# ------------------------------------------------------------------------- the second kind (framework 0.22.0)
+def _away(until: str = "end_of_skill"):
+    from friday_agent.interface_fault import InterfaceFault, InterfaceFaultSpec
+
+    spec = InterfaceFaultSpec.from_mapping({"kind": "checking_planner_silent_once_carried_away", "until": until, "wait_s": 0.25, "away_m": 0.05, "note": "a test"})
+    one = InterfaceFault(spec, sleep=lambda seconds: None)
+    one.note({"kind": "step_start", "index": 0, "skill": "relocate"})
+    return one
+
+
+def state_at(x: float, y: float, z: float) -> RobotState:
+    return dataclasses.replace(state(), end_effector_poses={"primary": Pose(position=np.array([x, y, z]), quaternion_wxyz=np.array([0.0, 1.0, 0.0, 0.0]), frame="robot_base")})
+
+
+def test_the_fault_is_told_where_the_hand_is_and_the_planner_is_silent_once_the_thing_was_carried_away():
+    session = Session(planned(), planned(), planned())
+    one = provider(session)
+    one.fault = _away()
+
+    with one.extended(carried=[BOTTLE], hold_orientation=True):
+        carry = one.plan_to_pose(state_at(0.46, -0.05, 0.27), goal(), scene=scene(), context=context())  # over where it was taken
+        lowered = one.plan_to_pose(state_at(0.61, 0.25, 0.27), goal(), scene=scene(), context=context())  # carried away: no answer
+        back = one.plan_to_pose(state_at(0.61, 0.25, 0.27), goal(), scene=scene(), context=context())
+    free = one.plan_to_pose(state_at(0.61, 0.25, 0.27), goal(), scene=scene(), context=context())  # nothing carried: answered as ever
+
+    assert (carry.ok, lowered.ok, back.ok, free.ok) == (True, False, False, True) and len(session.asked) == 2
+    assert (lowered.diagnostics["motion"]["status"], lowered.diagnostics["motion"]["kind"]) == ("unknown", "timeout")
+    told = one.fault.told()
+    assert told["started"] == {"request": 2, "step": 0, "skill": "relocate", "hand_away_m": 0.3354} and told["first_carried_at"] == [0.46, -0.05, 0.27]
+    assert (told["requests"], told["silenced"]) == (4, 2)
+
+
+def test_a_plan_that_starts_from_another_configuration_tells_no_hand_and_starts_nothing():
+    # The state handed to the client then still carries the measured pose of the hand, which is not where that plan starts.
+    session = Session(planned(), planned(), planned())
+    one = provider(session)
+    one.fault = _away()
+
+    with one.extended(carried=[BOTTLE], observed_joints={"primary": [0.0] * 7}):
+        first = one.plan_to_pose(state_at(0.46, -0.05, 0.27), goal(), scene=scene(), context=context())
+        elsewhere = one.plan_to_pose(state_at(0.61, 0.25, 0.27), goal(), scene=scene(), context=context())
+    with one.extended(carried=[BOTTLE]):
+        measured = one.plan_to_pose(state_at(0.61, 0.25, 0.27), goal(), scene=scene(), context=context())  # the first request that tells a hand
+
+    assert (first.ok, elsewhere.ok, measured.ok) == (True, True, True) and len(session.asked) == 3
+    assert one.fault.told()["started"] is None and one.fault.told()["first_carried_at"] == [0.61, 0.25, 0.27]
+
+
+def test_the_first_kind_is_what_it_was_with_a_client_that_tells_the_hand():
+    session = Session(planned())
+    one = provider(session)
+    one.fault = _silencing()
+
+    with one.extended(carried=[BOTTLE]):
+        first = one.plan_to_pose(state_at(0.46, -0.05, 0.27), goal(), scene=scene(), context=context())
+
+    assert first.ok is False and session.asked == []
+    assert one.fault.told() == {"started": {"request": 1, "step": 0, "skill": "relocate"}, "ended": None, "requests": 1, "silenced": 1}

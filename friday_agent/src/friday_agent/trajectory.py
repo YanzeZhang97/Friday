@@ -537,6 +537,7 @@ def export_trajectory(
             recomputed=bool(recomputed),
             planned=bool(planner_rows),
             origins=any(row.get("event") == "call_origin" for row in others),
+            actions=any(row.get("event") == "action_execution" for row in others),
         ),
         encoding="utf-8",
     )
@@ -802,6 +803,7 @@ def _readme(
     recomputed: bool = False,
     planned: bool = False,
     origins: bool = False,
+    actions: bool = False,
 ) -> str:
     height, width = run["camera_size"]
     code = (
@@ -849,6 +851,19 @@ def _readme(
             "`call_index` (the call of `INDEX.md`), `tool`, and `by`, the functions that were on the call stack, the "
             "outermost first, each with the line of `source/program.py` it was at. A call from the top level of the "
             "source has no such row |\n"
+        )
+    if actions:
+        # Framework 0.21.2: every action is a row, also one that sent no trajectory.
+        monitor_rows += (
+            "| `trace/other-events.jsonl`, rows `action_execution` | one row at the end of every call of a tool that sends "
+            "control steps (`move_to_pose`, `move_to_joints`, `execute_trajectory`, the gripper tools, `go_home`, `step`): "
+            "`action` (the tool), `call_index`, `steps` (the control steps sent while it was open: its own, those of whatever "
+            "it called underneath, and the steps the arm was held for after a declaration made during it), "
+            "`outcome` (`completed`, `cancelled`, `episode_ended`, `failed` with `error_code`, `raised` with "
+            "`exception_type`), for a cancelled or ended action `action_completed` (whether the tool had reached its own "
+            "end), and `checked_path`: true only when what was sent is a path the planner that checks collisions issued. "
+            "A servo of the joints, a straight line between two configurations, the gripper and a single step are not "
+            "checked against the scene: their rows say `checked_path` false |\n"
         )
     return f"""# How to read this episode
 

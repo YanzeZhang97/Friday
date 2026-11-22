@@ -255,8 +255,21 @@ def test_a_digest_tells_what_was_validated_planned_and_sent_and_a_digest_without
     assert isinstance(motion["validations"][0]["search"], int) and isinstance(motion["validations"][0]["at_step"], int)
     assert motion["plans"] == [{"at_step": motion["plans"][0]["at_step"], "status": "refused", "kind": "goal_scene_collision", "carried": 1, "absent": 1, "hold_orientation": True, "start": "given", "waypoints": None, "planned_waypoints": None, "duration_s": None, "max_orientation_deviation_deg": None}]
     assert motion["executions"] == [{"at_step": motion["executions"][0]["at_step"], "issued": True, "collision_aware": True, "planner": "curobo_v2_pose", "within": None, "outcome": "cancelled", "steps": 20, "waypoints": 52, "waypoints_not_sent": 32}]
-    assert motion["counts"] == {"validations": {"validated": len(motion["validations"])}, "plans": {"refused": 1}, "executions": {"cancelled": 1}, "unchecked_executions": 0}
-    assert "motion" not in evidence_digest(_planned_episode(tmp_path, "plain"))
+    # Framework 0.21.2: every action of the episode is restated too, with the control steps on checked paths and off them.
+    assert motion["counts"] == {
+        "validations": {"validated": len(motion["validations"])}, "plans": {"refused": 1}, "executions": {"cancelled": 1}, "unchecked_executions": 0,
+        "actions": {"completed": len(motion["actions"])}, "control_steps_on_checked_paths": 0, "control_steps_not_on_checked_paths": sum(item["steps"] for item in motion["actions"]),
+    }
+    assert motion["actions"] and motion["actions_omitted"] == 0
+    assert all(set(item) == {"at_step", "action", "steps", "outcome", "checked_path"} and item["checked_path"] is False for item in motion["actions"])
+    # An episode that asked the checking planner nothing has, since 0.21.2, the rows of its actions and nothing else in the part;
+    # a record that holds no such rows at all (every record made before 0.21.2) has no such part: its digest is what it was.
+    plain = _planned_episode(tmp_path, "plain")
+    only_actions = evidence_digest(plain)["motion"]
+    assert (only_actions["validations"], only_actions["plans"], only_actions["executions"]) == ([], [], []) and only_actions["actions"]
+    record = plain / "record.jsonl"
+    record.write_text("".join(line for line in record.read_text(encoding="utf-8").splitlines(keepends=True) if '"action_execution"' not in line), encoding="utf-8")
+    assert "motion" not in evidence_digest(plain)
     # The same from an export of the episode.
     exported = tmp_path / "export"
     export_trajectory(tmp_path / "public" / "validated", exported)

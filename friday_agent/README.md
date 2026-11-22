@@ -242,6 +242,44 @@ steps before the close; the same change inside the shared skill of the drawer ta
 perception is synchronous, so nothing here shows a response in wall-clock time. See "Round 10" (two sections) and
 `records/2026-11-16-round-10/report.md`.
 
+**Addition, 2026-11-22 16:29 CST, by Agent B (operator): the user has reviewed round 16; 16A and 16B are committed as two
+separately identifiable milestones, and the next round starts from 16B.** The user's decisions (PROJECT.md D64; in full
+in `docs/agents/agent-b.md` B-0106): the baseline of 16B was read as intended (session 0019 was round 15's hand-over;
+16B was a fresh attempt from it), and **6 of 9 against 8 of 9 is reported as the matched comparison between round 15
+and round 16B**; the revision's two successful descents count as completed placements with objects protected, the
+registered outcome standing together with its limitation (after the motion service gave no answer, the skill used its
+earlier check and a fresh view of the landing spot and commanded a straight descent; that final segment had no fresh
+cuRobo verification, and the actor had not been given a requirement to obtain one); 16A's report carries a dated
+correction (its `duration_s` figures are planned trajectory durations and cannot support a claim about planner compute
+time). The commits: **16A is `b440a8a`** (framework 0.21.1 and `records/2026-11-21-round-16/`, exactly as snapshotted
+on 2026-11-22 07:34:10 CST before 16B began; Agent A's work, committed by Agent B at the user's word), and **16B is the
+commit after it** (framework 0.21.2 and 0.22.0, `records/2026-11-22-round-16B/`, this file, `PROJECT.md`, Agent B's
+log, and the dated correction in 16A's report). Neither holds a run directory, a session record, a registration, a
+case, a definition of a change or a fault, or an evaluation of the host. The next round's question, in the user's
+words: "one planning loop that handles ordinary execution and the state left behind when a skill ends early"; a
+generic check-only interface for a proposed short segment is approved if the existing interface cannot give it, to be
+versioned and tested on its own and given equally to both bundles. Nothing of that round is run yet at the time of
+this addition.
+
+**Addition, 2026-11-22 13:42 CST, by Agent B (operator): round 16B has run (framework 0.22.0 and its records uncommitted;
+round 16 below is kept as it was and is called 16A).** The user's instruction of 2026-11-22 (PROJECT.md D63): keep 16A
+reproducible and uncommitted, check on the CPU what happens when a skill ends with the bottle still in the gripper, let
+the actor diagnose and revise from public evidence, register the evidence before validation, and compare with round
+15's hand-over on fresh, matched starts. 16A was snapshotted with digests and its fourteen validation runs replay on
+the CPU row for row. Two framework versions, each on its own: 0.21.2 (every action that sends control steps leaves a
+row) and 0.22.0 (a second host-only fault of an interface, which makes the baseline end a skill holding the bottle).
+One actor session (0022: 321,275 budget tokens; cumulative 11,550,942 of 15,000,000, 3,449,058 left). On eighteen
+registered validation runs: **complete tasks with object protection, baseline 6 of 9, revision 8 of 9**; the two
+cases of difference are the new situation, where **the baseline handed the bottle back to the planner, had no
+candidate to consider and stopped holding it**, although a checked path to its chosen place and to every other
+earlier candidate existed, and **the revision did not hand it back: it set the bottle down inside the skill with a
+descent that the checking planner did not issue**. So continuing from a held-state hand-off is untested for the
+revision in every registered case; in a supplementary probe added by the operator (the place taken during the carry)
+it handed the bottle back too and also had nothing to do with it. No candidate of either bundle is reused: all are
+generated again from the current frame. See "Round 16B: the hand-off with the bottle held" and
+`records/2026-11-22-round-16B/report.md`. The motion service and PyRoki are stopped; SAM3 is left running. Nothing
+after `40e0711` is committed: 16A and 16B both wait for the user's review.
+
 **Addition, 2026-11-22 04:45 CST, by Agent A (operator): round 16 has run (framework 0.21.1 and its records
 uncommitted).** The user's instruction of 2026-11-21, 20:23 CST (PROJECT.md D62): check the interfaces on the CPU before
 the learning session, let the actor diagnose from public failure records under the user's new sentence, freeze, and
@@ -5473,6 +5511,113 @@ The motion service and PyRoki (started after a notice at 21:21 on 2026-11-21) we
 2026-11-22; SAM3 left running. Whole suite after the last run: 3241 passed, 1 skipped (04:28:27 to 04:31:22 CST). `ruff` clean; code hash
 `f616c7f63935...`, that of every validation run. Framework 0.20.1 to 0.21.1 and the records of round 16 are not
 committed.
+
+## Round 16B: the hand-off with the bottle held, 2026-11-22 (framework 0.22.0)
+
+Agent B, operator (PROJECT.md D63; the whole instruction of 2026-11-22 is in `docs/agents/agent-b.md` B-0102). Round 16
+stays as it was and is called 16A from here on: its code, records and ledger entries were snapshotted with digests before
+anything changed, and its fourteen validation runs replay on the CPU row for row. The actor-facing instruction is 16A's
+sentence, unchanged. The host's numbers stay on the host; the public report is `records/2026-11-22-round-16B/report.md`.
+**Neither 16A nor 16B is committed: both wait for the user's review.**
+
+### 1. Ledger, sessions, windows, models
+
+Development round 17 of the ledger, known as 16B (lines 269 to 271; eight hours, 26 episodes; 12 used). One actor
+session, `claude-opus-5-5` at `xhigh` on the subscription route, status ok, reconciled: **0022**, 08:32:11 to 08:44:23
+CST, 321,275 budget tokens. Cumulative **11,550,942 of 15,000,000, 3,449,058 left**. Frozen checks: phase A and the
+probe in the first window (from 10:38:14 CST), phase B after the one reopening registered in advance (11:54:23). The
+operator's session ran on Claude Fable 5.2; the actor's model did not change; no model was called during any episode.
+
+### 2. The hand-off checked on the CPU, and the framework
+
+A recorded episode is run again on the CPU inside the framework's own runner (real workers, planner, gate, API and
+frozen bundle; a stand-in simulator serves the recorded observations and provider answers), and one thing is staged at
+one moment. For the baseline (round 15's hand-over), with the checking planner silent once the bottle had been carried
+away: the shared skill returns `failed` with the bottle held and no reason; the next observation's fact says a bottle
+is in the hand (the program's memory of its grasp and a gripper reading; no look confirms it); every candidate
+generator returns nothing, so the search ends with no sequence and the episode ends with the bottle in the gripper. A
+program started fresh on the same frame says the hand is empty: the grasp history is in the program's memory only. A
+cancel keeps its meaning down to the tool's result; the task's code loses it in the last unchecked centimetres of a
+set-down and never returns `cancelled`. No generic defect of an interface was found.
+
+Framework **0.21.2** (generic, a fix of the record): every top-level call of a tool that sends control steps ends with
+a row `action_execution` (tool, control steps, how it ended, whether the steps followed a path the checking planner
+issued); the compact evidence restates the rows. **0.22.0**: a second kind of host-only fault of an interface,
+`checking_planner_silent_once_carried_away` (the first carried path of a skill is answered; requests that name a
+carried thing get no answer once the hand has carried it away, until the skill ends), because round 15's fault cannot
+make the baseline end a skill holding the bottle; and the round's terms. The motion service, the planner, the skill
+model and the skill package are byte for byte 16A's; the collision model was not touched.
+
+### 3. The registration
+
+Written before any episode or session: a bottle is in the gripper by the host's record of a control step; a held-state
+hand-off is a skill ending at such a step with the planner going on; candidates are tracked by object binding and by
+physical location (identical key; same thing and place with a new key; another binding at an earlier place; new place),
+and counted as reused only when the source can hand back a candidate from its memory of an earlier search and the rows
+show it did; benchmark completion, object protection throughout and the completion declaration are reported apart; a
+run without a hand-off leaves that capability untested whatever its outcome.
+
+### 4. The session and development
+
+The actor was given the baseline to start from, the public development records the protocol allows (among them the
+baseline's two runs of the new situation), the interfaces and the user's sentences; not the CPU check, any host
+evaluation, the cases, 16A's two later hand-overs, or the part of the instruction that says what is evaluated. **It did
+not add a skill that starts from a held bottle.** It added `place_descend`: after an unanswered checked way down at the
+place, one straight unchecked move down, only with the hand over the place, the search's own validation of that descent
+and a fresh frame showing the footprint free; never after a refusal or a cancel. It also made its fact `placed` list
+only relocations that placed, and named a missing interface (a check-only call for a given short segment). Ten
+development runs: nine complete tasks; in the second task's fault case the bowl tilted during the unchecked put-back,
+as for the baseline. No condition for a second session was met; the hand-over was frozen as handed over.
+
+### 5. Validation on new starts (eighteen registered runs and two probe runs, all valid, no model call)
+
+Three starts never run, audited or handed to a role before, chosen by the registered rule. B is the baseline (round
+15's hand-over, frozen again under 0.22.0), V the hand-over of session 0022. Nine registered cases, B then V on each:
+the unchanged one-bottle, two-bottle and second-task starts; the new situation h in both tasks; 16A's fault case c in
+both tasks; each bundle's own cases a and b.
+
+- **The three unchanged starts**: both bundles complete, command for command the same (1,710, 2,930 and 990 control
+  steps). The regressions on both existing tasks hold.
+- **h, the planner silent once the bottle was carried away** (both tasks): **B ended its skill holding the bottle**, its
+  fact said so, the next search had no candidate, and the episode ended without a declaration with the bottle in the
+  gripper. From that held pose the live checking planner validated a path to the chosen place and to all five other
+  earlier candidates. **V did not hand the bottle back**: its `place_descend` sent 30 and 13 control steps that the
+  checking planner did not issue, set the bottle down, and the task completed.
+- **c, a and b**: both bundles completed c, a and b in the earlier task with objects protected, command for command the same
+  (2,690, 2,810 and 4,030 control steps): in a and b they put the bottle back, searched again and placed it, and both
+  case assumptions held from the actual held pose. In c of the second task both reached and declared the goal and
+  tilted the bowl during the unchecked put-back, as in 16A; neither bundle's own account sees it. V's one difference
+  there: its fact `placed` judged the second relocation as predicted where B's judged it failed (one revision, not two).
+- **Complete tasks with objects protected: B 6 of 9, V 8 of 9.** Reported apart, as registered: benchmark
+  completion B 7, V 9; object protection throughout B 7, V 8; declaration correct B 9, V 9.
+- **The held-state hand-off**: it occurred for B in two registered cases and for V in none, so for V the capability of
+  continuing from a hand-off is **untested** in every registered case. **The probe**, added by the operator from the
+  actor's own expectations and reported apart (the chosen place taken by the bowl while the bottle is carried, then no
+  answer): V's descent was withheld ("footprint occupied"), it returned holding the bottle, its next search had no
+  candidate, and it stopped holding it, as B did; from that pose one earlier candidate and the place the bottle came
+  from were reachable on validated paths.
+- **Candidates**: the generators are the same functions in B and V, and neither can hand back a candidate of an earlier
+  search: every candidate at an earlier place was regenerated from the current frame. No candidate came
+  back under its old key; after a failure the pool was generated again, and in b the place chosen next was a place of
+  the first search generated again for the same bottle.
+
+### 6. What the round shows, and its limits
+
+Shown: what a hand-off with the bottle held looks like for the baseline (status `failed`, one remembered fact, no
+candidate, a stop holding the bottle), on the CPU and in frozen runs; that the actor answered it by putting the bottle
+down inside the skill, which completed both runs of the situation; that its remaining held ending has no continuation
+(the probe). Not shown: any continuation from a held state (no skill of either bundle starts from a held bottle); any
+reuse of an earlier candidate; that the unchecked descent is safe beyond the cases run (its safety rests on the
+actor's own footprint check, not on the collision model; one occupied place was run and it was withheld there); the
+unchecked put-back still tilted the bowl in the second task's fault case for both bundles. One run per case and
+bundle; nothing about real time.
+
+### 7. Services, tests, state
+
+The motion service and PyRoki (started after a notice at 08:02) were stopped at 13:36:31 CST; SAM3 left running. Whole
+suite after the last run: 3382 passed, 1 skipped (13:36:54 to 13:40:02 CST). `ruff` clean; code hash
+`4842ee4c65a3...`, that of every run of the round. Framework 0.21.2 and 0.22.0 and the records of round 16B are not
+committed, and neither are framework 0.20.1 to 0.21.1 and the records of round 16A: both wait for the user's review.
 
 ## Operating a round: what an operator needs (as of 0.10.0, 2026-11-15)
 

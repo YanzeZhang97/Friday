@@ -85,8 +85,11 @@ def test_an_episode_runs_one_program_and_records_how_it_ended(tmp_path):
         "sent_steps": 6,
         "recoveries_used": 0,
     }
-    assert [row["record"] for row in rig.recorder.rows] == ["reset", "event", *["step"] * 4, "event", "event"]
-    assert [row["event"] for row in rig.recorder.events] == ["run_manifest", "program_end", "episode_end"]
+    # Framework 0.21.2: the action the program made is a row of its own, written when it ended.
+    assert [row["record"] for row in rig.recorder.rows] == ["reset", "event", *["step"] * 4, "event", "event", "event"]
+    assert [row["event"] for row in rig.recorder.events] == ["run_manifest", "action_execution", "program_end", "episode_end"]
+    action = _events(rig, "action_execution")[0]
+    assert (action["action"], action["steps"], action["outcome"], action["checked_path"]) == ("move_to_joints", 4, "completed", False)
     program = _events(rig, "program_end")[0]
     assert (program["ok"], program["error"], program["stdout"]) == (True, None, "moved True\n")
     assert dict(program["result"]) == {"moved": True, "steps": 4}
@@ -111,9 +114,12 @@ def test_a_monitored_run_ends_on_the_confirmed_declaration_of_its_monitor(tmp_pa
     assert [row["event"] for row in rig.recorder.events] == [
         "run_manifest",
         "monitor_request",
+        "action_execution",  # framework 0.21.2: the action the declaration came in, told as ended by the episode
         "program_end",
         "episode_end",
     ]
+    action = _events(rig, "action_execution")[0]
+    assert (action["action"], action["steps"], action["outcome"], action["action_completed"]) == ("move_to_joints", 4 + 2, "episode_ended", True)
 
 
 @pytest.mark.parametrize(
@@ -337,7 +343,8 @@ def test_a_record_that_cannot_be_written_invalidates_that_episode_only(tmp_path)
     assert report.invalid_reasons == ("record_failed",)
     assert [failure["kind"] for failure in report.host_failures] == ["public_record_failed"]
     assert report.sealed["termination_reason"] == "host_fault"
-    assert [row["event"] for row in rig.recorder.events] == ["run_manifest", "episode_end"]
+    # The row of the action was written before the row that failed (framework 0.21.2).
+    assert [row["event"] for row in rig.recorder.events] == ["run_manifest", "action_execution", "episode_end"]
     assert rig.sink.final == {"task_success": False, "native_steps": 6}
     assert tells_nothing_of_the_record(rig.recorder.rows, report.sealed, report.invalid_reasons)
 

@@ -625,8 +625,70 @@ on its own (the user's instruction of 2026-11-21, PROJECT.md D62, item 2):
 
 A bundle frozen under 0.21.0 is, under 0.21.1, the bundle it was: nothing a
 program or an episode uses changed.
+
+Version 0.21.2 (2026-11-22) is a generic correction of the public record,
+versioned on its own (the user's instruction of 2026-11-22 to Agent B:
+"If a generic interface or recording defect prevents the handoff from being
+tested, fix and version it separately"; what is to be recorded of a
+hand-over includes "what it executed"):
+
+- **Every action is a row** (:mod:`friday_agent.api`). A trajectory that was
+  sent had a row (``motion_execution``); a servo of the joints
+  (``move_to_joints``), the gripper, ``go_home`` and a single ``step`` had
+  none, so that control steps were sent which no row named as a motion --
+  the gap named in the report of round 16, section 14, item 2 -- and a
+  trajectory sent inside another tool was told ``completed`` when the action
+  around it had been cancelled on its last step. Each call of one of the ten
+  tools that send control steps now ends with one row ``action_execution``:
+  the tool, the call it belongs to, the control steps it sent with whatever
+  it called underneath, how the action ended (``completed``, ``cancelled``,
+  ``episode_ended``, ``failed`` with the code of its error, ``raised`` with
+  the type of the exception), for a cancelled or ended action whether the
+  tool had reached its own end, and ``checked_path``: true only for a path
+  the checking planner issued that is sent as an action of its own. Nothing
+  is decided by the row: no result of a tool, no row that was written before
+  and nothing a program is given changes. The export of a record, the compact
+  evidence (:mod:`friday_agent.evidence`, ``motion.actions``) and the guide of
+  a skill model say what the row holds.
+
+A bundle frozen under 0.21.1 has, under 0.21.2, the program, the declaration,
+the monitor and the package it had; its bundle hash names the framework and is
+another. A run under 0.21.2 sends the control steps it sent under 0.21.1 and
+writes the same rows, with the row of each action added: checked by running
+recorded episodes of round 16 again on the CPU, row by row.
+
+Version 0.22.0 (2026-11-22) is what round 16B needs on the host side (the
+user's instruction of 2026-11-22 to Agent B, PROJECT.md D63: "trace what
+happens when a skill ends with the bottle still in the gripper", "If the
+handoff never occurs, mark that capability as untested"). Engineering, and
+nothing a program meets:
+
+- **A second registered fault of an interface**
+  (:mod:`friday_agent.interface_fault`),
+  ``checking_planner_silent_once_carried_away``. Round 15's fault is silent
+  from the first carried request of a skill, while the hand is still over the
+  place the thing was taken from; a bundle that can put the thing back there
+  never ends a skill holding it, and in round 16A none did. The second kind
+  leaves the first carried path of a skill alone: the first request that names
+  a carried thing while a skill executes fixes where the hand was, and from
+  the first such request made with the hand a registered horizontal distance
+  away from there every request that names a carried thing gets no answer,
+  until that skill has ended and been judged, or to the end of the episode.
+  The client tells the fault where the hand is for a plan that starts where
+  the arm is (:mod:`friday_agent.motion`) and tells it to nothing else. Like
+  the first kind it is the host's: configuration of a run, in no bundle, no
+  public row and no workspace, and it changes nothing of the planner or of a
+  request that is answered.
+- **The terms of round 16B** (``closed_loop.held_state_handoff``, and the
+  seventeenth round of the development clock: eight hours, twenty-six
+  episodes). Round 16 as it stands is 16A; its terms and its window are what
+  they were.
+
+A bundle frozen under 0.21.2 is, under 0.22.0, the bundle it was: no tool,
+text, planner, policy or collision model changed, and a run without a fault of
+the second kind is the run it was.
 """
 
-FRAMEWORK_VERSION = "0.21.1"
+FRAMEWORK_VERSION = "0.22.0"
 
 __all__ = ["FRAMEWORK_VERSION"]

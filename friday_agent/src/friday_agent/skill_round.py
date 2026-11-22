@@ -856,6 +856,14 @@ observed then. A skill without the entry is executed as before, and so is every 
   `motion_execution` (the digest, whether the checking planner issued it, whether it was checked at all, the
   steps sent, the waypoints not sent, how it ended: completed, cancelled, failed, the end of the episode). A
   motion that was planned without a check (a straight line between two configurations) is told as such.
+- Every action is a row `action_execution`, written when it ends: one for each call of a tool that sends control
+  steps (`move_to_pose`, `move_to_joints`, `execute_trajectory`, the gripper tools, `go_home`, `step`), with the
+  tool, the control steps sent while it was open (its own, those of whatever it called underneath, and the steps
+  the arm was held for after a declaration made during it), how it ended (`completed`,
+  `cancelled`, `episode_ended`, `failed`, `raised`), for a cancelled or ended action whether the tool had reached
+  its own end (`action_completed`), and `checked_path`: true only when what was sent is a path the checking
+  planner issued. A servo of the joints (`move_to_joints`), the gripper and a single step send control steps
+  that are not checked against the scene and that no trajectory row names: their action rows say so.
 - Every call of the planning service is a row `provider_call` of the provider `curobo`, with the time it took.
 
 ### 14.4 What a validation is not
