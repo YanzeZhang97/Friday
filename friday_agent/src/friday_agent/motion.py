@@ -30,6 +30,10 @@ What Friday adds, and nothing more (engineering, not something an actor learned)
   ``refused`` (the planner answered that there is none, with its kind), ``unknown`` (no answer, a timeout, a
   failure of the service, an answer that is no plan). A timeout is not a refusal: nothing is known of the motion.
   The client asks once; whether to ask again is the caller's decision.
+* **A check of a path somebody else chose** (:meth:`MotionProvider.check_path`, framework 0.23.0). Upstream's service
+  searches for a path of its own. A caller that already has one (a short straight piece) can ask whether it is free:
+  every point of it is put to the planner's own check of a configuration, with the same scene and the same carried
+  thing, and nothing is planned. The verdict has the same three words.
 
 What a validation is not. The scene is what the cameras show now: a surface nobody sees is not in it, and a path
 through unseen space is not checked there. A carried thing is as large and as placed as the plan says, and the
@@ -52,7 +56,11 @@ import numpy as np
 import requests
 from cap_harness.contracts import PlanningScene, PlanResult, PointCloud, Pose, RobotPlanningContext, RobotState
 from cap_harness.errors import ApiError, ErrorCode
-from cap_harness.providers.curobo.client import CuRoboProvider
+from cap_harness.providers.curobo.client import CuRoboProvider, _typed_service_failure
+from cap_harness.providers.http import ProviderHttpError
+from cap_harness.providers.wire import decode_numpy
+
+from friday_agent.motion_check import CHECK_PATH, MAX_POINTS
 
 CARRIED_SLOTS = 4  # the spheres of `attached_object` in the robot description cuRobo ships for the Panda
 MAX_THINGS = 4  # of one list: carried things, or things taken to be absent
@@ -198,7 +206,7 @@ def _refusal_body(details: Mapping[str, Any]) -> dict[str, Any] | None:
         return None
     if isinstance(detail, Mapping):
         told: dict[str, Any] = {"kind": detail.get("failure_kind") if isinstance(detail.get("failure_kind"), str) else "not_given"}
-        for name in ("start_state_feasible", "goal_state_feasible", "max_orientation_deviation_deg"):
+        for name in ("start_state_feasible", "goal_state_feasible", "max_orientation_deviation_deg", "first_infeasible_point", "points", "infeasible_points"):
             if type(detail.get(name)) in (bool, int, float):
                 told[name] = detail[name]
         return told
@@ -253,7 +261,10 @@ class _Post:
 
     def post_json(self, path: str, payload: Mapping[str, Any]) -> dict[str, Any]:
         fault = self._owner.fault
-        if fault is not None and fault.silent(carried=bool(self._owner._carried), hand=self._owner._hand):
+        # A registered fault is told whether the request asks for a plan or for the check of a proposed path (framework
+        # 0.23.0): the kinds registered so far are faults of the planner's search and leave a check alone.
+        asks = "check" if path == CHECK_PATH else "plan"
+        if fault is not None and fault.silent(carried=bool(self._owner._carried), hand=self._owner._hand, request=asks):
             # A registered fault of the interface (:mod:`friday_agent.interface_fault`, host-only): the request is not
             # sent, the registered time passes, and what is raised is what the transport raises for a request that got
             # no answer in time. The text names the host, so it is withheld from a program like that of every timeout.
@@ -383,3 +394,93 @@ class MotionProvider(CuRoboProvider):
         if error is not None:
             error = ApiError(code=error.code, message=error.message, recoverable=error.recoverable, details={**dict(error.details), "motion": told})
         return PlanResult(ok=False, error=error, diagnostics={**result.diagnostics, "motion": told})
+
+    # ------------------------------------------------------------------ a path somebody else chose (framework 0.23.0)
+    def check_path(
+        self,
+        robot_state: RobotState,
+        points: Any,
+        *,
+        arm: str = "primary",
+        scene: PlanningScene | None = None,
+        context: RobotPlanningContext | None = None,
+        pieces: Sequence[int] | None = None,
+    ) -> dict[str, Any]:
+        """Whether a path is free: ``points`` are the joint positions of ``arm`` at every point the arm would be asked
+        to be at, in order, from where ``robot_state`` has it. Asked once; nothing is planned and nothing moves.
+
+        Inside :meth:`extended` the request carries what the hand holds and leaves out what is taken to be absent,
+        as a plan does. ``pieces`` are the indices of the points at which a straight piece of the path ends (the last
+        point when it is not given): the answer says how far the hand leaves the straight line between the ends of a
+        piece. Returns the verdict as a plain mapping: ``status`` (``validated``, ``refused``, ``unknown``), the
+        ``kind`` of a refusal or of a missing answer, and what the service said with it.
+        """
+        self._sent = None
+        self._answer = {}
+        self._hand = self._hand_of(robot_state, arm)
+        nothing = {"carried_spheres": [], "absent_points_removed": 0}
+        try:
+            way = np.asarray(points, dtype=np.float64)
+        except (TypeError, ValueError):
+            way = np.zeros((0, 0))
+        if way.ndim != 2 or len(way) == 0 or not np.all(np.isfinite(way)) or len(way) > MAX_POINTS or scene is None or context is None:
+            return {"status": "unknown", "kind": "invalid_request", **nothing}
+        if arm not in robot_state.joint_positions or way.shape[1] != len(robot_state.joint_positions[arm]):
+            return {"status": "unknown", "kind": "invalid_request", **nothing}
+        ends = sorted({int(index) for index in (pieces if pieces is not None else [len(way) - 1])})
+        if not ends or ends[0] < 0 or ends[-1] != len(way) - 1:
+            return {"status": "unknown", "kind": "invalid_request", **nothing}
+        try:
+            payload = self._base_payload(robot_state, context, scene)
+        except _EmptyScene:
+            return {"status": "unknown", "kind": "empty_scene", **nothing}
+        payload.pop("hold_orientation", None)  # a path that is given is not bent: its orientation is told, not held
+        payload.pop("observed_joint_positions", None)  # a check starts where the arm is
+        payload.update({"arm": arm, "path_joint_positions": [[float(value) for value in row] for row in way]})
+        sent = {"carried_spheres": self._sent["carried_spheres"], "absent_points_removed": self._sent["absent_points_removed"]} if self._sent else dict(nothing)
+        try:
+            answer = self._http.post_json(CHECK_PATH, payload)
+            if answer.get("status") != "validated" or type(answer.get("points")) is not int or answer["points"] != len(way):
+                raise ValueError("the answer is not that of this path")
+            hand = np.asarray(decode_numpy(answer.get("hand_positions_base64")), dtype=np.float64)
+            if hand.shape != (len(way) + 1, 3) or not np.all(np.isfinite(hand)):
+                raise ValueError("the answer does not say where the hand is at every point")
+            turned = float(answer.get("max_orientation_deviation_deg"))
+        except ProviderHttpError as refused:
+            failed = PlanResult(ok=False, error=_typed_service_failure(refused, ErrorCode.PLANNING_FAILED))
+            return {**verdict(failed), **sent}
+        except (TypeError, ValueError, KeyError):
+            return {"status": "unknown", "kind": "invalid_plan", **sent}  # an answer that is no verdict on this path
+        return {
+            "status": "validated",
+            **sent,
+            "points": int(len(way)),
+            "hand_travel_m": round(float(np.linalg.norm(np.diff(hand, axis=0), axis=1).sum()), 4),
+            "max_line_deviation_m": round(line_deviation(hand, ends), 4),
+            "max_orientation_deviation_deg": round(turned, 3),
+        }
+
+
+def line_deviation(hand: np.ndarray, ends: Sequence[int]) -> float:
+    """How far the hand is, at its worst point, from the straight line between the ends of the piece it is on (metres).
+
+    ``hand`` holds where the hand is at the start (row 0) and at every point of a path (row ``i + 1`` for point
+    ``i``); ``ends`` are the indices of the points at which a piece ends, in order. A piece of no length counts the
+    distance from its one place.
+    """
+    hand = np.asarray(hand, dtype=np.float64).reshape(-1, 3)
+    worst, first = 0.0, 0
+    for end in ends:
+        last = int(end) + 1
+        a, b = hand[first], hand[last]
+        part = hand[first : last + 1]
+        line = b - a
+        length = float(np.linalg.norm(line))
+        if length < 1e-9:
+            away = np.linalg.norm(part - a, axis=1)
+        else:
+            along = np.clip((part - a) @ line / length**2, 0.0, 1.0)
+            away = np.linalg.norm(part - (a + np.outer(along, line)), axis=1)
+        worst = max(worst, float(away.max()))
+        first = last
+    return worst

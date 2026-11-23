@@ -178,8 +178,15 @@ def summarise(public_dir, source_file=None, shared=()):
                           "inside_an_executed_skill": first.endswith("_execute") or first in ("finish", "wb_finish"), "wall_ms": round((c.get("duration_s") or 0) * 1000, 1)})
     events = [{"step_index": r["step_index"], "monitor": r.get("monitor"), "request": r.get("request"), "deviation_events": r.get("deviation_events")}
               for r in rows if r["record"] == "monitor" and r.get("deviation_events")]
+    # Round 17 (framework 0.23.0): what the public rows say of validated motion, as the compact evidence restates them
+    # (every request to the checking planner with its verdict, every check of a proposed path, every trajectory and
+    # action that was sent). From the public record alone; left out when the record holds no such row.
+    from friday_agent import evidence
+
+    motion = evidence._motion(evidence._read(public_dir))
     return {
         **({"execution": execution(rows, source_file, shared)} if source_file is not None else {}),
+        **({"motion": motion} if motion is not None else {}),
         "planner": planner_summary(rows),
         "monitor_judgements": judged,
         "monitor_requests": asked,

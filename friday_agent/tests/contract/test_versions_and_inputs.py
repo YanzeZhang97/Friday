@@ -10,10 +10,10 @@ with a part that cannot be named does not start.
 from __future__ import annotations
 
 import pytest
-from cap_harness.registry import ToolRegistry
 
 from contract_sources import MOVE, PROGRESS_MONITOR
 from friday_agent import versions
+from friday_agent.api import tool_registry
 from friday_agent.monitor_source import declare_monitor
 from friday_agent.run import RunRefused, episode_manifest
 from support import Counting, Rig, events_named, run_program, spec_for, untouched, valid_spec
@@ -112,7 +112,7 @@ def test_the_bundle_in_the_public_record_names_every_part_that_ran(tmp_path):
     # (without the monitor: one that is declared by its source runs only under the run entry).
     other = Rig(tmp_path)
     other.reset()
-    registered = other.api().register_tools(ToolRegistry()).all_specs(public_only=True)
+    registered = other.api().register_tools(tool_registry()).all_specs(public_only=True)
     assert manifest["tools"] == versions.tool_entries(registered)
     assert manifest["tool_list_hash"] == versions.canonical_hash(manifest["tools"])
     assert manifest["framework"] == versions.framework_version()

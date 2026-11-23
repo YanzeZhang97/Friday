@@ -38,6 +38,13 @@ measured one) neither fixes that place nor starts the fault. The condition is ag
 the thing has been carried away from where it was taken. A skill that ends before that leaves nothing started, and
 the next skill has a place of its own.
 
+What a fault silences (framework 0.24.0). Both kinds were registered when the planner had one request, the plan it
+searches for. Since framework 0.23.0 it has a second, the check of a path the caller proposes, and a fault says
+which it silences: ``silences`` is ``plans`` (the search alone; what a file without the entry means, so that every
+file registered before is the fault it was) or ``plans_and_checks`` (the service gives no answer to either). With
+the second, a check that names a carried thing is a request like a plan: it is counted with them, can fix the place
+of the second kind, can start the fault and is silenced by it.
+
 Nothing of a fault reaches a role, a program, a monitor or a public record: the request's row says what the row of
 a request without an answer says, with the time the call took, and a program learns of the fault only through the
 planner's answers. The host's summary keeps the request and the step at which it started, how many requests were
@@ -59,6 +66,7 @@ WHILE_CARRYING = "checking_planner_silent_while_carrying"
 ONCE_CARRIED_AWAY = "checking_planner_silent_once_carried_away"
 KINDS = (WHILE_CARRYING, ONCE_CARRIED_AWAY)
 UNTIL = ("end_of_skill", "end_of_episode")
+SILENCES = ("plans", "plans_and_checks")  # framework 0.24.0; a file without the entry silences plans
 MAX_WAIT_S = 30.0  # the longest the host waits in place of an answer: what the client waits for one
 MAX_AWAY_M = 1.0  # the largest distance that can be registered as carried away: beyond the reach that matters
 _FIELDS = ("kind", "until", "wait_s", "note")
@@ -75,10 +83,13 @@ class InterfaceFaultSpec:
     wait_s: float
     note: str
     away_m: float | None = None
+    silences: str = "plans"
 
     def __post_init__(self) -> None:
         if self.kind not in KINDS:
             raise ValueError(f"the kind of a fault of an interface is one of: {', '.join(KINDS)}")
+        if self.silences not in SILENCES:
+            raise ValueError(f"silences is one of: {', '.join(SILENCES)}")
         if self.until not in UNTIL:
             raise ValueError(f"until is one of: {', '.join(UNTIL)}")
         wait = self.wait_s
@@ -96,12 +107,15 @@ class InterfaceFaultSpec:
     @classmethod
     def from_mapping(cls, mapping: Any) -> InterfaceFaultSpec:
         fields = _FIELDS_OF.get(mapping.get("kind"), _FIELDS) if isinstance(mapping, Mapping) else _FIELDS
-        if not isinstance(mapping, Mapping) or set(mapping) != set(fields):
-            raise ValueError(f"a fault of an interface is exactly: {', '.join(fields)}")
-        return cls(kind=mapping["kind"], until=mapping["until"], wait_s=mapping["wait_s"], note=mapping["note"], away_m=mapping.get("away_m"))
+        if not isinstance(mapping, Mapping) or set(mapping) - {"silences"} != set(fields):
+            raise ValueError(f"a fault of an interface is exactly: {', '.join(fields)}, and `silences` when it silences more than plans")
+        return cls(kind=mapping["kind"], until=mapping["until"], wait_s=mapping["wait_s"], note=mapping["note"], away_m=mapping.get("away_m"), silences=mapping.get("silences", "plans"))
 
     def to_mapping(self) -> dict[str, Any]:
-        return {name: getattr(self, name) for name in _FIELDS_OF[self.kind]}
+        told = {name: getattr(self, name) for name in _FIELDS_OF[self.kind]}
+        if self.silences != "plans":
+            told["silences"] = self.silences  # a fault that silences plans alone is written as it always was
+        return told
 
 
 def load_spec(path: Path | str) -> InterfaceFaultSpec:
@@ -136,6 +150,7 @@ class InterfaceFault:
         """A reset came: no skill executes, nothing was asked and nothing was silenced."""
         self._executing: tuple[int, str] | None = None  # the index and the name of the skill that is being executed
         self._requests = 0
+        self._checks = 0  # the checks of a proposed path that were asked (framework 0.23.0): counted apart
         self._silenced = 0
         self._started: dict[str, Any] | None = None
         self._ended: dict[str, Any] | None = None
@@ -157,12 +172,20 @@ class InterfaceFault:
             if self.spec.until == "end_of_skill" and self._started is not None and self._ended is None and self._started["step"] == index:
                 self._ended = {"step": index, "after_requests": self._requests}
 
-    def silent(self, *, carried: bool, hand: Any = None) -> bool:
+    def silent(self, *, carried: bool, hand: Any = None, request: str = "plan") -> bool:
         """Whether this request gets no answer. Every request to the checking planner is counted, silenced or not.
 
         ``hand`` is where the hand is at the start of the plan that is asked for (three numbers, the base frame), or
-        ``None`` when the request does not tell it; only the second kind reads it.
+        ``None`` when the request does not tell it; only the second kind reads it. ``request`` says what is asked
+        (framework 0.23.0): ``plan`` for a request the planner searches a path for, ``check`` for the check of a path
+        the caller proposes. A fault that silences plans alone leaves a check to be answered: it is counted apart and
+        neither fixes a place nor starts the fault. A fault registered with ``silences`` ``plans_and_checks``
+        (framework 0.24.0) takes a check for a request like a plan.
         """
+        if request == "check":
+            self._checks += 1
+            if self.spec.silences != "plans_and_checks":
+                return False
         self._requests += 1
         if not carried or self._ended is not None:
             return False
@@ -197,6 +220,8 @@ class InterfaceFault:
             "requests": self._requests,
             "silenced": self._silenced,
         }
+        if self._checks:
+            told["checks"] = self._checks  # told only when a check was asked: a summary without one is what it was
         if self.spec.kind == ONCE_CARRIED_AWAY:
             told["first_carried_at"] = None if self._first_carried is None else [round(value, 4) for value in self._first_carried]
         return told

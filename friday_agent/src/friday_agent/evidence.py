@@ -55,7 +55,7 @@ EXECUTED_PREFIX = "executed-"  # the table of the executions of one skill: execu
 CELL = 60  # characters of a text in a cell of that table
 _SKILL = re.compile(r"[a-z][a-z0-9_]{0,59}")
 # The rows of the planner that checks collisions (framework 0.19.0) and the row of every action (framework 0.21.2).
-MOTION_EVENTS = ("motion_plan", "motion_execution", "action_execution")
+MOTION_EVENTS = ("motion_plan", "motion_execution", "action_execution", "motion_check")
 
 
 def _cut(value: Any) -> str | None:
@@ -257,8 +257,9 @@ def _motion(told: Mapping[str, Any]) -> dict[str, Any] | None:
     ``validations``: what each validation of a first step said, by search. ``plans``: every request to the planner
     that checks collisions, with its verdict. ``executions``: every trajectory that was sent, whether that planner
     issued it, whether it was checked at all, and how it ended. ``actions`` (framework 0.21.2): every action that was
-    asked, the control steps it sent, how it ended and whether what it sent was a path that planner issued. Each entry
-    restates named fields of one public row.
+    asked, the control steps it sent, how it ended and whether what it sent was a path that planner issued. ``checks``
+    (framework 0.23.0): every check of a path a program proposed, with its verdict. Each entry restates named fields of
+    one public row.
     """
     validations: list[dict[str, Any]] = []
     for row in told["planner"]:
@@ -284,16 +285,22 @@ def _motion(told: Mapping[str, Any]) -> dict[str, Any] | None:
         if row.get("event") == "motion_plan"
     ]
     executions = [
-        {"at_step": row.get("step_index"), **{name: row.get(name) for name in ("issued", "collision_aware", "planner", "within", "outcome", "steps", "waypoints", "waypoints_not_sent")}}
+        {"at_step": row.get("step_index"), **{name: row.get(name) for name in ("issued", "collision_aware", "planner", "within", "outcome", "steps", "waypoints", "waypoints_not_sent")},
+         **({"checked_by": row["checked_by"]} if "checked_by" in row else {})}
         for row in told.get("motion") or ()
         if row.get("event") == "motion_execution"
     ]
+    checks = [
+        {"at_step": row.get("step_index"), **{name: row.get(name) for name in ("status", "kind", "targets", "carried", "absent", "waypoints", "duration_s", "hand_travel_m", "max_line_deviation_m", "max_orientation_deviation_deg", "first_infeasible_point", "at_fraction", "at_target") if name in row}}
+        for row in told.get("motion") or ()
+        if row.get("event") == "motion_check"
+    ]
     actions = [
-        {"at_step": row.get("step_index"), **{name: row.get(name) for name in ("action", "steps", "outcome", "checked_path", "action_completed", "error_code") if name in row}}
+        {"at_step": row.get("step_index"), **{name: row.get(name) for name in ("action", "steps", "outcome", "checked_path", "checked_by", "action_completed", "error_code") if name in row}}
         for row in told.get("motion") or ()
         if row.get("event") == "action_execution"
     ]
-    if not validations and not plans and not executions and not actions:
+    if not validations and not plans and not executions and not actions and not checks:
         return None
 
     def counted(rows: list[dict[str, Any]], name: str) -> dict[str, int]:
@@ -323,6 +330,8 @@ def _motion(told: Mapping[str, Any]) -> dict[str, Any] | None:
         },
         # Framework 0.21.2. An episode recorded before it has no such rows and its digest is what it was.
         **({"actions": actions[: 8 * LISTED], "actions_omitted": max(0, len(actions) - 8 * LISTED)} if actions else {}),
+        # Framework 0.23.0. An episode in which no path was proposed for a check has no such rows and no such entry.
+        **({"checks": checks[: 4 * LISTED], "checks_by_status": counted(checks, "status")} if checks else {}),
     }
 
 

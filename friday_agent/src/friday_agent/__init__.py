@@ -687,8 +687,89 @@ nothing a program meets:
 A bundle frozen under 0.21.2 is, under 0.22.0, the bundle it was: no tool,
 text, planner, policy or collision model changed, and a run without a fault of
 the second kind is the run it was.
+
+Version 0.23.0 (2026-11-22) is one generic interface, versioned and tested on
+its own (the user's instruction of 2026-11-22 to Agent B after the review of
+round 16, PROJECT.md D64: "I approve adding the generic check-only interface
+the actor requested if the existing API cannot validate a proposed short
+segment. It should let a skill submit a path from the measured arm pose, with
+the carried object attached, and receive a result without executing the
+motion. Distinguish a validated path, a rejected path, and an unanswered
+request. Version and test the interface separately, document it for the
+actor, and expose it equally to both bundles. Continue using cuRobo and keep
+collision-model calibration separate."). The actor of round 16B had named it
+as a missing interface. Engineering, not something an agent learned.
+
+- **What was there cannot do it.** ``plan_motion`` asks the planner for a
+  path of its own to a goal: it searches, and it cannot be told to look at a
+  path the caller proposes. ``solve_ik`` answers for one configuration,
+  without a scene and without a carried thing.
+- **``check_motion``** (:mod:`friday_agent.api`). A program proposes a path
+  from where the arm is: one target or up to eight, each a pose or joint
+  positions, joined by straight pieces in joint space. The path is cut into
+  the points the arm is asked to be at when it is sent (one per control
+  step, no joint more than 0.005 rad from the point before), and every point
+  is checked by the planner that checks collisions, with what the hand
+  carries attached: against the scene the cameras show, against the arm
+  itself and against its joint limits. Nothing is searched and nothing
+  moves. The verdict has the three words of a plan: ``validated`` (the path
+  comes back as a trajectory, which ``execute_trajectory`` sends at most
+  once, behind the gate), ``refused`` (a point is not free: the kind, and
+  where along the path the first such point is) and ``unknown`` (no answer:
+  a timeout, no service, a request that could not be read). An unanswered
+  request is never told as a refusal.
+- **The service's side** (:mod:`friday_agent.motion_check`, registered by
+  :mod:`friday_agent.motion_service` as ``/friday/check``). It applies the
+  check upstream's service makes of a start and a goal before it plans
+  (cuRobo's ``check_samples_feasibility``) to every point, in the world of
+  that one request: its scene with the arm's own points left out, and its
+  carried thing attached as ``/plan`` attaches it. The collision model, the
+  robot model, the scene and the spheres of a carried thing are those of a
+  plan: ``plan`` and everything it calls are unchanged, and no value of the
+  collision model is set anywhere.
+- **The record.** Every call is a row ``motion_check``. A path it validated
+  is sent like one the planner issued; the rows of its execution and of its
+  action say ``checked_by`` ``check_motion``, so that a path the planner chose
+  and a path a program proposed are told apart. The export, the compact
+  evidence and the guide of a skill model say what the rows hold.
+- **The count.** A call is a solver call, counted with ``plan_motion``.
+- **A registered fault of an interface** is told what a request asks for.
+  The two kinds registered so far are faults of the planner's search: a check
+  is counted apart and is answered.
+- **The documentation says what ``duration_s`` is**: how long a path lasts
+  when it is sent, not the time the planner took. The field was named without
+  that and was read as the planner's time (round 16A's report, corrected).
+
+The tool is the one public tool that is not upstream's. The list of public
+tools is part of a bundle, so a bundle frozen under 0.22.0 does not run under
+0.23.0 as it is: it is frozen again under it, not a character of its program,
+declaration, monitor or package changed, and both bundles of a comparison are
+given the same tools. A run that calls no check sends the control steps it
+sent and writes the rows it wrote.
+
+Version 0.24.0 (2026-11-22) is what the round after 16B needs on the host
+side (the user's instruction of 2026-11-22 to Agent B, PROJECT.md D64:
+"register a case that genuinely exercises the planner after a skill returns
+with the object still held", "Please keep bottle-specific recovery policy out
+of the harness"). Engineering, and nothing a program meets:
+
+- **A registered fault of an interface says what it silences**
+  (:mod:`friday_agent.interface_fault`, ``silences``). The two kinds were
+  registered when the planner had one request. With 0.23.0 it has a second,
+  the check of a proposed path, which the faults registered so far leave
+  alone. A fault can now be registered with ``silences`` ``plans_and_checks``:
+  the service then gives no answer to either request for a carried thing, so
+  that a skill cannot check its way out of the situation and has to decide
+  what to do without an answer. A file without the entry is the fault it was.
+- **The terms of the round** (``closed_loop.planning_after_handoff``; the
+  user's count calls it round 17 and the development clock counts it as its
+  eighteenth round: eight hours, twenty-six episodes). Rounds 16A and 16B and
+  their windows are what they were.
+
+A bundle frozen under 0.23.0 is, under 0.24.0, the bundle it was, and a run
+without a fault that silences checks is the run it was.
 """
 
-FRAMEWORK_VERSION = "0.22.0"
+FRAMEWORK_VERSION = "0.24.0"
 
 __all__ = ["FRAMEWORK_VERSION"]

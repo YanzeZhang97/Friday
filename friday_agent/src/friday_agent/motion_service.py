@@ -26,6 +26,10 @@ It serves upstream's three paths. ``/ik`` and ``/plan_synchronized`` are upstrea
 A refusal (HTTP 422) is answered with a short body that names its kind, so that the client can read it whole.
 One request is served at a time: the planner is one cached object and a carried thing is attached to it.
 
+A fourth path, ``/friday/check`` (framework 0.23.0, :mod:`friday_agent.motion_check`), plans nothing: it is asked
+whether a path the caller proposes is free, with the same world and the same carried thing. It is registered here
+and written there; ``plan`` and everything it calls are what they were.
+
 Nothing here reads a simulator. The scene is the points the request brings.
 
 Imports of cuRobo, torch and FastAPI are made when they are needed, so that the host's tests can import the
@@ -263,6 +267,10 @@ def about() -> dict[str, Any]:
     import warp
 
     told: dict[str, Any] = {"service": "friday_agent.motion_service", "attached_link": ATTACHED_LINK, "attached_spheres": MAX_SPHERES, "hold_orientation_max_deg": HOLD_MAX_DEG, "torch": torch.__version__, "warp": warp.__version__}
+    from friday_agent import motion_check
+
+    told["check_path"] = motion_check.CHECK_PATH
+    told["check_max_points"] = motion_check.MAX_POINTS
     try:
         from importlib.metadata import version
 
@@ -303,12 +311,21 @@ def build_app() -> Any:
     async def about_route():
         return about()
 
+    from friday_agent import motion_check
+
+    CheckRequest, CheckResponse = motion_check.models()
+
+    async def check_route(request):
+        return await upstream._run_request(motion_check.check, request)
+
     solve_ik.__annotations__ = {"request": upstream.IkRequest}
     plan_route.__annotations__ = {"request": PlanRequest}
     plan_synchronized.__annotations__ = {"request": upstream.SynchronizedPlanRequest}
+    check_route.__annotations__ = {"request": CheckRequest}
     app.post(IK_PATH)(solve_ik)
     app.post(PLAN_PATH, response_model=PlanResponse)(plan_route)
     app.post(PLAN_SYNCHRONIZED_PATH, response_model=upstream.SynchronizedPlanResponse)(plan_synchronized)
+    app.post(motion_check.CHECK_PATH, response_model=CheckResponse)(check_route)
     app.get("/friday/about")(about_route)
     return app
 
@@ -426,6 +443,10 @@ def main(arguments: list[str] | None = None) -> int:
     logging.basicConfig(level=os.environ.get("CAP_HARNESS_LOG_LEVEL", "INFO").upper(), format="%(levelname)s:%(name)s:%(message)s")
     if options.selftest:
         told = selftest()
+        from friday_agent import motion_check
+
+        told["check"] = motion_check.selftest()  # after the plans: what the plans said is not touched by it
+        told["passed"] = bool(told["passed"] and told["check"]["passed"])
         print(json.dumps(told, indent=1, default=str))
         return 0 if told["passed"] else 1
     import uvicorn

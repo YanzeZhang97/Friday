@@ -538,6 +538,7 @@ def export_trajectory(
             planned=bool(planner_rows),
             origins=any(row.get("event") == "call_origin" for row in others),
             actions=any(row.get("event") == "action_execution" for row in others),
+            checks=any(row.get("event") == "motion_check" for row in others),
         ),
         encoding="utf-8",
     )
@@ -804,6 +805,7 @@ def _readme(
     planned: bool = False,
     origins: bool = False,
     actions: bool = False,
+    checks: bool = False,
 ) -> str:
     height, width = run["camera_size"]
     code = (
@@ -864,6 +866,15 @@ def _readme(
             "end), and `checked_path`: true only when what was sent is a path the planner that checks collisions issued. "
             "A servo of the joints, a straight line between two configurations, the gripper and a single step are not "
             "checked against the scene: their rows say `checked_path` false |\n"
+        )
+    if checks:
+        # Framework 0.23.0: a path a program proposed and the planner that checks collisions only checked.
+        monitor_rows += (
+            "| `trace/other-events.jsonl`, rows `motion_check` | one row for every call of `check_motion`: `targets`, "
+            "`carried`, `absent`, the verdict (`status`, `kind`), `waypoints` (the control steps the path is sent in), for a "
+            "validated path `duration_s`, `hand_travel_m`, `max_line_deviation_m`, `max_orientation_deviation_deg` and "
+            "`trajectory_sha256`, for a refused one `first_infeasible_point` and `at_fraction`. The action that sends a "
+            "validated one has `checked_path` true and `checked_by` `check_motion` |\n"
         )
     return f"""# How to read this episode
 

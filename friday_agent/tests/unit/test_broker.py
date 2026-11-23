@@ -12,7 +12,7 @@ from cap_harness.registry import ToolRegistry
 from cap_harness.runtime import ProgramExecutor
 
 from contract_sources import BRANCHING, MOVE
-from friday_agent.api import FridayApi
+from friday_agent.api import FridayApi, tool_registry
 from friday_agent.broker import (
     ProcessLimits,
     WorkerLost,
@@ -97,7 +97,7 @@ def test_a_program_in_its_worker_is_given_what_upstream_gives_it_in_one_process(
         isolated_rig, plain_rig = Rig(tmp_path), Rig(tmp_path)
         isolated = run_program(isolated_rig, program).program
         plain_rig.reset()
-        registry = FridayApi(plain_rig.adapter).register_tools(ToolRegistry())
+        registry = FridayApi(plain_rig.adapter).register_tools(tool_registry())
         plain = ProgramExecutor(registry).execute_program(program)
 
         assert isolated.ok and plain.ok

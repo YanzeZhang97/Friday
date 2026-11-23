@@ -432,6 +432,24 @@ APPROVED_W0: Mapping[str, Any] = MappingProxyType(
                     "previous_clock_preserved": True,
                     "charges_and_history_retained": True,
                 },
+                # The user's instruction of 2026-11-22 to Agent B after the review of round 16 (PROJECT.md D64; in full in
+                # docs/agents/agent-b.md B-0106): 16A and 16B are committed as two milestones and the next round takes
+                # 16B as its baseline (`closed_loop.planning_after_handoff`). The user's count calls it round 17; the
+                # development clock counts it as its eighteenth round, 16B having been its seventeenth. Two episodes of
+                # the baseline under the new framework in the registered hand-off case, twelve for each of at most two
+                # hand-overs. Eight hours. Every earlier window and charge stays in the ledger as it is. Registered
+                # before collection.
+                {
+                    "round": 18,
+                    "date": "2026-11-22",
+                    "hours": 8,
+                    "development_episodes": 26,
+                    "starts_at": "earlier_of_first_actor_session_or_development_reset_after_readiness_checkpoint",
+                    "preparation_counts": False,
+                    "waiting_counts_once_started": True,
+                    "previous_clock_preserved": True,
+                    "charges_and_history_retained": True,
+                },
             ],
         },
         # Runbook, section 4 (the table of limits), kept by the instruction of 2026-11-14, item 4: after
@@ -1462,6 +1480,90 @@ APPROVED_W0: Mapping[str, Any] = MappingProxyType(
                     "a_registered_fault_of_an_interface_the_checking_planner_silent_once_a_carried_thing_was_carried_away",
                 ],
                 "engineering_changes_the_collision_model_or_an_interface_of_a_program": False,
+                "a_fault_of_an_interface_is_in_a_public_record_or_a_bundle": False,
+                "per_episode_limits": {"step_budget": 4500, "perception_requests_per_episode": 450},
+                "limits_equal_for_compared_bundles": True,
+                "session_started_by_a_bundle": False,
+            },
+            # The user's instruction of 2026-11-22 to Agent B after the review of round 16 (PROJECT.md D64; in full in
+            # docs/agents/agent-b.md B-0106): 16A and 16B are committed as separately identifiable milestones, and the
+            # next round takes 16B as its baseline. "We want one planning loop that handles ordinary execution and the
+            # state left behind when a skill ends early." The actor is given the task, the documented interfaces and the
+            # permitted public development records; what it revises is its own decision; no bottle-specific recovery
+            # policy enters the harness. A generic check-only interface is approved if the existing one cannot validate
+            # a proposed short segment (it cannot: 0.23.0). Before development a case is registered that exercises the
+            # planner after a skill returns with the object still held, with a privately established feasible
+            # continuation and how far it was verified. The frozen revision is compared with 16B on fresh, matched
+            # starts under equal limits, with ordinary regressions on both tasks.
+            "planning_after_handoff": {
+                "round": 18,
+                "known_as": "17",
+                "date": "2026-11-22",
+                "tasks": ["libero_goal_swap:0", "libero_goal_swap:2"],
+                "plans": ["drawer-collection", "bottle-on-cabinet-collection"],
+                "source_package": "the_registered_package_of_round_16B",
+                "baseline": "the_frozen_bundles_of_round_16B",
+                "previous_settings": "kept_unless_explicitly_changed",
+                "previous_experiment_records": "kept_intact",
+                "rounds_16A_and_16B": "committed_as_separately_identifiable_milestones",
+                "the_two_successful_descents_of_16B": "count_as_completed_placements_with_objects_protected",
+                "their_limitation_kept_with_the_outcome": "the_final_segment_had_no_fresh_curobo_verification",
+                "implementation_model": {"model": "claude-fable-5-2", "effort": "xhigh"},
+                "experimental_actor": {"model": "claude-opus-5-5", "effort": "xhigh", "route": "the_existing_team_subscription"},
+                "cumulative_token_limit": 15_000_000,
+                "same_shared_ledger": True,
+                "reported_balance_entering_the_round": 3_449_058,
+                "generative_model_calls_during_episodes": False,
+                "objective": "one_planning_loop_that_handles_ordinary_execution_and_the_state_left_behind_when_a_skill_ends_early",
+                "question": "whether_friday_can_learn_from_that_evidence_and_make_a_useful_next_decision_through_its_existing_planner",
+                "while": "preserving_the_behaviors_that_already_work",
+                "actor_instruction": (
+                    "Review the execution records and identify where your skills or plans cease to match what the robot "
+                    "observes. Revise your model so the robot can continue from the state it actually reaches, complete "
+                    "the task when feasible, and protect objects throughout execution. Explain the evidence for each "
+                    "change and state your testable expectations before running it."
+                ),
+                "actor_instruction_source": "the_users_sentence_of_round_16_unchanged_no_new_actor_facing_words_were_given",
+                "actor_is_given": ["the_task", "the_documented_interfaces", "the_permitted_public_development_records"],
+                "kept_out_of_the_actor_workspace": ["our_diagnosis", "host_feasibility_checks", "validation_cases"],
+                "up_to_the_actor": ["a_skill", "its_conditions", "the_state_representation", "candidate_generation"],
+                "reusing_an_earlier_candidate_or_widening_the_search": "decisions_for_us_to_observe",
+                "bottle_specific_recovery_policy_in_the_harness": False,
+                "check_only_interface": {
+                    "approved_if": "the_existing_api_cannot_validate_a_proposed_short_segment",
+                    "the_existing_api_can": False,
+                    "a_skill_submits": "a_path_from_the_measured_arm_pose_with_the_carried_object_attached",
+                    "the_motion_is_executed": False,
+                    "results": ["a_validated_path", "a_rejected_path", "an_unanswered_request"],
+                    "versioned_and_tested": "separately",
+                    "documented_for_the_actor": True,
+                    "exposed_equally_to_both_bundles": True,
+                },
+                "motion_checking": "curobo",
+                "collision_model": "fixed",
+                "collision_model_calibration": "kept_separate",
+                "registered_before_development": "a_case_that_exercises_the_planner_after_a_skill_returns_with_the_object_still_held",
+                "a_feasible_continuation": "established_privately_with_how_far_it_was_verified",
+                "feasibility_claims_kept_apart": ["reaching_a_pose_above_a_destination", "completing_a_placement"],
+                "revised_bundle": "frozen",
+                "comparison": "with_round_16B_on_fresh_matched_starts_under_equal_limits",
+                "regressions": "ordinary_ones_for_both_existing_tasks",
+                "the_trace_shows": [
+                    "what_state_reached_the_planner",
+                    "which_candidates_it_considered",
+                    "which_paths_were_checked",
+                    "what_the_robot_actually_did",
+                ],
+                "a_skill_that_resolves_the_problem_locally": "gets_the_task_credit_it_earns_and_post_handoff_planning_is_marked_untested_in_that_run",
+                "reported_separately": ["benchmark_completion", "object_protection_throughout_execution", "the_correctness_of_the_agents_declaration"],
+                "also_recorded": "any_disturbance_the_agent_missed_in_its_own_account_including_during_a_put_back",
+                "user_notified_before": ["model_sessions", "gpu_runs"],
+                "brought_back_for_review_before_committing": True,
+                "engineering_of_this_round": [
+                    "the_check_of_a_path_a_program_proposes",
+                    "a_registered_fault_of_an_interface_can_be_registered_to_silence_checks_as_well_as_plans",
+                ],
+                "engineering_changes_the_collision_model": False,
                 "a_fault_of_an_interface_is_in_a_public_record_or_a_bundle": False,
                 "per_episode_limits": {"step_budget": 4500, "perception_requests_per_episode": 450},
                 "limits_equal_for_compared_bundles": True,

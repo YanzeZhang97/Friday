@@ -53,6 +53,13 @@ of whatever it called underneath, and the steps the arm was held for after a dec
 (``completed``, ``cancelled``, ``episode_ended``, ``failed``, ``raised``), and whether what it sent was a path
 the checking planner issued (``checked_path``). The rows that were written before are what they were.
 
+A path a program proposes (framework 0.23.0). ``plan_motion`` searches for a path of its own; it cannot be told
+to look at one the caller already has. ``check_motion`` takes such a path, from where the arm is and in straight
+pieces between joint configurations, and asks the same planner whether every point of it is free, with what the
+hand carries attached. Nothing moves. Its verdict has the three words of a plan, and a path it validated is a
+trajectory like one the planner issued: sent by ``execute_trajectory``, once, behind the same gate. Each call is a
+row ``motion_check``. It is the one public tool that is not upstream's.
+
 The pace of a checked path (framework 0.19.1). Upstream sends one waypoint of
 a planner's path per control step and waits at the last one; this arm turns a
 joint far less in a step than the planner's waypoints are apart, so it
@@ -76,7 +83,7 @@ import numpy as np
 from cap_harness.api import CapApi
 from cap_harness.contracts import ExecutionResult, MotionStrategy, PlanResult, PointCloud, Pose, StepResult, TaskContext, Trajectory
 from cap_harness.errors import ApiError, ErrorCode
-from cap_harness.registry import ToolRegistry, ToolSpec
+from cap_harness.registry import SHARED_PUBLIC_TOOL_NAMES, ToolRegistry, ToolSpec
 
 from friday_agent.adapters.libero_gated import (
     REQUEST_EVENT_DEPTH,
@@ -85,6 +92,7 @@ from friday_agent.adapters.libero_gated import (
     GatedLiberoAdapter,
 )
 from friday_agent.isolation.loading import executor_names
+from friday_agent.isolation.planner import FRIDAY_TOOLS
 from friday_agent.lifecycle import ActionScope, Refusal
 from friday_agent.public_feedback import refused_execution_result
 
@@ -227,8 +235,9 @@ _PLAN_NOTE = (
     "- `status` `validated`: a path was found; `trajectory` is that path, at the control period and at a pace the arm\n"
     "  can follow: the planner's waypoints with points added on the straight pieces between them, so that no joint is\n"
     "  asked to turn more than `step_limit_rad` (0.005 rad) in a control step. With it: `waypoints` (the control steps\n"
-    "  it is sent in), `planned_waypoints` (what the planner returned), `duration_s`, `carried_spheres` (the spheres\n"
-    "  that were checked, base frame), `absent_points_removed`,\n"
+    "  it is sent in), `planned_waypoints` (what the planner returned), `duration_s` (how long the path lasts when it\n"
+    "  is sent: its control steps times the control period; it is not the time the planner took to answer),\n"
+    "  `carried_spheres` (the spheres that were checked, base frame), `absent_points_removed`,\n"
     "  `max_orientation_deviation_deg` (how far the hand's orientation is, at its worst point of the path, from the\n"
     "  nearer of the start's and the goal's).\n"
     "- `status` `refused`: the planner answered that it has no path, with `kind` (for instance `start_scene_collision`,\n"
@@ -244,8 +253,57 @@ _PLAN_NOTE = (
     "one. A trajectory that this planner issued is sent at most once (see `execute_trajectory`). A request counts as\n"
     "a solver call."
 )
+# The check of a path a program proposes (framework 0.23.0; the user's instruction of 2026-11-22, PROJECT.md D64: "let a
+# skill submit a path from the measured arm pose, with the carried object attached, and receive a result without
+# executing the motion. Distinguish a validated path, a rejected path, and an unanswered request."). The note is the
+# framework's documentation of the tool; it names no thing of a scene, no value to compare with and no use to make of it.
+MAX_CHECK_TARGETS = 8
+_CHECK_NOTE = (
+    "Check a path you propose, without moving: is every point of it free? `plan_motion` searches for a path of its own;\n"
+    "this tool searches nothing. It asks the planner that checks collisions about the path it is given.\n\n"
+    "`path` says where the arm goes from where it is now: one target, or a list of at most 8 targets that are passed\n"
+    "in order. A target is a `Pose` of the end effector in the base frame or the 7 joint positions (a list of 7 numbers,\n"
+    "as `get_robot_state().joint_positions[arm]` and `solve_ik` give them); a list of 7 numbers is one target. The path\n"
+    "is made of straight pieces in joint space: from the measured joint positions to the first target, from there to the\n"
+    "next, and so on. A `Pose` is turned into joint positions by inverse kinematics from the joint positions the piece\n"
+    "starts at, as `plan_motion` without `strategy` does. A straight piece in joint space is not a straight line of the\n"
+    "hand; for a short piece the two are close, and the answer says how close.\n\n"
+    "- `carried`, `absent`: as for `plan_motion`. The things the hand holds are given where they are now, are attached\n"
+    "  to the hand and are checked with the arm along the whole path.\n\n"
+    "What is checked is every point at which the arm is asked to be when the path is sent: one point for each control\n"
+    "step, no joint more than `step_limit_rad` (0.005 rad) from where it was at the point before, and the joint positions\n"
+    "the path starts from. At each of them the arm, with what it carries, is checked against the scene the cameras show\n"
+    "at this moment (with the points of the arm itself left out), against itself and against its joint limits: the same\n"
+    "check the planner makes of the start and of the goal of a plan. Nothing is sent to the arm.\n\n"
+    "The answer is a `PlanResult`, and `diagnostics[\"motion\"]` carries the verdict, also when `ok` is `False`:\n\n"
+    "- `status` `validated`: every point is free. `trajectory` is the path, at the control period; it is sent with\n"
+    "  `execute_trajectory` like a path `plan_motion` issued, at most once, and from where the arm was when it was\n"
+    "  checked. With it: `targets`, `waypoints` (the control steps it is sent in), `duration_s` (how long it lasts when\n"
+    "  it is sent), `step_limit_rad`, `carried_spheres`, `absent_points_removed`, `hand_travel_m` (the length of the\n"
+    "  hand's way), `max_line_deviation_m` (how far the hand is, at its worst point, from the straight line between the\n"
+    "  ends of the piece it is on) and `max_orientation_deviation_deg` (how far the hand's orientation is, at its worst\n"
+    "  point, from the nearer of the orientations at the start and at the end of the path). Nothing holds the\n"
+    "  orientation along a path you propose: it is told, and it is yours to read.\n"
+    "- `status` `refused`: the path is not free, with `kind`: `path_scene_collision`, `path_self_collision`,\n"
+    "  `path_cspace` or `path_joint_limit` (a point at or beyond a joint limit), `path_infeasible` (the planner names no\n"
+    "  cause); `start_scene_collision` and the like when the joint positions the path starts from are themselves not\n"
+    "  free; `goal_ik` when inverse kinematics found no joint positions for a `Pose`, with `at_target`, its index.\n"
+    "  For a point of the path: `first_infeasible_point` (the index of the first point that is not free, counted in\n"
+    "  control steps from 0), `at_fraction` (how far along the path it is, from 0 to 1), `waypoints` and\n"
+    "  `infeasible_points` (how many of them are not free).\n"
+    "- `status` `unknown`: there is no answer about the path, with `kind` (`timeout`, `unavailable`, `service_error`,\n"
+    "  `invalid_request`, `invalid_plan`, `empty_scene`, `not_configured`). This is not a refusal: nothing was found\n"
+    "  out. A path of more than 2000 control steps, more than 8 targets, or a target that is neither a `Pose` nor 7\n"
+    "  finite numbers is an `invalid_request`.\n\n"
+    "What a check is not. Points are checked, not the motion between two of them; they are as close together as the\n"
+    "arm is asked to move in a control step. It is a check against what the cameras show now: a surface no camera sees\n"
+    "is not in the scene, and nothing is checked there. A carried thing is as large and as placed as the call says; the\n"
+    "check says nothing about how firmly it is held, and nothing about what happens to a thing once it is let go.\n"
+    "Whether the arm follows the path is seen when it is sent. A call counts as a solver call."
+)
 _SEND_NOTE = (
-    "Friday: a trajectory that `plan_motion` issued from the planner that checks collisions is sent at most once.\n"
+    "Friday: a trajectory that `plan_motion` issued from the planner that checks collisions, or that `check_motion`\n"
+    "validated, is sent at most once.\n"
     "When a monitor cancels it, when it fails or when the episode ends, what was left of it is discarded: a second\n"
     "call with the same trajectory is refused with the error code `invalid_request` and sends no control step.\n"
     "A new plan is asked from where the arm is then."
@@ -262,6 +320,10 @@ _SEND_NOTE = (
 # behind, short of the 0.05 rad at which it would run at its limit and fall away from the others, so that the arm is on
 # the path that was checked, a little behind where it is asked to be.
 CHECKED_STEP_RAD = 0.005
+# A path a program proposes and the planner only checked (framework 0.23.0): what its trajectory names as its planner,
+# and the most control steps it may take (the service's bound on the points of one check).
+CHECKED_PLANNER = "joint_line+curobo_v2_check"
+MAX_CHECK_POINTS = 2000
 
 
 def paced(waypoints: Any, start: Any, limit: float = CHECKED_STEP_RAD) -> tuple[np.ndarray, list[int]]:
@@ -326,9 +388,13 @@ class FridayApi(CapApi):
         # issued in this episode by the digest of their waypoints: issued, or sent.
         self._motion = options.pop("motion_provider", None)
         self._issued: dict[str, str] = {}
+        # The digests of the paths a program proposed and `check_motion` validated (framework 0.23.0): told in the rows
+        # of the actions that send them, so that a path the planner chose and one it only checked are told apart.
+        self._proposed: set[str] = set()
         # Whether the trajectory that `execute_trajectory` is sending as an action of its own is a path the checking
         # planner issued (framework 0.21.2): read by the row of that action, None outside such a call.
         self._sending_checked: bool | None = None
+        self._sending_proposed = False
         super().__init__(adapter, **options)
 
     def _own_episode(self) -> None:
@@ -399,6 +465,8 @@ class FridayApi(CapApi):
             "outcome": outcome,
             "checked_path": name == "execute_trajectory" and self._sending_checked is True,
         }
+        if row["checked_path"] and self._sending_proposed:
+            row["checked_by"] = "check_motion"  # a path a program proposed; without the entry the planner chose the path
         if outcome in ("cancelled", "episode_ended"):
             row["action_completed"] = completed
         if outcome == "failed":
@@ -514,6 +582,115 @@ class FridayApi(CapApi):
             return self._told_plan(asked, self._no_plan(ErrorCode.INVALID_REQUEST, str(error), "invalid_request"))
         return self._told_plan(asked, self._paced(self._with_verdict(result), start_joints))
 
+    # ------------------------------------------------------------------ a path a program proposes (framework 0.23.0)
+    def check_motion(self, path: Any, *, arm: str = "primary", carried: list | None = None, absent: list | None = None) -> PlanResult:
+        self._own_episode()
+        targets = _targets_of(path)
+        asked: dict[str, Any] = {
+            "targets": len(targets),
+            "carried": len(carried) if isinstance(carried, list | tuple) else 0,
+            "absent": len(absent) if isinstance(absent, list | tuple) else 0,
+            "start": "measured",
+        }
+        if self._motion is None:
+            return self._told_check(asked, self._no_plan(ErrorCode.UNSUPPORTED, "this episode has no planner that checks collisions", "not_configured"))
+        refused = functools.partial(self._no_plan, ErrorCode.INVALID_REQUEST, kind="invalid_request")
+        if not 1 <= len(targets) <= MAX_CHECK_TARGETS:
+            return self._told_check(asked, refused(f"a path that is checked has from 1 to {MAX_CHECK_TARGETS} targets"))
+        try:
+            arm = self._resolve_arm(arm)
+        except Exception as error:  # noqa: BLE001 - an arm this robot does not have
+            return self._told_check(asked, refused(str(error)))
+        state = self.get_robot_state()
+        if arm not in state.joint_positions:
+            return self._told_check(asked, refused(f"robot state has no arm {arm!r}"))
+        start = np.asarray(state.joint_positions[arm], dtype=np.float64)
+        way: list[np.ndarray] = []
+        previous = start
+        for index, target in enumerate(targets):
+            if isinstance(target, Pose):
+                solved = self.solve_ik(target, previous, arm=arm)
+                if not solved.ok or solved.joint_positions is None:
+                    code = solved.error.code if solved.error is not None else None
+                    if code is ErrorCode.IK_FAILED:
+                        told = {"status": "refused", "kind": "goal_ik", "at_target": index}  # no configuration for this pose
+                        error = ApiError(code=ErrorCode.IK_FAILED, message=f"inverse kinematics found no joint positions for target {index}", details={"motion": told})
+                    else:
+                        kinds = {ErrorCode.UNSUPPORTED: "not_configured", ErrorCode.INVALID_REQUEST: "invalid_request", ErrorCode.NOT_FOUND: "invalid_request", ErrorCode.PROVIDER_UNAVAILABLE: "unavailable"}
+                        told = {"status": "unknown", "kind": kinds.get(code, "not_given"), "at_target": index}
+                        error = ApiError(code=code or ErrorCode.PLANNING_FAILED, message=f"inverse kinematics gave no answer for target {index}", details={"motion": told})
+                    return self._told_check(asked, PlanResult(ok=False, error=error, diagnostics={"motion": told}))
+                joints = np.asarray(solved.joint_positions, dtype=np.float64)
+            else:
+                try:
+                    joints = np.asarray(target, dtype=np.float64)
+                except (TypeError, ValueError):
+                    joints = np.zeros(0)
+            if joints.shape != start.shape or not bool(np.all(np.isfinite(joints))):
+                return self._told_check(asked, refused(f"target {index} of a path is a Pose or the {len(start)} joint positions of the arm"))
+            way.append(joints)
+            previous = joints
+        points, source = paced(np.stack(way), start)
+        if len(points) > MAX_CHECK_POINTS:
+            return self._told_check(asked, refused(f"a path that is checked is sent in at most {MAX_CHECK_POINTS} control steps; this one takes {len(points)}"))
+        ends = [k for k in range(len(points)) if k == len(points) - 1 or source[k + 1] != source[k]]
+        checker = self._trajectory_planning_providers.get("curobo") if isinstance(getattr(self, "_trajectory_planning_providers", None), dict) else None
+        checker = checker if checker is not None else self._motion  # the recorded client, so that the call is a row like every call of a service
+        try:
+            with self._motion.extended(carried=carried, absent=absent):
+                told = dict(checker.check_path(state, points, arm=arm, scene=self._planning_scene(target_point_cloud=None), context=self._planning_context(state), pieces=ends))
+        except ValueError as error:  # a thing that is not of the form: told before anything is asked
+            return self._told_check(asked, refused(str(error)))
+        except Exception as error:  # noqa: BLE001 - like upstream's plan: a failure of the provider is an answer that is none
+            return self._told_check(asked, self._no_plan(ErrorCode.PLANNING_FAILED, f"the check failed: {type(error).__name__}", "not_given"))
+        told.update(waypoints=int(len(points)), step_limit_rad=CHECKED_STEP_RAD)
+        told.pop("points", None)
+        if told.get("status") == "validated":
+            trajectory = Trajectory(
+                joint_positions=points,
+                dt_s=float(self._motion.control_period_s),
+                joint_names=state.joint_names[arm],
+                planner=CHECKED_PLANNER,
+                collision_aware=True,
+                expected_start=state,
+                arm=arm,
+                gripper_positions=np.full(len(points), self._commanded_gripper_position(state, arm), dtype=np.float64),
+                embodiment=state.embodiment,
+            )
+            told["duration_s"] = round(float(len(points) * trajectory.dt_s), 3)
+            return self._told_check(asked, PlanResult(ok=True, trajectory=trajectory, diagnostics={"motion": told}))
+        if type(told.get("first_infeasible_point")) is int:
+            told["at_fraction"] = round((told["first_infeasible_point"] + 1) / len(points), 4)
+        code = ErrorCode.PLANNING_FAILED if told.get("status") == "refused" else ErrorCode.PROVIDER_UNAVAILABLE
+        words = "the path is not free" if told.get("status") == "refused" else "there is no answer about the path"
+        return self._told_check(asked, PlanResult(ok=False, error=ApiError(code=code, message=f"{words} ({told.get('kind')})", details={"motion": told}), diagnostics={"motion": told}))
+
+    def _told_check(self, asked: dict[str, Any], result: PlanResult) -> PlanResult:
+        """Write the row of one check of a proposed path, and remember the trajectory it validated."""
+        verdict = result.diagnostics["motion"]
+        row: dict[str, Any] = {**asked, "status": verdict["status"], "kind": verdict.get("kind"), "ok": result.ok}
+        for name in ("waypoints", "step_limit_rad", "duration_s", "hand_travel_m", "max_line_deviation_m", "max_orientation_deviation_deg", "absent_points_removed", "first_infeasible_point", "infeasible_points", "at_fraction", "at_target"):
+            if name in verdict:
+                row[name] = verdict[name]
+        trajectory = result.trajectory
+        if result.ok and isinstance(trajectory, Trajectory):
+            digest = _waypoints_sha256(trajectory)
+            row.update(trajectory_sha256=digest, planner=trajectory.planner, collision_aware=trajectory.collision_aware)
+            self._issued[digest] = "issued"
+            self._proposed.add(digest)
+        self._gated.record_event("motion_check", row)
+        return result
+
+    def register_tools(self, registry: ToolRegistry) -> ToolRegistry:
+        """Upstream's public tools, and the one that is Friday's (framework 0.23.0): the check of a proposed path.
+
+        The registry has to allow its name (:func:`tool_registry`): upstream's registry makes public only the names
+        of upstream's shared tools.
+        """
+        registry = super().register_tools(registry)
+        registry.register(self.check_motion, name="check_motion", layer="shared_atomic", capability="planning", public=True)
+        return registry
+
     @staticmethod
     def _paced(result: PlanResult, start_joints: np.ndarray | None = None) -> PlanResult:
         """A path the checking planner validated, at the pace the arm can follow (:func:`paced`); anything else as it is.
@@ -589,6 +766,18 @@ class FridayApi(CapApi):
         return result
 
 
+def _targets_of(path: Any) -> list[Any]:
+    """The targets of a proposed path, in order. One target is a ``Pose`` or the joint positions of the arm (a vector,
+    or a plain list of numbers: a program has no arrays of its own); several are a list of such, or the rows of a table."""
+    if isinstance(path, np.ndarray):
+        return [row for row in path] if path.ndim == 2 else [path]
+    if isinstance(path, list | tuple):
+        if path and all(type(value) in (int, float) or isinstance(value, np.floating | np.integer) for value in path):
+            return [path]  # one configuration, written as a list of numbers
+        return list(path)
+    return [path]
+
+
 def _waypoints_sha256(trajectory: Any) -> str | None:
     """The digest of the waypoints of a single-arm trajectory; ``None`` for anything else."""
     if not isinstance(trajectory, Trajectory):
@@ -614,6 +803,8 @@ def _send_tool() -> Callable[..., Any]:
             "waypoints": int(len(trajectory.joint_positions)) if digest is not None else None,
             "within": None if not self._depth else "another tool",
         }
+        if digest in self._proposed:
+            row["checked_by"] = "check_motion"  # a path a program proposed (framework 0.23.0); without the entry the planner chose it
         if state == "sent":
             self._gated.record_event("motion_execution", {**row, "outcome": "refused_already_sent", "steps": 0, "waypoints_not_sent": row["waypoints"]})
             refused = ExecutionResult(
@@ -621,7 +812,7 @@ def _send_tool() -> Callable[..., Any]:
                 steps_executed=0,
                 error=ApiError(
                     code=ErrorCode.INVALID_REQUEST,
-                    message="a trajectory that plan_motion issued is sent at most once: what was left of it is discarded; ask for a new plan from where the arm is now",
+                    message="a trajectory that plan_motion issued or check_motion validated is sent at most once: what was left of it is discarded; ask for a new one from where the arm is now",
                     details={"trajectory": "already_sent"},
                 ),
             )
@@ -634,11 +825,13 @@ def _send_tool() -> Callable[..., Any]:
         top = not self._depth
         if top:
             self._sending_checked = state == "issued" and row["collision_aware"]
+            self._sending_proposed = digest in self._proposed
         try:
             result = gated(self, trajectory, stop_on_termination)
         finally:
             if top:
                 self._sending_checked = None
+                self._sending_proposed = False
         steps = self._lifecycle.sent_steps - before
         code = result.error.code if result.error is not None else None
         outcome = "completed" if result.ok else "cancelled" if code is ErrorCode.CANCELLED else "episode_ended" if result.truncated else "failed"
@@ -686,6 +879,12 @@ for _name in MOTION_TOOLS:
 del _name
 FridayApi.execute_trajectory = _send_tool()
 FridayApi.plan_motion.__doc__ = _PLAN_NOTE
+FridayApi.check_motion.__doc__ = _CHECK_NOTE
+
+
+def tool_registry(*more: str) -> ToolRegistry:
+    """A registry that makes public upstream's shared tools and Friday's own (framework 0.23.0), and ``more`` names."""
+    return ToolRegistry(shared_public_names=(*SHARED_PUBLIC_TOOL_NAMES, *FRIDAY_TOOLS, *more))
 FridayApi.get_task_context = _task_context_tool()
 
 
@@ -703,7 +902,7 @@ def public_tool_specs(adapter: GatedLiberoAdapter) -> tuple[ToolSpec, ...]:
         raise TypeError("the public tool list is told for a GatedLiberoAdapter")
     shell = object.__new__(FridayApi)
     shell._adapter = adapter
-    return tuple(shell.register_tools(ToolRegistry()).all_specs(public_only=True))
+    return tuple(shell.register_tools(tool_registry()).all_specs(public_only=True))
 
 
 def public_api_documentation(adapter: GatedLiberoAdapter) -> str:

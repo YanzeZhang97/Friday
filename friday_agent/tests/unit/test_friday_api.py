@@ -10,10 +10,9 @@ import pytest
 from cap_harness.api import CapApi
 from cap_harness.contracts import ExecutionStatus, StepResult
 from cap_harness.errors import ErrorCode
-from cap_harness.registry import ToolRegistry
 
 from friday_agent.adapters.libero_gated import REQUEST_EVENT_DEPTH, REQUEST_EVENT_TEXT, REQUEST_EVENTS
-from friday_agent.api import MOTION_TOOLS, FridayApi
+from friday_agent.api import FridayApi, MOTION_TOOLS, tool_registry
 from friday_agent.isolation import wire
 from friday_agent.isolation.planner import ToolGate
 from support import (
@@ -120,7 +119,7 @@ def test_the_api_takes_no_upstream_recorder(tmp_path):
 def test_every_tool_registered_as_control_or_execution_is_a_motion_tool(tmp_path):
     _, api = _open(tmp_path)
 
-    registry = api.register_tools(ToolRegistry())
+    registry = api.register_tools(tool_registry())
 
     sending = {spec.name for spec in registry.all_specs() if spec.capability in ("control", "execution")}
     assert sending == set(MOTION_TOOLS) and len(MOTION_TOOLS) == 10
@@ -491,7 +490,7 @@ def test_the_overrides_keep_the_signatures_of_upstream_and_are_what_a_program_is
     for name in (*MOTION_TOOLS, "get_task_context"):
         assert inspect.signature(getattr(FridayApi, name)) == inspect.signature(getattr(CapApi, name)), name
 
-    registry = api.register_tools(ToolRegistry())
+    registry = api.register_tools(tool_registry())
     result = registry.get("move_to_joints")(_target(rig, 0.05))
 
     assert result.ok
@@ -501,7 +500,7 @@ def test_the_overrides_keep_the_signatures_of_upstream_and_are_what_a_program_is
 def test_the_documentation_of_every_motion_tool_tells_what_the_lifecycle_adds(tmp_path):
     _, api = _open(tmp_path)
 
-    registry = api.register_tools(ToolRegistry())
+    registry = api.register_tools(tool_registry())
 
     for name in MOTION_TOOLS:
         documented = registry.get_spec(name).docstring

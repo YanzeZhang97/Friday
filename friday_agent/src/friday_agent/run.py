@@ -56,14 +56,13 @@ from collections.abc import Callable, Mapping
 from pathlib import Path
 from typing import Any
 
-from cap_harness.registry import ToolRegistry
 from cap_harness.runtime import ProgramExecutionResult
 
 from cap_harness.libero.adapter import CAMERA_NAMES
 
 from friday_agent.adapters.libero_gated import GatedLiberoAdapter
 from friday_agent.adapters.libero_runtime import HostFault, NativeFault
-from friday_agent.api import FridayApi, public_tool_specs
+from friday_agent.api import FridayApi, public_tool_specs, tool_registry
 from friday_agent.broker import (
     MonitorRefused,
     ProcessLimits,
@@ -394,7 +393,7 @@ def _run_open_episode(
             skipped = SKIPPED_ENDED
         else:
             api = FridayApi(adapter, **dict(api_options or {}))
-            registry = api.register_tools(ToolRegistry())
+            registry = api.register_tools(tool_registry())  # upstream's shared tools and Friday's own (framework 0.23.0)
             if feature_limits is not None and any(spec.feature_requests() for spec, _ in adapter.monitors):
                 # The monitors' features come from the same perception tools the program is given.
                 adapter.bind_feature_host(

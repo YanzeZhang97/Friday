@@ -1,0 +1,194 @@
+{
+ "what": "The bundles frozen in round 17: digests, bounds, the search policy and the files that hold them; nothing of a start, a change, a fault or an evaluation.",
+ "written": "2026-11-22 22:11 CST, by Agent B (operator of round 17, PROJECT.md D64)",
+ "framework": {
+  "code_hash": "6795788b3f166b8084a99e4e1dcd0d5be8e4bf9aae5a29f5da89c898bd9e47dc",
+  "name": "friday_agent",
+  "version": "0.24.0"
+ },
+ "per_episode_limits": {
+  "step_budget": 4500,
+  "perception_requests_per_episode": 450,
+  "validations_per_episode": 12
+ },
+ "the_baseline_is_round_16bs_frozen_revision": "program, declaration, monitor and monitor specification of round-17-earlier-drawer and round-17-earlier-bottle are those of round-16b-drawer and round-16b-bottle (records/2026-11-22-round-16B/frozen-bundles.json); the bundle hash is another because it names the framework and its list of public tools",
+ "the_revision_is_the_second_session_of_the_round": "session 0023 handed over first; in a development run of that hand-over one registered condition for a second session was met (report.md, section 6); session 0024 revised it, and its hand-over is the one that is frozen. The hand-over of session 0023 is in actor-session-0023/ and was not validated",
+ "configuration_in_this_repository": [
+  "friday_agent/configs/campaign-w0.yaml (closed_loop.planning_after_handoff; development_clock.rounds, round 18, known as 17)",
+  "friday_agent/src/friday_agent/campaign.py (the approved terms)"
+ ],
+ "bundles": [
+  {
+   "label": "round-17-earlier-drawer",
+   "what": "the baseline B, earlier task (drawer): round 16B's frozen revision, the hand-over of actor session 0022, not a character changed (frozen in round 16B as round-16b-drawer), frozen again under framework 0.24.0, whose list of public tools has check_motion",
+   "task": "libero_goal_swap:0",
+   "session": "0022d",
+   "frozen_from_episode": "drawer-dev-0090",
+   "frozen_under_framework": "0.24.0",
+   "bundle_hash": "0944ee4c6dbb80481c234a00660fd87f5ac708f291fb510f26ebc5ad0e520577",
+   "bundle_hash_by_ordering": {
+    "guided": "0944ee4c6dbb80481c234a00660fd87f5ac708f291fb510f26ebc5ad0e520577",
+    "neutral": "5df44e14738ca99a9dc24e547db51f6537f2ae6fc2a515b4d0e5542d5780e504"
+   },
+   "program_sha256": "a7f56cf072ad6267b119e320ff977e5595fdec2352e576e71e504fc7dc5d5173",
+   "skill_model_sha256": "84710b953575ef736e35d606e968ae3d4632b82b622fa25582d04a439ff9dec3",
+   "monitor_source_sha256": "df882ef1efb13ad1bf7e9f6e16bec89edf15facdf866690b72a3f7280ed98a5e",
+   "monitor_spec_sha256": "e269a258b5b0770ed77f831af13c091db2bb1b20f72a4a874bf41a59272977ee",
+   "package": {
+    "label": "shared-16b-0022",
+    "manifest_sha256": "9d47f639fd530cc165f82d386129e65bdf92f14f2a06f9bde03a21ad5b2a8fac",
+    "model_entries_sha256": "e6556b8ceb610ae33e3758fd37e5d69617234999539b6474dad5c788136c5f4b",
+    "name": "standing_bottle_relocation",
+    "shared": true
+   },
+   "search_bounds": {
+    "initial_candidates": 3,
+    "max_candidates": 6,
+    "max_depth": 5,
+    "max_execution_attempts": 6,
+    "max_expansions": 120,
+    "max_focus_observations": 2,
+    "max_perception_calls": 120,
+    "max_revisions": 2,
+    "max_solver_calls": 360,
+    "tie_margin": 0.05,
+    "widen_below": 0.5
+   },
+   "search_policy": {
+    "max_validations": 12,
+    "version": 2
+   },
+   "motion_backend": "curobo",
+   "files": "records/2026-11-22-round-16B/actor-session-0022/package/ and actor-session-0022/tasks/drawer/"
+  },
+  {
+   "label": "round-17-earlier-bottle",
+   "what": "the baseline B, second task (bottle): the hand-over of actor session 0022 (round-16b-bottle), frozen again under framework 0.24.0",
+   "task": "libero_goal_swap:2",
+   "session": "0022b",
+   "frozen_from_episode": "bottle-dev-0055",
+   "frozen_under_framework": "0.24.0",
+   "bundle_hash": "b66bdfad5ad8b1e18bebe921ee2b92dc57dabc347704910245495a09de130861",
+   "bundle_hash_by_ordering": {
+    "guided": "b66bdfad5ad8b1e18bebe921ee2b92dc57dabc347704910245495a09de130861",
+    "neutral": "ade3ed238a249f99234ccf63b809e880d6c31a35b168b13be570b94da2d9112e"
+   },
+   "program_sha256": "2bbb76378dec49f0933f1e482abc4e365a5ef0c6b5d78200a1ffaacc33df11e6",
+   "skill_model_sha256": "11ef3c41dbb0772c3816c3d8e9dc48cd5c5ff11caf0e14e40feaec92985c6f26",
+   "monitor_source_sha256": "dde442483e710b91d4b24b2989e4c48d8d13e5c0e24516d0cc0140584367d73d",
+   "monitor_spec_sha256": "b38732ac1113107b98210a9a5ae1d2898f71bb03af8bddcb4c142303e5757ef1",
+   "package": {
+    "label": "shared-16b-0022",
+    "manifest_sha256": "9d47f639fd530cc165f82d386129e65bdf92f14f2a06f9bde03a21ad5b2a8fac",
+    "model_entries_sha256": "e6556b8ceb610ae33e3758fd37e5d69617234999539b6474dad5c788136c5f4b",
+    "name": "standing_bottle_relocation",
+    "shared": true
+   },
+   "search_bounds": {
+    "initial_candidates": 3,
+    "max_candidates": 6,
+    "max_depth": 5,
+    "max_execution_attempts": 6,
+    "max_expansions": 120,
+    "max_focus_observations": 2,
+    "max_perception_calls": 120,
+    "max_revisions": 2,
+    "max_solver_calls": 360,
+    "tie_margin": 0.05,
+    "widen_below": 0.5
+   },
+   "search_policy": {
+    "max_validations": 12,
+    "version": 2
+   },
+   "motion_backend": "curobo",
+   "files": "records/2026-11-22-round-16B/actor-session-0022/package/ and actor-session-0022/tasks/bottle/"
+  },
+  {
+   "label": "round-17-drawer",
+   "what": "the revision V, earlier task: the hand-over of actor session 0024 (the second session of the round, opened under the registered rule), frozen as it was handed over",
+   "task": "libero_goal_swap:0",
+   "session": "0024d",
+   "frozen_from_episode": "drawer-dev-0100",
+   "frozen_under_framework": "0.24.0",
+   "bundle_hash": "0fd6df7c924b2f0cc56e992fbffe4a1526002918617e1ea6f4d01142b7b0eb24",
+   "bundle_hash_by_ordering": {
+    "guided": "0fd6df7c924b2f0cc56e992fbffe4a1526002918617e1ea6f4d01142b7b0eb24",
+    "neutral": "0e9616aae715c16a39f8d3b71628431ebdb2b1304e36b3cb1dea2a9a4b7308b2"
+   },
+   "program_sha256": "27f95b7c54993d1640d2f2efa5baaa9756e3772d1f0b0a420dbfb598e0d3b099",
+   "skill_model_sha256": "4c65d64cac3d1e617f2000a8b1804b6abacabba6a45b0a1266ab1445997e6277",
+   "monitor_source_sha256": "df882ef1efb13ad1bf7e9f6e16bec89edf15facdf866690b72a3f7280ed98a5e",
+   "monitor_spec_sha256": "e269a258b5b0770ed77f831af13c091db2bb1b20f72a4a874bf41a59272977ee",
+   "package": {
+    "label": "shared-17-0024",
+    "manifest_sha256": "d6dee35246f680137a57de76c255332272481205ce85676ed1b58b8b77bc3cd4",
+    "model_entries_sha256": "1c4c81a09396ef98d1dd74abf08c6d40d8e200bdd2f61c354c2c1295450887ef",
+    "name": "standing_bottle_relocation",
+    "shared": true
+   },
+   "search_bounds": {
+    "initial_candidates": 3,
+    "max_candidates": 6,
+    "max_depth": 5,
+    "max_execution_attempts": 6,
+    "max_expansions": 120,
+    "max_focus_observations": 2,
+    "max_perception_calls": 120,
+    "max_revisions": 2,
+    "max_solver_calls": 360,
+    "tie_margin": 0.05,
+    "widen_below": 0.5
+   },
+   "search_policy": {
+    "max_validations": 12,
+    "version": 2
+   },
+   "motion_backend": "curobo",
+   "files": "actor-session-0024/package/ and actor-session-0024/tasks/drawer/"
+  },
+  {
+   "label": "round-17-bottle",
+   "what": "the revision V, second task: the hand-over of actor session 0024, frozen as it was handed over",
+   "task": "libero_goal_swap:2",
+   "session": "0024b",
+   "frozen_from_episode": "bottle-dev-0059",
+   "frozen_under_framework": "0.24.0",
+   "bundle_hash": "f23853a97b4f21223ccd42dce61af7f9b278d3683fc270904d5f5d99e970e93e",
+   "bundle_hash_by_ordering": {
+    "guided": "f23853a97b4f21223ccd42dce61af7f9b278d3683fc270904d5f5d99e970e93e",
+    "neutral": "c5d159a451621a64c5f6946ddadc71e2b52efb1f7b3d57efab89c6327f13e1fa"
+   },
+   "program_sha256": "fc909a2847f55f230ab1878a8e2b4cdb64c860f501aa628fafb1472a41eb351e",
+   "skill_model_sha256": "11cca94f69274fc0caa764174bc5cc166e0ec9101158a6b8792e6b418c9ba571",
+   "monitor_source_sha256": "dde442483e710b91d4b24b2989e4c48d8d13e5c0e24516d0cc0140584367d73d",
+   "monitor_spec_sha256": "b38732ac1113107b98210a9a5ae1d2898f71bb03af8bddcb4c142303e5757ef1",
+   "package": {
+    "label": "shared-17-0024",
+    "manifest_sha256": "d6dee35246f680137a57de76c255332272481205ce85676ed1b58b8b77bc3cd4",
+    "model_entries_sha256": "1c4c81a09396ef98d1dd74abf08c6d40d8e200bdd2f61c354c2c1295450887ef",
+    "name": "standing_bottle_relocation",
+    "shared": true
+   },
+   "search_bounds": {
+    "initial_candidates": 3,
+    "max_candidates": 6,
+    "max_depth": 5,
+    "max_execution_attempts": 6,
+    "max_expansions": 120,
+    "max_focus_observations": 2,
+    "max_perception_calls": 120,
+    "max_revisions": 2,
+    "max_solver_calls": 360,
+    "tie_margin": 0.05,
+    "widen_below": 0.5
+   },
+   "search_policy": {
+    "max_validations": 12,
+    "version": 2
+   },
+   "motion_backend": "curobo",
+   "files": "actor-session-0024/package/ and actor-session-0024/tasks/bottle/"
+  }
+ ]
+}

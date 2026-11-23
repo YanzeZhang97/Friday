@@ -203,7 +203,8 @@ def serve_program(channel: Channel) -> None:
     request = channel.receive()
     gate = planner.ToolGate() if request.get("planner") is True else None
     # The entry of the planner is a name of this process only: the host serves no tool of that name.
-    registry = ToolRegistry() if gate is None else ToolRegistry(shared_public_names=(*SHARED_PUBLIC_TOOL_NAMES, planner.ENTRY_POINT))
+    allowed = (*SHARED_PUBLIC_TOOL_NAMES, *planner.FRIDAY_TOOLS)  # upstream's shared tools and Friday's own (framework 0.23.0)
+    registry = ToolRegistry(shared_public_names=allowed) if gate is None else ToolRegistry(shared_public_names=(*allowed, planner.ENTRY_POINT))
     for name, layer, capability in request["tools"]:
         tool = _stand_in(channel, name)
         registry.add(name, tool if gate is None else _gated(gate, name, tool), layer=layer, capability=capability, public=True)

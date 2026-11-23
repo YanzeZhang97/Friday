@@ -814,6 +814,16 @@ shows and will not be there. Such a plan says something about that state and can
 one. Every request counts as a solver call: while observing, searching and validating against the
 {bounds.max_solver_calls} solver calls of an episode (section 7), inside `execute` without a bound of its own.
 
+`check_motion(path, carried=[...], absent=[...])` (framework 0.23.0) asks about a path you propose and searches
+nothing: `path` is one target or a short list of targets (a `Pose` or joint positions), and the path goes from
+where the arm is now through them in straight pieces in joint space. Every point the arm would be asked to be at
+is checked, with what the hand carries, against the scene of this moment, against the arm itself and against its
+joint limits; nothing moves. The answer has the same three words: `validated` (its `trajectory` is that path and
+is sent with `execute_trajectory`, once), `refused` (a point is not free: the `kind`, and how far along the path
+the first such point is) and `unknown` (no answer about the path). It is another request than a plan and is
+answered on its own: what a plan was told says nothing about what a check will be told. `api.md` says what is
+checked and what is not. It can be called wherever `plan_motion` can, and counts as a solver call.
+
 ### 14.2 Before `execute`: a skill's `validate`
 
 A skill may add `"validate": "<name of a function>"` to its entry of the declaration, beside `candidates`. The
@@ -856,14 +866,21 @@ observed then. A skill without the entry is executed as before, and so is every 
   `motion_execution` (the digest, whether the checking planner issued it, whether it was checked at all, the
   steps sent, the waypoints not sent, how it ended: completed, cancelled, failed, the end of the episode). A
   motion that was planned without a check (a straight line between two configurations) is told as such.
+  `duration_s` of a row is how long the path lasts when it is sent (its control steps times the control period),
+  not the time the planner took to answer.
+- Every call of `check_motion` is a row `motion_check` (framework 0.23.0): the targets, the verdict and its kind,
+  the control steps the path is sent in, and for a refused path the first point that is not free. A path it
+  validated is sent like one the planner issued; its `motion_execution` row and the row of its action say
+  `checked_by` `check_motion`, so that a path the planner chose and a path you proposed are told apart.
 - Every action is a row `action_execution`, written when it ends: one for each call of a tool that sends control
   steps (`move_to_pose`, `move_to_joints`, `execute_trajectory`, the gripper tools, `go_home`, `step`), with the
   tool, the control steps sent while it was open (its own, those of whatever it called underneath, and the steps
   the arm was held for after a declaration made during it), how it ended (`completed`,
   `cancelled`, `episode_ended`, `failed`, `raised`), for a cancelled or ended action whether the tool had reached
   its own end (`action_completed`), and `checked_path`: true only when what was sent is a path the checking
-  planner issued. A servo of the joints (`move_to_joints`), the gripper and a single step send control steps
-  that are not checked against the scene and that no trajectory row names: their action rows say so.
+  planner issued or validated for `check_motion`. A servo of the joints (`move_to_joints`), the gripper and a
+  single step send control steps that are not checked against the scene and that no trajectory row names: their
+  action rows say so.
 - Every call of the planning service is a row `provider_call` of the provider `curobo`, with the time it took.
 
 ### 14.4 What a validation is not

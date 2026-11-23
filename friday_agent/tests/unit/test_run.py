@@ -3,11 +3,10 @@
 from __future__ import annotations
 
 import pytest
-from cap_harness.registry import ToolRegistry
 from cap_harness.runtime import ProgramExecutionResult
 
 from friday_agent import versions
-from friday_agent.api import public_tool_specs
+from friday_agent.api import public_tool_specs, tool_registry
 from friday_agent.lifecycle import TerminationReason
 from friday_agent.monitor_source import declare_monitor
 from friday_agent.broker import ProcessLimits
@@ -179,7 +178,7 @@ def test_the_public_tool_list_is_the_same_before_the_reset_and_after_it(tmp_path
     before = versions.tool_entries(public_tool_specs(rig.adapter))
     assert untouched(rig)
     rig.reset()
-    registered = rig.api().register_tools(ToolRegistry()).all_specs(public_only=True)
+    registered = rig.api().register_tools(tool_registry()).all_specs(public_only=True)
 
     assert before == versions.tool_entries(registered)
     assert {"step", "move_to_joints", "libero.get_task_metadata"} <= {entry["name"] for entry in before}

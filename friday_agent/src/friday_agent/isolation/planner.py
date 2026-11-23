@@ -160,7 +160,10 @@ MOTION_TOOLS = (
     "close_gripper",
     "go_home",
 )
-SOLVER_TOOLS = ("solve_ik", "plan_motion", "plan_synchronized_motion")
+SOLVER_TOOLS = ("solve_ik", "plan_motion", "plan_synchronized_motion", "check_motion")
+# The public tools that are Friday's and not upstream's (framework 0.23.0): the check of a path a program proposes.
+# Upstream's registry makes public only the names of upstream's shared tools, so a registry is told these as well.
+FRIDAY_TOOLS = ("check_motion",)
 PERCEPTION_TOOLS = ("segment_text", "segment_points", "localize_object", "generate_grasps")
 
 TEXT = 400  # characters of a text in a row of the trace

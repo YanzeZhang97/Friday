@@ -242,6 +242,34 @@ steps before the close; the same change inside the shared skill of the drawer ta
 perception is synchronous, so nothing here shows a response in wall-clock time. See "Round 10" (two sections) and
 `records/2026-11-16-round-10/report.md`.
 
+**Addition, 2026-11-23 17:01 CST, by Agent B (operator): round 17 is committed at the user's word (PROJECT.md D65).** Frameworks
+0.23.0 and 0.24.0, the tests, the public records and the report of round 17 are committed together, the result
+preserved as registered: complete tasks with objects protected improved from 8 of 11 to 9 of 11, and in both
+registered hand-off cases each bundle recognized that the bottle was still held and proposed zero follow-up
+candidates. The host's evaluation of objects, which takes a bottle at rest in a still gripper for placed, is to be
+corrected in a version of its own after this commit; historical scores and round 17's registered reading stay. The
+user deferred a change of the scene across surfaces for the second task and richer diagnostics of a rejected path.
+Where the text below says that 0.24.0 and round 17 are uncommitted, it describes the state before this addition.
+
+**Addition, 2026-11-23 02:21 CST, by Agent B (operator): round 17 has run (framework 0.24.0 and its records uncommitted).** The
+user's instruction of 2026-11-22 after the review of round 16 (PROJECT.md D64): take 16B as the baseline and ask
+whether Friday can learn, from the evidence that the planner knew the bottle was held and had no action from that
+state, to make a useful next decision through its existing planner. A generic check-only interface was approved under
+a condition, which held: `plan_motion` cannot check a path a program proposes. **Framework 0.23.0** adds
+`check_motion` (a validated path, a rejected path and an unanswered request are three different results; cuRobo's own
+check of a configuration applied to every point; the collision model untouched), versioned and tested on its own;
+**0.24.0** is the host side. Two actor sessions (0023: 333,770 budget tokens; 0024, under the registered rule:
+371,750; cumulative 12,256,462 of 15,000,000, 2,743,538 left). On twenty-two validation runs on new starts:
+**complete tasks with object protection, baseline 8 of 11, revision 9 of 11**; the one case of difference is where a
+checked straight carry replaces an unchecked put-back that tilts the bowl. **In the registered hand-off case a
+held-state hand-off occurred in all four runs and the planner had no candidate in any**: the actor changed its skill
+in both sessions and gave the planner no action from a held bottle, so the user's question is answered in the
+negative for these sessions; a continuation existed from each held pose and was verified down to the standing pose,
+not to a completed placement. Found on the host side: the evaluation of objects takes a bottle at rest in a still
+hand for placed (fixed as a reading before the validation). See "Round 17: planning after a hand-off with the bottle
+held" and `records/2026-11-22-round-17/report.md`. The motion service and PyRoki are stopped; SAM3 is left running.
+Nothing after `4ea5f94` is committed: round 17 waits for the user's review.
+
 **Addition, 2026-11-22 16:29 CST, by Agent B (operator): the user has reviewed round 16; 16A and 16B are committed as two
 separately identifiable milestones, and the next round starts from 16B.** The user's decisions (PROJECT.md D64; in full
 in `docs/agents/agent-b.md` B-0106): the baseline of 16B was read as intended (session 0019 was round 15's hand-over;
@@ -5619,6 +5647,101 @@ suite after the last run: 3382 passed, 1 skipped (13:36:54 to 13:40:02 CST). `ru
 `4842ee4c65a3...`, that of every run of the round. Framework 0.21.2 and 0.22.0 and the records of round 16B are not
 committed, and neither are framework 0.20.1 to 0.21.1 and the records of round 16A: both wait for the user's review.
 
+## Round 17: planning after a hand-off with the bottle held, 2026-11-22 to 23 (framework 0.24.0)
+
+Operator: Agent B (Claude Fable 5.2), on the user's instruction of 2026-11-22 after the review of round 16 (PROJECT.md
+D64; in full in `docs/agents/agent-b.md` B-0106). The full report is `records/2026-11-22-round-17/report.md`. Nothing of
+this round is committed at the time of writing; rounds 16A and 16B are `b440a8a` and `4ea5f94`.
+
+The user's question: "We want one planning loop that handles ordinary execution and the state left behind when a skill
+ends early ... whether Friday can learn from that evidence and make a useful next decision through its existing
+planner, while preserving the behaviors that already work."
+
+### 1. Ledger, sessions, windows, models
+
+The development clock's eighteenth round (the user's count calls it 17): eight hours, 26 development episodes, of
+which 25 were used. Two actor sessions on `claude-opus-5-5` at `xhigh`: 0023 (333,770 tokens) and 0024 (371,750), the
+second under the registered rule. Cumulative 12,256,462 of 15,000,000; 2,743,538 left. Three windows of the frozen
+checks (two reopenings registered in advance). No model call in any episode.
+
+### 2. The check of a proposed path (0.23.0), and the host side (0.24.0)
+
+`plan_motion` searches for a path of its own and cannot be told to look at a given one, so the user's condition for
+the interface held. **0.23.0** adds `check_motion(path, carried=, absent=)`: a path from where the arm is, in straight
+pieces in joint space, cut into the points it is sent in and checked point by point with the carried thing attached,
+by the check upstream's service makes of a start and a goal (cuRobo's `check_samples_feasibility`). Three results,
+never mixed: `validated` (a trajectory, sent at most once), `refused` (the kind and the first point that is not free),
+`unknown` (no answer). `plan` of the motion service and the collision model are untouched. Each call is a row
+`motion_check`; a path it validated is told `checked_by: check_motion` when it is sent. **0.24.0**: a registered fault
+of an interface says whether it silences plans alone or plans and checks; the round's terms. Whole suite 3543 passed,
+1 skipped; the twenty validation runs of 16B replay under 0.24.0 with every row equal; the service's self-test on the
+GPU (9 checks of plans, 12 of the check) and one readiness run on the simulator hold.
+
+### 3. The registration
+
+Written before any episode or session. **The registered hand-off case**: while the bottle is carried to the chosen
+place another thing comes to stand on it, and until that skill has ended no request for a carried thing is answered,
+neither a plan nor a check; then the service answers again. Made on two layouts of the earlier task. It cannot be
+made in the second task with a registered instrument (no change of the scene puts a thing on the cabinet top). **How
+far a feasible continuation is verified** is kept in three levels: L1 reaching a pose above a destination, L2 the way
+down to the standing pose, L3 completing a placement (not verified by the host, which executes nothing). What
+followed a hand-off is read in four steps, S1 (a candidate from the held state) to S4 (the task completed); a run in
+which a skill ends the situation itself gets its task credit and is marked untested for post-handoff planning.
+
+### 4. The sessions and development
+
+The baseline (16B's revision) in the hand-off case: the skill returns holding the bottle, the next search has no
+candidate, the episode ends with the bottle in the gripper; from the held pose a continuation is verified to L2.
+**Session 0023** changed the skill only: when the planner's search gives no answer, the straight way is checked with
+`check_motion` and sent when validated; the unchecked descent and retrace stay as last resorts behind one gate. In
+development that gate made its own case a worse than the baseline, which met the registered rule for a second
+session. **Session 0024** again changed the skill only: hold still and ask again up to three times when nothing is
+answered, and allow the retrace again after a late refusal. **Neither session added an action that starts from a held
+bottle, a fact, or a change of candidate generation.** Development of the second hand-over: 9 of 11 complete with
+objects protected; in both hand-off runs the planner had no candidate.
+
+### 5. Validation on new starts (twenty-two runs, all valid, no model call)
+
+B is the baseline (16B's revision, frozen again under 0.24.0), V the hand-over of session 0024. Eleven registered
+cases, B then V on each:
+
+| case | B | V | hand-off (B / V) |
+|---|---|---|---|
+| one bottle, two bottles, second task (unchanged) | complete | complete, the same commands | no / no |
+| h: the search silent once the bottle is carried away, both tasks | complete, after an unchecked descent | complete, the way down checked | no / no |
+| c: the search silent from the first carried request | complete, 2670 steps | complete, 1670 steps, two checked paths | no / no |
+| c in the second task | goal reached, **the bowl tilted** in an unchecked put-back | **complete, objects protected** | no / no |
+| a: the chosen place taken after the pickup | complete | complete | no / no |
+| b: every earlier place taken | complete | complete | no / no |
+| the hand-off case, one bottle and two bottles | ended holding the bottle | ended holding the bottle | **yes / yes** |
+
+- **Complete tasks with objects protected: B 8 of 11, V 9 of 11.** Benchmark completion 9 and 9; object protection
+  throughout 8 and 9; declaration correct 11 and 11.
+- **Post-handoff planning was tested in four runs and failed at its first step in all four**: the observation said
+  the bottle was in the hand (true), the generator returned nothing, no path was asked, and the episode ended with
+  the bottle in the gripper, although a continuation was verified to L2 from each held pose. It is untested in the
+  other eighteen runs.
+- The one case of difference is c in the second task, by the checked straight carry. In h the revision's descent now
+  has a fresh cuRobo verification where 16B's had none.
+- Missed in its own account: the baseline's tilt of the bowl (its account says every requirement held). The revision
+  has no effect on an object outside the hand-off case.
+
+### 6. What the round shows, and its limits
+
+The interface is generic, tested on its own, and was used by the actor where it had asked for it. The behaviours
+that worked are preserved. **The user's question is answered in the negative for this actor in these two sessions**:
+it changed the skill twice and gave the planner no action from a held bottle. Not shown: one planning loop for the
+state a skill leaves behind; any decision after a hand-off; candidate reuse or a wider search after one; a completed
+placement from a held pose (L3); a rate; anything about the collision model or the second task after a hand-off.
+Found on the host side and reported: the evaluation of objects takes a bottle at rest in a still hand for placed
+(fixed as a reading before the validation; the evaluator's code is unchanged).
+
+### 7. Services, tests, state
+
+`friday-curobo` (GPU 0) and `friday-pyroki` (CPU) ran from 2026-11-22 17:21:06 CST; SAM3 was left as it was. The user
+was told before every service start, GPU run and model session. Framework 0.23.0 and 0.24.0 and the records of round
+17 are not committed.
+
 ## Operating a round: what an operator needs (as of 0.10.0, 2026-11-15)
 
 Written so that a second operator can continue the work (the user's word of 2026-11-15: Agent B
@@ -6120,6 +6243,10 @@ criterion or a recovery, and none is agent learning.
 | feedback on an earlier episode that is not handed again (0.7.0) | `prepare --feedback NAME=RECORD`; the task says the name refers to an earlier session. The rule for releasing a bit is unchanged and is the operator's to keep. | Item 3 ("permitted records"), and a lean workspace. |
 | a development episode from another handed start (0.7.1) | `episode --seed N`, allowed only for a start whose record the session's actor was handed (`handed_starts`); otherwise refused. | The user's instruction of 2026-11-14 about 17:30 CST, item 3: seeds 1 to 3 "are now development/regression cases". An ordinary implementation decision of the operator. |
 | reports without a full-trace session (0.7.0) | `after_development.report` in the configuration; `outcomes.py` puts the host's scores side by side and decides nothing. | Item 4 and item 6 of that instruction. |
+| the check of a path a program proposes (0.23.0) | `FridayApi.check_motion(path, *, arm, carried, absent)`, the one public tool that is not upstream's: a path from where the arm is, in straight pieces in joint space through one to eight targets (a pose or joint positions), cut into the points it is sent in (no joint more than 0.005 rad a step) and checked point by point with the carried thing attached, by the check upstream's service makes of a start and a goal (cuRobo's `check_samples_feasibility`), in the world `/plan` sets for a request. `validated` (a trajectory, sent at most once by `execute_trajectory`), `refused` (the kind and the first point that is not free), `unknown` (no answer; never a refusal). Each call is a row `motion_check`; the rows of a path it validated say `checked_by: check_motion`. A call is a solver call. The service's side is `motion_check.py`, registered by `motion_service.py` as `/friday/check`; `plan` and the collision model are untouched. Upstream's registry makes public only upstream's names, so `tool_registry()` adds this one. | The user's instruction of 2026-11-22 after the review of round 16 (PROJECT.md D64): "I approve adding the generic check-only interface the actor requested if the existing API cannot validate a proposed short segment ... Distinguish a validated path, a rejected path, and an unanswered request. Version and test the interface separately, document it for the actor, and expose it equally to both bundles." `plan_motion` searches for a path of its own and cannot be told to look at a given one. The actor of round 16B had named the interface as missing. |
+| what `duration_s` is (0.23.0) | The texts of `plan_motion` and of the guide say that `duration_s` is how long a path lasts when it is sent (its control steps times the control period) and not the time the planner took. Nothing but the text changed. | The field was named without that. The actor's documents of round 16B read it as the time of a validation, and round 16A's report as the planner's time (corrected there by a dated addition). "Give it the task requirements and accurate interface documentation" (D61). |
+| a registered fault of an interface says what it silences (0.24.0; host-only) | `interface_fault.py`: `silences` is `plans` (what a file without the entry means) or `plans_and_checks`. The client tells a fault whether a request asks for a plan or for a check. In no bundle, no public row and no workspace. | D64: "register a case that genuinely exercises the planner after a skill returns with the object still held." With the search alone silenced a skill can check its way out inside the skill. |
+| the round on planning after a hand-off, its terms (0.24.0) | `closed_loop.planning_after_handoff` and the eighteenth round of the development clock (the user's count calls the round 17): eight hours, twenty-six development episodes. | D64. |
 
 ## Known limits
 
