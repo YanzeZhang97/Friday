@@ -798,8 +798,33 @@ documented interpretation."). Host-only, and nothing a program meets:
 
 Programs, bundles, the planner, the motion service and every row of a run
 are what they were under 0.24.0.
+
+Version 0.26.0 (2026-11-23) is what the round after 17 needs on the host side
+(the user's instruction of 2026-11-23 to Agent B, PROJECT.md D65: "Before
+development, register two genuine handoff conditions in which a skill ends
+with the object still held"; in the second, "None of the earlier placement
+alternatives for that object remains feasible"). Engineering, and nothing a
+program meets:
+
+- **A registered change can move several standing things at one step while
+  the hand is under way** (:mod:`friday_agent.perturbation`, a sixth kind,
+  ``standing_objects_shifted_in_motion``). The third kind moves one thing
+  when the hand has travelled a registered distance; the fifth moves up to
+  four after a lift. Making every earlier placement of a carried thing
+  occupied while it is carried needs both: the travel of the hand of the
+  third with the ``also`` of the fifth. A file of an earlier kind is the
+  change it was. The evaluation of objects takes each thing the host moved
+  apart, as for the fifth kind.
+- **The terms of the round** (``closed_loop.planner_continuation``; the
+  user's count calls it round 18 and the development clock counts it as its
+  nineteenth round: eight hours, twenty-six episodes), with the one
+  capability requirement an actor is given in the user's words. Round 17 and
+  its windows are what they were.
+
+A bundle frozen under 0.24.0 is, under 0.26.0, the bundle it was, and a run
+without a change of the sixth kind is the run it was.
 """
 
-FRAMEWORK_VERSION = "0.25.0"
+FRAMEWORK_VERSION = "0.26.0"
 
 __all__ = ["FRAMEWORK_VERSION"]

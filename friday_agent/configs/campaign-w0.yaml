@@ -391,6 +391,20 @@ development_clock:
       waiting_counts_once_started: true
       previous_clock_preserved: true
       charges_and_history_retained: true
+    # The user's instruction of 2026-11-23 to Agent B after the review of round 17 (PROJECT.md D65): round 17 is committed
+    # and the next round takes its frozen revision as the baseline (`closed_loop.planner_continuation`). The user's
+    # count calls it round 18; the development clock counts it as its nineteenth round. Three episodes of the baseline
+    # under the new framework, at most eleven for each of at most two hand-overs. Eight hours. Every earlier window and
+    # charge stays in the ledger as it is. Registered before collection.
+    - round: 19
+      date: "2026-11-23"
+      hours: 8
+      development_episodes: 26
+      starts_at: earlier_of_first_actor_session_or_development_reset_after_readiness_checkpoint
+      preparation_counts: false
+      waiting_counts_once_started: true
+      previous_clock_preserved: true
+      charges_and_history_retained: true
 
 # Runbook, section 4, kept by the user's instruction of 2026-11-14 (item 4): after development
 # the frozen checks have 120 minutes and the final report 60, each counted from entering the
@@ -1541,6 +1555,111 @@ closed_loop:
     engineering_changes_the_collision_model: false
     a_fault_of_an_interface_is_in_a_public_record_or_a_bundle: false
     per_episode_limits: {step_budget: 4500, perception_requests_per_episode: 450}
+    limits_equal_for_compared_bundles: true
+    session_started_by_a_bundle: false
+  # The user's instruction of 2026-11-23 to Agent B after the review of round 17 (PROJECT.md D65; in full in
+  # docs/agents/agent-b.md B-0110): round 17 is committed with its result preserved as registered, the host's evaluation
+  # of objects is corrected in a version of its own, and "the existing task planner should be able to take over when a
+  # skill ends early". The actor is given its permitted public records, the existing interfaces, the ordinary task
+  # constraints and one capability requirement in the user's words. Two hand-off conditions with the object still held
+  # are registered on the host side before development; their contrast, the strategy hypotheses and the host's
+  # feasibility probes stay out of everything an actor can read. The frozen revision is compared with frozen round 17 on
+  # fresh, matched starts under equal limits.
+  planner_continuation:
+    round: 19
+    known_as: "18"
+    date: "2026-11-23"
+    tasks:
+      - "libero_goal_swap:0"
+      - "libero_goal_swap:2"
+    plans:
+      - drawer-collection
+      - bottle-on-cabinet-collection
+    source_package: "the_registered_package_of_round_17"
+    baseline: "the_frozen_revision_of_round_17"
+    previous_settings: "kept_unless_explicitly_changed"
+    previous_experiment_records: "kept_intact"
+    round_17: "committed_with_its_result_preserved_as_registered"
+    the_host_evaluator: "fixed_in_a_separate_version_with_historical_scores_and_round_17s_documented_interpretation_preserved"
+    deferred:
+      - the_cross_surface_scene_intervention_for_the_cabinet_top_task
+      - richer_diagnostics_identifying_what_a_rejected_path_collided_with
+    implementation_model:
+      model: "claude-fable-5-2"
+      effort: "xhigh"
+    experimental_actor:
+      model: "claude-opus-5-5"
+      effort: "xhigh"
+      route: "the_existing_team_subscription"
+    other_offline_experimental_roles:
+      model: "claude-opus-5-5"
+      effort: "xhigh"
+    cumulative_token_limit: 15000000
+    same_shared_ledger: true
+    balance_entering_the_round: 2743538
+    generative_model_calls_during_episodes: false
+    objective: "the_existing_task_planner_takes_over_when_a_skill_ends_early"
+    it_should:
+      - preserve_progress_supported_by_the_current_evidence
+      - use_its_ordinary_candidate_generation_filtering_and_task_search_loop_to_decide_what_to_do_next
+    motion_for_a_proposed_action: "the_curobo_trajectory_planner_from_the_measured_arm_configuration_with_the_carried_object_included_where_applicable"
+    trajectory_planning_and_path_validation: "curobo"
+    actor_instruction: "When a skill returns control before the task is complete, the existing task planner should be able to continue from the state supported by the latest observations and execution record, preserving progress already made. Diagnose the records and revise the shared skill model so the planner can select and execute a useful next action when one is feasible, while protecting objects. State what you expect to change before running the revision."
+    actor_instruction_source: "the_users_words_of_2026_11_23_its_only_round_specific_capability_requirement"
+    actor_is_given:
+      - its_permitted_public_records
+      - existing_interfaces
+      - ordinary_task_constraints
+    kept_out_of_all_actor_readable_materials:
+      - the_contrast_between_the_two_registered_handoff_conditions
+      - our_strategy_hypotheses
+      - the_hosts_feasibility_probes
+    registered_before_development: "two_genuine_handoff_conditions_in_which_a_skill_ends_with_the_object_still_held"
+    the_two_conditions:
+      - an_earlier_placement_alternative_for_the_held_object_remains_feasible_from_the_actual_handoff_pose
+      - none_of_the_earlier_placement_alternatives_for_that_object_remains_feasible_and_the_host_independently_verifies_a_motion_feasible_continuation
+    defined_in_the_registration:
+      - which_placements_count_as_earlier_alternatives
+      - how_the_same_physical_placement_is_identified_under_a_new_candidate_key
+    acceptance_rule: "the_same_in_both_conditions"
+    either_condition_can_pass_with: "any_feasible_strategy"
+    how_friday_reached_its_decision: "determined_from_the_traces"
+    one_strategy_that_works_in_both: "reported_as_that_finding"
+    adaptive_strategy_selection: "claimed_only_if_the_traces_demonstrate_it"
+    revised_bundle: "frozen"
+    comparison: "with_frozen_round_17_on_fresh_matched_starts_under_equal_limits"
+    scored_separately:
+      - within_skill_recovery
+      - post_handoff_replanning
+    a_skill_that_resolves_the_problem_internally: "earns_full_task_credit_and_post_handoff_replanning_remains_untested_in_that_episode"
+    for_a_genuine_handoff_the_record_shows:
+      - what_state_reached_the_task_planner
+      - which_candidates_it_considered
+      - what_it_selected
+      - what_curobo_checked
+      - what_the_robot_executed
+    milestones_reported_separately:
+      - a_useful_post_handoff_action
+      - stable_release_with_objects_protected
+      - completion_of_the_original_task_with_a_correct_declaration
+    a_checked_path_establishes: "motion_feasibility"
+    stable_placement_requires: "observed_execution_and_release"
+    retained:
+      - a_control_where_recovery_inside_the_skill_already_works
+      - ordinary_regressions_for_the_drawer_task
+      - ordinary_regressions_for_the_cabinet_top_task
+    a_successful_handoff_claim_is_limited_to: "the_tested_object_in_gripper_intermediate_state"
+    user_notified_before:
+      - model_sessions
+      - gpu_runs
+    engineering_of_this_round:
+      - evaluation_version_3_of_the_effects_on_objects_in_a_version_of_its_own
+      - a_registered_change_that_moves_several_standing_things_at_one_step_while_the_hand_is_under_way
+    engineering_changes_the_collision_model: false
+    a_change_or_a_fault_is_in_a_public_record_or_a_bundle: false
+    per_episode_limits:
+      step_budget: 4500
+      perception_requests_per_episode: 450
     limits_equal_for_compared_bundles: true
     session_started_by_a_bundle: false
 

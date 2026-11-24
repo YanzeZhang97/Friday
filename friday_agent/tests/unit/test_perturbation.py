@@ -610,7 +610,7 @@ def _after_lift(**changes) -> Perturbation:
 def test_the_fifth_kind_has_its_own_entries_and_the_other_four_keep_theirs():
     spec = PerturbationSpec.from_mapping(AFTER_LIFT)
 
-    assert KINDS == (
+    assert KINDS[:5] == (
         "carried_object_set_down",
         "standing_object_shifted",
         "standing_object_shifted_in_motion",

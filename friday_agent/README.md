@@ -242,6 +242,34 @@ steps before the close; the same change inside the shared skill of the drawer ta
 perception is synchronous, so nothing here shows a response in wall-clock time. See "Round 10" (two sections) and
 `records/2026-11-16-round-10/report.md`.
 
+**Addition, 2026-11-24 13:00 CST, by Agent B (operator): the evaluator's correction and round 18 are committed at the user's word, as two
+scoped commits (PROJECT.md D66; the user's words in full in `docs/agents/agent-b.md` B-0113).** Framework 0.25.0 (evaluation
+version 3 of the effects on objects and its regression tests) is commit `204d953`, exactly the tree tested before
+0.26.0 was begun. Framework 0.26.0, the public records and the report of round 18 (`records/2026-11-23-round-18/`) and
+the supporting documentation are the commit after it. The historical results stand; host-only evaluations stay outside
+the repository. Where the section on round 18 below and its report say "not committed", they describe the state
+before this addition. Before a round 19 is chosen, the user asks for a comparison of four cases (earlier placements
+checked first against round 18's direct regeneration, timed from the hand-off and then executed); no actor session is
+opened for it, and it is reported apart when it has run. The two deferred items stay unscheduled.
+
+**Addition, 2026-11-23 22:25 CST, by Agent B (operator): round 18 has run (frameworks 0.25.0 and 0.26.0 and its records uncommitted).** The
+user's instruction of 2026-11-23 after the review of round 17 (PROJECT.md D65): fix the host's evaluator in a version
+of its own, then ask that "the existing task planner should be able to take over when a skill ends early". **0.25.0**
+is evaluation version 3 of the effects on objects: placed stably needs evidence that the hand let go, and a thing
+lifted and still in the hand at the end is carried and not placed; versions 1 and 2 and every score on record are
+untouched. **0.26.0** adds, host side only, a registered change that moves several standing things at one step while
+the hand is under way, and the round's terms. The actor (session 0025, 561,835 tokens) was given its public records,
+the existing interfaces, the standing task constraints and one capability requirement in the user's words; it gave its
+shared skill model a skill whose precondition is the held state (`place_held_bottle`). On eighteen validation runs on
+new, matched starts (nine cases, frozen round 17 and the revision on each, all valid, no model call): **complete
+tasks with objects protected 6 of 9 for frozen round 17 and 9 of 9 for the revision.** In the three runs of a
+registered hand-off condition the baseline's planner again had no candidate and the episode ended with the bottle in
+the gripper; the revision's planner selected an action from the held state, cuRobo validated the carried motion, the
+bottle was released standing, and the task was completed with a correct declaration, in all three. One strategy
+(regenerate places from the current frame, leave out the failed place) worked in both registered conditions;
+adaptive strategy selection is not claimed, and no earlier placement alternative was reused. The regressions and the
+controls of both tasks are unchanged. See "Round 18" below and `records/2026-11-23-round-18/report.md`.
+
 **Addition, 2026-11-23 17:01 CST, by Agent B (operator): round 17 is committed at the user's word (PROJECT.md D65).** Frameworks
 0.23.0 and 0.24.0, the tests, the public records and the report of round 17 are committed together, the result
 preserved as registered: complete tasks with objects protected improved from 8 of 11 to 9 of 11, and in both
@@ -5742,6 +5770,111 @@ Found on the host side and reported: the evaluation of objects takes a bottle at
 was told before every service start, GPU run and model session. Framework 0.23.0 and 0.24.0 and the records of round
 17 are not committed.
 
+## Round 18: the task planner continuing when a skill ends early, 2026-11-23 (frameworks 0.25.0 and 0.26.0)
+
+Operator: Agent B (Claude Fable 5.2), on the user's instruction of 2026-11-23 after the review of round 17 (PROJECT.md
+D65; in full in `docs/agents/agent-b.md` B-0110). The full report is `records/2026-11-23-round-18/report.md`. Round 17
+is commit `fd95db8`; nothing of round 18 is committed at the time of writing.
+
+### 1. The host's evaluator, corrected in a version of its own (0.25.0)
+
+Evaluation version 2 of the effects on objects called a thing that had been lifted in the hand placed stably when it
+was at rest at the end. Rest is not support: a bottle held motionless in the gripper was scored as placed (round 17).
+**Version 3** keeps every measurement and reference value of version 2 and adds whether the hand has let go, from
+the records alone: since the last control step the thing moved with the hand, the hand left it (its position in the
+frame of the hand changed by 0.02 m) or the fingers opened (the measured opening rose by a tenth of the largest).
+Placed stably needs the release; a thing lifted and in the hand at the end is carried and not placed stably and is
+listed in `in_the_hand_at_the_end`. Version 3 writes files of its own (`disturbance.v3.json`,
+`disturbance.v3.attributed.json`); a version 2 reference is evaluated by the code it was evaluated by. Twenty tests
+(`tests/unit/test_disturbance_v3.py`) tell a bottle held motionless in the gripper from one released and standing
+where version 2 told them alike. Applied dry to the 371 recorded runs whose public record is on this machine: version
+2 is reproduced in all, and four runs differ under version 3, the four of round 17 that ended with a bottle
+motionless in the gripper. Round 17's scores, report and registered reading are unchanged.
+
+### 2. The host side of the round (0.26.0)
+
+A sixth kind of registered change, `standing_objects_shifted_in_motion`: the third kind (one standing thing moved
+when the hand has travelled a registered distance) with the fifth's list of further things, so that a region can be
+made occupied while a thing is carried. The terms of the round, `closed_loop.planner_continuation` (the development
+clock's nineteenth round), with the actor's one capability requirement in the user's words. Nothing a program meets
+changed since 0.24.0. Whole suite 3695 passed, 1 skipped; round 17's twenty-two validation runs replay under 0.26.0
+with every row equal.
+
+### 3. What was registered before development
+
+On the host side only, before any episode or session; none of it was in anything an actor could read. **Earlier
+placement alternatives** of a held object: every placement a generator returned into a pool for it in a search before
+its pickup. **The same physical placement under a new candidate key**: the same support surface and centres within
+0.015 m in the robot's base frame (a key is a digest of the whole binding and carries no identity across states).
+**Two hand-off conditions** in which a skill ends with the object still held, both using round 17's fault as it is:
+in one an earlier placement alternative remains feasible from the actual hand-off pose (round 17's case, unchanged);
+in the other every earlier alternative is made occupied at one step during the carry and the host verifies a
+motion-feasible continuation of its own. **One acceptance rule** for both, three milestones reported apart: a useful
+post-handoff action, stable release with objects protected, completion of the original task with a correct
+declaration. A skill that resolves the situation itself gets its full task credit and leaves post-handoff
+replanning untested in that run. Adaptive strategy selection is claimed only if the traces show a choice between
+strategies on evidence about the earlier alternatives.
+
+### 4. The session and development
+
+The baseline, **frozen round 17**, in both conditions on development starts: the skill handed the bottle back, the
+planner received the true state and its generators returned nothing. **Session 0025** (561,835 tokens) was given its
+public records, the existing interfaces, the standing constraints and this, the user's words: "When a skill returns
+control before the task is complete, the existing task planner should be able to continue from the state supported by
+the latest observations and execution record, preserving progress already made. Diagnose the records and revise the
+shared skill model so the planner can select and execute a useful next action when one is feasible, while protecting
+objects. State what you expect to change before running the revision." It added an entry to its shared skill model,
+`place_held_bottle`, with the held state as its required condition and a candidate generator that takes places from
+the current frame by the ordinary pool function, less the place that failed; it stopped carrying the bottle back to
+its origin and retired its rounds of asking again. Development: nine of nine runs complete with objects protected;
+the six without a hand-off are command for command the baseline's; all three runs of a hand-off condition pass the
+three milestones. The registered rule for a second session was not met.
+
+### 5. Validation on new starts (eighteen runs, all valid, no model call)
+
+| case | R17 (frozen round 17) | R18 (the revision) | hand-off (R17 / R18) |
+|---|---|---|---|
+| one bottle, two bottles, cabinet-top task (unchanged) | complete | complete, the same commands | no / no |
+| control: the search silent, a check answers (both tasks) | complete, inside the skill | complete, inside the skill | no / no |
+| control: the chosen place taken after the pickup | complete | complete, the same commands | no / no |
+| hand-off condition, an earlier alternative feasible, one bottle | ended holding the bottle | **complete**, 1930 control steps | yes / yes |
+| hand-off condition, no earlier alternative feasible, one bottle | ended holding the bottle | **complete**, 1650 | yes / yes |
+| hand-off condition, an earlier alternative feasible, two bottles | ended holding the bottle | **complete**, 3250 | yes / yes |
+
+- **Complete tasks with objects protected: R17 6 of 9, R18 9 of 9.** Benchmark completion 6 and 9; object protection
+  throughout (evaluation version 3) 6 and 9; declaration correct 9 and 9.
+- **Post-handoff replanning**, tested in six runs: R17 passes in none (no candidate), R18 passes in all three, each
+  milestone holding by itself. After a hand-off R18's planner had two to six candidates for the held bottle, chose
+  one by its ordinary ordering, asked 3 to 10 plans that cuRobo all validated (the carried ones with the bottle
+  attached, from the measured arm configuration), released the bottle standing, and finished the task.
+- **Within-skill recovery** (the three controls) earns full task credit for both bundles; post-handoff replanning is
+  untested in those runs.
+- **One strategy in both conditions**: the place it selected was a newly generated one in every run. No earlier
+  alternative was reused, though the host found some feasible in every run of the first condition. Adaptive strategy
+  selection is not claimed.
+- The host's probe also shows the checking planner validating a way down at places the host's geometry calls
+  occupied; the revision did not go to any of them (its own reading of the frame rejected them). The collision model
+  was not touched.
+- **Its own account**: no disturbance was missed. In the second condition both bundles' accounts blame the robot for
+  a move the host made (the carried bottle passed 0.098 m from the thing); the revision's completion declaration is
+  correct, and its own conclusion calls the task incomplete on that one requirement.
+
+### 6. What the round shows, and its limits
+
+The existing task planner takes over when a skill ends early with the object in the gripper, preserves the progress
+made and completes the task, in both registered conditions and on both layouts of the earlier task. The claim is
+limited to that intermediate state. Not shown: adaptive strategy selection; reuse of an earlier alternative; a
+hand-off in the cabinet-top task; what happens when no place is free or the carried requests stay unanswered after
+the skill has ended; a rate; anything about the collision model. The last piece of every set-down, the lift, the
+raised set-down of the cabinet-top task and retrace put-backs are still sent without a check in both bundles.
+
+### 7. Services, tests, state
+
+`friday-curobo` (GPU 0) and `friday-pyroki` (CPU) ran from 2026-11-23 17:28:36 to 22:20:20 CST; SAM3 was left as it
+was. The user was told before every service start, GPU run and model session. Whole suite after the last run: 3695
+passed, 1 skipped. Frameworks 0.25.0 and 0.26.0 and the records of round 18 are not committed; 0.25.0 is kept as a
+tree and a patch of its own.
+
 ## Operating a round: what an operator needs (as of 0.10.0, 2026-11-15)
 
 Written so that a second operator can continue the work (the user's word of 2026-11-15: Agent B
@@ -6247,6 +6380,9 @@ criterion or a recovery, and none is agent learning.
 | what `duration_s` is (0.23.0) | The texts of `plan_motion` and of the guide say that `duration_s` is how long a path lasts when it is sent (its control steps times the control period) and not the time the planner took. Nothing but the text changed. | The field was named without that. The actor's documents of round 16B read it as the time of a validation, and round 16A's report as the planner's time (corrected there by a dated addition). "Give it the task requirements and accurate interface documentation" (D61). |
 | a registered fault of an interface says what it silences (0.24.0; host-only) | `interface_fault.py`: `silences` is `plans` (what a file without the entry means) or `plans_and_checks`. The client tells a fault whether a request asks for a plan or for a check. In no bundle, no public row and no workspace. | D64: "register a case that genuinely exercises the planner after a skill returns with the object still held." With the search alone silenced a skill can check its way out inside the skill. |
 | the round on planning after a hand-off, its terms (0.24.0) | `closed_loop.planning_after_handoff` and the eighteenth round of the development clock (the user's count calls the round 17): eight hours, twenty-six development episodes. | D64. |
+| evaluation version 3 of the effects on objects (0.25.0; host-only) | `disturbance.py`: version 2's measurements and reference values, and whether the hand has let go of a thing it lifted (`release`: the hand left by `released_separation_m`, or the fingers opened by `released_opening`, since the last step the thing moved with the hand); `placed_stably` needs the release; `in_the_hand_at_the_end`; files `disturbance.v3.json` and `disturbance.v3.attributed.json`; `outcomes.py` reads the newest version a run was scored under and names it. | Kinematic evidence, not a contact reading. Without a gripper opening in the public record only the hand leaving counts. Versions 1 and 2 are evaluated and written as they were: no score on record changes. |
+| a registered change that moves several standing things in motion (0.26.0; host-only) | `perturbation.py`, a sixth kind `standing_objects_shifted_in_motion`: at the first native step at which the hand has travelled `after_hand_travel_m` and every named thing stands at rest, the object and up to three more (`also`) are moved by their offsets. | The same surface and height only: it cannot put a thing on another surface (deferred by the user). A file of an earlier kind is the change it was. |
+| the round on the planner continuing when a skill ends early, its terms (0.26.0) | `closed_loop.planner_continuation` and the nineteenth round of the development clock in `configs/campaign-w0.yaml` and `campaign.py`: the actor's one capability requirement in the user's words, the two hand-off conditions registered on the host side, one acceptance rule, three milestones. | The definitions, the conditions, the strategy hypotheses and the probes are in the host-only registration, not in the repository. |
 
 ## Known limits
 

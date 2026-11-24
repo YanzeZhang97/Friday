@@ -223,16 +223,19 @@ def test_the_rounds_of_2026_11_14_each_have_four_hours_and_three_episodes_and_ke
     so eight hours and twenty-six episodes.
     The clock's eighteenth, which the user's count calls round 17: the instruction of 2026-11-22 to Agent B after the
     review of round 16, for planning after a hand-off: two episodes of the baseline under the new framework, twelve for
-    each of at most two hand-overs, so eight hours and twenty-six episodes."""
+    each of at most two hand-overs, so eight hours and twenty-six episodes.
+    The clock's nineteenth, which the user's count calls round 18: the instruction of 2026-11-23 to Agent B after the
+    review of round 17, for the planner continuing when a skill ends early: three episodes of the baseline under the
+    new framework, at most eleven for each of at most two hand-overs, so eight hours and twenty-six episodes."""
     rounds = _shipped()["development_clock"]["rounds"]
 
-    assert [entry["round"] for entry in rounds] == [2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18]
+    assert [entry["round"] for entry in rounds] == [2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19]
     assert [entry["date"] for entry in rounds] == [
         "2026-11-14", "2026-11-14", "2026-11-14", "2026-11-15", "2026-11-15", "2026-11-15", "2026-11-16", "2026-11-16", "2026-11-16", "2026-11-17",
-        "2026-11-18", "2026-11-19", "2026-11-20", "2026-11-20", "2026-11-21", "2026-11-22", "2026-11-22",
+        "2026-11-18", "2026-11-19", "2026-11-20", "2026-11-20", "2026-11-21", "2026-11-22", "2026-11-22", "2026-11-23",
     ]
     for entry in rounds:
-        assert (entry["hours"], entry["development_episodes"]) == {8: (4, 4), 9: (6, 14), 10: (6, 14), 11: (6, 16), 12: (6, 20), 13: (6, 12), 14: (12, 36), 15: (8, 24), 16: (8, 24), 17: (8, 26), 18: (8, 26)}.get(entry["round"], (4, 3))
+        assert (entry["hours"], entry["development_episodes"]) == {8: (4, 4), 9: (6, 14), 10: (6, 14), 11: (6, 16), 12: (6, 20), 13: (6, 12), 14: (12, 36), 15: (8, 24), 16: (8, 24), 17: (8, 26), 18: (8, 26), 19: (8, 26)}.get(entry["round"], (4, 3))
         assert entry["starts_at"] == "earlier_of_first_actor_session_or_development_reset_after_readiness_checkpoint"
         assert entry["preparation_counts"] is False and entry["waiting_counts_once_started"] is True
         assert entry["previous_clock_preserved"] is True and entry["charges_and_history_retained"] is True
@@ -1588,7 +1591,7 @@ def test_the_round_on_planning_after_a_hand_off_is_registered_before_collection(
     step = shipped["closed_loop"]["planning_after_handoff"]
     rounds = shipped["development_clock"]["rounds"]
 
-    assert rounds[-1] == {
+    assert rounds[-2] == {
         "round": 18,
         "date": "2026-11-22",
         "hours": 8,
@@ -1658,3 +1661,91 @@ def test_the_round_on_planning_after_a_hand_off_is_registered_before_collection(
     assert step["limits_equal_for_compared_bundles"] is True and step["session_started_by_a_bundle"] is False
     # Round 16B's terms stay as they were registered.
     assert shipped["closed_loop"]["held_state_handoff"]["round"] == 17 and shipped["closed_loop"]["held_state_handoff"]["known_as"] == "16B"
+
+
+def test_the_round_on_the_planner_continuing_after_an_early_end_of_a_skill_is_registered_before_collection():
+    """The user's instruction of 2026-11-23 to Agent B after the review of round 17 (PROJECT.md D65; in full in docs/agents/agent-b.md B-0110)."""
+    shipped = _shipped()
+    step = shipped["closed_loop"]["planner_continuation"]
+    rounds = shipped["development_clock"]["rounds"]
+
+    assert rounds[-1] == {
+        "round": 19,
+        "date": "2026-11-23",
+        "hours": 8,
+        "development_episodes": 26,
+        "starts_at": "earlier_of_first_actor_session_or_development_reset_after_readiness_checkpoint",
+        "preparation_counts": False,
+        "waiting_counts_once_started": True,
+        "previous_clock_preserved": True,
+        "charges_and_history_retained": True,
+    }
+    # The clock's nineteenth round is the round the user's count calls 18; its baseline is the frozen revision of round 17.
+    assert (step["round"], step["known_as"], step["date"]) == (19, "18", "2026-11-23")
+    assert step["source_package"] == "the_registered_package_of_round_17" and step["baseline"] == "the_frozen_revision_of_round_17"
+    assert step["tasks"] == ["libero_goal_swap:0", "libero_goal_swap:2"] and step["plans"] == ["drawer-collection", "bottle-on-cabinet-collection"]
+    assert step["previous_settings"] == "kept_unless_explicitly_changed" and step["previous_experiment_records"] == "kept_intact"
+    # The decisions on round 17.
+    assert step["round_17"] == "committed_with_its_result_preserved_as_registered"
+    assert step["the_host_evaluator"] == "fixed_in_a_separate_version_with_historical_scores_and_round_17s_documented_interpretation_preserved"
+    assert step["deferred"] == [
+        "the_cross_surface_scene_intervention_for_the_cabinet_top_task",
+        "richer_diagnostics_identifying_what_a_rejected_path_collided_with",
+    ]
+    # The models, the cap and the ledger.
+    assert step["implementation_model"] == {"model": "claude-fable-5-2", "effort": "xhigh"}
+    assert step["experimental_actor"] == {"model": "claude-opus-5-5", "effort": "xhigh", "route": "the_existing_team_subscription"}
+    assert step["other_offline_experimental_roles"] == {"model": "claude-opus-5-5", "effort": "xhigh"}
+    assert step["cumulative_token_limit"] == 15_000_000 == shipped["closed_loop"]["planning_after_handoff"]["cumulative_token_limit"]
+    assert step["same_shared_ledger"] is True and step["balance_entering_the_round"] == 2_743_538
+    assert step["generative_model_calls_during_episodes"] is False
+    # The objective, and what plans the motion.
+    assert step["objective"] == "the_existing_task_planner_takes_over_when_a_skill_ends_early"
+    assert step["it_should"] == [
+        "preserve_progress_supported_by_the_current_evidence",
+        "use_its_ordinary_candidate_generation_filtering_and_task_search_loop_to_decide_what_to_do_next",
+    ]
+    assert step["trajectory_planning_and_path_validation"] == "curobo"
+    # The one capability requirement of the round, in the user's words, word for word.
+    assert step["actor_instruction"] == (
+        "When a skill returns control before the task is complete, the existing task planner should be able to continue from the state "
+        "supported by the latest observations and execution record, preserving progress already made. Diagnose the records and revise "
+        "the shared skill model so the planner can select and execute a useful next action when one is feasible, while protecting "
+        "objects. State what you expect to change before running the revision."
+    )
+    assert step["actor_instruction"] != shipped["closed_loop"]["planning_after_handoff"]["actor_instruction"]
+    assert step["actor_is_given"] == ["its_permitted_public_records", "existing_interfaces", "ordinary_task_constraints"]
+    assert step["kept_out_of_all_actor_readable_materials"] == [
+        "the_contrast_between_the_two_registered_handoff_conditions",
+        "our_strategy_hypotheses",
+        "the_hosts_feasibility_probes",
+    ]
+    # What is registered on the host side before development, and how it is read.
+    assert step["registered_before_development"] == "two_genuine_handoff_conditions_in_which_a_skill_ends_with_the_object_still_held"
+    assert len(step["the_two_conditions"]) == 2 and step["acceptance_rule"] == "the_same_in_both_conditions"
+    assert step["either_condition_can_pass_with"] == "any_feasible_strategy" and step["how_friday_reached_its_decision"] == "determined_from_the_traces"
+    assert step["one_strategy_that_works_in_both"] == "reported_as_that_finding"
+    assert step["adaptive_strategy_selection"] == "claimed_only_if_the_traces_demonstrate_it"
+    # The validation.
+    assert step["revised_bundle"] == "frozen" and step["comparison"] == "with_frozen_round_17_on_fresh_matched_starts_under_equal_limits"
+    assert step["scored_separately"] == ["within_skill_recovery", "post_handoff_replanning"]
+    assert step["for_a_genuine_handoff_the_record_shows"] == [
+        "what_state_reached_the_task_planner",
+        "which_candidates_it_considered",
+        "what_it_selected",
+        "what_curobo_checked",
+        "what_the_robot_executed",
+    ]
+    assert step["milestones_reported_separately"] == [
+        "a_useful_post_handoff_action",
+        "stable_release_with_objects_protected",
+        "completion_of_the_original_task_with_a_correct_declaration",
+    ]
+    assert step["a_checked_path_establishes"] == "motion_feasibility" and step["stable_placement_requires"] == "observed_execution_and_release"
+    assert len(step["retained"]) == 3 and step["a_successful_handoff_claim_is_limited_to"] == "the_tested_object_in_gripper_intermediate_state"
+    assert step["user_notified_before"] == ["model_sessions", "gpu_runs"]
+    assert step["engineering_changes_the_collision_model"] is False and step["a_change_or_a_fault_is_in_a_public_record_or_a_bundle"] is False
+    assert step["per_episode_limits"] == shipped["closed_loop"]["planning_after_handoff"]["per_episode_limits"]
+    assert step["limits_equal_for_compared_bundles"] is True and step["session_started_by_a_bundle"] is False
+    # Round 17's terms stay as they were registered.
+    assert shipped["closed_loop"]["planning_after_handoff"]["round"] == 18 and shipped["closed_loop"]["planning_after_handoff"]["known_as"] == "17"
