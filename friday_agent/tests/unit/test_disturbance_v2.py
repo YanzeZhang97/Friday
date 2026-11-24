@@ -344,7 +344,7 @@ def test_a_version_2_reference_names_every_value_it_uses(tmp_path):
     with pytest.raises(ValueError, match="lifted_m"):
         score_disturbance(host, public, {key: value for key, value in V2.items() if key != "lifted_m"})
     with pytest.raises(ValueError, match="evaluation_version"):
-        score_disturbance(host, public, {**V2, "evaluation_version": 3})
+        score_disturbance(host, public, {**V2, "evaluation_version": 4})  # 3 is a version since framework 0.25.0
 
 
 # ------------------------------------------------- what the host itself changed (framework 0.11.0)

@@ -81,6 +81,42 @@ host's and is told beside it. An effect of the robot that occurred stays an
 effect whatever came after it: nothing here removes one. The result is
 written to ``disturbance.v2.attributed.json`` and rewrites neither of the
 other files.
+
+**Version 3** (framework 0.25.0; the user's instruction of 2026-11-23: "Fix
+the host evaluator in a separate version. Test that it distinguishes a bottle
+held motionless in the gripper from one released and standing stably on a
+surface. Preserve the historical scores"). Version 2 called a thing that had
+been lifted in the hand *placed stably* when it was displaced, never tilted,
+without a free descent, and **at rest at the end**. Rest is not support: a
+thing the hand still holds, in a hand that holds still, is at rest. Found in
+round 17 on a run that ended with a bottle motionless in the gripper, which
+version 2 took for placed. Version 3 keeps every measurement and every
+reference value of version 2 and adds what was missing, whether the hand has
+let go::
+
+    last carried step      the last control step over which the thing moved with the hand
+    hand left              the position of the thing in the frame of the hand at the end differs from
+                           the one at the last carried step by at least the reference ``released_separation_m``
+    fingers opened         the gripper reads wider open at the end than at the last carried step by at least
+                           the reference ``released_opening`` (the public record's measured opening, as a
+                           share of the largest one)
+
+    released               the hand left, or the fingers opened
+    in the hand at the end neither: the thing is where it was in the hand while it was carried, between
+                           fingers that are no wider
+    placed stably          version 2's conditions, and released
+
+A thing that is released, at rest and without a free descent is held up by
+something that is not the hand: it stands on a surface. A thing that was
+lifted in the hand and is in the hand at the end is *carried and not placed
+stably* whatever its speed and however far it is from where it started, and
+is told in ``in_the_hand_at_the_end`` as well. Like ``moves_with_hand`` this
+is kinematic evidence and not a contact reading; where the public record
+keeps no opening, the fingers are not read and only the hand leaving counts.
+A version 3 result is written to ``disturbance.v3.json`` (and
+``disturbance.v3.attributed.json``); it rewrites no file of version 1 or 2,
+and a version 2 reference is evaluated exactly as it was: **no score on
+record changes**.
 """
 
 from __future__ import annotations
@@ -100,6 +136,8 @@ from friday_agent.rows import read_rows, restore
 DISTURBANCE_FILE = "disturbance.json"
 DISTURBANCE_FILE_V2 = "disturbance.v2.json"
 DISTURBANCE_FILE_ATTRIBUTED = "disturbance.v2.attributed.json"
+DISTURBANCE_FILE_V3 = "disturbance.v3.json"
+DISTURBANCE_FILE_ATTRIBUTED_V3 = "disturbance.v3.attributed.json"
 BEFORE_HOST_CHANGE = "before_the_hosts_change"
 AFTER_HOST_CHANGE = "after_the_hosts_change"
 EVENTS = ("toppled", "tilted", "dropped", "displaced")
@@ -121,6 +159,8 @@ REFERENCE_FIELDS_V2 = (
     "lifted_m",
     "task_objects",
 )
+REFERENCE_FIELDS_V3 = (*REFERENCE_FIELDS_V2, "released_separation_m", "released_opening")
+PRIMARY_ARM = "primary"
 MOVING_M_PER_STEP = 1e-4  # below this an object did not move over a control step (2 mm/s at 20 Hz)
 REFERENCE_FIELDS = (
     "tilt_toppled_deg",
@@ -469,6 +509,128 @@ def _score_v2(objects: Mapping[str, dict[str, Any]], reference: Mapping[str, Any
     }
 
 
+# ------------------------------------------------------------------------------- version 3
+def gripper_openings(public: Sequence[Mapping[str, Any]]) -> dict[int, float]:
+    """How far the gripper was open at each public control step, as the public record measured it (step 0: the reset).
+
+    The reading is ``gripper_positions`` of the robot state of each row's
+    observation: the position of a finger as a share of its largest opening.
+    A row without one is left out; a record without any gives an empty mapping.
+    """
+    told: dict[int, float] = {}
+    for row in public:
+        if row.get("record") == "reset":
+            step: Any = 0
+        elif row.get("record") == "step":
+            step = row.get("step_index")
+        else:
+            continue
+        observation = row.get("observation")
+        state = observation.get("robot_state") if isinstance(observation, Mapping) else None
+        positions = state.get("gripper_positions") if isinstance(state, Mapping) else None
+        value = positions.get(PRIMARY_ARM) if isinstance(positions, Mapping) else None
+        if isinstance(step, int) and not isinstance(value, bool) and isinstance(value, (int, float)):
+            told.setdefault(step, float(value))
+    return told
+
+
+def _release_v3(
+    pose: Mapping[str, Any], told: Mapping[str, Any], reference: Mapping[str, Any], openings: Mapping[int, float]
+) -> dict[str, Any]:
+    """Whether the hand has let go, by the end of the record, of a thing it lifted."""
+    release: dict[str, Any] = {
+        "verdict": "not_applicable",
+        "why": "the object was not lifted in the hand",
+        "last_carried_step": None,
+        "separation_from_the_hand_since_m": None,
+        "hand_left": None,
+        "gripper_opening_at_last_carried_step": None,
+        "gripper_opening_at_end": None,
+        "fingers_opened": None,
+    }
+    if "relative_position" not in pose:
+        return release | {"verdict": "not_evaluated", "why": "the host's record keeps no pose of this object relative to the hand"}
+    if told["relocation"]["handling"] != "lifted_in_the_hand":
+        return release
+    flags = told["series"]["moves_with_hand"]
+    steps = pose["public_steps"]
+    last = max(index for index, flag in enumerate(flags) if flag)
+    relative = np.stack(pose["relative_position"])
+    separation = float(np.linalg.norm(relative[-1] - relative[last]))
+    hand_left = separation >= reference["released_separation_m"]
+    then, at_end = openings.get(steps[last]), openings.get(steps[-1])
+    opened = None if then is None or at_end is None else bool(at_end - then >= reference["released_opening"])
+    release.update(
+        last_carried_step=steps[last],
+        separation_from_the_hand_since_m=separation,
+        hand_left=bool(hand_left),
+        gripper_opening_at_last_carried_step=then,
+        gripper_opening_at_end=at_end,
+        fingers_opened=opened,
+    )
+    if hand_left or opened:
+        both = hand_left and opened
+        how = "the hand left and the fingers opened" if both else ("the hand left" if hand_left else "the fingers opened")
+        return release | {"verdict": "released", "why": f"since the last step the object moved with the hand, {how}"}
+    fingers = "the fingers are no wider" if opened is False else "the record keeps no opening of the gripper for those steps"
+    return release | {
+        "verdict": "in_the_hand",
+        "why": f"the object is where it was in the frame of the hand at the last step it moved with the hand, and {fingers}",
+    }
+
+
+def _measured_v3(
+    pose: Mapping[str, Any], reference: Mapping[str, Any], dt: float | None, openings: Mapping[int, float]
+) -> dict[str, Any]:
+    """Version 2's measurement of one object, with whether the hand let go of it; placed stably needs the release."""
+    told = _measured_v2(pose, reference, dt)
+    release = _release_v3(pose, told, reference, openings)
+    relocation = told["relocation"]
+    relocation["release"] = release
+    relocation["in_the_hand_at_end"] = release["verdict"] == "in_the_hand"
+    relocation["placed_stably"] = bool(relocation["placed_stably"] and release["verdict"] == "released")
+    return told
+
+
+def _score_v3(objects: Mapping[str, dict[str, Any]], reference: Mapping[str, Any]) -> dict[str, Any]:
+    """Version 2's score over version 3's objects; a thing in the hand at the end is carried and not placed stably."""
+    score = _score_v2(objects, reference)
+    held = sorted(name for name, told in objects.items() if told["relocation"]["in_the_hand_at_end"])
+    score["evaluation_version"] = 3
+    score["in_the_hand_at_the_end"] = held
+    score["carried_and_not_placed_stably"] = sorted(set(score["carried_and_not_placed_stably"]) | set(held))
+    if held:
+        score["verdict"], score["clean"] = "effects", False
+    return score
+
+
+def _score_disturbance_v3(
+    host_directory: Path | str, public_directory: Path | str, reference: Mapping[str, Any], *, write: bool
+) -> dict[str, Any]:
+    missing = [name for name in REFERENCE_FIELDS_V3 if name not in reference]
+    if missing:
+        raise ValueError(f"the disturbance reference (version 3) lacks: {', '.join(missing)}")
+    host_directory = Path(host_directory)
+    public = read_rows(public_directory, PUBLIC_RECORD)
+    public_reset, dt = _control_dt(public)
+    openings = gripper_openings(public)
+    poses = object_poses(
+        host_directory, settle_steps=public_reset["steps_charged_at_reset"], task_objects=tuple(reference["task_objects"])
+    )
+    objects = {name: _measured_v3(pose, reference, dt, openings) for name, pose in poses.items()}
+    score = {
+        "reference": dict(reference),
+        "control_steps": max((len(pose["public_steps"]) - 1 for pose in poses.values()), default=0),
+        "control_dt_s": dt,
+        "gripper_openings_read": len(openings),
+        "objects": objects,
+        **_score_v3(objects, reference),
+    }
+    if write:
+        _private_json(host_directory / DISTURBANCE_FILE_V3, score)
+    return score
+
+
 def score_disturbance(
     host_directory: Path | str, public_directory: Path | str, reference: Mapping[str, Any], *, write: bool = True
 ) -> dict[str, Any]:
@@ -476,11 +638,14 @@ def score_disturbance(
 
     A reference without ``evaluation_version`` is evaluated as version 1 and
     written to ``disturbance.json``; one with ``evaluation_version: 2`` as
-    version 2, to ``disturbance.v2.json``. Neither rewrites the other.
+    version 2, to ``disturbance.v2.json``; one with ``evaluation_version: 3``
+    as version 3, to ``disturbance.v3.json``. None rewrites another.
     """
     version = reference.get("evaluation_version", 1)
-    if version not in (1, 2):
+    if version not in (1, 2, 3):
         raise ValueError(f"evaluation_version {version!r} is not a version of this evaluation")
+    if version == 3:
+        return _score_disturbance_v3(host_directory, public_directory, reference, write=write)
     if version == 2:
         return _score_disturbance_v2(host_directory, public_directory, reference, write=write)
     missing = [name for name in REFERENCE_FIELDS if name not in reference]
@@ -618,7 +783,7 @@ def attribute_host_changes(
     *,
     write: bool = True,
 ) -> dict[str, Any]:
-    """What the episode did to the other objects, with what the host itself changed taken apart (version 2).
+    """What the episode did to the other objects, with what the host itself changed taken apart (version 2 or 3).
 
     ``changes`` are the registered perturbations the host applied, as its
     summary keeps them: the ``object``, the ``native_step``, the
@@ -626,17 +791,26 @@ def attribute_host_changes(
     in two parts, before the change against the pose it started in and after
     the change against the pose the host left it in; the parts are named
     ``<object>:before_the_hosts_change`` and ``<object>:after_the_hosts_change``.
-    ``attributable_to_the_robot`` is the version 2 score over these parts and
-    the other objects; ``host_changes`` tells the moves that are the host's.
-    One change per object: a second change of the same object is refused.
+    ``attributable_to_the_robot`` is the score of the reference's version over
+    these parts and the other objects; ``host_changes`` tells the moves that
+    are the host's. One change per object: a second change of the same object
+    is refused. A version 3 reference writes ``disturbance.v3.attributed.json``
+    and leaves the version 2 file as it is.
     """
-    if reference.get("evaluation_version", 1) != 2:
-        raise ValueError("the host's changes are taken apart under a version 2 reference")
-    missing = [name for name in REFERENCE_FIELDS_V2 if name not in reference]
+    version = reference.get("evaluation_version", 1)
+    if version not in (2, 3):
+        raise ValueError("the host's changes are taken apart under a version 2 or a version 3 reference")
+    missing = [name for name in (REFERENCE_FIELDS_V3 if version == 3 else REFERENCE_FIELDS_V2) if name not in reference]
     if missing:
-        raise ValueError(f"the disturbance reference (version 2) lacks: {', '.join(missing)}")
+        raise ValueError(f"the disturbance reference (version {version}) lacks: {', '.join(missing)}")
     host_directory = Path(host_directory)
-    public_reset, dt = _control_dt(read_rows(public_directory, PUBLIC_RECORD))
+    public = read_rows(public_directory, PUBLIC_RECORD)
+    public_reset, dt = _control_dt(public)
+    openings = gripper_openings(public) if version == 3 else {}
+
+    def measured(pose: Mapping[str, Any]) -> dict[str, Any]:
+        return _measured_v3(pose, reference, dt, openings) if version == 3 else _measured_v2(pose, reference, dt)
+
     settle_steps = public_reset["steps_charged_at_reset"]
     poses = object_poses(host_directory, settle_steps=settle_steps, task_objects=tuple(reference["task_objects"]))
     by_object: dict[str, Mapping[str, Any]] = {}
@@ -652,13 +826,13 @@ def attribute_host_changes(
     for name, pose in poses.items():
         change = by_object.get(name)
         if change is None:
-            objects[name] = _measured_v2(pose, reference, dt)
+            objects[name] = measured(pose)
             continue
         index = _first_sample_after(pose, change, settle_steps)
         if index >= 2:
             # Two samples at least: a single one has nothing to be measured against.
-            objects[f"{name}:{BEFORE_HOST_CHANGE}"] = _measured_v2({key: value[:index] for key, value in pose.items()}, reference, dt)
-        objects[f"{name}:{AFTER_HOST_CHANGE}"] = _measured_v2({key: value[index:] for key, value in pose.items()}, reference, dt)
+            objects[f"{name}:{BEFORE_HOST_CHANGE}"] = measured({key: value[:index] for key, value in pose.items()})
+        objects[f"{name}:{AFTER_HOST_CHANGE}"] = measured({key: value[index:] for key, value in pose.items()})
         before = np.asarray(change["pose_before"], dtype=np.float64)[:3]
         after = np.asarray(change["pose_after"], dtype=np.float64)[:3]
         told_changes.append(
@@ -672,16 +846,16 @@ def attribute_host_changes(
             }
         )
     score = {
-        "evaluation_version": 2,
+        "evaluation_version": version,
         "reference": dict(reference),
         "control_steps": max((len(pose["public_steps"]) - 1 for pose in poses.values()), default=0),
         "control_dt_s": dt,
         "host_changes": told_changes,
         "objects": objects,
-        "attributable_to_the_robot": _score_v2(objects, reference),
+        "attributable_to_the_robot": _score_v3(objects, reference) if version == 3 else _score_v2(objects, reference),
     }
     if write:
-        _private_json(host_directory / DISTURBANCE_FILE_ATTRIBUTED, score)
+        _private_json(host_directory / (DISTURBANCE_FILE_ATTRIBUTED_V3 if version == 3 else DISTURBANCE_FILE_ATTRIBUTED), score)
     return score
 
 
@@ -696,7 +870,7 @@ def main(arguments: list[str] | None = None) -> int:
     parser.add_argument(
         "--host-changes",
         action="store_true",
-        help="also take apart what the host itself changed (the perturbation its summary says it applied); writes disturbance.v2.attributed.json",
+        help="also take apart what the host itself changed (the perturbation its summary says it applied); writes disturbance.v2.attributed.json (disturbance.v3.attributed.json under a version 3 reference)",
     )
     options = parser.parse_args(arguments)
     reference = json.loads(options.reference.read_text(encoding="utf-8"))

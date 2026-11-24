@@ -9,6 +9,7 @@ what the run used.
 
 Nothing about an episode is decided here. A row is put together from what
 the host's scorers already wrote beside the host's record (``summary.json``,
+``disturbance.v3.json`` or, for a run scored before framework 0.25.0,
 ``disturbance.v2.json``, ``motion.json``), from the completion score, which is
 computed again from the two records so that a run scored before a field was
 added carries it, and from the monitor's rows in the public record.
@@ -260,7 +261,9 @@ def outcome_row(host_directory: Path | str, public_directory: Path | str, *, win
     if summary.get("started") is not True:
         return row | {"started": False}  # refused before the reset: there is no episode to tell of
     completion = score_completion(host_directory, public_directory, write=False)
-    disturbance = _json(host_directory / "disturbance.v2.json")
+    # The newest evaluation of objects the run was scored under: version 3 (framework 0.25.0) where its file is on
+    # record, version 2 otherwise. A run scored under version 2 alone is told as it was; the row names the version.
+    disturbance = _json(host_directory / "disturbance.v3.json") or _json(host_directory / "disturbance.v2.json")
     motion = _json(host_directory / "motion.json")
     dt = None if disturbance is None else disturbance.get("control_dt_s")
 
@@ -315,6 +318,8 @@ def outcome_row(host_directory: Path | str, public_directory: Path | str, *, win
             "verdict": disturbance.get("verdict"),
             "damage": disturbance.get("damage"),
             **{name: list(disturbance.get(name) or ()) for name in OBJECT_LISTS},
+            # Whether the hand had let go is read from version 3 on; an earlier version did not evaluate it.
+            "in_the_hand_at_the_end": list(disturbance["in_the_hand_at_the_end"]) if "in_the_hand_at_the_end" in disturbance else None,
             "largest_free_descent_m": {
                 name: (entry.get("descent") or {}).get("largest_free_descent_m") for name, entry in (disturbance.get("objects") or {}).items()
             },

@@ -768,8 +768,38 @@ of the harness"). Engineering, and nothing a program meets:
 
 A bundle frozen under 0.23.0 is, under 0.24.0, the bundle it was, and a run
 without a fault that silences checks is the run it was.
+
+Version 0.25.0 (2026-11-23) is one correction of the host's own evaluation,
+in a version of its own (the user's instruction of 2026-11-23 to Agent B,
+PROJECT.md D65: "Fix the host evaluator in a separate version. Test that it
+distinguishes a bottle held motionless in the gripper from one released and
+standing stably on a surface. Preserve the historical scores and Round 17's
+documented interpretation."). Host-only, and nothing a program meets:
+
+- **Evaluation version 3 of the effects on objects**
+  (:mod:`friday_agent.disturbance`). Version 2 took a thing that had been
+  lifted in the hand and was at rest at the end for placed stably. Rest is
+  not support: in round 17 a bottle held motionless in the gripper at the end
+  of an episode was scored as placed. Version 3 keeps every measurement and
+  every reference value of version 2 and adds whether the hand has let go,
+  from the record alone: since the last step the thing moved with the hand,
+  the hand left it (its position in the frame of the hand changed by the
+  reference) or the fingers opened (the public record's measured opening
+  rose by the reference). Placed stably needs the release; a thing that was
+  lifted and is in the hand at the end is carried and not placed stably,
+  whatever its speed, and is listed in ``in_the_hand_at_the_end``.
+- **No score on record changes.** A version 3 result is written to files of
+  its own (``disturbance.v3.json``, ``disturbance.v3.attributed.json``); a
+  version 2 reference is evaluated by the code it was evaluated by and writes
+  the files it wrote. Round 17's registered reading of object protection (a
+  clean evaluation and no bottle in the gripper at the end) stays the reading
+  of that round. The table of outcomes reads version 3 where a run was
+  scored under it and version 2 otherwise, and names the version.
+
+Programs, bundles, the planner, the motion service and every row of a run
+are what they were under 0.24.0.
 """
 
-FRAMEWORK_VERSION = "0.24.0"
+FRAMEWORK_VERSION = "0.25.0"
 
 __all__ = ["FRAMEWORK_VERSION"]
