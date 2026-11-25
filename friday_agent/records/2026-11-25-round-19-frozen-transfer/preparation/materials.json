@@ -1,0 +1,415 @@
+{
+ "friday": {
+  "session": "0026",
+  "method": "friday",
+  "scope": "preparation_of_a_task_that_has_not_run",
+  "framework_version": "0.28.0",
+  "model": "claude-opus-5-5",
+  "effort": "xhigh",
+  "tools": "file tools only; nothing runs",
+  "system_prompt": "You prepare Friday, a robot manipulation agent, for a task it has not run. You work offline, before any episode of that task: you read what is in /work and write the code that will run. You have file tools only and cannot run code. Everything you may use is in /work; everything you hand over goes to /work/out.",
+  "prompt": "Read /work/task.md first and follow it. The files it names are in /work.\nWhen /work/out holds what the task asks for, stop.\n",
+  "hands_over": [
+   "program.py",
+   "skill_model.json",
+   "monitor.py",
+   "monitor_spec.json"
+  ],
+  "allowance_tokens": 1000000,
+  "repair_sessions": 1,
+  "limits": {
+   "settle_steps": 10,
+   "step_budget": 4500,
+   "wall_clock_s": 1800.0
+  },
+  "runs": 5,
+  "requirements": [
+   "Complete the requested task while avoiding unintended toppling, dropping, or damage to other objects. Controlled relocation is allowed when needed, provided objects are handled and placed stably.",
+   "An intentional relocation followed by stable placement is allowed. An earlier violation still counts if the final scene looks correct."
+  ],
+  "files_in_all": 26,
+  "bytes_in_all": 1310428,
+  "package": {
+   "label": "shared-18-0025",
+   "name": "standing_bottle_relocation",
+   "files": [
+    "bottle_relocation.py"
+   ],
+   "manifest_sha256": "332d16f435761aab65b8100e06182cd70821215eb5824a16f6eddfd345e500e0",
+   "model_entries_sha256": "e8774b26e8bb2351d0cb85f9c2997bdb6589534a6919c6cd71148c62085f37c5",
+   "from_session": "0025",
+   "shared": true
+  },
+  "files": [
+   {
+    "bytes": 33584,
+    "path": "api.md",
+    "sha256": "a32c14fd0524c4f1f28e285798053e350ea38bcb565c70e04dd7045a3d2005db"
+   },
+   {
+    "bytes": 10263,
+    "path": "examples/assumptions.md",
+    "sha256": "a143a8f87f301a34b0a8cc1c105054f8767ea68097d42c79e5f94ebdf24d165e"
+   },
+   {
+    "bytes": 5202,
+    "path": "examples/expected_outcomes.md",
+    "sha256": "4ae3f98ed3a0360254be884590ef88c1da4be5b8f5767a35e97c1869dedc79f5"
+   },
+   {
+    "bytes": 2550,
+    "path": "examples/lessons.md",
+    "sha256": "0f92a1bc00517cdff9e0a6008278f201f59afcb0e2cf65cbc38bd924f587b2aa"
+   },
+   {
+    "bytes": 8326,
+    "path": "examples/revision.md",
+    "sha256": "da6c25895200ecebb4bc636abb92c4f116ad7c321c1b74a863818ffbc999db26"
+   },
+   {
+    "bytes": 18156,
+    "path": "examples/tasks/bottle/monitor.py",
+    "sha256": "dde442483e710b91d4b24b2989e4c48d8d13e5c0e24516d0cc0140584367d73d"
+   },
+   {
+    "bytes": 10181,
+    "path": "examples/tasks/bottle/monitor_spec.json",
+    "sha256": "b38732ac1113107b98210a9a5ae1d2898f71bb03af8bddcb4c142303e5757ef1"
+   },
+   {
+    "bytes": 41526,
+    "path": "examples/tasks/bottle/program.py",
+    "sha256": "f061b03fa9f69b5abf91425008b4603ee7b9cec076d153af08aa45df8d5fb9fb"
+   },
+   {
+    "bytes": 4028,
+    "path": "examples/tasks/bottle/skill_model.json",
+    "sha256": "6ecac416af38d63aa0ed29acc357a9cc249a94ae7a42866a6311c025cb26b9c3"
+   },
+   {
+    "bytes": 44261,
+    "path": "examples/tasks/drawer/monitor.py",
+    "sha256": "df882ef1efb13ad1bf7e9f6e16bec89edf15facdf866690b72a3f7280ed98a5e"
+   },
+   {
+    "bytes": 29361,
+    "path": "examples/tasks/drawer/monitor_spec.json",
+    "sha256": "e269a258b5b0770ed77f831af13c091db2bb1b20f72a4a874bf41a59272977ee"
+   },
+   {
+    "bytes": 64832,
+    "path": "examples/tasks/drawer/program.py",
+    "sha256": "75cb1adc414d5bfed0a08fbbdc8c939473491a0d90454bc453e8e1a4dc31cdd6"
+   },
+   {
+    "bytes": 23542,
+    "path": "examples/tasks/drawer/skill_model.json",
+    "sha256": "c7724fe08c1dc3315995e8b564f2412104d23140a433e32066520410a7a77e02"
+   },
+   {
+    "bytes": 15248,
+    "path": "monitor_guide.md",
+    "sha256": "6b34b4cd0d077995a368c42f4ec2c6d60fc649584dd132ffe1015fa1f696eb9f"
+   },
+   {
+    "bytes": 325370,
+    "path": "observation/agentview.png",
+    "sha256": "ca111982c0013fc19fcf2642284f98b16238e3c520109288750328a61a1633ff"
+   },
+   {
+    "bytes": 12605,
+    "path": "observation/heightmap.csv",
+    "sha256": "3172fb18e10b71adfbc4b86c81ce9d9a1b1ffee37a4e5226669fe2e273da941c"
+   },
+   {
+    "bytes": 3123,
+    "path": "observation/heightmap.png",
+    "sha256": "2e01d48802c052602701e971e17c827a1361f10c4f3cdef00360123cb586daec"
+   },
+   {
+    "bytes": 1715,
+    "path": "observation/observation.md",
+    "sha256": "69722d2a1bdac6231612e2b54b573aa74f49897c87f5e8faea11f80e3a71e9f8"
+   },
+   {
+    "bytes": 270781,
+    "path": "observation/robot0_eye_in_hand.png",
+    "sha256": "bcfdcffea450d7a9a774d6e7b8028c8fdd181b8e5f646ad32971252bd43ebc47"
+   },
+   {
+    "bytes": 283,
+    "path": "observation/robot_state.json",
+    "sha256": "53ddbe01a74dd3538984c8ff367cf1b1cc2f64566b0ef59908ae9c1e470218e6"
+   },
+   {
+    "bytes": 32650,
+    "path": "package/README.md",
+    "sha256": "75e07e2caccf45ad9bf67fb5e270b90b3a266b6ffabbfeb1b73b56b2858bffa5"
+   },
+   {
+    "bytes": 251712,
+    "path": "package/bottle_relocation.py",
+    "sha256": "d07d60a20f7760ba091343ae606b6978607e9d0a39c639355a3869ce63e50319"
+   },
+   {
+    "bytes": 10059,
+    "path": "package/package.json",
+    "sha256": "332d16f435761aab65b8100e06182cd70821215eb5824a16f6eddfd345e500e0"
+   },
+   {
+    "bytes": 47060,
+    "path": "package/skill_model.json",
+    "sha256": "e8774b26e8bb2351d0cb85f9c2997bdb6589534a6919c6cd71148c62085f37c5"
+   },
+   {
+    "bytes": 38019,
+    "path": "skill_guide.md",
+    "sha256": "9437f6010a6ff1fe3df1d30a0f2a1afaa80735e545c0f72ac2a302fdc03f2b2c"
+   },
+   {
+    "bytes": 5991,
+    "path": "task.md",
+    "sha256": "5231e5f2bc6e83fa9ec25a76b3e6c080f3a9938ad24e7ef2a467c92d3e6bfaf3"
+   }
+  ],
+  "prior_examples": "the complete hand-over of session 0025 as frozen in round 18: the registered shared package, the parts of two tasks (drawer, bottle), the four notes of that session"
+ },
+ "aspire": {
+  "session": "0027",
+  "method": "aspire",
+  "scope": "preparation_of_a_task_that_has_not_run",
+  "framework_version": "0.28.0",
+  "model": "claude-opus-5-5",
+  "effort": "xhigh",
+  "tools": "file tools only; nothing runs",
+  "system_prompt": "You prepare a robot manipulation program for a task that has not been run, from the ASPIRE v1.0 release. You work offline, before any episode of that task: you read what is in /work and write the code that will run. You have file tools only and cannot run code. Everything you may use is in /work; everything you hand over goes to /work/out.",
+  "prompt": "Read /work/task.md first and follow it. The files it names are in /work.\nWhen /work/out holds what the task asks for, stop.\n",
+  "hands_over": [
+   "program.py"
+  ],
+  "allowance_tokens": 1000000,
+  "repair_sessions": 1,
+  "limits": {
+   "settle_steps": 10,
+   "step_budget": 4500,
+   "wall_clock_s": 1800.0
+  },
+  "runs": 5,
+  "requirements": [
+   "Complete the requested task while avoiding unintended toppling, dropping, or damage to other objects. Controlled relocation is allowed when needed, provided objects are handled and placed stably.",
+   "An intentional relocation followed by stable placement is allowed. An earlier violation still counts if the final scene looks correct."
+  ],
+  "files_in_all": 349,
+  "bytes_in_all": 34027628,
+  "release": {
+   "commit": "fa00f0ef2bc1d91d594b9aa502c22133c9f538f7",
+   "tracked_files": 341,
+   "bytes": 33375736,
+   "archive_sha256": "b9e947807c4ff935c55aff3262691698b6396f638473cbc7c36e33651374eef6",
+   "what": "the tracked files of the commit as `git archive` gives them; submodule contents are not part of it"
+  },
+  "files": [
+   {
+    "bytes": 33584,
+    "path": "api.md",
+    "sha256": "a32c14fd0524c4f1f28e285798053e350ea38bcb565c70e04dd7045a3d2005db"
+   },
+   {
+    "bytes": 325370,
+    "path": "observation/agentview.png",
+    "sha256": "ca111982c0013fc19fcf2642284f98b16238e3c520109288750328a61a1633ff"
+   },
+   {
+    "bytes": 12605,
+    "path": "observation/heightmap.csv",
+    "sha256": "3172fb18e10b71adfbc4b86c81ce9d9a1b1ffee37a4e5226669fe2e273da941c"
+   },
+   {
+    "bytes": 3123,
+    "path": "observation/heightmap.png",
+    "sha256": "2e01d48802c052602701e971e17c827a1361f10c4f3cdef00360123cb586daec"
+   },
+   {
+    "bytes": 1715,
+    "path": "observation/observation.md",
+    "sha256": "69722d2a1bdac6231612e2b54b573aa74f49897c87f5e8faea11f80e3a71e9f8"
+   },
+   {
+    "bytes": 270781,
+    "path": "observation/robot0_eye_in_hand.png",
+    "sha256": "bcfdcffea450d7a9a774d6e7b8028c8fdd181b8e5f646ad32971252bd43ebc47"
+   },
+   {
+    "bytes": 283,
+    "path": "observation/robot_state.json",
+    "sha256": "53ddbe01a74dd3538984c8ff367cf1b1cc2f64566b0ef59908ae9c1e470218e6"
+   },
+   {
+    "bytes": 4431,
+    "path": "task.md",
+    "sha256": "24b00bb9520403add8c86acb29a747da6db8d2506688b737f8d0271c32de9a92"
+   }
+  ],
+  "release_files_of_interest": [
+   {
+    "bytes": 6401,
+    "path": "release/.agents/skills/cap-tool-usage/SKILL.md",
+    "sha256": "04656145e0cde3d99ee9b28374449c689d008915d1abff6dfdce5f58cddc0787"
+   },
+   {
+    "bytes": 1386,
+    "path": "release/.agents/skills/manipulation-tasks/SKILL.md",
+    "sha256": "fc3bb80f19c0a6da0a592852de7e9bd2eadb3f698f11b43663c1d436af845b13"
+   },
+   {
+    "bytes": 15325,
+    "path": "release/.agents/skills/manipulation-tasks/rubiks-cube.md",
+    "sha256": "256499cb2f8540be842987db3e405ea56bafc29f804ec501a58c94f95f95a41e"
+   },
+   {
+    "bytes": 2525,
+    "path": "release/.claude/skills/iterative-debugging/skills/README.md",
+    "sha256": "a3188000bad237de00757053c4acad1da80197be0c7e06b99aa8141b3bd2c7b8"
+   },
+   {
+    "bytes": 8199,
+    "path": "release/.claude/skills/iterative-debugging/skills/grasp.md",
+    "sha256": "2ca0fee3df9117ddf764805a388d10a70c8f190263a5c438b1a46ecc58551284"
+   },
+   {
+    "bytes": 5665,
+    "path": "release/.claude/skills/iterative-debugging/skills/localize.md",
+    "sha256": "88d2b8eb60dc0d43fd891110a92b3327e524e5392ac17ad675c85e2143861d75"
+   },
+   {
+    "bytes": 2473,
+    "path": "release/.claude/skills/iterative-debugging/skills/manipulation.md",
+    "sha256": "e7733e886aa54f3f94678abbad584944cebdb8257e4ae00776de2a69c9e8e1bc"
+   },
+   {
+    "bytes": 6264,
+    "path": "release/.claude/skills/iterative-debugging/skills/task-exploration.md",
+    "sha256": "a60e33eb881bb7e38d821e66835acf8e92106f83493b47ef9d9380462f6bd632"
+   },
+   {
+    "bytes": 4368,
+    "path": "release/.claude/skills/iterative-debugging/skills/transport.md",
+    "sha256": "6390321c603d31748a771caee1d04fa3082b44ae89acf7054f72e4444a18fdbe"
+   },
+   {
+    "bytes": 7785,
+    "path": "release/AGENTS.md",
+    "sha256": "69553407139ff7c066ccf86598fa1ddd8a995489bff8f7e0362f95f099d60289"
+   },
+   {
+    "bytes": 12004,
+    "path": "release/README.md",
+    "sha256": "1bd5d2f58fb5fc2576512412add2fba4649f7d2d9c577592bda077b1cdea4562"
+   },
+   {
+    "bytes": 17440,
+    "path": "release/docs/api-reference.md",
+    "sha256": "7fa193e38194dfb6849999d4419abf3d9953ce87b1bde20d3b906e56a095f3f4"
+   },
+   {
+    "bytes": 8986,
+    "path": "release/docs/behavior.md",
+    "sha256": "e779badd87c14d26830fad52995c257706d4ad13b5ee10deb895b7463152f663"
+   },
+   {
+    "bytes": 4312,
+    "path": "release/docs/environments.md",
+    "sha256": "d6f825971a38497f2ec710573258bfd0cdd14c59a1129e26a2ed43458ee31443"
+   },
+   {
+    "bytes": 2535,
+    "path": "release/docs/host-setup.md",
+    "sha256": "f4390a01693a6b46a4b5e7752a227a4c64d322ac1c1500201d81d353b07642fe"
+   },
+   {
+    "bytes": 5418,
+    "path": "release/docs/libero-pro.md",
+    "sha256": "7c4f995928ce7e81fe9eafbe6308591622cfb5aacbe87c1c2f05c1dbf3202780"
+   },
+   {
+    "bytes": 2433,
+    "path": "release/docs/optional-backends.md",
+    "sha256": "748d75099d272b4e3e06b8c512ff14c93d72bdec50033fbf78e9767942cd853a"
+   },
+   {
+    "bytes": 4453,
+    "path": "release/docs/robosuite.md",
+    "sha256": "66202b11d4f60abbf94ab431a2e84212c3d422c10f9bb4a371086b2eb8b1c045"
+   },
+   {
+    "bytes": 10300,
+    "path": "release/docs/run-artifacts.md",
+    "sha256": "fe0b1573d8b15855695f2af28ac913de088541b427848d5028a003396959d348"
+   },
+   {
+    "bytes": 2115,
+    "path": "release/docs/system2-agent-guide.md",
+    "sha256": "4fa6963a477400c5534971087312834457ca0bfefcc26eb36dadc8dd38886ebf"
+   },
+   {
+    "bytes": 16390,
+    "path": "release/docs/system2.md",
+    "sha256": "c6580de016c415cb00e3c848243940ee11ffea21a379e99b9847366c688c42ef"
+   },
+   {
+    "bytes": 4190,
+    "path": "release/docs/yam-real.md",
+    "sha256": "b56834d55b3e9db0b312796caf0923ec00cf60ce96a69b45d6d9af4afcadc2b1"
+   },
+   {
+    "bytes": 1514,
+    "path": "release/examples/libero/close_microwave.py",
+    "sha256": "44317b0890eabced20729d5bba1e0ff901daf498900afc75175da81298a1e476"
+   },
+   {
+    "bytes": 4490,
+    "path": "release/examples/libero/object_swap_curobo_seed1.py",
+    "sha256": "46b8bb961e0799d73ea53b0cf30f685bc15f4856582ec986b333afb32eb970d8"
+   },
+   {
+    "bytes": 4009,
+    "path": "release/examples/libero/object_swap_seed1.py",
+    "sha256": "f7178dbade715105825e92cffb1c85d4cf8c0f21f881fefd355ad9001aed41f6"
+   },
+   {
+    "bytes": 4055,
+    "path": "release/examples/libero/open_middle_drawer.py",
+    "sha256": "ad66c2bb4da612b8f3200ded89ca915398fd717f1e56f6c58004dfe003836ef9"
+   },
+   {
+    "bytes": 6929,
+    "path": "release/examples/libero/put_bowl_in_bottom_drawer.py",
+    "sha256": "bd1595570f9e52d0c0b580d0f9841e112c27523ee6e1d9bc2e1c6edb18ac7cd9"
+   },
+   {
+    "bytes": 5538,
+    "path": "release/examples/libero/put_wine_bottle_on_drawer.py",
+    "sha256": "0ffdfbc1a6f754ada5d94717e0f36709209ea9cfd6fba7e3e749b371c30c4bdd"
+   },
+   {
+    "bytes": 5751,
+    "path": "release/examples/libero/put_wine_bottle_on_rack.py",
+    "sha256": "7ebad736e9a1df428100f2aa95d78fdc1a7f401caa2ecfbf95b5a28e41d65b4d"
+   }
+  ],
+  "prior_examples": "the release's own example programs (among them programs for three other tasks of this table and a bowl program for another scene) and the skill documents it gives its coding agent"
+ },
+ "told_alike": {
+  "files": [
+   "api.md",
+   "observation/observation.md",
+   "observation/agentview.png",
+   "observation/robot0_eye_in_hand.png",
+   "observation/heightmap.csv",
+   "observation/heightmap.png",
+   "observation/robot_state.json"
+  ],
+  "identical_to_the_byte": true,
+  "text": "the common part of task.md (friday_agent.transfer_round.common_text)"
+ }
+}

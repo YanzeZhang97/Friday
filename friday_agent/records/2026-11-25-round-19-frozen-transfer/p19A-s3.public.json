@@ -1,0 +1,4045 @@
+{
+ "episodes": {
+  "p19A-s3": {
+   "bundle_hash": "43d894ecdd2500bc03d2ba48667b46e236f2eb1bb357b51673be9c6e659eee6c",
+   "cameras": [
+    "agentview",
+    "robot0_eye_in_hand"
+   ],
+   "episode_end": {
+    "charged_steps": 545,
+    "declaration": "unknown",
+    "recoveries_used": 0,
+    "sent_steps": 545,
+    "termination_reason": "program_end",
+    "time_s": 26.75
+   },
+   "framework": {
+    "code_hash": "8783dec3414738f29aaa007e927efa6cc189231e002710e1843e51ff049bbd87",
+    "name": "friday_agent",
+    "version": "0.28.0"
+   },
+   "gripper_closes": [
+    {
+     "by": "main>do_pick",
+     "call_index": 105,
+     "first_step": 143,
+     "gripper_reading_at_end": 0.084,
+     "hand_xyz": [
+      0.597,
+      0.1785,
+      0.0293
+     ],
+     "steps": 15
+    }
+   ],
+   "host_only_keys_found_in_public_rows": [],
+   "limits": {
+    "max_recoveries": 0,
+    "settle_steps": 10,
+    "step_budget": 4500,
+    "wall_clock_s": 1800.0
+   },
+   "mode": "collection_only",
+   "monitor_features": {},
+   "monitor_judgements": {},
+   "monitor_judgements_with_events": [],
+   "monitor_judgements_with_events_in_all": 0,
+   "monitor_requests": [],
+   "monitors": [],
+   "motion": {
+    "actions": [
+     {
+      "action": "open_gripper",
+      "at_step": 0,
+      "checked_path": false,
+      "outcome": "completed",
+      "steps": 0
+     },
+     {
+      "action": "execute_trajectory",
+      "at_step": 84,
+      "checked_path": false,
+      "outcome": "completed",
+      "steps": 84
+     },
+     {
+      "action": "execute_trajectory",
+      "at_step": 110,
+      "checked_path": false,
+      "outcome": "completed",
+      "steps": 26
+     },
+     {
+      "action": "execute_trajectory",
+      "at_step": 119,
+      "checked_path": false,
+      "outcome": "completed",
+      "steps": 9
+     },
+     {
+      "action": "execute_trajectory",
+      "at_step": 142,
+      "checked_path": false,
+      "outcome": "completed",
+      "steps": 23
+     },
+     {
+      "action": "close_gripper",
+      "at_step": 157,
+      "checked_path": false,
+      "outcome": "completed",
+      "steps": 15
+     },
+     {
+      "action": "execute_trajectory",
+      "at_step": 172,
+      "checked_path": false,
+      "outcome": "completed",
+      "steps": 15
+     },
+     {
+      "action": "execute_trajectory",
+      "at_step": 192,
+      "checked_path": false,
+      "outcome": "completed",
+      "steps": 20
+     },
+     {
+      "action": "execute_trajectory",
+      "at_step": 314,
+      "checked_path": false,
+      "outcome": "completed",
+      "steps": 122
+     },
+     {
+      "action": "execute_trajectory",
+      "at_step": 324,
+      "checked_path": false,
+      "outcome": "completed",
+      "steps": 10
+     },
+     {
+      "action": "execute_trajectory",
+      "at_step": 395,
+      "checked_path": false,
+      "outcome": "completed",
+      "steps": 71
+     },
+     {
+      "action": "step",
+      "at_step": 396,
+      "checked_path": false,
+      "outcome": "completed",
+      "steps": 1
+     },
+     {
+      "action": "step",
+      "at_step": 397,
+      "checked_path": false,
+      "outcome": "completed",
+      "steps": 1
+     },
+     {
+      "action": "step",
+      "at_step": 398,
+      "checked_path": false,
+      "outcome": "completed",
+      "steps": 1
+     },
+     {
+      "action": "step",
+      "at_step": 399,
+      "checked_path": false,
+      "outcome": "completed",
+      "steps": 1
+     },
+     {
+      "action": "step",
+      "at_step": 400,
+      "checked_path": false,
+      "outcome": "completed",
+      "steps": 1
+     },
+     {
+      "action": "step",
+      "at_step": 401,
+      "checked_path": false,
+      "outcome": "completed",
+      "steps": 1
+     },
+     {
+      "action": "open_gripper",
+      "at_step": 413,
+      "checked_path": false,
+      "outcome": "completed",
+      "steps": 12
+     },
+     {
+      "action": "step",
+      "at_step": 414,
+      "checked_path": false,
+      "outcome": "completed",
+      "steps": 1
+     },
+     {
+      "action": "step",
+      "at_step": 415,
+      "checked_path": false,
+      "outcome": "completed",
+      "steps": 1
+     },
+     {
+      "action": "step",
+      "at_step": 416,
+      "checked_path": false,
+      "outcome": "completed",
+      "steps": 1
+     },
+     {
+      "action": "step",
+      "at_step": 417,
+      "checked_path": false,
+      "outcome": "completed",
+      "steps": 1
+     },
+     {
+      "action": "step",
+      "at_step": 418,
+      "checked_path": false,
+      "outcome": "completed",
+      "steps": 1
+     },
+     {
+      "action": "step",
+      "at_step": 419,
+      "checked_path": false,
+      "outcome": "completed",
+      "steps": 1
+     },
+     {
+      "action": "step",
+      "at_step": 420,
+      "checked_path": false,
+      "outcome": "completed",
+      "steps": 1
+     },
+     {
+      "action": "step",
+      "at_step": 421,
+      "checked_path": false,
+      "outcome": "completed",
+      "steps": 1
+     },
+     {
+      "action": "execute_trajectory",
+      "at_step": 474,
+      "checked_path": false,
+      "outcome": "completed",
+      "steps": 53
+     },
+     {
+      "action": "execute_trajectory",
+      "at_step": 525,
+      "checked_path": false,
+      "outcome": "completed",
+      "steps": 51
+     },
+     {
+      "action": "step",
+      "at_step": 526,
+      "checked_path": false,
+      "outcome": "completed",
+      "steps": 1
+     },
+     {
+      "action": "step",
+      "at_step": 527,
+      "checked_path": false,
+      "outcome": "completed",
+      "steps": 1
+     },
+     {
+      "action": "step",
+      "at_step": 528,
+      "checked_path": false,
+      "outcome": "completed",
+      "steps": 1
+     },
+     {
+      "action": "step",
+      "at_step": 529,
+      "checked_path": false,
+      "outcome": "completed",
+      "steps": 1
+     },
+     {
+      "action": "step",
+      "at_step": 530,
+      "checked_path": false,
+      "outcome": "completed",
+      "steps": 1
+     },
+     {
+      "action": "step",
+      "at_step": 531,
+      "checked_path": false,
+      "outcome": "completed",
+      "steps": 1
+     },
+     {
+      "action": "step",
+      "at_step": 532,
+      "checked_path": false,
+      "outcome": "completed",
+      "steps": 1
+     },
+     {
+      "action": "step",
+      "at_step": 533,
+      "checked_path": false,
+      "outcome": "completed",
+      "steps": 1
+     },
+     {
+      "action": "step",
+      "at_step": 534,
+      "checked_path": false,
+      "outcome": "completed",
+      "steps": 1
+     },
+     {
+      "action": "step",
+      "at_step": 535,
+      "checked_path": false,
+      "outcome": "completed",
+      "steps": 1
+     }
+    ],
+    "actions_omitted": 0,
+    "counts": {
+     "actions": {
+      "completed": 38
+     },
+     "control_steps_not_on_checked_paths": 535,
+     "control_steps_on_checked_paths": 0,
+     "executions": {
+      "completed": 11
+     },
+     "plans": {},
+     "unchecked_executions": 11,
+     "validations": {}
+    },
+    "executions": [
+     {
+      "at_step": 84,
+      "collision_aware": false,
+      "issued": false,
+      "outcome": "completed",
+      "planner": "program_min_jerk",
+      "steps": 84,
+      "waypoints": 40,
+      "waypoints_not_sent": 0,
+      "within": null
+     },
+     {
+      "at_step": 110,
+      "collision_aware": false,
+      "issued": false,
+      "outcome": "completed",
+      "planner": "program_min_jerk",
+      "steps": 26,
+      "waypoints": 14,
+      "waypoints_not_sent": 0,
+      "within": null
+     },
+     {
+      "at_step": 119,
+      "collision_aware": false,
+      "issued": false,
+      "outcome": "completed",
+      "planner": "program_min_jerk",
+      "steps": 9,
+      "waypoints": 6,
+      "waypoints_not_sent": 0,
+      "within": null
+     },
+     {
+      "at_step": 142,
+      "collision_aware": false,
+      "issued": false,
+      "outcome": "completed",
+      "planner": "program_min_jerk",
+      "steps": 23,
+      "waypoints": 19,
+      "waypoints_not_sent": 0,
+      "within": null
+     },
+     {
+      "at_step": 172,
+      "collision_aware": false,
+      "issued": false,
+      "outcome": "completed",
+      "planner": "program_min_jerk",
+      "steps": 15,
+      "waypoints": 13,
+      "waypoints_not_sent": 0,
+      "within": null
+     },
+     {
+      "at_step": 192,
+      "collision_aware": false,
+      "issued": false,
+      "outcome": "completed",
+      "planner": "program_min_jerk",
+      "steps": 20,
+      "waypoints": 16,
+      "waypoints_not_sent": 0,
+      "within": null
+     },
+     {
+      "at_step": 314,
+      "collision_aware": false,
+      "issued": false,
+      "outcome": "completed",
+      "planner": "program_min_jerk",
+      "steps": 122,
+      "waypoints": 116,
+      "waypoints_not_sent": 0,
+      "within": null
+     },
+     {
+      "at_step": 324,
+      "collision_aware": false,
+      "issued": false,
+      "outcome": "completed",
+      "planner": "program_min_jerk",
+      "steps": 10,
+      "waypoints": 6,
+      "waypoints_not_sent": 0,
+      "within": null
+     },
+     {
+      "at_step": 395,
+      "collision_aware": false,
+      "issued": false,
+      "outcome": "completed",
+      "planner": "program_min_jerk",
+      "steps": 71,
+      "waypoints": 35,
+      "waypoints_not_sent": 0,
+      "within": null
+     },
+     {
+      "at_step": 474,
+      "collision_aware": false,
+      "issued": false,
+      "outcome": "completed",
+      "planner": "program_min_jerk",
+      "steps": 53,
+      "waypoints": 35,
+      "waypoints_not_sent": 0,
+      "within": null
+     },
+     {
+      "at_step": 525,
+      "collision_aware": false,
+      "issued": false,
+      "outcome": "completed",
+      "planner": "program_min_jerk",
+      "steps": 51,
+      "waypoints": 22,
+      "waypoints_not_sent": 0,
+      "within": null
+     }
+    ],
+    "plans": [],
+    "validations": []
+   },
+   "perception_by_path": {
+    "monitor_feature_requests": 0,
+    "program_inside_an_executed_skill": 0,
+    "program_observing_searching_checking": 16
+   },
+   "planner": null,
+   "program_end": {
+    "ending": "result",
+    "error": null,
+    "ok": true,
+    "result": {
+     "attempts": [
+      {
+       "approach_z": 0.159,
+       "attempt": 0,
+       "bowl": {
+        "H": 0.044,
+        "R": 0.0534,
+        "bottom": -0.0057,
+        "c": [
+         0.5971,
+         0.1311
+        ],
+        "src": [
+         "bowl@agentview:0.92",
+         "bowl@robot0_eye_in_hand:0.79"
+        ],
+        "top": 0.0383
+       },
+       "bowl_plate_distance": 0.2437,
+       "carry_z": 0.1888,
+       "corridor_obstacle_z": 0.1089,
+       "eef_at_grasp": [
+        0.5971,
+        0.1785,
+        0.0301
+       ],
+       "eef_at_release": [
+        0.4506,
+        -0.0103,
+        0.0518
+       ],
+       "grasp_target": [
+        0.5971,
+        0.1785,
+        0.0303
+       ],
+       "grip_after_carry": 0.044,
+       "grip_closed": 0.0841,
+       "grip_lifted": 0.0795,
+       "place_target": [
+        0.4508,
+        -0.0164,
+        0.0517
+       ],
+       "plate": {
+        "c": [
+         0.4508,
+         -0.0638
+        ],
+        "red": 0.0985,
+        "span": 0.122,
+        "src": [
+         "plate@agentview:0.92",
+         "plate@robot0_eye_in_hand:0.79"
+        ],
+        "support": 0.0018
+       },
+       "side": "+y",
+       "sides": [
+        "+y pick 0/0 place 0/0 cost 1.074",
+        "-y pick 67/0 place 8064/21375 cost 40.82",
+        "-x pick 1631/0 place 0/0 cost 11.939",
+        "+x pick 0/0 place 0/0 cost 1.31"
+       ],
+       "steps_left": 4490,
+       "table_z": -0.011
+      },
+      {
+       "attempt": 1,
+       "bowl": {
+        "H": 0.0483,
+        "R": 0.0538,
+        "bottom": 0.006,
+        "c": [
+         0.4501,
+         -0.0482
+        ],
+        "src": [
+         "bowl@agentview:0.94",
+         "bowl@robot0_eye_in_hand:0.83"
+        ],
+        "top": 0.0543
+       },
+       "bowl_plate_distance": 0.0156,
+       "plate": {
+        "c": [
+         0.4508,
+         -0.0638
+        ],
+        "red": 0.0985,
+        "span": 0.122,
+        "src": [
+         "plate@agentview:0.92",
+         "plate@robot0_eye_in_hand:0.79"
+        ],
+        "support": 0.0018
+       },
+       "steps_left": 3955,
+       "table_z": -0.0109
+      }
+     ],
+     "events": [
+      "bowl (0.5971, 0.1311) plate (0.4508, -0.0638) distance 0.2437",
+      "side +y | +y pick 0/0 place 0/0 cost 1.074 ; -y pick 67/0 place 8064/21375 cost 40.82 ; -x pick 1631/0 place 0/0 cost 11.939 ; +x pick 0/0 place 0/0 cost 1.31",
+      "pregrasp residual (0.0007, -0.0001, 0.0009) bias (0.0002, -0.0002, -0.0077)",
+      "preplace residual (0.0025, -0.0003, 0.0006) bias (-0.0023, -0.0005, -0.0061)",
+      "bowl (0.4501, -0.0482) plate (0.4508, -0.0638) distance 0.0156",
+      "the bowl rests on the plate"
+     ],
+     "placed": true,
+     "steps_left_at_end": 3955,
+     "steps_left_at_start": 4490,
+     "task": "Put the bowl on the plate",
+     "verified_on_plate": true
+    }
+   },
+   "program_hash": "987e4c75f66dace30e58e31d027281c1285b867296aa88c7386cc930fbd71769",
+   "program_perception_calls": [
+    {
+     "by": "main>locate_bowl>gather",
+     "call_index": 9,
+     "inside_an_executed_skill": false,
+     "step_index": 0,
+     "tool": "segment_text",
+     "wall_ms": 1138.1
+    },
+    {
+     "by": "main>locate_bowl>gather",
+     "call_index": 13,
+     "inside_an_executed_skill": false,
+     "step_index": 0,
+     "tool": "segment_text",
+     "wall_ms": 1081.2
+    },
+    {
+     "by": "main>locate_plate>gather",
+     "call_index": 17,
+     "inside_an_executed_skill": false,
+     "step_index": 0,
+     "tool": "segment_text",
+     "wall_ms": 1137.1
+    },
+    {
+     "by": "main>locate_plate>gather",
+     "call_index": 21,
+     "inside_an_executed_skill": false,
+     "step_index": 0,
+     "tool": "segment_text",
+     "wall_ms": 1074.4
+    },
+    {
+     "by": "main>locate_bowl>gather",
+     "call_index": 211,
+     "inside_an_executed_skill": false,
+     "step_index": 535,
+     "tool": "segment_text",
+     "wall_ms": 1152.7
+    },
+    {
+     "by": "main>locate_bowl>gather",
+     "call_index": 215,
+     "inside_an_executed_skill": false,
+     "step_index": 535,
+     "tool": "segment_text",
+     "wall_ms": 1092.9
+    },
+    {
+     "by": "main>locate_plate>gather",
+     "call_index": 219,
+     "inside_an_executed_skill": false,
+     "step_index": 535,
+     "tool": "segment_text",
+     "wall_ms": 1098.8
+    },
+    {
+     "by": "main>locate_plate>gather",
+     "call_index": 223,
+     "inside_an_executed_skill": false,
+     "step_index": 535,
+     "tool": "segment_text",
+     "wall_ms": 1130.9
+    },
+    {
+     "by": "main>locate_plate>gather",
+     "call_index": 227,
+     "inside_an_executed_skill": false,
+     "step_index": 535,
+     "tool": "segment_text",
+     "wall_ms": 1114.5
+    },
+    {
+     "by": "main>locate_plate>gather",
+     "call_index": 231,
+     "inside_an_executed_skill": false,
+     "step_index": 535,
+     "tool": "segment_text",
+     "wall_ms": 1104.2
+    },
+    {
+     "by": "main>locate_plate>gather",
+     "call_index": 235,
+     "inside_an_executed_skill": false,
+     "step_index": 535,
+     "tool": "segment_text",
+     "wall_ms": 1112.3
+    },
+    {
+     "by": "main>locate_plate>gather",
+     "call_index": 239,
+     "inside_an_executed_skill": false,
+     "step_index": 535,
+     "tool": "segment_text",
+     "wall_ms": 1132.0
+    },
+    {
+     "by": "main>locate_plate>gather",
+     "call_index": 243,
+     "inside_an_executed_skill": false,
+     "step_index": 535,
+     "tool": "segment_text",
+     "wall_ms": 1137.6
+    },
+    {
+     "by": "main>locate_plate>gather",
+     "call_index": 247,
+     "inside_an_executed_skill": false,
+     "step_index": 535,
+     "tool": "segment_text",
+     "wall_ms": 1088.8
+    },
+    {
+     "by": "main>locate_plate>gather",
+     "call_index": 251,
+     "inside_an_executed_skill": false,
+     "step_index": 535,
+     "tool": "segment_text",
+     "wall_ms": 1127.5
+    },
+    {
+     "by": "main>locate_plate>gather",
+     "call_index": 255,
+     "inside_an_executed_skill": false,
+     "step_index": 535,
+     "tool": "segment_text",
+     "wall_ms": 1124.5
+    }
+   ],
+   "provider_calls": [
+    {
+     "method": "segment_text",
+     "ok": true,
+     "provider": "sam3",
+     "raised": null,
+     "seq": 13,
+     "wall_ms": 1122.0
+    },
+    {
+     "method": "segment_text",
+     "ok": true,
+     "provider": "sam3",
+     "raised": null,
+     "seq": 18,
+     "wall_ms": 1067.2
+    },
+    {
+     "method": "segment_text",
+     "ok": true,
+     "provider": "sam3",
+     "raised": null,
+     "seq": 23,
+     "wall_ms": 1117.9
+    },
+    {
+     "method": "segment_text",
+     "ok": true,
+     "provider": "sam3",
+     "raised": null,
+     "seq": 28,
+     "wall_ms": 1060.0
+    },
+    {
+     "method": "solve_ik",
+     "ok": true,
+     "provider": "pyroki",
+     "raised": null,
+     "seq": 87,
+     "wall_ms": 3.7
+    },
+    {
+     "method": "solve_ik",
+     "ok": true,
+     "provider": "pyroki",
+     "raised": null,
+     "seq": 89,
+     "wall_ms": 1.3
+    },
+    {
+     "method": "solve_ik",
+     "ok": true,
+     "provider": "pyroki",
+     "raised": null,
+     "seq": 91,
+     "wall_ms": 1.2
+    },
+    {
+     "method": "solve_ik",
+     "ok": true,
+     "provider": "pyroki",
+     "raised": null,
+     "seq": 93,
+     "wall_ms": 1.2
+    },
+    {
+     "method": "solve_ik",
+     "ok": true,
+     "provider": "pyroki",
+     "raised": null,
+     "seq": 184,
+     "wall_ms": 3.2
+    },
+    {
+     "method": "solve_ik",
+     "ok": true,
+     "provider": "pyroki",
+     "raised": null,
+     "seq": 186,
+     "wall_ms": 2.2
+    },
+    {
+     "method": "solve_ik",
+     "ok": true,
+     "provider": "pyroki",
+     "raised": null,
+     "seq": 188,
+     "wall_ms": 1.5
+    },
+    {
+     "method": "solve_ik",
+     "ok": true,
+     "provider": "pyroki",
+     "raised": null,
+     "seq": 222,
+     "wall_ms": 2.3
+    },
+    {
+     "method": "solve_ik",
+     "ok": true,
+     "provider": "pyroki",
+     "raised": null,
+     "seq": 240,
+     "wall_ms": 3.4
+    },
+    {
+     "method": "solve_ik",
+     "ok": true,
+     "provider": "pyroki",
+     "raised": null,
+     "seq": 242,
+     "wall_ms": 1.7
+    },
+    {
+     "method": "solve_ik",
+     "ok": true,
+     "provider": "pyroki",
+     "raised": null,
+     "seq": 244,
+     "wall_ms": 1.3
+    },
+    {
+     "method": "solve_ik",
+     "ok": true,
+     "provider": "pyroki",
+     "raised": null,
+     "seq": 293,
+     "wall_ms": 2.8
+    },
+    {
+     "method": "solve_ik",
+     "ok": true,
+     "provider": "pyroki",
+     "raised": null,
+     "seq": 316,
+     "wall_ms": 3.2
+    },
+    {
+     "method": "solve_ik",
+     "ok": true,
+     "provider": "pyroki",
+     "raised": null,
+     "seq": 318,
+     "wall_ms": 1.7
+    },
+    {
+     "method": "solve_ik",
+     "ok": true,
+     "provider": "pyroki",
+     "raised": null,
+     "seq": 367,
+     "wall_ms": 4.9
+    },
+    {
+     "method": "solve_ik",
+     "ok": true,
+     "provider": "pyroki",
+     "raised": null,
+     "seq": 369,
+     "wall_ms": 2.1
+    },
+    {
+     "method": "solve_ik",
+     "ok": true,
+     "provider": "pyroki",
+     "raised": null,
+     "seq": 371,
+     "wall_ms": 3.4
+    },
+    {
+     "method": "solve_ik",
+     "ok": true,
+     "provider": "pyroki",
+     "raised": null,
+     "seq": 373,
+     "wall_ms": 1.5
+    },
+    {
+     "method": "solve_ik",
+     "ok": true,
+     "provider": "pyroki",
+     "raised": null,
+     "seq": 375,
+     "wall_ms": 1.5
+    },
+    {
+     "method": "solve_ik",
+     "ok": true,
+     "provider": "pyroki",
+     "raised": null,
+     "seq": 377,
+     "wall_ms": 1.5
+    },
+    {
+     "method": "solve_ik",
+     "ok": true,
+     "provider": "pyroki",
+     "raised": null,
+     "seq": 379,
+     "wall_ms": 2.1
+    },
+    {
+     "method": "solve_ik",
+     "ok": true,
+     "provider": "pyroki",
+     "raised": null,
+     "seq": 381,
+     "wall_ms": 2.0
+    },
+    {
+     "method": "solve_ik",
+     "ok": true,
+     "provider": "pyroki",
+     "raised": null,
+     "seq": 383,
+     "wall_ms": 1.4
+    },
+    {
+     "method": "solve_ik",
+     "ok": true,
+     "provider": "pyroki",
+     "raised": null,
+     "seq": 385,
+     "wall_ms": 1.7
+    },
+    {
+     "method": "solve_ik",
+     "ok": true,
+     "provider": "pyroki",
+     "raised": null,
+     "seq": 387,
+     "wall_ms": 1.3
+    },
+    {
+     "method": "solve_ik",
+     "ok": true,
+     "provider": "pyroki",
+     "raised": null,
+     "seq": 518,
+     "wall_ms": 2.8
+    },
+    {
+     "method": "solve_ik",
+     "ok": true,
+     "provider": "pyroki",
+     "raised": null,
+     "seq": 537,
+     "wall_ms": 2.9
+    },
+    {
+     "method": "solve_ik",
+     "ok": true,
+     "provider": "pyroki",
+     "raised": null,
+     "seq": 539,
+     "wall_ms": 1.6
+    },
+    {
+     "method": "solve_ik",
+     "ok": true,
+     "provider": "pyroki",
+     "raised": null,
+     "seq": 541,
+     "wall_ms": 1.4
+    },
+    {
+     "method": "solve_ik",
+     "ok": true,
+     "provider": "pyroki",
+     "raised": null,
+     "seq": 680,
+     "wall_ms": 3.3
+    },
+    {
+     "method": "solve_ik",
+     "ok": true,
+     "provider": "pyroki",
+     "raised": null,
+     "seq": 682,
+     "wall_ms": 1.6
+    },
+    {
+     "method": "solve_ik",
+     "ok": true,
+     "provider": "pyroki",
+     "raised": null,
+     "seq": 684,
+     "wall_ms": 1.5
+    },
+    {
+     "method": "segment_text",
+     "ok": true,
+     "provider": "sam3",
+     "raised": null,
+     "seq": 834,
+     "wall_ms": 1136.8
+    },
+    {
+     "method": "segment_text",
+     "ok": true,
+     "provider": "sam3",
+     "raised": null,
+     "seq": 839,
+     "wall_ms": 1079.3
+    },
+    {
+     "method": "segment_text",
+     "ok": true,
+     "provider": "sam3",
+     "raised": null,
+     "seq": 844,
+     "wall_ms": 1085.2
+    },
+    {
+     "method": "segment_text",
+     "ok": true,
+     "provider": "sam3",
+     "raised": null,
+     "seq": 849,
+     "wall_ms": 1113.5
+    },
+    {
+     "method": "segment_text",
+     "ok": true,
+     "provider": "sam3",
+     "raised": null,
+     "seq": 854,
+     "wall_ms": 1097.7
+    },
+    {
+     "method": "segment_text",
+     "ok": true,
+     "provider": "sam3",
+     "raised": null,
+     "seq": 859,
+     "wall_ms": 1090.2
+    },
+    {
+     "method": "segment_text",
+     "ok": true,
+     "provider": "sam3",
+     "raised": null,
+     "seq": 864,
+     "wall_ms": 1099.3
+    },
+    {
+     "method": "segment_text",
+     "ok": true,
+     "provider": "sam3",
+     "raised": null,
+     "seq": 869,
+     "wall_ms": 1114.1
+    },
+    {
+     "method": "segment_text",
+     "ok": true,
+     "provider": "sam3",
+     "raised": null,
+     "seq": 874,
+     "wall_ms": 1119.7
+    },
+    {
+     "method": "segment_text",
+     "ok": true,
+     "provider": "sam3",
+     "raised": null,
+     "seq": 879,
+     "wall_ms": 1073.5
+    },
+    {
+     "method": "segment_text",
+     "ok": true,
+     "provider": "sam3",
+     "raised": null,
+     "seq": 884,
+     "wall_ms": 1112.3
+    },
+    {
+     "method": "segment_text",
+     "ok": true,
+     "provider": "sam3",
+     "raised": null,
+     "seq": 889,
+     "wall_ms": 1109.9
+    }
+   ],
+   "public_steps": 535,
+   "rows": 898,
+   "rows_by_kind": {
+    "event:action_execution": 38,
+    "event:call_origin": 262,
+    "event:episode_end": 1,
+    "event:motion_execution": 11,
+    "event:program_end": 1,
+    "event:provider_call": 48,
+    "event:run_manifest": 1,
+    "reset": 1,
+    "step": 535
+   },
+   "source": "public record only",
+   "steps_by_action": {
+    "close_gripper": 15,
+    "execute_trajectory": 484,
+    "open_gripper": 12,
+    "step": 24
+   },
+   "task": {
+    "init_mode": "saved",
+    "language": "Put the bowl on the plate",
+    "suite": "libero_goal_swap",
+    "task_id": 8,
+    "task_ref": "libero_goal_swap:8"
+   },
+   "tool_calls": [
+    {
+     "duration_s": 0.001,
+     "error_type": null,
+     "failure_code": null,
+     "final_errors": null,
+     "index": 0,
+     "ok": true,
+     "status": null,
+     "steps_executed": null,
+     "tool": "get_robot_state"
+    },
+    {
+     "duration_s": 0.0,
+     "error_type": null,
+     "failure_code": null,
+     "final_errors": null,
+     "index": 1,
+     "ok": true,
+     "status": null,
+     "steps_executed": null,
+     "tool": "libero.get_controller_metadata"
+    },
+    {
+     "duration_s": 0.0,
+     "error_type": null,
+     "failure_code": null,
+     "final_errors": null,
+     "index": 2,
+     "ok": true,
+     "status": null,
+     "steps_executed": null,
+     "tool": "get_task_context"
+    },
+    {
+     "duration_s": 0.0,
+     "error_type": null,
+     "failure_code": null,
+     "final_errors": null,
+     "index": 3,
+     "ok": true,
+     "status": null,
+     "steps_executed": null,
+     "tool": "get_task_context"
+    },
+    {
+     "duration_s": 0.038,
+     "error_type": null,
+     "failure_code": null,
+     "final_errors": {},
+     "index": 4,
+     "ok": true,
+     "status": "success",
+     "steps_executed": 0,
+     "tool": "open_gripper"
+    },
+    {
+     "duration_s": 0.0,
+     "error_type": null,
+     "failure_code": null,
+     "final_errors": null,
+     "index": 5,
+     "ok": true,
+     "status": null,
+     "steps_executed": null,
+     "tool": "get_task_context"
+    },
+    {
+     "duration_s": 0.018,
+     "error_type": null,
+     "failure_code": null,
+     "final_errors": null,
+     "index": 6,
+     "ok": true,
+     "status": null,
+     "steps_executed": null,
+     "tool": "get_observation"
+    },
+    {
+     "duration_s": 0.058,
+     "error_type": null,
+     "failure_code": null,
+     "final_errors": null,
+     "index": 7,
+     "ok": true,
+     "status": null,
+     "steps_executed": null,
+     "tool": "mask_to_point_cloud"
+    },
+    {
+     "duration_s": 0.051,
+     "error_type": null,
+     "failure_code": null,
+     "final_errors": null,
+     "index": 8,
+     "ok": true,
+     "status": null,
+     "steps_executed": null,
+     "tool": "mask_to_point_cloud"
+    },
+    {
+     "duration_s": 1.138,
+     "error_type": null,
+     "failure_code": null,
+     "final_errors": null,
+     "index": 9,
+     "ok": true,
+     "status": null,
+     "steps_executed": null,
+     "tool": "segment_text"
+    },
+    {
+     "duration_s": 0.007,
+     "error_type": null,
+     "failure_code": null,
+     "final_errors": null,
+     "index": 10,
+     "ok": true,
+     "status": null,
+     "steps_executed": null,
+     "tool": "mask_to_point_cloud"
+    },
+    {
+     "duration_s": 0.011,
+     "error_type": null,
+     "failure_code": null,
+     "final_errors": null,
+     "index": 11,
+     "ok": true,
+     "status": null,
+     "steps_executed": null,
+     "tool": "mask_to_point_cloud"
+    },
+    {
+     "duration_s": 0.005,
+     "error_type": null,
+     "failure_code": null,
+     "final_errors": null,
+     "index": 12,
+     "ok": true,
+     "status": null,
+     "steps_executed": null,
+     "tool": "mask_to_point_cloud"
+    },
+    {
+     "duration_s": 1.081,
+     "error_type": null,
+     "failure_code": null,
+     "final_errors": null,
+     "index": 13,
+     "ok": true,
+     "status": null,
+     "steps_executed": null,
+     "tool": "segment_text"
+    },
+    {
+     "duration_s": 0.006,
+     "error_type": null,
+     "failure_code": null,
+     "final_errors": null,
+     "index": 14,
+     "ok": true,
+     "status": null,
+     "steps_executed": null,
+     "tool": "mask_to_point_cloud"
+    },
+    {
+     "duration_s": 0.006,
+     "error_type": null,
+     "failure_code": null,
+     "final_errors": null,
+     "index": 15,
+     "ok": true,
+     "status": null,
+     "steps_executed": null,
+     "tool": "mask_to_point_cloud"
+    },
+    {
+     "duration_s": 0.006,
+     "error_type": null,
+     "failure_code": null,
+     "final_errors": null,
+     "index": 16,
+     "ok": true,
+     "status": null,
+     "steps_executed": null,
+     "tool": "mask_to_point_cloud"
+    },
+    {
+     "duration_s": 1.137,
+     "error_type": null,
+     "failure_code": null,
+     "final_errors": null,
+     "index": 17,
+     "ok": true,
+     "status": null,
+     "steps_executed": null,
+     "tool": "segment_text"
+    },
+    {
+     "duration_s": 0.005,
+     "error_type": null,
+     "failure_code": null,
+     "final_errors": null,
+     "index": 18,
+     "ok": true,
+     "status": null,
+     "steps_executed": null,
+     "tool": "mask_to_point_cloud"
+    },
+    {
+     "duration_s": 0.005,
+     "error_type": null,
+     "failure_code": null,
+     "final_errors": null,
+     "index": 19,
+     "ok": true,
+     "status": null,
+     "steps_executed": null,
+     "tool": "mask_to_point_cloud"
+    },
+    {
+     "duration_s": 0.004,
+     "error_type": null,
+     "failure_code": null,
+     "final_errors": null,
+     "index": 20,
+     "ok": true,
+     "status": null,
+     "steps_executed": null,
+     "tool": "mask_to_point_cloud"
+    },
+    {
+     "duration_s": 1.074,
+     "error_type": null,
+     "failure_code": null,
+     "final_errors": null,
+     "index": 21,
+     "ok": true,
+     "status": null,
+     "steps_executed": null,
+     "tool": "segment_text"
+    },
+    {
+     "duration_s": 0.005,
+     "error_type": null,
+     "failure_code": null,
+     "final_errors": null,
+     "index": 22,
+     "ok": true,
+     "status": null,
+     "steps_executed": null,
+     "tool": "mask_to_point_cloud"
+    },
+    {
+     "duration_s": 0.006,
+     "error_type": null,
+     "failure_code": null,
+     "final_errors": null,
+     "index": 23,
+     "ok": true,
+     "status": null,
+     "steps_executed": null,
+     "tool": "mask_to_point_cloud"
+    },
+    {
+     "duration_s": 0.005,
+     "error_type": null,
+     "failure_code": null,
+     "final_errors": null,
+     "index": 24,
+     "ok": true,
+     "status": null,
+     "steps_executed": null,
+     "tool": "mask_to_point_cloud"
+    },
+    {
+     "duration_s": 0.031,
+     "error_type": null,
+     "failure_code": null,
+     "final_errors": null,
+     "index": 25,
+     "ok": true,
+     "status": null,
+     "steps_executed": null,
+     "tool": "crop_point_cloud"
+    },
+    {
+     "duration_s": 0.035,
+     "error_type": null,
+     "failure_code": null,
+     "final_errors": null,
+     "index": 26,
+     "ok": true,
+     "status": null,
+     "steps_executed": null,
+     "tool": "crop_point_cloud"
+    },
+    {
+     "duration_s": 0.024,
+     "error_type": "ValueError",
+     "failure_code": null,
+     "final_errors": null,
+     "index": 27,
+     "ok": false,
+     "status": null,
+     "steps_executed": null,
+     "tool": "crop_point_cloud"
+    },
+    {
+     "duration_s": 0.034,
+     "error_type": "ValueError",
+     "failure_code": null,
+     "final_errors": null,
+     "index": 28,
+     "ok": false,
+     "status": null,
+     "steps_executed": null,
+     "tool": "crop_point_cloud"
+    },
+    {
+     "duration_s": 0.024,
+     "error_type": "ValueError",
+     "failure_code": null,
+     "final_errors": null,
+     "index": 29,
+     "ok": false,
+     "status": null,
+     "steps_executed": null,
+     "tool": "crop_point_cloud"
+    },
+    {
+     "duration_s": 0.03,
+     "error_type": "ValueError",
+     "failure_code": null,
+     "final_errors": null,
+     "index": 30,
+     "ok": false,
+     "status": null,
+     "steps_executed": null,
+     "tool": "crop_point_cloud"
+    },
+    {
+     "duration_s": 0.023,
+     "error_type": "ValueError",
+     "failure_code": null,
+     "final_errors": null,
+     "index": 31,
+     "ok": false,
+     "status": null,
+     "steps_executed": null,
+     "tool": "crop_point_cloud"
+    },
+    {
+     "duration_s": 0.03,
+     "error_type": "ValueError",
+     "failure_code": null,
+     "final_errors": null,
+     "index": 32,
+     "ok": false,
+     "status": null,
+     "steps_executed": null,
+     "tool": "crop_point_cloud"
+    },
+    {
+     "duration_s": 0.024,
+     "error_type": "ValueError",
+     "failure_code": null,
+     "final_errors": null,
+     "index": 33,
+     "ok": false,
+     "status": null,
+     "steps_executed": null,
+     "tool": "crop_point_cloud"
+    },
+    {
+     "duration_s": 0.03,
+     "error_type": "ValueError",
+     "failure_code": null,
+     "final_errors": null,
+     "index": 34,
+     "ok": false,
+     "status": null,
+     "steps_executed": null,
+     "tool": "crop_point_cloud"
+    },
+    {
+     "duration_s": 0.025,
+     "error_type": null,
+     "failure_code": null,
+     "final_errors": null,
+     "index": 35,
+     "ok": true,
+     "status": null,
+     "steps_executed": null,
+     "tool": "crop_point_cloud"
+    },
+    {
+     "duration_s": 0.031,
+     "error_type": null,
+     "failure_code": null,
+     "final_errors": null,
+     "index": 36,
+     "ok": true,
+     "status": null,
+     "steps_executed": null,
+     "tool": "crop_point_cloud"
+    },
+    {
+     "duration_s": 0.024,
+     "error_type": "ValueError",
+     "failure_code": null,
+     "final_errors": null,
+     "index": 37,
+     "ok": false,
+     "status": null,
+     "steps_executed": null,
+     "tool": "crop_point_cloud"
+    },
+    {
+     "duration_s": 0.03,
+     "error_type": "ValueError",
+     "failure_code": null,
+     "final_errors": null,
+     "index": 38,
+     "ok": false,
+     "status": null,
+     "steps_executed": null,
+     "tool": "crop_point_cloud"
+    },
+    {
+     "duration_s": 0.025,
+     "error_type": null,
+     "failure_code": null,
+     "final_errors": null,
+     "index": 39,
+     "ok": true,
+     "status": null,
+     "steps_executed": null,
+     "tool": "crop_point_cloud"
+    },
+    {
+     "duration_s": 0.031,
+     "error_type": null,
+     "failure_code": null,
+     "final_errors": null,
+     "index": 40,
+     "ok": true,
+     "status": null,
+     "steps_executed": null,
+     "tool": "crop_point_cloud"
+    },
+    {
+     "duration_s": 0.025,
+     "error_type": null,
+     "failure_code": null,
+     "final_errors": null,
+     "index": 41,
+     "ok": true,
+     "status": null,
+     "steps_executed": null,
+     "tool": "crop_point_cloud"
+    },
+    {
+     "duration_s": 0.031,
+     "error_type": null,
+     "failure_code": null,
+     "final_errors": null,
+     "index": 42,
+     "ok": true,
+     "status": null,
+     "steps_executed": null,
+     "tool": "crop_point_cloud"
+    },
+    {
+     "duration_s": 0.025,
+     "error_type": null,
+     "failure_code": null,
+     "final_errors": null,
+     "index": 43,
+     "ok": true,
+     "status": null,
+     "steps_executed": null,
+     "tool": "crop_point_cloud"
+    },
+    {
+     "duration_s": 0.03,
+     "error_type": null,
+     "failure_code": null,
+     "final_errors": null,
+     "index": 44,
+     "ok": true,
+     "status": null,
+     "steps_executed": null,
+     "tool": "crop_point_cloud"
+    },
+    {
+     "duration_s": 0.024,
+     "error_type": "ValueError",
+     "failure_code": null,
+     "final_errors": null,
+     "index": 45,
+     "ok": false,
+     "status": null,
+     "steps_executed": null,
+     "tool": "crop_point_cloud"
+    },
+    {
+     "duration_s": 0.03,
+     "error_type": "ValueError",
+     "failure_code": null,
+     "final_errors": null,
+     "index": 46,
+     "ok": false,
+     "status": null,
+     "steps_executed": null,
+     "tool": "crop_point_cloud"
+    },
+    {
+     "duration_s": 0.024,
+     "error_type": "ValueError",
+     "failure_code": null,
+     "final_errors": null,
+     "index": 47,
+     "ok": false,
+     "status": null,
+     "steps_executed": null,
+     "tool": "crop_point_cloud"
+    },
+    {
+     "duration_s": 0.03,
+     "error_type": "ValueError",
+     "failure_code": null,
+     "final_errors": null,
+     "index": 48,
+     "ok": false,
+     "status": null,
+     "steps_executed": null,
+     "tool": "crop_point_cloud"
+    },
+    {
+     "duration_s": 0.024,
+     "error_type": "ValueError",
+     "failure_code": null,
+     "final_errors": null,
+     "index": 49,
+     "ok": false,
+     "status": null,
+     "steps_executed": null,
+     "tool": "crop_point_cloud"
+    },
+    {
+     "duration_s": 0.03,
+     "error_type": "ValueError",
+     "failure_code": null,
+     "final_errors": null,
+     "index": 50,
+     "ok": false,
+     "status": null,
+     "steps_executed": null,
+     "tool": "crop_point_cloud"
+    },
+    {
+     "duration_s": 0.024,
+     "error_type": "ValueError",
+     "failure_code": null,
+     "final_errors": null,
+     "index": 51,
+     "ok": false,
+     "status": null,
+     "steps_executed": null,
+     "tool": "crop_point_cloud"
+    },
+    {
+     "duration_s": 0.03,
+     "error_type": "ValueError",
+     "failure_code": null,
+     "final_errors": null,
+     "index": 52,
+     "ok": false,
+     "status": null,
+     "steps_executed": null,
+     "tool": "crop_point_cloud"
+    },
+    {
+     "duration_s": 0.025,
+     "error_type": "ValueError",
+     "failure_code": null,
+     "final_errors": null,
+     "index": 53,
+     "ok": false,
+     "status": null,
+     "steps_executed": null,
+     "tool": "crop_point_cloud"
+    },
+    {
+     "duration_s": 0.029,
+     "error_type": "ValueError",
+     "failure_code": null,
+     "final_errors": null,
+     "index": 54,
+     "ok": false,
+     "status": null,
+     "steps_executed": null,
+     "tool": "crop_point_cloud"
+    },
+    {
+     "duration_s": 0.024,
+     "error_type": "ValueError",
+     "failure_code": null,
+     "final_errors": null,
+     "index": 55,
+     "ok": false,
+     "status": null,
+     "steps_executed": null,
+     "tool": "crop_point_cloud"
+    },
+    {
+     "duration_s": 0.03,
+     "error_type": "ValueError",
+     "failure_code": null,
+     "final_errors": null,
+     "index": 56,
+     "ok": false,
+     "status": null,
+     "steps_executed": null,
+     "tool": "crop_point_cloud"
+    },
+    {
+     "duration_s": 0.024,
+     "error_type": "ValueError",
+     "failure_code": null,
+     "final_errors": null,
+     "index": 57,
+     "ok": false,
+     "status": null,
+     "steps_executed": null,
+     "tool": "crop_point_cloud"
+    },
+    {
+     "duration_s": 0.03,
+     "error_type": "ValueError",
+     "failure_code": null,
+     "final_errors": null,
+     "index": 58,
+     "ok": false,
+     "status": null,
+     "steps_executed": null,
+     "tool": "crop_point_cloud"
+    },
+    {
+     "duration_s": 0.003,
+     "error_type": null,
+     "failure_code": null,
+     "final_errors": null,
+     "index": 59,
+     "ok": true,
+     "status": null,
+     "steps_executed": null,
+     "tool": "get_robot_state"
+    },
+    {
+     "duration_s": 0.031,
+     "error_type": "ValueError",
+     "failure_code": null,
+     "final_errors": null,
+     "index": 60,
+     "ok": false,
+     "status": null,
+     "steps_executed": null,
+     "tool": "crop_point_cloud"
+    },
+    {
+     "duration_s": 0.027,
+     "error_type": "ValueError",
+     "failure_code": null,
+     "final_errors": null,
+     "index": 61,
+     "ok": false,
+     "status": null,
+     "steps_executed": null,
+     "tool": "crop_point_cloud"
+    },
+    {
+     "duration_s": 0.022,
+     "error_type": "ValueError",
+     "failure_code": null,
+     "final_errors": null,
+     "index": 62,
+     "ok": false,
+     "status": null,
+     "steps_executed": null,
+     "tool": "crop_point_cloud"
+    },
+    {
+     "duration_s": 0.031,
+     "error_type": "ValueError",
+     "failure_code": null,
+     "final_errors": null,
+     "index": 63,
+     "ok": false,
+     "status": null,
+     "steps_executed": null,
+     "tool": "crop_point_cloud"
+    },
+    {
+     "duration_s": 0.024,
+     "error_type": "ValueError",
+     "failure_code": null,
+     "final_errors": null,
+     "index": 64,
+     "ok": false,
+     "status": null,
+     "steps_executed": null,
+     "tool": "crop_point_cloud"
+    },
+    {
+     "duration_s": 0.031,
+     "error_type": "ValueError",
+     "failure_code": null,
+     "final_errors": null,
+     "index": 65,
+     "ok": false,
+     "status": null,
+     "steps_executed": null,
+     "tool": "crop_point_cloud"
+    },
+    {
+     "duration_s": 0.023,
+     "error_type": "ValueError",
+     "failure_code": null,
+     "final_errors": null,
+     "index": 66,
+     "ok": false,
+     "status": null,
+     "steps_executed": null,
+     "tool": "crop_point_cloud"
+    },
+    {
+     "duration_s": 0.031,
+     "error_type": "ValueError",
+     "failure_code": null,
+     "final_errors": null,
+     "index": 67,
+     "ok": false,
+     "status": null,
+     "steps_executed": null,
+     "tool": "crop_point_cloud"
+    },
+    {
+     "duration_s": 0.024,
+     "error_type": "ValueError",
+     "failure_code": null,
+     "final_errors": null,
+     "index": 68,
+     "ok": false,
+     "status": null,
+     "steps_executed": null,
+     "tool": "crop_point_cloud"
+    },
+    {
+     "duration_s": 0.031,
+     "error_type": "ValueError",
+     "failure_code": null,
+     "final_errors": null,
+     "index": 69,
+     "ok": false,
+     "status": null,
+     "steps_executed": null,
+     "tool": "crop_point_cloud"
+    },
+    {
+     "duration_s": 0.024,
+     "error_type": "ValueError",
+     "failure_code": null,
+     "final_errors": null,
+     "index": 70,
+     "ok": false,
+     "status": null,
+     "steps_executed": null,
+     "tool": "crop_point_cloud"
+    },
+    {
+     "duration_s": 0.03,
+     "error_type": "ValueError",
+     "failure_code": null,
+     "final_errors": null,
+     "index": 71,
+     "ok": false,
+     "status": null,
+     "steps_executed": null,
+     "tool": "crop_point_cloud"
+    },
+    {
+     "duration_s": 0.023,
+     "error_type": "ValueError",
+     "failure_code": null,
+     "final_errors": null,
+     "index": 72,
+     "ok": false,
+     "status": null,
+     "steps_executed": null,
+     "tool": "crop_point_cloud"
+    },
+    {
+     "duration_s": 0.03,
+     "error_type": "ValueError",
+     "failure_code": null,
+     "final_errors": null,
+     "index": 73,
+     "ok": false,
+     "status": null,
+     "steps_executed": null,
+     "tool": "crop_point_cloud"
+    },
+    {
+     "duration_s": 0.024,
+     "error_type": "ValueError",
+     "failure_code": null,
+     "final_errors": null,
+     "index": 74,
+     "ok": false,
+     "status": null,
+     "steps_executed": null,
+     "tool": "crop_point_cloud"
+    },
+    {
+     "duration_s": 0.03,
+     "error_type": "ValueError",
+     "failure_code": null,
+     "final_errors": null,
+     "index": 75,
+     "ok": false,
+     "status": null,
+     "steps_executed": null,
+     "tool": "crop_point_cloud"
+    },
+    {
+     "duration_s": 0.024,
+     "error_type": "ValueError",
+     "failure_code": null,
+     "final_errors": null,
+     "index": 76,
+     "ok": false,
+     "status": null,
+     "steps_executed": null,
+     "tool": "crop_point_cloud"
+    },
+    {
+     "duration_s": 0.03,
+     "error_type": "ValueError",
+     "failure_code": null,
+     "final_errors": null,
+     "index": 77,
+     "ok": false,
+     "status": null,
+     "steps_executed": null,
+     "tool": "crop_point_cloud"
+    },
+    {
+     "duration_s": 0.004,
+     "error_type": null,
+     "failure_code": null,
+     "final_errors": null,
+     "index": 78,
+     "ok": true,
+     "status": null,
+     "steps_executed": null,
+     "tool": "get_robot_state"
+    },
+    {
+     "duration_s": 0.004,
+     "error_type": null,
+     "failure_code": null,
+     "final_errors": null,
+     "index": 79,
+     "ok": true,
+     "status": null,
+     "steps_executed": null,
+     "tool": "solve_ik"
+    },
+    {
+     "duration_s": 0.002,
+     "error_type": null,
+     "failure_code": null,
+     "final_errors": null,
+     "index": 80,
+     "ok": true,
+     "status": null,
+     "steps_executed": null,
+     "tool": "solve_ik"
+    },
+    {
+     "duration_s": 0.002,
+     "error_type": null,
+     "failure_code": null,
+     "final_errors": null,
+     "index": 81,
+     "ok": true,
+     "status": null,
+     "steps_executed": null,
+     "tool": "solve_ik"
+    },
+    {
+     "duration_s": 0.002,
+     "error_type": null,
+     "failure_code": null,
+     "final_errors": null,
+     "index": 82,
+     "ok": true,
+     "status": null,
+     "steps_executed": null,
+     "tool": "solve_ik"
+    },
+    {
+     "duration_s": 0.0,
+     "error_type": null,
+     "failure_code": null,
+     "final_errors": null,
+     "index": 83,
+     "ok": true,
+     "status": null,
+     "steps_executed": null,
+     "tool": "get_robot_state"
+    },
+    {
+     "duration_s": 19.667,
+     "error_type": null,
+     "failure_code": null,
+     "final_errors": {
+      "primary": 0.009624452781642145
+     },
+     "index": 84,
+     "ok": true,
+     "status": "success",
+     "steps_executed": 84,
+     "tool": "execute_trajectory"
+    },
+    {
+     "duration_s": 0.001,
+     "error_type": null,
+     "failure_code": null,
+     "final_errors": null,
+     "index": 85,
+     "ok": true,
+     "status": null,
+     "steps_executed": null,
+     "tool": "get_robot_state"
+    },
+    {
+     "duration_s": 0.004,
+     "error_type": null,
+     "failure_code": null,
+     "final_errors": null,
+     "index": 86,
+     "ok": true,
+     "status": null,
+     "steps_executed": null,
+     "tool": "solve_ik"
+    },
+    {
+     "duration_s": 0.003,
+     "error_type": null,
+     "failure_code": null,
+     "final_errors": null,
+     "index": 87,
+     "ok": true,
+     "status": null,
+     "steps_executed": null,
+     "tool": "solve_ik"
+    },
+    {
+     "duration_s": 0.002,
+     "error_type": null,
+     "failure_code": null,
+     "final_errors": null,
+     "index": 88,
+     "ok": true,
+     "status": null,
+     "steps_executed": null,
+     "tool": "solve_ik"
+    },
+    {
+     "duration_s": 0.0,
+     "error_type": null,
+     "failure_code": null,
+     "final_errors": null,
+     "index": 89,
+     "ok": true,
+     "status": null,
+     "steps_executed": null,
+     "tool": "get_robot_state"
+    },
+    {
+     "duration_s": 4.948,
+     "error_type": null,
+     "failure_code": null,
+     "final_errors": {
+      "primary": 0.009676163884389855
+     },
+     "index": 90,
+     "ok": true,
+     "status": "success",
+     "steps_executed": 26,
+     "tool": "execute_trajectory"
+    },
+    {
+     "duration_s": 0.001,
+     "error_type": null,
+     "failure_code": null,
+     "final_errors": null,
+     "index": 91,
+     "ok": true,
+     "status": null,
+     "steps_executed": null,
+     "tool": "get_robot_state"
+    },
+    {
+     "duration_s": 0.0,
+     "error_type": null,
+     "failure_code": null,
+     "final_errors": null,
+     "index": 92,
+     "ok": true,
+     "status": null,
+     "steps_executed": null,
+     "tool": "get_robot_state"
+    },
+    {
+     "duration_s": 0.003,
+     "error_type": null,
+     "failure_code": null,
+     "final_errors": null,
+     "index": 93,
+     "ok": true,
+     "status": null,
+     "steps_executed": null,
+     "tool": "solve_ik"
+    },
+    {
+     "duration_s": 0.0,
+     "error_type": null,
+     "failure_code": null,
+     "final_errors": null,
+     "index": 94,
+     "ok": true,
+     "status": null,
+     "steps_executed": null,
+     "tool": "get_robot_state"
+    },
+    {
+     "duration_s": 1.615,
+     "error_type": null,
+     "failure_code": null,
+     "final_errors": {
+      "primary": 0.008758069742112906
+     },
+     "index": 95,
+     "ok": true,
+     "status": "success",
+     "steps_executed": 9,
+     "tool": "execute_trajectory"
+    },
+    {
+     "duration_s": 0.001,
+     "error_type": null,
+     "failure_code": null,
+     "final_errors": null,
+     "index": 96,
+     "ok": true,
+     "status": null,
+     "steps_executed": null,
+     "tool": "get_robot_state"
+    },
+    {
+     "duration_s": 0.0,
+     "error_type": null,
+     "failure_code": null,
+     "final_errors": null,
+     "index": 97,
+     "ok": true,
+     "status": null,
+     "steps_executed": null,
+     "tool": "get_robot_state"
+    },
+    {
+     "duration_s": 0.0,
+     "error_type": null,
+     "failure_code": null,
+     "final_errors": null,
+     "index": 98,
+     "ok": true,
+     "status": null,
+     "steps_executed": null,
+     "tool": "get_robot_state"
+    },
+    {
+     "duration_s": 0.004,
+     "error_type": null,
+     "failure_code": null,
+     "final_errors": null,
+     "index": 99,
+     "ok": true,
+     "status": null,
+     "steps_executed": null,
+     "tool": "solve_ik"
+    },
+    {
+     "duration_s": 0.003,
+     "error_type": null,
+     "failure_code": null,
+     "final_errors": null,
+     "index": 100,
+     "ok": true,
+     "status": null,
+     "steps_executed": null,
+     "tool": "solve_ik"
+    },
+    {
+     "duration_s": 0.002,
+     "error_type": null,
+     "failure_code": null,
+     "final_errors": null,
+     "index": 101,
+     "ok": true,
+     "status": null,
+     "steps_executed": null,
+     "tool": "solve_ik"
+    },
+    {
+     "duration_s": 0.001,
+     "error_type": null,
+     "failure_code": null,
+     "final_errors": null,
+     "index": 102,
+     "ok": true,
+     "status": null,
+     "steps_executed": null,
+     "tool": "get_robot_state"
+    },
+    {
+     "duration_s": 4.266,
+     "error_type": null,
+     "failure_code": null,
+     "final_errors": {
+      "primary": 0.00917066960873758
+     },
+     "index": 103,
+     "ok": true,
+     "status": "success",
+     "steps_executed": 23,
+     "tool": "execute_trajectory"
+    },
+    {
+     "duration_s": 0.001,
+     "error_type": null,
+     "failure_code": null,
+     "final_errors": null,
+     "index": 104,
+     "ok": true,
+     "status": null,
+     "steps_executed": null,
+     "tool": "get_robot_state"
+    },
+    {
+     "duration_s": 3.029,
+     "error_type": null,
+     "failure_code": null,
+     "final_errors": {},
+     "index": 105,
+     "ok": true,
+     "status": "success",
+     "steps_executed": 15,
+     "tool": "close_gripper"
+    },
+    {
+     "duration_s": 0.001,
+     "error_type": null,
+     "failure_code": null,
+     "final_errors": null,
+     "index": 106,
+     "ok": true,
+     "status": null,
+     "steps_executed": null,
+     "tool": "get_robot_state"
+    },
+    {
+     "duration_s": 0.001,
+     "error_type": null,
+     "failure_code": null,
+     "final_errors": null,
+     "index": 107,
+     "ok": true,
+     "status": null,
+     "steps_executed": null,
+     "tool": "get_robot_state"
+    },
+    {
+     "duration_s": 0.004,
+     "error_type": null,
+     "failure_code": null,
+     "final_errors": null,
+     "index": 108,
+     "ok": true,
+     "status": null,
+     "steps_executed": null,
+     "tool": "solve_ik"
+    },
+    {
+     "duration_s": 0.001,
+     "error_type": null,
+     "failure_code": null,
+     "final_errors": null,
+     "index": 109,
+     "ok": true,
+     "status": null,
+     "steps_executed": null,
+     "tool": "get_robot_state"
+    },
+    {
+     "duration_s": 2.899,
+     "error_type": null,
+     "failure_code": null,
+     "final_errors": {
+      "primary": 0.008616076607148915
+     },
+     "index": 110,
+     "ok": true,
+     "status": "success",
+     "steps_executed": 15,
+     "tool": "execute_trajectory"
+    },
+    {
+     "duration_s": 0.001,
+     "error_type": null,
+     "failure_code": null,
+     "final_errors": null,
+     "index": 111,
+     "ok": true,
+     "status": null,
+     "steps_executed": null,
+     "tool": "get_robot_state"
+    },
+    {
+     "duration_s": 0.0,
+     "error_type": null,
+     "failure_code": null,
+     "final_errors": null,
+     "index": 112,
+     "ok": true,
+     "status": null,
+     "steps_executed": null,
+     "tool": "get_robot_state"
+    },
+    {
+     "duration_s": 0.004,
+     "error_type": null,
+     "failure_code": null,
+     "final_errors": null,
+     "index": 113,
+     "ok": true,
+     "status": null,
+     "steps_executed": null,
+     "tool": "solve_ik"
+    },
+    {
+     "duration_s": 0.003,
+     "error_type": null,
+     "failure_code": null,
+     "final_errors": null,
+     "index": 114,
+     "ok": true,
+     "status": null,
+     "steps_executed": null,
+     "tool": "solve_ik"
+    },
+    {
+     "duration_s": 0.0,
+     "error_type": null,
+     "failure_code": null,
+     "final_errors": null,
+     "index": 115,
+     "ok": true,
+     "status": null,
+     "steps_executed": null,
+     "tool": "get_robot_state"
+    },
+    {
+     "duration_s": 3.664,
+     "error_type": null,
+     "failure_code": null,
+     "final_errors": {
+      "primary": 0.009399125642934991
+     },
+     "index": 116,
+     "ok": true,
+     "status": "success",
+     "steps_executed": 20,
+     "tool": "execute_trajectory"
+    },
+    {
+     "duration_s": 0.001,
+     "error_type": null,
+     "failure_code": null,
+     "final_errors": null,
+     "index": 117,
+     "ok": true,
+     "status": null,
+     "steps_executed": null,
+     "tool": "get_robot_state"
+    },
+    {
+     "duration_s": 0.022,
+     "error_type": "ValueError",
+     "failure_code": null,
+     "final_errors": null,
+     "index": 118,
+     "ok": false,
+     "status": null,
+     "steps_executed": null,
+     "tool": "crop_point_cloud"
+    },
+    {
+     "duration_s": 0.027,
+     "error_type": "ValueError",
+     "failure_code": null,
+     "final_errors": null,
+     "index": 119,
+     "ok": false,
+     "status": null,
+     "steps_executed": null,
+     "tool": "crop_point_cloud"
+    },
+    {
+     "duration_s": 0.022,
+     "error_type": "ValueError",
+     "failure_code": null,
+     "final_errors": null,
+     "index": 120,
+     "ok": false,
+     "status": null,
+     "steps_executed": null,
+     "tool": "crop_point_cloud"
+    },
+    {
+     "duration_s": 0.031,
+     "error_type": "ValueError",
+     "failure_code": null,
+     "final_errors": null,
+     "index": 121,
+     "ok": false,
+     "status": null,
+     "steps_executed": null,
+     "tool": "crop_point_cloud"
+    },
+    {
+     "duration_s": 0.023,
+     "error_type": "ValueError",
+     "failure_code": null,
+     "final_errors": null,
+     "index": 122,
+     "ok": false,
+     "status": null,
+     "steps_executed": null,
+     "tool": "crop_point_cloud"
+    },
+    {
+     "duration_s": 0.03,
+     "error_type": "ValueError",
+     "failure_code": null,
+     "final_errors": null,
+     "index": 123,
+     "ok": false,
+     "status": null,
+     "steps_executed": null,
+     "tool": "crop_point_cloud"
+    },
+    {
+     "duration_s": 0.024,
+     "error_type": "ValueError",
+     "failure_code": null,
+     "final_errors": null,
+     "index": 124,
+     "ok": false,
+     "status": null,
+     "steps_executed": null,
+     "tool": "crop_point_cloud"
+    },
+    {
+     "duration_s": 0.031,
+     "error_type": "ValueError",
+     "failure_code": null,
+     "final_errors": null,
+     "index": 125,
+     "ok": false,
+     "status": null,
+     "steps_executed": null,
+     "tool": "crop_point_cloud"
+    },
+    {
+     "duration_s": 0.024,
+     "error_type": "ValueError",
+     "failure_code": null,
+     "final_errors": null,
+     "index": 126,
+     "ok": false,
+     "status": null,
+     "steps_executed": null,
+     "tool": "crop_point_cloud"
+    },
+    {
+     "duration_s": 0.031,
+     "error_type": "ValueError",
+     "failure_code": null,
+     "final_errors": null,
+     "index": 127,
+     "ok": false,
+     "status": null,
+     "steps_executed": null,
+     "tool": "crop_point_cloud"
+    },
+    {
+     "duration_s": 0.024,
+     "error_type": "ValueError",
+     "failure_code": null,
+     "final_errors": null,
+     "index": 128,
+     "ok": false,
+     "status": null,
+     "steps_executed": null,
+     "tool": "crop_point_cloud"
+    },
+    {
+     "duration_s": 0.031,
+     "error_type": "ValueError",
+     "failure_code": null,
+     "final_errors": null,
+     "index": 129,
+     "ok": false,
+     "status": null,
+     "steps_executed": null,
+     "tool": "crop_point_cloud"
+    },
+    {
+     "duration_s": 0.023,
+     "error_type": "ValueError",
+     "failure_code": null,
+     "final_errors": null,
+     "index": 130,
+     "ok": false,
+     "status": null,
+     "steps_executed": null,
+     "tool": "crop_point_cloud"
+    },
+    {
+     "duration_s": 0.032,
+     "error_type": "ValueError",
+     "failure_code": null,
+     "final_errors": null,
+     "index": 131,
+     "ok": false,
+     "status": null,
+     "steps_executed": null,
+     "tool": "crop_point_cloud"
+    },
+    {
+     "duration_s": 0.025,
+     "error_type": "ValueError",
+     "failure_code": null,
+     "final_errors": null,
+     "index": 132,
+     "ok": false,
+     "status": null,
+     "steps_executed": null,
+     "tool": "crop_point_cloud"
+    },
+    {
+     "duration_s": 0.031,
+     "error_type": "ValueError",
+     "failure_code": null,
+     "final_errors": null,
+     "index": 133,
+     "ok": false,
+     "status": null,
+     "steps_executed": null,
+     "tool": "crop_point_cloud"
+    },
+    {
+     "duration_s": 0.024,
+     "error_type": "ValueError",
+     "failure_code": null,
+     "final_errors": null,
+     "index": 134,
+     "ok": false,
+     "status": null,
+     "steps_executed": null,
+     "tool": "crop_point_cloud"
+    },
+    {
+     "duration_s": 0.03,
+     "error_type": "ValueError",
+     "failure_code": null,
+     "final_errors": null,
+     "index": 135,
+     "ok": false,
+     "status": null,
+     "steps_executed": null,
+     "tool": "crop_point_cloud"
+    },
+    {
+     "duration_s": 0.024,
+     "error_type": null,
+     "failure_code": null,
+     "final_errors": null,
+     "index": 136,
+     "ok": true,
+     "status": null,
+     "steps_executed": null,
+     "tool": "crop_point_cloud"
+    },
+    {
+     "duration_s": 0.03,
+     "error_type": "ValueError",
+     "failure_code": null,
+     "final_errors": null,
+     "index": 137,
+     "ok": false,
+     "status": null,
+     "steps_executed": null,
+     "tool": "crop_point_cloud"
+    },
+    {
+     "duration_s": 0.003,
+     "error_type": null,
+     "failure_code": null,
+     "final_errors": null,
+     "index": 138,
+     "ok": true,
+     "status": null,
+     "steps_executed": null,
+     "tool": "get_robot_state"
+    },
+    {
+     "duration_s": 0.0,
+     "error_type": null,
+     "failure_code": null,
+     "final_errors": null,
+     "index": 139,
+     "ok": true,
+     "status": null,
+     "steps_executed": null,
+     "tool": "get_robot_state"
+    },
+    {
+     "duration_s": 0.006,
+     "error_type": null,
+     "failure_code": null,
+     "final_errors": null,
+     "index": 140,
+     "ok": true,
+     "status": null,
+     "steps_executed": null,
+     "tool": "solve_ik"
+    },
+    {
+     "duration_s": 0.003,
+     "error_type": null,
+     "failure_code": null,
+     "final_errors": null,
+     "index": 141,
+     "ok": true,
+     "status": null,
+     "steps_executed": null,
+     "tool": "solve_ik"
+    },
+    {
+     "duration_s": 0.004,
+     "error_type": null,
+     "failure_code": null,
+     "final_errors": null,
+     "index": 142,
+     "ok": true,
+     "status": null,
+     "steps_executed": null,
+     "tool": "solve_ik"
+    },
+    {
+     "duration_s": 0.002,
+     "error_type": null,
+     "failure_code": null,
+     "final_errors": null,
+     "index": 143,
+     "ok": true,
+     "status": null,
+     "steps_executed": null,
+     "tool": "solve_ik"
+    },
+    {
+     "duration_s": 0.002,
+     "error_type": null,
+     "failure_code": null,
+     "final_errors": null,
+     "index": 144,
+     "ok": true,
+     "status": null,
+     "steps_executed": null,
+     "tool": "solve_ik"
+    },
+    {
+     "duration_s": 0.002,
+     "error_type": null,
+     "failure_code": null,
+     "final_errors": null,
+     "index": 145,
+     "ok": true,
+     "status": null,
+     "steps_executed": null,
+     "tool": "solve_ik"
+    },
+    {
+     "duration_s": 0.003,
+     "error_type": null,
+     "failure_code": null,
+     "final_errors": null,
+     "index": 146,
+     "ok": true,
+     "status": null,
+     "steps_executed": null,
+     "tool": "solve_ik"
+    },
+    {
+     "duration_s": 0.003,
+     "error_type": null,
+     "failure_code": null,
+     "final_errors": null,
+     "index": 147,
+     "ok": true,
+     "status": null,
+     "steps_executed": null,
+     "tool": "solve_ik"
+    },
+    {
+     "duration_s": 0.002,
+     "error_type": null,
+     "failure_code": null,
+     "final_errors": null,
+     "index": 148,
+     "ok": true,
+     "status": null,
+     "steps_executed": null,
+     "tool": "solve_ik"
+    },
+    {
+     "duration_s": 0.002,
+     "error_type": null,
+     "failure_code": null,
+     "final_errors": null,
+     "index": 149,
+     "ok": true,
+     "status": null,
+     "steps_executed": null,
+     "tool": "solve_ik"
+    },
+    {
+     "duration_s": 0.002,
+     "error_type": null,
+     "failure_code": null,
+     "final_errors": null,
+     "index": 150,
+     "ok": true,
+     "status": null,
+     "steps_executed": null,
+     "tool": "solve_ik"
+    },
+    {
+     "duration_s": 0.0,
+     "error_type": null,
+     "failure_code": null,
+     "final_errors": null,
+     "index": 151,
+     "ok": true,
+     "status": null,
+     "steps_executed": null,
+     "tool": "get_robot_state"
+    },
+    {
+     "duration_s": 26.306,
+     "error_type": null,
+     "failure_code": null,
+     "final_errors": {
+      "primary": 0.009242083609863005
+     },
+     "index": 152,
+     "ok": true,
+     "status": "success",
+     "steps_executed": 122,
+     "tool": "execute_trajectory"
+    },
+    {
+     "duration_s": 0.001,
+     "error_type": null,
+     "failure_code": null,
+     "final_errors": null,
+     "index": 153,
+     "ok": true,
+     "status": null,
+     "steps_executed": null,
+     "tool": "get_robot_state"
+    },
+    {
+     "duration_s": 0.001,
+     "error_type": null,
+     "failure_code": null,
+     "final_errors": null,
+     "index": 154,
+     "ok": true,
+     "status": null,
+     "steps_executed": null,
+     "tool": "get_robot_state"
+    },
+    {
+     "duration_s": 0.0,
+     "error_type": null,
+     "failure_code": null,
+     "final_errors": null,
+     "index": 155,
+     "ok": true,
+     "status": null,
+     "steps_executed": null,
+     "tool": "get_robot_state"
+    },
+    {
+     "duration_s": 0.004,
+     "error_type": null,
+     "failure_code": null,
+     "final_errors": null,
+     "index": 156,
+     "ok": true,
+     "status": null,
+     "steps_executed": null,
+     "tool": "solve_ik"
+    },
+    {
+     "duration_s": 0.001,
+     "error_type": null,
+     "failure_code": null,
+     "final_errors": null,
+     "index": 157,
+     "ok": true,
+     "status": null,
+     "steps_executed": null,
+     "tool": "get_robot_state"
+    },
+    {
+     "duration_s": 1.992,
+     "error_type": null,
+     "failure_code": null,
+     "final_errors": {
+      "primary": 0.008638855654911293
+     },
+     "index": 158,
+     "ok": true,
+     "status": "success",
+     "steps_executed": 10,
+     "tool": "execute_trajectory"
+    },
+    {
+     "duration_s": 0.001,
+     "error_type": null,
+     "failure_code": null,
+     "final_errors": null,
+     "index": 159,
+     "ok": true,
+     "status": null,
+     "steps_executed": null,
+     "tool": "get_robot_state"
+    },
+    {
+     "duration_s": 0.0,
+     "error_type": null,
+     "failure_code": null,
+     "final_errors": null,
+     "index": 160,
+     "ok": true,
+     "status": null,
+     "steps_executed": null,
+     "tool": "get_robot_state"
+    },
+    {
+     "duration_s": 0.0,
+     "error_type": null,
+     "failure_code": null,
+     "final_errors": null,
+     "index": 161,
+     "ok": true,
+     "status": null,
+     "steps_executed": null,
+     "tool": "get_robot_state"
+    },
+    {
+     "duration_s": 0.004,
+     "error_type": null,
+     "failure_code": null,
+     "final_errors": null,
+     "index": 162,
+     "ok": true,
+     "status": null,
+     "steps_executed": null,
+     "tool": "solve_ik"
+    },
+    {
+     "duration_s": 0.002,
+     "error_type": null,
+     "failure_code": null,
+     "final_errors": null,
+     "index": 163,
+     "ok": true,
+     "status": null,
+     "steps_executed": null,
+     "tool": "solve_ik"
+    },
+    {
+     "duration_s": 0.002,
+     "error_type": null,
+     "failure_code": null,
+     "final_errors": null,
+     "index": 164,
+     "ok": true,
+     "status": null,
+     "steps_executed": null,
+     "tool": "solve_ik"
+    },
+    {
+     "duration_s": 0.0,
+     "error_type": null,
+     "failure_code": null,
+     "final_errors": null,
+     "index": 165,
+     "ok": true,
+     "status": null,
+     "steps_executed": null,
+     "tool": "get_robot_state"
+    },
+    {
+     "duration_s": 16.141,
+     "error_type": null,
+     "failure_code": null,
+     "final_errors": {
+      "primary": 0.009998816757518094
+     },
+     "index": 166,
+     "ok": true,
+     "status": "success",
+     "steps_executed": 71,
+     "tool": "execute_trajectory"
+    },
+    {
+     "duration_s": 0.001,
+     "error_type": null,
+     "failure_code": null,
+     "final_errors": null,
+     "index": 167,
+     "ok": true,
+     "status": null,
+     "steps_executed": null,
+     "tool": "get_robot_state"
+    },
+    {
+     "duration_s": 0.297,
+     "error_type": null,
+     "failure_code": null,
+     "final_errors": null,
+     "index": 168,
+     "ok": true,
+     "status": null,
+     "steps_executed": null,
+     "tool": "step"
+    },
+    {
+     "duration_s": 0.24,
+     "error_type": null,
+     "failure_code": null,
+     "final_errors": null,
+     "index": 169,
+     "ok": true,
+     "status": null,
+     "steps_executed": null,
+     "tool": "step"
+    },
+    {
+     "duration_s": 0.284,
+     "error_type": null,
+     "failure_code": null,
+     "final_errors": null,
+     "index": 170,
+     "ok": true,
+     "status": null,
+     "steps_executed": null,
+     "tool": "step"
+    },
+    {
+     "duration_s": 0.286,
+     "error_type": null,
+     "failure_code": null,
+     "final_errors": null,
+     "index": 171,
+     "ok": true,
+     "status": null,
+     "steps_executed": null,
+     "tool": "step"
+    },
+    {
+     "duration_s": 0.288,
+     "error_type": null,
+     "failure_code": null,
+     "final_errors": null,
+     "index": 172,
+     "ok": true,
+     "status": null,
+     "steps_executed": null,
+     "tool": "step"
+    },
+    {
+     "duration_s": 0.293,
+     "error_type": null,
+     "failure_code": null,
+     "final_errors": null,
+     "index": 173,
+     "ok": true,
+     "status": null,
+     "steps_executed": null,
+     "tool": "step"
+    },
+    {
+     "duration_s": 0.001,
+     "error_type": null,
+     "failure_code": null,
+     "final_errors": null,
+     "index": 174,
+     "ok": true,
+     "status": null,
+     "steps_executed": null,
+     "tool": "get_robot_state"
+    },
+    {
+     "duration_s": 3.174,
+     "error_type": null,
+     "failure_code": null,
+     "final_errors": {},
+     "index": 175,
+     "ok": true,
+     "status": "success",
+     "steps_executed": 12,
+     "tool": "open_gripper"
+    },
+    {
+     "duration_s": 0.001,
+     "error_type": null,
+     "failure_code": null,
+     "final_errors": null,
+     "index": 176,
+     "ok": true,
+     "status": null,
+     "steps_executed": null,
+     "tool": "get_robot_state"
+    },
+    {
+     "duration_s": 0.27,
+     "error_type": null,
+     "failure_code": null,
+     "final_errors": null,
+     "index": 177,
+     "ok": true,
+     "status": null,
+     "steps_executed": null,
+     "tool": "step"
+    },
+    {
+     "duration_s": 0.277,
+     "error_type": null,
+     "failure_code": null,
+     "final_errors": null,
+     "index": 178,
+     "ok": true,
+     "status": null,
+     "steps_executed": null,
+     "tool": "step"
+    },
+    {
+     "duration_s": 0.284,
+     "error_type": null,
+     "failure_code": null,
+     "final_errors": null,
+     "index": 179,
+     "ok": true,
+     "status": null,
+     "steps_executed": null,
+     "tool": "step"
+    },
+    {
+     "duration_s": 0.288,
+     "error_type": null,
+     "failure_code": null,
+     "final_errors": null,
+     "index": 180,
+     "ok": true,
+     "status": null,
+     "steps_executed": null,
+     "tool": "step"
+    },
+    {
+     "duration_s": 0.272,
+     "error_type": null,
+     "failure_code": null,
+     "final_errors": null,
+     "index": 181,
+     "ok": true,
+     "status": null,
+     "steps_executed": null,
+     "tool": "step"
+    },
+    {
+     "duration_s": 0.276,
+     "error_type": null,
+     "failure_code": null,
+     "final_errors": null,
+     "index": 182,
+     "ok": true,
+     "status": null,
+     "steps_executed": null,
+     "tool": "step"
+    },
+    {
+     "duration_s": 0.275,
+     "error_type": null,
+     "failure_code": null,
+     "final_errors": null,
+     "index": 183,
+     "ok": true,
+     "status": null,
+     "steps_executed": null,
+     "tool": "step"
+    },
+    {
+     "duration_s": 0.279,
+     "error_type": null,
+     "failure_code": null,
+     "final_errors": null,
+     "index": 184,
+     "ok": true,
+     "status": null,
+     "steps_executed": null,
+     "tool": "step"
+    },
+    {
+     "duration_s": 0.001,
+     "error_type": null,
+     "failure_code": null,
+     "final_errors": null,
+     "index": 185,
+     "ok": true,
+     "status": null,
+     "steps_executed": null,
+     "tool": "get_robot_state"
+    },
+    {
+     "duration_s": 0.001,
+     "error_type": null,
+     "failure_code": null,
+     "final_errors": null,
+     "index": 186,
+     "ok": true,
+     "status": null,
+     "steps_executed": null,
+     "tool": "get_robot_state"
+    },
+    {
+     "duration_s": 0.001,
+     "error_type": null,
+     "failure_code": null,
+     "final_errors": null,
+     "index": 187,
+     "ok": true,
+     "status": null,
+     "steps_executed": null,
+     "tool": "get_robot_state"
+    },
+    {
+     "duration_s": 0.004,
+     "error_type": null,
+     "failure_code": null,
+     "final_errors": null,
+     "index": 188,
+     "ok": true,
+     "status": null,
+     "steps_executed": null,
+     "tool": "solve_ik"
+    },
+    {
+     "duration_s": 0.003,
+     "error_type": null,
+     "failure_code": null,
+     "final_errors": null,
+     "index": 189,
+     "ok": true,
+     "status": null,
+     "steps_executed": null,
+     "tool": "solve_ik"
+    },
+    {
+     "duration_s": 0.002,
+     "error_type": null,
+     "failure_code": null,
+     "final_errors": null,
+     "index": 190,
+     "ok": true,
+     "status": null,
+     "steps_executed": null,
+     "tool": "solve_ik"
+    },
+    {
+     "duration_s": 0.001,
+     "error_type": null,
+     "failure_code": null,
+     "final_errors": null,
+     "index": 191,
+     "ok": true,
+     "status": null,
+     "steps_executed": null,
+     "tool": "get_robot_state"
+    },
+    {
+     "duration_s": 13.071,
+     "error_type": null,
+     "failure_code": null,
+     "final_errors": {
+      "primary": 0.009606155367211006
+     },
+     "index": 192,
+     "ok": true,
+     "status": "success",
+     "steps_executed": 53,
+     "tool": "execute_trajectory"
+    },
+    {
+     "duration_s": 0.001,
+     "error_type": null,
+     "failure_code": null,
+     "final_errors": null,
+     "index": 193,
+     "ok": true,
+     "status": null,
+     "steps_executed": null,
+     "tool": "get_robot_state"
+    },
+    {
+     "duration_s": 0.0,
+     "error_type": null,
+     "failure_code": null,
+     "final_errors": null,
+     "index": 194,
+     "ok": true,
+     "status": null,
+     "steps_executed": null,
+     "tool": "get_robot_state"
+    },
+    {
+     "duration_s": 10.615,
+     "error_type": null,
+     "failure_code": null,
+     "final_errors": {
+      "primary": 0.00843403256899311
+     },
+     "index": 195,
+     "ok": true,
+     "status": "success",
+     "steps_executed": 51,
+     "tool": "execute_trajectory"
+    },
+    {
+     "duration_s": 0.001,
+     "error_type": null,
+     "failure_code": null,
+     "final_errors": null,
+     "index": 196,
+     "ok": true,
+     "status": null,
+     "steps_executed": null,
+     "tool": "get_robot_state"
+    },
+    {
+     "duration_s": 0.221,
+     "error_type": null,
+     "failure_code": null,
+     "final_errors": null,
+     "index": 197,
+     "ok": true,
+     "status": null,
+     "steps_executed": null,
+     "tool": "step"
+    },
+    {
+     "duration_s": 0.219,
+     "error_type": null,
+     "failure_code": null,
+     "final_errors": null,
+     "index": 198,
+     "ok": true,
+     "status": null,
+     "steps_executed": null,
+     "tool": "step"
+    },
+    {
+     "duration_s": 0.231,
+     "error_type": null,
+     "failure_code": null,
+     "final_errors": null,
+     "index": 199,
+     "ok": true,
+     "status": null,
+     "steps_executed": null,
+     "tool": "step"
+    },
+    {
+     "duration_s": 0.22,
+     "error_type": null,
+     "failure_code": null,
+     "final_errors": null,
+     "index": 200,
+     "ok": true,
+     "status": null,
+     "steps_executed": null,
+     "tool": "step"
+    },
+    {
+     "duration_s": 0.216,
+     "error_type": null,
+     "failure_code": null,
+     "final_errors": null,
+     "index": 201,
+     "ok": true,
+     "status": null,
+     "steps_executed": null,
+     "tool": "step"
+    },
+    {
+     "duration_s": 0.217,
+     "error_type": null,
+     "failure_code": null,
+     "final_errors": null,
+     "index": 202,
+     "ok": true,
+     "status": null,
+     "steps_executed": null,
+     "tool": "step"
+    },
+    {
+     "duration_s": 0.219,
+     "error_type": null,
+     "failure_code": null,
+     "final_errors": null,
+     "index": 203,
+     "ok": true,
+     "status": null,
+     "steps_executed": null,
+     "tool": "step"
+    },
+    {
+     "duration_s": 0.215,
+     "error_type": null,
+     "failure_code": null,
+     "final_errors": null,
+     "index": 204,
+     "ok": true,
+     "status": null,
+     "steps_executed": null,
+     "tool": "step"
+    },
+    {
+     "duration_s": 0.221,
+     "error_type": null,
+     "failure_code": null,
+     "final_errors": null,
+     "index": 205,
+     "ok": true,
+     "status": null,
+     "steps_executed": null,
+     "tool": "step"
+    },
+    {
+     "duration_s": 0.233,
+     "error_type": null,
+     "failure_code": null,
+     "final_errors": null,
+     "index": 206,
+     "ok": true,
+     "status": null,
+     "steps_executed": null,
+     "tool": "step"
+    },
+    {
+     "duration_s": 0.0,
+     "error_type": null,
+     "failure_code": null,
+     "final_errors": null,
+     "index": 207,
+     "ok": true,
+     "status": null,
+     "steps_executed": null,
+     "tool": "get_task_context"
+    },
+    {
+     "duration_s": 0.018,
+     "error_type": null,
+     "failure_code": null,
+     "final_errors": null,
+     "index": 208,
+     "ok": true,
+     "status": null,
+     "steps_executed": null,
+     "tool": "get_observation"
+    },
+    {
+     "duration_s": 0.056,
+     "error_type": null,
+     "failure_code": null,
+     "final_errors": null,
+     "index": 209,
+     "ok": true,
+     "status": null,
+     "steps_executed": null,
+     "tool": "mask_to_point_cloud"
+    },
+    {
+     "duration_s": 0.047,
+     "error_type": null,
+     "failure_code": null,
+     "final_errors": null,
+     "index": 210,
+     "ok": true,
+     "status": null,
+     "steps_executed": null,
+     "tool": "mask_to_point_cloud"
+    },
+    {
+     "duration_s": 1.153,
+     "error_type": null,
+     "failure_code": null,
+     "final_errors": null,
+     "index": 211,
+     "ok": true,
+     "status": null,
+     "steps_executed": null,
+     "tool": "segment_text"
+    },
+    {
+     "duration_s": 0.005,
+     "error_type": null,
+     "failure_code": null,
+     "final_errors": null,
+     "index": 212,
+     "ok": true,
+     "status": null,
+     "steps_executed": null,
+     "tool": "mask_to_point_cloud"
+    },
+    {
+     "duration_s": 0.004,
+     "error_type": null,
+     "failure_code": null,
+     "final_errors": null,
+     "index": 213,
+     "ok": true,
+     "status": null,
+     "steps_executed": null,
+     "tool": "mask_to_point_cloud"
+    },
+    {
+     "duration_s": 0.005,
+     "error_type": null,
+     "failure_code": null,
+     "final_errors": null,
+     "index": 214,
+     "ok": true,
+     "status": null,
+     "steps_executed": null,
+     "tool": "mask_to_point_cloud"
+    },
+    {
+     "duration_s": 1.093,
+     "error_type": null,
+     "failure_code": null,
+     "final_errors": null,
+     "index": 215,
+     "ok": true,
+     "status": null,
+     "steps_executed": null,
+     "tool": "segment_text"
+    },
+    {
+     "duration_s": 0.005,
+     "error_type": null,
+     "failure_code": null,
+     "final_errors": null,
+     "index": 216,
+     "ok": true,
+     "status": null,
+     "steps_executed": null,
+     "tool": "mask_to_point_cloud"
+    },
+    {
+     "duration_s": 0.004,
+     "error_type": null,
+     "failure_code": null,
+     "final_errors": null,
+     "index": 217,
+     "ok": true,
+     "status": null,
+     "steps_executed": null,
+     "tool": "mask_to_point_cloud"
+    },
+    {
+     "duration_s": 0.005,
+     "error_type": null,
+     "failure_code": null,
+     "final_errors": null,
+     "index": 218,
+     "ok": true,
+     "status": null,
+     "steps_executed": null,
+     "tool": "mask_to_point_cloud"
+    },
+    {
+     "duration_s": 1.099,
+     "error_type": null,
+     "failure_code": null,
+     "final_errors": null,
+     "index": 219,
+     "ok": true,
+     "status": null,
+     "steps_executed": null,
+     "tool": "segment_text"
+    },
+    {
+     "duration_s": 0.008,
+     "error_type": null,
+     "failure_code": null,
+     "final_errors": null,
+     "index": 220,
+     "ok": true,
+     "status": null,
+     "steps_executed": null,
+     "tool": "mask_to_point_cloud"
+    },
+    {
+     "duration_s": 0.009,
+     "error_type": null,
+     "failure_code": null,
+     "final_errors": null,
+     "index": 221,
+     "ok": true,
+     "status": null,
+     "steps_executed": null,
+     "tool": "mask_to_point_cloud"
+    },
+    {
+     "duration_s": 0.005,
+     "error_type": null,
+     "failure_code": null,
+     "final_errors": null,
+     "index": 222,
+     "ok": true,
+     "status": null,
+     "steps_executed": null,
+     "tool": "mask_to_point_cloud"
+    },
+    {
+     "duration_s": 1.131,
+     "error_type": null,
+     "failure_code": null,
+     "final_errors": null,
+     "index": 223,
+     "ok": true,
+     "status": null,
+     "steps_executed": null,
+     "tool": "segment_text"
+    },
+    {
+     "duration_s": 0.005,
+     "error_type": null,
+     "failure_code": null,
+     "final_errors": null,
+     "index": 224,
+     "ok": true,
+     "status": null,
+     "steps_executed": null,
+     "tool": "mask_to_point_cloud"
+    },
+    {
+     "duration_s": 0.005,
+     "error_type": null,
+     "failure_code": null,
+     "final_errors": null,
+     "index": 225,
+     "ok": true,
+     "status": null,
+     "steps_executed": null,
+     "tool": "mask_to_point_cloud"
+    },
+    {
+     "duration_s": 0.005,
+     "error_type": null,
+     "failure_code": null,
+     "final_errors": null,
+     "index": 226,
+     "ok": true,
+     "status": null,
+     "steps_executed": null,
+     "tool": "mask_to_point_cloud"
+    },
+    {
+     "duration_s": 1.115,
+     "error_type": null,
+     "failure_code": null,
+     "final_errors": null,
+     "index": 227,
+     "ok": true,
+     "status": null,
+     "steps_executed": null,
+     "tool": "segment_text"
+    },
+    {
+     "duration_s": 0.005,
+     "error_type": null,
+     "failure_code": null,
+     "final_errors": null,
+     "index": 228,
+     "ok": true,
+     "status": null,
+     "steps_executed": null,
+     "tool": "mask_to_point_cloud"
+    },
+    {
+     "duration_s": 0.005,
+     "error_type": null,
+     "failure_code": null,
+     "final_errors": null,
+     "index": 229,
+     "ok": true,
+     "status": null,
+     "steps_executed": null,
+     "tool": "mask_to_point_cloud"
+    },
+    {
+     "duration_s": 0.016,
+     "error_type": null,
+     "failure_code": null,
+     "final_errors": null,
+     "index": 230,
+     "ok": true,
+     "status": null,
+     "steps_executed": null,
+     "tool": "mask_to_point_cloud"
+    },
+    {
+     "duration_s": 1.104,
+     "error_type": null,
+     "failure_code": null,
+     "final_errors": null,
+     "index": 231,
+     "ok": true,
+     "status": null,
+     "steps_executed": null,
+     "tool": "segment_text"
+    },
+    {
+     "duration_s": 0.005,
+     "error_type": null,
+     "failure_code": null,
+     "final_errors": null,
+     "index": 232,
+     "ok": true,
+     "status": null,
+     "steps_executed": null,
+     "tool": "mask_to_point_cloud"
+    },
+    {
+     "duration_s": 0.004,
+     "error_type": null,
+     "failure_code": null,
+     "final_errors": null,
+     "index": 233,
+     "ok": true,
+     "status": null,
+     "steps_executed": null,
+     "tool": "mask_to_point_cloud"
+    },
+    {
+     "duration_s": 0.004,
+     "error_type": null,
+     "failure_code": null,
+     "final_errors": null,
+     "index": 234,
+     "ok": true,
+     "status": null,
+     "steps_executed": null,
+     "tool": "mask_to_point_cloud"
+    },
+    {
+     "duration_s": 1.112,
+     "error_type": null,
+     "failure_code": null,
+     "final_errors": null,
+     "index": 235,
+     "ok": true,
+     "status": null,
+     "steps_executed": null,
+     "tool": "segment_text"
+    },
+    {
+     "duration_s": 0.005,
+     "error_type": null,
+     "failure_code": null,
+     "final_errors": null,
+     "index": 236,
+     "ok": true,
+     "status": null,
+     "steps_executed": null,
+     "tool": "mask_to_point_cloud"
+    },
+    {
+     "duration_s": 0.004,
+     "error_type": null,
+     "failure_code": null,
+     "final_errors": null,
+     "index": 237,
+     "ok": true,
+     "status": null,
+     "steps_executed": null,
+     "tool": "mask_to_point_cloud"
+    },
+    {
+     "duration_s": 0.005,
+     "error_type": null,
+     "failure_code": null,
+     "final_errors": null,
+     "index": 238,
+     "ok": true,
+     "status": null,
+     "steps_executed": null,
+     "tool": "mask_to_point_cloud"
+    },
+    {
+     "duration_s": 1.132,
+     "error_type": null,
+     "failure_code": null,
+     "final_errors": null,
+     "index": 239,
+     "ok": true,
+     "status": null,
+     "steps_executed": null,
+     "tool": "segment_text"
+    },
+    {
+     "duration_s": 0.005,
+     "error_type": null,
+     "failure_code": null,
+     "final_errors": null,
+     "index": 240,
+     "ok": true,
+     "status": null,
+     "steps_executed": null,
+     "tool": "mask_to_point_cloud"
+    },
+    {
+     "duration_s": 0.013,
+     "error_type": null,
+     "failure_code": null,
+     "final_errors": null,
+     "index": 241,
+     "ok": true,
+     "status": null,
+     "steps_executed": null,
+     "tool": "mask_to_point_cloud"
+    },
+    {
+     "duration_s": 0.01,
+     "error_type": null,
+     "failure_code": null,
+     "final_errors": null,
+     "index": 242,
+     "ok": true,
+     "status": null,
+     "steps_executed": null,
+     "tool": "mask_to_point_cloud"
+    },
+    {
+     "duration_s": 1.138,
+     "error_type": null,
+     "failure_code": null,
+     "final_errors": null,
+     "index": 243,
+     "ok": true,
+     "status": null,
+     "steps_executed": null,
+     "tool": "segment_text"
+    },
+    {
+     "duration_s": 0.006,
+     "error_type": null,
+     "failure_code": null,
+     "final_errors": null,
+     "index": 244,
+     "ok": true,
+     "status": null,
+     "steps_executed": null,
+     "tool": "mask_to_point_cloud"
+    },
+    {
+     "duration_s": 0.006,
+     "error_type": null,
+     "failure_code": null,
+     "final_errors": null,
+     "index": 245,
+     "ok": true,
+     "status": null,
+     "steps_executed": null,
+     "tool": "mask_to_point_cloud"
+    },
+    {
+     "duration_s": 0.005,
+     "error_type": null,
+     "failure_code": null,
+     "final_errors": null,
+     "index": 246,
+     "ok": true,
+     "status": null,
+     "steps_executed": null,
+     "tool": "mask_to_point_cloud"
+    },
+    {
+     "duration_s": 1.089,
+     "error_type": null,
+     "failure_code": null,
+     "final_errors": null,
+     "index": 247,
+     "ok": true,
+     "status": null,
+     "steps_executed": null,
+     "tool": "segment_text"
+    },
+    {
+     "duration_s": 0.005,
+     "error_type": null,
+     "failure_code": null,
+     "final_errors": null,
+     "index": 248,
+     "ok": true,
+     "status": null,
+     "steps_executed": null,
+     "tool": "mask_to_point_cloud"
+    },
+    {
+     "duration_s": 0.005,
+     "error_type": null,
+     "failure_code": null,
+     "final_errors": null,
+     "index": 249,
+     "ok": true,
+     "status": null,
+     "steps_executed": null,
+     "tool": "mask_to_point_cloud"
+    },
+    {
+     "duration_s": 0.01,
+     "error_type": null,
+     "failure_code": null,
+     "final_errors": null,
+     "index": 250,
+     "ok": true,
+     "status": null,
+     "steps_executed": null,
+     "tool": "mask_to_point_cloud"
+    },
+    {
+     "duration_s": 1.127,
+     "error_type": null,
+     "failure_code": null,
+     "final_errors": null,
+     "index": 251,
+     "ok": true,
+     "status": null,
+     "steps_executed": null,
+     "tool": "segment_text"
+    },
+    {
+     "duration_s": 0.005,
+     "error_type": null,
+     "failure_code": null,
+     "final_errors": null,
+     "index": 252,
+     "ok": true,
+     "status": null,
+     "steps_executed": null,
+     "tool": "mask_to_point_cloud"
+    },
+    {
+     "duration_s": 0.005,
+     "error_type": null,
+     "failure_code": null,
+     "final_errors": null,
+     "index": 253,
+     "ok": true,
+     "status": null,
+     "steps_executed": null,
+     "tool": "mask_to_point_cloud"
+    },
+    {
+     "duration_s": 0.005,
+     "error_type": null,
+     "failure_code": null,
+     "final_errors": null,
+     "index": 254,
+     "ok": true,
+     "status": null,
+     "steps_executed": null,
+     "tool": "mask_to_point_cloud"
+    },
+    {
+     "duration_s": 1.125,
+     "error_type": null,
+     "failure_code": null,
+     "final_errors": null,
+     "index": 255,
+     "ok": true,
+     "status": null,
+     "steps_executed": null,
+     "tool": "segment_text"
+    },
+    {
+     "duration_s": 0.006,
+     "error_type": null,
+     "failure_code": null,
+     "final_errors": null,
+     "index": 256,
+     "ok": true,
+     "status": null,
+     "steps_executed": null,
+     "tool": "mask_to_point_cloud"
+    },
+    {
+     "duration_s": 0.006,
+     "error_type": null,
+     "failure_code": null,
+     "final_errors": null,
+     "index": 257,
+     "ok": true,
+     "status": null,
+     "steps_executed": null,
+     "tool": "mask_to_point_cloud"
+    },
+    {
+     "duration_s": 0.005,
+     "error_type": null,
+     "failure_code": null,
+     "final_errors": null,
+     "index": 258,
+     "ok": true,
+     "status": null,
+     "steps_executed": null,
+     "tool": "mask_to_point_cloud"
+    },
+    {
+     "duration_s": 0.033,
+     "error_type": null,
+     "failure_code": null,
+     "final_errors": null,
+     "index": 259,
+     "ok": true,
+     "status": null,
+     "steps_executed": null,
+     "tool": "crop_point_cloud"
+    },
+    {
+     "duration_s": 0.028,
+     "error_type": null,
+     "failure_code": null,
+     "final_errors": null,
+     "index": 260,
+     "ok": true,
+     "status": null,
+     "steps_executed": null,
+     "tool": "crop_point_cloud"
+    },
+    {
+     "duration_s": 0.0,
+     "error_type": null,
+     "failure_code": null,
+     "final_errors": null,
+     "index": 261,
+     "ok": true,
+     "status": null,
+     "steps_executed": null,
+     "tool": "get_task_context"
+    }
+   ],
+   "tool_list_hash": "8d301f92656ac749688f975c8eb54408a9533483a744575d443018586b3d0550",
+   "upstream": {
+    "code_hash": "e94230bf8a6e90f7ffd7223aafe53321d45f668d40112498f2b243b17cb6b1ca",
+    "name": "cap_harness",
+    "version": "0.1.0"
+   }
+  }
+ },
+ "run_root": "~/friday-runs/w0-libero (outside the repository)"
+}

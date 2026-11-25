@@ -232,13 +232,16 @@ def test_the_rounds_of_2026_11_14_each_have_four_hours_and_three_episodes_and_ke
     terms of the rounds before it, eight hours and twenty-six episodes."""
     rounds = _shipped()["development_clock"]["rounds"]
 
-    assert [entry["round"] for entry in rounds] == [2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20]
+    # The clock's twenty-first is the frozen-transfer pilot of round 19 (the instructions of 2026-11-24 and 2026-11-25,
+    # PROJECT.md D67 and D68): eight hours and one development episode, the look-only reset both sessions are given.
+    assert [entry["round"] for entry in rounds] == [2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20, 21]
     assert [entry["date"] for entry in rounds] == [
         "2026-11-14", "2026-11-14", "2026-11-14", "2026-11-15", "2026-11-15", "2026-11-15", "2026-11-16", "2026-11-16", "2026-11-16", "2026-11-17",
         "2026-11-18", "2026-11-19", "2026-11-20", "2026-11-20", "2026-11-21", "2026-11-22", "2026-11-22", "2026-11-23", "2026-11-24",
+        "2026-11-25",
     ]
     for entry in rounds:
-        assert (entry["hours"], entry["development_episodes"]) == {8: (4, 4), 9: (6, 14), 10: (6, 14), 11: (6, 16), 12: (6, 20), 13: (6, 12), 14: (12, 36), 15: (8, 24), 16: (8, 24), 17: (8, 26), 18: (8, 26), 19: (8, 26), 20: (8, 26)}.get(entry["round"], (4, 3))
+        assert (entry["hours"], entry["development_episodes"]) == {8: (4, 4), 9: (6, 14), 10: (6, 14), 11: (6, 16), 12: (6, 20), 13: (6, 12), 14: (12, 36), 15: (8, 24), 16: (8, 24), 17: (8, 26), 18: (8, 26), 19: (8, 26), 20: (8, 26), 21: (8, 1)}.get(entry["round"], (4, 3))
         assert entry["starts_at"] == "earlier_of_first_actor_session_or_development_reset_after_readiness_checkpoint"
         assert entry["preparation_counts"] is False and entry["waiting_counts_once_started"] is True
         assert entry["previous_clock_preserved"] is True and entry["charges_and_history_retained"] is True
@@ -1594,7 +1597,7 @@ def test_the_round_on_planning_after_a_hand_off_is_registered_before_collection(
     step = shipped["closed_loop"]["planning_after_handoff"]
     rounds = shipped["development_clock"]["rounds"]
 
-    assert rounds[-3] == {
+    assert rounds[-4] == {
         "round": 18,
         "date": "2026-11-22",
         "hours": 8,
@@ -1672,7 +1675,7 @@ def test_the_round_on_the_planner_continuing_after_an_early_end_of_a_skill_is_re
     step = shipped["closed_loop"]["planner_continuation"]
     rounds = shipped["development_clock"]["rounds"]
 
-    assert rounds[-2] == {
+    assert rounds[-3] == {
         "round": 19,
         "date": "2026-11-23",
         "hours": 8,
@@ -1760,7 +1763,7 @@ def test_the_comparison_of_earlier_placements_first_is_registered_before_collect
     step = shipped["closed_loop"]["earlier_placements_first"]
     rounds = shipped["development_clock"]["rounds"]
 
-    assert rounds[-1] == {
+    assert rounds[-2] == {
         "round": 20,
         "date": "2026-11-24",
         "hours": 8,
@@ -1823,3 +1826,72 @@ def test_the_comparison_of_earlier_placements_first_is_registered_before_collect
     assert step["limits_equal_for_compared_bundles"] is True and step["session_started_by_a_bundle"] is False
     # Round 18's terms stay as they were registered.
     assert shipped["closed_loop"]["planner_continuation"]["round"] == 19 and shipped["closed_loop"]["planner_continuation"]["known_as"] == "18"
+
+
+def test_the_frozen_transfer_pilot_of_round_19_is_registered_before_collection():
+    """The user's instructions of 2026-11-24 and 2026-11-25 to Agent B (PROJECT.md D67, D68)."""
+    shipped = _shipped()
+    step = shipped["closed_loop"]["frozen_transfer_pilot"]
+    rounds = shipped["development_clock"]["rounds"]
+
+    assert rounds[-1] == {
+        "round": 21,
+        "date": "2026-11-25",
+        "hours": 8,
+        "development_episodes": 1,  # the look-only reset both sessions are given; nothing handed over runs before it is frozen
+        "starts_at": "earlier_of_first_actor_session_or_development_reset_after_readiness_checkpoint",
+        "preparation_counts": False,
+        "waiting_counts_once_started": True,
+        "previous_clock_preserved": True,
+        "charges_and_history_retained": True,
+    }
+    assert (step["round"], step["known_as"], step["date"]) == (21, "19", "2026-11-25")
+    assert step["tasks"] == ["libero_goal_swap:8"] and step["plans"] == ["bowl-on-plate-collection"] and step["instruction"] == "Put the bowl on the plate"
+    # What the check of the interfaces found, in the user's words, and what was approved after it.
+    assert step["strict_frozen_transfer"] == "the_existing_interfaces_could_not_express_the_new_goal_no_episodes_were_run"
+    assert step["approved"] == "one_offline_preparation_session_per_method_followed_by_frozen_execution"
+    # The starts.
+    assert step["starts"] == {
+        "count": 5,
+        "kind": "distinct_native_starts",
+        "selected_by": "a_documented_rule_fixed_in_advance",
+        "same_for_both_methods": True,
+        "objects": "kept_where_the_benchmark_places_them",
+    }
+    assert step["if_the_bottle_never_needs_to_move"] == "report_that_these_starts_did_not_test_bottle_skill_transfer"
+    assert step["full_task_credit"] == "any_solution_that_satisfies_the_goal_and_protects_the_objects"
+    # The preparation: the same for both, static checks only, frozen before a first run.
+    preparation = step["preparation"]
+    assert preparation["observation"] == "the_same_reset_only_public_observation_from_one_native_start_outside_the_five"
+    assert preparation["the_observation_contains_no"] == ["actions", "outcome_labels", "obstacle_annotations"]
+    assert preparation["the_same_for_both_methods"] == ["task_and_protection_instructions", "public_observation_access", "preparation_allowance", "execution_limits"]
+    assert preparation["static_checks"] == "allowed" and preparation["each_submission_is_frozen"] == "before_its_first_target_task_rollout"
+    assert preparation["target_task_rehearsal"] == "none"
+    assert 2 * preparation["allowance_tokens_per_method"] <= step["balance_entering_the_round"]
+    assert step["friday"] == {
+        "may_write": ["the_task_specific_program", "declarations", "monitor"],
+        "kept_frozen": ["the_round_18_shared_skill_package", "the_generic_task_planner"],
+    }
+    assert step["aspire"] == {"may": "generate_its_program_from_the_pinned_public_release", "release": "fa00f0e"}
+    assert step["recorded"] == "what_each_session_receives_including_relevant_prior_examples"
+    # The models, the cap and the ledger.
+    assert step["preparation_sessions"] == {"model": "claude-opus-5-5", "effort": "xhigh", "route": "the_existing_team_subscription"}
+    assert step["implementation_model"] == {"model": "claude-fable-5-2", "effort": "xhigh"}
+    assert step["cumulative_token_limit"] == shipped["budget"]["shared_tokens"] == 15_000_000 and step["same_shared_ledger"] is True
+    assert step["generative_model_calls_during_episodes"] is False
+    # The evaluation.
+    assert step["before_either_session"].startswith("the_shared_host_evaluator_is_verified_to_distinguish_intentional_bowl_to_plate_placement")
+    assert step["host_evaluation_of_object_effects"] == {"version": 3, "changed_for_the_pilot": False, "things_left_out_of_it": "none"}
+    assert step["primary_outcome"] == "goal_satisfied_at_episode_end_with_objects_protected_throughout_execution"
+    assert step["an_intentional_relocation_followed_by_stable_placement"] == "allowed"
+    assert step["an_earlier_violation"] == "still_counts_if_the_final_scene_looks_correct"
+    assert step["reported"] == ["all_five_paired_outcomes_individually", "native_benchmark_success", "object_effects", "completion_declarations_where_supported"]
+    assert step["traced_for_friday"] == ["which_actions_came_from_a_frozen_skill", "whether_the_new_task_program_or_the_existing_task_planner_selected_that_skill"]
+    assert step["also_recorded"] == ["researcher_decisions", "preparation_time", "model_costs", "execution_costs"]
+    assert step["any_metric_suggested_by_the_results"] == "labelled_exploratory"
+    assert step["kept_private"] == ["the_hosts_scene_annotations", "the_starts", "the_evaluation"]
+    assert step["user_notified_before"] == ["model_sessions", "service_starts", "gpu_runs"]
+    assert step["per_episode_limits"] == shipped["closed_loop"]["planner_continuation"]["per_episode_limits"]
+    assert step["limits_equal_for_compared_bundles"] is True and step["session_started_by_a_bundle"] is False
+    # The comparison before it stays as it was registered.
+    assert shipped["closed_loop"]["earlier_placements_first"]["round"] == 20

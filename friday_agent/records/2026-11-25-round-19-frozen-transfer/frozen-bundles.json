@@ -1,0 +1,98 @@
+{
+ "what": "The two submissions frozen in the frozen-transfer pilot of round 19: digests, bounds, the search policy and the files that hold them; nothing of a start or an evaluation.",
+ "written": "2026-11-25 02:57 CST, by Agent B (operator of round 19, PROJECT.md D67, D68)",
+ "framework": {
+  "code_hash": "8783dec3414738f29aaa007e927efa6cc189231e002710e1843e51ff049bbd87",
+  "name": "friday_agent",
+  "version": "0.28.0"
+ },
+ "tool_list_hash": "8d301f92656ac749688f975c8eb54408a9533483a744575d443018586b3d0550",
+ "per_episode_limits": {
+  "step_budget": 4500,
+  "wall_clock_s": 1800.0,
+  "perception_requests_per_episode": 450,
+  "validations_per_episode": 12
+ },
+ "frozen_before_any_run": "each submission was frozen after its static checks passed and before it had run once (development freeze --before-any-run, framework 0.28.0); neither needed a correcting session",
+ "configuration_in_this_repository": [
+  "friday_agent/configs/campaign-w0.yaml (closed_loop.frozen_transfer_pilot; development_clock.rounds, round 21, known as 19)",
+  "friday_agent/src/friday_agent/campaign.py (the approved terms)"
+ ],
+ "bundles": [
+  {
+   "label": "round-19-pilot-friday",
+   "what": "Friday: the part of the task preparation session 0026 wrote (program, declaration, monitor and its declaration), assembled with the registered shared package of round 18, which is unchanged to the byte; the planner and its bounds are the campaign's",
+   "task": "libero_goal_swap:8",
+   "session": "0026",
+   "frozen_from_episode": null,
+   "frozen_under_framework": "0.28.0",
+   "frozen_at": "2026-11-25 01:55:50 CST",
+   "bundle_hash": "fe0dc89f1331779a2387876397e0cdeb2604707e6961e66ca54c613d5386edab",
+   "bundle_hash_by_ordering": {
+    "guided": "fe0dc89f1331779a2387876397e0cdeb2604707e6961e66ca54c613d5386edab",
+    "neutral": "fb59e4dfe8a04ae333f47151bf25ac9d64eaa5a2b2600cb023b13d01905bd629"
+   },
+   "program_sha256": "55e332b2b5c281a5f14980852234d268eab584bf037a119b57613e92671db337",
+   "task_part_program_sha256": "d2c210841e7d2d793828a83f85645cdd0ebdb47f620cb260a3a2415d739f535c",
+   "skill_model_sha256": "a32990f7e8100c420696b366babe88f392de52958fd06a877e9a47504f34f31a",
+   "monitor_source_sha256": "902becebc64730926f8ef1f15ddc5f21a681e7da9b928765d7c5916e425d5f1d",
+   "monitor_spec_sha256": "7057a49a3ded132d6e86eb3ac6dee331f0e78ed532c9ec4fc582c78bf9d60bb7",
+   "package": {
+    "label": "shared-18-0025",
+    "manifest_sha256": "332d16f435761aab65b8100e06182cd70821215eb5824a16f6eddfd345e500e0",
+    "model_entries_sha256": "e8774b26e8bb2351d0cb85f9c2997bdb6589534a6919c6cd71148c62085f37c5",
+    "name": "standing_bottle_relocation",
+    "shared": true
+   },
+   "package_is_round_18s": "label shared-18-0025; manifest and entries are the digests of records/2026-11-23-round-18/frozen-bundles.json",
+   "shared_skills_named_by_the_declaration": [],
+   "skills_of_the_task": [
+    "put_bowl_on_plate"
+   ],
+   "lines": {
+    "added": 1286,
+    "package_in_all": 4782,
+    "program_of_the_session_in_all": 1571,
+    "reused_unchanged": 532,
+    "rewritten_by_the_session": 0,
+    "rewritten_in_the_package": 0,
+    "unused": 3568
+   },
+   "search_bounds": {
+    "initial_candidates": 3,
+    "max_candidates": 6,
+    "max_depth": 5,
+    "max_execution_attempts": 6,
+    "max_expansions": 120,
+    "max_focus_observations": 2,
+    "max_perception_calls": 120,
+    "max_revisions": 2,
+    "max_solver_calls": 360,
+    "tie_margin": 0.05,
+    "widen_below": 0.5
+   },
+   "search_policy": {
+    "max_validations": 12,
+    "version": 2
+   },
+   "motion_backend": "curobo",
+   "files": "actor-session-0026/{program.py, skill_model.json, monitor.py, monitor_spec.json, notes.md}"
+  },
+  {
+   "label": "round-19-pilot-aspire",
+   "what": "ASPIRE: the one program preparation session 0027 wrote from the pinned release (NVlabs ASPIRE v1.0, commit fa00f0e); no monitor, no skill model; it runs under the same host, tools, recorder and limits",
+   "task": "libero_goal_swap:8",
+   "session": "0027",
+   "frozen_from_episode": null,
+   "frozen_under_framework": "0.28.0",
+   "frozen_at": "2026-11-25 02:23:20 CST",
+   "bundle_hash": "43d894ecdd2500bc03d2ba48667b46e236f2eb1bb357b51673be9c6e659eee6c",
+   "program_sha256": "987e4c75f66dace30e58e31d027281c1285b867296aa88c7386cc930fbd71769",
+   "skill_model_sha256": null,
+   "monitor_source_sha256": null,
+   "monitor_spec_sha256": null,
+   "motion_backend": "curobo",
+   "files": "actor-session-0027/{program.py, notes.md}"
+  }
+ ]
+}

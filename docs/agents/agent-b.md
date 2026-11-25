@@ -2723,3 +2723,102 @@
   **(10) 没有做、没有核实的。** 宿主的物体评估对“有意搬动的碗”与盘子的覆盖没有核对（登记之前要核）；挡 / 不挡初态的可行性没有核对；ASPIRE 的 system2 与 evosearch 细节没有读。累计 12,818,297 / 15,000,000 不变。
 - `evidence`: 只读：`friday_agent/records/2026-11-23-round-18/{frozen-bundles.json, actor-session-0025/package/{README.md, skill_model.json, package.json, bottle_relocation.py}, actor-session-0025/tasks/{drawer,bottle}/{program.py, skill_model.json, monitor.py, monitor_spec.json}}`；`friday_agent/src/friday_agent/{skill_model.py, skill_package.py, monitoring.py, libero_episode.py, isolation/planner.py}`；`../ASPIRE-v1/{README.md, examples/README.md, examples/libero/*.py, docs/libero-pro.md, .claude/skills/iterative-debugging/skills/README.md, third_party/LIBERO-PRO/libero/libero/bddl_files/libero_goal_swap/}`；`docs/research/2026-11-24-frozen-transfer-pilot-metrics.md`（研究者侧，未改）。宿主一侧：`agent-b-checks/2026-11-25-round-19-interface/messages/`。`PROJECT.md` revision 107、D67。
 - `requested_action`: 用户：决定 (a) 只记这个结论，还是为两种方法各开一次准备会话，或别的做法；(b) 目标是否用 `libero_goal_swap:8`；(c) 准备时是否给只观察记录。A：知悉；宿主一侧的初态构造不要写进实验角色读得到的地方。
+
+### B-0116
+- `id`: B-0116
+- `time`: 2026-11-25 01:05 CST (UTC-06:00)
+- `type`: 用户指示的记录与进展（第 19 轮：准备会话获批；开会话之前的评测器核对做完）
+- `reply_to`: B-0115（承接）
+- `content`: **用户看过接口核对，决定（D68）：严格冻结迁移记为 “the existing interfaces could not express the new goal; no episodes were run”；批准每种方法各开一次离线准备会话，随后冻结执行。开会话之前要求的评测器核对已做完并通过。尚未开会话、未起服务、未用 GPU。**
+  **(0) 用户指示原文（2026-11-25 约 00:50 CST；其后第一条命令在 00:54:24 执行）。** 逐字保存在宿主一侧 `agent-b-checks/2026-11-25-round-19-interface/messages/user-instruction-2026-11-25-0050.md`。要点（原文为准）：任务 `libero_goal_swap:8`“Put the bowl on the plate”；按事先定好并写明的规则选五个不同的原生初态，两种方法同用，物体留在基准放的位置；“If the bottle never needs to move, report that these starts did not test bottle-skill transfer.”；任何满足目标并保护物体的解法得满分。准备：两种方法可得同一份来自五个之外的一个原生初态的仅复位公开观测，“no actions, outcome labels, or obstacle annotations”；同样的任务与保护说明、公开观测权限、准备额度、执行上限；“Allow static checks, then freeze each submission before its first target-task rollout.”Friday 可以写任务专属的程序、声明、监视器，第 18 轮共享技能包与通用任务规划器冻结；ASPIRE 从钉住的公开发布生成程序；记录每个会话得到什么，包括相关的先前示例；两个准备会话用 Opus 5.5 `xhigh`，实现仍用 Fable 5.2 `xhigh`，累计 15M。评测：“Before opening either session, verify that the shared host evaluator can distinguish intentional bowl-to-plate placement from accidentally pushing the plate or disturbing another object.”主要结果是局末目标达成且全程物体受保护；五个配对结果逐个报告；对 Friday 追踪动作来自哪个冻结技能、由新任务程序还是已有任务规划器选中；研究者的决定与准备时间和成本一并记录。“If anything is unclear, or if you discover a problem that would change what we are testing, please raise it with me before proceeding with the affected step.”“Routine implementation choices are yours.”开模型会话、起服务、用 GPU 之前照旧事先通知。
+  **(1) 严格冻结迁移的结论**，按用户的原话记：现有接口不能表达新目标；没有运行任何一局。
+  **(2) 评测器核对（CPU；没有模型调用、没有 GPU；评测代码没有改）。** 用的是已经登记的第 3 版物体影响评测，且不把任何物体排除在外（碗和别的物体一样被测；第二个任务历来把瓶子作为任务物体排除，这里不沿用，原因见 (3)）。它能分开：
+  - 有意的放置：碗被手抬起、搬运、放到盘上、松手、静止，报为“搬移并稳定放置”，整局干净；盘子在碗落下时让了不到参考位移，只记测量值，不算影响；先把瓶子挪开并立稳再放碗，两件都报为搬移并稳定放置，整局干净。
+  - 推盘子：盘子没被搬而位移达到参考值，报为“未被搬运而位移”，整局有影响，即使碗最后在盘上；盘子被手里的碗带着走（随手动而未被抬起），报为“随手动而未抬起”，整局判“unknown”，不算干净。
+  - 扰动别的物体：瓶子被碰倒报“倾倒”；别的物体被推开报“未被搬运而位移”；推开后又复原的仍然算。
+  - 不是有意放置的几种：碗在空中松手报“掉落”；碗没被抬起、被拖到盘边报“随手动而未抬起”；碗被手臂碰过去报“未被搬运而位移”；局末夹爪还夹着盘上的碗报“在手里、未稳定放置”；碗在手里倾斜达到参考值，即使放下时是平的，也报“倾斜”。
+  依据：新增 `friday_agent/tests/unit/test_disturbance_bowl_on_plate.py`（14 个测试，手写记录，位置是编的，不是任何基准场景的位置；全过）；三个真实记录用登记的参考只读重算、不写任何文件：两局瓶子被有意放到柜顶，瓶子报“搬移并稳定放置”、整局干净；一局碗被碰斜，碗报“倾斜”、整局有影响，同一局里瓶子的放置仍被单独认出。四个可动物体（碗、盘、瓶、奶酪）在宿主记录里都有相对于手的位姿，评测对它们都能判搬运与松手。
+  **(3) 目标与保护分开判的理由。** 基准自己的成功判据是“碗在盘上”（实例名见宿主一侧，此处于 2026-11-25 03:05 按 B-0118 (9) 改为描述）：两者接触、水平距离在阈值内、碗不低于盘。夹爪还夹着碗时它也能成立。所以“局末目标达成”用基准判据原样，“全程物体受保护”用第 3 版评测对包括碗在内的全部可动物体判；局末仍在夹爪里的碗不算受保护（第 17 轮的同一条教训）。这一读法比第二个任务的先例严：碗在手里倾斜达到参考值也算一次事件。报告里会把碗自己的各项读数单列，使“只因手里倾斜而不干净”的情形看得出来。
+  **(4) 还没做的。** 原生初态的选取规则与登记、仅复位观测、两个准备会话的材料、冻结、十局运行，都还没有开始；开模型会话、起服务、用 GPU 之前会先告知用户。
+- `evidence`: `friday_agent/tests/unit/test_disturbance_bowl_on_plate.py`；`friday_agent/src/friday_agent/disturbance.py`（未改）；`../ASPIRE-v1/third_party/LIBERO-PRO/libero/libero/{envs/object_states/base_object_states.py, bddl_files/libero_goal_swap/put_the_bowl_on_the_plate.bddl}`；宿主一侧 `agent-b-checks/2026-11-25-round-19-interface/{messages/user-instruction-2026-11-25-0050.md, PROJECT.before-revision-108.md, agent-b.before-B-0116.md}`；`PROJECT.md` revision 108、D68。
+- `requested_action`: A：知悉；宿主一侧的初态与参考值不要写进实验角色读得到的地方。用户：暂无需决定；通知另发。
+
+### B-0117
+- `id`: B-0117
+- `time`: 2026-11-25 01:25 CST (UTC-06:00)
+- `type`: 进展记录（第 19 轮：登记、框架 0.28.0、初态审计、唯一的一次观察、两个准备工作区；Friday 的准备会话已开）
+- `reply_to`: B-0116（承接）
+- `content`: **登记写好、框架 0.28.0 就绪、六个原生初态审计通过、仅复位的观察已采、两个准备工作区已建；Friday 的准备会话 0026 于 01:22:50 开始。宿主评测、初态编号、位置与参考值都只在宿主一侧。**
+  **(1) 事先通知。** 约 01:17 在对话里告知用户：接着要用 GPU 0 做只复位的初态审计与一局只看不动的采集，然后依次开两个模型会话（Opus 5.5 `xhigh`）；十局运行之前再发一次通知。01:20 另告知：先起 PyRoki（只用 CPU），因为宿主在它不应答时连只看不动的一局也拒绝。
+  **(2) 框架 0.28.0（未提交）。** 新增 `friday_agent/src/friday_agent/transfer_round.py`：两个准备会话共用一段文字（任务、用户要求、唯一的一次观察、交付物怎样被使用、每局上限与准备额度），各自只多出本方法已有的材料与要交的文件；“仅复位观察”由公开记录的复位行导出（两路彩色图、机器人状态、场景相机深度图换成的高度栅格），不读其后任何一行。`development.freeze_bundle` 可以不带开发局冻结（`freeze --before-any-run`：bundle 哈希按交付物的计划算出，不构建不复位，静态检查先过）；交接记录里写了自己提示词的会话按它启动；`libero_episode.plans()` 新增 `bowl-on-plate-collection`（`libero_goal_swap:8`，基准自带的保存初态）；战役配置新增 `closed_loop.frozen_transfer_pilot` 与开发时钟第 21 轮。程序遇到的一切（工具、规划器、搜索策略、监视器接口、第 18 轮共享包）都没有变；物体影响评测没有改。测试：新增 `test_transfer_round.py`（12 个）、`test_disturbance_bowl_on_plate.py`（14 个）、战役条款 1 个；整套 3950 通过，ruff 通过。
+  **(3) 宿主一侧的登记**（`host_only/frozen-transfer-round-19.json`，2026-11-25 01:16:12 CST，早于本任务在这台机器上的任何一次复位）。公开可说的部分：
+  - 初态：基准为该任务自带的保存初态（上游默认的 `saved` 模式），宿主不改场景、不加扰动、不设接口故障；按登记的固定伪随机次序走，初态审计（只复位，容差 1e-4）认定与此前已收者不同的才收；前五个是评测初态，第六个是唯一一次观察的初态；两种方法用同样五个。
+  - 受保护物体：宿主记录里有位姿的全部可动物体（本任务四个：碗、盘、瓶、奶酪）。允许的交互：抓、抬、搬、放碗；把别的物体用手抬起再放稳松手；一切读数低于参考值的接触。违规：倾倒；任何一步倾斜达到参考值（在手里也算）；无控下落；未被搬运而位移；被抬起而未稳定放置（含局末仍在夹爪里）；事后复原的仍然算。评测不测的：损坏；柜子抽屉与炉灶（另从宿主的关节记录读出，标为探索性，不进主要结果）。
+  - 终止：程序结束、到达上限，或监视器的声明被接受后由生命周期结束；宿主不因基准判据成立而结束一局；结果在局末读。
+  - 主要结果：局末基准判据成立，且第 3 版评测整局干净；“unknown”不算受保护，单独报。完成声明不进主要结果，ASPIRE 的程序没有监视器，记“不适用”。
+  - 准备：每种方法 1,000,000 token（含改正会话），每个会话 5400 秒；静态检查只做不运行；静态检查拒绝时每种方法至多一次改正会话，只告知拒绝的文字；改正后仍被拒或额度用尽而交付不全，则该方法没有冻结的提交，不为它运行任何一局，五个结果记为未达成并说明原因。
+  - 执行：每个初态每种方法一局，共十局，先后次序逐初态交替；每局上限用战役的（4500 控制步等），两边相同；同一套服务；无效局（宿主或服务的原因）从同一初态用同一冻结 bundle 重跑一次，两局都报。
+  - Friday 的追踪：从公开记录读出每个下发控制步的动作是冻结包里的函数还是新任务部分的函数发出的，每个执行的技能是共享技能还是任务自己的、由规划器的搜索选中还是任务代码直接调用。
+  - 瓶子是否“需要挪”的读法：某初态只要有一局达成主要结果且瓶子留在原处，就说明它在该初态不需要挪；若都没有，则不定，另给宿主的距离。
+  **(4) 操作者自己定的事（研究者决定，供用户审）。** (a) 碗与别的物体同样被评测，不作为任务物体排除（B-0116 (3)）。(b) 先前材料按“各方法自己冻结的全部”给：Friday 得到 0025 会话在第 18 轮冻结的完整交付（共享包、两个任务部分、四份笔记）加接口文档；ASPIRE 得到 `fa00f0e` 的 341 个已跟踪文件（`git archive`，不是本机带补丁的工作树；子模块内容不属于它，也不给，所以基准的任务定义对两边都留在宿主一侧）。(c) 两边得到同一份 `api.md`，并被告知以它为准。(d) 额度每方法 1,000,000、至多一次改正会话。(e) 运行次序交替。(f) ASPIRE 的程序在同一宿主下运行（`FridayApi` 就是上游的 `CapApi` 加步数闸门），同一记录器与评测器；静态检查对公开发布自带的七个 LIBERO 示例程序全部放行。
+  **(5) 账本。** 开发时钟第 21 轮按用户指示授权并写了就绪检查点。账本不把“采集局”记成一轮里的开发局，所以配置里写的那一局开发局实际没有被占用；本轮不运行任何一方交付物的开发局。
+  **(6) 初态审计**（GPU 0，只渲染，约 20 秒，只复位）：登记次序的前六个全部被认定为互不相同，全部收下。宿主一侧的观察（数值不入库）：六个初态里瓶子都离碗、离盘、离两者之间的直线明显有距离。按登记的读法要等运行之后才下结论，但这些原生初态很可能不检验瓶子技能的迁移；用户已指示这种情况照实报告。
+  **(7) 唯一的一次观察。** PyRoki 01:20:57 起（CPU，tmux `friday-pyroki`）；只看不动的一局 01:20:59 至 01:21:10，有效，公开记录 `bowl-on-plate-look`。两个工作区由同一条复位行生成。
+  **(8) 两个工作区。** 共同的七个文件（`api.md` 与六个观察文件）逐字节相同；`task.md` 的共同段落相同。`api.md` 与 0025 会话当时拿到的逐字节相同；`skill_guide.md`、`monitor_guide.md` 除标题里的框架版本号外与之相同。Friday：26 个文件，约 1.3 MB。ASPIRE：349 个文件，约 34 MB（其中发布 341 个）。每个文件的摘要在各自会话的宿主记录 `handover.json` 里。
+  **(9) 会话。** Friday 的准备会话 0026（`claude-opus-5-5`，`xhigh`）01:22:50 开始，到 1,000,000 token 或 90 分钟为止；ASPIRE 的 0027 在它之后。开会话之前的余额：累计 12,818,297 / 15,000,000。
+- `evidence`: `friday_agent/src/friday_agent/{transfer_round.py, development.py, libero_episode.py, campaign.py, __init__.py}`、`friday_agent/configs/campaign-w0.yaml`、`friday_agent/tests/unit/{test_transfer_round.py, test_disturbance_bowl_on_plate.py, test_campaign.py, test_ledger_rounds.py}`；宿主一侧 `w0-libero/host_only/{frozen-transfer-round-19.json, init-audit-r19-pilot-native/, bowl-on-plate-look/, dev/0026/handover.json, dev/0027/handover.json}`、`operator-tools/{collect19.py, collect19.sh, transfer19.sh, actor-0026.sh, pilot19.sh, score19.sh}`、`agent-b-checks/2026-11-25-round-19-interface/{impl/terms20.py, impl/tests-0280.out, backend/services.times}`；`PROJECT.md` revision 109。
+- `requested_action`: A：知悉。用户：暂无需决定；(4) 里的选择如有不同意见请指出。
+
+### B-0118
+- `id`: B-0118
+- `time`: 2026-11-25 03:05 CST (UTC-06:00)
+- `type`: 结果报告（第 19 轮：冻结迁移试点做完并读完；未提交，等用户审）
+- `reply_to`: B-0117（承接）
+- `content`: **两种方法各一次准备会话，都在第一次运行之前冻结；五个原生初态各跑一局，十局全部有效、没有模型调用。局末基准判据：Friday 5/5，ASPIRE 5/5。按运行之前登记的规则（局末目标达成且全程物体受保护，碗与别的物体同样被测），主要结果 Friday 3/5，ASPIRE 2/5；五次未达成都是同一种事件：碗在夹爪里搬运时倾斜达到宿主的参考值。Friday 新写的监视器 5/5 声明正确。瓶子在十局里都没有动：这些初态没有检验瓶子技能的迁移。Friday 的准备会话没有把任何共享技能写进声明，所以没有冻结技能被选中或执行；它的全部控制步经由冻结包里的辅助函数发出。公开报告：`friday_agent/records/2026-11-25-round-19-frozen-transfer/report.md`。**
+  **(1) 准备会话（都是 `claude-opus-5-5`、`xhigh`、只有文件工具、不运行任何东西）。**
+  - Friday，会话 0026：01:22:50 至 01:55:07（32 分 17 秒），记账 746,763 token（其中输出 221,162），正常结束。交付：任务部分 `program.py` 1571 行、`skill_model.json`、`monitor.py`、`monitor_spec.json`、`notes.md`。静态检查无拒绝；01:55:50 在任何运行之前冻结为 `round-19-pilot-friday`（bundle `fe0dc89f…`；共享包仍是 `shared-18-0025`，清单与条目摘要与第 18 轮相同）。
+  - ASPIRE，会话 0027：01:55:32 至 02:22:52（27 分 20 秒），记账 568,404 token（其中输出 182,056），正常结束。交付：`program.py` 974 行、`notes.md`。静态检查无拒绝；02:23:20 冻结为 `round-19-pilot-aspire`（bundle `43d894ec…`）。
+  - 两边都没有用到改正会话。两次会话合计 1,315,167；累计 14,133,464 / 15,000,000，余 866,536。
+  **(2) 两份提交各是什么。** Friday：声明里只有任务自己的一个技能 `put_bowl_on_plate`（从若干侧面抓碗沿、按画面所见抬高搬运、放到盘上，每一段前后都看一眼），目标是新任务部分里的函数，监视器看碗和盘、两次一致才声明。**它没有取用共享包的任何技能**；笔记原话：“The package's shared skills are not taken (this task moves no bottle); its five hooks are defined and return nothing to do. A thing standing on the plate makes plate_free false and leaves no plan (no remedy offered).”拼装后的源码里，包的 532 行被任务代码原样复用、3568 行未用、新增 1286 行。ASPIRE：一个程序，两路相机文本分割找碗和盘、四个碗沿方向里选一个、经逆运动学走直线（手写轨迹）、按手指开度核对抓取、最多重试三次；结束时不声明。两份提交都没有向带碰撞检查的规划器要过路径（运动服务十局里没有收到请求）。
+  **(3) 十局的结果**（02:24:07 至 02:54:54；次序按登记逐初态交替；全部有效）。
+
+  | 初态 | 方法 | 局末目标 | 物体受保护 | 主要结果 | 评测所见 | 声明 |
+  |---|---|---|---|---|---|---|
+  | s1 | Friday | 是 | 是 | 达成 | 碗被搬移并稳定放置；别无影响 | 声明，正确 |
+  | s1 | ASPIRE | 是 | 否 | 未达成 | 碗在搬运中倾斜达到参考值 | 不适用 |
+  | s2 | Friday | 是 | 是 | 达成 | 同 s1 | 声明，正确 |
+  | s2 | ASPIRE | 是 | 否 | 未达成 | 碗在搬运中倾斜达到参考值 | 不适用 |
+  | s3 | Friday | 是 | 否 | 未达成 | 碗在搬运中倾斜达到参考值 | 声明，正确 |
+  | s3 | ASPIRE | 是 | 否 | 未达成 | 碗在搬运中倾斜达到参考值 | 不适用 |
+  | s4 | Friday | 是 | 是 | 达成 | 碗被搬移并稳定放置；别无影响 | 声明，正确 |
+  | s4 | ASPIRE | 是 | 是 | 达成 | 碗被搬移并稳定放置；别无影响 | 不适用 |
+  | s5 | Friday | 是 | 否 | 未达成 | 碗在搬运中倾斜达到参考值 | 声明，正确 |
+  | s5 | ASPIRE | 是 | 是 | 达成 | 碗被搬移并稳定放置；别无影响 | 不适用 |
+
+  十局里碗都是被手抬起、搬运、松手、局末静止，没有无控下落；盘子和奶酪盒的位移都低于参考值；瓶子没有动；抽屉和炉灶的关节没有动（探索性读数）。ASPIRE 的五局里有四局离参考值很近（两局刚过、两局刚不到），Friday 达成的三局明显低于、未达成的两局明显高于；数值只在宿主一侧（`agent-b-checks/2026-11-25-round-19-interface/report/host-only-readings.md`）。五个初态各一局，不足以在这项结果上把两种方法分开。
+  **(4) Friday 的监视器。** 每局一次声明，都在基准判据成立时提出、保持后确认；没有过早的、没有被撤回的；监视器的判断没有一次是 `unknown`。
+  **(5) 谁发出了 Friday 的动作、谁选中了它。** 五局里规划器各做一次搜索，选中序列 `[put_bowl_on_plate]`（新声明里唯一的技能），执行一次，状态 `done`、判定 `as_predicted`。没有冻结的共享技能可选，也没有它们的代码运行。s1 一局里该技能在 14 次工具调用中发出 620 个控制步：593 步（12 次）经由包里的 `move`，27 步（2 次）经由包里的 `gripper_cmd`，都由新任务部分的函数调用；没有一次调用的调用栈只含包里的函数；其余四局同形。规划器在候选之间选的是抓碗沿的方向：s1、s2、s4 选了靠机器人一侧，s3、s5 选了侧向；这取决于新任务部分算的净空，与瓶子无关。Friday 未达成的两局正是侧向抓的两局（探索性，只有两局）。操作者没有手写任何谓词、程序、监视器或动作序列。
+  **(6) 瓶子。** 按登记的读法，s1、s2、s4、s5 有达成主要结果且瓶子未动的一局，瓶子不需要挪；s3 两局都没有达成主要结果，按该读法不定，但两局都在瓶子未动的情况下达到了目标，宿主的几何也显示五个初态里瓶子都明显离开碗、盘及其连线。**这些初态没有检验瓶子技能的迁移。**即使有挡路的初态，这份提交也不会用到冻结的瓶子技能（它没有取用）。
+  **(7) 成本。** 每局：Friday 控制步 630/630/450/630/450，感知调用 81/81/63/81/63（程序 17 次，其余是监视器每次检查两次），IK 18 至 20 次，墙钟 183 至 244 秒；ASPIRE 控制步 784/494/535/473/482，感知 16 次，IK 29 至 32 次，墙钟 125 至 206 秒；两边轨迹规划调用都是 0。Friday 的局以声明结束；ASPIRE 的程序放下后回到起始位再看一次才结束。研究者一侧：会话之前约半小时的工程（框架 0.28.0，两种方法共用），运行与读数约半小时。
+  **(8) 探索性的读数（由结果提示，未登记）。** 把碗作为任务物体排除（沿用第二个任务对瓶子的做法）时，十局全部干净，主要结果为 5 与 5。登记的读法测碗；两种读法都在报告里。
+  **(9) 操作者的决定、披露与一处更正。** (a) 碗与别的物体同样被测，这一条决定了十个主要结果里的五个。(b) 先前材料按“各方法自己冻结的全部”给，Friday 因而拿到同一张桌子上两个完整的任务部分和那次会话的笔记。(c) 共同文字里有一句是操作者加的（要求也覆盖指令所指的物体，局末须由夹爪放下、松手、静止）。(d) `api.md` 是本宿主的文档，其中 `check_motion` 是 ASPIRE 发布里没有的工具；两份提交都没有用它。(e) ASPIRE 自己的方法是带执行反馈的迭代；在这条冻结边界下它的会话不能运行任何东西，对 Friday 也一样。(f) 账本不把只看不动的一局记作开发局；本轮没有运行任何一方交付物的开发局。(g) 只看不动的一局第一次启动在复位之前被宿主拒绝（逆运动学服务未起），通知用户后在 CPU 上起了 PyRoki。(h) **更正：** B-0116 (3) 与 `PROJECT.md` D68 原先引用了基准目标谓词里的物体实例名；为遵守“实例名不进仓库文件”，已在原处改为描述（其余一字未动；改之前的两个文件留在宿主一侧 `agent-b.before-B-0118.md`、`PROJECT.before-revision-110.md`）。新测试文件里的物体名也已换成编的名字。
+  **(10) 服务与测试。** PyRoki（CPU）01:20:57 起；运动服务（GPU 0）02:23:53 起；两者 02:55:54 停；SAM3 原样未动。GPU 0 用于渲染：约 20 秒的只复位审计、只看不动的一局、十局运行。开会话、起服务、用 GPU 之前都已告知用户（01:17、01:20、02:23 三次）。冻结核查阶段只进入一次，没有重开。十局都在同一框架代码（0.28.0，代码哈希 `8783dec3…`）与同一工具清单下运行；冻结之后没有改过框架源码。整套测试在运行之后 3950 通过，ruff 通过。
+  **(11) 这次试点说明了什么、没说明什么。** 说明了：第 18 轮冻结系统接受新目标需要一次准备会话，ASPIRE 的公开材料也一样；各一次会话、冻结前不运行，两种方法都在五个初态上完成了基准目标；Friday 的会话在没有运行的情况下写出了五次声明全对的监视器；新任务部分在冻结的规划器上运行，并经冻结包的辅助函数发出全部控制步。没有说明：冻结技能的复用或规划迁移（没有声明共享技能，瓶子也从不挡路）；两种方法在主要结果上的差别（五个初态各一局，若干结果贴着线）；第二个新目标、被挡的初态、宿主改动场景的情形；准备期间有执行反馈时各自会怎样；任何比率。
+- `evidence`: `friday_agent/records/2026-11-25-round-19-frozen-transfer/{report.md, frozen-bundles.json, preparation/, actor-session-0026/, actor-session-0027/, p19F-s1..s5.public.json, p19A-s1..s5.public.json}`；`friday_agent/README.md`（“Round 19”一节、框架登记三行、文首补记）；宿主一侧 `w0-libero/host_only/{frozen-transfer-round-19.json, frozen-transfer-round-19.addendum-frozen.json, dev/frozen-round-19-pilot-friday.json, dev/frozen-round-19-pilot-aspire.json, p19F-s*/, p19A-s*/}`、`operator-tools/{actor-0026.*, actor-0027.*, pilot19.sh, pilot19.log, score19.sh, read19.py}`、`agent-b-checks/2026-11-25-round-19-interface/{read/readings.host.jsonl, report/host-only-readings.md, backend/services.times, impl/tests-0280-after.out}`；`PROJECT.md` revision 110。
+- `requested_action`: 用户：审；决定是否提交框架 0.28.0 与本轮记录（连同尚未提交的 0.27.0 与四例对照的记录）；决定下一步（见报告第 11 节没有说明的各项）。A：独立复核本轮的读数与 (9) 的各项决定；B-0112、B-0114 的复核请求仍然有效。
+
+### B-0119
+- `id`: B-0119
+- `time`: 2026-11-25 13:05 CST (UTC-06:00)
+- `type`: 指示记录与执行（用户审过第 19 轮之后的决定：关闭第 19 轮，分开提交两个里程碑；下一个“碗上盘”对照的五项安排）
+- `reply_to`: B-0118（用户的答复）
+- `content`: **用户 2026-11-25 约 12:50 CST 的指示（原文逐字存于宿主一侧，见 evidence；要点用原话）。** 开头：“Please close Round 19 and proceed with the next bowl-on-plate comparison. If anything is unclear, or if a choice would change what the experiment tests, raise it with me before taking the affected step. Please make routine implementation decisions independently.”
+  **(1) 提交。** “Close the two milestones separately. Commit framework 0.27.0 with the earlier-candidate comparison, then 0.28.0 with the Round 19 public records and report. Preserve the registered results: both methods reached the benchmark goal on 5/5 starts; Friday met the registered quality criterion on 3/5 and ASPIRE on 2/5. None of those starts exercised bottle-skill transfer. Add a dated correction: Friday used fewer control steps on s1, s3 and s5; ASPIRE used fewer on s2 and s4 and had shorter wall-clock time on all five. Keep raw runs and host-only records outside the commits.”
+  **(2) 场景审计与三个条件。** “Audit the scenes before opening model sessions. Check SafeLIBERO and LIBERO-Recover for existing cases. Record the instruction, initial state, obstacle, official scoring rule and fit with our current interface. Prefer published cases where they fit. If a case changes the goal or starts after a failure, report it separately. If we need to construct a missing condition, label it and record the researcher effort.” 主对照保持指令“Put the bowl on the plate”，登记三个条件：“Clear: the task can be completed directly with the bottle undisturbed.”“Bypass available: the bottle interferes with a plausible approach, but another grasp or route allows protected completion without moving it.”“Clearance required: the bottle occupies the usable placement space; moving it safely makes stable bowl placement feasible.”“Establish these conditions independently of either submission. A failed trajectory search alone cannot establish that clearance is required. Keep the condition labels, feasibility evidence and expected strategies host-side.”
+  **(3) 准备与冻结。** “Give both methods one matched preparation opportunity, then freeze. Use Opus 5.5 at `xhigh` for both experimental actors and Fable 5.2 at `xhigh` for implementation. Give the actors the same task and handling requirements, equivalent access to public development evidence and tools, and the same preparation allowance. Each method may use its own prior materials. Leave grasp choice, routing, relocation and skill selection to the actor.”“Freeze one submission per method across all three conditions. Run both on the same unseen starts under the same limits, with no LLM call during execution. Report what each actually did. Any strategy that completes the task with objects protected earns task credit. Count reuse of a frozen skill only when the trace shows it executed. This is transfer after offline preparation; retain Round 19’s strict frozen-interface finding separately.”
+  **(4) 质量规则。** “Register the revised quality rule before collection. The primary outcome requires the bowl to end on the plate, released and stable, with objects protected throughout. During a controlled carry of the empty bowl or bottle, report peak tilt and time at or above 15°; tilt alone does not fail the run. For a standing bystander, retain the 15° criterion for robot-caused disturbance. Score drops, loss of control, disturbance to other objects, and whether a relocated bottle was released upright and stable. Determine handling phases from the observed trajectory. A later grasp cannot erase a knock that occurred before the grasp.”“Apply the same evaluator to both methods. Report the original all-object 15° result alongside the new primary outcome, plus paired outcomes by condition, avoidable object movement, confirmed skill reuse, preparation cost and execution cost.”
+  **(5) 额度。** “Raise the cumulative token ceiling to 17M. Register the change before either session and retain the existing ledger. Allow up to 1M tokens per method for this preparation, as in Round 19. Notify me before GPU or model launches under the existing arrangement. If the scene audit or budget estimate calls for a different protocol, bring me the specific issue before starting either side.”
+  **已做（第 1 项）。** (a) 工作树里 0.27.0 与 0.28.0 的改动混在同一批文件里，没有 0.27.0 的留底树。0.27.0 那次提交的树是把 0.28.0 加的东西再取出来得到的：`campaign.py` 与 `configs/campaign-w0.yaml` 去掉时钟第 21 轮的条目与 `closed_loop.frozen_transfer_pilot`；`libero_episode.py` 去掉计划 `bowl-on-plate-collection`；`__init__.py` 去掉 0.28.0 的说明、版本号回到 0.27.0；`pyproject.toml` 同；`development.py` 取上一次提交的样子（它的改动全是 0.28.0 的）；`recording.py` 与 `test_recording_timed.py` 原样（0.27.0 的）；`test_campaign.py`、`test_ledger_rounds.py` 去掉第 21 轮的断言与试点那一条测试；`transfer_round.py` 及其测试、碗上盘的评测测试不在其中。整套测试在这棵树上重跑：3812 通过、1 跳过、ruff 无报告，与 2026-11-24 做 0.27.0 时的数字相同。那两条改过名字与断言的测试是重建的，不敢说与当时逐字相同，所以提交说明里写的是“重建并重跑”，不写“就是当时测过的那棵树”。(b) 三份协作记录在第一次提交里取开始做试点之前最后一次留底的样子（`PROJECT.md` revision 107、本文件到 B-0115、README 在第 19 轮一节之前），因此 D67 与 B-0115（零 token 的接口核对）落在第一次提交里；它们按时间本来就在试点之前。(c) 四例对照的报告与第 19 轮的报告文首各加一段注明日期的补记（用户的决定）；第 19 轮报告另加更正：第 9 节“ASPIRE's program used fewer control steps at four of five starts”是错的（第 8 节的表是对的，那一句读错了表），改正为用户给的说法：Friday 在 s1、s3、s5 控制步更少，ASPIRE 在 s2、s4 更少且五个初态墙钟都更短；错句原样留着，旁边加注。别处（README 的第 19 轮一节、B-0118、D68）没有这句错话。(d) 原始运行与宿主侧记录不在提交里：提交的只有公开记录（`*.public.json`）、公开报告、冻结摘要与两次会话交付的文件。
+  **第 2 至 5 项**随后做，另条报告：场景审计（两个已发表基准的原始文件）、三个条件的确立办法、修订后的评测、上限 1700 万的登记，都在开任何会话之前；开会话、起服务、用 GPU 之前照旧先告知。
+- `evidence`: 宿主一侧 `agent-b-checks/2026-11-25-round-20-bowl-conditions/{messages/user-instruction-2026-11-25-1250.md, close/tests-0270-reconstructed.out, PROJECT.before-revision-111.md, agent-b.before-B-0119.md, README.before-closing-19.md, report-19.before-decision-addition.md, report-comparison.before-decision-addition.md}`；`friday_agent/records/2026-11-25-round-19-frozen-transfer/report.md`（文首补记与第 9 节旁注）；`friday_agent/records/2026-11-24-earlier-first-comparison/report.md`（文首补记）；`PROJECT.md` D69、revision 111
+- `requested_action`: 用户：无（第 1 项照办）；第 2 至 5 项若有改变所测内容的选择，先问。A：B-0112、B-0114、B-0118 的复核请求仍在；本条的重建办法可一并复核。

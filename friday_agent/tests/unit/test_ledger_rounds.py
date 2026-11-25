@@ -352,7 +352,7 @@ def test_a_round_is_the_campaigns_next_round_and_is_authorized_once(tmp_path):
         ledger.authorize_development_round(2, by="user", note="again")
 
 
-def test_the_seventh_round_comes_after_the_sixth_and_the_twentieth_is_the_last_the_campaign_names(tmp_path):
+def test_the_seventh_round_comes_after_the_sixth_and_the_twenty_first_is_the_last_the_campaign_names(tmp_path):
     """The user's instruction of 2026-11-15, about 19:28 CST, items 4 and 8: one more round on the same terms; items 7
     and 8: an eighth for the reuse step, registered with one episode more. The instruction of 2026-11-16, about 11:52
     CST, items 2 to 8: a ninth, for the revision of the shared skill package, with fourteen episodes for two tasks.
@@ -448,8 +448,14 @@ def test_the_seventh_round_comes_after_the_sixth_and_the_twentieth_is_the_last_t
 
     assert twentieth["round"] == 20 and twentieth["episodes"] == 26 and twentieth["hours"] == 8
     assert ledger.development_round == 20 and ledger.development_round_ready is False
+    # The instructions of 2026-11-24 and 2026-11-25 (PROJECT.md D67, D68): the frozen-transfer pilot of round 19 is the
+    # clock's twenty-first, with one development episode: the look-only reset both preparation sessions are given.
+    pilot = ledger.authorize_development_round(21, by="user", note="the user's instruction of 2026-11-25 to Agent B")
+
+    assert pilot["round"] == 21 and pilot["episodes"] == 1 and pilot["hours"] == 8
+    assert ledger.development_round == 21 and ledger.development_round_ready is False
     with pytest.raises(ValueError, match="does not name this round"):
-        ledger.authorize_development_round(21, by="user", note="n")
+        ledger.authorize_development_round(22, by="user", note="n")
 
 
 def test_the_charges_of_the_round_draw_on_the_same_balance(tmp_path):

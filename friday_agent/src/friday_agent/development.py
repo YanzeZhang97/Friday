@@ -1450,13 +1450,17 @@ def run_actor(
     directory, workspace = _session_dir(where, session), _workspace(where, session)
     home = home if home is not None else RoleHome.discover(config_dir=where.config, host_dir=where.host_only)
     told: dict[str, Any] = {"session": session, "workspace": str(workspace)}
+    # Framework 0.28.0: a session whose hand-over record names its own prompts (a preparation session of a transfer
+    # pilot, :mod:`friday_agent.transfer_round`) is started with those; every other session with the actor's, as before.
+    handed_path = directory / "handover.json"
+    prompts = (json.loads(handed_path.read_text(encoding="utf-8")).get("session_prompts") if handed_path.is_file() else None) or {}
     try:
         result = run_role_session(
             RoleRequest(
                 role="actor",
                 phase="development",
-                prompt=ACTOR_PROMPT,
-                system_prompt=ACTOR_SYSTEM,
+                prompt=prompts.get("prompt", ACTOR_PROMPT),
+                system_prompt=prompts.get("system", ACTOR_SYSTEM),
                 workspace=workspace,
                 wall_clock_s=wall_clock_s,
                 estimate_tokens=estimate_tokens,
@@ -1770,13 +1774,21 @@ def freeze_bundle(
     where: Places,
     *,
     session: str,
-    episode: str,
+    episode: str | None,
     by: str,
     note: str,
     label: str | None = None,
     bundle_hash_of: Any = None,
+    plan: EpisodePlan | None = None,
 ) -> dict[str, Any]:
     """Freeze what ``session`` handed over, as it ran in the development episode ``episode``. Done once per label.
+
+    Without an episode (framework 0.28.0; the user's instruction of
+    2026-11-25: "freeze each submission before its first target-task
+    rollout") the hand-over is frozen from ``plan``, the plan of what the
+    session handed over (:func:`revision_plan`), before it has run once: the
+    bundle hash is the one that plan would run under, told without building
+    or resetting anything, and the record says that nothing had run.
 
     A skill model is frozen with its declaration, and with the bundle hash it
     has under each ordering of the search: the same hand-over under the
@@ -1792,12 +1804,20 @@ def freeze_bundle(
     never replaced.
     """
     record = _frozen(where, label)
-    summary_path = where.host_only / episode / "summary.json"
-    if not summary_path.is_file():
-        raise ValueError(f"{episode} has no summary: there is no development episode to freeze from")
-    summary = json.loads(summary_path.read_text(encoding="utf-8"))
-    if summary.get("valid") is not True or not isinstance(summary.get("bundle_hash"), str):
-        raise ValueError(f"{episode} is not a valid episode: nothing is frozen from it")
+    hasher = bundle_hash_of if bundle_hash_of is not None else bundle_hash_of_plan
+    if episode is None:
+        if plan is None:
+            raise ValueError("a hand-over that has not run is frozen from the plan of what was handed over: none is given")
+        if plan.planned and plan.search_ordering != "guided":
+            raise ValueError(f"the plan names the ordering {plan.search_ordering}: a skill model is frozen under the guided one")
+        summary = {"plan": plan.describe(), "bundle_hash": hasher(plan)}
+    else:
+        summary_path = where.host_only / episode / "summary.json"
+        if not summary_path.is_file():
+            raise ValueError(f"{episode} has no summary: there is no development episode to freeze from")
+        summary = json.loads(summary_path.read_text(encoding="utf-8"))
+        if summary.get("valid") is not True or not isinstance(summary.get("bundle_hash"), str):
+            raise ValueError(f"{episode} is not a valid episode: nothing is frozen from it")
     kept = _session_dir(where, session) / "actor_out"
     digests = {}
     for field, name in (
@@ -1816,21 +1836,24 @@ def freeze_bundle(
     package_named = json.loads(handover_path.read_text(encoding="utf-8")).get("package") if handover_path.is_file() else None
     ran = summary.get("plan") or {}
     if any(ran.get(field) != digest for field, digest in digests.items()):
-        raise ValueError(f"{episode} did not run what the session handed over: nothing is frozen from it")
+        raise ValueError(
+            "the plan is not of what the session handed over: nothing is frozen from it"
+            if episode is None
+            else f"{episode} did not run what the session handed over: nothing is frozen from it"
+        )
     orderings: dict[str, str] = {}
     if digests["skill_model_sha256"] is not None:
         if ran.get("search_ordering") != "guided":
             raise ValueError(f"{episode} ran under the ordering {ran.get('search_ordering')}: a skill model is frozen from a guided episode")
         orderings["guided"] = summary["bundle_hash"]
-        other = dataclasses.replace(
-            _plan_of_summary(ran), search_ordering="neutral"
-        )
-        orderings["neutral"] = (bundle_hash_of if bundle_hash_of is not None else bundle_hash_of_plan)(other)
+        other = dataclasses.replace(plan if episode is None else _plan_of_summary(ran), search_ordering="neutral")
+        orderings["neutral"] = hasher(other)
     frozen = {
         "entry": "bundle_frozen",
         "session": session,
         "episode": episode,
         "bundle_hash": summary["bundle_hash"],
+        **({"frozen_before_any_run": True} if episode is None else {}),
         **digests,
         **({"bundle_hash_by_ordering": orderings, "search_bounds": ran.get("search_bounds")} if orderings else {}),
         # The policy of the search and the planner the frozen episode ran with (framework 0.19.0): a check runs with the same.
@@ -1972,7 +1995,7 @@ def check_plan(
         plan,
         purpose="frozen_check",
         expected_bundle_hash=expected,
-        note=f"check of the bundle frozen from {frozen['episode']} (session {frozen['session']}"
+        note=f"check of the bundle frozen from {frozen['episode'] or 'its hand-over, before any run'} (session {frozen['session']}"
         + ("" if label is None else f", {label}")
         + f"), {told}"
         + (f", ordering {ordering}" if plan.planned else ""),
@@ -2500,6 +2523,7 @@ def main(arguments: list[str] | None = None) -> int:
     parser.add_argument("--recompute-features", action="store_true", help="prepare: add the feature requests told again to each export")
     parser.add_argument("--reliability", action="store_true", help="prepare: the session explains why its monitor declared in some runs and not in others")
     parser.add_argument("--label", help="freeze, check, report: the label of the bundle or the round")
+    parser.add_argument("--before-any-run", action="store_true", help="freeze: from the hand-over itself, which has not run (0.28.0)")
     parser.add_argument("--sessions", default="", help="report-prepare: SESSION[,SESSION...] whose hand-overs the report is given")
     parser.add_argument("--replays", default="", help="report-prepare: NAME=FILE[,...]: replays made from public records")
     parser.add_argument("--skill-model", action="store_true", help="prepare: the session hands over a skill model in place of a fixed program")
@@ -2771,6 +2795,20 @@ def main(arguments: list[str] | None = None) -> int:
         return out({key: value for key, value in told.items() if key != "ledger"} | {"ledger": ledger.summary()})
 
     if options.command == "freeze":
+        if options.before_any_run:
+            # Framework 0.28.0: a hand-over that passes the static checks is frozen before it has run once.
+            try:
+                unrun = revision_plan(where, session=options.session, name="frozen-before-any-run", seed_plan=seed_plan, bounds=search_bounds)
+            except ValueError as refused:
+                print(json.dumps({"refused": ["nothing_is_frozen"], "notes": [str(refused)]}, indent=1))
+                return 2
+            handed_names = json.loads((_session_dir(where, options.session) / "handover.json").read_text(encoding="utf-8")).get("tool_names")
+            found = hand_over_refusals(unrun, handed_names or _real_documentation(seed_plan)[1])
+            found += account_refusals(_session_dir(where, options.session), unrun) + shared_refusals(where, options.session)
+            if found:
+                print(json.dumps({"refused": ["the_static_checks_refuse_the_hand_over"], "notes": found}, indent=1))
+                return 2
+            return out(freeze_bundle(where, session=options.session, episode=None, by=options.by, note=options.note, label=options.label, plan=unrun))
         return out(freeze_bundle(where, session=options.session, episode=options.name, by=options.by, note=options.note, label=options.label))
     if options.command == "check":
         # A check of the frozen bundle: no model call, not an episode of a batch or a round. The first check

@@ -389,6 +389,20 @@ def plans() -> dict[str, EpisodePlan]:
             wall_clock_s=1800.0,
             note="the first record of a second task of the scene family: the operator's look-only program, collection_only, nothing attempted",
         ),
+        EpisodePlan(
+            name="bowl-on-plate-collection",
+            purpose="development_collection",
+            suite="libero_goal_swap",
+            task_id=8,
+            task_name="put_the_bowl_on_the_plate",
+            init_mode="saved",
+            seed=1,
+            program=own / "look_only.py",
+            program_sha256="b590c1ecb0cb74a212d8e6742bd5fdad12173a878334885187a39f5734c32495",
+            step_budget=2000,
+            wall_clock_s=1800.0,
+            note="the task of the frozen-transfer pilot (framework 0.28.0), from the benchmark's own saved starts: the operator's look-only program, collection_only, nothing attempted",
+        ),
     )
     return {plan.name: plan for plan in listed}
 

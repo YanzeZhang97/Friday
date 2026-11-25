@@ -850,8 +850,42 @@ meets:
 
 A bundle frozen under 0.26.0 is, under 0.27.0, the bundle it was, and every
 row of a run is the row it was.
+
+Version 0.28.0 (2026-11-25) is what a frozen-transfer pilot needs on the host
+side (the user's instructions of 2026-11-24 and 2026-11-25 to Agent B,
+PROJECT.md D67 and D68: the frozen system of round 18 could not be given a
+new goal through an interface it has, "the existing interfaces could not
+express the new goal; no episodes were run"; then "one offline preparation
+session per method, followed by frozen execution"). Nothing a program meets
+is changed: the tools, the planner, the policy of a search, the monitors'
+interface and the shared package of round 18 are what they were.
+
+- **The two preparation workspaces** (:mod:`friday_agent.transfer_round`).
+  One text is told to both sessions alike (the task, the user's requirements,
+  the one look at the scene, how the hand-over is used, the limits and the
+  allowance); what differs is what each method has of its own (the frozen
+  hand-over of round 18 with its registered package for Friday, the tracked
+  files of the pinned release for ASPIRE) and what each hands over. The one
+  look is the reset of a public record written out for a reader without array
+  tools: the colour frames, the robot's state, and the depth frame as a grid
+  of heights. A session whose hand-over record names its own prompts is
+  started with those (:func:`friday_agent.development.run_actor`).
+- **Frozen before the first run**
+  (:func:`friday_agent.development.freeze_bundle` without an episode;
+  ``freeze --before-any-run``): "freeze each submission before its first
+  target-task rollout". The bundle hash is the one the plan of the hand-over
+  would run under, told without building or resetting anything; the static
+  checks have to pass first; the record says that nothing had run. A check of
+  such a bundle is the check it is for every other.
+- **The task of the pilot as a plan** (``bowl-on-plate-collection``:
+  ``libero_goal_swap`` task 8 from the benchmark's own saved starts).
+- **The host's evaluation of object effects is unchanged** (version 3); tests
+  state what it tells of a task that moves one thing onto another
+  (``tests/unit/test_disturbance_bowl_on_plate.py``).
+
+A bundle frozen under 0.27.0 is, under 0.28.0, the bundle it was.
 """
 
-FRAMEWORK_VERSION = "0.27.0"
+FRAMEWORK_VERSION = "0.28.0"
 
 __all__ = ["FRAMEWORK_VERSION"]

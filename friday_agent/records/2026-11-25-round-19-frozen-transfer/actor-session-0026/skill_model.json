@@ -1,0 +1,154 @@
+{
+ "schema": 1,
+ "task": "Put the bowl on the plate",
+ "facts": {
+  "joints": "the seven joint angles of the arm, rad, read from the robot state at the observation",
+  "ee": "hand (end effector) position [x, y, z] in robot_base, m, read from the robot state",
+  "gripper": "gripper reading, 0 closed .. 1 open, read from the robot state",
+  "bowl": "the bowl as seen now: the agentview 'bowl' mask (score >= 0.30, box <= 320 px, the one nearest the last bowl within 0.08 m, else the best) whose p97-p03 height is 0.032-0.14 m; x, y = middle of the 2nd-98th percentile extents of its rim band (points within 0.015 m of its p97 height), r = half the mean of those extents (kept in 0.035..0.08; r_seen as measured), top = p97 z, low = p03 z, h, score, n; robot_base, m; null when no such mask",
+  "plate": "the plate: a flat agentview 'plate' mask (p95-p05 height <= 0.028 m; score >= 0.30; nearest to the last clean one within 0.08 m, else the best); x, y = middle of its 3rd-97th percentile extents, r = the larger span / 1.72 (kept in 0.04..0.16), top = p95 z, inner_z = median z within half the radius of its centre, low, flat, score, n, step. Seen now when the bowl is 0.10 m or more away (clean, it becomes the reference); otherwise the last clean measurement of this episode when no mask contradicts it by more than 0.05 m; null when neither",
+  "table_z": "the table's height around the bowl: 0.3 quantile of the agentview frame's 1.5 cm cells (highest point) 0.09-0.16 m from the bowl, the arm's own cells left out; the bowl's p03 less 3 mm when that is lower by 1 cm or the ring has fewer than 8 cells; m; null without a bowl",
+  "holding_bowl": "true while a bowl this skill took is in the hand: taken (program record), the gripper reading below 0.8, and no look showing it resting low away from the hand; false otherwise",
+  "bowl_on_plate": "true when the bowl's centre is within 0.045 m of the plate's, its top at most 0.09 m and its p03 at most 0.035 m above the plate's p95 (resting, not lifted), and it is not in the hand; null when the bowl or the plate is not measured",
+  "plate_free": "false when 2 or more cells within half the plate's radius of its centre stand more than 0.015 m above its inner surface (the bowl's own disk and the arm's cells left out); null with fewer than 3 such cells seen; true otherwise",
+  "others": "the wine bottle and the cream cheese as seen now (best agentview mask, points within 0.06 m of its median): {name, seen, x, y, top (p95), h, spread, score}; seen null when the segmentation did not answer",
+  "changes": "others moved more than 0.04 m or changed height (more than 0.03 m and 40 %) or not seen since the previous observation; 'robot' when the hand positions read in between pass within 0.15 m of where the thing stood (a jump over 0.15 m only when where it went is near the path too), 'scene' otherwise, 'unknown' without a path",
+  "steps_left": "control steps left in the episode (get_task_context)"
+ },
+ "observe": "observe",
+ "goal": {
+  "check": "goal_check",
+  "meaning": "holds when bowl_on_plate is true and holding_bowl is not true; fails when bowl_on_plate is false or the bowl is still in the hand; unknown when bowl_on_plate is null"
+ },
+ "finish": "bp_finish",
+ "conclude": "conclude",
+ "skills": [
+  {
+   "name": "put_bowl_on_plate",
+   "does": "Picks the bowl by its rim from above and sets it down on the plate. Pick: opens the gripper, looks at the bowl (agentview), chooses the side of the rim to take (the bound side first, then 180, 90, 270, 0, 135, 225, 45, 315 degrees: the side's outer finger spot and the hand's reach beside the bowl and beside the plate at the set-down are free in a fresh frame's cells, and the solver finds joints 0.05 rad or more from every limit at the grasp and at the set-down, with the turn about the vertical that closes the fingers across the wall), moves over the grasp point at a pass height (0.20 m above the table at least, 0.07 m above what stands within 0.08 m of the way), down to 0.06 m above the rim, looks again (a bowl gone more than 0.04 m starts a new attempt; 0.015-0.04 m re-aims), down to 0.018 m below the rim with the fingers across the wall, looks once more right before the close (the gate: the bowl within 0.03 m and 0.025 m in height of the plan, else no close), closes, lifts 0.05 m and looks (risen with the hand: held; still where it stood: open, rise, next attempt; an approach or a descent that does not reach its target takes another side at the next attempt; 3 attempts). Place: looks at the plate (a clean mask refreshes the reference), lifts to the carry height (the bowl's bottom 0.21 m above the table at least and 0.05 m above what stands within the bowl's radius + 0.05 m of the way), carries to above the set-down (the plate's centre plus the grasp's offset), looks at the plate and the bowl (a plate moved more than 0.05 m: carry on to it, at most twice; the bowl resting away from the hand: dropped, the step fails), goes straight down until the bowl's bottom is 8 mm over the plate's inner surface, opens only when the hand stands at most 0.035 m above that target (else the bowl goes back where it was taken), rises 0.12 m and moves behind and above the plate. Starts from the place part when the bowl is already in the hand. Every move is the package's move (move_to_pose, unchecked) and stops at a monitor cancel; a look decides what follows",
+   "roles": {
+    "bowl": "the fact `bowl` (the bowl seen now), or the bowl in the hand (holding_bowl true; in_hand binding)",
+    "plate": "the fact `plate` (the plate seen now, or its last clean measurement)"
+   },
+   "parameters": {
+    "in_hand": "true: the bowl is already in the hand and only the place part runs",
+    "side": "degrees in robot_base from the bowl's centre to the grasp point on its rim (180 = the robot's side), the first clear and reachable sides in the order 180, 90, 270, 0, 135, 225, 45, 315 with sides that failed in this episode last",
+    "yaw": "turn of the downward hand about the vertical (yawed_down; its finger axis lies along (sin yaw, -cos yaw)): side + 90 or side - 90, the smaller turn first; the first with joint margins >= 0.15 rad at the grasp and the set-down, else the larger margin >= 0.05",
+    "bowl_x": "bowl centre x when bound, m",
+    "bowl_y": "bowl centre y when bound, m",
+    "bowl_r": "bowl outer radius when bound, m",
+    "bowl_top": "bowl rim height (p97) when bound, m",
+    "table_z": "table height around the bowl when bound, m",
+    "grip_x": "grasp point x: centre + (r - 0.008) along the side, m",
+    "grip_y": "grasp point y, m",
+    "z_grip": "hand height at the grasp: rim - 0.018 (at least table + 0.022), m",
+    "plate_x": "plate centre x when bound, m",
+    "plate_y": "plate centre y when bound, m",
+    "plate_inner": "plate inner surface height when bound, m",
+    "set_x": "hand x at the set-down: plate centre + the grasp's offset from the bowl's centre, m",
+    "set_y": "hand y at the set-down, m",
+    "z_set": "hand height at the release: plate inner surface + (grasp height - table) + 0.008, m"
+   },
+   "candidates": "bp_candidates",
+   "conditions": [
+    {
+     "name": "hand_ready",
+     "claim": "for a pick the hand holds nothing (holding_bowl false); for the in-hand binding the bowl this skill took is in the hand",
+     "kind": "required",
+     "basis": "definition",
+     "check": "bp_cond_hand",
+     "support": [],
+     "counterexamples": [],
+     "scope": "a definition: a pick opens the gripper first, which would drop a bowl already held; the in-hand binding needs the record of the pick"
+    },
+    {
+     "name": "plate_free",
+     "claim": "nothing stands on the plate's inner half: fewer than 2 of the frame's 1.5 cm cells within half its radius are more than 0.015 m above its inner surface",
+     "kind": "required",
+     "basis": "geometry",
+     "check": "bp_cond_plate_free",
+     "support": [],
+     "counterexamples": [],
+     "scope": "never run. Observation (start pose): the plate's middle lies under the arm's cells, so the condition is unknown there; a thing lower than 1.5 cm on the plate is not seen"
+    },
+    {
+     "name": "side_clear",
+     "claim": "the open outer finger's spot (0.04 m outside the wall, radius 0.03 m) has nothing more than 0.015 m above the table and the hand's reach (0.11 m outward, radius 0.04 m) nothing more than 0.06 m, beside the bowl; at the set-down beside the plate 0.03 m and 0.09 m; judged on the frame's cells with the arm's own cells left out, unseen cells not blocking",
+     "kind": "required",
+     "basis": "geometry",
+     "check": "bp_cond_side_clear",
+     "support": [],
+     "counterexamples": [],
+     "scope": "never run; thresholds from the finger geometry (fingertips about 1 cm below the hand point, open 0.04 m each side) and the observation's heights (table -0.011, cream cheese box +0.018 above it, plate rim +0.024). Judged again on a fresh frame in the execution"
+    },
+    {
+     "name": "reachable",
+     "claim": "the solver finds joints at least 0.05 rad from every limit for the grasp pose and the set-down pose with the bound turn",
+     "kind": "required",
+     "basis": "solver",
+     "check": "bp_cond_reach",
+     "support": [],
+     "counterexamples": [],
+     "scope": "never run here; the package's records reached poses with yawed_down(90) at x 0.37-0.65, z 0.12-0.42 (bottle and drawer tasks); the bowl's grasp is lower (about 0.02 m above the table plus 0.03)"
+    }
+   ],
+   "effects": [
+    {
+     "name": "bowl_placed",
+     "claim": "after the skill the bowl rests on the plate (bowl_on_plate true) and the hand is free (holding_bowl false)",
+     "predict": "bp_predict",
+     "tolerance": {
+      "bowl_on_plate": 0,
+      "holding_bowl": 0
+     },
+     "needed_by": [
+      "goal"
+     ],
+     "support": [],
+     "counterexamples": [],
+     "scope": "hypothesis, never run: a top-down rim grasp of this bowl (about 0.11 m across, 0.05 m high, thin wall) and a release 8 mm over the plate (about 0.13 m across). Not known: whether the rim grasp holds through the lift and the carry, the gripper reading on the wall, and how much the scene moves things during an episode (the other tasks' records show the bowl and the bottle moved by the scene at steps 20-60 and 220-260)"
+    }
+   ],
+   "execute": "bp_execute",
+   "checks": {
+    "progress": [
+     {
+      "watch": "from the pre-grasp: the bowl within 0.04 m of where the attempt aimed (else a new attempt from a new look; 0.015-0.04 m re-aims); at the grasp pose the gate right before the close: the bowl within 0.03 m and 0.025 m in height of the plan (else no close, rise, next attempt)",
+      "by": "program"
+     },
+     {
+      "watch": "after the close and a 0.05 m lift: the bowl at the hand and risen 0.025 m or more (held); still where it stood (not held: open, rise, next attempt); neither (taken as held, looked at again at the carry height)",
+      "by": "program"
+     },
+     {
+      "watch": "at the carry height and over the plate: the bowl at the hand, else resting low away from it (dropped: the gripper opens, the step fails); the plate within 0.05 m of its reference, else a flat plate mask elsewhere with score >= 0.5 and none near the reference (moved: carry on to it, at most twice)",
+      "by": "program"
+     },
+     {
+      "watch": "the release: the hand opens only when it stands at most 0.035 m above its target and within 0.025 m of it sideways; otherwise the bowl is carried back and set down where it was taken with the same rule, or kept in the hand when that fails too",
+      "by": "program"
+     },
+     {
+      "watch": "the task's monitor, bowl_moved: the bowl left its spot (none within 0.06 m, a confident one elsewhere) while the open hand goes for it; the move in flight stops, the program looks: elsewhere starts a new attempt, else the move is sent again",
+      "by": "monitor",
+      "on_cancel": {
+       "reason": "bowl_moved",
+       "then": "failed"
+      }
+     },
+     {
+      "watch": "the task's monitor, bowl_left_hand: the gripper commanded closed with the hand 0.10 m or more up and the bowl resting low below it on two checks; the move stops, the program looks: a bowl away from the hand ends the step (dropped)",
+      "by": "monitor",
+      "on_cancel": {
+       "reason": "bowl_left_hand",
+       "then": "failed"
+      }
+     }
+    ],
+    "completion": "bp_completion",
+    "deviation": "bp_deviation"
+   },
+   "cost_steps": 1100
+  }
+ ]
+}

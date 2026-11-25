@@ -242,6 +242,35 @@ steps before the close; the same change inside the shared skill of the drawer ta
 perception is synchronous, so nothing here shows a response in wall-clock time. See "Round 10" (two sections) and
 `records/2026-11-16-round-10/report.md`.
 
+**Addition, 2026-11-25 03:05 CST, by Agent B (operator): round 19 has run as a frozen-transfer pilot (framework 0.28.0 and its records
+uncommitted).** The user's instructions of 2026-11-24 and 2026-11-25 (PROJECT.md D67, D68). First a check of the
+existing interfaces at no model call: **the existing interfaces could not express the new goal; no episodes were
+run** (a goal is the name of a function of one task's program, and the completion declaration comes from that task's
+own monitor). Then, as approved, one offline preparation session per method for `libero_goal_swap:8` ("Put the bowl
+on the plate"), each submission frozen before its first run, and one run per method from each of five of the
+benchmark's own starts. Friday's session wrote a task part, a declaration and a monitor on the frozen package and
+planner of round 18; ASPIRE's wrote one program from the pinned release; both had the same task text, the same
+reset-only look and the same limits. **Framework 0.28.0** adds the two preparation workspaces from one common text
+and freezing before a first run; nothing a program meets changed. Ten runs, all valid, none with a model call.
+**The benchmark's goal held at the end in 5 of 5 runs for each method. By the rule registered before any run (goal at
+the end and objects protected throughout, the bowl measured like every other thing) the primary outcome is 3 of 5
+for Friday and 2 of 5 for ASPIRE; every miss is the bowl tilting past the host's reference while carried.** Friday's
+new monitor declared correctly in 5 of 5. The bottle never needed to move: these starts did not test bottle-skill
+transfer, and Friday's session named no shared skill in its declaration, so no frozen skill was selected; frozen
+package helpers sent all of its control steps. Preparation took 746,763 tokens for Friday and 568,404 for ASPIRE.
+See "Round 19" below and `records/2026-11-25-round-19-frozen-transfer/report.md`.
+
+**Addition, 2026-11-25 13:05 CST, by Agent B: round 19 is closed and frameworks 0.27.0 and 0.28.0 are committed as two
+milestones, with a correction.** The user's instruction of 2026-11-25 (PROJECT.md D69). Framework 0.27.0 with the
+comparison before round 19 is one commit; framework 0.28.0 with round 19's public records and report is the next. Raw
+runs and host-only records stay outside both. The registered results of round 19 stand: both methods reached the
+benchmark goal on 5 of 5 starts; Friday met the registered quality criterion on 3 of 5 and ASPIRE on 2 of 5; none of
+those starts exercised bottle-skill transfer. A dated correction is added to round 19's report: Friday used fewer
+control steps on s1, s3 and s5; ASPIRE used fewer on s2 and s4 and had shorter wall-clock time on all five (section 9
+of the report had said that ASPIRE used fewer at four of five starts, which misread its own table). What follows is a
+comparison on the same instruction over three registered conditions, with a revised quality rule registered before
+collection and a cumulative allowance of 17,000,000 tokens on the same ledger; neither is part of these two commits.
+
 **Addition, 2026-11-24 18:45 CST, by Agent B (operator): the four-case comparison before round 19 has run (framework 0.27.0 and its records
 uncommitted).** The user's instruction of 2026-11-24 (PROJECT.md D66): before a round 19 objective is chosen, compare
 checking earlier placements first against round 18's direct regeneration on four chosen cases, timed from the handoff
@@ -5983,6 +6012,72 @@ was. The user was told before the services were started and before the GPU runs.
 (12,818,297 of 15,000,000). Whole suite after the last run: 3812 passed, 1 skipped. Framework 0.27.0 and the records
 of the comparison are not committed.
 
+## Round 19: a frozen-transfer pilot on a goal neither method had run, 2026-11-25 (framework 0.28.0)
+
+Operator: Agent B. The user's instructions: PROJECT.md D67 and D68. The report is
+`records/2026-11-25-round-19-frozen-transfer/report.md`; this section is its outline. Nothing of it is committed.
+
+### 1. The check of the interfaces (no model call, nothing run)
+
+The frozen system of round 18 is two bundles, each bound to one benchmark task: a task program, a declaration, a
+monitor with its declaration, and the shared package. A declaration names its goal as a function of that task's
+program; the facts come from that task's observation code; the completion declaration comes from that task's
+monitor; a program does not read the instruction. A goal other than the two the bundles were written for therefore
+needs a new task part. The user's record of it: "the existing interfaces could not express the new goal; no episodes
+were run". The released ASPIRE material is fixed per-task programs and documents for a coding agent: a new goal needs
+a program to be generated.
+
+### 2. The host side (0.28.0)
+
+- `transfer_round.py`: the two preparation workspaces. One text is told to both sessions alike (the task, the user's
+  requirements, the one look, how the hand-over is used, the limits, the allowance); each method also gets what it
+  has of its own. The one look is the reset row of a public record written out as files: both colour frames, the
+  robot's state, the depth frame as a grid of heights.
+- `development.freeze_bundle` without an episode (`freeze --before-any-run`): the bundle hash is the one the plan of
+  the hand-over would run under; the static checks have to pass first.
+- `libero_episode.plans()`: `bowl-on-plate-collection`, the task from the benchmark's saved starts.
+- The evaluation of object effects is unchanged; `tests/unit/test_disturbance_bowl_on_plate.py` states what it tells
+  of a task that moves one thing onto another.
+
+### 3. What was registered before any reset
+
+Starts (the benchmark's saved states in a fixed pseudo-random order, the first five distinct ones scored, the sixth
+for the look), the protected objects (every movable thing, the bowl included), the permitted interactions, the
+violations, the termination rules, the primary outcome, the preparation allowance (1,000,000 tokens per method), one
+correcting session per method for a static refusal, the alternating order of the runs.
+
+### 4. Preparation and results
+
+| | Friday | ASPIRE |
+|---|---|---|
+| Session | 32 min, 746,763 tokens | 27 min, 568,404 tokens |
+| Handed over | task part (1571 lines), declaration, monitor, monitor declaration | one program (974 lines) |
+| Static checks; correcting session | passed; none | passed; none |
+| Goal at the end | 5 of 5 | 5 of 5 |
+| Objects protected throughout | 3 of 5 | 2 of 5 |
+| Primary outcome | 3 of 5 | 2 of 5 |
+| Completion declared correctly | 5 of 5 | not applicable |
+
+Every miss is one kind of event: the bowl tilted past the host's reference while it hung in the grasp during the
+carry. In all ten runs the bowl was lifted, released and at rest at the end, and nothing else was toppled, dropped or
+pushed. With the bowl left out of the evaluation, as the earlier second task treated its bottle, all ten runs are
+clean (an exploratory reading; the registered one measures the bowl).
+
+### 5. Transfer evidence
+
+- The planner selected the one skill the new task part declares, once in each run. No shared skill of the package is
+  named by the declaration, so no frozen skill was selected or executed.
+- Every control step of Friday's runs was sent through a frozen function of the package (`move`, `gripper_cmd`),
+  called by code of the new task part.
+- The bottle stayed where it stood in all ten runs. These starts did not test bottle-skill transfer.
+- No predicate, program, monitor or action sequence was written by hand.
+
+### 6. Services, tests, state
+
+`friday-pyroki` (CPU) from 2026-11-25 01:20:57 and `friday-curobo` (GPU 0) from 02:23:53, both stopped at 02:55:54
+CST; SAM3 was left as it was. The user was told before GPU use, model sessions and services. Tokens: 14,133,464 of
+15,000,000. Whole suite after the runs: 3950 passed. Framework 0.28.0 and the records of the round are not committed.
+
 ## Operating a round: what an operator needs (as of 0.10.0, 2026-11-15)
 
 Written so that a second operator can continue the work (the user's word of 2026-11-15: Agent B
@@ -6493,6 +6588,9 @@ criterion or a recovery, and none is agent learning.
 | the round on the planner continuing when a skill ends early, its terms (0.26.0) | `closed_loop.planner_continuation` and the nineteenth round of the development clock in `configs/campaign-w0.yaml` and `campaign.py`: the actor's one capability requirement in the user's words, the two hand-off conditions registered on the host side, one acceptance rule, three milestones. | The definitions, the conditions, the strategy hypotheses and the probes are in the host-only registration, not in the repository. |
 | the host's clock of the public rows (0.27.0; host-only) | `recording.py`, `TimedPublicRecorder`: wraps the public recorder and writes, for every public row, its number, the wall-clock time of its arrival and two monotonic times (arrival, written) into `timing.jsonl` beside the host's record; `libero_episode.py` uses it for every episode. | The public record is byte for byte what it is without it. It times rows, not code: what lies between two rows is attributed by the kind of the row that ends the gap, which is a reading rule of the operator. No program, monitor or offline role is handed a time. |
 | the comparison of earlier placements first with direct regeneration, its terms (0.27.0) | `closed_loop.earlier_placements_first` and the twentieth round of the development clock in `configs/campaign-w0.yaml` and `campaign.py` ("the comparison before round 19": 8 hours, 26 episodes, no actor session). | The definitions, the shortlist rule, the cases, the two times and the reading rule are registered on the host side; the earlier-first variant is the operator's code and lives in the records, not in the framework. |
+| the two preparation workspaces of a frozen-transfer pilot (0.28.0) | `transfer_round.py`: `common_text` (told to both sessions alike), `friday_text`, `aspire_text`, `write_observation` (the reset of a public record as files), `release_files` (the tracked files of a commit, not the working tree), `prepare`. A session whose hand-over record names its own prompts is started with those (`development.run_actor`). | `tests/unit/test_transfer_round.py`: the common text is in both task texts; the files told alike are equal to the byte; the look carries no later row; the release is the commit, not the working tree. |
+| freezing before a first run (0.28.0) | `development.freeze_bundle(episode=None, plan=...)` and `freeze --before-any-run`: the bundle hash of the plan of the hand-over, told without building or resetting; the static checks have to pass; the record says nothing had run. | The same test file: frozen once, from the plan of the hand-over only; a check runs that bundle; a freeze from an episode is what it was. |
+| the frozen-transfer pilot of round 19, its terms and its task (0.28.0) | `closed_loop.frozen_transfer_pilot` and the twenty-first round of the development clock in `configs/campaign-w0.yaml` and `campaign.py`; `libero_episode.plans()["bowl-on-plate-collection"]`. | The starts, the protected objects, the violations and the reading rules are registered on the host side. The evaluation of object effects is unchanged (`tests/unit/test_disturbance_bowl_on_plate.py`). |
 
 ## Known limits
 

@@ -420,6 +420,22 @@ development_clock:
       waiting_counts_once_started: true
       previous_clock_preserved: true
       charges_and_history_retained: true
+    # The user's instructions of 2026-11-24 and 2026-11-25 to Agent B (PROJECT.md D67, D68; docs/agents/agent-b.md B-0115,
+    # B-0116): round 19 began with a check of the existing interfaces at no model call ("the existing interfaces could not
+    # express the new goal; no episodes were run") and goes on as a frozen-transfer pilot (`closed_loop.frozen_transfer_pilot`):
+    # one offline preparation session per method, each submission frozen before its first run, then five native starts. The
+    # development clock counts it as its twenty-first round: eight hours, and one development episode, which is the
+    # look-only reset whose observation both sessions are given. Nothing either method hands over runs on the task before
+    # it is frozen. Every earlier window and charge stays in the ledger as it is. Registered before collection.
+    - round: 21
+      date: "2026-11-25"
+      hours: 8
+      development_episodes: 1
+      starts_at: earlier_of_first_actor_session_or_development_reset_after_readiness_checkpoint
+      preparation_counts: false
+      waiting_counts_once_started: true
+      previous_clock_preserved: true
+      charges_and_history_retained: true
 
 # Runbook, section 4, kept by the user's instruction of 2026-11-14 (item 4): after development
 # the frozen checks have 120 minutes and the final report 60, each counted from entering the
@@ -1770,6 +1786,107 @@ closed_loop:
     wall_clock_times_are_in_a_public_record_or_a_bundle: false
     engineering_changes_the_collision_model: false
     a_change_or_a_fault_is_in_a_public_record_or_a_bundle: false
+    per_episode_limits:
+      step_budget: 4500
+      perception_requests_per_episode: 450
+    limits_equal_for_compared_bundles: true
+    session_started_by_a_bundle: false
+  # The user's instructions of 2026-11-24 and 2026-11-25 to Agent B (PROJECT.md D67, D68; docs/agents/agent-b.md B-0115,
+  # B-0116): round 19 began with a check of the existing interfaces at no model call ("the existing interfaces could not
+  # express the new goal; no episodes were run") and goes on as a frozen-transfer pilot (`closed_loop.frozen_transfer_pilot`):
+  # one offline preparation session per method, each submission frozen before its first run, then five native starts. The
+  # development clock counts it as its twenty-first round: eight hours, and one development episode, which is the
+  # look-only reset whose observation both sessions are given. Nothing either method hands over runs on the task before
+  # it is frozen. Every earlier window and charge stays in the ledger as it is. Registered before collection.
+  frozen_transfer_pilot:
+    round: 21
+    known_as: "19"
+    date: "2026-11-25"
+    tasks:
+      - "libero_goal_swap:8"
+    plans:
+      - bowl-on-plate-collection
+    what_it_is: "a_frozen_transfer_pilot_on_a_goal_neither_method_has_run"
+    instruction: "Put the bowl on the plate"
+    strict_frozen_transfer: "the_existing_interfaces_could_not_express_the_new_goal_no_episodes_were_run"
+    approved: "one_offline_preparation_session_per_method_followed_by_frozen_execution"
+    starts:
+      count: 5
+      kind: "distinct_native_starts"
+      selected_by: "a_documented_rule_fixed_in_advance"
+      same_for_both_methods: true
+      objects: "kept_where_the_benchmark_places_them"
+    if_the_bottle_never_needs_to_move: "report_that_these_starts_did_not_test_bottle_skill_transfer"
+    full_task_credit: "any_solution_that_satisfies_the_goal_and_protects_the_objects"
+    preparation:
+      observation: "the_same_reset_only_public_observation_from_one_native_start_outside_the_five"
+      the_observation_contains_no:
+        - actions
+        - outcome_labels
+        - obstacle_annotations
+      the_same_for_both_methods:
+        - task_and_protection_instructions
+        - public_observation_access
+        - preparation_allowance
+        - execution_limits
+      static_checks: "allowed"
+      each_submission_is_frozen: "before_its_first_target_task_rollout"
+      target_task_rehearsal: "none"
+      allowance_tokens_per_method: 1000000
+      sessions_that_correct_a_static_refusal_per_method: 1
+    friday:
+      may_write:
+        - the_task_specific_program
+        - declarations
+        - monitor
+      kept_frozen:
+        - the_round_18_shared_skill_package
+        - the_generic_task_planner
+    aspire:
+      may: "generate_its_program_from_the_pinned_public_release"
+      release: "fa00f0e"
+    recorded: "what_each_session_receives_including_relevant_prior_examples"
+    preparation_sessions:
+      model: "claude-opus-5-5"
+      effort: "xhigh"
+      route: "the_existing_team_subscription"
+    implementation_model:
+      model: "claude-fable-5-2"
+      effort: "xhigh"
+    cumulative_token_limit: 15000000
+    same_shared_ledger: true
+    balance_entering_the_round: 2181703
+    generative_model_calls_during_episodes: false
+    before_either_session: "the_shared_host_evaluator_is_verified_to_distinguish_intentional_bowl_to_plate_placement_from_accidentally_pushing_the_plate_or_disturbing_another_object"
+    host_evaluation_of_object_effects:
+      version: 3
+      changed_for_the_pilot: false
+      things_left_out_of_it: "none"
+    primary_outcome: "goal_satisfied_at_episode_end_with_objects_protected_throughout_execution"
+    an_intentional_relocation_followed_by_stable_placement: "allowed"
+    an_earlier_violation: "still_counts_if_the_final_scene_looks_correct"
+    reported:
+      - all_five_paired_outcomes_individually
+      - native_benchmark_success
+      - object_effects
+      - completion_declarations_where_supported
+    traced_for_friday:
+      - which_actions_came_from_a_frozen_skill
+      - whether_the_new_task_program_or_the_existing_task_planner_selected_that_skill
+    also_recorded:
+      - researcher_decisions
+      - preparation_time
+      - model_costs
+      - execution_costs
+    any_metric_suggested_by_the_results: "labelled_exploratory"
+    kept_private:
+      - the_hosts_scene_annotations
+      - the_starts
+      - the_evaluation
+    user_notified_before:
+      - model_sessions
+      - service_starts
+      - gpu_runs
     per_episode_limits:
       step_budget: 4500
       perception_requests_per_episode: 450
