@@ -242,6 +242,23 @@ steps before the close; the same change inside the shared skill of the drawer ta
 perception is synchronous, so nothing here shows a response in wall-clock time. See "Round 10" (two sections) and
 `records/2026-11-16-round-10/report.md`.
 
+**Addition, 2026-11-24 18:45 CST, by Agent B (operator): the four-case comparison before round 19 has run (framework 0.27.0 and its records
+uncommitted).** The user's instruction of 2026-11-24 (PROJECT.md D66): before a round 19 objective is chosen, compare
+checking earlier placements first against round 18's direct regeneration on four chosen cases, timed from the handoff
+and then executed through the task; no actor session. **Framework 0.27.0** adds one thing on the host side, a clock
+of every public row (when it arrived, when it was written), in a file beside the host's record; the public record is
+byte for byte what it was. Twenty-four timed runs (three of each policy on each case) and one supplementary run, all
+valid, none with a model call. **By the rule registered before timing, earlier-placements-first shows no meaningful
+time saving in any of the four cases, and direct regeneration stays the default.** Selecting the next action took
+1.13 to 1.44 s in every run, about four fifths of it the planner's observation after the skill, which both policies
+share; the search itself, the only part in which they differ, took 0.17 to 0.28 s. All 24 runs released the bottle
+standing, protected the objects, completed the goal and declared correctly; where an earlier placement was reused the
+task took 220 more control steps. In the case built for an early hit the host found the second eligible earlier
+placement feasible, and the policy's own frame check refused it and reached the fifth: a hit at rank 1 or 2 was not
+exercised. The earlier-first variant is the operator's code, not an actor's. See "The comparison before round 19"
+below and `records/2026-11-24-earlier-first-comparison/report.md`. The three objectives proposed for round 19 stay
+deferred and the two deferred items stay unscheduled.
+
 **Addition, 2026-11-24 13:00 CST, by Agent B (operator): the evaluator's correction and round 18 are committed at the user's word, as two
 scoped commits (PROJECT.md D66; the user's words in full in `docs/agents/agent-b.md` B-0113).** Framework 0.25.0 (evaluation
 version 3 of the effects on objects and its regression tests) is commit `204d953`, exactly the tree tested before
@@ -5875,6 +5892,97 @@ was. The user was told before every service start, GPU run and model session. Wh
 passed, 1 skipped. Frameworks 0.25.0 and 0.26.0 and the records of round 18 are not committed; 0.25.0 is kept as a
 tree and a patch of its own.
 
+## The comparison before round 19: earlier placements first or direct regeneration, 2026-11-24 (framework 0.27.0)
+
+Operator: Agent B (Claude Fable 5.2), on the user's instruction of 2026-11-24 after the review of round 18 (PROJECT.md
+D66; in full in `docs/agents/agent-b.md` B-0113). The full report is `records/2026-11-24-earlier-first-comparison/report.md`.
+No actor session and no model session of any role was opened. Round 18 is commit `d407dbf`; nothing of this
+comparison is committed at the time of writing.
+
+### 1. The question and the two policies
+
+Round 18's planner continues from a held bottle by generating placements again from the current frame; it reused
+none of the placements it had considered before the pickup. The user asks whether checking those earlier placements
+first "saves meaningful time while preserving task quality", on four chosen cases, before a round 19 objective is
+chosen.
+
+- **D, direct regeneration**: frozen round 18 as shipped.
+- **F, earlier-candidates-first**: the operator's engineering variant of it. With a bottle in the hand it takes the
+  held bottle's placements of the last search before the pickup, in their original order, leaves out the place the
+  episode's own record shows as failed, checks each with the skill model's own four required conditions on the
+  current facts, and offers the first that holds, alone; when none holds it calls round 18's generator unchanged.
+  cuRobo is asked at execution, as in round 18. Code is appended to the shared module and nothing of round 18's is
+  changed (`engineering-edit-EF/`).
+- Placements listed in hypothetical later states of a search are a class of their own and are not on F's shortlist.
+  A supplementary arm S that adds them as a second tier was run once and is reported apart.
+
+### 2. The host side (0.27.0)
+
+`recording.py` gains `TimedPublicRecorder`: it wraps the public recorder and writes, for every public row, when it
+arrived and when it had been written, into `timing.jsonl` beside the host's record. The public record is unchanged
+(tested; round 18's eighteen validation runs replay under 0.27.0 with every row equal), and no program, monitor or
+offline role is handed a time. The terms of the comparison are `closed_loop.earlier_placements_first`; the development
+clock counts it as its twentieth round, with no actor session. Whole suite 3812 passed, 1 skipped.
+
+### 3. What was registered before any timing
+
+The definitions (the actual pre-pickup state, the original ranking, eligible earlier placements, the same physical
+placement, the class of hypothetical-state candidates); the shortlist rule; the two times, both from the handoff:
+**T_select**, to the planner's selection of the next action, and **T_valid**, to cuRobo's validation of the way down
+after it validated the carried approach, with all screening, failed checks, retries and fallback charged; three runs
+of each policy on each case in alternating order; and the rule for reading them: a meaningful saving needs F's median
+decision time to T_valid lower than D's by 1.0 s and by 20 percent with ranges that do not overlap, and candidate
+reuse is recommended for round 19 only with such a saving in the early-hit case and no loss of task quality anywhere.
+
+### 4. The four comparisons, each on its own
+
+| case | rank F reached | T_select median, D / F (s) | the search alone, D / F (s) | decision time to T_valid, median (range), D | the same, F | meaningful saving by the rule | control steps of the task, D / F |
+|---|---|---|---|---|---|---|---|
+| early hit (new, one bottle) | earlier placement 5, after four refused | 1.30 / 1.16 | 0.23 / 0.18 | 10.23 (7.91 to 24.46) | 3.99 (3.44 to 10.26) | no (ranges overlap) | 1930 / 2150 |
+| E-one (round 18's, one bottle) | earlier placement 5, after four refused | 1.22 / 1.28 | 0.24 / 0.17 | 7.34 (4.75 to 10.70) | 9.16 (8.73 to 11.51) | no (F higher) | 1930 / 2150 |
+| N-one (round 18's, one bottle) | fallback, after five checked | 1.30 / 1.20 | 0.24 / 0.23 | 11.95 (9.11 to 16.26) | 9.16 (6.59 to 14.76) | no (ranges overlap) | 1650 / 1650 |
+| E-two (round 18's, two bottles) | fallback, after two checked | 1.26 / 1.26 | 0.27 / 0.26 | 9.08 (7.04 to 9.29) | 12.06 (9.60 to 12.17) | no (F higher) | 3250 / 3250 |
+
+- All 24 runs released the bottle standing, protected the objects throughout, completed the goal and declared
+  correctly. The four cases are not averaged: they were chosen to show when each policy helps.
+- **Where F reused a placement** (early hit, E-one) it took the fifth eligible one, which is farther from the hand
+  than the place regeneration chose: 220 more control steps, which fails the registered rule's step criterion.
+- **Where nothing earlier held** (N-one, E-two) F checked, fell back and was D from there: the same choice and the
+  same commands. The fallback cost is not measurable (search times within 0.01 s).
+- **The time to a validated way down is cuRobo's.** One plan took 0.67 to 9.36 s on a GPU shared with other users'
+  jobs. In E-two both policies ask the same two plans and F is 3 s slower with ranges that do not overlap: the
+  registered measure cannot resolve the policies on this machine. Without the time inside cuRobo (a reading added
+  after the first case, not the registered one) the medians are 1.9 to 2.4 s and differ by 0.46 s at most.
+
+### 5. Two findings beside the times
+
+- **The early hit the host verified was not an early hit for the policy.** The host found the second eligible earlier
+  placement feasible from the held pose. F's frame condition, which is round 18's own, refused the first four and
+  accepted the fifth, exactly as in E-one. At the handoff the hand holds the bottle above the original destination,
+  and the earlier placements lie 0.05 to 0.17 m from it in the order of the ranking; the operator reads the occupied
+  cells as the arm and the held bottle seen by the camera (a reading by elimination). A hit at rank 1 or 2 was not
+  exercised; what it could save at selection is bounded by the whole search, about a quarter of a second.
+- **A reused placement offered alone can cost the task.** The supplementary arm offered one placement from the
+  hypothetical tier; with the first bottle predicted there the planner found no way to move the second, and the
+  episode ended with the bottle in the gripper. Direct regeneration met the same placement first, its search dropped
+  it by looking ahead, and it chose another.
+
+### 6. What it shows, its limits, and the recommendation
+
+Direct regeneration is competitive in every case, the early-hit case included, and stays the default; candidate reuse
+is not recommended for round 19. Not shown: an earlier-first policy that hits at rank 1 or 2; any rate; a real time
+(the simulator waits for perception and planning); that no other screening rule could do better (one was built, by
+the operator). "The same held-state snapshot" was the same start replayed by identical code and checked row by row:
+commands, robot state, depth and the arm joints are equal in all runs; rendered colour is not, and some of SAM3's
+answers differ at sub-pixel level between any two runs.
+
+### 7. Services, tests, state
+
+`friday-curobo` (GPU 0) and `friday-pyroki` (CPU) ran from 2026-11-24 13:29:03 to 18:38:15 CST; SAM3 was left as it
+was. The user was told before the services were started and before the GPU runs. No model session; tokens unchanged
+(12,818,297 of 15,000,000). Whole suite after the last run: 3812 passed, 1 skipped. Framework 0.27.0 and the records
+of the comparison are not committed.
+
 ## Operating a round: what an operator needs (as of 0.10.0, 2026-11-15)
 
 Written so that a second operator can continue the work (the user's word of 2026-11-15: Agent B
@@ -6383,6 +6491,8 @@ criterion or a recovery, and none is agent learning.
 | evaluation version 3 of the effects on objects (0.25.0; host-only) | `disturbance.py`: version 2's measurements and reference values, and whether the hand has let go of a thing it lifted (`release`: the hand left by `released_separation_m`, or the fingers opened by `released_opening`, since the last step the thing moved with the hand); `placed_stably` needs the release; `in_the_hand_at_the_end`; files `disturbance.v3.json` and `disturbance.v3.attributed.json`; `outcomes.py` reads the newest version a run was scored under and names it. | Kinematic evidence, not a contact reading. Without a gripper opening in the public record only the hand leaving counts. Versions 1 and 2 are evaluated and written as they were: no score on record changes. |
 | a registered change that moves several standing things in motion (0.26.0; host-only) | `perturbation.py`, a sixth kind `standing_objects_shifted_in_motion`: at the first native step at which the hand has travelled `after_hand_travel_m` and every named thing stands at rest, the object and up to three more (`also`) are moved by their offsets. | The same surface and height only: it cannot put a thing on another surface (deferred by the user). A file of an earlier kind is the change it was. |
 | the round on the planner continuing when a skill ends early, its terms (0.26.0) | `closed_loop.planner_continuation` and the nineteenth round of the development clock in `configs/campaign-w0.yaml` and `campaign.py`: the actor's one capability requirement in the user's words, the two hand-off conditions registered on the host side, one acceptance rule, three milestones. | The definitions, the conditions, the strategy hypotheses and the probes are in the host-only registration, not in the repository. |
+| the host's clock of the public rows (0.27.0; host-only) | `recording.py`, `TimedPublicRecorder`: wraps the public recorder and writes, for every public row, its number, the wall-clock time of its arrival and two monotonic times (arrival, written) into `timing.jsonl` beside the host's record; `libero_episode.py` uses it for every episode. | The public record is byte for byte what it is without it. It times rows, not code: what lies between two rows is attributed by the kind of the row that ends the gap, which is a reading rule of the operator. No program, monitor or offline role is handed a time. |
+| the comparison of earlier placements first with direct regeneration, its terms (0.27.0) | `closed_loop.earlier_placements_first` and the twentieth round of the development clock in `configs/campaign-w0.yaml` and `campaign.py` ("the comparison before round 19": 8 hours, 26 episodes, no actor session). | The definitions, the shortlist rule, the cases, the two times and the reading rule are registered on the host side; the earlier-first variant is the operator's code and lives in the records, not in the framework. |
 
 ## Known limits
 

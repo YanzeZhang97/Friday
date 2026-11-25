@@ -1,0 +1,12 @@
+--- session-0025/package/skill_model.json
++++ S/package/skill_model.json
+@@ -30 +30 @@
+-   "candidates": "relocate_candidates",
++   "candidates": "relocate_candidates_remembered",
+@@ -482 +482,2 @@
+-    "carry": "horizontal distance (m) from the hand to the place"
++    "carry": "horizontal distance (m) from the hand to the place",
++    "earlier_rank": "ENGINEERING EF (operator, 2026-11-24): set only when the place is an earlier placement of this bottle that is offered again: its number among the eligible earlier placements, in their original order; absent on a place of the regeneration"
+@@ -484 +485 @@
+-   "candidates": "held_candidates",
++   "candidates": "held_candidates_earlier_first",

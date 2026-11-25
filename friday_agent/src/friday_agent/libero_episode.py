@@ -84,7 +84,7 @@ from friday_agent.interface_fault import InterfaceFault
 from friday_agent.interface_fault import load_spec as load_fault
 from friday_agent.perturbation import Perturbation, load_spec
 from friday_agent.providers import RecordedProvider
-from friday_agent.recording import PUBLIC_RECORD, DiskPublicRecorder
+from friday_agent.recording import PUBLIC_RECORD, TIMING_FILE, DiskPublicRecorder, TimedPublicRecorder
 from friday_agent.rows import read_rows
 from friday_agent.isolation.planner import ORDERINGS, Bounds, SearchPolicy
 from friday_agent.run import PLANNER_EVENT, RunRefused, run_episode
@@ -912,7 +912,9 @@ def run_plan(
         "development_clock_started_at": None,
         "development_window_started_at": None,
     }
-    sink, recorder = DiskHostSink(host_dir), DiskPublicRecorder(public_dir)
+    # Host-only (framework 0.27.0): the wall clock of every public row, in a file of the host beside its record. The
+    # public record is written by the same recorder as before and is byte for byte what it is without the clock.
+    sink, recorder = DiskHostSink(host_dir), TimedPublicRecorder(DiskPublicRecorder(public_dir), host_dir / TIMING_FILE)
     adapter: Any = None
     clock_started: list[float] = []
 

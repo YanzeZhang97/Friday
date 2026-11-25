@@ -823,8 +823,35 @@ program meets:
 
 A bundle frozen under 0.24.0 is, under 0.26.0, the bundle it was, and a run
 without a change of the sixth kind is the run it was.
+
+Version 0.27.0 (2026-11-24) is what a comparison before round 19 needs on the
+host side (the user's instruction of 2026-11-24 to Agent B, PROJECT.md D66:
+"Record two cumulative wall-clock times from handoff: time to select the next
+task action, and time until cuRobo validates both the carried approach and
+the descent to the selected placement"). Engineering, and nothing a program
+meets:
+
+- **The host's clock of every public row**
+  (:class:`friday_agent.recording.TimedPublicRecorder`). A run of the real
+  simulator writes, beside the host's record, one line for each row of the
+  public record: when the row arrived (the wall clock and a monotonic clock)
+  and when it had been written. Rows of the public record carried the
+  simulated time and the duration of a provider's call, and nothing that says
+  how long the program and the planner took between two rows. The public
+  record is written by the same recorder as before and is byte for byte what
+  it is without the clock; no program, monitor or offline role is handed a
+  time of it.
+- **The terms of the comparison** (``closed_loop.earlier_placements_first``;
+  not a round of the user's count; the development clock counts it as its
+  twentieth round, eight hours and twenty-six episodes, with no actor
+  session): two frozen policies from the same held-state snapshot, the
+  eligible earlier placements checked first against round 18's direct
+  regeneration. Round 18 and its windows are what they were.
+
+A bundle frozen under 0.26.0 is, under 0.27.0, the bundle it was, and every
+row of a run is the row it was.
 """
 
-FRAMEWORK_VERSION = "0.26.0"
+FRAMEWORK_VERSION = "0.27.0"
 
 __all__ = ["FRAMEWORK_VERSION"]

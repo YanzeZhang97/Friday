@@ -352,7 +352,7 @@ def test_a_round_is_the_campaigns_next_round_and_is_authorized_once(tmp_path):
         ledger.authorize_development_round(2, by="user", note="again")
 
 
-def test_the_seventh_round_comes_after_the_sixth_and_the_nineteenth_is_the_last_the_campaign_names(tmp_path):
+def test_the_seventh_round_comes_after_the_sixth_and_the_twentieth_is_the_last_the_campaign_names(tmp_path):
     """The user's instruction of 2026-11-15, about 19:28 CST, items 4 and 8: one more round on the same terms; items 7
     and 8: an eighth for the reuse step, registered with one episode more. The instruction of 2026-11-16, about 11:52
     CST, items 2 to 8: a ninth, for the revision of the shared skill package, with fourteen episodes for two tasks.
@@ -436,13 +436,20 @@ def test_the_seventh_round_comes_after_the_sixth_and_the_nineteenth_is_the_last_
 
     # The instruction of 2026-11-23 to Agent B after the review of round 17 (PROJECT.md D65): the round on the planner
     # continuing when a skill ends early, which the user's count calls round 18, is the clock's nineteenth, with
-    # twenty-six episodes in eight hours. It is the last the campaign names.
+    # twenty-six episodes in eight hours.
     nineteenth = ledger.authorize_development_round(19, by="user", note="the user's instruction of 2026-11-23 to Agent B after the review of round 17")
 
     assert nineteenth["round"] == 19 and nineteenth["episodes"] == 26 and nineteenth["hours"] == 8
     assert ledger.development_round == 19 and ledger.development_round_ready is False
+    # The instruction of 2026-11-24 to Agent B after the review of round 18 (PROJECT.md D66): the comparison of four
+    # cases before a round 19 is chosen is the clock's twentieth, on the same terms, with no actor session. It is the
+    # last the campaign names.
+    twentieth = ledger.authorize_development_round(20, by="user", note="the user's instruction of 2026-11-24 to Agent B after the review of round 18")
+
+    assert twentieth["round"] == 20 and twentieth["episodes"] == 26 and twentieth["hours"] == 8
+    assert ledger.development_round == 20 and ledger.development_round_ready is False
     with pytest.raises(ValueError, match="does not name this round"):
-        ledger.authorize_development_round(20, by="user", note="n")
+        ledger.authorize_development_round(21, by="user", note="n")
 
 
 def test_the_charges_of_the_round_draw_on_the_same_balance(tmp_path):

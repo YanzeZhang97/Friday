@@ -226,16 +226,19 @@ def test_the_rounds_of_2026_11_14_each_have_four_hours_and_three_episodes_and_ke
     each of at most two hand-overs, so eight hours and twenty-six episodes.
     The clock's nineteenth, which the user's count calls round 18: the instruction of 2026-11-23 to Agent B after the
     review of round 17, for the planner continuing when a skill ends early: three episodes of the baseline under the
-    new framework, at most eleven for each of at most two hand-overs, so eight hours and twenty-six episodes."""
+    new framework, at most eleven for each of at most two hand-overs, so eight hours and twenty-six episodes.
+    The clock's twentieth, which is not a round of the user's count: the instruction of 2026-11-24 to Agent B after the
+    review of round 18, for a comparison of four cases before a round 19 is chosen, with no actor session; on the
+    terms of the rounds before it, eight hours and twenty-six episodes."""
     rounds = _shipped()["development_clock"]["rounds"]
 
-    assert [entry["round"] for entry in rounds] == [2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19]
+    assert [entry["round"] for entry in rounds] == [2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20]
     assert [entry["date"] for entry in rounds] == [
         "2026-11-14", "2026-11-14", "2026-11-14", "2026-11-15", "2026-11-15", "2026-11-15", "2026-11-16", "2026-11-16", "2026-11-16", "2026-11-17",
-        "2026-11-18", "2026-11-19", "2026-11-20", "2026-11-20", "2026-11-21", "2026-11-22", "2026-11-22", "2026-11-23",
+        "2026-11-18", "2026-11-19", "2026-11-20", "2026-11-20", "2026-11-21", "2026-11-22", "2026-11-22", "2026-11-23", "2026-11-24",
     ]
     for entry in rounds:
-        assert (entry["hours"], entry["development_episodes"]) == {8: (4, 4), 9: (6, 14), 10: (6, 14), 11: (6, 16), 12: (6, 20), 13: (6, 12), 14: (12, 36), 15: (8, 24), 16: (8, 24), 17: (8, 26), 18: (8, 26), 19: (8, 26)}.get(entry["round"], (4, 3))
+        assert (entry["hours"], entry["development_episodes"]) == {8: (4, 4), 9: (6, 14), 10: (6, 14), 11: (6, 16), 12: (6, 20), 13: (6, 12), 14: (12, 36), 15: (8, 24), 16: (8, 24), 17: (8, 26), 18: (8, 26), 19: (8, 26), 20: (8, 26)}.get(entry["round"], (4, 3))
         assert entry["starts_at"] == "earlier_of_first_actor_session_or_development_reset_after_readiness_checkpoint"
         assert entry["preparation_counts"] is False and entry["waiting_counts_once_started"] is True
         assert entry["previous_clock_preserved"] is True and entry["charges_and_history_retained"] is True
@@ -1591,7 +1594,7 @@ def test_the_round_on_planning_after_a_hand_off_is_registered_before_collection(
     step = shipped["closed_loop"]["planning_after_handoff"]
     rounds = shipped["development_clock"]["rounds"]
 
-    assert rounds[-2] == {
+    assert rounds[-3] == {
         "round": 18,
         "date": "2026-11-22",
         "hours": 8,
@@ -1669,7 +1672,7 @@ def test_the_round_on_the_planner_continuing_after_an_early_end_of_a_skill_is_re
     step = shipped["closed_loop"]["planner_continuation"]
     rounds = shipped["development_clock"]["rounds"]
 
-    assert rounds[-1] == {
+    assert rounds[-2] == {
         "round": 19,
         "date": "2026-11-23",
         "hours": 8,
@@ -1749,3 +1752,74 @@ def test_the_round_on_the_planner_continuing_after_an_early_end_of_a_skill_is_re
     assert step["limits_equal_for_compared_bundles"] is True and step["session_started_by_a_bundle"] is False
     # Round 17's terms stay as they were registered.
     assert shipped["closed_loop"]["planning_after_handoff"]["round"] == 18 and shipped["closed_loop"]["planning_after_handoff"]["known_as"] == "17"
+
+
+def test_the_comparison_of_earlier_placements_first_is_registered_before_collection():
+    """The user's instruction of 2026-11-24 to Agent B after the review of round 18 (PROJECT.md D66; in full in docs/agents/agent-b.md B-0113)."""
+    shipped = _shipped()
+    step = shipped["closed_loop"]["earlier_placements_first"]
+    rounds = shipped["development_clock"]["rounds"]
+
+    assert rounds[-1] == {
+        "round": 20,
+        "date": "2026-11-24",
+        "hours": 8,
+        "development_episodes": 26,
+        "starts_at": "earlier_of_first_actor_session_or_development_reset_after_readiness_checkpoint",
+        "preparation_counts": False,
+        "waiting_counts_once_started": True,
+        "previous_clock_preserved": True,
+        "charges_and_history_retained": True,
+    }
+    # The clock's twentieth round is not a round of the user's count: a comparison before round 19 is chosen, of one task.
+    assert (step["round"], step["known_as"], step["date"]) == (20, "the comparison before round 19", "2026-11-24")
+    assert step["tasks"] == ["libero_goal_swap:0"] and step["plans"] == ["drawer-collection"]
+    assert step["what_it_is"] == "a_four_case_comparison_before_the_round_19_objective_is_chosen"
+    assert step["question"] == "whether_checking_earlier_placements_first_saves_meaningful_time_while_preserving_task_quality"
+    # No actor session; the models, the cap and the ledger as they were.
+    assert step["a_new_actor_session"] == "not_opened" and step["model_sessions"] == 0
+    assert step["implementation_model"] == {"model": "claude-fable-5-2", "effort": "xhigh"}
+    assert step["experimental_actor"] == {"model": "claude-opus-5-5", "effort": "xhigh", "route": "the_existing_team_subscription"}
+    assert step["cumulative_token_limit"] == 15_000_000 == shipped["closed_loop"]["planner_continuation"]["cumulative_token_limit"]
+    assert step["same_shared_ledger"] is True and step["balance_entering_the_round"] == 2_181_703
+    assert step["generative_model_calls_during_episodes"] is False
+    # Round 18 and what stays deferred.
+    assert step["round_18"] == "committed_in_two_scoped_commits_with_the_historical_results_preserved"
+    assert len(step["deferred_and_unscheduled"]) == 2 and len(step["objectives_deferred_for_now"]) == 3
+    # The two policies and who wrote the second.
+    assert step["policies"] == {
+        "direct_regeneration": "frozen_round_18_as_shipped",
+        "earlier_candidates_first": "the_eligible_earlier_placements_checked_in_their_original_order_under_one_predefined_shortlist_rule_then_round_18_regeneration_if_needed",
+    }
+    assert step["earlier_candidates_first_is_written_by"] == "the_operator_as_an_engineering_variant_of_frozen_round_18_not_an_actor_revision"
+    # The four cases, the rule and what neither policy is given.
+    assert len(step["cases"]) == 4 and step["registered_before_timing"] == "the_early_hit_selection_rule"
+    assert step["original_ranking"] == "for_the_held_bottle_in_the_actual_pre_pickup_state"
+    assert step["original_destination"] == "skipped_if_public_evidence_already_establishes_that_it_failed"
+    assert step["the_host_may"] == "verify_that_the_case_qualifies"
+    assert step["neither_policy_receives"] == ["the_feasibility_labels", "the_rank_of_the_first_usable_placement"]
+    assert step["both_policies_start_from"] == "the_same_held_state_snapshot_with_identical_observations_arm_pose_starting_caches_planner_settings_and_limits"
+    assert step["candidates_from_hypothetical_later_search_states"] == "kept_separate"
+    # What is timed and what is charged.
+    assert step["wall_clock_times_from_handoff"] == [
+        "time_to_select_the_next_task_action",
+        "time_until_curobo_validates_both_the_carried_approach_and_the_descent_to_the_selected_placement",
+    ]
+    assert step["charged"] == ["screening", "failed_checks", "retries", "fallback"]
+    assert step["also_recorded"] == ["the_rank_actually_reached", "ik_call_counts", "curobo_call_counts"]
+    assert step["run_order"] == "alternated" and step["timings"] == "repeated_to_show_variability"
+    # The execution and how it is reported.
+    assert step["then"] == "each_policys_choice_is_executed_through_the_original_task"
+    assert step["compared_in_execution"] == ["stable_release", "object_protection_throughout", "goal_completion", "correct_declaration", "remaining_control_steps"]
+    assert step["the_four_paired_comparisons"] == "reported_separately"
+    assert step["their_average"] == "cannot_tell_how_often_the_benefit_would_occur_in_practice"
+    assert step["after_the_measurements"] == "a_recommendation_whether_candidate_reuse_deserves_round_19"
+    assert step["user_notified_before"] == ["solver_services", "gpu_runs"]
+    # The engineering of the comparison: a clock of the host, nothing a program or a record of the public side holds.
+    assert step["engineering_of_this_comparison"] == ["a_host_only_wall_clock_of_every_public_row_written_beside_the_record"]
+    assert step["wall_clock_times_are_in_a_public_record_or_a_bundle"] is False
+    assert step["engineering_changes_the_collision_model"] is False and step["a_change_or_a_fault_is_in_a_public_record_or_a_bundle"] is False
+    assert step["per_episode_limits"] == shipped["closed_loop"]["planner_continuation"]["per_episode_limits"]
+    assert step["limits_equal_for_compared_bundles"] is True and step["session_started_by_a_bundle"] is False
+    # Round 18's terms stay as they were registered.
+    assert shipped["closed_loop"]["planner_continuation"]["round"] == 19 and shipped["closed_loop"]["planner_continuation"]["known_as"] == "18"

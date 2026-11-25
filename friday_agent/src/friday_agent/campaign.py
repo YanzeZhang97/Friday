@@ -467,6 +467,25 @@ APPROVED_W0: Mapping[str, Any] = MappingProxyType(
                     "previous_clock_preserved": True,
                     "charges_and_history_retained": True,
                 },
+                # The user's instruction of 2026-11-24 to Agent B after the review of round 18 (PROJECT.md D66; in full in
+                # docs/agents/agent-b.md B-0113): before a round 19 is chosen, a comparison of four cases
+                # (`closed_loop.earlier_placements_first`): the eligible earlier placements checked first against round
+                # 18's direct regeneration, both frozen, timed from the hand-off and executed through the original
+                # task. No actor session. It is not a round of the user's count; the development clock counts it as
+                # its twentieth, on the terms of the rounds before it (eight hours, twenty-six episodes), for the
+                # operator's readiness runs of the two bundles and of the cases. Every earlier window and charge
+                # stays in the ledger as it is. Registered before collection.
+                {
+                    "round": 20,
+                    "date": "2026-11-24",
+                    "hours": 8,
+                    "development_episodes": 26,
+                    "starts_at": "earlier_of_first_actor_session_or_development_reset_after_readiness_checkpoint",
+                    "preparation_counts": False,
+                    "waiting_counts_once_started": True,
+                    "previous_clock_preserved": True,
+                    "charges_and_history_retained": True,
+                },
             ],
         },
         # Runbook, section 4 (the table of limits), kept by the instruction of 2026-11-14, item 4: after
@@ -1702,6 +1721,126 @@ APPROVED_W0: Mapping[str, Any] = MappingProxyType(
                     "evaluation_version_3_of_the_effects_on_objects_in_a_version_of_its_own",
                     "a_registered_change_that_moves_several_standing_things_at_one_step_while_the_hand_is_under_way",
                 ],
+                "engineering_changes_the_collision_model": False,
+                "a_change_or_a_fault_is_in_a_public_record_or_a_bundle": False,
+                "per_episode_limits": {
+                    "step_budget": 4500,
+                    "perception_requests_per_episode": 450,
+                },
+                "limits_equal_for_compared_bundles": True,
+                "session_started_by_a_bundle": False,
+            },
+            # The user's instruction of 2026-11-24 to Agent B after the review of round 18 (PROJECT.md D66; in full in
+            # docs/agents/agent-b.md B-0113): "Run a four-case comparison before choosing the Round 19 objective. I'd
+            # like to know whether checking earlier placements first saves meaningful time while preserving task
+            # quality." Two policies from the same held-state snapshot: the eligible earlier placements of the held
+            # bottle checked first, in their original order under one predefined shortlist rule, with round 18's
+            # regeneration as the fallback (an engineering variant written by the operator; no actor session is
+            # opened), and frozen round 18 as shipped. Two cumulative wall-clock times from the hand-off, the rank
+            # reached and the solver calls are recorded; then each policy's choice is executed through the original
+            # task. What the host verifies of a case, the feasibility labels and the rank of the first usable
+            # placement reach neither policy.
+            "earlier_placements_first": {
+                "round": 20,
+                "known_as": "the comparison before round 19",
+                "date": "2026-11-24",
+                "tasks": [
+                    "libero_goal_swap:0",
+                ],
+                "plans": [
+                    "drawer-collection",
+                ],
+                "what_it_is": "a_four_case_comparison_before_the_round_19_objective_is_chosen",
+                "question": "whether_checking_earlier_placements_first_saves_meaningful_time_while_preserving_task_quality",
+                "a_new_actor_session": "not_opened",
+                "model_sessions": 0,
+                "previous_settings": "kept_unless_explicitly_changed",
+                "previous_experiment_records": "kept_intact",
+                "round_18": "committed_in_two_scoped_commits_with_the_historical_results_preserved",
+                "deferred_and_unscheduled": [
+                    "the_cross_surface_scene_change_for_the_cabinet_top_task",
+                    "detailed_collision_diagnostics_identifying_what_a_rejected_path_collided_with",
+                ],
+                "objectives_deferred_for_now": [
+                    "no_free_placement_after_handoff",
+                    "motion_requests_remaining_unanswered_after_the_skill_ends",
+                    "a_cabinet_top_handoff",
+                ],
+                "implementation_model": {
+                    "model": "claude-fable-5-2",
+                    "effort": "xhigh",
+                },
+                "experimental_actor": {
+                    "model": "claude-opus-5-5",
+                    "effort": "xhigh",
+                    "route": "the_existing_team_subscription",
+                },
+                "other_offline_experimental_roles": {
+                    "model": "claude-opus-5-5",
+                    "effort": "xhigh",
+                },
+                "cumulative_token_limit": 15000000,
+                "same_shared_ledger": True,
+                "balance_entering_the_round": 2181703,
+                "generative_model_calls_during_episodes": False,
+                "policies": {
+                    "direct_regeneration": "frozen_round_18_as_shipped",
+                    "earlier_candidates_first": "the_eligible_earlier_placements_checked_in_their_original_order_under_one_predefined_shortlist_rule_then_round_18_regeneration_if_needed",
+                },
+                "earlier_candidates_first_is_written_by": "the_operator_as_an_engineering_variant_of_frozen_round_18_not_an_actor_revision",
+                "cases": [
+                    "a_new_single_bottle_early_hit_in_which_at_least_one_of_the_first_two_eligible_earlier_placements_is_still_feasible_from_the_held_pose",
+                    "the_existing_single_bottle_case_in_which_an_earlier_placement_survives_further_down_the_ranking",
+                    "the_existing_single_bottle_case_in_which_all_earlier_placements_have_become_occupied",
+                    "the_existing_double_bottle_case_in_which_the_first_placement_can_affect_the_second_bottle_and_the_drawer",
+                ],
+                "registered_before_timing": "the_early_hit_selection_rule",
+                "original_ranking": "for_the_held_bottle_in_the_actual_pre_pickup_state",
+                "original_destination": "skipped_if_public_evidence_already_establishes_that_it_failed",
+                "the_host_may": "verify_that_the_case_qualifies",
+                "neither_policy_receives": [
+                    "the_feasibility_labels",
+                    "the_rank_of_the_first_usable_placement",
+                ],
+                "both_policies_start_from": "the_same_held_state_snapshot_with_identical_observations_arm_pose_starting_caches_planner_settings_and_limits",
+                "candidates_from_hypothetical_later_search_states": "kept_separate",
+                "wall_clock_times_from_handoff": [
+                    "time_to_select_the_next_task_action",
+                    "time_until_curobo_validates_both_the_carried_approach_and_the_descent_to_the_selected_placement",
+                ],
+                "charged": [
+                    "screening",
+                    "failed_checks",
+                    "retries",
+                    "fallback",
+                ],
+                "also_recorded": [
+                    "the_rank_actually_reached",
+                    "ik_call_counts",
+                    "curobo_call_counts",
+                ],
+                "run_order": "alternated",
+                "timings": "repeated_to_show_variability",
+                "then": "each_policys_choice_is_executed_through_the_original_task",
+                "compared_in_execution": [
+                    "stable_release",
+                    "object_protection_throughout",
+                    "goal_completion",
+                    "correct_declaration",
+                    "remaining_control_steps",
+                ],
+                "the_four_paired_comparisons": "reported_separately",
+                "their_average": "cannot_tell_how_often_the_benefit_would_occur_in_practice",
+                "after_the_measurements": "a_recommendation_whether_candidate_reuse_deserves_round_19",
+                "if_direct_regeneration_remains_competitive_even_in_the_early_hit_case": "it_is_retained_as_the_default",
+                "user_notified_before": [
+                    "solver_services",
+                    "gpu_runs",
+                ],
+                "engineering_of_this_comparison": [
+                    "a_host_only_wall_clock_of_every_public_row_written_beside_the_record",
+                ],
+                "wall_clock_times_are_in_a_public_record_or_a_bundle": False,
                 "engineering_changes_the_collision_model": False,
                 "a_change_or_a_fault_is_in_a_public_record_or_a_bundle": False,
                 "per_episode_limits": {
