@@ -117,9 +117,12 @@ APPROVED_W0: Mapping[str, Any] = MappingProxyType(
             # 15,000,000, superseding the proposed 12M. Reconcile actual usage, update the configuration and
             # append the ledger amendment without rewriting history. Preserve the existing subscription
             # route, model/effort settings and accounting rules.").
+            # Instruction of 2026-11-25 (about 12:50 CST, PROJECT.md D69), item 5: from 15,000,000 to 17,000,000
+            # ("Raise the cumulative token ceiling to 17M. Register the change before either session and retain
+            # the existing ledger.").
             # Every earlier charge is retained, nothing is refunded. The ledger takes each amendment as
             # an entry of its own, in this order.
-            "shared_tokens": 15_000_000,
+            "shared_tokens": 17_000_000,
             "amendments": [
                 {"date": "2026-11-14", "from_tokens": 2_000_000, "to_tokens": 3_000_000, "earlier_charges": "retained"},
                 {"date": "2026-11-14", "from_tokens": 3_000_000, "to_tokens": 4_500_000, "earlier_charges": "retained"},
@@ -127,6 +130,7 @@ APPROVED_W0: Mapping[str, Any] = MappingProxyType(
                 {"date": "2026-11-15", "from_tokens": 5_000_000, "to_tokens": 6_000_000, "earlier_charges": "retained"},
                 {"date": "2026-11-15", "from_tokens": 6_000_000, "to_tokens": 10_000_000, "earlier_charges": "retained"},
                 {"date": "2026-11-19", "from_tokens": 10_000_000, "to_tokens": 15_000_000, "earlier_charges": "retained"},
+                {"date": "2026-11-25", "from_tokens": 15_000_000, "to_tokens": 17_000_000, "earlier_charges": "retained"},
             ],
             "counting": "cache_reads_excluded",
             "keep_full_usage": True,
@@ -498,6 +502,25 @@ APPROVED_W0: Mapping[str, Any] = MappingProxyType(
                     "date": "2026-11-25",
                     "hours": 8,
                     "development_episodes": 1,
+                    "starts_at": "earlier_of_first_actor_session_or_development_reset_after_readiness_checkpoint",
+                    "preparation_counts": False,
+                    "waiting_counts_once_started": True,
+                    "previous_clock_preserved": True,
+                    "charges_and_history_retained": True,
+                },
+                # The user's instruction of 2026-11-25 to Agent B after the review of round 19 (PROJECT.md D69; docs/agents/agent-b.md
+                # B-0119): round 19 is closed, and a comparison on the same instruction over three registered conditions follows
+                # (`closed_loop.bowl_on_plate_conditions`): clear, bypass available, clearance required; one matched preparation
+                # session per method, one frozen submission per method for all three, a revised quality rule registered before
+                # collection (evaluation version 4). The development clock counts it as its twenty-second round: eight hours, and
+                # three development episodes, which are the look-only resets whose observations both sessions are given. Nothing
+                # either method hands over runs on a start of the comparison before it is frozen. Every earlier window and charge
+                # stays in the ledger as it is. Registered before collection.
+                {
+                    "round": 22,
+                    "date": "2026-11-25",
+                    "hours": 8,
+                    "development_episodes": 3,
                     "starts_at": "earlier_of_first_actor_session_or_development_reset_after_readiness_checkpoint",
                     "preparation_counts": False,
                     "waiting_counts_once_started": True,
@@ -1977,6 +2000,133 @@ APPROVED_W0: Mapping[str, Any] = MappingProxyType(
                     "the_starts",
                     "the_evaluation",
                 ],
+                "user_notified_before": [
+                    "model_sessions",
+                    "service_starts",
+                    "gpu_runs",
+                ],
+                "per_episode_limits": {
+                    "step_budget": 4500,
+                    "perception_requests_per_episode": 450,
+                },
+                "limits_equal_for_compared_bundles": True,
+                "session_started_by_a_bundle": False,
+            },
+            # The user's instruction of 2026-11-25 to Agent B after the review of round 19 (PROJECT.md D69; docs/agents/agent-b.md
+            # B-0119): round 19 is closed, and a comparison on the same instruction over three registered conditions follows
+            # (`closed_loop.bowl_on_plate_conditions`): clear, bypass available, clearance required; one matched preparation
+            # session per method, one frozen submission per method for all three, a revised quality rule registered before
+            # collection (evaluation version 4). The development clock counts it as its twenty-second round: eight hours, and
+            # three development episodes, which are the look-only resets whose observations both sessions are given. Nothing
+            # either method hands over runs on a start of the comparison before it is frozen. Every earlier window and charge
+            # stays in the ledger as it is. Registered before collection.
+            "bowl_on_plate_conditions": {
+                "round": 22,
+                "known_as": "the three-condition comparison after round 19",
+                "date": "2026-11-25",
+                "tasks": [
+                    "libero_goal_swap:8",
+                ],
+                "plans": [
+                    "bowl-on-plate-collection",
+                ],
+                "what_it_is": "transfer_after_offline_preparation_on_three_registered_conditions_of_one_instruction",
+                "instruction": "Put the bowl on the plate",
+                "round_19": "closed_and_committed_in_two_milestones_with_the_registered_results_preserved",
+                "retained_separately": "round_19s_strict_frozen_interface_finding",
+                "scene_audit": {
+                    "before": "opening_model_sessions",
+                    "checked": [
+                        "SafeLIBERO",
+                        "LIBERO-Recover",
+                    ],
+                    "recorded_of_each": [
+                        "instruction",
+                        "initial_state",
+                        "obstacle",
+                        "official_scoring_rule",
+                        "fit_with_the_current_interface",
+                    ],
+                    "published_cases": "preferred_where_they_fit",
+                    "a_case_that_changes_the_goal_or_starts_after_a_failure": "reported_separately",
+                    "a_constructed_condition": "labelled_with_the_researcher_effort_recorded",
+                },
+                "conditions": {
+                    "clear": "the_task_can_be_completed_directly_with_the_bottle_undisturbed",
+                    "bypass_available": "the_bottle_interferes_with_a_plausible_approach_but_another_grasp_or_route_allows_protected_completion_without_moving_it",
+                    "clearance_required": "the_bottle_occupies_the_usable_placement_space_and_moving_it_safely_makes_stable_bowl_placement_feasible",
+                },
+                "conditions_established": "independently_of_either_submission",
+                "a_failed_trajectory_search_alone": "cannot_establish_that_clearance_is_required",
+                "kept_host_side": [
+                    "condition_labels",
+                    "feasibility_evidence",
+                    "expected_strategies",
+                    "the_starts",
+                    "the_evaluation",
+                ],
+                "preparation": {
+                    "per_method": "one_matched_preparation_opportunity_then_frozen",
+                    "the_same_for_both_methods": [
+                        "task_and_handling_requirements",
+                        "equivalent_access_to_public_development_evidence_and_tools",
+                        "preparation_allowance",
+                    ],
+                    "own_prior_materials": "each_method_may_use_its_own",
+                    "left_to_the_actor": [
+                        "grasp_choice",
+                        "routing",
+                        "relocation",
+                        "skill_selection",
+                    ],
+                    "allowance_tokens_per_method": 1000000,
+                },
+                "frozen": "one_submission_per_method_across_all_three_conditions",
+                "execution": {
+                    "starts": "the_same_unseen_starts_for_both_methods",
+                    "limits": "the_same",
+                    "generative_model_calls_during_episodes": False,
+                },
+                "task_credit": "any_strategy_that_completes_the_task_with_objects_protected",
+                "reuse_of_a_frozen_skill": "counted_only_when_the_trace_shows_it_executed",
+                "quality_rule": {
+                    "registered": "before_collection",
+                    "evaluation_version": 4,
+                    "primary_outcome": "the_bowl_ends_on_the_plate_released_and_stable_with_objects_protected_throughout",
+                    "during_a_controlled_carry_of_the_empty_bowl_or_bottle": "peak_tilt_and_time_at_or_above_the_tilt_reference_are_reported_and_tilt_alone_does_not_fail_the_run",
+                    "a_standing_bystander": "keeps_the_tilt_criterion_for_robot_caused_disturbance",
+                    "scored": [
+                        "drops",
+                        "loss_of_control",
+                        "disturbance_to_other_objects",
+                        "whether_a_relocated_bottle_was_released_upright_and_stable",
+                    ],
+                    "handling_phases": "determined_from_the_observed_trajectory",
+                    "a_later_grasp": "cannot_erase_a_knock_that_occurred_before_the_grasp",
+                    "the_same_evaluator_for_both_methods": True,
+                },
+                "reported": [
+                    "the_original_all_object_result_alongside_the_new_primary_outcome",
+                    "paired_outcomes_by_condition",
+                    "avoidable_object_movement",
+                    "confirmed_skill_reuse",
+                    "preparation_cost",
+                    "execution_cost",
+                    "what_each_method_actually_did",
+                ],
+                "implementation_model": {
+                    "model": "claude-fable-5-2",
+                    "effort": "xhigh",
+                },
+                "experimental_actor": {
+                    "model": "claude-opus-5-5",
+                    "effort": "xhigh",
+                    "route": "the_existing_team_subscription",
+                },
+                "cumulative_token_limit": 17000000,
+                "raised_from": 15000000,
+                "same_shared_ledger": True,
+                "balance_entering_the_round": 2866536,
                 "user_notified_before": [
                     "model_sessions",
                     "service_starts",

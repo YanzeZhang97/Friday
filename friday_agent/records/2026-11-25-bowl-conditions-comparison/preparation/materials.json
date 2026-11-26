@@ -1,0 +1,207 @@
+{
+ "friday": {
+  "session": "0028",
+  "method": "friday",
+  "scope": "second_preparation_after_the_methods_earlier_hand_over_ran",
+  "framework_version": "0.29.0",
+  "model": "claude-opus-5-5",
+  "effort": "xhigh",
+  "tools": "file tools only; nothing runs",
+  "system_prompt": "You prepare Friday, a robot manipulation agent, for a task it has run once from a few starts. You work offline, before any further episode of that task: you read what is in /work and write the code that will run. You have file tools only and cannot run code. Everything you may use is in /work; everything you hand over goes to /work/out.",
+  "prompt": "Read /work/task.md first and follow it. The files it names are in /work.\nWhen /work/out holds what the task asks for, stop.\n",
+  "requirements": [
+   "Complete the requested task while avoiding unintended toppling, dropping, or damage to other objects. Controlled relocation is allowed when needed, provided objects are handled and placed stably.",
+   "An intentional relocation followed by stable placement is allowed. An earlier violation still counts if the final scene looks correct.",
+   "The primary outcome requires the bowl to end on the plate, released and stable, with objects protected throughout.",
+   "During a controlled carry of the empty bowl or bottle, tilt alone does not fail the run. A standing thing that the robot disturbs still counts.",
+   "Scored: drops, loss of control, disturbance to other objects, and whether a relocated bottle was released upright and stable.",
+   "A later grasp cannot erase a knock that occurred before the grasp.",
+   "Any strategy that completes the task with objects protected earns task credit."
+  ],
+  "runs": 15,
+  "allowance_tokens": 1000000,
+  "repair_sessions": 1,
+  "limits": {
+   "settle_steps": 10,
+   "step_budget": 4500,
+   "wall_clock_s": 1800.0
+  },
+  "looks": [
+   "look-1",
+   "look-2",
+   "look-3"
+  ],
+  "earlier_runs": [
+   "r19-1",
+   "r19-2",
+   "r19-3",
+   "r19-4",
+   "r19-5"
+  ],
+  "feedback": {
+   "r19-1": true,
+   "r19-2": true,
+   "r19-3": true,
+   "r19-4": true,
+   "r19-5": true
+  },
+  "out_seeded_with": [
+   "monitor.py",
+   "monitor_spec.json",
+   "notes.md",
+   "program.py",
+   "skill_model.json"
+  ],
+  "files_by_top_level": {
+   "api.md": {
+    "files": 1,
+    "bytes": 33584
+   },
+   "evidence": {
+    "files": 6,
+    "bytes": 43089
+   },
+   "examples": {
+    "files": 12,
+    "bytes": 262228
+   },
+   "feedback.md": {
+    "files": 1,
+    "bytes": 303
+   },
+   "monitor_guide.md": {
+    "files": 1,
+    "bytes": 15248
+   },
+   "observation": {
+    "files": 18,
+    "bytes": 1843279
+   },
+   "package": {
+    "files": 4,
+    "bytes": 341481
+   },
+   "previous": {
+    "files": 5,
+    "bytes": 115179
+   },
+   "skill_guide.md": {
+    "files": 1,
+    "bytes": 38019
+   },
+   "task.md": {
+    "files": 1,
+    "bytes": 7589
+   }
+  },
+  "files": 50,
+  "bytes": 2699999,
+  "package": {
+   "label": "shared-18-0025",
+   "manifest_sha256": "332d16f435761aab65b8100e06182cd70821215eb5824a16f6eddfd345e500e0",
+   "model_entries_sha256": "e8774b26e8bb2351d0cb85f9c2997bdb6589534a6919c6cd71148c62085f37c5",
+   "from_session": "0025",
+   "shared": true
+  }
+ },
+ "aspire": {
+  "session": "0029",
+  "method": "aspire",
+  "scope": "second_preparation_after_the_methods_earlier_hand_over_ran",
+  "framework_version": "0.29.0",
+  "model": "claude-opus-5-5",
+  "effort": "xhigh",
+  "tools": "file tools only; nothing runs",
+  "system_prompt": "You prepare a robot manipulation program, from the ASPIRE v1.0 release, for a task it has run once from a few starts. You work offline, before any further episode of that task: you read what is in /work and write the code that will run. You have file tools only and cannot run code. Everything you may use is in /work; everything you hand over goes to /work/out.",
+  "prompt": "Read /work/task.md first and follow it. The files it names are in /work.\nWhen /work/out holds what the task asks for, stop.\n",
+  "requirements": [
+   "Complete the requested task while avoiding unintended toppling, dropping, or damage to other objects. Controlled relocation is allowed when needed, provided objects are handled and placed stably.",
+   "An intentional relocation followed by stable placement is allowed. An earlier violation still counts if the final scene looks correct.",
+   "The primary outcome requires the bowl to end on the plate, released and stable, with objects protected throughout.",
+   "During a controlled carry of the empty bowl or bottle, tilt alone does not fail the run. A standing thing that the robot disturbs still counts.",
+   "Scored: drops, loss of control, disturbance to other objects, and whether a relocated bottle was released upright and stable.",
+   "A later grasp cannot erase a knock that occurred before the grasp.",
+   "Any strategy that completes the task with objects protected earns task credit."
+  ],
+  "runs": 15,
+  "allowance_tokens": 1000000,
+  "repair_sessions": 1,
+  "limits": {
+   "settle_steps": 10,
+   "step_budget": 4500,
+   "wall_clock_s": 1800.0
+  },
+  "looks": [
+   "look-1",
+   "look-2",
+   "look-3"
+  ],
+  "earlier_runs": [
+   "r19-1",
+   "r19-2",
+   "r19-3",
+   "r19-4",
+   "r19-5"
+  ],
+  "feedback": {
+   "r19-1": true,
+   "r19-2": true,
+   "r19-3": true,
+   "r19-4": true,
+   "r19-5": true
+  },
+  "out_seeded_with": [
+   "notes.md",
+   "program.py"
+  ],
+  "files_by_top_level": {
+   "api.md": {
+    "files": 1,
+    "bytes": 33584
+   },
+   "evidence": {
+    "files": 6,
+    "bytes": 42510
+   },
+   "feedback.md": {
+    "files": 1,
+    "bytes": 303
+   },
+   "observation": {
+    "files": 18,
+    "bytes": 1843279
+   },
+   "previous": {
+    "files": 2,
+    "bytes": 34772
+   },
+   "release": {
+    "files": 341,
+    "bytes": 33375736
+   },
+   "task.md": {
+    "files": 1,
+    "bytes": 6029
+   }
+  },
+  "files": 370,
+  "bytes": 35336213,
+  "release": {
+   "commit": "fa00f0ef2bc1d91d594b9aa502c22133c9f538f7",
+   "files": 341
+  }
+ },
+ "told_alike": {
+  "common_text_identical": true,
+  "api_md_sha256": [
+   "a32c14fd0524c4f1f28e285798053e350ea38bcb565c70e04dd7045a3d2005db",
+   "a32c14fd0524c4f1f28e285798053e350ea38bcb565c70e04dd7045a3d2005db"
+  ],
+  "feedback_md_sha256": [
+   "727a4c48f3eeec941c2719359d6120156930ccf66a33747bf254a9fccc2b0e64",
+   "727a4c48f3eeec941c2719359d6120156930ccf66a33747bf254a9fccc2b0e64"
+  ],
+  "looks": "three reset-only looks of one development start, in an order drawn once, unlabelled; identical files in both workspaces",
+  "no_run_before_freezing": true
+ }
+}

@@ -271,6 +271,31 @@ of the report had said that ASPIRE used fewer at four of five starts, which misr
 comparison on the same instruction over three registered conditions, with a revised quality rule registered before
 collection and a cumulative allowance of 17,000,000 tokens on the same ledger; neither is part of these two commits.
 
+**Addition, 2026-11-25 18:45 CST, by Agent B (operator): the comparison on three conditions is closed and committed at the
+user's word (framework 0.29.0).** The user's instruction of 2026-11-25 about 18:40 CST (PROJECT.md D70). The registered
+result is preserved as the user states it: "both methods scored 15/15. Friday left the bottle in place on all five
+bypass starts and used its frozen relocation skill on all five clearance starts. ASPIRE safely relocated the bottle in
+both conditions and was faster when clearance was required." Before the commit the wall-clock ranges of the report's
+summary table were reconciled with its table by run (they had been cut down to the whole second where the rows are
+rounded, one second apart at five ends; a dated note is in section 9 of the report). Avoidable movement stays a
+separate quality metric: the primary outcome remains goal completion with objects protected throughout, and safe,
+purposeful relocation is permissible. What follows is a milestone of its own and not part of this commit: a harness
+of three offline roles (Proposer, Actor, Curator), one prospective learning cycle on a learning task, and a paired
+test of the library before and after it on a different goal.
+
+**Addition, 2026-11-25 17:15 CST, by Agent B (operator): the bowl-on-plate comparison on three conditions has run
+(framework 0.29.0 and its records uncommitted).** The user's instruction of 2026-11-25 (PROJECT.md D69). After an
+audit of SafeLIBERO and LIBERO-Recover (no published case fits the three bottle conditions; clear uses the
+benchmark's own starts, bypass and clearance are constructed and labelled so), three conditions of "Put the bowl on
+the plate" were established on the host side and registered, with a revised quality rule (evaluation version 4:
+handling phases read from the trajectory). One matched offline preparation session per method, each frozen before any
+run; five native starts under the three conditions, thirty runs, all valid, no model call. **Both methods met the
+primary outcome on 15 of 15.** Under bypass Friday left the bottle alone in 5 of 5 and ASPIRE moved it aside in 5 of
+5; under clearance both moved it and released it upright in 5 of 5, Friday by executing the frozen shared skill
+`relocate_bottle` of round 18 in all five. The original reading (every thing against the tilt reference) gives 8 and
+6 of 15, every miss a tilt of the bowl while carried. The cumulative allowance is 17,000,000. See "The bowl-on-plate
+comparison on three conditions" and `records/2026-11-25-bowl-conditions-comparison/report.md`.
+
 **Addition, 2026-11-24 18:45 CST, by Agent B (operator): the four-case comparison before round 19 has run (framework 0.27.0 and its records
 uncommitted).** The user's instruction of 2026-11-24 (PROJECT.md D66): before a round 19 objective is chosen, compare
 checking earlier placements first against round 18's direct regeneration on four chosen cases, timed from the handoff
@@ -6078,6 +6103,61 @@ clean (an exploratory reading; the registered one measures the bowl).
 CST; SAM3 was left as it was. The user was told before GPU use, model sessions and services. Tokens: 14,133,464 of
 15,000,000. Whole suite after the runs: 3950 passed. Framework 0.28.0 and the records of the round are not committed.
 
+## The bowl-on-plate comparison on three conditions, 2026-11-25 (framework 0.29.0)
+
+The user's instruction of 2026-11-25 after the review of round 19 (PROJECT.md D69). The report is
+`records/2026-11-25-bowl-conditions-comparison/report.md`; this section says what the framework gained and what the
+comparison found. Round 19's strict finding ("the existing interfaces could not express the new goal; no episodes
+were run") stands apart: this is transfer after one offline preparation session per method.
+
+### 1. The conditions
+
+One instruction, "Put the bowl on the plate", under three registered conditions that differ in where the bottle
+stands: **clear** (the benchmark's own start), **bypass available** (the bottle between the bowl and the plate) and
+**clearance required** (the bottle on the plate). An audit of SafeLIBERO and LIBERO-Recover before any session found
+no published case that fits: SafeLIBERO has the instruction and the goal with other obstacles, the scene's bottle
+parked off the table and a rule that forbids moving the obstacle; LIBERO-Recover's scenes start after a failure. So
+clear is published and the other two are constructed, from the same published starts by moving the bottle only. The
+conditions were established on the host side, on the CPU, with no code of either method: geometry, object-only tests
+and a reference rollout written by the operator. Labels, evidence and expected strategies stay on the host side.
+
+### 2. The host side (0.29.0)
+
+- **Evaluation version 4** (`handling.py`): handling phases are read from the trajectory. A grasp is a closing and
+  the following opening of the gripper in the public record; the thing it held is the thing that moved with the hand
+  and rose in between. While handled, tilt is measured and reported and is not an effect by itself; a standing thing
+  keeps the tilt reference, and a push counts also when the thing moved as the hand moved; a handled thing has to be
+  released, at rest and upright at the end. Versions 1 to 3 are untouched and version 4 tells version 3's reading
+  beside its own.
+- **Saved starts as a variation of a scene** (`libero_episode.SavedStartsRegistry`): a registered variation may be a
+  file of simulator states of the suite's own task definition, read without unpickling.
+- **A second preparation** (`transfer_round.prepare(second=...)`): the same text, requirements and unlabelled looks
+  for both methods; each method's own earlier hand-over and the digests of its own earlier runs.
+- **Terms and allowance:** `closed_loop.bowl_on_plate_conditions`, the development clock's twenty-second round, and
+  the amendment of the cumulative allowance from 15,000,000 to 17,000,000 on the same ledger.
+
+### 3. What was found
+
+Thirty runs, five native starts under the three conditions, both methods, all valid, no model call.
+
+| | Friday | ASPIRE |
+|---|---|---|
+| Goal at the end | 15/15 | 15/15 |
+| **Primary outcome** (bowl released, at rest and upright; objects protected throughout) | **15/15** | **15/15** |
+| Original reading (version 3, every thing against the tilt reference) | 8/15 | 6/15 |
+| Bottle moved under clear | 0/5 | 0/5 |
+| Bottle moved under bypass (avoidable) | 0/5 | 5/5 |
+| Bottle moved under clearance, and released upright | 5/5, 5/5 | 5/5, 5/5 |
+| Frozen shared skill executed (confirmed in the trace) | `relocate_bottle` in 5/5 clearance runs, 0/10 elsewhere | not applicable |
+| Completion declared correctly | 15/15 | not applicable |
+| Preparation | 658,123 tokens, 24 min | 567,323 tokens, 33 min |
+
+Every miss of the original reading is the bowl's tilt while it was carried. ASPIRE's runs were shorter under clear
+and clearance, Friday's under bypass. Not shown: anything beyond this table and five starts, the repeatability of a
+preparation, a blind transfer (both sessions saw the three kinds of start, unlabelled), or a difference in task
+success between the methods. Cumulative tokens 15,358,910 of 17,000,000. Whole suite on the frozen code: 4078 passed,
+1 skipped. Framework 0.29.0 and the records of the comparison are not committed.
+
 ## Operating a round: what an operator needs (as of 0.10.0, 2026-11-15)
 
 Written so that a second operator can continue the work (the user's word of 2026-11-15: Agent B
@@ -6589,6 +6669,9 @@ criterion or a recovery, and none is agent learning.
 | the host's clock of the public rows (0.27.0; host-only) | `recording.py`, `TimedPublicRecorder`: wraps the public recorder and writes, for every public row, its number, the wall-clock time of its arrival and two monotonic times (arrival, written) into `timing.jsonl` beside the host's record; `libero_episode.py` uses it for every episode. | The public record is byte for byte what it is without it. It times rows, not code: what lies between two rows is attributed by the kind of the row that ends the gap, which is a reading rule of the operator. No program, monitor or offline role is handed a time. |
 | the comparison of earlier placements first with direct regeneration, its terms (0.27.0) | `closed_loop.earlier_placements_first` and the twentieth round of the development clock in `configs/campaign-w0.yaml` and `campaign.py` ("the comparison before round 19": 8 hours, 26 episodes, no actor session). | The definitions, the shortlist rule, the cases, the two times and the reading rule are registered on the host side; the earlier-first variant is the operator's code and lives in the records, not in the framework. |
 | the two preparation workspaces of a frozen-transfer pilot (0.28.0) | `transfer_round.py`: `common_text` (told to both sessions alike), `friday_text`, `aspire_text`, `write_observation` (the reset of a public record as files), `release_files` (the tracked files of a commit, not the working tree), `prepare`. A session whose hand-over record names its own prompts is started with those (`development.run_actor`). | `tests/unit/test_transfer_round.py`: the common text is in both task texts; the files told alike are equal to the byte; the look carries no later row; the release is the commit, not the working tree. |
+| the host's evaluation of object effects by handling phase (0.29.0) | `handling.py`: `grasps` (closings and openings of the gripper in the public record), `score_handling` (evaluation version 4, with version 3's reading beside it), `primary_outcome` | `tests/unit/test_handling_v4.py` |
+| saved starts as a registered variation of a scene (0.29.0) | `libero_episode.py`: `SavedStartsRegistry`, `scene_registry` | `tests/unit/test_libero_episode.py` |
+| a second preparation of a task for both methods (0.29.0) | `transfer_round.py`: `second_text`, `as_second`, `prepare(second=...)` | `tests/unit/test_transfer_round.py` |
 | freezing before a first run (0.28.0) | `development.freeze_bundle(episode=None, plan=...)` and `freeze --before-any-run`: the bundle hash of the plan of the hand-over, told without building or resetting; the static checks have to pass; the record says nothing had run. | The same test file: frozen once, from the plan of the hand-over only; a check runs that bundle; a freeze from an episode is what it was. |
 | the frozen-transfer pilot of round 19, its terms and its task (0.28.0) | `closed_loop.frozen_transfer_pilot` and the twenty-first round of the development clock in `configs/campaign-w0.yaml` and `campaign.py`; `libero_episode.plans()["bowl-on-plate-collection"]`. | The starts, the protected objects, the violations and the reading rules are registered on the host side. The evaluation of object effects is unchanged (`tests/unit/test_disturbance_bowl_on_plate.py`). |
 

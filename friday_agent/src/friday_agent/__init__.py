@@ -884,8 +884,41 @@ interface and the shared package of round 18 are what they were.
   (``tests/unit/test_disturbance_bowl_on_plate.py``).
 
 A bundle frozen under 0.27.0 is, under 0.28.0, the bundle it was.
+
+Version 0.29.0 (2026-11-25) is what a comparison on three registered
+conditions of one instruction needs on the host side (the user's instruction
+of 2026-11-25 to Agent B after the review of round 19, PROJECT.md D69).
+Nothing a program meets is changed.
+
+- **Evaluation version 4 of object effects** (:mod:`friday_agent.handling`):
+  "Determine handling phases from the observed trajectory." A grasp is read
+  from the gripper's own opening in the public record; the thing it held is
+  the thing that moved with the hand and rose between the closing and the
+  opening. While a thing is handled its tilt is measured and reported and is
+  not an effect by itself; a standing thing keeps the tilt reference, and a
+  push counts also when the thing moved as the hand moved, so "a later grasp
+  cannot erase a knock that occurred before the grasp". A handled thing has
+  to be released, at rest and upright at the end. Versions 1 to 3 are
+  untouched, no recorded evaluation is rewritten, and version 4 tells
+  version 3's reading beside its own.
+- **Saved starts as a registered variation of a scene**
+  (:class:`friday_agent.libero_episode.SavedStartsRegistry`): a variation may
+  be a file of simulator states of the suite's own definition of the task,
+  one row a start, so that a condition can be made from a benchmark's own
+  start by moving one thing. Read without unpickling; a plan restores them
+  only in the mode that restores saved states.
+- **A second preparation** (:func:`friday_agent.transfer_round.prepare` with
+  ``second``): both sessions are told the same task, the same requirements
+  and the same unlabelled looks; each has its own earlier hand-over, the
+  digests of the public records of its own runs, and what an actor is told
+  of an episode besides its record.
+- **The terms of the comparison** (``closed_loop.bowl_on_plate_conditions``;
+  the development clock's twenty-second round) and the amendment of the
+  cumulative allowance from 15,000,000 to 17,000,000 on the same ledger.
+
+A bundle frozen under 0.28.0 is, under 0.29.0, the bundle it was.
 """
 
-FRAMEWORK_VERSION = "0.28.0"
+FRAMEWORK_VERSION = "0.29.0"
 
 __all__ = ["FRAMEWORK_VERSION"]

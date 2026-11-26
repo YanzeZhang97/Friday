@@ -249,6 +249,8 @@ class EpisodePlan:
                 raise ValueError("a fault of an interface is of the planner that checks collisions: the plan names its backend")
         if self.init_mode not in INIT_MODES:
             raise ValueError(f"init_mode must be one of {INIT_MODES}")
+        if self.scene_variant is not None and Path(self.scene_variant).suffix == ".npy" and self.init_mode != "saved":
+            raise ValueError("a variation of the scene that is a file of saved starts is restored by a plan with init_mode saved")
         if not self.name or any(part in self.name for part in ("/", "\\", "..")) or self.name.startswith("."):
             raise ValueError("the name of a plan is one path component")
         if len(self.program_sha256) != 64 or any(c not in "0123456789abcdef" for c in self.program_sha256):
@@ -611,6 +613,59 @@ class SceneVariantRegistry:
         return getattr(self._inner, name)
 
 
+SAVED_STARTS_SUFFIX = ".npy"
+
+
+class SavedStartsRegistry:
+    """Upstream's task registry with the task's saved start states replaced by registered ones (framework 0.29.0).
+
+    The variation is a file of the host: an array of simulator states of the
+    suite's own definition of the task, one row a start, in the form the
+    suite's own saved states have. The task, its language, its goal and the
+    file the simulator is built from are the suite's; only where things
+    stand at the start differs. A plan that restores saved states
+    (``init_mode`` ``saved``) restores row ``(seed - 1) mod N`` of the file.
+    Upstream is not changed: its adapter takes any registry that resolves a
+    task and gives its saved states. The file is read without unpickling.
+    """
+
+    def __init__(self, inner: Any, starts: Path) -> None:
+        self._inner = inner
+        self._starts = Path(starts)
+        self._states: Any = None
+
+    def _load(self) -> Any:
+        if self._states is None:
+            import numpy as np
+
+            states = np.load(self._starts, allow_pickle=False)
+            if states.ndim != 2 or states.shape[0] < 1 or states.dtype != np.float64:
+                raise ValueError("saved starts are a two-dimensional array of float64 with one row a start")
+            self._states = states
+        return self._states
+
+    def resolve(self, *arguments: Any, **options: Any) -> Any:
+        return dataclasses.replace(self._inner.resolve(*arguments, **options), init_state_count=len(self._load()))
+
+    def get_init_states(self, *arguments: Any, **options: Any) -> Any:
+        states = self._load()
+        own = self._inner.get_init_states(*arguments, **options)
+        width = getattr(own, "shape", (0, 0))[1] if len(own) else states.shape[1]
+        if states.shape[1] != width:
+            raise ValueError(f"saved starts have {states.shape[1]} numbers a state; the suite's own have {width}")
+        return states
+
+    def __getattr__(self, name: str) -> Any:
+        return getattr(self._inner, name)
+
+
+def scene_registry(inner: Any, variant: Path) -> Any:
+    """The registry of a registered variation of the scene: saved starts (an array file) or another definition file."""
+    if Path(variant).suffix == SAVED_STARTS_SUFFIX:
+        return SavedStartsRegistry(inner, Path(variant))
+    return SceneVariantRegistry(inner, Path(variant))
+
+
 def real_adapter(plan: EpisodePlan, *, sink: Any, recorder: Any, monitors: tuple = ()) -> tuple[Any, Any]:
     """The gated adapter on upstream's ``OffScreenRenderEnv`` and the task of the plan.
 
@@ -622,7 +677,7 @@ def real_adapter(plan: EpisodePlan, *, sink: Any, recorder: Any, monitors: tuple
 
     registry: Any = LiberoSuiteRegistry()
     if plan.scene_variant is not None:
-        registry = SceneVariantRegistry(registry, plan.scene_variant)
+        registry = scene_registry(registry, plan.scene_variant)
     metadata = registry.resolve(plan.suite, plan.task_id)
     if metadata.task_name != plan.task_name:
         raise PlanRefused((f"task_registry_differs:{metadata.task_name}",))

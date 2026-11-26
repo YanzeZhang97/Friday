@@ -1,0 +1,53 @@
+{
+ "what": "The two submissions frozen in the bowl-on-plate comparison on three conditions: digests and the files that hold them; nothing of a start or an evaluation.",
+ "written": "2026-11-25 15:12 CST, by Agent B (operator; PROJECT.md D69)",
+ "friday": {
+  "label": "bowl-conditions-friday",
+  "session": "0028",
+  "bundle_hash": "d401a778416eef64efba63faada3dd5ad2c82d8fff2f702506a0a62d607b4e22",
+  "framework_version": "0.29.0",
+  "frozen_before_any_run": true,
+  "program_sha256": "8d4636a2e73710e47b4cc94efccc1485b857371cc7f13cc62353cfead4ce1f50",
+  "skill_model_sha256": "e5732e16d62d1825f22ed2f53a6fd68657ddfc391a2acddc26520a1f98090197",
+  "monitor_source_sha256": "7fb47beea0116a9d386c666bb180cc359f27614d7929a1c609c5ab4e479c05b5",
+  "monitor_spec_sha256": "f76b90d0c7d8ddefbd2e36e1d5aaf2574479f4ed394ffe404601ce285a265b5d",
+  "package": {
+   "label": "shared-18-0025",
+   "manifest_sha256": "332d16f435761aab65b8100e06182cd70821215eb5824a16f6eddfd345e500e0",
+   "model_entries_sha256": "e8774b26e8bb2351d0cb85f9c2997bdb6589534a6919c6cd71148c62085f37c5",
+   "name": "standing_bottle_relocation",
+   "shared": true
+  },
+  "search_bounds": {
+   "initial_candidates": 3,
+   "max_candidates": 6,
+   "max_depth": 5,
+   "max_execution_attempts": 6,
+   "max_expansions": 120,
+   "max_focus_observations": 2,
+   "max_perception_calls": 120,
+   "max_revisions": 2,
+   "max_solver_calls": 360,
+   "tie_margin": 0.05,
+   "widen_below": 0.5
+  },
+  "search_policy": {
+   "max_validations": 12,
+   "version": 2
+  },
+  "motion_backend": "curobo"
+ },
+ "aspire": {
+  "label": "bowl-conditions-aspire",
+  "session": "0029",
+  "bundle_hash": "5f215b2276b43e43e5e6d865cd2c1c1e55e302baa58417c84526b8475caac3e1",
+  "framework_version": "0.29.0",
+  "frozen_before_any_run": true,
+  "program_sha256": "d2107502bfdfe9d031a5eca04339011e01b90289d9b87f4469334400977b77c8",
+  "search_policy": {
+   "max_validations": 12,
+   "version": 2
+  },
+  "motion_backend": "curobo"
+ }
+}

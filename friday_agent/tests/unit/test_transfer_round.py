@@ -5,6 +5,7 @@ from __future__ import annotations
 import hashlib
 import json
 import subprocess
+from pathlib import Path
 
 import numpy as np
 import pytest
@@ -285,3 +286,89 @@ def test_a_freeze_from_an_episode_is_what_it_was(tmp_path):
     frozen = development.freeze_bundle(stage.where, session="0001", episode="drawer-dev-0004", by="Agent A", note="n")
 
     assert frozen["episode"] == "drawer-dev-0004" and frozen["bundle_hash"] == "b" * 64 and "frozen_before_any_run" not in frozen
+
+
+# ------------------------------------------------------------------------------- a second preparation (framework 0.29.0)
+# The user's instruction of 2026-11-25 (PROJECT.md D69): "Give both methods one matched preparation opportunity, then
+# freeze. ... Give the actors the same task and handling requirements, equivalent access to public development evidence
+# and tools, and the same preparation allowance. Each method may use its own prior materials."
+def released(tmp_path):
+    repository, commit = release(tmp_path)[:2]
+    return {"repository": repository, "commit": commit}
+
+
+def second_material(tmp_path, monkeypatch, method):
+    """Three looks, the method's earlier hand-over, and the public records of two of its runs (digests stubbed)."""
+    from friday_agent import evidence
+
+    def digests(directory, sources, **_):
+        for name in sources:
+            (directory / f"{name}.json").write_text(json.dumps({"episode": name}))
+        (directory / "index.md").write_text("".join(f"- {name}\n" for name in sources))
+        return list(sources)
+
+    monkeypatch.setattr(evidence, "write_digests", digests)
+    previous = tmp_path / "earlier" / method / "actor_out"
+    previous.mkdir(parents=True)
+    for name in (transfer_round.FRIDAY_OUT if method == "friday" else transfer_round.ASPIRE_OUT):
+        (previous / name).write_text(f"# what {method} ran before: {name}\n")
+    return {
+        "looks": {f"look-{index}": public_record(tmp_path / "public" / f"look-{index}-{method}") for index in (1, 2, 3)},
+        "previous": previous,
+        "evidence": {"r19-1": tmp_path / "public" / "run-1", "r19-2": tmp_path / "public" / "run-2"},
+        "feedback": {"r19-1": True, "r19-2": False},
+    }
+
+
+def test_a_second_preparation_tells_both_methods_the_same_and_gives_each_its_own_earlier_hand_over(tmp_path, monkeypatch):
+    friday = prepared(tmp_path / "f", "friday", friday=friday_material(tmp_path / "f"), second=second_material(tmp_path / "f", monkeypatch, "friday"))
+    aspire = prepared(tmp_path / "a", "aspire", aspire=released(tmp_path / "a"), second=second_material(tmp_path / "a", monkeypatch, "aspire"))
+    texts = {}
+    for told in (friday, aspire):
+        work = Path(told["workspace"])
+        text = (work / "task.md").read_text()
+        texts[told["method"]] = text
+        assert text.startswith("# A second preparation of a task") and "has not been run" not in text
+        # The same looks, each a reset alone; the method's own earlier hand-over, also in out for it to change.
+        assert sorted(path.name for path in (work / "observation").iterdir()) == ["look-1", "look-2", "look-3"]
+        assert all((work / "observation" / name / "observation.md").is_file() for name in ("look-1", "look-2", "look-3"))
+        handed = transfer_round.FRIDAY_OUT if told["method"] == "friday" else transfer_round.ASPIRE_OUT
+        assert sorted(path.name for path in (work / "previous").iterdir()) == sorted(handed) == told["out_seeded"]
+        assert (work / "out" / "program.py").read_text() == (work / "previous" / "program.py").read_text()
+        # The digests of its own runs and what an actor is told of an episode besides its record.
+        assert sorted(path.name for path in (work / "evidence").iterdir()) == ["index.md", "r19-1.json", "r19-2.json"]
+        assert (work / "feedback.md").read_text().splitlines()[2:] == [
+            "- Run r19-1: at its end the task was completed.",
+            "- Run r19-2: at its end the task was not completed.",
+        ]
+        record = json.loads((tmp_path / told["method"][0] / "host_only" / "dev" / told["method"] / "handover.json").read_text())
+        assert record["scope"] == "second_preparation_after_the_methods_earlier_hand_over_ran"
+        assert [entry["text"] for entry in record["requirements"]] == [*transfer_round.REQUIREMENTS, *transfer_round.REQUIREMENTS_SECOND]
+        assert record["session_prompts"]["system"] == transfer_round.SYSTEM_SECOND[told["method"]] and record["looks"] == ["look-1", "look-2", "look-3"]
+    # What is told alike is told in the same words: everything before each method's own material.
+    cut = "## What you are given"
+    assert texts["friday"].split(cut)[0] == texts["aspire"].split(cut)[0]
+    assert "The primary outcome requires the bowl to end on the plate, released and stable" in texts["aspire"]
+    assert "A later grasp cannot erase a knock that occurred before the grasp." in texts["friday"]
+
+
+def test_the_text_of_a_second_preparation_names_no_condition_no_remedy_and_no_value_of_the_evaluation():
+    text = transfer_round.second_text(
+        language=LANGUAGE, limits=LIMITS, looks={"look-1": ["observation.md"], "look-2": ["observation.md"]}, earlier_runs=["r19-1"], runs=15, allowance_tokens=1_000_000, repair_sessions=1
+    )
+
+    for word in ("Clear", "Bypass", "Clearance", "clearance", "bypass", "15°", "15 degrees", "obstacle", "in the way of the", "relocate the bottle", "expected"):
+        assert word not in text, word
+    assert "once from each of 15 starts" in " ".join(text.split()) and "Which grasp, which route" in text
+
+
+def test_a_correcting_session_of_a_second_preparation_keeps_the_earlier_hand_over_apart_from_the_refused_one(tmp_path, monkeypatch):
+    refused = tmp_path / "refused"
+    refused.mkdir()
+    (refused / "program.py").write_text("# what the static check refused\n")
+    told = prepared(tmp_path, "aspire", aspire=released(tmp_path), second=second_material(tmp_path, monkeypatch, "aspire"), refusals=["program.py reads a name nothing gives"], previous_out=refused)
+    work = Path(told["workspace"])
+
+    assert (work / "out" / "program.py").read_text() == "# what the static check refused\n"
+    assert (work / "previous" / "program.py").read_text().startswith("# what aspire ran before")
+    assert "## What the static check refused" in (work / "task.md").read_text()

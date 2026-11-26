@@ -129,9 +129,10 @@ def test_the_route_is_the_team_subscription_and_nothing_falls_back_by_itself():
 def test_the_budget_is_one_shared_allowance_counted_without_cache_reads():
     budget = _shipped()["budget"]
 
-    assert budget["shared_tokens"] == 15_000_000
-    # Raised twice on 2026-11-14 from the 2,000,000 of the budget decision, three times on 2026-11-15 and once by the
-    # instruction of 2026-11-19 (about 23:50 CST); what was charged before stays charged.
+    assert budget["shared_tokens"] == 17_000_000
+    # Raised twice on 2026-11-14 from the 2,000,000 of the budget decision, three times on 2026-11-15, once by the
+    # instruction of 2026-11-19 (about 23:50 CST) and once by that of 2026-11-25 (PROJECT.md D69); what was charged
+    # before stays charged.
     assert budget["amendments"] == [
         {"date": "2026-11-14", "from_tokens": 2_000_000, "to_tokens": 3_000_000, "earlier_charges": "retained"},
         {"date": "2026-11-14", "from_tokens": 3_000_000, "to_tokens": 4_500_000, "earlier_charges": "retained"},
@@ -139,6 +140,7 @@ def test_the_budget_is_one_shared_allowance_counted_without_cache_reads():
         {"date": "2026-11-15", "from_tokens": 5_000_000, "to_tokens": 6_000_000, "earlier_charges": "retained"},
         {"date": "2026-11-15", "from_tokens": 6_000_000, "to_tokens": 10_000_000, "earlier_charges": "retained"},
         {"date": "2026-11-19", "from_tokens": 10_000_000, "to_tokens": 15_000_000, "earlier_charges": "retained"},
+        {"date": "2026-11-25", "from_tokens": 15_000_000, "to_tokens": 17_000_000, "earlier_charges": "retained"},
     ]
     assert budget["counting"] == "cache_reads_excluded"
     assert budget["keep_full_usage"] is True
@@ -234,14 +236,16 @@ def test_the_rounds_of_2026_11_14_each_have_four_hours_and_three_episodes_and_ke
 
     # The clock's twenty-first is the frozen-transfer pilot of round 19 (the instructions of 2026-11-24 and 2026-11-25,
     # PROJECT.md D67 and D68): eight hours and one development episode, the look-only reset both sessions are given.
-    assert [entry["round"] for entry in rounds] == [2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20, 21]
+    # The clock's twenty-second is the comparison on three conditions after round 19 (the instruction of 2026-11-25,
+    # PROJECT.md D69): eight hours and three development episodes, the look-only resets both sessions are given.
+    assert [entry["round"] for entry in rounds] == [2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20, 21, 22]
     assert [entry["date"] for entry in rounds] == [
         "2026-11-14", "2026-11-14", "2026-11-14", "2026-11-15", "2026-11-15", "2026-11-15", "2026-11-16", "2026-11-16", "2026-11-16", "2026-11-17",
         "2026-11-18", "2026-11-19", "2026-11-20", "2026-11-20", "2026-11-21", "2026-11-22", "2026-11-22", "2026-11-23", "2026-11-24",
-        "2026-11-25",
+        "2026-11-25", "2026-11-25",
     ]
     for entry in rounds:
-        assert (entry["hours"], entry["development_episodes"]) == {8: (4, 4), 9: (6, 14), 10: (6, 14), 11: (6, 16), 12: (6, 20), 13: (6, 12), 14: (12, 36), 15: (8, 24), 16: (8, 24), 17: (8, 26), 18: (8, 26), 19: (8, 26), 20: (8, 26), 21: (8, 1)}.get(entry["round"], (4, 3))
+        assert (entry["hours"], entry["development_episodes"]) == {8: (4, 4), 9: (6, 14), 10: (6, 14), 11: (6, 16), 12: (6, 20), 13: (6, 12), 14: (12, 36), 15: (8, 24), 16: (8, 24), 17: (8, 26), 18: (8, 26), 19: (8, 26), 20: (8, 26), 21: (8, 1), 22: (8, 3)}.get(entry["round"], (4, 3))
         assert entry["starts_at"] == "earlier_of_first_actor_session_or_development_reset_after_readiness_checkpoint"
         assert entry["preparation_counts"] is False and entry["waiting_counts_once_started"] is True
         assert entry["previous_clock_preserved"] is True and entry["charges_and_history_retained"] is True
@@ -364,7 +368,7 @@ def test_the_round_on_motion_validation_is_registered_before_collection():
     assert step["registered_outcome_of_round_13"].startswith("c1_not_met_under_its_registered_criterion")
     assert step["limitations_of_round_13_retained"] == ["carry_monitor", "uncertainty", "cost"] and step["carry_only_repair_session"] == "deferred"
     assert step["order"] == ["motion_interface", "readiness", "learning_from_the_resulting_evidence"]
-    assert step["cumulative_token_limit"] == shipped["budget"]["shared_tokens"] == shipped["budget"]["amendments"][-1]["to_tokens"] == 15_000_000
+    assert step["cumulative_token_limit"] == shipped["budget"]["amendments"][-2]["to_tokens"] == 15_000_000  # the allowance of that round
     # Motion integration.
     assert step["chain"] == ["scene_derived_candidates", "experience_based_prioritization", "task_search_and_motion_validation", "monitored_execution"]
     assert step["reused"] == ["existing_aspire_interfaces", "curobo"] and step["retained_of_friday"] == ["skill_model", "task_search", "execution_loop"]
@@ -1405,7 +1409,7 @@ def test_the_round_on_the_execution_state_planning_loop_is_registered_before_col
     # Scope and operation.
     assert step["this_round"] == "strengthens_the_existing_closed_loop" and step["deferred"] == ["perception_acceleration", "broader_optimization"]
     assert step["model_effort_and_subscription_route"] == "unchanged"
-    assert step["cumulative_token_limit"] == shipped["budget"]["shared_tokens"] == 15_000_000
+    assert step["cumulative_token_limit"] == 15_000_000
     assert step["user_notified_before"] == ["model_sessions", "gpu_runs", "service_starts"]
     assert step["ordinary_implementation_decisions"] == "made_independently"
     # What the framework adds for the round is engineering, versioned with it, and touches nothing of the planner.
@@ -1454,7 +1458,7 @@ def test_the_round_on_continuing_from_the_state_actually_reached_is_registered_b
     assert step["frozen_bundles_and_historical_results_of_round_15"] == "preserved" and step["round_15_closed_with_its_attribution"] is True
     assert step["implementation_and_operator_model"] == {"model": "claude-opus-5-5", "effort": "max"}
     assert step["experimental_actor_and_offline_roles"] == {"model": "claude-opus-5-5", "effort": "xhigh", "route": "the_existing_team_subscription"}
-    assert step["cumulative_token_limit"] == shipped["budget"]["shared_tokens"] == 15_000_000
+    assert step["cumulative_token_limit"] == 15_000_000
     assert step["during_episodes"] == ["the_frozen_code", "the_perception_tools", "the_bounded_planner"]
     assert step["generative_model_calls_during_episodes"] is False
     # Item 2: the interfaces first, on the CPU.
@@ -1539,7 +1543,7 @@ def test_round_16b_on_the_hand_off_with_the_bottle_held_is_registered_before_col
     assert step["implementation_and_harness_model"] == {"model": "claude-fable-5-2", "effort": "max"}
     assert step["if_that_model_is_unavailable"] == "pause_and_tell_the_user_before_switching_models"
     assert step["experimental_actor"] == {"model": "claude-opus-5-5", "effort": "xhigh", "route": "the_existing_team_subscription"}
-    assert step["cumulative_token_limit"] == shipped["budget"]["shared_tokens"] == 15_000_000
+    assert step["cumulative_token_limit"] == 15_000_000
     assert step["same_ledger_including_all_16A_charges"] is True and step["reported_balance_entering_16B"] == 3_770_333
     assert step["generative_model_calls_during_episodes"] is False
     # Item 1: the hand-off on the CPU first.
@@ -1597,7 +1601,7 @@ def test_the_round_on_planning_after_a_hand_off_is_registered_before_collection(
     step = shipped["closed_loop"]["planning_after_handoff"]
     rounds = shipped["development_clock"]["rounds"]
 
-    assert rounds[-4] == {
+    assert rounds[-5] == {
         "round": 18,
         "date": "2026-11-22",
         "hours": 8,
@@ -1620,7 +1624,7 @@ def test_the_round_on_planning_after_a_hand_off_is_registered_before_collection(
     # The models, the cap and the ledger.
     assert step["implementation_model"] == {"model": "claude-fable-5-2", "effort": "xhigh"}
     assert step["experimental_actor"] == {"model": "claude-opus-5-5", "effort": "xhigh", "route": "the_existing_team_subscription"}
-    assert step["cumulative_token_limit"] == shipped["budget"]["shared_tokens"] == 15_000_000
+    assert step["cumulative_token_limit"] == 15_000_000
     assert step["same_shared_ledger"] is True and step["reported_balance_entering_the_round"] == 3_449_058
     assert step["generative_model_calls_during_episodes"] is False
     # The objective, and what is the actor's.
@@ -1675,7 +1679,7 @@ def test_the_round_on_the_planner_continuing_after_an_early_end_of_a_skill_is_re
     step = shipped["closed_loop"]["planner_continuation"]
     rounds = shipped["development_clock"]["rounds"]
 
-    assert rounds[-3] == {
+    assert rounds[-4] == {
         "round": 19,
         "date": "2026-11-23",
         "hours": 8,
@@ -1763,7 +1767,7 @@ def test_the_comparison_of_earlier_placements_first_is_registered_before_collect
     step = shipped["closed_loop"]["earlier_placements_first"]
     rounds = shipped["development_clock"]["rounds"]
 
-    assert rounds[-2] == {
+    assert rounds[-3] == {
         "round": 20,
         "date": "2026-11-24",
         "hours": 8,
@@ -1834,7 +1838,7 @@ def test_the_frozen_transfer_pilot_of_round_19_is_registered_before_collection()
     step = shipped["closed_loop"]["frozen_transfer_pilot"]
     rounds = shipped["development_clock"]["rounds"]
 
-    assert rounds[-1] == {
+    assert rounds[-2] == {
         "round": 21,
         "date": "2026-11-25",
         "hours": 8,
@@ -1877,7 +1881,7 @@ def test_the_frozen_transfer_pilot_of_round_19_is_registered_before_collection()
     # The models, the cap and the ledger.
     assert step["preparation_sessions"] == {"model": "claude-opus-5-5", "effort": "xhigh", "route": "the_existing_team_subscription"}
     assert step["implementation_model"] == {"model": "claude-fable-5-2", "effort": "xhigh"}
-    assert step["cumulative_token_limit"] == shipped["budget"]["shared_tokens"] == 15_000_000 and step["same_shared_ledger"] is True
+    assert step["cumulative_token_limit"] == 15_000_000 and step["same_shared_ledger"] is True
     assert step["generative_model_calls_during_episodes"] is False
     # The evaluation.
     assert step["before_either_session"].startswith("the_shared_host_evaluator_is_verified_to_distinguish_intentional_bowl_to_plate_placement")
@@ -1895,3 +1899,53 @@ def test_the_frozen_transfer_pilot_of_round_19_is_registered_before_collection()
     assert step["limits_equal_for_compared_bundles"] is True and step["session_started_by_a_bundle"] is False
     # The comparison before it stays as it was registered.
     assert shipped["closed_loop"]["earlier_placements_first"]["round"] == 20
+
+
+def test_the_comparison_on_three_conditions_after_round_19_is_registered_before_collection():
+    """The user's instruction of 2026-11-25 to Agent B after the review of round 19 (PROJECT.md D69; docs/agents/agent-b.md B-0119)."""
+    shipped = _shipped()
+    step = shipped["closed_loop"]["bowl_on_plate_conditions"]
+    rounds = shipped["development_clock"]["rounds"]
+
+    assert rounds[-1] == {
+        "round": 22,
+        "date": "2026-11-25",
+        "hours": 8,
+        "development_episodes": 3,
+        "starts_at": "earlier_of_first_actor_session_or_development_reset_after_readiness_checkpoint",
+        "preparation_counts": False,
+        "waiting_counts_once_started": True,
+        "previous_clock_preserved": True,
+        "charges_and_history_retained": True,
+    }
+    assert (step["round"], step["known_as"], step["date"]) == (22, "the three-condition comparison after round 19", "2026-11-25")
+    assert step["tasks"] == ["libero_goal_swap:8"] and step["instruction"] == "Put the bowl on the plate"
+    # Round 19 is closed; its strict finding stays apart from this comparison.
+    assert step["round_19"] == "closed_and_committed_in_two_milestones_with_the_registered_results_preserved"
+    assert step["retained_separately"] == "round_19s_strict_frozen_interface_finding"
+    # The audit of published scenes comes before any model session.
+    assert step["scene_audit"]["before"] == "opening_model_sessions" and step["scene_audit"]["checked"] == ["SafeLIBERO", "LIBERO-Recover"]
+    assert step["scene_audit"]["a_constructed_condition"] == "labelled_with_the_researcher_effort_recorded"
+    # Three conditions of one instruction, established apart from the submissions, their labels with the host.
+    assert list(step["conditions"]) == ["clear", "bypass_available", "clearance_required"]
+    assert step["conditions_established"] == "independently_of_either_submission"
+    assert step["a_failed_trajectory_search_alone"] == "cannot_establish_that_clearance_is_required"
+    assert {"condition_labels", "feasibility_evidence", "expected_strategies"} <= set(step["kept_host_side"])
+    # One matched preparation per method, one frozen submission for all three conditions, no model call in an episode.
+    assert step["preparation"]["allowance_tokens_per_method"] == 1_000_000
+    assert step["preparation"]["left_to_the_actor"] == ["grasp_choice", "routing", "relocation", "skill_selection"]
+    assert step["frozen"] == "one_submission_per_method_across_all_three_conditions"
+    assert step["execution"]["generative_model_calls_during_episodes"] is False
+    assert step["reuse_of_a_frozen_skill"] == "counted_only_when_the_trace_shows_it_executed"
+    # The revised quality rule: evaluation version 4, registered before collection.
+    rule = step["quality_rule"]
+    assert rule["registered"] == "before_collection" and rule["evaluation_version"] == 4
+    assert rule["primary_outcome"] == "the_bowl_ends_on_the_plate_released_and_stable_with_objects_protected_throughout"
+    assert rule["a_later_grasp"] == "cannot_erase_a_knock_that_occurred_before_the_grasp" and rule["the_same_evaluator_for_both_methods"] is True
+    assert "the_original_all_object_result_alongside_the_new_primary_outcome" in step["reported"]
+    # The models, and the ceiling raised on the same ledger.
+    assert step["implementation_model"] == {"model": "claude-fable-5-2", "effort": "xhigh"}
+    assert step["experimental_actor"] == {"model": "claude-opus-5-5", "effort": "xhigh", "route": "the_existing_team_subscription"}
+    assert step["cumulative_token_limit"] == shipped["budget"]["shared_tokens"] == shipped["budget"]["amendments"][-1]["to_tokens"] == 17_000_000
+    assert step["raised_from"] == 15_000_000 and step["same_shared_ledger"] is True and step["balance_entering_the_round"] == 2_866_536
+    assert step["user_notified_before"] == ["model_sessions", "service_starts", "gpu_runs"]

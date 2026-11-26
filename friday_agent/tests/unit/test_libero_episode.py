@@ -927,6 +927,41 @@ def test_the_registry_of_a_scene_variation_changes_the_task_definition_and_nothi
     assert registry.metadata is inner.metadata  # everything else is the suite's
 
 
+def test_saved_starts_of_a_scene_variation_replace_the_suites_own_and_nothing_else(tmp_path):
+    """Framework 0.29.0: a registered variation of the scene may be a file of saved start states of the suite's own definition."""
+    inner = FakeTaskRegistry(tmp_path / "hidden_task_definition.bddl")
+    starts = tmp_path / "starts.npy"
+    np.save(starts, np.array([[0.31], [0.32]]), allow_pickle=False)
+    registry = libero_episode.scene_registry(inner, starts)
+
+    assert isinstance(registry, libero_episode.SavedStartsRegistry)
+    resolved = registry.resolve(inner.metadata.task_ref)
+    # The definition, the language and the goal are the suite's; the count is the file's, as upstream's adapter checks it.
+    assert resolved.bddl_path == inner.metadata.bddl_path and resolved.init_state_count == 2
+    assert dataclasses.replace(resolved, init_state_count=inner.metadata.init_state_count) == inner.metadata
+    assert registry.get_init_states(inner.metadata.task_ref).tolist() == [[0.31], [0.32]]
+    # Another definition file is the variation it always was.
+    assert isinstance(libero_episode.scene_registry(inner, tmp_path / "variation.bddl"), libero_episode.SceneVariantRegistry)
+    # States of another width are not the suite's states, and a file that is not such an array is refused.
+    np.save(tmp_path / "wide.npy", np.zeros((2, 5)), allow_pickle=False)
+    with pytest.raises(ValueError, match="the suite's own have 1"):
+        libero_episode.scene_registry(inner, tmp_path / "wide.npy").get_init_states(inner.metadata.task_ref)
+    np.save(tmp_path / "flat.npy", np.zeros(4), allow_pickle=False)
+    with pytest.raises(ValueError, match="two-dimensional"):
+        libero_episode.scene_registry(inner, tmp_path / "flat.npy").resolve(inner.metadata.task_ref)
+
+
+def test_a_plan_restores_saved_starts_only_in_the_mode_that_restores_saved_states(tmp_path):
+    stage = Stage(tmp_path)
+    starts = tmp_path / "starts.npy"
+    np.save(starts, np.array([[0.31]]), allow_pickle=False)
+    named = {"scene_variant": starts, "scene_variant_sha256": hashlib.sha256(starts.read_bytes()).hexdigest(), "scene_variant_label": "moved"}
+
+    assert dataclasses.replace(stage.plan, **named).scene_variant == starts
+    with pytest.raises(ValueError, match="init_mode saved"):
+        dataclasses.replace(stage.plan, init_mode="seeded", **named)
+
+
 # ------------------------------------------------------------------ the planner that checks collisions (framework 0.19.0)
 # The user's instruction of 2026-11-19, about 23:50 CST (PROJECT.md D60): "Use the existing ASPIRE interfaces and
 # cuRobo where suitable", "Compare frozen versions under the same backend and resource limits". A plan names the

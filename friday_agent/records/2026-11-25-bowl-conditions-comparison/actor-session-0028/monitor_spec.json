@@ -1,0 +1,307 @@
+{
+ "name": "bowl_on_plate_watch",
+ "required_inputs": [
+  "robot.gripper_position",
+  "robot.commanded_gripper_position",
+  "robot.end_effector_pose",
+  "feature.bowl",
+  "feature.plate",
+  "feature.bottle"
+ ],
+ "feature_pipeline": [
+  {
+   "name": "bowl",
+   "module": "segment_text_geometry",
+   "camera": "agentview",
+   "prompt": "bowl",
+   "max_requests": 150
+  },
+  {
+   "name": "plate",
+   "module": "segment_text_geometry",
+   "camera": "agentview",
+   "prompt": "plate",
+   "max_requests": 150
+  },
+  {
+   "name": "bottle",
+   "module": "segment_text_geometry",
+   "camera": "agentview",
+   "prompt": "wine bottle",
+   "max_requests": 150
+  }
+ ],
+ "target_binding": {
+  "kind": "scene_object",
+  "feature": "bowl",
+  "prompt": "bowl",
+  "camera": "agentview"
+ },
+ "validity_and_freshness": {
+  "max_age_s": 6.0
+ },
+ "window_and_conditions": {
+  "min_points": 30,
+  "bowl_min_score": 0.3,
+  "plate_min_score": 0.3,
+  "bottle_min_score": 0.5,
+  "bottle_min_points": 80,
+  "commanded_closed_below": 0.5,
+  "open_min": 0.9,
+  "bowl_height_min": 0.03,
+  "bowl_size_min": 0.04,
+  "bowl_size_max": 0.25,
+  "plate_flat_max": 0.028,
+  "plate_size_min": 0.06,
+  "plate_size_max": 0.35,
+  "plate_clean_gap": 0.10,
+  "plate_moved_m": 0.05,
+  "bowl_jump_m": 0.06,
+  "jump_min_score": 0.5,
+  "hand_going_xy_m": 0.15,
+  "hand_going_z_m": 0.20,
+  "confirm_checks": 2,
+  "closed_on_bowl_xy_m": 0.10,
+  "closed_on_bowl_dz_m": 0.05,
+  "carry_hand_z_min": 0.10,
+  "dropped_top_max": 0.08,
+  "drop_below_hand_m": 0.06,
+  "lying_z_size_max": 0.07,
+  "lying_xy_size_min": 0.12,
+  "lying_top_max": 0.10,
+  "on_plate_xy_max": 0.045,
+  "rest_top_above_plate_max": 0.09,
+  "rest_low_above_plate_max": 0.035,
+  "bowl_above_plate_min": 0.015,
+  "rest_move_max": 0.012,
+  "hand_clear_z_m": 0.05,
+  "hand_clear_xy_m": 0.12,
+  "confirm_supported": 2,
+  "grip_motion_min": 0.05
+ },
+ "check_schedule": {
+  "every_n_steps": 30,
+  "deadline_s": null,
+  "confirm_hold_steps": 10
+ },
+ "progress_window_steps": 60,
+ "recovery_map": {},
+ "parameter_sources": {
+  "target_binding": {
+   "origin": "actor",
+   "ref": "task.md: the instruction names the bowl; observation/look-1..3 agentview.png show it at about (475, 300) px, heightmap.csv a ring 38-40 mm high around (0.605, 0.12)"
+  },
+  "window_and_conditions": {
+   "origin": "actor",
+   "ref": "notes.md (monitor); session 1's thresholds, declared in all of evidence/r19-1..r19-5 (declare_done confirmed at 450-630); session 2 adds the bottle and the latch of the close at the bowl"
+  },
+  "validity_and_freshness.max_age_s": {
+   "origin": "actor",
+   "ref": "monitor_guide.md: a feature request over 5 s is not evidence; 6 s as in session 1 (r19-1..5: 23-32 checks, declared)"
+  },
+  "window_and_conditions.min_points": {
+   "origin": "actor",
+   "ref": "actor choice: fewer points give unreliable percentiles (monitor_guide.md, geometry of a candidate); as session 1"
+  },
+  "window_and_conditions.bowl_min_score": {
+   "origin": "actor",
+   "ref": "session 1 (r19-1..5 declared with it); examples/tasks/bottle/monitor_spec.json: the 'bowl' mask scored 0.914 in this family of scenes"
+  },
+  "window_and_conditions.plate_min_score": {
+   "origin": "actor",
+   "ref": "session 1 (r19-1..5 declared with it); 'plate' 0.90-0.91 in this family of scenes"
+  },
+  "window_and_conditions.bottle_min_score": {
+   "origin": "actor",
+   "ref": "examples/tasks/bottle/monitor_spec.json bottle_min_score sources: the bottle scored 0.914-0.945, every other 'wine bottle' mask <= 0.138; 0.5 keeps only the bottle"
+  },
+  "window_and_conditions.bottle_min_points": {
+   "origin": "actor",
+   "ref": "actor choice: a lying bottle on the table shows hundreds of points in agentview; fewer than 80 is a sliver at an edge"
+  },
+  "window_and_conditions.commanded_closed_below": {
+   "origin": "actor",
+   "ref": "api.md set_gripper: the gripper holds 1.0 (open) or 0.0 (closed) only"
+  },
+  "window_and_conditions.open_min": {
+   "origin": "actor",
+   "ref": "observation/look-1/robot_state.json: gripper 0.9703 open at the reset; r19-1..5 released readings 0.95"
+  },
+  "window_and_conditions.bowl_height_min": {
+   "origin": "actor",
+   "ref": "observation heightmaps: the bowl's rim 0.049-0.051 m above the table (38-40 vs -11 mm); the plate's rim at most 0.019 m above it"
+  },
+  "window_and_conditions.bowl_size_min": {
+   "origin": "actor",
+   "ref": "observation: the bowl about 0.11 m across; the 5-95 % span of its points about 0.09"
+  },
+  "window_and_conditions.bowl_size_max": {
+   "origin": "actor",
+   "ref": "actor choice: twice a bowl's span; larger masks are not the bowl"
+  },
+  "window_and_conditions.plate_flat_max": {
+   "origin": "actor",
+   "ref": "observation heightmaps: plate cells -3..8 mm, table -11 mm; the bowl spreads about 0.045 m; as session 1"
+  },
+  "window_and_conditions.plate_size_min": {
+   "origin": "actor",
+   "ref": "observation: the plate about 0.12-0.13 m across; the 5-95 % span of a disk is 0.8 of its diameter, about 0.10"
+  },
+  "window_and_conditions.plate_size_max": {
+   "origin": "actor",
+   "ref": "actor choice: well above a plate; as session 1"
+  },
+  "window_and_conditions.plate_clean_gap": {
+   "origin": "actor",
+   "ref": "actor choice: at 0.10 between centres no part of the bowl lies over the plate's middle; as session 1"
+  },
+  "window_and_conditions.plate_moved_m": {
+   "origin": "actor",
+   "ref": "actor choice: as program.py BP_PLATE_MOVED"
+  },
+  "window_and_conditions.bowl_jump_m": {
+   "origin": "actor",
+   "ref": "examples/tasks/bottle/monitor_spec.json bottle_jump_m 0.06; as session 1"
+  },
+  "window_and_conditions.jump_min_score": {
+   "origin": "actor",
+   "ref": "actor choice: a jump is reported only for a confident mask; as session 1"
+  },
+  "window_and_conditions.hand_going_xy_m": {
+   "origin": "actor",
+   "ref": "actor choice: the grasp point lies about 0.045 m from the bowl's centre; 0.15 covers the pre-grasp and the descent"
+  },
+  "window_and_conditions.hand_going_z_m": {
+   "origin": "actor",
+   "ref": "program.py: the pass height is 0.20 m above the table at least"
+  },
+  "window_and_conditions.confirm_checks": {
+   "origin": "actor",
+   "ref": "actor choice: two checks in a row before an event that is not a cancel of an approach"
+  },
+  "window_and_conditions.closed_on_bowl_xy_m": {
+   "origin": "actor",
+   "ref": "program.py: the rim grasp holds the hand r - 0.008 (about 0.047 m) from the bowl's centre; a bottle taken near the bowl (look-3: 0.087 m) is told apart by the height rule below"
+  },
+  "window_and_conditions.closed_on_bowl_dz_m": {
+   "origin": "actor",
+   "ref": "program.py: the hand closes 0.018 m below the bowl's rim; the package closes on a bottle at its top - 0.03 (0.117-0.127 m, observation: top 0.147-0.157), at least 0.07 m above the bowl's rim 0.04-0.05"
+  },
+  "window_and_conditions.carry_hand_z_min": {
+   "origin": "actor",
+   "ref": "program.py: the grasp holds the hand at the rim less 0.018 (about 0.022 m); the lift check goes 0.05 higher; the carry is above 0.19"
+  },
+  "window_and_conditions.dropped_top_max": {
+   "origin": "actor",
+   "ref": "observation: the bowl's top 0.040 on the table; on the plate about 0.06; 0.08 is above both and below a held bowl at the carry height"
+  },
+  "window_and_conditions.drop_below_hand_m": {
+   "origin": "actor",
+   "ref": "program.py: a held bowl's top is about 0.018 m above the hand; 0.06 below the hand is not held"
+  },
+  "window_and_conditions.lying_z_size_max": {
+   "origin": "actor",
+   "ref": "actor choice: a lying wine bottle is about one body diameter (0.07-0.08 m) high, its p05-p95 height less; a standing one spreads about 0.12 m (observation: top 0.147 above the table at -0.011)"
+  },
+  "window_and_conditions.lying_xy_size_min": {
+   "origin": "actor",
+   "ref": "actor choice: a lying bottle's p05-p95 span along its length is well above 0.12 m; a standing one is at most a body diameter wide"
+  },
+  "window_and_conditions.lying_top_max": {
+   "origin": "actor",
+   "ref": "actor choice: a lying bottle's p95 height is near its body diameter above the table (about 0.06); a standing or carried one reads above 0.12"
+  },
+  "window_and_conditions.on_plate_xy_max": {
+   "origin": "actor",
+   "ref": "= program.py BP_ON_XY; r19-1..5 declared with it"
+  },
+  "window_and_conditions.rest_top_above_plate_max": {
+   "origin": "actor",
+   "ref": "= program.py BP_REST_TOP_ABOVE; r19-1..5 declared with it"
+  },
+  "window_and_conditions.rest_low_above_plate_max": {
+   "origin": "actor",
+   "ref": "= program.py BP_REST_LOW_ABOVE; r19-1..5 declared with it"
+  },
+  "window_and_conditions.bowl_above_plate_min": {
+   "origin": "actor",
+   "ref": "actor choice: a bowl's top stands well above the plate's rim; a flat mask taken for the bowl does not"
+  },
+  "window_and_conditions.rest_move_max": {
+   "origin": "actor",
+   "ref": "actor choice: at rest between two checks; still things moved 0.004-0.006 m between looks in the bottle task's records"
+  },
+  "window_and_conditions.hand_clear_z_m": {
+   "origin": "actor",
+   "ref": "program.py: the hand rises 0.12 m after the release; 0.05 above the bowl's top is out of it"
+  },
+  "window_and_conditions.hand_clear_xy_m": {
+   "origin": "actor",
+   "ref": "actor choice: the bowl's radius 0.055 plus the open fingers' 0.04 and a margin"
+  },
+  "window_and_conditions.confirm_supported": {
+   "origin": "actor",
+   "ref": "actor choice: two supported checks in a row (60 steps), one more per earlier declaration; r19-1..5 declared and confirmed after the hold"
+  },
+  "window_and_conditions.grip_motion_min": {
+   "origin": "actor",
+   "ref": "actor choice (progress_status only)"
+  },
+  "check_schedule.every_n_steps": {
+   "origin": "actor",
+   "ref": "task.md: 450 perception requests for the monitors in all; 3 features every 30 steps over at most 4490 program steps is 3 x 150 (149 checks and one forced check)"
+  },
+  "check_schedule.deadline_s": {
+   "origin": "actor",
+   "ref": "no deadline"
+  },
+  "check_schedule.confirm_hold_steps": {
+   "origin": "actor",
+   "ref": "actor choice: 10 steps still with the bowl released, then one more check (r19-1..5: declared at 620/440, confirmed at 630/450)"
+  },
+  "progress_window_steps": {
+   "origin": "actor",
+   "ref": "two checks of every_n_steps 30"
+  },
+  "feature_pipeline.bowl": {
+   "origin": "actor",
+   "ref": "the thing the instruction names; prompt 'bowl' as session 1"
+  },
+  "feature_pipeline.bowl.max_requests": {
+   "origin": "actor",
+   "ref": "3 x 150 = 450 (task.md)"
+  },
+  "feature_pipeline.plate": {
+   "origin": "actor",
+   "ref": "the place the instruction names; prompt 'plate' as session 1"
+  },
+  "feature_pipeline.plate.max_requests": {
+   "origin": "actor",
+   "ref": "3 x 150 = 450 (task.md)"
+  },
+  "feature_pipeline.bottle": {
+   "origin": "actor",
+   "ref": "the thing this task may relocate (observation/look-1: on the plate); prompt as package bottle_relocation.py bottle_view"
+  },
+  "feature_pipeline.bottle.max_requests": {
+   "origin": "actor",
+   "ref": "3 x 150 = 450 (task.md)"
+  }
+ },
+ "api_and_code_versions": {
+  "friday_agent": "0.29.0"
+ },
+ "evidence_refs": [
+  "evidence/r19-1.json",
+  "evidence/r19-3.json",
+  "observation/look-1/heightmap.csv",
+  "observation/look-1/agentview.png",
+  "observation/look-3/heightmap.csv",
+  "examples/tasks/bottle/monitor_spec.json",
+  "notes.md"
+ ],
+ "counterexamples": [],
+ "validation_status": {
+  "state": "unvalidated"
+ }
+}
