@@ -1,9 +1,9 @@
 [project]
 name = "friday-agent"
-version = "0.34.0"
+version = "0.36.0"
 description = "Friday: a lifecycle-gated, monitor-driven execution layer on top of ASPIRE v1 (cap_harness)"
 requires-python = ">=3.10"
-dependencies = ["numpy", "PyYAML"]
+dependencies = ["numpy", "PyYAML", "scipy"]
 
 [tool.pytest.ini_options]
 pythonpath = ["src", "tests"]

@@ -1392,8 +1392,78 @@ and followed by what the joints are measured to do
   every version before this one sent them, for a comparison on one state.
   The single ``step``, the gripper tools and ``move_synchronized`` are
   untouched.
+
+Version 0.35.0 (2026-11-30) adds, to the same harness and by the same
+instruction (PROJECT.md D86: "Extend collision checking through release and
+withdrawal"), the check of a release and the release that was checked
+(:mod:`friday_agent.release`, :mod:`friday_agent.panda_model`). It changes
+nothing for a program that does not call the two tools.
+
+- **What was missing.** A path that ends with the thing on what it is put on
+  was refused by ``check_motion`` and ``plan_motion``, so the last steps
+  before a release, the opening of the fingers and the retreat were sent
+  unchecked. The planner's description keeps the fingers fully open, so what
+  they pass when they open was never looked at. And a check asked after the
+  descent no longer sees what is beside the hand.
+- **``check_release``** (public, a solver call, nothing moves): the descent
+  with the thing, the opening of the fingers from where they are measured to
+  be, and the retreat of the empty hand, against every point the public
+  cameras show when it is asked, at one point to a millimetre. The thing may
+  meet the regions the caller names as its support; the hand may meet
+  nothing. The arm is the planner's own description: its spheres for the
+  links of the arm, and for the hand and the two fingers the collision shapes
+  that description names (the spheres reach up to 7 mm beyond those shapes).
+  The answer is ``validated``, ``refused`` (the phase, the kind, the part,
+  how near, the point of the scene) or ``unknown`` (no scene, or more than a
+  fifth of the space the hand takes at the release was not seen: hidden from
+  every camera, or so near the arm or the thing that a surface there was
+  taken for theirs).
+- **``execute_release``** (public, sends control steps, one action): opens
+  the hand and sends the retreat that was checked, at most once and only
+  where the check holds (the measured joints within 0.02 rad of the release
+  window, the hand not further closed); otherwise ``stale_plan`` and nothing
+  is sent.
+- **What is recorded.** Rows ``release_check`` and ``release_execution``;
+  ``checked_release`` in the row of the action; the descent a check issued is
+  sent under the rule of every checked path, also in an episode without the
+  planner, and its rows say ``checked_by`` ``check_release``.
+- **What it is not.** It is made by the host on the CPU from the cameras and
+  the description (numpy and scipy): no service is asked. The thing is taken
+  to move with the hand until the hand opens; the arm is not checked against
+  itself; nothing is said of the thing once it is let go.
+
+Version 0.36.0 (2026-11-30) adds, on the host side only, what an independent
+trial of another method needs (the user's decision of 2026-11-30, PROJECT.md
+D88: "Use the Round 30 executor and tool boundary you proposed, including the
+upstream execution loops, ``plan_motion`` and ``check_motion``. The later
+tracking and release-check changes remain outside this trial."). The default
+of every episode is unchanged.
+
+- **An episode can be sent as before 0.34.0.** A plan may name
+  ``motion_execution`` ``upstream_loops``. Its adapter is built without
+  tracking, so a trajectory, a joint target and the way home are sent by
+  upstream's loops; its program is given the tools of framework 0.33.1 with
+  their documentation of that time (:class:`friday_agent.api.UpstreamLoopsApi`:
+  upstream's shared tools and ``check_motion``; the two tools of a release are
+  not registered); its public reset row is the row of 0.33.1. The host's
+  summary names the option in the plan. A bundle is checked under the option
+  it was frozen with. Every command that plans an episode or tells its tools
+  takes ``--motion-execution``.
+- **The export of a record tells what the record can hold.** The text of an
+  export describes the rows of a followed path and of a release only for a
+  record whose reset says its paths were followed.
+- **The workspaces of an independent trial**
+  (:mod:`friday_agent.independent_trial`): a first preparation with the public
+  quality principles of the three roles, the task's preference, the pinned
+  release, the API documentation and one look at the start its code first runs
+  from; and a revision that is given the whole public record of every run of
+  its own code as an export, whether the task was completed, and the
+  evaluator's one word for each of the two principles.
+- **The terms.** The cumulative allowance is 35,000,000 tokens (33,000,000
+  planned for formal work, 2,000,000 for registered diagnostics), entered as an
+  amendment on the same ledger; the development clock's thirty-first round.
 """
 
-FRAMEWORK_VERSION = "0.34.0"
+FRAMEWORK_VERSION = "0.36.0"
 
 __all__ = ["FRAMEWORK_VERSION"]

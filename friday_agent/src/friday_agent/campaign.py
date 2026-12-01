@@ -134,7 +134,7 @@ APPROVED_W0: Mapping[str, Any] = MappingProxyType(
             # charges.").
             # Every earlier charge is retained, nothing is refunded. The ledger takes each amendment as
             # an entry of its own, in this order.
-            "shared_tokens": 33_000_000,
+            "shared_tokens": 35_000_000,
             "amendments": [
                 {"date": "2026-11-14", "from_tokens": 2_000_000, "to_tokens": 3_000_000, "earlier_charges": "retained"},
                 {"date": "2026-11-14", "from_tokens": 3_000_000, "to_tokens": 4_500_000, "earlier_charges": "retained"},
@@ -147,6 +147,9 @@ APPROVED_W0: Mapping[str, Any] = MappingProxyType(
                 {"date": "2026-11-26", "from_tokens": 20_000_000, "to_tokens": 28_000_000, "earlier_charges": "retained"},
                 {"date": "2026-11-27", "from_tokens": 28_000_000, "to_tokens": 32_000_000, "earlier_charges": "retained"},
                 {"date": "2026-11-29", "from_tokens": 32_000_000, "to_tokens": 33_000_000, "earlier_charges": "retained"},
+                # Decision of 2026-11-30 (PROJECT.md D88): "Raise the cumulative ceiling to 35M tokens. The additional 2M
+                # goes entirely to formal experiments, bringing the allocation to 33M formal and 2M diagnostic."
+                {"date": "2026-11-30", "from_tokens": 33_000_000, "to_tokens": 35_000_000, "earlier_charges": "retained"},
             ],
             # Framework 0.32.0 (PROJECT.md D73, decision 4): formal work is planned against `formal_tokens` of the
             # cumulative count; what lies between it and the authorization is "exclusively for preregistered
@@ -156,7 +159,7 @@ APPROVED_W0: Mapping[str, Any] = MappingProxyType(
             # diagnostic session that is not registered, whose trigger is not recorded, or that is estimated
             # beyond its allowance or beyond what the reserve still holds.
             "working_plan": {
-                "formal_tokens": 31_000_000,
+                "formal_tokens": 33_000_000,
                 "diagnostic_reserve_tokens": 2_000_000,
                 "the_reserve_is_for": "preregistered_conditional_diagnostics_only",
                 "a_diagnostic_registers": ["trigger", "question", "allowance_tokens"],
@@ -639,6 +642,21 @@ APPROVED_W0: Mapping[str, Any] = MappingProxyType(
                     'date': '2026-11-29',
                     'hours': 24,
                     'development_episodes': 40,
+                    'starts_at': 'earlier_of_first_actor_session_or_development_reset_after_readiness_checkpoint',
+                    'preparation_counts': False,
+                    'waiting_counts_once_started': True,
+                    'previous_clock_preserved': True,
+                    'charges_and_history_retained': True},
+                # The user's decision of 2026-11-30 (PROJECT.md D88): one independent trial of ASPIRE on the top-drawer
+                # task, developed from one start (a first preparation and at most five revisions, each frozen before its
+                # one development run), then the frozen code on six sealed starts; its terms are the host's registration
+                # of the round. The development clock counts it as its thirty-first round. The user set no window: the
+                # hours and the episodes are the operator's safety limits (one look, at most six development runs and one
+                # repeat of each run that is not valid). Every earlier window and charge stays in the ledger as it is.
+                {   'round': 31,
+                    'date': '2026-11-30',
+                    'hours': 24,
+                    'development_episodes': 16,
                     'starts_at': 'earlier_of_first_actor_session_or_development_reset_after_readiness_checkpoint',
                     'preparation_counts': False,
                     'waiting_counts_once_started': True,

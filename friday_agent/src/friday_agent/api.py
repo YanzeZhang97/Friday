@@ -79,6 +79,14 @@ used up nothing further is sent and the result carries the measured stopping sta
 Whether a path was followed and whether it was checked against the scene are two things and are told apart: a row
 ``motion_tracking`` for every path that was sent, ``tracking`` in the row of its action, and beside it the
 ``checked_path`` of before.
+
+A release that is checked (framework 0.35.0, :mod:`friday_agent.release`). A path that ends with the thing on what it
+is put on was refused by every check there was, and what followed it -- the fingers opening, the hand going away --
+was not checked at all. ``check_release`` takes the descent with the thing, names what the thing is put on, and
+answers for the descent, the opening of the fingers from where they are measured to be, and the retreat of the empty
+hand, from what the cameras show before the descent; nothing moves. ``execute_release`` opens the hand and sends the
+retreat that was checked, at most once and only from where the check holds. They are the second and the third public
+tool that are not upstream's; each call is a row (``release_check``, ``release_execution``).
 """
 
 from __future__ import annotations
@@ -104,13 +112,15 @@ from friday_agent.adapters.libero_gated import (
 )
 from friday_agent.isolation.loading import executor_names
 from friday_agent.isolation.planner import FRIDAY_TOOLS
+from friday_agent import release as release_check
 from friday_agent.lifecycle import ActionScope, Refusal
+from friday_agent.motion import things_of
 from friday_agent.public_feedback import refused_execution_result
 from friday_agent.tracking import ADVANCE_LAG_RAD, PACE_RAD, STALL_STEPS, WAIT_STEPS, brief, paced
 
 # The tools of ``CapApi`` that send control steps. A contract test compares this list with
 # the capabilities under which upstream registers its tools.
-MOTION_TOOLS = (
+UPSTREAM_MOTION_TOOLS = (
     "step",
     "execute_trajectory",
     "set_gripper",
@@ -122,6 +132,9 @@ MOTION_TOOLS = (
     "close_gripper",
     "go_home",
 )
+# Every public tool that sends control steps: upstream's ten and Friday's own (framework 0.35.0), the release that
+# was checked. Each call of one of them is one action of the episode.
+MOTION_TOOLS = (*UPSTREAM_MOTION_TOOLS, "execute_release")
 
 # What a request of a monitor carries, in the words of the two notes below.
 _REQUEST_NOTE = (
@@ -313,6 +326,80 @@ _CHECK_NOTE = (
     "check says nothing about how firmly it is held, and nothing about what happens to a thing once it is let go.\n"
     "Whether the arm follows the path is seen when it is sent. A call counts as a solver call."
 )
+# The check of a release and its execution (framework 0.35.0; the user's instruction of 2026-11-30, PROJECT.md D86: "Give
+# a skill a way to check a candidate placement through the held-object descent, the change in finger opening, and the
+# empty-hand withdrawal. The check should distinguish intended contact between the object and its support from unintended
+# contact between the hand and surrounding geometry. Use the observations and geometry available to the Actor. Return
+# `unknown` when those inputs are insufficient. A checked result should apply to the actual finger motion and withdrawal
+# the robot will execute."). The notes are the framework's documentation of the two tools; they name no thing of a scene,
+# no place and no use to make of an answer.
+RELEASE_PLANNER = "joint_line+release_check"
+RELEASE_TOLERANCE_RAD = 0.02  # upstream's tolerance for the start of a trajectory: how far the arm may be from where a release was checked
+RELEASE_OPENING_SLACK = 0.1  # and how much further closed the hand may be than it was when the check was asked
+_RELEASE_CHECK_NOTE = (
+    "Check, without moving, whether what the hand holds can be put down and let go of: the way down with it, the\n"
+    "opening of the fingers, and the way out of the empty hand. Ask it before the descent, from where the cameras see\n"
+    "the place: the answer is made from the frame of this moment.\n\n"
+    "- `descent`: where the arm goes from where it is now, holding the thing: one target or a list of at most 8, as for\n"
+    "  `check_motion` (a `Pose` of the end effector in the base frame, or the 7 joint positions; straight pieces in joint\n"
+    "  space). Its end is where the hand is meant to let go.\n"
+    "- `withdrawal`: where the open, empty hand goes after it let go, in the same form, from wherever the descent ended.\n"
+    "- `carried`: what the hand holds, where it is now, as for `plan_motion`: at most 4 cylinders and spheres. Here the\n"
+    "  shapes themselves are used, not spheres that cover them.\n"
+    "- `support`: what the thing is put on, as regions in the same form (at most 4): every point the cameras show inside\n"
+    "  one of them counts as the support. The thing may meet the support; nothing else may be met, and the hand may meet\n"
+    "  nothing, the support included. Without `support` the thing may meet nothing either.\n\n"
+    "What is checked, against every point the cameras show at this moment (the arm's own points and those of the thing\n"
+    "left out where they are now):\n\n"
+    "1. The descent: at every control step of it (no joint more than 0.005 rad from the step before), the arm, the hand\n"
+    "   and the fingers at the opening they are measured to have; and the thing, fixed to the hand, against everything\n"
+    "   that is not its support. The first step at which the thing meets its support is told (`support_contact_at_point`);\n"
+    "   from there to the end of the descent is the `release_window`: the hand may be stopped anywhere in it.\n"
+    "2. The opening: at up to 5 configurations of that window, the fingers from their measured opening to fully open.\n"
+    "3. The retreat: from the first, the middle and the last of those configurations, the open empty hand and the arm\n"
+    "   along the withdrawal.\n\n"
+    "The arm is the robot description the planner uses: its spheres for the links of the arm, and for the hand and the\n"
+    f"two fingers the collision shapes of that description. A point nearer than {release_check.CLEARANCE_M} m counts as touched.\n\n"
+    "The answer is a `PlanResult`, and `diagnostics[\"release\"]` carries the verdict, also when `ok` is `False`:\n\n"
+    "- `status` `validated`: nothing is touched but the support by the thing. `trajectory` is the descent, sent with\n"
+    "  `execute_trajectory` like a path `check_motion` validated (at most once, from where the arm is now); the opening\n"
+    "  and the retreat are sent with `execute_release(result)`. With it: `descent_points`, `withdrawal_points`,\n"
+    "  `support_contact_at_point` and `support_contact_at_fraction` (`None`: the thing does not meet its support before the\n"
+    "  end of the descent), `release_window` (first and last control step of the descent), `opening_from`, `opening_to`,\n"
+    f"  `clearance_m` (how near the scene came, in metres, told up to {release_check.TOLD_M}: `descent` for the arm and the hand,\n"
+    "  `carried` for the thing against what is not its support, `opening` for the fingers, `withdrawal`), `unseen_share`.\n"
+    "- `status` `refused`: something would be touched, with `phase` (`descent`, `opening`, `withdrawal`) and `kind`:\n"
+    "  `hand_scene_collision` (the arm, the hand or a finger), `carried_scene_collision` (the thing against what is not its\n"
+    "  support), `finger_scene_collision` (a finger while the hand opens), `path_joint_limit`; `goal_ik` with `at_target`\n"
+    "  when inverse kinematics found no joint positions for a `Pose`. With it, as far as they apply: `part` (`arm`, `hand`,\n"
+    "  `left_finger`, `right_finger`), `gap_m` (how near, negative inside), `scene_point` (the point of the scene that is\n"
+    "  too near, base frame), `on_support` (whether that point lies in the support), `first_infeasible_point` and\n"
+    "  `at_fraction` (along the descent or the withdrawal), `at_descent_point` and `at_opening` (the opening of the gripper\n"
+    "  at which the finger comes too near, from 0 to 1).\n"
+    "- `status` `unknown`: there is no answer, with `kind`: `unobserved` (more than a fifth of the space the hand and the\n"
+    "  fingers take in the release window was not seen: hidden from every camera, or so near the arm or the thing as they\n"
+    "  are now that a surface there was taken for theirs; `unseen_share` says how much), `empty_scene`, `invalid_request`,\n"
+    "  `not_given` (inverse kinematics gave no answer). This is not a refusal: nothing was found out.\n\n"
+    "What a check is not. It is made from what the cameras show now: a surface no camera sees is not in the scene.\n"
+    "Outside the release window, space no camera saw is taken as free. The thing is as large and as placed as the call\n"
+    "says, and is taken to move with the hand until the hand opens: how it hangs, turns or settles is not modelled. The\n"
+    "arm is not checked against itself. Nothing is said about how firmly the thing is held, whether it stays where it is\n"
+    "let go, or what the hand does to it on the retreat: once let go it is in no scene. A call counts as a solver call."
+)
+_RELEASE_NOTE = (
+    "Open the hand and take it away as `check_release` checked it. `release` is the result of a `check_release` whose\n"
+    "status was `validated`. One call is one action: the gripper is opened fully, then the withdrawal of that check is\n"
+    "sent from where the arm is, as every joint path is sent (see below).\n\n"
+    "It is sent at most once, and only where the check holds: the measured joint positions have to be within\n"
+    f"{RELEASE_TOLERANCE_RAD} rad of a configuration of the check's release window, and the hand not more closed than it was\n"
+    "when the check was asked. Otherwise the result has `ok=False` with the error code `stale_plan`, the details say how\n"
+    "far the arm is from the window, and no control step is sent: the release stays unused and a new check may be asked.\n"
+    "A result that is not a validated release of this episode, or one that was used, is refused with `invalid_request`.\n\n"
+    "`diagnostics[\"release\"]` tells what was done: `window_point` (the control step of the descent whose configuration\n"
+    "was nearest), `joint_error_rad`, `opening_steps`, and `withdrawal` (the tracking of the retreat). The row of the\n"
+    "action has `checked_release` true. `open_gripper()` and a motion of your own remain what they were: sent as asked,\n"
+    "and told as not checked."
+)
 _TRACK_NOTE = (
     "Friday: how a joint path is sent. Whatever sends one -- this tool, or a tool it calls -- the path is cut into\n"
     f"control steps in which no joint is asked to turn more than {PACE_RAD} rad, which the arm can follow, and is then\n"
@@ -422,6 +509,13 @@ class FridayApi(CapApi):
         # planner issued (framework 0.21.2): read by the row of that action, None outside such a call.
         self._sending_checked: bool | None = None
         self._sending_proposed = False
+        self._sending_released = False
+        # The releases `check_release` validated in this episode (framework 0.35.0), by the digest of the descent it
+        # issued: the configurations of the release window, the waypoints of the retreat, the opening the hand had,
+        # and whether the release was used. And the model of the arm they are checked with, built when first asked.
+        self._releases: dict[str, dict[str, Any]] = {}
+        self._released: set[str] = set()
+        self._panda: release_check.Panda | None = None
         super().__init__(adapter, **options)
 
     def _own_episode(self) -> None:
@@ -499,7 +593,11 @@ class FridayApi(CapApi):
             "checked_path": name == "execute_trajectory" and self._sending_checked is True,
         }
         if row["checked_path"] and self._sending_proposed:
-            row["checked_by"] = "check_motion"  # a path a program proposed; without the entry the planner chose the path
+            # A path a program proposed; without the entry the planner chose the path. A descent `check_release` issued
+            # is told as that (framework 0.35.0).
+            row["checked_by"] = "check_release" if self._sending_released else "check_motion"
+        if name == "execute_release":
+            row["checked_release"] = steps > 0  # sent only where the check holds; a call that sent nothing released nothing
         if outcome in ("cancelled", "episode_ended"):
             row["action_completed"] = completed
         if outcome == "failed":
@@ -719,14 +817,130 @@ class FridayApi(CapApi):
         self._gated.record_event("motion_check", row)
         return result
 
-    def register_tools(self, registry: ToolRegistry) -> ToolRegistry:
-        """Upstream's public tools, and the one that is Friday's (framework 0.23.0): the check of a proposed path.
+    # ------------------------------------------------------------------ a release that is checked (framework 0.35.0)
+    def _joints_of(self, targets: list[Any], start: np.ndarray, arm: str) -> tuple[list[np.ndarray] | None, dict[str, Any] | None, ApiError | None]:
+        """The joint positions of the targets of a path, in order from ``start``: a ``Pose`` by inverse kinematics from
+        the joint positions its piece starts at, as ``check_motion`` resolves it. Or what there is to tell instead."""
+        way: list[np.ndarray] = []
+        previous = start
+        for index, target in enumerate(targets):
+            if isinstance(target, Pose):
+                solved = self.solve_ik(target, previous, arm=arm)
+                if not solved.ok or solved.joint_positions is None:
+                    code = solved.error.code if solved.error is not None else None
+                    if code is ErrorCode.IK_FAILED:
+                        return None, {"status": "refused", "kind": "goal_ik", "at_target": index}, ApiError(code=ErrorCode.IK_FAILED, message=f"inverse kinematics found no joint positions for target {index}")
+                    kinds = {ErrorCode.UNSUPPORTED: "not_configured", ErrorCode.INVALID_REQUEST: "invalid_request", ErrorCode.NOT_FOUND: "invalid_request", ErrorCode.PROVIDER_UNAVAILABLE: "unavailable"}
+                    return None, {"status": "unknown", "kind": kinds.get(code, "not_given"), "at_target": index}, ApiError(code=code or ErrorCode.PLANNING_FAILED, message=f"inverse kinematics gave no answer for target {index}")
+                joints = np.asarray(solved.joint_positions, dtype=np.float64)
+            else:
+                try:
+                    joints = np.asarray(target, dtype=np.float64)
+                except (TypeError, ValueError):
+                    joints = np.zeros(0)
+            if joints.shape != start.shape or not bool(np.all(np.isfinite(joints))):
+                told = {"status": "unknown", "kind": "invalid_request", "at_target": index}
+                return None, told, ApiError(code=ErrorCode.INVALID_REQUEST, message=f"target {index} of a path is a Pose or the {len(start)} joint positions of the arm")
+            way.append(joints)
+            previous = joints
+        return way, None, None
 
-        The registry has to allow its name (:func:`tool_registry`): upstream's registry makes public only the names
+    def check_release(self, descent: Any, withdrawal: Any, *, carried: list | None = None, support: list | None = None, arm: str = "primary") -> PlanResult:
+        self._own_episode()
+        down, away = _targets_of(descent), _targets_of(withdrawal)
+        asked: dict[str, Any] = {
+            "descent_targets": len(down),
+            "withdrawal_targets": len(away),
+            "carried": len(carried) if isinstance(carried, list | tuple) else 0,
+            "support": len(support) if isinstance(support, list | tuple) else 0,
+            "start": "measured",
+        }
+
+        def no_answer(code: ErrorCode, message: str, told: dict[str, Any] | None = None) -> PlanResult:
+            told = told if told is not None else {"status": "unknown", "kind": "invalid_request"}
+            error = ApiError(code=code, message=message, details={"release": told})
+            return self._told_release(asked, PlanResult(ok=False, error=error, diagnostics={"release": told}), None)
+
+        if not 1 <= len(down) <= MAX_CHECK_TARGETS or not 1 <= len(away) <= MAX_CHECK_TARGETS:
+            return no_answer(ErrorCode.INVALID_REQUEST, f"the descent and the withdrawal of a release have from 1 to {MAX_CHECK_TARGETS} targets each")
+        try:
+            held = things_of(carried, "carried")
+            under = things_of(support, "support")
+            arm = self._resolve_arm(arm)
+        except Exception as error:  # noqa: BLE001 - a thing that is not of the form, an arm this robot does not have
+            return no_answer(ErrorCode.INVALID_REQUEST, str(error))
+        if not held:
+            return no_answer(ErrorCode.INVALID_REQUEST, "a release lets go of something: `carried` says what the hand holds")
+        observation = self.get_observation()
+        state = observation.robot_state
+        if arm not in state.joint_positions:
+            return no_answer(ErrorCode.INVALID_REQUEST, f"robot state has no arm {arm!r}")
+        start = np.asarray(state.joint_positions[arm], dtype=np.float64)
+        way_down, told, error = self._joints_of(down, start, arm)
+        way_out: list[np.ndarray] | None = None
+        if way_down is not None:
+            way_out, told, error = self._joints_of(away, way_down[-1], arm)
+            if told is not None:
+                told["of"] = "withdrawal"
+        elif told is not None:
+            told["of"] = "descent"
+        if way_down is None or way_out is None:
+            assert told is not None and error is not None
+            return no_answer(error.code, error.message, told)
+        if self._panda is None:
+            self._panda = release_check.Panda()
+        try:
+            verdict = release_check.check(
+                start=start, descent=np.stack(way_down), withdrawal=np.stack(way_out), opening=float(state.gripper_positions[arm]),
+                carried=held, support=under, eyes=release_check.eyes_of(observation, state.base_frame), panda=self._panda,
+            )
+        except Exception as raised:  # noqa: BLE001 - like a provider that failed: an answer that is none
+            return no_answer(ErrorCode.PLANNING_FAILED, f"the check failed: {type(raised).__name__}", {"status": "unknown", "kind": "not_given"})
+        plan = verdict.pop("_plan", None)
+        if verdict["status"] != "validated" or plan is None:
+            words = "the release is not free" if verdict["status"] == "refused" else "there is no answer about the release"
+            code = ErrorCode.PLANNING_FAILED if verdict["status"] == "refused" else ErrorCode.PROVIDER_UNAVAILABLE if verdict.get("kind") != "invalid_request" else ErrorCode.INVALID_REQUEST
+            return no_answer(code, f"{words} ({verdict.get('kind')})", verdict)
+        trajectory = Trajectory(
+            joint_positions=plan["descent"],
+            dt_s=float(self._gated.control_period_s),
+            joint_names=state.joint_names[arm],
+            planner=RELEASE_PLANNER,
+            collision_aware=True,
+            expected_start=state,
+            arm=arm,
+            gripper_positions=np.full(len(plan["descent"]), self._commanded_gripper_position(state, arm), dtype=np.float64),
+            embodiment=state.embodiment,
+        )
+        verdict["duration_s"] = round(float(len(plan["descent"]) * trajectory.dt_s), 3)
+        return self._told_release(asked, PlanResult(ok=True, trajectory=trajectory, diagnostics={"release": verdict}), plan)
+
+    def _told_release(self, asked: dict[str, Any], result: PlanResult, plan: dict[str, Any] | None) -> PlanResult:
+        """Write the row of one check of a release, and remember what it validated."""
+        verdict = result.diagnostics["release"]
+        row: dict[str, Any] = {**asked, "ok": result.ok, **{name: value for name, value in verdict.items() if name != "message"}}
+        trajectory = result.trajectory
+        if result.ok and isinstance(trajectory, Trajectory) and plan is not None:
+            digest = _waypoints_sha256(trajectory)
+            first, last = plan["window"]
+            row.update(trajectory_sha256=digest, planner=trajectory.planner, collision_aware=trajectory.collision_aware)
+            self._issued[digest] = "issued"
+            self._proposed.add(digest)
+            self._releases[digest] = {"window": np.asarray(plan["descent"][first : last + 1], dtype=np.float64), "first": int(first), "withdrawal": np.asarray(plan["withdrawal"], dtype=np.float64), "opening": float(plan["opening"])}
+        self._gated.record_event("release_check", row)
+        return result
+
+    def register_tools(self, registry: ToolRegistry) -> ToolRegistry:
+        """Upstream's public tools, and those that are Friday's: the check of a proposed path (framework 0.23.0), the
+        check of a release and the release that was checked (framework 0.35.0).
+
+        The registry has to allow their names (:func:`tool_registry`): upstream's registry makes public only the names
         of upstream's shared tools.
         """
         registry = super().register_tools(registry)
         registry.register(self.check_motion, name="check_motion", layer="shared_atomic", capability="planning", public=True)
+        registry.register(self.check_release, name="check_release", layer="shared_atomic", capability="planning", public=True)
+        registry.register(self.execute_release, name="execute_release", layer="shared_atomic", capability="execution", public=True)
         return registry
 
     @staticmethod
@@ -823,15 +1037,20 @@ def _waypoints_sha256(trajectory: Any) -> str | None:
     return hashlib.sha256(np.ascontiguousarray(trajectory.joint_positions, dtype=np.float64).tobytes()).hexdigest()
 
 
-def _send_tool() -> Callable[..., Any]:
-    """``execute_trajectory`` behind the gate, with the rule of a trajectory the checking planner issued: sent at most once."""
+def _send_tool(*notes: str) -> Callable[..., Any]:
+    """``execute_trajectory`` behind the gate, with the rule of a trajectory the checking planner issued: sent at most once.
+
+    ``notes`` are added to the documentation after the note on sending (:func:`_motion_tool`).
+    """
     gated = _motion_tool("execute_trajectory")
 
     @functools.wraps(gated)
     def execute_trajectory(self: FridayApi, trajectory: Any, stop_on_termination: bool = True) -> ExecutionResult:
-        if self._motion is None:
-            return gated(self, trajectory, stop_on_termination)  # an episode without the planner: as before, row for row
         digest = _waypoints_sha256(trajectory)
+        if self._motion is None and digest not in self._issued:
+            # An episode without the planner: as before, row for row. The descent of a release that was checked is
+            # issued without it (framework 0.35.0) and is sent under the same rule as every checked path.
+            return gated(self, trajectory, stop_on_termination)
         state = self._issued.get(digest) if digest is not None else None
         row: dict[str, Any] = {
             "trajectory_sha256": digest,
@@ -842,7 +1061,8 @@ def _send_tool() -> Callable[..., Any]:
             "within": None if not self._depth else "another tool",
         }
         if digest in self._proposed:
-            row["checked_by"] = "check_motion"  # a path a program proposed (framework 0.23.0); without the entry the planner chose it
+            # A path a program proposed (framework 0.23.0); without the entry the planner chose it.
+            row["checked_by"] = "check_release" if digest in self._releases else "check_motion"
         if state == "sent":
             self._gated.record_event("motion_execution", {**row, "outcome": "refused_already_sent", "steps": 0, "waypoints_not_sent": row["waypoints"]})
             refused = ExecutionResult(
@@ -865,12 +1085,14 @@ def _send_tool() -> Callable[..., Any]:
         if top:
             self._sending_checked = state == "issued" and row["collision_aware"]
             self._sending_proposed = digest in self._proposed
+            self._sending_released = digest in self._releases
         try:
             result = gated(self, trajectory, stop_on_termination)
         finally:
             if top:
                 self._sending_checked = None
                 self._sending_proposed = False
+                self._sending_released = False
         steps = self._lifecycle.sent_steps - before
         code = result.error.code if result.error is not None else None
         outcome = "completed" if result.ok else "cancelled" if code is ErrorCode.CANCELLED else "episode_ended" if result.truncated else "failed"
@@ -887,7 +1109,7 @@ def _send_tool() -> Callable[..., Any]:
         self._gated.record_event("motion_execution", told)
         return result
 
-    execute_trajectory.__doc__ = f"{gated.__doc__}\n\n{_SEND_NOTE}\n\n{_TRACK_NOTE}"
+    execute_trajectory.__doc__ = "\n\n".join((gated.__doc__, _SEND_NOTE, *notes))
     return execute_trajectory
 
 
@@ -923,6 +1145,61 @@ def _move_to_joints(self: FridayApi, target: np.ndarray, tolerance: float = 0.01
     return result.public_view()
 
 
+def _execute_release(self: FridayApi, release: Any, *, arm: str = "primary") -> ExecutionResult:
+    """Open the hand and send the retreat of a release that ``check_release`` validated, where that check holds."""
+
+    def refused(code: ErrorCode, message: str, **details: Any) -> ExecutionResult:
+        told = {"outcome": "refused", **details}
+        self._gated.record_event("release_execution", {"trajectory_sha256": digest, "steps": 0, **told})
+        return ExecutionResult(ok=False, steps_executed=0, error=ApiError(code=code, message=message, details={"release": told}), diagnostics={"release": told})
+
+    digest = _waypoints_sha256(release.trajectory if isinstance(release, PlanResult) else release)
+    kept = self._releases.get(digest) if digest is not None else None
+    if kept is None:
+        return refused(ErrorCode.INVALID_REQUEST, "execute_release takes the result of a check_release of this episode whose status was validated", reason="not_a_validated_release")
+    if digest in self._released:
+        return refused(ErrorCode.INVALID_REQUEST, "a release that was checked is sent at most once: ask for a new check from where the arm is now", reason="already_used")
+    arm = self._resolve_arm(arm)
+    state = self.get_robot_state()
+    measured = np.asarray(state.joint_positions[arm], dtype=np.float64)
+    errors = np.max(np.abs(kept["window"] - measured), axis=1)
+    nearest = int(np.argmin(errors))
+    where = {"window_point": kept["first"] + nearest, "joint_error_rad": round(float(errors[nearest]), 5), "tolerance_rad": RELEASE_TOLERANCE_RAD}
+    opening = float(state.gripper_positions[arm])
+    if errors[nearest] > RELEASE_TOLERANCE_RAD:
+        return refused(ErrorCode.STALE_PLAN, "the arm is not where the release was checked", reason="arm_not_in_the_release_window", **where)
+    if opening < kept["opening"] - RELEASE_OPENING_SLACK:
+        return refused(ErrorCode.STALE_PLAN, "the hand is further closed than it was when the release was checked", reason="hand_further_closed", opening=round(opening, 3), opening_checked=round(kept["opening"], 3), **where)
+    self._released.add(digest)
+    before = self._lifecycle.sent_steps
+    opened = CapApi.open_gripper(self, arm=arm)
+    opening_steps = self._lifecycle.sent_steps - before
+    told: dict[str, Any] = {**where, "opening_steps": int(opening_steps)}
+    if not opened.ok:
+        told["outcome"] = "opening_not_completed"
+        self._gated.record_event("release_execution", {"trajectory_sha256": digest, "steps": int(opening_steps), **told})
+        return dataclasses.replace(opened, diagnostics={**opened.diagnostics, "release": told}).public_view()
+    followed, said = self._gated.follow_joint_path(kept["withdrawal"], gripper=1.0)
+    result = self._gated.followed_result(followed, said, tolerance=0.01)
+    told.update(outcome="released" if result.ok else "withdrawal_not_completed", withdrawal=brief(said))
+    self._gated.record_event("release_execution", {"trajectory_sha256": digest, "steps": int(self._lifecycle.sent_steps - before), **told})
+    self._commanded_gripper_positions[arm] = 1.0
+    error = result.error
+    if error is not None:
+        error = ApiError(code=error.code, message=error.message, recoverable=error.recoverable, details={**dict(error.details), "release": told})
+    return dataclasses.replace(result, steps_executed=int(self._lifecycle.sent_steps - before), error=error, diagnostics={**result.diagnostics, "release": told}).public_view()
+
+
+def _release_tool() -> Callable[..., Any]:
+    """``execute_release`` behind the gate: one action of the episode, like every tool that sends control steps."""
+
+    def execute_release(self: FridayApi, release: Any, *, arm: str = "primary") -> ExecutionResult:
+        return self._as_action("execute_release", _execute_release, (release,), {"arm": arm})
+
+    execute_release.__doc__ = "\n\n".join((_RELEASE_NOTE, _ACTION_NOTE, _TRACK_NOTE))
+    return execute_release
+
+
 def _motion_tool(name: str, own: Callable[..., Any] | None = None, *notes: str) -> Callable[..., Any]:
     """The tool ``name`` behind the gate. ``own`` is what runs in place of upstream's function (the documentation and
     the signature stay upstream's); ``notes`` are added to the documentation after the note of every action."""
@@ -955,22 +1232,52 @@ def _task_context_tool() -> Callable[..., Any]:
     return get_task_context
 
 
-for _name in MOTION_TOOLS:
+for _name in UPSTREAM_MOTION_TOOLS:
     setattr(FridayApi, _name, _motion_tool(_name))
 del _name
+FridayApi.execute_release = _release_tool()
 # The tools that send a joint path (framework 0.34.0): each tells how such a path is sent and what comes back of it.
 FridayApi.move_to_joints = _motion_tool("move_to_joints", _move_to_joints, _JOINTS_TRACK_NOTE, _TRACK_NOTE)
 FridayApi.move_to_pose = _motion_tool("move_to_pose", None, _POSE_TRACK_NOTE, _TRACK_NOTE)
 FridayApi.go_home = _motion_tool("go_home", None, _HOME_TRACK_NOTE, _TRACK_NOTE)
-FridayApi.execute_trajectory = _send_tool()
+FridayApi.execute_trajectory = _send_tool(_TRACK_NOTE)
 FridayApi.plan_motion.__doc__ = _PLAN_NOTE
 FridayApi.check_motion.__doc__ = _CHECK_NOTE
+FridayApi.check_release.__doc__ = _RELEASE_CHECK_NOTE
 
 
 def tool_registry(*more: str) -> ToolRegistry:
     """A registry that makes public upstream's shared tools and Friday's own (framework 0.23.0), and ``more`` names."""
     return ToolRegistry(shared_public_names=(*SHARED_PUBLIC_TOOL_NAMES, *FRIDAY_TOOLS, *more))
 FridayApi.get_task_context = _task_context_tool()
+
+
+class UpstreamLoopsApi(FridayApi):
+    """``FridayApi`` on an adapter that sends upstream's loops (framework 0.36.0): the tools of framework 0.33.1.
+
+    An adapter built without tracking (``GatedLiberoAdapter(tracking=False)``, the plan's ``motion_execution``
+    ``upstream_loops``) sends a trajectory, a joint target and the way home as upstream sends them, as every episode
+    did before framework 0.34.0. Its programs are given the tools of that time and their documentation of that time:
+    upstream's shared tools and ``check_motion``. The check of a release and the release that was checked (framework
+    0.35.0) are not registered, and no text of a tool tells of a path that is followed by measurement. Nothing else
+    differs: the gate, the rows and the rule of a trajectory the checking planner issued are :class:`FridayApi`'s.
+    """
+
+    def register_tools(self, registry: ToolRegistry) -> ToolRegistry:
+        registry = CapApi.register_tools(self, registry)
+        registry.register(self.check_motion, name="check_motion", layer="shared_atomic", capability="planning", public=True)
+        return registry
+
+
+for _name in ("move_to_joints", "move_to_pose", "go_home"):
+    setattr(UpstreamLoopsApi, _name, _motion_tool(_name))
+del _name
+UpstreamLoopsApi.execute_trajectory = _send_tool()
+
+
+def api_class(adapter: GatedLiberoAdapter) -> type[FridayApi]:
+    """The API of an episode on ``adapter``: :class:`FridayApi`, or the tools of framework 0.33.1 on an adapter without tracking."""
+    return FridayApi if getattr(adapter, "tracking", True) else UpstreamLoopsApi
 
 
 def public_tool_specs(adapter: GatedLiberoAdapter) -> tuple[ToolSpec, ...]:
@@ -985,7 +1292,7 @@ def public_tool_specs(adapter: GatedLiberoAdapter) -> tuple[ToolSpec, ...]:
     """
     if not isinstance(adapter, GatedLiberoAdapter):
         raise TypeError("the public tool list is told for a GatedLiberoAdapter")
-    shell = object.__new__(FridayApi)
+    shell = object.__new__(api_class(adapter))
     shell._adapter = adapter
     return tuple(shell.register_tools(tool_registry()).all_specs(public_only=True))
 

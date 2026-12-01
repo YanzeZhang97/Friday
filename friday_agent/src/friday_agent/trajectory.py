@@ -56,7 +56,7 @@ import numpy as np
 from cap_harness.artifacts import RunRecorder, slug
 from PIL import Image, ImageDraw, ImageFont
 
-from friday_agent.api import MOTION_TOOLS  # the tools around which upstream's executor takes a keyframe
+from friday_agent.api import MOTION_TOOLS  # the tools around which upstream's executor takes a keyframe, and Friday's own that sends control steps
 from friday_agent.recording import PUBLIC_RECORD
 from friday_agent.providers import public_row
 from friday_agent.rows import load_array, read_rows
@@ -539,6 +539,8 @@ def export_trajectory(
             origins=any(row.get("event") == "call_origin" for row in others),
             actions=any(row.get("event") == "action_execution" for row in others),
             checks=any(row.get("event") == "motion_check" for row in others),
+            # Framework 0.36.0: the rows of a followed path and of a release are told of a record that can hold them.
+            followed="motion_tracking" in record.reset,
         ),
         encoding="utf-8",
     )
@@ -806,7 +808,11 @@ def _readme(
     origins: bool = False,
     actions: bool = False,
     checks: bool = False,
+    followed: bool = False,
 ) -> str:
+    """``followed`` (framework 0.36.0): the record is of an episode whose joint paths were followed by measurement (its
+    reset says so; frameworks 0.34.0 and later, unless the episode sent upstream's loops). Only then does the text tell
+    of the rows such an episode writes; a record of upstream's loops is described as before framework 0.34.0."""
     height, width = run["camera_size"]
     code = (
         "and a four-character check code at its right end. When you rely on an image, quote its check code "
@@ -865,7 +871,23 @@ def _readme(
             "`exception_type`), for a cancelled or ended action `action_completed` (whether the tool had reached its own "
             "end), and `checked_path`: true only when what was sent is a path the planner that checks collisions issued. "
             "A servo of the joints, a straight line between two configurations, the gripper and a single step are not "
-            "checked against the scene: their rows say `checked_path` false |\n"
+            "checked against the scene: their rows say `checked_path` false"
+            + (
+                " |\n"
+                if not followed
+                else ". From framework 0.34.0 a row also has `tracking` "
+                "when the action sent a joint path (`followed`, `stalled`, `budget`, `interrupted`, `episode_ended`: how the last "
+                "path it sent was followed by the measured joints), `tracking_waited_steps` and, for several paths, "
+                "`tracked_paths`. That is another thing than `checked_path`: whether the arm was on the path, not whether the "
+                "path was free. A row of `execute_release` has `checked_release` |\n"
+                "| `trace/other-events.jsonl`, rows `motion_tracking` | from framework 0.34.0, one row for every joint path "
+                "that was sent: `action`, `waypoints` (of the path as it was given), `points` (the control steps it was cut "
+                "into), `points_not_asked`, `steps`, `waited_steps`, `max_lag_rad`, `lag_rad`, `outcome` |\n"
+                "| `trace/other-events.jsonl`, rows `release_check` and `release_execution` | from framework 0.35.0, one row for "
+                "every call of `check_release` (what was asked, the verdict `status`, and for a refusal `phase`, `kind`, `part`, "
+                "`gap_m`, `scene_point`; for a validated one `release_window`, `clearance_m`, `unseen_share`) and of "
+                "`execute_release` (`outcome`, `window_point`, `joint_error_rad`, `opening_steps`, the tracking of the retreat) |\n"
+            )
         )
     if checks:
         # Framework 0.23.0: a path a program proposed and the planner that checks collisions only checked.

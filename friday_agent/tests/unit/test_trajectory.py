@@ -282,7 +282,8 @@ def test_the_motion_tools_are_the_ones_upstream_takes_keyframes_around():
         and any(isinstance(target, ast.Name) and target.id == "motion" for target in node.targets)
         and isinstance(node.value, ast.Compare)
     ]
-    assert literals == [set(MOTION_TOOLS)]
+    # Upstream's ten; the export takes its keyframes around Friday's own tool that sends control steps as well (framework 0.35.0).
+    assert literals == [set(MOTION_TOOLS) - {"execute_release"}]
 
 
 def test_the_export_has_upstreams_layout(exported):

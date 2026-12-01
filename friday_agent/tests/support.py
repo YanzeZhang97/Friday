@@ -147,9 +147,9 @@ class Rig:
 
     def api(self, **options):
         """The public API of the episode that is open on the adapter."""
-        from friday_agent.api import FridayApi
+        from friday_agent.api import api_class
 
-        return FridayApi(self.adapter, **options)
+        return api_class(self.adapter)(self.adapter, **options)  # as the run entry builds it (framework 0.36.0)
 
 
 def joint_action(adapter, *, delta: float = 0.0, gripper: float | None = None):

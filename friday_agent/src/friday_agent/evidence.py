@@ -54,8 +54,9 @@ LISTED = 40  # entries of a list that a digest keeps
 EXECUTED_PREFIX = "executed-"  # the table of the executions of one skill: executed-<skill>.csv
 CELL = 60  # characters of a text in a cell of that table
 _SKILL = re.compile(r"[a-z][a-z0-9_]{0,59}")
-# The rows of the planner that checks collisions (framework 0.19.0) and the row of every action (framework 0.21.2).
-MOTION_EVENTS = ("motion_plan", "motion_execution", "action_execution", "motion_check")
+# The rows of the planner that checks collisions (framework 0.19.0), the row of every action (framework 0.21.2), and
+# the rows of a release that was checked (framework 0.35.0).
+MOTION_EVENTS = ("motion_plan", "motion_execution", "action_execution", "motion_check", "release_check", "release_execution")
 
 
 def _cut(value: Any) -> str | None:
@@ -296,11 +297,23 @@ def _motion(told: Mapping[str, Any]) -> dict[str, Any] | None:
         if row.get("event") == "motion_check"
     ]
     actions = [
-        {"at_step": row.get("step_index"), **{name: row.get(name) for name in ("action", "steps", "outcome", "checked_path", "checked_by", "action_completed", "error_code") if name in row}}
+        # `tracking` and what goes with it (framework 0.34.0): how the last joint path of the action was followed; beside
+        # `checked_path`, which says whether the path was checked against the scene. `checked_release` (0.35.0).
+        {"at_step": row.get("step_index"), **{name: row.get(name) for name in ("action", "steps", "outcome", "checked_path", "checked_by", "checked_release", "action_completed", "error_code", "tracking", "tracking_waited_steps", "tracked_paths") if name in row}}
         for row in told.get("motion") or ()
         if row.get("event") == "action_execution"
     ]
-    if not validations and not plans and not executions and not actions and not checks:
+    releases = [
+        {"at_step": row.get("step_index"), **{name: row.get(name) for name in ("status", "phase", "kind", "part", "gap_m", "on_support", "at_opening", "at_descent_point", "first_infeasible_point", "at_fraction", "at_target", "descent_points", "withdrawal_points", "support_contact_at_fraction", "release_window", "opening_from", "clearance_m", "unseen_share", "carried", "support") if name in row}}
+        for row in told.get("motion") or ()
+        if row.get("event") == "release_check"
+    ]
+    released = [
+        {"at_step": row.get("step_index"), **{name: row.get(name) for name in ("outcome", "reason", "steps", "window_point", "joint_error_rad", "opening_steps") if name in row}}
+        for row in told.get("motion") or ()
+        if row.get("event") == "release_execution"
+    ]
+    if not validations and not plans and not executions and not actions and not checks and not releases and not released:
         return None
 
     def counted(rows: list[dict[str, Any]], name: str) -> dict[str, int]:
@@ -327,11 +340,23 @@ def _motion(told: Mapping[str, Any]) -> dict[str, Any] | None:
                 if actions
                 else {}
             ),
+            # Framework 0.34.0: how the joint paths of the actions were followed. An episode recorded before it has no such entry.
+            **(
+                {
+                    "tracking": counted([row for row in actions if "tracking" in row], "tracking"),
+                    "control_steps_the_arm_was_waited_for": sum(int(row.get("tracking_waited_steps") or 0) for row in actions),
+                }
+                if any("tracking" in row for row in actions)
+                else {}
+            ),
         },
         # Framework 0.21.2. An episode recorded before it has no such rows and its digest is what it was.
         **({"actions": actions[: 8 * LISTED], "actions_omitted": max(0, len(actions) - 8 * LISTED)} if actions else {}),
         # Framework 0.23.0. An episode in which no path was proposed for a check has no such rows and no such entry.
         **({"checks": checks[: 4 * LISTED], "checks_by_status": counted(checks, "status")} if checks else {}),
+        # Framework 0.35.0. An episode in which no release was checked has no such rows and no such entries.
+        **({"release_checks": releases[: 4 * LISTED], "release_checks_by_status": counted(releases, "status")} if releases else {}),
+        **({"release_executions": released[: 4 * LISTED]} if released else {}),
     }
 
 

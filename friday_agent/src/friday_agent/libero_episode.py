@@ -100,6 +100,10 @@ DEFAULT_PYROKI_URL = "http://127.0.0.1:8116"
 # The planner that checks collisions (framework 0.19.0): Friday's motion service on ASPIRE v1's cuRobo provider.
 DEFAULT_MOTION_URL = "http://127.0.0.1:8118"
 MOTION_BACKENDS = ("curobo",)
+# How the motions of an episode are sent, when not by the present default (framework 0.36.0): upstream's loops, with
+# the tools and the documentation of framework 0.33.1 (:class:`friday_agent.api.UpstreamLoopsApi`).
+UPSTREAM_LOOPS = "upstream_loops"
+MOTION_EXECUTIONS = (UPSTREAM_LOOPS,)
 MOTION_TIMEOUT_S = (2.0, 30.0)  # to connect, and to wait for one answer; no answer in that time is told as unknown
 MOTION_REFERENCE_FILE = "motion_reference.json"
 SUMMARY_FILE = "summary.json"
@@ -229,10 +233,18 @@ class EpisodePlan:
     interface_fault: Path | None = None
     interface_fault_sha256: str | None = None
     interface_fault_label: str | None = None
+    # How the motions of the episode are sent (framework 0.36.0; the user's decision of 2026-11-30, PROJECT.md D88: "Use
+    # the Round 30 executor and tool boundary"). None: every joint path is followed by measurement and a release can be
+    # checked (frameworks 0.34.0 and 0.35.0). ``upstream_loops``: the adapter sends upstream's loops and the program is
+    # given the tools of framework 0.33.1 with their documentation of that time, as in every episode before 0.34.0.
+    # It is configuration of the run, like the planner that checks collisions, and not part of the bundle.
+    motion_execution: str | None = None
 
     def __post_init__(self) -> None:
         if self.purpose not in PURPOSES:
             raise ValueError(f"purpose must be one of {PURPOSES}")
+        if self.motion_execution is not None and self.motion_execution not in MOTION_EXECUTIONS:
+            raise ValueError(f"motion_execution is one of {MOTION_EXECUTIONS} or is left out")
         if self.motion_backend is not None and self.motion_backend not in MOTION_BACKENDS:
             raise ValueError(f"motion_backend is one of {MOTION_BACKENDS} or is left out")
         if self.search_policy is not None and not isinstance(self.search_policy, SearchPolicy):
@@ -850,6 +862,7 @@ def real_adapter(plan: EpisodePlan, *, sink: Any, recorder: Any, monitors: tuple
         camera_height=plan.camera_height,
         init_mode=plan.init_mode,
         perturbation=None if plan.perturbation is None else Perturbation(load_spec(plan.perturbation), settle_steps=plan.settle_steps),
+        tracking=plan.motion_execution != UPSTREAM_LOOPS,
     )
     return adapter, metadata
 

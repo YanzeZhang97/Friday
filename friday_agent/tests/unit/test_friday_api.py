@@ -12,7 +12,7 @@ from cap_harness.contracts import ExecutionStatus, StepResult
 from cap_harness.errors import ErrorCode
 
 from friday_agent.adapters.libero_gated import REQUEST_EVENT_DEPTH, REQUEST_EVENT_TEXT, REQUEST_EVENTS
-from friday_agent.api import FridayApi, MOTION_TOOLS, tool_registry
+from friday_agent.api import MOTION_TOOLS, UPSTREAM_MOTION_TOOLS, FridayApi, tool_registry
 from friday_agent.isolation import wire
 from friday_agent.isolation.planner import ToolGate
 from support import (
@@ -84,6 +84,7 @@ def _calls(rig, api) -> dict:
         "open_gripper": lambda: api.open_gripper(),
         "close_gripper": lambda: api.close_gripper(),
         "go_home": lambda: api.go_home(),
+        "execute_release": lambda: api.execute_release(None),  # Friday's own (framework 0.35.0); nothing was checked here
     }
 
 
@@ -123,7 +124,7 @@ def test_every_tool_registered_as_control_or_execution_is_a_motion_tool(tmp_path
     registry = api.register_tools(tool_registry())
 
     sending = {spec.name for spec in registry.all_specs() if spec.capability in ("control", "execution")}
-    assert sending == set(MOTION_TOOLS) and len(MOTION_TOOLS) == 10
+    assert sending == set(MOTION_TOOLS) and len(MOTION_TOOLS) == 11  # upstream's ten, and the release that was checked (framework 0.35.0)
 
 
 def test_a_cancellation_inside_a_tool_ends_it_and_is_reported_in_its_result(tmp_path):
@@ -488,7 +489,7 @@ def test_an_exception_inside_a_tool_leaves_no_action_open(tmp_path, monkeypatch)
 def test_the_overrides_keep_the_signatures_of_upstream_and_are_what_a_program_is_given(tmp_path):
     rig, api = _open(tmp_path)
 
-    for name in (*MOTION_TOOLS, "get_task_context"):
+    for name in (*UPSTREAM_MOTION_TOOLS, "get_task_context"):
         assert inspect.signature(getattr(FridayApi, name)) == inspect.signature(getattr(CapApi, name)), name
 
     registry = api.register_tools(tool_registry())
@@ -506,7 +507,7 @@ def test_the_documentation_of_every_motion_tool_tells_what_the_lifecycle_adds(tm
     for name in MOTION_TOOLS:
         documented = registry.get_spec(name).docstring
         assert "Friday" in documented and "truncated" in documented and "terminated" in documented, name
-        upstream = inspect.getdoc(getattr(CapApi, name))
+        upstream = inspect.getdoc(getattr(CapApi, name, None))  # a tool that is Friday's own has no text of upstream's
         if upstream:
             assert documented.startswith(upstream), name  # upstream's text is kept
         # What a request of a monitor carries, with the bounds of the events it is told with.

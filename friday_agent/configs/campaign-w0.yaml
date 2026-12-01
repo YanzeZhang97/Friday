@@ -82,7 +82,7 @@ budget:
   # decision; PROJECT.md D60), raised it to 15,000,000. Every earlier charge is retained: the ledger
   # keeps its first line with the first number and gets one more entry for each amendment, in this order.
   # The subscription route, the model and effort of the experimental roles and the counting stay as they are.
-  shared_tokens: 33000000
+  shared_tokens: 35000000
   amendments:
     - date: "2026-11-14"
       from_tokens: 2000000
@@ -139,13 +139,19 @@ budget:
       from_tokens: 32000000
       to_tokens: 33000000
       earlier_charges: retained
+    # Decision of 2026-11-30 (22:12 CST, PROJECT.md D88), decision 1: "Raise the cumulative ceiling to 35M tokens. The
+    # additional 2M goes entirely to formal experiments, bringing the allocation to 33M formal and 2M diagnostic."
+    - date: "2026-11-30"
+      from_tokens: 33000000
+      to_tokens: 35000000
+      earlier_charges: retained
   # Framework 0.32.0 (PROJECT.md D73, decision 4, with the numbers of D74): formal work (Curator returns, the Proposer trials the
   # Curator asks for and second passes under the registered rules included) is planned against formal_tokens of the cumulative count; the
   # 2,000,000 between it and the authorization is "exclusively for preregistered conditional diagnostics", each registered
   # on the ledger with its trigger, its question and its allowance, and with the trigger that fired recorded before the
   # first draw. A formal repeat is never charged to the reserve.
   working_plan:
-    formal_tokens: 31000000
+    formal_tokens: 33000000
     diagnostic_reserve_tokens: 2000000
     the_reserve_is_for: preregistered_conditional_diagnostics_only
     a_diagnostic_registers: [trigger, question, allowance_tokens]
@@ -586,6 +592,23 @@ development_clock:
       date: '2026-11-29'
       hours: 24
       development_episodes: 40
+      starts_at: earlier_of_first_actor_session_or_development_reset_after_readiness_checkpoint
+      preparation_counts: false
+      waiting_counts_once_started: true
+      previous_clock_preserved: true
+      charges_and_history_retained: true
+    # The user's decision of 2026-11-30 (PROJECT.md D88: "Please proceed with the independent ASPIRE trial under the
+    # following four decisions ... Please register these terms before opening the model session"): one independent
+    # trial of ASPIRE on the top-drawer task, developed from one start (a first preparation and at most five revisions,
+    # each frozen before its one development run), then the frozen code on six sealed starts. Its terms are the
+    # host's registration of the round. The development clock counts it as its thirty-first round. The user set no
+    # window: the hours and the episodes are the operator's safety limits (one look, at most six development runs and
+    # one repeat of each run that is not valid; waiting for a decision of the user counts once the window has
+    # started). Every earlier window and charge stays in the ledger as it is. Registered before collection.
+    - round: 31
+      date: '2026-11-30'
+      hours: 24
+      development_episodes: 16
       starts_at: earlier_of_first_actor_session_or_development_reset_after_readiness_checkpoint
       preparation_counts: false
       waiting_counts_once_started: true

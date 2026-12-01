@@ -271,6 +271,20 @@ of the report had said that ASPIRE used fewer at four of five starts, which misr
 comparison on the same instruction over three registered conditions, with a revised quality rule registered before
 collection and a cumulative allowance of 17,000,000 tokens on the same ledger; neither is part of these two commits.
 
+**Addition, 2026-12-01 03:12 CST, by Agent B (operator): frameworks 0.30.0 to 0.36.0 and their records are committed at the user's
+word, as three milestones, in the local repository only.** The user's instruction of 2026-12-01 (PROJECT.md D89, item
+1.3): "Commit the verified work through framework 0.36.0 and its records. Separate milestones where the source history
+supports it. Preserve original scores, dated corrections, snapshot limitations, and host-only evidence boundaries.
+Leave the commits local." The source history holds three complete trees, and each is a commit: `b27fdfc`, framework
+0.31.0 with 0.30.0 and the records and report of round 23 (the host-side snapshot of 2026-11-26); `2420e45`, frameworks
+0.32.0 to 0.34.0 (the host-side snapshot of 2026-11-30 09:24, taken before any file of 0.35.0 was in the tree); and the
+commit that holds this paragraph, frameworks 0.35.0 and 0.36.0 with this README, `PROJECT.md` and both agents' logs as
+they stand. Each tree was taken out of its commit and the whole suite run on it again before the commit. What could not
+be made a commit of its own, and why: 0.30.0 is kept on the host as sources only; 0.32.0 as sources and configuration
+only; 0.33.0 to 0.33.2 and 0.35.0 were never kept apart. The sections below say "uncommitted" where they were written
+before these commits; they are left as they were written. Raw runs, host-only evaluations, starts, sealed goals,
+reference values and measurements stay outside the repository.
+
 **Addition, 2026-11-25 19:19 CST, by Agent B (operator): the harness of one learning cycle of three offline roles is written
 and walked through on the CPU (framework 0.30.0, uncommitted); no model session has been opened.** The user's
 instruction of 2026-11-25 about 18:40 CST (PROJECT.md D70). Framework 0.29.0 and the comparison's records are committed
@@ -6452,6 +6466,328 @@ robot's; a host change of a handled thing is `undecided`.
 - A claim of scope is checked by what its records show of the skill (one of four endings). Whether the condition it
   names in words held in those records is not read by the host.
 - "New evidence on a decision" is read from endings and revised parts. A change of cost alone does not raise it.
+
+## The second version of the cycle's harness, 2026-11-29 (framework 0.33.0, uncommitted)
+
+The user's instructions of 2026-11-29 (PROJECT.md D82), after a read-only review of the harness against a learning
+cycle (docs/agents/agent-b.md B-0130 and B-0131). In the user's words: "The primary objective is to test whether the
+Curator can discover a shared subskill and verify the same candidate in two tasks. In execution order, run the
+independent Proposer trial first, followed by any Actor revision and retest it warrants. The Curator should have that
+experience available before it chooses what to abstract." This version is the harness for that pilot. No session and
+no run of it has been made: the user reviews the plan and the budget first.
+
+Everything it adds is behind one registration, `cycle_harness: 2`, with `actor_harness: 5` and version 2 of the
+quality principles. A cycle that does not name it runs as framework 0.32.0 ran it; no earlier text, record or
+evaluation is changed, and an episode still runs a frozen snapshot and calls no model.
+
+### What a role is given and asked that it was not
+
+- **Two public principles, numbered** (`quality_principles`, version 2; version 1 stays what the study was told):
+  the stable state the goal requires at the end, and control of what is handled with protection of the surroundings
+  throughout. The second closes with the registered distinction between tilt in a controlled carry and an
+  uncontrolled tip.
+- **A request about quality** (`quality_feedback`): any session may leave `quality_requests.json` beside its
+  hand-over, naming runs it was given, or the runs made next with what it hands over, and one of the two principles.
+  The host answers by a fixed rule from the evaluation it already holds: `met`, `violated`, or `undetermined`; a run
+  that is not valid is not assessed. A role is told the primary reading (evaluation version 8); the second registered
+  reading stays on the host beside it. An answer reaches later sessions that are handed the run (`quality.md`); why a
+  session asked stays on the host. No measurement, threshold or remedy is told.
+- **The Proposer** is told that what to investigate is its choice whatever called it, and has a trigger of its own
+  when nothing else holds (`review_after_success`). The part of the table the host's check applies is visible to it
+  as offsets from each thing a place may be given by. It may record questions it cannot express, each with the
+  limitation that stops it (`unexpressed`).
+- **The Actor** (harness version 5) is given the look at the start of each trial it is handed, and says of each
+  change which runs motivated it and what it predicts (`evidence`, `predicts`), recorded before any run of the
+  revision. An adaptation is told that it hands over a copy and that the part that runs now is kept.
+- **The Curator** is given `history.md`, an index rebuilt from the host's records at each of its sessions: every
+  authorized development run of every registered task, every question with what became of it (run, refused, not
+  valid, not run), every revision, every candidate with the host's decision as one word. Publication runs and sealed
+  tests are no part of it. An entry no record ran is named `untested` and says what would change the Curator's mind.
+  An adaptation may be asked for the part of any registered task.
+
+### What the host does that it did not
+
+- **The frozen code first, the Actor for a counterexample only.** After the trials of a pass ran, a fixed rule reads
+  three signs a role may know: the task not completed, a step ended otherwise than predicted, a principle answered
+  `violated`. A sign in a trial, or in a run of the current code the Actor has not been given, opens the Actor.
+  Otherwise no Actor session follows and what the trial establishes about the scope of the frozen code is recorded.
+- **One frozen candidate, two task copies.** One Actor session adapts a copy of the part of one task; the parts that
+  run now are kept byte for byte. For each copy the host records which functions changed, what the part supplies to
+  the candidate, and which code produces the facts an effect is judged from (`adapter_record`).
+- **What a check returns.** For each run: the part that ran, selection and execution, the program's own check of the
+  effect, and apart from it the independent evaluator's observations (completion and each principle), with every
+  skill the run executed. A case asked with the published version beside the candidate is a matched pair from one
+  start.
+- **What a hand-over cites** of what it was given is recorded on the host, with the runs of this cycle's pass told
+  apart, so that an abstraction is attributed to a trial only where the decision record supports it.
+- **The allocation of the independent round** (`ring_fence`): the two sessions of a pass spend from it and nothing
+  else; every other session leaves it untouched. The cumulative ceiling is 33,000,000 tokens (31,000,000 formal,
+  2,000,000 for registered diagnostics), one more amendment on the same ledger.
+- **A response-limit observer** (`roles`): at each retry boundary after a response reached the client's output limit,
+  the launcher logs what it could see of progress and warns of a stretch with nothing seen. It stops nothing: the
+  replay of the earlier sessions did not support a stop rule.
+
+### What was checked on the CPU, and what was not
+
+The unit tests of this version are `tests/unit/test_cycle_harness_2.py` and `tests/unit/test_response_limit.py`. The
+steps of the driver were walked by the host's CPU acceptance on scratch run roots built from the study's records, with
+stand-ins for a model session and for an episode (docs/agents/agent-b.md B-0132 has the counts). Not verified by any
+of it: how a real session of any role uses the new texts, a real adaptation to an entry that is new code, a run that
+executes an added entry (so the change of its status and a publication with adapted parts), and anything on the GPU.
+
+### What this version does not do
+
+It adds no check by the host of one predicted effect: the confirmation of an effect is the program's own check
+through the part of the task, and is told as such. It holds no adapter fixed by force: the record of changed functions
+shows whether the adapter around a candidate was left as it was. It opens no session and no loop by itself.
+
+### What the instruction that started the pilot changed, 2026-11-29 (framework 0.33.1, uncommitted)
+
+The user reviewed the plan and the budget and gave the word to register and run the pilot (2026-11-29 19:35 CST,
+PROJECT.md D83; in full in `docs/agents/agent-b.md`, B-0133). Before any session of the second version of the
+harness, these things of it changed. A cycle without `cycle_harness: 2` runs as it did.
+
+- **The two principles are the user's sentences of that instruction** (`quality_principles`, version 2): "The target
+  object or mechanism should reach and maintain the state required by the goal. For placement, the robot should
+  release the object and leave it stably supported at the intended destination." and "Throughout execution, the robot
+  should maintain control of what it handles and protect surrounding objects. Purposeful contact and relocation are
+  allowed. An uncontrolled drop, tip, or harmful collision counts as a quality failure even if the task eventually
+  succeeds." The lines version 2 was first drafted with were told to no session and are kept beside them. A task's
+  registered preference stays as registered (the user's answer of 20:28), and none is added.
+- **The ring is released when the independent round is over** (`Core.round_over`): no session of the round is open,
+  no run is due, the Actor has been handed every run that calls for it, and the fixed rule calls the Proposer for no
+  further pass. What the round did not use is formal work's again, and the release is put on record
+  (`ring_fence_released`: the allocation, what was used, what was not) before the Curator's first session.
+- **The return of the final results is budgeted for.** The Curator's first session leaves a return when the
+  registration says so (`left_for_later_tokens.curator`), and an adaptation leaves the return and every adaptation
+  still to be made. A step that does not fit is not opened: the operator stops and reports the actual shortfall. A
+  running session is not stopped early to keep that money.
+- **A run of the current code the Actor has not seen** is read by the counterexample rule also when the Proposer
+  proposes no trial (`Core.judge_block`), and the record says that no trial is behind it. A revision's record
+  (`revision_recorded.followed_from`) tells the trials of the Proposer among the runs it names apart from the other
+  development runs.
+- **What the candidate is expected to do in each task is said before anything is run**: every adaptation the Curator
+  asks for carries `expected_effect`, put on record (`candidate.expected_by_task`) and into the history, and not given
+  to the Actor.
+- **A candidate the Curator changes after the adaptations awaits validation**: it is registered as a package of its
+  own and recorded (`candidate_awaiting_validation`: which candidate it revises, what it asked for, the estimate),
+  nothing of it is run or adapted in the cycle, and the fixed rule stops there. A second pair of adaptations is the
+  user's decision.
+- **The development history tells what was proposed apart from what the runs established**: a question is marked as
+  proposed by its session, and "What the runs established" is written by the host's fixed rule.
+- **The development clock's thirtieth round** is in the campaign (24 hours, 40 episodes: the operator's safety
+  limits, the user set no window).
+
+CPU acceptance on scratch roots built from the study's records, with stand-ins for model sessions and simulator
+episodes only: 125 checks, 0 failed, in five scenarios (the four of 0.33.0 and one in which the Proposer proposes
+no trial and a development run of the current code calls the Actor). Whole suite 4960 passed, `ruff` clean
+(2026-11-29 20:34 CST). The pilot was registered as round 30 (tag `p30`) at 20:35 CST with the digest of the host's
+logic taken from this tree; formal publication and its regression runs are not part of it.
+
+### One rule more: the answers a Curator asked for come back before its decision is final (framework 0.33.2, uncommitted)
+
+The pilot's Curator handed over a final decision (claims of scope only, no candidate) and, in the same hand-over, asked
+whether earlier runs met the two principles, saying what an answer would change. The answers were put on record by the
+fixed rule, and no session of the Curator was given them. The user (2026-11-29 23:54 CST, PROJECT.md D84; in full in
+`docs/agents/agent-b.md`, B-0135): "Please give the Curator one return session. ... Preserve the original pilot result
+as recorded. Add a dated registration addendum for this follow-up, make the small harness change, and run the CPU
+acceptance check before launch. Make the return depend on an outstanding request with undelivered answers, regardless
+of whether those answers say `met`, `violated`, or `undetermined`."
+
+- **The rule** (`Core.answers_undelivered`, read from the cycle's record; `Curation.curation_take`): while a session of
+  the Curator can still be opened, a hand-over whose requests about quality were answered and delivered to no session
+  of the Curator is not final. The answers are returned to it, with the checks of that hand-over that were answered at
+  once, or by themselves when there is none (`answers_to_return`, `answers_returned`). What the answers say plays no
+  part. The return counts as one of the registered returns.
+- **A step of its own** (`Curation.answers_return`) reopens the loop once for a hand-over that was taken as final
+  before the rule existed. The pilot's registration has a dated addendum for it; the registration and the record up to
+  there stand as they are.
+- **What the Curator is told**: where its answers are and how many, and that an answer is about a whole run, in the
+  user's words ("A run-level violation alone does not identify which skill caused it."). `quality.md` is what it was:
+  a run, a principle, the evaluator's word.
+- **A correction.** The copy of a task's part that a session of the Curator is given was the whole directory the
+  Actor handed over, so it held the Actor's file of requests about quality with the reasons it gave. In the pilot the
+  Curator's first session could read two such reasons, which the rule that a requester's reasons stay on the host does
+  not allow. The file is now left out, and the preparation of a Proposer's or a Curator's workspace stops when a
+  reason another role gave is found in it. The acceptance of 0.33.0 and 0.33.1 did not check this.
+
+CPU acceptance: 160 checks, 0 failed, in seven scenarios; the two new ones are a hand-over with requests whose answers
+are all `met` (the return opens all the same) and a rehearsal of the step on a copy of the pilot's own cycle as it
+stood, twice, once for each thing the Curator may then do. Whole suite 4962 passed, `ruff` clean (2026-11-30 00:09 CST).
+
+## Two changes of the Actor's harness after the pilot, 2026-11-30 (frameworks 0.34.0 and 0.35.0, uncommitted)
+
+By the user's instruction of 2026-11-30 08:54 CST (PROJECT.md D86; in full in `docs/agents/agent-b.md`, B-0138): "Please
+make the Round 30 collision the next engineering priority", "Please fix and validate them separately so we can tell
+which change accounts for each result." Both are engineering of the harness: no role wrote or was shown any of it, no
+model session was opened, and the pilot's bundles, scores and records are as they were. The two versions are kept
+apart: a host-side snapshot of the tree of 0.34.0 was taken before any file of 0.35.0 was put in
+(`~/friday-runs/snapshots/framework-0.34.0-tracking`).
+
+### 0.34.0: every joint path that is sent is followed by measurement
+
+What the audit found. The pace of 0.19.1 (`paced`, 0.005 rad a control step) held only for a path the checking
+planner issued or validated, and such a path was sent open loop: one point a step, whatever the arm did. The other
+routes were upstream's: `move_to_pose` without a strategy plans a straight line between two joint configurations in
+pieces of up to 0.05 rad and sends one piece a step; `move_to_joints` (and `go_home`, which calls it) asks for the goal
+at every step. The arm turns a joint by about 0.008 rad a step whatever it is asked and runs a joint at that limit on
+its own once it is asked more than 0.05 rad beyond where it is, so the joints arrive one after another and the hand
+leaves the line. In the public records of round 30 the measured joints were at most 0.030 rad behind a paced path and
+up to 1.49 rad behind what `move_to_pose` asked. A skill that tries again, or falls back from a refused plan to
+`move_to_pose`, takes the unpaced route.
+
+What is sent now (`friday_agent/tracking.py`; the adapter's loop of a trajectory is Friday's own from this version).
+Whatever sends a joint path -- `execute_trajectory`, `move_to_pose`, `move_to_joints`, `go_home` -- the path is cut to
+the pace when it is sent and followed by what the joints are measured to do:
+
+| after a control step | what is done |
+|---|---|
+| the farthest joint is within 0.04 rad of the point that was asked | the next point is asked |
+| it is farther | the same point is asked again; at the last point the arm is waited for until it is within the tolerance |
+| the lag has not come down by 0.002 rad over 8 waiting steps, or the control steps of the call are used up | nothing further is sent; the result is a `timeout` with `reason` `tracking_stalled` or `tracking_budget` (`joint_convergence_timeout` for the budget of `move_to_joints`) and carries the measured joint positions and the piece of the path that was left |
+
+A cancellation by a monitor and the end of the episode reach the program as before. `max_steps` of `move_to_pose`
+bounds the waypoints of the plan as upstream has it; `max_steps` of `move_to_joints` is the most control steps of the
+call. Recorded apart: `checked_path` (was the path checked against the scene) is what it was, and beside it the row of
+an action has `tracking` and `tracking_waited_steps`, every path is a row `motion_tracking`, and the reset row says how
+paths are sent. A path that was followed closely can still run into a thing. `tracking=False` builds the adapter with
+upstream's loop and servo for a comparison on one state; the single `step`, the gripper tools and `move_synchronized`
+are untouched.
+
+### 0.35.0: a release that is checked, and sent as it was checked
+
+What was missing. A path that ends with the thing on what it is put on is refused by `check_motion` and `plan_motion`,
+so the last steps before a release, the opening and the retreat were sent unchecked. The planner's robot description
+keeps the fingers fully open, so what they pass when they open was never looked at. And a check asked after the
+descent no longer sees what is beside the hand: the planner leaves out the points within 5 cm of the arm as its own.
+
+`check_release(descent, withdrawal, carried=..., support=...)` (`friday_agent/release.py`; public, a solver call,
+nothing moves) answers, from the frame of the moment it is asked and the planner's own description of the arm
+(`friday_agent/panda_model.py`, a copy with the digests of its two source files):
+
+1. the descent with the thing: the arm, the hand and the fingers at their measured opening against every point the
+   cameras show; the thing, fixed to the hand, against every point that is not its support. Points inside the regions
+   the caller names as `support` are what the thing is meant to come to rest on: the thing may meet them, the hand may
+   not. The first point at which the thing meets its support opens the release window;
+2. the opening: at up to five configurations of that window, the fingers from their measured opening to fully open;
+3. the retreat of the open, empty hand, from the first, the middle and the last of those configurations.
+
+The links of the arm are the planner's spheres. The hand and the two fingers are the collision shapes the description
+itself names, as convex hulls: cuRobo's spheres reach up to 7 mm beyond those shapes. The scene is kept at one point to a millimetre; a point nearer than 2 mm counts as touched. The verdict is
+`validated` (with the clearance of each phase), `refused` (the phase, the kind, the part, how near, the point of the
+scene) or `unknown`: no scene, or more than a fifth of the space the hand and the fingers take in the window was not
+seen -- hidden from every camera, or so near the arm or the thing as they were seen that a surface there was taken for
+theirs. `execute_release(result)` (public, one action) opens the hand and sends the retreat that was checked, at most
+once and only where the check holds: the measured joints within 0.02 rad of a configuration of the window and the hand
+not further closed; otherwise `stale_plan` and nothing is sent. Rows `release_check` and `release_execution`;
+`checked_release` in the row of the action. It runs on the host's CPU (numpy and scipy): no service is asked.
+
+What it does not do. The thing is taken to move with the hand until the hand opens (a thing that hangs tilted and
+levels out on its support is not modelled). The arm is not checked against itself. Outside the window, space no camera
+saw is taken as free. Nothing is said of the thing once it is let go, or of what the hand does to it on the retreat.
+
+### How the two were validated, and where the results are
+
+Each version was validated on its own: the whole suite on the tree of 0.34.0 (4987 passed, 2026-11-30 09:23:57 CST)
+before any file of 0.35.0 existed, and on the tree of 0.35.0 (5014 passed, 2026-11-30 10:10:44 CST); ruff clean both
+times. The new tests are `tests/unit/test_tracking.py` (an arm made up to answer as the benchmark's does: free, held
+for a moment, held for good; the budget; a cancellation; the rows), `tests/unit/test_release.py` (made-up scenes and
+cameras: room, no room for an opening finger, a hand in the way, a thing that meets what is not its support, a retreat
+into something, a place no camera saw) and `tests/unit/test_release_api.py` (what the API asks, issues, sends, refuses
+and writes, and both tools through a program's sandbox).
+
+The engineering acceptance asked for by D86 was run on the host side, on simulator states the host had saved during
+the pilot, with the simulator's own contacts as ground truth: the lift with the recorded joint targets under
+upstream's loop and under the followed one (four runs, CPU, no renderer); sixteen candidate placements with the check
+asked and the placement then sent whatever the answer was (cameras rendered on GPU 0, no service, run twice with
+identical answers and contacts); and the three ordinary regressions of round 18 run again unchanged under 0.34.0, one
+of them under 0.35.0 as well (GPU 0, PyRoki and the motion service, 2026-11-30 09:51 to 10:23 CST, both stopped
+after). No model session was opened. The ground truth, the placements and every number of it are the host's and are
+not in this repository: they are in `~/friday-runs/agent-b-checks/2026-11-30-motion/` and in the report to the user.
+
+What was not checked. A real Actor session with either change. `move_to_pose` and `check_release` with `Pose`
+targets through the real inverse-kinematics service (the acceptance sends joint targets). A scene with a thing that
+does not move rigidly with the hand.
+
+## An independent trial of another method: framework 0.36.0 and its registration, 2026-11-30 (uncommitted)
+
+The user's decision of 2026-11-30 22:12 CST (PROJECT.md D88; in full in `docs/agents/agent-b.md` B-0141): an
+independent ASPIRE coding agent attempts the top-drawer task from the beginning of an episode, prepares its own program
+and chooses its whole sequence of actions. "Use the Round 30 executor and tool boundary you proposed, including the
+upstream execution loops, `plan_motion` and `check_motion`. The later tracking and release-check changes remain outside
+this trial. Please validate the host-side executor option against a recorded run, command by command, before the first
+model session." Framework 0.36.0 is what that needs on the host side. The default of every episode is unchanged.
+
+### What 0.36.0 adds
+
+- **An episode sent as before 0.34.0.** A plan may name `motion_execution: upstream_loops`
+  (`libero_episode.EpisodePlan`). Its adapter is built without tracking, so a trajectory, a joint target and the way
+  home are sent by upstream's loops. Its program is given the tools of framework 0.33.1 with their documentation of
+  that time (`api.UpstreamLoopsApi`, chosen by `api.api_class` from how the adapter sends): upstream's shared tools
+  and `check_motion`; `check_release` and `execute_release` are not registered, and no text of a tool tells of a path
+  followed by measurement. The public reset row is the row of 0.33.1; the host's summary names the option in the
+  plan. A bundle is checked under the option it was frozen with (`development.check_plan`), and every command that
+  plans an episode or tells its tools takes `--motion-execution`.
+- **The export of a record tells what the record can hold** (`trajectory._readme`): the rows of a followed path and
+  of a release are described only for a record whose reset says its paths were followed.
+- **The workspaces of an independent trial** (`friday_agent.independent_trial`). A first session is given the task
+  instruction, the public quality principles of the three roles (version 2) with the task's preference, the pinned
+  release, `api.md` of the round's executor and one look at the start its code first runs from. A session that
+  revises is also given the hand-over that ran last, the whole public record of every run of its own code as an
+  export made from the public record only, and `feedback.md`: whether the task was completed at the end of each run
+  and the evaluator's one word, `met` or `violated`, for each of the two principles. The texts do not say that the
+  task was never run by anyone; they say that a session gets no feedback before its hand-over is frozen.
+- **The terms.** The cumulative allowance is 35,000,000 tokens (33,000,000 planned for formal work, 2,000,000 for
+  registered diagnostics), an amendment on the same ledger; the development clock's thirty-first round (24 hours and
+  16 development episodes as the operator's safety limits: the user set no window).
+
+### How the option was validated
+
+- **Documentation and tools, on the CPU.** `api.md` generated under the option is byte for byte the `api.md` of the
+  Actor session of round 30 that framework 0.33.1 wrote, and the tool list hash of an episode's manifest (names,
+  signatures, documentation digests) equals the one in the recorded runs of round 30. Under the default it does not:
+  two more tools and other texts.
+- **A recorded run, command by command** (GPU 0, PyRoki and the motion service; no model call; a scratch run root).
+  The plan of a recorded run of round 30 on the pilot's development trial was rebuilt from its summary and run again
+  from the start of the episode, unchanged but for the option. Every control step carries the same command as the
+  recorded one (the joint targets and the gripper to the last digit, the action and the call they belong to), the
+  measured joints are the same at every step, the public rows are the same in kind, count and content, the keys of
+  the reset row are the same, and the registered evaluation of the run again is the recorded one in every entry.
+- **The suite.** 5030 passed on the tree of 0.36.0 (2026-11-30 22:46:05 CST), ruff clean. New tests:
+  `tests/unit/test_upstream_loops.py` and `tests/unit/test_independent_trial.py`.
+
+### The registration of round 31 (host side)
+
+Registered before any session (`host_only/registration-31.json`, with the ledger's amendment, the round and its
+readiness checkpoint): the method (ASPIRE v1.0 at its pinned commit; sessions of Opus 5.5 at `xhigh` with file tools
+only), the budget (the trial may use 2,969,602 tokens; a first preparation up to 1,000,000 and a revision up to
+900,000, each session capped at the smaller of its own limit and what is left; 900,000 kept for a later validation of
+Friday), at most five revisions, the stopping rule (the first version that meets the registered primary outcome on
+its development run; five revisions used; the allowance exhausted), what is frozen (the first version that passes, or
+the last runnable one), the feedback after a run that does not pass, the scoring (the pilot's terms unchanged:
+evaluation version 8 and its registered primary outcome), and the validation: the pilot's other development trial
+and five variants of the development start on starts of the benchmark no run had begun from, built on the host by a
+rule written before any of them was built, registered as validation cases and given to no session. The frozen
+version runs once from each of the six; when it is not the first runnable submission, that first version runs from
+the same six. The development result is reported apart from the validation.
+
+What the host keeps to itself: the starts and their rule, the replay of the recorded failure and its diagnosis,
+Friday's code and records, the contact data and every measurement of the evaluation. None of it is in this
+repository or in a workspace of the trial.
+
+### How the trial went (2026-11-30 22:52 to 2026-12-01 00:34 CST)
+
+One session was opened. The first preparation (Opus 5.5 at `xhigh`, 69 minutes, 800,243 counted tokens) handed over
+a program and its notes. The hand-over passed the static checks, was frozen before it had run and saved, and ran
+once from the development start: a valid run of the frozen bundle with no model call, which the registered
+evaluation scored as task complete with both principles met. By the registered rule development stopped there:
+the frozen version is the first runnable submission, no revision was used, and 2,169,359 tokens of the trial's
+allowance stayed unused. With the selection on record, the frozen version ran once from each of the six sealed
+starts (six valid runs of the frozen bundle) and each run was scored; one set, because the frozen version is the
+first one. The outcomes of the six validation runs, the host's contact analysis of all seven runs (each replayed
+from its reset on the CPU with the simulator's contacts read at every tick) and the comparison of the grasp with
+the recorded run of the pilot are in the host-side report and in the report to the user, not in this repository.
+PyRoki and the motion service ran from 22:32 to 00:37 CST and were stopped after.
 
 ## Operating a round: what an operator needs (as of 0.10.0, 2026-11-15)
 

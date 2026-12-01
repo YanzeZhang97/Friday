@@ -367,7 +367,11 @@ def test_the_start_of_the_episode_tells_how_paths_are_sent(tmp_path):
         rig = Rig(tmp_path / str(tracked), tracking=tracked)
         (tmp_path / str(tracked)).mkdir(exist_ok=True)
         rig.reset()
-        assert rig.recorder.resets[-1]["motion_tracking"] == {"followed_by_measurement": tracked, "pace_rad": 0.005}
+        if tracked:
+            assert rig.recorder.resets[-1]["motion_tracking"] == {"followed_by_measurement": True, "pace_rad": 0.005}
+        else:
+            # Framework 0.36.0: an adapter that sends upstream's loops tells the reset row of framework 0.33.1.
+            assert "motion_tracking" not in rig.recorder.resets[-1]
 
 
 def test_the_tools_that_send_a_path_say_how_it_is_sent_and_what_tracking_is_not():

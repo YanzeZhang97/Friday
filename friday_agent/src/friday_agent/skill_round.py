@@ -872,6 +872,16 @@ observed then. A skill without the entry is executed as before, and so is every 
   the control steps the path is sent in, and for a refused path the first point that is not free. A path it
   validated is sent like one the planner issued; its `motion_execution` row and the row of its action say
   `checked_by` `check_motion`, so that a path the planner chose and a path you proposed are told apart.
+- Every joint path that is sent is followed by what the joints are measured to do (framework 0.34.0; the tools that
+  send one say how in `api.md`). The row of an action then has `tracking` (`followed`, `stalled`, `budget`,
+  `interrupted`, `episode_ended`: how the last path it sent ended) and `tracking_waited_steps`, and every path is a
+  row `motion_tracking` (its points, the control steps sent, the steps the arm was waited for, the largest lag).
+  `tracking` stands beside `checked_path` and is another thing: whether the arm was on the path, not whether the
+  path was free.
+- Every call of `check_release` is a row `release_check` (framework 0.35.0): what was asked, the verdict, and for a
+  refusal its phase, its kind, the part and how near. The descent it issues is sent like a checked path (its rows
+  say `checked_by` `check_release`); every call of `execute_release` is a row `release_execution`, and the row of
+  its action has `checked_release`.
 - Every action is a row `action_execution`, written when it ends: one for each call of a tool that sends control
   steps (`move_to_pose`, `move_to_joints`, `execute_trajectory`, the gripper tools, `go_home`, `step`), with the
   tool, the control steps sent while it was open (its own, those of whatever it called underneath, and the steps

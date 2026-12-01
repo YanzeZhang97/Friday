@@ -420,7 +420,7 @@ def test_the_tool_is_public_documented_and_counted_as_a_solver_call(tmp_path):
     specs = {spec.name: spec for spec in public_tool_specs(rig.adapter)}
     text = public_api_documentation(rig.adapter)
 
-    assert FRIDAY_TOOLS == ("check_motion",) and "check_motion" in SOLVER_TOOLS
+    assert FRIDAY_TOOLS[0] == "check_motion" and "check_motion" in SOLVER_TOOLS  # the first of Friday's own tools; the others came with framework 0.35.0
     assert specs["check_motion"].capability == "planning" and specs["check_motion"].layer == "shared_atomic"
     assert "## check_motion(" in text
     for words in ("`validated`", "`refused`", "`unknown`", "without moving", "This is not a refusal", "What a check is not", "first_infeasible_point"):

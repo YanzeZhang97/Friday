@@ -539,7 +539,9 @@ class GatedLiberoAdapter(LiberoAdapter):
                         {"name": name, "spec_hash": digest} for name, digest in self._spec_hashes.items()
                     ],
                     "framework_version": FRAMEWORK_VERSION,
-                    "motion_tracking": {"followed_by_measurement": self._tracking, "pace_rad": PACE_RAD},
+                    # An adapter that sends upstream's loops tells the row of framework 0.33.1 (framework 0.36.0): the
+                    # host's summary names how the motions of the episode were sent (the plan's ``motion_execution``).
+                    **({"motion_tracking": {"followed_by_measurement": True, "pace_rad": PACE_RAD}} if self._tracking else {}),
                     "steps_charged_at_reset": lifecycle.charged_steps,
                     "time_s": observation.timestamp_s,
                     "observation": observation,

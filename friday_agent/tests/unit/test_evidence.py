@@ -259,9 +259,11 @@ def test_a_digest_tells_what_was_validated_planned_and_sent_and_a_digest_without
     assert motion["counts"] == {
         "validations": {"validated": len(motion["validations"])}, "plans": {"refused": 1}, "executions": {"cancelled": 1}, "unchecked_executions": 0,
         "actions": {"completed": len(motion["actions"])}, "control_steps_on_checked_paths": 0, "control_steps_not_on_checked_paths": sum(item["steps"] for item in motion["actions"]),
+        # Framework 0.34.0: how the joint paths of the actions were followed, beside whether they were checked.
+        "tracking": {"followed": len(motion["actions"])}, "control_steps_the_arm_was_waited_for": 0,
     }
     assert motion["actions"] and motion["actions_omitted"] == 0
-    assert all(set(item) == {"at_step", "action", "steps", "outcome", "checked_path"} and item["checked_path"] is False for item in motion["actions"])
+    assert all(set(item) == {"at_step", "action", "steps", "outcome", "checked_path", "tracking", "tracking_waited_steps"} and item["checked_path"] is False and item["tracking"] == "followed" for item in motion["actions"])
     # An episode that asked the checking planner nothing has, since 0.21.2, the rows of its actions and nothing else in the part;
     # a record that holds no such rows at all (every record made before 0.21.2) has no such part: its digest is what it was.
     plain = _planned_episode(tmp_path, "plain")

@@ -1869,6 +1869,8 @@ def freeze_bundle(
         # The policy of the search and the planner the frozen episode ran with (framework 0.19.0): a check runs with the same.
         **({"search_policy": ran.get("search_policy")} if ran.get("search_policy") is not None else {}),
         **({"motion_backend": ran.get("motion_backend")} if ran.get("motion_backend") is not None else {}),
+        # How the motions of the frozen episode were sent, when not by the default (framework 0.36.0): a check names the same.
+        **({"motion_execution": ran.get("motion_execution")} if ran.get("motion_execution") is not None else {}),
         # The skill package the frozen program was assembled with, by its label and the digest of its manifest.
         # With a shared package also the digest of its entries of the declaration (framework 0.14.0): two bundles that
         # name the same two digests run the same shared implementation and the same shared model.
@@ -1906,8 +1908,12 @@ def _plan_of_summary(told: Mapping[str, Any]) -> EpisodePlan:
     return EpisodePlan(**fields)
 
 
-def execution_fields(campaign: Mapping[str, Any], *, policy: int | None = None, backend: str | None = None) -> dict[str, Any]:
+def execution_fields(campaign: Mapping[str, Any], *, policy: int | None = None, backend: str | None = None, execution: str | None = None) -> dict[str, Any]:
     """The two entries of a plan that are the campaign's for every episode from round 14 on (framework 0.19.0).
+
+    ``execution`` (framework 0.36.0): how the motions of the episode are sent when a registered round names another
+    way than the default (``upstream_loops``: the executor and the tools of framework 0.33.1); the plan's
+    ``motion_execution`` is then told with the two, and is left out of what is returned otherwise.
 
     ``search_policy``: the policy of the search of a skill model, versioned by itself. ``motion_backend``: the
     planner that checks collisions the episode is built with. A development episode and a check of a frozen bundle
@@ -1927,7 +1933,14 @@ def execution_fields(campaign: Mapping[str, Any], *, policy: int | None = None, 
             named = None
         elif backend != named:
             raise ValueError(f"the campaign names the planner {named}: a command line can name that one or `none`")
-    return {"search_policy": None if told.version == 1 else told, "motion_backend": named}
+    fields: dict[str, Any] = {"search_policy": None if told.version == 1 else told, "motion_backend": named}
+    if execution is not None:
+        from friday_agent.libero_episode import MOTION_EXECUTIONS
+
+        if execution not in MOTION_EXECUTIONS:
+            raise ValueError(f"the motions of an episode are sent by the default or by one of {MOTION_EXECUTIONS}")
+        fields["motion_execution"] = execution
+    return fields
 
 
 def bundle_hash_of_plan(plan: EpisodePlan) -> str:
@@ -1982,6 +1995,9 @@ def check_plan(
     found = (plan.program_sha256, plan.monitor_source_sha256, plan.monitor_spec_sha256, plan.skill_model_sha256)
     if found != (frozen["program_sha256"], frozen["monitor_source_sha256"], frozen["monitor_spec_sha256"], frozen.get("skill_model_sha256")):
         raise ValueError("the host's copy of the hand-over is not the frozen bundle: no check is planned")
+    if frozen.get("motion_execution") != plan.motion_execution:
+        # Framework 0.36.0: a bundle runs in a check under the executor and the tools it was frozen with.
+        raise ValueError(f"the bundle was frozen with motion_execution {frozen.get('motion_execution')} and the check names {plan.motion_execution}: no check is planned")
     expected = frozen["bundle_hash"]
     if plan.planned:
         expected = (frozen.get("bundle_hash_by_ordering") or {}).get(ordering)
@@ -2545,6 +2561,7 @@ def main(arguments: list[str] | None = None) -> int:
     parser.add_argument("--ordering", default="guided", choices=ORDERINGS, help="plan, episode, check: the ordering of a skill model's search")
     parser.add_argument("--search-policy", type=int, default=None, help="plan, episode, check: the campaign's search policy (the default) or 1, the first, for a registered control")
     parser.add_argument("--motion-backend", default=None, help="plan, episode, check: the campaign's planner that checks collisions (the default) or `none`, for a registered control")
+    parser.add_argument("--motion-execution", default=None, help="every command that plans an episode or tells its tools: `upstream_loops`, the executor and the tools of framework 0.33.1, for a round registered so (framework 0.36.0); the default follows every path by measurement")
     parser.add_argument("--revision", action="store_true", help="prepare: the session is handed the runs of its skill model and revises it")
     parser.add_argument("--stage", choices=STAGES, help="stage-reopen: the stage after development that gets a fresh window")
     parser.add_argument("--judgement", action="store_true", help="prepare: the session examines what its monitor judged in the runs of its bundle")
@@ -2580,7 +2597,7 @@ def main(arguments: list[str] | None = None) -> int:
     # The planner that checks collisions and the policy of a search (framework 0.19.0): the campaign's for every
     # episode that is planned from here, a development episode and a check of a frozen bundle alike.
     try:
-        seed_plan = dataclasses.replace(seed_plan, **execution_fields(campaign, policy=options.search_policy, backend=options.motion_backend))
+        seed_plan = dataclasses.replace(seed_plan, **execution_fields(campaign, policy=options.search_policy, backend=options.motion_backend, execution=options.motion_execution))
     except ValueError as refused:
         parser.error(str(refused))
     motion_url = os.environ.get("FRIDAY_MOTION_URL", DEFAULT_MOTION_URL)
