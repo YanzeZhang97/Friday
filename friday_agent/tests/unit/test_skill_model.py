@@ -232,7 +232,7 @@ def test_the_account_of_a_model_is_a_row_of_the_public_trace_and_part_of_the_pro
     assert [row["kind"] for row in trace][-2:] == ["end", "conclusion"]
     assert trace[-1]["task"] == "complete" and trace[-1]["evidence"] == "skills run: raise_arm, press" and trace[-1]["error"] is None
     assert dict(report.program.result)["conclusion"]["task"] == "complete"
-    assert report.sealed["sent_steps"] == 2 + 4 + 4  # the account sent no control step
+    assert report.sealed["sent_steps"] == 2 + 10 + 10  # the account sent no control step (0.05 rad a skill, at 0.005 rad a step)
 
 
 def test_the_summary_of_a_declaration_names_no_function():
@@ -285,7 +285,7 @@ def test_an_episode_of_a_skill_model_composes_two_skills_and_records_its_trace(t
     # The planner's entry is in the program's own trace and is not a call the host served.
     calls = [call["tool"] for call in next(row for row in rig.recorder.events if row["event"] == "program_end")["calls"]]
     assert calls[-1] == "run_skill_model" and calls.count("move_to_joints") == 2
-    assert report.sealed["termination_reason"] == "program_end" and report.sealed["sent_steps"] == 2 + 4 + 4
+    assert report.sealed["termination_reason"] == "program_end" and report.sealed["sent_steps"] == 2 + 10 + 10
 
 
 def test_the_same_hand_over_under_the_neutral_ordering_is_another_bundle_and_tries_the_short_sequence_first(tmp_path):

@@ -74,6 +74,9 @@ def _raised(ledger) -> None:
     ledger.amend_allowance(15_000_000, by="user", note="the user's instruction of 2026-11-19, about 23:50, the second decision")
     ledger.amend_allowance(17_000_000, by="user", note="the user's instruction of 2026-11-25, about 12:50, item 5")
     ledger.amend_allowance(20_000_000, by="user", note="the user's instruction of 2026-11-25, about 23:28, decision 1")
+    ledger.amend_allowance(28_000_000, by="user", note="the user's instruction of 2026-11-26, 23:39, decision 4")
+    ledger.amend_allowance(32_000_000, by="user", note="the user's answer of 2026-11-27 on the budget rule")
+    ledger.amend_allowance(33_000_000, by="user", note="the user's instruction of 2026-11-29: the approved cumulative ceiling")
 
 
 def _round(ledger) -> None:
@@ -91,7 +94,7 @@ def _ready(ledger) -> dict:
 def test_a_new_ledger_opens_with_the_allowance_the_campaign_now_has(tmp_path):
     ledger = UsageLedger.open(tmp_path / "ledger.jsonl", campaign=CAMPAIGN, clock=Clock())
 
-    assert ledger.allowance_tokens == 20_000_000 and ledger.blocked == ()
+    assert ledger.allowance_tokens == 33_000_000 and ledger.blocked == ()
 
 
 def test_the_ledger_of_the_cycle_keeps_its_first_line_and_waits_for_the_amendment_to_be_entered(tmp_path):
@@ -154,9 +157,23 @@ def test_the_ledger_of_the_cycle_keeps_its_first_line_and_waits_for_the_amendmen
     assert ledger.blocked == ("allowance_differs_from_the_campaign",)
     eighth = ledger.amend_allowance(20_000_000, by="user", note="the user's instruction of 2026-11-25, about 23:28, decision 1")
     assert (eighth["from_tokens"], eighth["to_tokens"], eighth["charged_before"]) == (17_000_000, 20_000_000, 1_862_842)
+    # The amendment of 2026-11-26 (PROJECT.md D73) is not entered yet.
+    assert ledger.blocked == ("allowance_differs_from_the_campaign",)
+    ninth = ledger.amend_allowance(28_000_000, by="user", note="the user's decision of 2026-11-26, 23:39, decision 4")
+    assert (ninth["from_tokens"], ninth["to_tokens"], ninth["charged_before"]) == (20_000_000, 28_000_000, 1_862_842)
+    # The amendment of 2026-11-27 (PROJECT.md D74) is not entered yet.
+    assert ledger.blocked == ("allowance_differs_from_the_campaign",)
+    tenth = ledger.amend_allowance(32_000_000, by="user", note="the user's answer of 2026-11-27 on the budget rule")
+    assert (tenth["from_tokens"], tenth["to_tokens"], tenth["charged_before"]) == (28_000_000, 32_000_000, 1_862_842)
+    # The amendment of 2026-11-29 (PROJECT.md D82) is not entered yet.
+    assert ledger.blocked == ("allowance_differs_from_the_campaign",)
+    eleventh = ledger.amend_allowance(33_000_000, by="user", note="the user's instruction of 2026-11-29: the approved cumulative ceiling")
+    assert (eleventh["from_tokens"], eleventh["to_tokens"], eleventh["charged_before"]) == (32_000_000, 33_000_000, 1_862_842)
     assert ledger.blocked == () and path.read_text().splitlines()[0] == first_line  # the first line is what it was
     again = UsageLedger.open(path, campaign=CAMPAIGN, clock=Clock())
-    assert again.allowance_tokens == 20_000_000 and again.remaining_tokens == 18_137_158
+    assert again.allowance_tokens == 33_000_000 and again.remaining_tokens == 31_137_158
+    # Every charge made before the plan counts as formal work; nothing was drawn from the reserve.
+    assert (again.formal_spent_tokens, again.formal_remaining_tokens, again.reserve_remaining_tokens) == (1_862_842, 29_137_158, 2_000_000)
     assert [entry["to_tokens"] for entry in again.entries if entry["entry"] == "allowance_amendment"] == [
         3_000_000,
         4_500_000,
@@ -166,6 +183,9 @@ def test_the_ledger_of_the_cycle_keeps_its_first_line_and_waits_for_the_amendmen
         15_000_000,
         17_000_000,
         20_000_000,
+        28_000_000,
+        32_000_000,
+        33_000_000,
     ]
 
 
@@ -485,8 +505,49 @@ def test_the_seventh_round_comes_after_the_sixth_and_the_twenty_fourth_is_the_la
     assert cycle["round"] == 23 and cycle["episodes"] == 40 and cycle["hours"] == 8
     test = ledger.authorize_development_round(24, by="user", note="the user's instructions of 2026-11-25 to Agent B (D70, D71): the paired test")
     assert test["round"] == 24 and test["episodes"] == 1 and ledger.development_round == 24 and ledger.development_round_ready is False
+    # The decisions of 2026-11-26 and 2026-11-27 (PROJECT.md D73 to D79): the study of three learning tasks in turn, its
+    # sealed comparison and its one conditional ablation are the last rounds the campaign names.
+    study = [ledger.authorize_development_round(number, by="user", note="the user's decisions of 2026-11-26 and 2026-11-27 (D73 to D79)") for number in (25, 26, 27, 28, 29)]
+    assert [(entry["round"], entry["hours"], entry["episodes"]) for entry in study] == [(25, 12, 40), (26, 16, 48), (27, 16, 48), (28, 16, 2), (29, 8, 2)]
+    # The pilot of 2026-11-29 (PROJECT.md D83) is the round after the study, and the last the campaign names.
+    pilot = ledger.authorize_development_round(30, by="user", note="the user's instruction of 2026-11-29 (D83): register and run the pilot")
+    assert (pilot["round"], pilot["hours"], pilot["episodes"]) == (30, 24, 40)
     with pytest.raises(ValueError, match="does not name this round"):
-        ledger.authorize_development_round(25, by="user", note="n")
+        ledger.authorize_development_round(31, by="user", note="n")
+
+
+def test_a_round_the_campaign_names_that_is_not_run_is_entered_as_such_and_the_round_after_it_is_the_next(tmp_path):
+    """The paired test of the library that the campaign names as its twenty-fourth round "runs only if the released
+    library changed". The library was retained, so nothing of that round ran: the ledger says so in an entry of its
+    own, and no window, checkpoint or episode of that round exists. The round after it is then the next one."""
+    ledger, path = _opened(tmp_path)
+    _raised(ledger)
+    for number in range(2, 24):
+        ledger.authorize_development_round(number, by="user", note="n")
+    _ready(ledger)
+    with pytest.raises(ValueError, match="the next one"):
+        ledger.authorize_development_round(25, by="user", note="n")          # the twenty-fourth is neither run nor entered as not run
+    with pytest.raises(ValueError, match="the next one"):
+        ledger.record_round_not_run(25, by="Agent A (operator)", note="n")
+    with pytest.raises(ValueError, match="does not name this round"):
+        ledger.record_round_not_run(40, by="Agent A (operator)", note="n")
+    with pytest.raises(ValueError, match="who gave it"):
+        ledger.record_round_not_run(24, by="Agent A (operator)", note=" ")
+
+    entry = ledger.record_round_not_run(24, by="Agent A (operator)", note="the library was retained: the paired test was skipped as its own terms say")
+
+    assert entry["entry"] == "development_round_not_run" and entry["round"] == 24 and entry["kept"] == ["earlier_clock_and_window", "token_charges", "episode_history"]
+    # the round in force is still the twenty-third: its checkpoint and its window are what they were
+    assert ledger.development_round == 23 and ledger.development_round_ready is True and ledger.summary()["development_rounds_not_run"] == [24]
+    with pytest.raises(ValueError, match="the next one"):
+        ledger.record_round_not_run(24, by="Agent A (operator)", note="again")
+    with pytest.raises(ValueError, match="the next one"):
+        ledger.authorize_development_round(24, by="user", note="n")          # a round entered as not run is not authorized afterwards
+    first = ledger.authorize_development_round(25, by="user", note="the user's decisions of 2026-11-26 and 2026-11-27 (D73 to D79)")
+    assert first["round"] == 25 and ledger.development_round == 25 and ledger.development_round_ready is False
+    # read again from the file, the ledger is where it was
+    again = UsageLedger.open(path, campaign=CAMPAIGN, clock=Clock(50.0 + 10 * HOUR))
+    assert again.development_round == 25 and again.summary()["development_rounds_not_run"] == [24]
 
 
 def test_the_charges_of_the_round_draw_on_the_same_balance(tmp_path):
@@ -496,10 +557,13 @@ def test_the_charges_of_the_round_draw_on_the_same_balance(tmp_path):
 
     _session(ledger, estimate=600_000, charged=500_000)
 
-    assert ledger.spent_tokens == 1_862_842 + 500_000 and ledger.remaining_tokens == 17_637_158
+    assert ledger.spent_tokens == 1_862_842 + 500_000 and ledger.remaining_tokens == 30_637_158
     with pytest.raises(LedgerRefusal) as refused:
-        _session(ledger, estimate=17_637_159)
+        _session(ledger, estimate=30_637_159)
     assert refused.value.reasons == ("estimate_beyond_what_is_left",)
+    with pytest.raises(LedgerRefusal) as planned:  # and formal work is held to the plan below the authorization (framework 0.32.0)
+        _session(ledger, estimate=28_637_159)
+    assert planned.value.reasons == ("estimate_beyond_the_formal_plan",)
 
 
 # --------------------------------------------------------------------- the stages after development
@@ -596,3 +660,23 @@ def test_the_development_entry_reopens_a_stage_that_ended_and_keeps_its_first_wi
     assert told["minutes"] == 120.0 and told["by"] == "user" and told["note"] == "a registered extension"
     after = path.read_text().splitlines()
     assert after[: len(before)] == before and len(after) == len(before) + 1  # one line more, none changed
+
+
+def test_the_development_entry_enters_a_round_as_not_run_and_changes_no_earlier_line(tmp_path, capsys):
+    """The operator's command for a round whose own terms skip it (framework 0.32.0)."""
+    from friday_agent import development
+
+    ledger, path = _opened(tmp_path)
+    _raised(ledger)
+    for number in range(2, 24):
+        ledger.authorize_development_round(number, by="user", note="n")
+    before = path.read_text().splitlines()
+    arguments = ["round-not-run", "--run-root", str(tmp_path / "run"), "--config-dir", str(tmp_path / "config"), "--ledger", str(path)]
+
+    assert development.main([*arguments, "--round", "24", "--by", "Agent A (operator)", "--note", "the library was retained: the paired test was skipped as its own terms say"]) == 0
+
+    told = json.loads(capsys.readouterr().out)
+    assert told["entry"] == "development_round_not_run" and told["round"] == 24 and told["by"] == "Agent A (operator)"
+    after = path.read_text().splitlines()
+    assert after[: len(before)] == before and len(after) == len(before) + 1  # one line more, none changed
+    assert UsageLedger.open(path, campaign=CAMPAIGN, clock=Clock(50.0 + 10 * HOUR)).development_rounds_not_run == (24,)

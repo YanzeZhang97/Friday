@@ -49,9 +49,10 @@ import os
 import select
 import shutil
 import subprocess
+import sys
 import time
 import uuid
-from collections.abc import Mapping
+from collections.abc import Mapping, Sequence
 from pathlib import Path
 from typing import Any
 
@@ -108,6 +109,9 @@ class RoleRequest:
     # read between two messages, so a stop *at* the allowance has crossed it by the message that reached it; a
     # margin above what one message can charge keeps the cumulative allowance from being crossed. 0: as before.
     stop_margin_tokens: int = 0
+    # Framework 0.32.0 (PROJECT.md D73, decision 4): the registered conditional diagnostic this session belongs to, whose
+    # charge the ledger draws from the diagnostic reserve. None: formal work, held to the working plan.
+    diagnostic: str | None = None
 
     def __post_init__(self) -> None:
         if type(self.stop_margin_tokens) is not int or self.stop_margin_tokens < 0:
@@ -444,10 +448,84 @@ def role_sandbox_self_test(home: RoleHome, workspace: Path) -> dict[str, Any]:
 
 
 # ------------------------------------------------------------------------------ stream
+# Framework 0.33.0 (the user's instruction of 2026-11-29, PROJECT.md D82: "Keep the 128k safeguard limited to what the
+# evidence supports ... Use only signals observable to the launcher at the time. A hit, elapsed time, or lack of a file write
+# alone is insufficient grounds to stop. A saved portion of a deliverable or a new tool result can show progress. Treat
+# missing telemetry as unknown. Consider a stop only at a retry boundary ... If the evidence is insufficient, log and warn
+# under the existing allowance."). When one response of a session reaches the client's output limit, the client sends
+# the session a message of its own and the model answers again: that message is the retry boundary. The launcher sees
+# it in the stream it follows, and records for the stretch before it what it could see of progress. The replay of the
+# earlier sessions (docs/agents/agent-b.md B-0132) found two sessions that ended without a hand-over after three such
+# boundaries and two that recovered after a stretch in which nothing was seen: too few to stop a session on. So nothing
+# is stopped here: each boundary is logged, and a stretch without anything seen is warned of.
+RESPONSE_LIMIT_WORDS = "Output token limit hit."
+SAVING_TOOLS = ("Write", "Edit", "MultiEdit", "NotebookEdit")
+OUT_DIRECTORY = "/work/out"
+RESPONSE_LIMIT_FILE = "response_limit.jsonl"
+
+
+def limit_observations(stretches: Sequence[Mapping[str, Any]], out_changed: Sequence[bool | None] = ()) -> list[dict[str, Any]]:
+    """What the launcher saw before each retry boundary of a session, in order. A fixed rule; nothing is stopped by it.
+
+    A stretch is what the stream said between two boundaries (:attr:`SessionStream.stretches`); ``out_changed`` says,
+    for the same stretches, whether the directory the session hands over from changed (None: not looked at, as in a
+    replay). ``progress`` is ``seen`` when a tool result came back, a tool call saved a file below the hand-over
+    directory, or that directory changed; ``unknown`` when the stream said nothing at all in the stretch (missing
+    telemetry is not evidence of no progress); ``none_seen`` otherwise. ``without_progress_in_a_row`` counts the
+    boundaries up to this one whose stretch was ``none_seen``. A hit by itself, the time, or the lack of a saved file
+    by itself is no ground to stop, and this function names none.
+    """
+    told: list[dict[str, Any]] = []
+    row = 0
+    for index, stretch in enumerate(stretches):
+        changed = out_changed[index] if index < len(out_changed) else None
+        if stretch.get("tool_results", 0) > 0 or stretch.get("saves", 0) > 0 or changed is True:
+            progress, row = "seen", 0
+        elif stretch.get("events", 0) == 0:
+            progress, row = "unknown", 0
+        else:
+            progress, row = "none_seen", row + 1
+        told.append({"boundary": index + 1, **{key: stretch.get(key, 0) for key in ("events", "tool_results", "saves", "text_characters", "thinking_tokens_announced")}, "out_changed": changed, "progress": progress, "without_progress_in_a_row": row})
+    return told
+
+
 class SessionStream:
     """What the stream of one session has said so far."""
 
+    @staticmethod
+    def _stretch() -> dict[str, int]:
+        return {"events": 0, "tool_results": 0, "saves": 0, "text_characters": 0, "thinking_tokens_announced": 0}
+
+    def _note(self, kind: Any, event: Mapping[str, Any]) -> None:
+        """Count what one event shows of the stretch since the last retry boundary, and close the stretch at a boundary."""
+        message = event.get("message")
+        content = message.get("content") if isinstance(message, dict) else None
+        blocks = [block for block in content if isinstance(block, dict)] if isinstance(content, list) else []
+        if kind == "user":
+            if any(block.get("type") == "text" and str(block.get("text") or "").startswith(RESPONSE_LIMIT_WORDS) for block in blocks):
+                self.limit_hits += 1
+                self.stretches.append(self._open)
+                self._open = self._stretch()
+                return
+            results = sum(1 for block in blocks if block.get("type") == "tool_result")
+            self._open["tool_results"] += results
+            self._open["events"] += 1
+        elif kind == "assistant" and not (isinstance(message, dict) and message.get("model") == "<synthetic>"):
+            self._open["events"] += 1
+            for block in blocks:
+                if block.get("type") == "tool_use" and block.get("name") in SAVING_TOOLS and OUT_DIRECTORY in str((block.get("input") or {}).get("file_path") or ""):
+                    self._open["saves"] += 1
+                elif block.get("type") == "text":
+                    self._open["text_characters"] += len(str(block.get("text") or ""))
+        elif kind == "system" and event.get("subtype") == "thinking_tokens":
+            announced = event.get("estimated_tokens_delta")
+            self._open["events"] += 1
+            self._open["thinking_tokens_announced"] += announced if type(announced) is int and announced > 0 else 0
+
     def __init__(self) -> None:
+        self.limit_hits = 0
+        self.stretches: list[dict[str, int]] = []
+        self._open = self._stretch()
         self.init: dict[str, Any] | None = None
         self.result: dict[str, Any] | None = None
         self.extra_usage = False
@@ -469,6 +547,7 @@ class SessionStream:
             self.unreadable_lines += 1
             return
         kind = event.get("type")
+        self._note(kind, event)
         if kind == "system" and event.get("subtype") == "init" and self.init is None:
             self.init = event
         elif kind == "assistant":
@@ -695,6 +774,7 @@ def run_role_session(
             effort=experiment["effort"],
             estimate_tokens=request.estimate_tokens,
             claude_code_version=version,
+            diagnostic=request.diagnostic,
         )
     except LedgerRefusal as refusal:
         raise RoleRefused(tuple(f"ledger:{reason}" for reason in refusal.reasons)) from refusal
@@ -702,6 +782,7 @@ def run_role_session(
     session_id = str(uuid.uuid4())
     directory = home.host_dir / "sessions" / ledger_session
     directory.mkdir(parents=True, mode=0o700)
+    boundaries: list[dict[str, Any]] = []
     stream_path = directory / "stream.jsonl"
     stream = SessionStream()
     stopped: str | None = None
@@ -720,7 +801,7 @@ def run_role_session(
                 assert process.stdin is not None and process.stdout is not None
                 process.stdin.write(request.prompt.encode("utf-8"))
                 process.stdin.close()
-                stopped = _follow(process, stream, kept, request, ledger, experiment["model"])
+                stopped = _follow(process, stream, kept, request, ledger, experiment["model"], at_a_boundary=_limit_observer(stream, workspace, directory / RESPONSE_LIMIT_FILE, boundaries))
             finally:
                 if process.poll() is None:
                     process.kill()
@@ -758,6 +839,7 @@ def run_role_session(
         "stream_lines": stream.lines,
         "unreadable_lines": stream.unreadable_lines,
         "stream_file": str(stream_path),
+        **({"response_limit": {"hits": stream.limit_hits, "boundaries": boundaries, "acted_on": "nothing: logged and warned of under the existing allowance"}} if stream.limit_hits else {}),
     }
     ledger.end_session(ledger_session, status=status, usage=usage, reconciled=reconciled, raw=raw)
     return RoleResult(
@@ -820,6 +902,35 @@ def _init_summary(init: Mapping[str, Any] | None) -> dict[str, Any] | None:
     return None if init is None else {key: init.get(key) for key in _INIT_KEYS if key in init}
 
 
+def _out_snapshot(workspace: Path) -> dict[str, tuple[int, int]] | None:
+    """The files a session hands over from, by name, with size and time of change; None when the directory cannot be read."""
+    try:
+        return {str(path.relative_to(workspace / "out")): (path.stat().st_size, path.stat().st_mtime_ns) for path in sorted((workspace / "out").rglob("*")) if path.is_file()}
+    except OSError:
+        return None
+
+
+def _limit_observer(stream: SessionStream, workspace: Path, file: Path, boundaries: list[dict[str, Any]]):
+    """What the launcher does at a retry boundary: look at the hand-over directory, log what it saw, warn. It stops nothing."""
+    seen = {"snapshot": _out_snapshot(workspace), "changed": []}
+
+    def observe() -> None:
+        now = _out_snapshot(workspace)
+        seen["changed"].append(None if now is None or seen["snapshot"] is None else now != seen["snapshot"])
+        seen["snapshot"] = now
+        told = {"time": time.time(), **limit_observations(stream.stretches, seen["changed"])[-1], "stream_budget_tokens": stream.stream_budget_tokens}
+        told["warning"] = (
+            f"{told['without_progress_in_a_row']} stretch(es) in a row reached the limit of one response with nothing seen (no tool result, no file saved)"
+            if told["progress"] == "none_seen" else None
+        )
+        boundaries.append(told)
+        with open(file, "a", encoding="utf-8") as kept_log:
+            kept_log.write(json.dumps(told, sort_keys=True) + "\n")
+        sys.stderr.write(f"friday_agent.roles: response limit reached, boundary {told['boundary']}: progress {told['progress']}" + (f"; WARNING: {told['warning']}; the session goes on under its allowance" if told["warning"] else "") + "\n")
+
+    return observe
+
+
 def _follow(
     process: subprocess.Popen,
     stream: SessionStream,
@@ -827,10 +938,17 @@ def _follow(
     request: RoleRequest,
     ledger: UsageLedger,
     model: str,
+    at_a_boundary: Any = None,
 ) -> str | None:
-    """Read the stream until it ends; return why the session was stopped by the host, if it was."""
+    """Read the stream until it ends; return why the session was stopped by the host, if it was.
+
+    ``at_a_boundary`` (framework 0.33.0) is called each time the stream shows that a response reached the client's
+    output limit and the client asked the model to go on; what it logs changes nothing of when a session is stopped.
+    """
     deadline = time.monotonic() + request.wall_clock_s
-    allowance_left = ledger.remaining_tokens
+    # Framework 0.32.0: what this kind of session may still be charged (the working plan for formal work, the registered
+    # allowance within the reserve for a diagnostic), never more than is left of the authorization.
+    allowance_left = ledger.room_tokens(request.diagnostic)
     descriptor = process.stdout.fileno()
     os.set_blocking(descriptor, False)
     pending = b""
@@ -856,7 +974,10 @@ def _follow(
         for line in lines:
             if not line.strip():
                 continue
+            hits = stream.limit_hits
             stream.feed(line.decode("utf-8", errors="replace"))
+            if at_a_boundary is not None and stream.limit_hits > hits:
+                at_a_boundary()
             if stream.init is not None and not same_model(model, stream.model):
                 return "model_mismatch"
             if stream.extra_usage:

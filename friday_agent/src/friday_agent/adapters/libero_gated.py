@@ -25,6 +25,12 @@ copied: they call ``self.step`` once per control period, and a step that the
 lifecycle refuses comes back as a failed result that ends the loop. This
 changes when upstream's loops stop -- never on the simulator's success -- so
 numbers obtained here are not a reproduction of the upstream interface.
+
+The loop of a trajectory is Friday's own from framework 0.34.0
+(:mod:`friday_agent.tracking`): a path is cut to the pace the arm can follow
+and followed by what the joints are measured to do, through the same
+``self.step``. ``tracking=False`` builds an adapter with upstream's loop, as
+it was before, for a comparison of the two on the same state.
 """
 
 from __future__ import annotations
@@ -39,7 +45,8 @@ from typing import Any
 
 import numpy as np
 from cap_harness import contracts as upstream_contracts
-from cap_harness.contracts import ArmCommand, Observation, RobotAction, StepResult, TaskContext
+from cap_harness.contracts import ArmCommand, ExecutionResult, Observation, RobotAction, StepResult, TaskContext, Trajectory
+from cap_harness.errors import ApiError, ErrorCode
 from cap_harness.libero.adapter import CAMERA_NAMES, PRIMARY_ARM, LiberoAdapter, _load_offscreen_render_env
 
 from friday_agent import FRAMEWORK_VERSION
@@ -62,6 +69,7 @@ from friday_agent.public_feedback import (
     refused_step_result,
 )
 from friday_agent.recording import MemoryPublicRecorder, PublicRecorder
+from friday_agent.tracking import ARRIVAL_RAD, PACE_RAD, WAIT_STEPS, Followed, brief, follow, paced, told
 
 MODES = ("collection_only", "monitored")
 # Decided for Friday (framework register, entry "episode identity"): a program that can
@@ -169,10 +177,18 @@ class GatedLiberoAdapter(LiberoAdapter):
         lifecycle_clock: Callable[[], float] = time.monotonic,
         monitor_clock: Callable[[], float] = time.perf_counter,
         perturbation: Any = None,
+        tracking: bool = True,
         **adapter_options: Any,
     ) -> None:
         # A registered perturbation of the episode, or None (:mod:`friday_agent.perturbation`). Host-only.
         self._perturbation = perturbation
+        # Whether a joint path that is sent is followed by measurement (framework 0.34.0, :mod:`friday_agent.tracking`).
+        # Without it the loop of a trajectory is upstream's, as before that version.
+        if type(tracking) is not bool:
+            raise TypeError("tracking is true or false")
+        self._tracking = tracking
+        # What the paths followed in the open episode told, oldest first: read by the API for the rows of its actions.
+        self._tracked: list[dict[str, Any]] = []
         for name in _FIXED_BY_LIMITS:
             if name in adapter_options:
                 raise TypeError(f"{name} is fixed by the gated adapter and its limits, not by the caller")
@@ -482,6 +498,7 @@ class GatedLiberoAdapter(LiberoAdapter):
         self._commanded_gripper = None
         self._latest_observation = None
         self._monitor_requests = []
+        self._tracked = []
         self._call_index = None
         if self._feature_host is not None:
             self._feature_host.start_episode()
@@ -522,6 +539,7 @@ class GatedLiberoAdapter(LiberoAdapter):
                         {"name": name, "spec_hash": digest} for name, digest in self._spec_hashes.items()
                     ],
                     "framework_version": FRAMEWORK_VERSION,
+                    "motion_tracking": {"followed_by_measurement": self._tracking, "pace_rad": PACE_RAD},
                     "steps_charged_at_reset": lifecycle.charged_steps,
                     "time_s": observation.timestamp_s,
                     "observation": observation,
@@ -651,6 +669,141 @@ class GatedLiberoAdapter(LiberoAdapter):
     def _event(self, event: str, kind: str, exception_type: str) -> None:
         """Write a fault to the public record: its kind and the type of the exception."""
         self.record_event(event, {"fault": kind, "exception_type": exception_type})
+
+    # ------------------------------------------------------------- a path that is followed (framework 0.34.0)
+    @property
+    def tracking(self) -> bool:
+        """Whether a joint path that is sent is followed by measurement (:mod:`friday_agent.tracking`)."""
+        return self._tracking
+
+    @property
+    def tracked(self) -> tuple[Mapping[str, Any], ...]:
+        """What the paths followed in the open episode told, oldest first."""
+        return tuple(self._tracked)
+
+    def follow_joint_path(self, waypoints: Any, *, gripper: Any = None, budget: int | None = None, arrival: float = ARRIVAL_RAD) -> tuple[Followed, dict[str, Any]]:
+        """Send the straight pieces through ``waypoints`` from where the arm is, at its pace and by what it is measured to do.
+
+        ``gripper`` is one opening for the whole path, one for each waypoint, or None (the command carries none).
+        ``budget`` is the most control steps that are sent: without it, the points of the paced path and upstream's
+        allowance for waiting. Every step goes through :meth:`step`, so the lifecycle and the monitors see it like
+        every other. Returns how it went and what a caller is told of it; a row ``motion_tracking`` is written.
+        """
+        way = np.asarray(waypoints, dtype=np.float64)
+        start = np.asarray(self.get_robot_state().joint_positions[PRIMARY_ARM], dtype=np.float64)
+        points, source = paced(way, start)
+        if gripper is None:
+            openings = None
+        elif np.ndim(gripper) == 0:
+            openings = np.full(len(points), float(gripper), dtype=np.float64)
+        else:
+            openings = np.asarray(gripper, dtype=np.float64)[source]
+
+        def send(index: int) -> StepResult:
+            command = ArmCommand(mode="joint_position", target=points[index], gripper_position=None if openings is None else float(openings[index]), embodiment=self.embodiment)
+            return self.step(RobotAction(arms={PRIMARY_ARM: command}))
+
+        followed = follow(points, send, lambda result: result.observation.robot_state.joint_positions[PRIMARY_ARM], budget=len(points) + WAIT_STEPS if budget is None else int(budget), arrival=arrival)
+        said = told(followed, source=source, waypoints=way)
+        self._tracked.append(said)
+        if self._lifecycle is not None:
+            scope = self._lifecycle.current_action()
+            try:
+                self.record_event("motion_tracking", {"action": None if scope is None else scope.name, "call_index": self._call_index, "waypoints": int(len(way)), **brief(said)})
+            except HostFault:
+                pass  # kept in the list of failed records; the episode is ended by the lifecycle
+        return followed, said
+
+    def execute_trajectory(self, trajectory: Trajectory) -> ExecutionResult:
+        """Upstream's sending of a trajectory, with its loop replaced: the path is followed by measurement.
+
+        What is refused before anything is sent is upstream's, word for word: a trajectory of another embodiment,
+        arm or control period, and one whose start is no longer where the arm is (``stale_plan``). Then the
+        waypoints are cut to the pace of the arm from where it is measured to be and followed
+        (:meth:`follow_joint_path`). A step the lifecycle refuses ends the loop with that step's error, as it ended
+        upstream's. A path that was not followed to its end comes back as a ``timeout`` whose details say why
+        (``reason``: ``tracking_stalled`` or ``tracking_budget``) and carry what was measured.
+        """
+        if not self._tracking:
+            return super().execute_trajectory(trajectory)
+        if not isinstance(trajectory, Trajectory):
+            raise ValueError("trajectory must be a Trajectory")
+        if trajectory.embodiment != self.embodiment:
+            raise ValueError(f"trajectory embodiment {trajectory.embodiment!r} does not match {self.embodiment!r}")
+        if trajectory.arm != PRIMARY_ARM:
+            raise ValueError("LIBERO trajectories must target the 'primary' arm")
+        if not np.isclose(trajectory.dt_s, self.control_period_s, rtol=0.0, atol=1e-9):
+            raise ValueError(f"trajectory dt_s must equal LIBERO control period {self.control_period_s}")
+        state = self.get_robot_state()
+        expected = trajectory.expected_start
+        if set(expected.arms) != {PRIMARY_ARM} or tuple(expected.joint_names[PRIMARY_ARM]) != tuple(state.joint_names[PRIMARY_ARM]):
+            return ExecutionResult(ok=False, steps_executed=0, error=ApiError(ErrorCode.STALE_PLAN, "trajectory start metadata is stale"))
+        start_error = float(np.max(np.abs(expected.joint_positions[PRIMARY_ARM] - state.joint_positions[PRIMARY_ARM])))
+        gripper_error = abs(expected.gripper_positions[PRIMARY_ARM] - state.gripper_positions[PRIMARY_ARM])
+        if max(start_error, gripper_error) > 0.02:
+            return ExecutionResult(
+                ok=False,
+                steps_executed=0,
+                error=ApiError(
+                    ErrorCode.STALE_PLAN,
+                    "trajectory start no longer matches measured robot state",
+                    details={"joint_error_rad": {PRIMARY_ARM: start_error}, "gripper_error": {PRIMARY_ARM: gripper_error}, "tolerance": 0.02},
+                ),
+                final_errors={PRIMARY_ARM: start_error},
+            )
+        followed, said = self.follow_joint_path(trajectory.joint_positions, gripper=trajectory.gripper_positions)
+        return self.followed_result(followed, said, tolerance=ARRIVAL_RAD)
+
+    def followed_result(self, followed: Followed, said: Mapping[str, Any], *, tolerance: float, timeout_reason: str | None = None) -> ExecutionResult:
+        """The result of an action that followed one path, in upstream's forms, with what the tracking told."""
+        observation = None if followed.result is None else followed.result.observation
+        errors = {} if followed.lag_rad is None else {PRIMARY_ARM: float(followed.lag_rad)}
+        failed_waypoint = int((said.get("unfinished") or {}).get("waypoint", 0))
+        if followed.outcome == "followed":
+            return ExecutionResult(
+                ok=True,
+                steps_executed=followed.steps,
+                final_observation=observation,
+                final_errors=errors,
+                diagnostics={"control_period_s": self.control_period_s, "joint_error_rad": float(followed.lag_rad), "tracking": dict(said)},
+            )
+        if followed.outcome == "interrupted":
+            refused = followed.refused
+            return ExecutionResult(
+                ok=False,
+                steps_executed=followed.steps,
+                final_observation=observation,
+                terminated=refused.terminated,
+                truncated=refused.truncated,
+                error=refused.error or ApiError(code=ErrorCode.EXECUTION_FAILED, message="trajectory step returned no observation"),
+                diagnostics={"failed_waypoint": failed_waypoint, "tracking": dict(said)},
+            )
+        if followed.outcome == "episode_ended":
+            last = followed.result
+            return ExecutionResult(
+                ok=False,
+                steps_executed=followed.steps,
+                final_observation=observation,
+                terminated=last.terminated,
+                truncated=last.truncated,
+                error=ApiError(ErrorCode.TRUNCATED if last.truncated else ErrorCode.TERMINATED, "episode ended before trajectory execution completed"),
+                final_errors=errors,
+                diagnostics={"control_period_s": self.control_period_s, "joint_error_rad": float(followed.lag_rad), "tracking": dict(said)},
+            )
+        reason = f"tracking_{followed.outcome}" if timeout_reason is None or followed.outcome == "stalled" else timeout_reason
+        words = "the arm stopped getting nearer to the path" if followed.outcome == "stalled" else "the control steps of the call were used up before the end of the path"
+        return ExecutionResult(
+            ok=False,
+            steps_executed=followed.steps,
+            final_observation=observation,
+            error=ApiError(
+                code=ErrorCode.TIMEOUT,
+                message=f"the path was not followed to its end: {words}",
+                details={"reason": reason, "joint_error_rad": None if followed.lag_rad is None else float(followed.lag_rad), "tolerance_rad": float(tolerance), "tracking": dict(said)},
+            ),
+            final_errors=errors,
+            diagnostics={"failed_waypoint": failed_waypoint, "tracking": dict(said)},
+        )
 
     # ---------------------------------------------------------------- monitors
     def _ask(self, runner: MonitorRunner, action: RobotAction, *, force: bool = False) -> MonitorUpdate | None:

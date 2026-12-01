@@ -25,6 +25,7 @@ from support import permissive_umask
 
 CAMPAIGN = load_campaign(Path(__file__).resolve().parents[2] / "configs" / "campaign-w0.yaml")
 ALLOWANCE = CAMPAIGN["budget"]["shared_tokens"]  # the cumulative limit the campaign names now
+FORMAL = CAMPAIGN["budget"]["working_plan"]["formal_tokens"]  # what formal work is planned against (framework 0.32.0)
 MODEL = "claude-opus-5-5"
 
 
@@ -105,8 +106,8 @@ def test_a_new_ledger_carries_the_allowance_of_the_campaign(tmp_path):
         ledger = _ledger(tmp_path)
         _session(ledger)
 
-    assert ledger.allowance_tokens == 20_000_000  # the cumulative limit since the second amendment of 2026-11-25
-    assert (ledger.spent_tokens, ledger.remaining_tokens, ledger.blocked) == (150, 20_000_000 - 150, ())
+    assert ledger.allowance_tokens == 33_000_000  # the cumulative authorization since the amendment of 2026-11-29
+    assert (ledger.spent_tokens, ledger.remaining_tokens, ledger.blocked) == (150, 33_000_000 - 150, ())
     head = json.loads(ledger.path.read_text().splitlines()[0])
     assert head["entry"] == "open" and head["counting"] == "cache_reads_excluded"
     assert head["campaign"] == "w0-first-drawer" and head["rehearsals_approved"] == 2
@@ -122,7 +123,7 @@ def test_sessions_of_every_role_and_phase_draw_on_the_one_allowance(tmp_path):
     _session(ledger, phase="report", role="final_report", usage=_usage(inp=10, created=0, out=5, read=0))
 
     assert ledger.spent_tokens == 150 + 1500 + 15
-    assert ledger.remaining_tokens == 20_000_000 - 1665
+    assert ledger.remaining_tokens == 33_000_000 - 1665
     summary = ledger.summary()
     # The report the user asked for at about 9,000,000 is not due, and the summary says at which number it will be.
     assert (summary["report_to_user_at_tokens"], summary["report_to_user_due"]) == (9_000_000, False)
@@ -179,14 +180,16 @@ def test_lines_are_appended_and_never_rewritten(tmp_path):
 # ----------------------------------------------------------------- what may not start
 def test_a_session_whose_estimate_does_not_fit_is_not_started(tmp_path):
     ledger = _ledger(tmp_path)
-    _session(ledger, usage=_usage(inp=ALLOWANCE - 100_000, created=0, out=0, read=0))
+    _session(ledger, usage=_usage(inp=FORMAL - 100_000, created=0, out=0, read=0))
 
     with pytest.raises(LedgerRefusal) as refused:
         ledger.start_session(
             role="actor", phase="development", model=MODEL, effort="xhigh", estimate_tokens=100_001, claude_code_version=None
         )
 
-    assert refused.value.reasons == ("estimate_beyond_what_is_left",)
+    # Since framework 0.32.0 a formal session is held to the working plan, which lies below the authorization; the
+    # authorization itself is what refuses in `test_the_charges_of_the_round_draw_on_the_same_balance`.
+    assert refused.value.reasons == ("estimate_beyond_the_formal_plan",)
     assert ledger.open_sessions == ()
     # What fits may still start: the allowance is not cut into equal parts.
     _session(ledger, estimate=100_000, usage=_usage(inp=10, created=0, out=0, read=0))
@@ -204,9 +207,10 @@ def test_a_session_is_not_started_without_an_estimate(tmp_path, estimate):
 
 def test_the_session_that_crosses_the_allowance_is_recorded_as_an_overrun_and_nothing_starts_after_it(tmp_path):
     ledger = _ledger(tmp_path)
-    _session(ledger, usage=_usage(inp=ALLOWANCE - 1_000, created=0, out=0, read=0))
+    _session(ledger, usage=_usage(inp=FORMAL - 1_000, created=0, out=0, read=0))
 
-    entry = _session(ledger, estimate=1_000, usage=_usage(inp=2_500, created=0, out=0, read=0))
+    # A session estimated within the plan that uses far more than it estimated: through the reserve and past the authorization.
+    entry = _session(ledger, estimate=1_000, usage=_usage(inp=ALLOWANCE - FORMAL + 2_500, created=0, out=0, read=0))
 
     assert entry["overrun_tokens"] == 1_500
     assert ledger.remaining_tokens == -1_500
@@ -397,6 +401,12 @@ def test_a_further_rehearsal_needs_the_configuration_and_the_operators_entry_in_
     ledger.amend_allowance(17_000_000, by="operator", note="the user, 2026-11-25 about 12:50, item 5")
     assert ledger.blocked == ("allowance_differs_from_the_campaign",)
     ledger.amend_allowance(20_000_000, by="operator", note="the user, 2026-11-25 about 23:28, decision 1")
+    assert ledger.blocked == ("allowance_differs_from_the_campaign",)
+    ledger.amend_allowance(28_000_000, by="operator", note="the user, 2026-11-26 23:39, decision 4")
+    assert ledger.blocked == ("allowance_differs_from_the_campaign",)
+    ledger.amend_allowance(32_000_000, by="operator", note="the user, 2026-11-27, the answer on the budget rule")
+    assert ledger.blocked == ("allowance_differs_from_the_campaign",)
+    ledger.amend_allowance(33_000_000, by="operator", note="the user, 2026-11-29, the approved cumulative ceiling")
     assert ledger.blocked == ()
 
     ledger.approve_rehearsals(2, by="operator", note="the user, 2026-11-13: '2. Do it'")
@@ -697,3 +707,156 @@ def test_the_summary_tells_the_original_start_the_amendment_and_the_window(tmp_p
     told = ledger.summary()
     assert told["development_window_started_at"] == ledger.development_window_started_at
     assert told["development_window_ends_at"] == ledger.development_window_ends_at
+
+
+# ------------------------------------------------------- the working plan and the diagnostic reserve
+# The user's decision of 2026-11-26 (PROJECT.md D73, decision 4) with the numbers of the answer of 2026-11-27 (D74): the
+# authorization is 32,000,000, formal work is planned against 30,000,000 (Curator returns, Proposer trials the Curator asks
+# for and second passes under the registered rules are formal), and the 2,000,000 between them is only for preregistered conditional diagnostics, each
+# with its trigger, its question and its allowance, and with the trigger that fired recorded before the first draw.
+def _start(ledger, estimate, **options) -> str:
+    return ledger.start_session(
+        role="actor", phase="rehearsal", model=MODEL, effort="xhigh", estimate_tokens=estimate, claude_code_version="2.1.323", **options
+    )
+
+
+def _charge(ledger, tokens, **options) -> None:
+    session = _start(ledger, tokens, **options)
+    ledger.end_session(session, status="ok", usage=_usage(inp=tokens, created=0, out=0, read=0), reconciled=True, raw={})
+
+
+def _registered(ledger, name="ablation", allowance=800_000, fired=True) -> None:
+    ledger.register_diagnostic(
+        name, trigger="a change of the final library qualifies", question="what that change contributes downstream",
+        allowance_tokens=allowance, by="operator", note="registered before the learning cycles",
+    )
+    if fired:
+        ledger.record_diagnostic_trigger(name, evidence="the host's record of the locked target", by="operator")
+
+
+def test_a_new_ledger_holds_the_plan_and_the_reserve_apart(tmp_path):
+    ledger = _ledger(tmp_path)
+
+    assert (ledger.formal_spent_tokens, ledger.diagnostic_spent_tokens) == (0, 0)
+    assert (ledger.formal_remaining_tokens, ledger.reserve_remaining_tokens) == (31_000_000, 2_000_000)
+    assert ledger.formal_remaining_tokens + ledger.reserve_remaining_tokens == ledger.remaining_tokens == ALLOWANCE
+
+
+def test_a_formal_session_is_not_estimated_beyond_the_working_plan(tmp_path):
+    ledger = _ledger(tmp_path)
+    _charge(ledger, 30_500_000)
+
+    with pytest.raises(LedgerRefusal) as refusal:
+        _start(ledger, 600_000)
+
+    assert refusal.value.reasons == ("estimate_beyond_the_formal_plan",)
+    assert ledger.remaining_tokens == 2_500_000  # the authorization alone would have held it: the reserve is not for formal work
+    _charge(ledger, 500_000)  # what the plan still holds can be estimated
+    assert (ledger.formal_remaining_tokens, ledger.reserve_remaining_tokens) == (0, 2_000_000)
+
+
+def test_the_reserve_is_drawn_only_by_a_registered_diagnostic_whose_trigger_was_recorded(tmp_path):
+    ledger = _ledger(tmp_path)
+
+    with pytest.raises(LedgerRefusal) as unknown:
+        _start(ledger, 300_000, diagnostic="ablation")
+    _registered(ledger, fired=False)
+    with pytest.raises(LedgerRefusal) as not_fired:
+        _start(ledger, 300_000, diagnostic="ablation")
+    ledger.record_diagnostic_trigger("ablation", evidence="the host's record of the locked target", by="operator")
+    _charge(ledger, 250_000, diagnostic="ablation")
+
+    assert unknown.value.reasons == ("diagnostic_not_registered:ablation",)
+    assert not_fired.value.reasons == ("diagnostic_trigger_not_recorded:ablation",)
+    assert (ledger.spent_tokens, ledger.diagnostic_spent_tokens, ledger.formal_spent_tokens) == (250_000, 250_000, 0)
+    assert (ledger.formal_remaining_tokens, ledger.reserve_remaining_tokens) == (31_000_000, 1_750_000)
+    started = [entry for entry in ledger.entries if entry["entry"] == "session_start"]
+    assert started[-1]["diagnostic"] == "ablation"
+    kinds = [entry["entry"] for entry in ledger.entries]
+    assert kinds.index("diagnostic_registered") < kinds.index("diagnostic_trigger") < kinds.index("session_start")
+
+
+def test_a_formal_session_names_no_diagnostic_and_is_charged_to_the_plan(tmp_path):
+    ledger = _ledger(tmp_path)
+    _registered(ledger)
+
+    _charge(ledger, 400_000)  # a formal session, a repeat among them: never charged to the reserve
+
+    started = [entry for entry in ledger.entries if entry["entry"] == "session_start"]
+    assert "diagnostic" not in started[-1]
+    assert (ledger.formal_spent_tokens, ledger.diagnostic_spent_tokens, ledger.reserve_remaining_tokens) == (400_000, 0, 2_000_000)
+
+
+def test_a_diagnostic_stays_within_its_allowance_and_within_what_the_reserve_still_holds(tmp_path):
+    ledger = _ledger(tmp_path)
+    _registered(ledger, "first", allowance=1_500_000)
+    _registered(ledger, "second", allowance=1_500_000)  # conditional: together more than the reserve, which the draws may not exceed
+
+    with pytest.raises(LedgerRefusal) as beyond_its_own:
+        _start(ledger, 1_600_000, diagnostic="first")
+    _charge(ledger, 1_400_000, diagnostic="first")
+    with pytest.raises(LedgerRefusal) as beyond_the_reserve:
+        _start(ledger, 700_000, diagnostic="second")
+    with pytest.raises(LedgerRefusal) as used:
+        _start(ledger, 200_000, diagnostic="first")
+    _charge(ledger, 600_000, diagnostic="second")
+
+    assert beyond_its_own.value.reasons == ("estimate_beyond_the_allowance_of_the_diagnostic:first",)
+    assert beyond_the_reserve.value.reasons == ("estimate_beyond_the_diagnostic_reserve",)
+    assert used.value.reasons == ("estimate_beyond_the_allowance_of_the_diagnostic:first",)
+    assert ledger.diagnostics == {
+        "first": {"allowance_tokens": 1_500_000, "spent_tokens": 1_400_000, "trigger_recorded": True},
+        "second": {"allowance_tokens": 1_500_000, "spent_tokens": 600_000, "trigger_recorded": True},
+    }
+    assert (ledger.reserve_remaining_tokens, ledger.formal_remaining_tokens) == (0, 31_000_000)
+
+
+def test_a_diagnostic_is_registered_once_with_its_trigger_its_question_and_its_allowance(tmp_path):
+    ledger = _ledger(tmp_path)
+    _registered(ledger, fired=False)
+    entry = [entry for entry in ledger.entries if entry["entry"] == "diagnostic_registered"][0]
+
+    assert (entry["diagnostic"], entry["allowance_tokens"]) == ("ablation", 800_000)
+    assert entry["trigger"] and entry["question"] and entry["by"] == "operator" and entry["note"]
+    with pytest.raises(ValueError, match="already registered"):
+        _registered(ledger, fired=False)
+    for bad in (0, -1, 1.5, "800000", True, 2_000_001):  # not a count, or more than the whole reserve
+        with pytest.raises(ValueError, match="allowance"):
+            ledger.register_diagnostic("other", trigger="t", question="q", allowance_tokens=bad, by="operator", note="n")
+    for field in ("trigger", "question", "by", "note"):
+        texts = {"trigger": "t", "question": "q", "by": "operator", "note": "n", field: " "}
+        with pytest.raises(ValueError, match="trigger, its question"):
+            ledger.register_diagnostic("other", allowance_tokens=1, **texts)
+    with pytest.raises(ValueError, match="not a registered diagnostic"):
+        ledger.record_diagnostic_trigger("other", evidence="e", by="operator")
+    with pytest.raises(ValueError, match="evidence"):
+        ledger.record_diagnostic_trigger("ablation", evidence="", by="operator")
+
+
+def test_what_a_session_may_still_be_charged_is_the_plan_for_formal_work_and_its_allowance_for_a_diagnostic(tmp_path):
+    ledger = _ledger(tmp_path)
+    _registered(ledger, "small", allowance=300_000)
+    _registered(ledger, "large", allowance=1_900_000)
+
+    assert (ledger.room_tokens(), ledger.room_tokens("small"), ledger.room_tokens("large")) == (31_000_000, 300_000, 1_900_000)
+    _charge(ledger, 30_000_000)
+    _charge(ledger, 200_000, diagnostic="small")
+    assert (ledger.room_tokens(), ledger.room_tokens("small"), ledger.room_tokens("large")) == (1_000_000, 100_000, 1_800_000)
+    assert ledger.room_tokens("unknown") == 0
+    # A formal session that used more than the plan held: the authorization bounds what the reserve can still give.
+    ledger.end_session(_start(ledger, 1_000_000), status="ok", usage=_usage(inp=1_900_001, created=0, out=0, read=0), reconciled=True, raw={})
+    assert ledger.remaining_tokens == 899_999 and ledger.formal_remaining_tokens == -900_001
+    assert (ledger.room_tokens(), ledger.room_tokens("large")) == (-900_001, 899_999)
+
+
+def test_the_summary_reports_the_plan_and_the_reserve(tmp_path):
+    ledger = _ledger(tmp_path)
+    _registered(ledger)
+    _charge(ledger, 1_000_000)
+    _charge(ledger, 300_000, diagnostic="ablation")
+
+    summary = ledger.summary()
+
+    assert (summary["formal_spent_tokens"], summary["formal_remaining_tokens"]) == (1_000_000, 30_000_000)
+    assert (summary["diagnostic_spent_tokens"], summary["reserve_remaining_tokens"]) == (300_000, 1_700_000)
+    assert summary["diagnostics"] == {"ablation": {"allowance_tokens": 800_000, "spent_tokens": 300_000, "trigger_recorded": True}}

@@ -1441,15 +1441,24 @@ def run_actor(
     wall_clock_s: float = ACTOR_WALL_CLOCK_S,
     estimate_tokens: int = ACTOR_ESTIMATE_TOKENS,
     stop_margin_tokens: int = 0,
+    diagnostic: str | None = None,
 ) -> dict[str, Any]:
     """Run the actor session of ``session`` and take what it wrote. Returns the host's summary (host-only).
 
     ``stop_margin_tokens`` (framework 0.18.0): the session is stopped as soon as less than this is left of the
     allowance, so that the allowance is not crossed; what is in its ``out`` then is what is taken, as at every end.
+
+    ``diagnostic`` (2026-11-28, the user's decision recorded as PROJECT.md D80): the registered conditional
+    diagnostic the session belongs to. Its charge is then drawn from the diagnostic reserve and held to the
+    allowance of that diagnostic (:class:`friday_agent.roles.RoleRequest`; the ledger refuses a diagnostic that is
+    not registered or whose trigger is not on record). None: formal work, as before, and the record of the session
+    holds no such key.
     """
     directory, workspace = _session_dir(where, session), _workspace(where, session)
     home = home if home is not None else RoleHome.discover(config_dir=where.config, host_dir=where.host_only)
     told: dict[str, Any] = {"session": session, "workspace": str(workspace)}
+    if diagnostic is not None:
+        told["diagnostic"] = diagnostic
     # Framework 0.28.0: a session whose hand-over record names its own prompts (a preparation session of a transfer
     # pilot, :mod:`friday_agent.transfer_round`) is started with those; every other session with the actor's, as before.
     handed_path = directory / "handover.json"
@@ -1465,6 +1474,7 @@ def run_actor(
                 wall_clock_s=wall_clock_s,
                 estimate_tokens=estimate_tokens,
                 stop_margin_tokens=stop_margin_tokens,
+                diagnostic=diagnostic,
             ),
             campaign=campaign,
             ledger=ledger,
@@ -1884,7 +1894,7 @@ def freeze_bundle(
 def _plan_of_summary(told: Mapping[str, Any]) -> EpisodePlan:
     """The plan a summary describes, as a plan again (its paths, its bounds, the policy of its search)."""
     fields = {field.name: told.get(field.name) for field in dataclasses.fields(EpisodePlan) if field.name in told}
-    for name in ("program", "monitor_spec", "monitor_source", "skill_model", "scene_variant", "perturbation", "interface_fault"):
+    for name in ("program", "monitor_spec", "monitor_source", "skill_model", "scene_variant", "perturbation", "interface_fault", "constructed_definition"):
         if fields.get(name) is not None:
             fields[name] = Path(fields[name])
     if fields.get("search_bounds") is not None:
@@ -2481,7 +2491,7 @@ def main(arguments: list[str] | None = None) -> int:
         "command",
         choices=(
             "amend", "ready", "continue", "prepare", "actor", "plan", "episode", "freeze", "check", "status",
-            "allowance", "round", "round-ready", "report-prepare", "report", "cases", "hand-over-check",
+            "allowance", "round", "round-not-run", "round-ready", "report-prepare", "report", "cases", "hand-over-check",
             "stage-reopen", "review-prepare", "review", "package",
         ),
     )
@@ -2504,6 +2514,7 @@ def main(arguments: list[str] | None = None) -> int:
     parser.add_argument("--interfaces", default="")
     parser.add_argument("--estimate-tokens", type=int, default=ACTOR_ESTIMATE_TOKENS, help="what the session is expected to charge")
     parser.add_argument("--stop-margin-tokens", type=int, default=0, help="actor: stop the session when less than this is left of the allowance")
+    parser.add_argument("--diagnostic", help="actor: the registered conditional diagnostic the session is charged to (the diagnostic reserve); without it the session is formal work")
     parser.add_argument("--wall-clock-s", type=float, default=ACTOR_WALL_CLOCK_S, help="the wall clock of the actor session")
     parser.add_argument("--launch", action="store_true")
     parser.add_argument("--require-monitor", action="store_true", help="the session has to hand over a monitor")
@@ -2517,7 +2528,7 @@ def main(arguments: list[str] | None = None) -> int:
     parser.add_argument("--change", help="continue: what is to be changed")
     parser.add_argument("--expected", help="continue: what is expected to be seen")
     parser.add_argument("--tokens", type=int, help="allowance: the cumulative allowance the campaign now names")
-    parser.add_argument("--round", type=int, help="round: the number of the development round to authorize")
+    parser.add_argument("--round", type=int, help="round: the number of the development round to authorize; round-not-run: the round that is not run")
     parser.add_argument("--checkpoint", default="", help="round-ready: what is ready, separated by ';'")
     parser.add_argument("--revise-monitor", action="store_true", help="prepare: the session diagnoses and revises the monitor that ran")
     parser.add_argument("--recompute-features", action="store_true", help="prepare: add the feature requests told again to each export")
@@ -2607,6 +2618,9 @@ def main(arguments: list[str] | None = None) -> int:
         return out(ledger.amend_allowance(options.tokens, by=options.by, note=options.note))
     if options.command == "round":
         return out(ledger.authorize_development_round(options.round, by=options.by, note=options.note))
+    if options.command == "round-not-run":
+        # The operator's entry that a round the campaign names is not run (its own terms skip it): the next round is then the one after it.
+        return out(ledger.record_round_not_run(options.round, by=options.by, note=options.note))
     if options.command == "stage-reopen":
         # The operator's entry of a ruling of the user: a stage of the present round that was entered gets a
         # fresh window of the campaign's minutes, counted from now. Its earlier window stays on record.
@@ -2791,6 +2805,7 @@ def main(arguments: list[str] | None = None) -> int:
             wall_clock_s=options.wall_clock_s,
             estimate_tokens=options.estimate_tokens,
             stop_margin_tokens=options.stop_margin_tokens,
+            diagnostic=options.diagnostic,
         )
         return out({key: value for key, value in told.items() if key != "ledger"} | {"ledger": ledger.summary()})
 

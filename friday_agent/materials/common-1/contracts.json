@@ -1,0 +1,259 @@
+{
+ "version": 1,
+ "what": "the functions of the common package and the comment that states the contract of each (written by the operator from the code; a comment, so that the code of a function is what it was)",
+ "functions": [
+  "note",
+  "rounded",
+  "rounded_stats",
+  "quantile",
+  "qmul",
+  "qnormalize",
+  "tilted",
+  "yawed_down",
+  "quat_angle_deg",
+  "distance",
+  "horizontal",
+  "par",
+  "fget",
+  "item_of",
+  "status",
+  "entry_of",
+  "exec_status",
+  "steps_left",
+  "steps_used",
+  "read_state",
+  "cancel_reason",
+  "summarize",
+  "checked_plan",
+  "plan_brief",
+  "line_at_fraction",
+  "hold_still",
+  "as_float",
+  "line_targets",
+  "motion_check",
+  "gripper_cmd",
+  "segment_list",
+  "cloud_stats",
+  "joint_margin",
+  "same_joints",
+  "score_key",
+  "xy_of",
+  "near_any",
+  "seg_dist",
+  "path_dist",
+  "scene_cells",
+  "cell_centre",
+  "rounded_list"
+ ],
+ "contracts": {
+  "FLAGS": [
+   "what the helpers keep of how actions ended. ended: a tool answered that the episode is over (set by",
+   "summarize); cancels: how many actions a monitor cancelled; last_cancel: the text of the last monitor request",
+   "that cancelled an action; last_reason: the first event name in it (cancel_reason)"
+  ],
+  "FRAME": [
+   "the frame of the poses the helpers build; read_state sets it from the robot state"
+  ],
+  "DOWN": [
+   "the orientation (w, x, y, z) of the hand with its fingers pointing straight down"
+  ],
+  "CELL": [
+   "scene_cells: the side of a cell, metres"
+  ],
+  "CELL_POINTS_MAX": [
+   "scene_cells: at most this many points of a frame are read"
+  ],
+  "JOINT_LO": [
+   "the lower and the upper limit of the arm's 7 joints, radians (joint_margin)"
+  ],
+  "RUN_STATES": [
+   "how the execution of a skill can end, as an entry of `history` says it (exec_status)"
+  ],
+  "HOLD_TOL": [
+   "hold_still: the joint tolerance it asks of move_to_joints, radians"
+  ],
+  "LINE_PIECE": [
+   "line_targets: the targets of a straight way are at most this far apart, metres, when LINE_TARGETS_MAX of them suffice"
+  ],
+  "LINE_TARGETS_MAX": [
+   "line_targets: the most targets of a straight way (check_motion takes at most 8)"
+  ],
+  "note": [
+   "note(text): appends the text to report[\"notes\"] and prints it."
+  ],
+  "rounded": [
+   "rounded(values, digits=4): the values as a list of floats rounded to `digits` decimals."
+  ],
+  "rounded_stats": [
+   "rounded_stats(stats): a mapping of statistics (cloud_stats) with every value but \"n\" rounded to 4 decimals."
+  ],
+  "quantile": [
+   "quantile(values, fraction): the value at `fraction` (0 to 1) of the sorted values, by nearest rank; None for an",
+   "empty list."
+  ],
+  "qmul": [
+   "qmul(a, b): the product of two quaternions (w, x, y, z), as a tuple."
+  ],
+  "qnormalize": [
+   "qnormalize(q): the quaternion scaled to length 1, as a tuple."
+  ],
+  "tilted": [
+   "tilted(angle_deg): an orientation (w, x, y, z): DOWN turned about the base x axis by -angle_deg degrees. At 90",
+   "the hand is level with its axis along -y; at 60 its fingers point 30 degrees below level."
+  ],
+  "yawed_down": [
+   "yawed_down(yaw_deg): an orientation (w, x, y, z): DOWN turned about the vertical (base z) axis by yaw_deg degrees."
+  ],
+  "quat_angle_deg": [
+   "quat_angle_deg(a, b): the angle between two orientations (w, x, y, z), degrees, 0 to 180."
+  ],
+  "distance": [
+   "distance(a, b): the distance of two points (x, y, z), metres."
+  ],
+  "horizontal": [
+   "horizontal(a, b): the distance of two points in the horizontal plane (x and y only), metres."
+  ],
+  "par": [
+   "par(binding, key, default=None): binding[\"parameters\"][key], or the default when it is not there."
+  ],
+  "fget": [
+   "fget(facts, name, default=None): facts.get(name), or the default when the fact is not known."
+  ],
+  "item_of": [
+   "item_of(d, key, default=None): d[key], or the default when it is not there or is None."
+  ],
+  "status": [
+   "status(state, evidence): {\"status\": state, \"evidence\": evidence}, the form a check returns."
+  ],
+  "entry_of": [
+   "entry_of(item, keys): item[k1][k2]... for the keys in turn, or None when one of them is not there."
+  ],
+  "exec_status": [
+   "exec_status(item): how the execution of an entry of `history` ended: \"done\", \"failed\" or \"cancelled\"",
+   "(RUN_STATES), or None when the entry does not say. Several names of the field are asked."
+  ],
+  "steps_left": [
+   "steps_left(): the control steps left in the episode (the task context's \"episode_steps_remaining\"); 2000 when",
+   "it cannot be read."
+  ],
+  "steps_used": [
+   "steps_used(): the control steps of the episode used so far, the settle steps of the reset included (the task",
+   "context's \"episode_steps_used\"); None when it cannot be read."
+  ],
+  "read_state": [
+   "read_state(): get_robot_state() as plain data. Sends no control step. Returns {\"p\": the hand's position",
+   "[x, y, z], \"q\": its orientation [w, x, y, z], \"g\": the gripper reading, 0.0 (fingers together) to 1.0 (fully",
+   "open), -1.0 when unreadable, \"j\": the 7 joint positions as floats or None, \"j_raw\": the joint positions as the",
+   "tool gave them}. Keeps: sets FRAME[\"base\"]; appends the position to STATE[\"path\"] (the last 600 are kept)."
+  ],
+  "cancel_reason": [
+   "cancel_reason(text): of the text of a monitor request, the first event name in it (the value after 'event' or",
+   "'what'); the name of the request when no event is named; \"monitor_cancel\" when neither is found."
+  ],
+  "summarize": [
+   "summarize(result): an ExecutionResult as plain data: {\"ok\", \"status\", \"steps\": the control steps sent (-1 when",
+   "unreadable), \"truncated\", \"cancelled\"}.",
+   "A monitor cancelled the action: \"cancelled\" is True, with \"monitor_request\" (its text, 200 characters at most)",
+   "and \"reason_event\" (cancel_reason of it); FLAGS[\"cancels\"] is counted, FLAGS[\"last_cancel\"] and",
+   "FLAGS[\"last_reason\"] are set. A new action may follow.",
+   "The episode ended (\"truncated\"): FLAGS[\"ended\"] is set, with \"reason\" when the tool names one; no further",
+   "control step is sent in the episode."
+  ],
+  "checked_plan": [
+   "checked_plan(label, position, quat, carried, absent, start, hold): one plan_motion request to the planner that",
+   "checks collisions. Nothing moves. position, quat: the goal pose of the hand; carried, absent: as plan_motion",
+   "takes them, or None; start: joint positions to plan from, or None for where the arm is; hold: plan_motion's",
+   "hold_orientation. Returns {\"label\", \"target\", \"status\": \"validated\" | \"refused\" | \"unknown\", \"kind\",",
+   "\"plan\": the PlanResult when validated (its trajectory is sent with execute_trajectory, at most once), else",
+   "None, \"waypoints\", \"duration_s\", \"turned_deg\"}, with \"error\" when the call raised. Keeps: counts",
+   "STATE[\"checked_plans\"]."
+  ],
+  "plan_brief": [
+   "plan_brief(plan): {\"status\", \"kind\", \"waypoints\"} of what checked_plan returned."
+  ],
+  "line_at_fraction": [
+   "line_at_fraction(l_entry): of an entry whose \"tries\" list holds answers of motion_check, the \"at_fraction\" of",
+   "the last one as a float: how far along the checked way its first point that is not free lies, 0 to 1. None",
+   "when there is none."
+  ],
+  "hold_still": [
+   "hold_still(label, steps): holds the arm at its measured joint positions for `steps` control steps (one",
+   "move_to_joints with the tolerance HOLD_TOL; no inverse kinematics). Returns {\"label\", \"hold\": True, \"steps\":",
+   "the control steps sent, \"cancelled\", \"truncated\", \"status\", \"moved\": how far the hand moved, metres,",
+   "\"grip\": the gripper reading afterwards}; with \"skipped\" and no step sent when the joints cannot be read or",
+   "the episode has ended. Keeps: appends what it returns to report[\"moves\"]."
+  ],
+  "as_float": [
+   "as_float(value): float(value), or None when it is not a number."
+  ],
+  "line_targets": [
+   "line_targets(start_p, target, quat): the straight way from start_p to target (points x, y, z) as a list of 1 to",
+   "LINE_TARGETS_MAX poses with the orientation quat, evenly spaced: a path as check_motion takes it."
+  ],
+  "motion_check": [
+   "motion_check(label, targets, carried, absent): one check_motion request. Nothing moves. targets, carried, absent:",
+   "as check_motion takes them. Returns {\"label\", \"status\": \"validated\" | \"refused\" | \"unknown\", \"kind\",",
+   "\"result\": the PlanResult when validated (its trajectory is sent with execute_trajectory, at most once, from",
+   "where the arm was when it was checked), else None, \"waypoints\", \"line_dev\": max_line_deviation_m,",
+   "\"turned_deg\": max_orientation_deviation_deg, \"travel\": hand_travel_m, \"first_infeasible\", \"at_fraction\"},",
+   "with \"error\" when the call raised. Keeps: counts STATE[\"motion_checks\"]."
+  ],
+  "gripper_cmd": [
+   "gripper_cmd(label, kind): one action: opens the gripper when kind is \"open\", closes it otherwise. Returns",
+   "read_state() afterwards. Sends nothing when the episode has ended. Keeps: appends {\"label\", \"kind\",",
+   "\"result\": summarize of the tool's answer, \"reading\", \"at\"} to report[\"gripper\"]."
+  ],
+  "segment_list": [
+   "segment_list(camera, prompt): segment_text(camera, prompt) as plain data: {\"ok\": whether the tool answered,",
+   "\"items\": [{\"index\", \"box\": [x0, y0, x1, y1] in pixels, \"score\", \"seg\": the Segmentation}, ...]}. When the",
+   "tool raises or answers not ok, \"ok\" is False, \"items\" is empty and a note is written (note)."
+  ],
+  "cloud_stats": [
+   "cloud_stats(seg, camera): the points under a mask (mask_to_point_cloud, base frame) as quantiles, metres:",
+   "{\"n\": the number of points, \"x10\", \"x30\", \"x50\", \"x90\", the same for y and z, and \"z98\"}. None with fewer",
+   "than 20 points or when the tool raises (a note is written)."
+  ],
+  "joint_margin": [
+   "joint_margin(joints): the smallest distance of the 7 joints to their limits (JOINT_LO, JOINT_HI), radians;",
+   "negative beyond a limit."
+  ],
+  "same_joints": [
+   "same_joints(a, b): whether two vectors of 7 joint positions agree within 0.001 rad; False when one cannot be read."
+  ],
+  "score_key": [
+   "score_key(cand): cand[\"score\"], a key for sorting."
+  ],
+  "xy_of": [
+   "xy_of(item): the (x, y) of an item that is a mapping with \"x\" and \"y\", or a sequence; None otherwise."
+  ],
+  "near_any": [
+   "near_any(xy, items, tol): whether xy is horizontally nearer than tol (metres) to one of the items (xy_of)."
+  ],
+  "seg_dist": [
+   "seg_dist(p, a, b): the horizontal distance of the point p from the segment a-b, metres."
+  ],
+  "path_dist": [
+   "path_dist(xy, path): the smallest horizontal distance from xy to a path (points joined in order), metres; None",
+   "for an empty path."
+  ],
+  "scene_cells": [
+   "scene_cells(lo, hi, fresh=False): what the agentview camera shows as a height map. Every valid depth point of",
+   "the frame, in the base frame, inside the box between the corners lo and hi (x, y, z, metres), is put into a",
+   "square cell of side CELL; a cell keeps its highest point. Returns (cells, info): cells maps (ix, iy) to the",
+   "highest z in the cell, metres, and has no entry for a cell without a point (not seen, which is not the same",
+   "as free); info is {\"obs\", \"box\", \"points\", \"read\", \"stride\", \"cells\", \"error\"}. At most",
+   "CELL_POINTS_MAX points are read (every stride-th). The tools it calls are not among those counted while",
+   "observing and searching. Keeps: the answer is cached under STATE[\"observations\"] and the box, so a second",
+   "call for the same box returns the same cells until STATE[\"observations\"] changes (the code of a task counts",
+   "its observations there). fresh=True reads the frame of the last control step and leaves the cache as it is.",
+   "A box with no point in it gives no cell and info[\"error\"]. A note is written (note)."
+  ],
+  "cell_centre": [
+   "cell_centre(k): the (x, y) of the centre of the cell k = (ix, iy), metres."
+  ],
+  "rounded_list": [
+   "rounded_list(points): the (x, y) of each point rounded to 4 decimals, as a list of [x, y]; a point that cannot",
+   "be read is left out."
+  ]
+ }
+}

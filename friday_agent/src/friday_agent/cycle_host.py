@@ -22,31 +22,45 @@ import argparse
 import hashlib
 import importlib.util
 import json
+import re
+import os
+import shutil
 import sys
+import time
 from collections.abc import Callable, Mapping, Sequence
 from pathlib import Path
 from typing import Any
 
 import friday_agent
-from friday_agent import development, learning_cycle, library
-from friday_agent.cycle_core import Refused
+from friday_agent import development, learning_cycle, library, versions
+from friday_agent import study as study_rules
+from friday_agent.cycle_core import CODE_FILES, Refused
 from friday_agent.cycle_curation import Curation
 
-READ_ONLY = ("status", "next_step", "host_check", "read", "compare", "host_record_now")
+READ_ONLY = ("status", "next_step", "host_check", "read", "compare", "host_record_now", "branch", "fence", "stop_margin", "boundaries", "comparison_tally", "principles", "placed")
 
 
 def host_record(*, scripts: Sequence[Path | str] = (), world: Path | str | None = None) -> dict[str, Any]:
     """The digests of the host's own logic: every source file of the framework, the operator's launchers, the simulator's adapter."""
     package = Path(friday_agent.__file__).resolve().parent
     sources = {str(path.relative_to(package)): hashlib.sha256(path.read_bytes()).hexdigest() for path in sorted(package.rglob("*.py"))}
-    tree = hashlib.sha256(json.dumps(sources, sort_keys=True).encode("utf-8")).hexdigest()
     told = {
         "framework_version": friday_agent.FRAMEWORK_VERSION,
-        "framework_sources_sha256": tree,
+        # Framework 0.32.0: the rule of every run's ``identity.framework.code_hash`` and of the registrations before 0.31.0, so
+        # that the digest registered for a cycle is the one its runs carry. 0.31.0 took the digest of a JSON map of the
+        # files' digests under this name: two numbers for one tree that could not be compared.
+        "framework_sources_sha256": versions.tree_hash(package),
+        "framework_sources_rule": "friday_agent.versions.tree_hash",
         "driver": {name: sources[name] for name in ("cycle_core.py", "cycle_curation.py", "cycle_host.py", "learning_cycle.py", "library.py")},
         "scripts": {str(path): hashlib.sha256(Path(path).read_bytes()).hexdigest() for path in scripts},
         "simulator_adapter": None if world is None else {"file": str(world), "sha256": hashlib.sha256(Path(world).read_bytes()).hexdigest()},
     }
+    # The host's file of constructed tasks (framework 0.32.0), when the environment names one: a changed goal or instruction
+    # of a constructed task is a change of the host's logic like any other. Without one the record is what it was.
+    from friday_agent.libero_episode import host_plans_file
+
+    if host_plans_file() is not None:
+        told["host_plans"] = {"file": str(host_plans_file()), "sha256": hashlib.sha256(host_plans_file().read_bytes()).hexdigest()}
     return {**told, "sha256": hashlib.sha256(json.dumps(told, sort_keys=True).encode("utf-8")).hexdigest()}
 
 
@@ -77,7 +91,12 @@ class Cycle(Curation):
         registered = self.reg().get("host")
         now = self.host_record_now()
         if registered is None:
-            return {"registered": None, "now": now["sha256"], "ok": True, "why": "the registration names no digest of the host's logic (a rehearsal)"}
+            # Framework 0.32.0: a registration without the digest is a rehearsal only when it says so in a word. 0.31.0 let
+            # every step pass here without a word, so a formal registration that had lost the entry ran unguarded.
+            rehearsal = self.reg().get("rehearsal") is True
+            why = "a rehearsal: the registration says so and names no digest of the host's logic" if rehearsal else (
+                "the registration names no digest of the host's logic and does not say `rehearsal: true`: a formal cycle registers the digest")
+            return {"registered": None, "now": now["sha256"], "ok": rehearsal, "rehearsal": rehearsal, "why": why}
         allowed = [registered["sha256"]]
         for path in sorted(self.registration.parent.glob(self.registration.stem + ".addendum-*.json")):
             allowed += [json.loads(path.read_text(encoding="utf-8")).get("host_sha256")]
@@ -85,6 +104,8 @@ class Cycle(Curation):
 
     def guard(self) -> None:
         told = self.host_check()
+        if not told["ok"] and told["registered"] is None:
+            raise Refused(told["why"])
         if not told["ok"]:
             raise Refused(f"the host's logic is not what was registered ({told['now'][:12]} against {told['registered'][:12]}): no step is taken until an addendum of the registration names what changed")
 
@@ -96,6 +117,8 @@ class Cycle(Curation):
         return learning_cycle.harness_record(
             campaign=self.campaign(), actor=actor_harness(int(registered.get("actor_harness", 3))), operations=self.operations(), limits=registered["limits"],
             criteria=registered["scoring"]["criteria"], host=self.host_record_now(),
+            quality=self.principles() is not None, scope=bool(registered.get("scope_comparison")),
+            **({"second": True, "requests": self.requests_limit()} if self.second else {}),
         )
 
     def open_cycle(self) -> dict[str, Any]:
@@ -103,7 +126,7 @@ class Cycle(Curation):
         registered = self.reg()
         if (self.cycle / "state.json").exists():
             raise Refused("this cycle is open: its state is on record")
-        self.cycle.mkdir(parents=True, exist_ok=True, mode=0o700)
+        self.placed()   # evaluation version 8: what each task places is in order before anything is opened
         start = registered["start"]
         state = {
             "published": start["published"], "packages": dict(start["packages"]), "part": start.get("part"), "parts_before": [], "runs": dict(registered.get("history") or {}), "trials": {},
@@ -111,12 +134,30 @@ class Cycle(Curation):
             "revised_since_curation": [], "revised_skills": [], "adaptations": 0, "curation": None, "verification": None, "candidate_awaiting_checks": False, "curation_closed": False,
             "open_session": None, "expectations": None, "questions": [], "refusals": [], "snapshots": {"start": {"library": start["published"], "part": start.get("part")}},
         }
+        if registered.get("study"):
+            # The user (PROJECT.md D73): "Start each new learning task with the most recently released library."
+            latest = study_rules.library_for_the_next_task(self.boundaries(), initial=registered["study"]["initial_library"])
+            if start["published"] != latest:
+                raise Refused(f"a learning task of a study starts with the most recently released library ({latest}), not {start['published']}")
+            if self.task not in registered["study"]["tasks"] or any(entry["after"] == self.task for entry in self.boundaries()):
+                raise Refused(f"{self.task} is no learning task of the study that still has its cycle to run")
         library.read_version(self.library, start["published"])  # ValueError when the version on disk is not what was published
+        self.cycle.mkdir(parents=True, exist_ok=True, mode=0o700)
         harness = self.harness()
         (self.cycle / "harness.json").write_text(json.dumps(harness, indent=1, sort_keys=True), encoding="utf-8")
         self.save(state)
         log = self.log()
         log.add("cycle_opened", chosen_by="host", library=start["published"], part=start.get("part"), registration=str(self.registration), harness_sha256=harness["sha256"], host_sha256=harness["host"]["sha256"])
+        if registered["learning_task"].get("part_developed_with"):
+            # What the part a cycle starts from was written with, when that is not what this cycle gives (framework 0.32.0).
+            log.add("part_at_the_start", chosen_by="host", part=start.get("part"), developed_with=registered["learning_task"]["part_developed_with"])
+        if registered["learning_task"].get("preferences_on_record"):
+            # What is on record of the short preferences the roles of this task are told, e.g. that an earlier cycle of the
+            # task did not tell them (framework 0.32.0, PROJECT.md D78).
+            log.add(
+                "preferences_at_the_start", chosen_by="host", preferences=list(registered["learning_task"].get("preferences") or ()),
+                on_record=registered["learning_task"]["preferences_on_record"],
+            )
         for item in registered.get("researcher_input_before_the_cycle") or ():
             log.add("researcher_input", chosen_by="researcher", what=item["what"], minutes=item["minutes"])
         return {"opened": self.tag, "library": start["published"], "part": start.get("part"), "runs_on_record": len(state["runs"]), "harness_sha256": harness["sha256"]}
@@ -136,11 +177,9 @@ class Cycle(Curation):
         looks = registered["starts"]["development"]
         command = [
             "--method", "friday", "--session", session, "--plan", task["plan"], "--observation", looks[sorted(looks)[0]]["look"], "--runs", str(len(registered["baseline"]["cases"])),
-            "--allowance-tokens", str(registered["allowances_tokens"]["actor_new_task"]), "--repair-sessions", "1", "--package", label, "--examples-session", registered["examples_session"],
-            "--actor-harness", str(registered.get("actor_harness", 3)), "--constructed-starts",
+            "--allowance-tokens", str(registered["allowances_tokens"]["actor_new_task"]), "--repair-sessions", "1", "--package", label, "--constructed-starts",
+            *self.harness_arguments(int(registered.get("actor_harness", 3)), task, label=label, state=state),
         ]
-        if label != state["packages"]["L0"]:
-            command += ["--package-of-examples", state["packages"]["L0"]]
         if corrects:
             command += ["--corrects", corrects, "--refusals", str(self.cycle / "hand-overs" / f"{corrects}.refusals.json")]
         done = self.transfer_command(*command)
@@ -160,6 +199,9 @@ class Cycle(Curation):
         if opened["session"] != session or opened["trigger"] != "new_task":
             raise Refused(f"session {session} is not the open new-task session")
         refusals = self.hand_over_check(session, registered["learning_task"]["plan"])
+        if not refusals:
+            # Framework 0.33.0: a new-task session may ask ahead about the runs of what it hands over.
+            refusals = self.quality_take(state, session, "actor", names={}, ahead={"session": session})
         if refusals:
             (self.cycle / "hand-overs").mkdir(exist_ok=True)
             (self.cycle / "hand-overs" / f"{session}.refusals.json").write_text(json.dumps(refusals, indent=1), encoding="utf-8")
@@ -208,6 +250,168 @@ class Cycle(Curation):
         self.save(state)
         return {"stopped": step["why"], "snapshots": state["snapshots"]}
 
+    # ------------------------------------------------------------------------------- a study of several tasks
+    def study_dir(self) -> Path:
+        told = self.reg().get("study")
+        if not told:
+            raise Refused("the registration names no study")
+        return self.host / told["dir"]
+
+    def boundaries(self) -> list[dict[str, Any]]:
+        """The boundaries recorded so far, after each learning task of the study in turn."""
+        path = self.study_dir() / study_rules.BOUNDARIES_FILE
+        return json.loads(path.read_text(encoding="utf-8")) if path.exists() else []
+
+    def boundary_record(self) -> dict[str, Any]:
+        """Record the boundary after this learning task and keep its snapshots: the library and the part as the task left them.
+
+        The user (PROJECT.md D73): "Save the task and library snapshots at each boundary, including decisions to
+        retain a version unchanged." Done once, after the cycle has closed.
+        """
+        state, registered = self.load(), self.reg()
+        end, start = state["snapshots"].get("end"), state["snapshots"]["start"]
+        if end is None:
+            raise Refused("the cycle is not closed: the boundary after a task is recorded once its cycle has stopped")
+        out = self.out_dir(end["part"])
+        part = {"session": end["part"], "files_sha256": {name: hashlib.sha256((out / name).read_bytes()).hexdigest() for name in CODE_FILES if (out / name).is_file()}}
+        if start["part"] is not None and registered["learning_task"].get("part_developed_with"):
+            part["the_part_the_task_began_with"] = {"session": start["part"], "developed_with": registered["learning_task"]["part_developed_with"]}
+        boundaries = self.boundaries()
+        try:
+            told = study_rules.boundary(
+                boundaries, after=self.task, decision="retain" if end["library"] == start["library"] else "publish", library_version=end["library"],
+                library_snapshot_sha256=end["library_snapshot_sha256"], task_part=part, time=time.time(),
+            )
+        except ValueError as refused:
+            raise Refused(str(refused)) from None
+        keep = self.study_dir() / "snapshots" / self.task
+        keep.mkdir(parents=True, exist_ok=False)
+        shutil.copytree(self.library / end["library"], keep / "library" / end["library"])
+        shutil.copytree(out, keep / "task_part" / end["part"])
+        (self.study_dir() / study_rules.BOUNDARIES_FILE).write_text(json.dumps(boundaries, indent=1, sort_keys=True), encoding="utf-8")
+        self.log().add("boundary", chosen_by="host", after=self.task, decision=told["decision"], library=end["library"], library_snapshot_sha256=end["library_snapshot_sha256"], part=end["part"], snapshots=str(keep))
+        return {**told, "snapshots": str(keep), "next_task_starts_with": study_rules.library_for_the_next_task(boundaries, initial=registered["study"]["initial_library"])}
+
+    def provenance_record(self) -> dict[str, Any]:
+        """After the boundary of this task: record the provenance of what its cycle shared or considered sharing.
+
+        The user (PROJECT.md D73): "Record which role first proposed any shared knowledge, how verification affected
+        its scope, and whether a later task used it." Compiled from the record of this cycle and from the library
+        before the task and after it (:mod:`friday_agent.study`), and added to the study's file once. Before that,
+        the valid runs of this task made in this cycle tell whether the task used what was on record before it; and
+        the first call of a study writes what is on record of the library the study starts with, from the
+        registration (``study.initial_library_provenance``).
+        """
+        state, registered = self.load(), self.reg()
+        if not any(entry["after"] == self.task for entry in self.boundaries()):
+            raise Refused("the boundary after this task is not recorded: the provenance is compiled once it is")
+        path = self.study_dir() / study_rules.PROVENANCE_FILE
+        start, end = state["snapshots"]["start"], state["snapshots"]["end"]
+        log = self.log().entries()
+        if path.exists() and any(entry["after"] == self.task for entry in json.loads(path.read_text(encoding="utf-8"))["boundaries"]):
+            raise Refused(f"the provenance of the boundary after {self.task} is recorded already")
+        if not path.exists():
+            initial = registered["study"].get("initial_library_provenance")
+            if initial is None:
+                raise Refused("the study registers what is on record of the library it starts with (`study.initial_library_provenance`): the provenance of shared knowledge begins there")
+            study_rules.record_provenance(path, after=study_rules.BEFORE_THE_STUDY, library_before=None, library_after=registered["study"]["initial_library"], items=initial, log=[], time=time.time())
+        runs = sorted(run for run, info in state["runs"].items() if info["task"] == self.task and info["valid"] and info.get("kind") != "history")
+        differences = None
+        if end["library"] != start["library"]:
+            differences = study_rules.library_differences(
+                self.library / start["library"] / library.PACKAGE_DIR, self.library / end["library"] / library.PACKAGE_DIR, common_sha256=registered["common_package"]["sha256"],
+            )
+        try:
+            used = study_rules.add_later_use(path, task=self.task, traces=self.traces(state, runs), library_at_the_start=start["library"], time=time.time())
+            told = study_rules.record_provenance(
+                path, after=self.task, library_before=start["library"], library_after=end["library"], items=study_rules.shared_items(differences, log), log=log, time=time.time(),
+            )
+        except ValueError as refused:
+            raise Refused(str(refused)) from None
+        self.log().add("provenance", chosen_by="host", evidence=runs, after=self.task, items=len(told["items"]), used_by_this_task=used["used"], file=str(path))
+        return {**told, "used_by_this_task": used, "runs_read": runs, "file": str(path)}
+
+    def branch(self) -> dict[str, Any] | None:
+        """The lock of the branch of the sealed comparison as it was written, or None when no branch is locked."""
+        try:
+            return study_rules.read_lock(self.study_dir() / study_rules.LOCK_FILE)
+        except ValueError as refused:
+            raise Refused(str(refused)) from None
+
+    def branch_lock(self) -> dict[str, Any]:
+        """Lock the branch of the sealed comparison, once, from the two versions of the library as they are on disk.
+
+        After the last learning task has its boundary and before any sealed preparation. The lock is a file of the
+        study, written once and never rewritten: every later step, of this process or another, reads it.
+        """
+        registered = self.reg()
+        told = registered.get("study")
+        if not told:
+            raise Refused("the registration names no study")
+        boundaries = self.boundaries()
+        if [entry["after"] for entry in boundaries] != list(told["tasks"]):
+            raise Refused(f"the branch is locked once every learning task has its boundary ({', '.join(told['tasks'])}); on record: {', '.join(entry['after'] for entry in boundaries) or 'none'}")
+        if self.downstream_book()["arms"]:
+            raise Refused("a sealed preparation is on record: the branch is locked before any sealed preparation")
+        first, final = told["initial_library"], boundaries[-1]["library_version"]
+        directories = {version: self.library / version / library.PACKAGE_DIR for version in (first, final)}
+        try:
+            differences = study_rules.library_differences(directories[first], directories[final], common_sha256=registered["common_package"]["sha256"])
+            lock = study_rules.lock_branch(differences, first=first, final=final)
+            lock["roles"] = {study_rules.NO_LIBRARY: study_rules.NO_LIBRARY, "first": first, "final": final if len(lock["arms"]) == 3 else None}
+            lock["differences"] = differences
+            written = study_rules.write_lock(
+                self.study_dir() / study_rules.LOCK_FILE, lock, time=time.time(), snapshots={version: library.snapshot_sha256(directory) for version, directory in directories.items()},
+            )
+        except ValueError as refused:
+            raise Refused(str(refused)) from None
+        self.log().add("branch_locked", chosen_by="rule", branch=written["branch"], arms=written["arms"], basis=written["basis"], formatting_only=written["formatting_only"], sha256=written["sha256"])
+        return written
+
+    def ablation_select(self, changes_file: str) -> dict[str, Any]:
+        """Choose the one change a conditional ablation withdraws, by the registered rule, once and before any sealed preparation.
+
+        ``changes_file``: the changes of the library with their provenance (:func:`friday_agent.study.ablation_target`),
+        compiled on the host from the record of the cycles. None that qualifies means no ablation.
+        """
+        if self.downstream_book()["arms"]:
+            raise Refused("a sealed preparation is on record: the change of the ablation is chosen before any sealed preparation")
+        try:
+            told = {**study_rules.ablation_target(json.loads(Path(changes_file).read_text(encoding="utf-8"))), "chosen_at": time.time()}
+        except ValueError as refused:
+            raise Refused(str(refused)) from None
+        path = self.study_dir() / study_rules.ABLATION_FILE
+        path.parent.mkdir(parents=True, exist_ok=True)
+        try:
+            descriptor = os.open(path, os.O_WRONLY | os.O_CREAT | os.O_EXCL, 0o600)
+        except FileExistsError:
+            raise Refused("the change of the ablation is chosen already: the choice on record stands") from None
+        with os.fdopen(descriptor, "w", encoding="utf-8") as stream:
+            json.dump(told, stream, indent=1, sort_keys=True)
+        self.log().add("ablation_target", chosen_by="rule", target=told["target"], eligible=[entry["name"] for entry in told["eligible"]], not_eligible=sorted(told["not_eligible"]))
+        return told
+
+    def arm_of_the_branch(self, state: Mapping[str, Any], slot: str, named: Mapping[str, Any]) -> str:
+        """The package of one preparation of the sealed comparison of a study: its arm has to be in the locked branch.
+
+        ``named`` is the sealed registration's entry of the slot: ``arm`` is ``no_library`` (with its ``package``),
+        ``first`` or ``final``. Refused without a lock, for an arm the branch leaves out, and when the version on
+        disk is no longer the one the branch was locked on.
+        """
+        lock = self.branch()
+        if lock is None:
+            raise Refused("the branch of the comparison is not locked: no sealed preparation is written before it is")
+        if named["arm"] not in lock["roles"]:
+            raise Refused(f"the arm of a sealed preparation is one of {sorted(lock['roles'])}")
+        version = lock["roles"][named["arm"]]
+        if version is None:
+            raise Refused(f"the locked branch ({lock['branch']}) does not include the arm {named['arm']}: {slot} is not prepared")
+        if named["arm"] == study_rules.NO_LIBRARY:
+            return named["package"]
+        if library.snapshot_sha256(self.library / version / library.PACKAGE_DIR) != lock["snapshots"][version]:
+            raise Refused(f"the version {version} on disk is not what the branch was locked on: no sealed preparation is written with it")
+        return state["packages"][version]
+
     # ------------------------------------------------------------------------------- source-task retention
     def sealed(self) -> dict[str, Any]:
         return json.loads((self.host / self.reg()["sealed"]["file"]).read_text(encoding="utf-8"))
@@ -253,6 +457,29 @@ class Cycle(Curation):
         self.log().add("digest_checked", chosen_by="host", what="the retention runs against their arms", ok=not wrong and not missing, wrong=wrong, missing=missing)
         return {"runs": len(book["runs"]), "of_another_bundle": wrong, "not_on_record": missing}
 
+    def evaluation_check(self) -> dict[str, Any]:
+        """Compare the bundle each run of the downstream test ran with the frozen bundle of its arm (CPU). Framework 0.32.0."""
+        wrong, missing = [], []
+        runs = self.downstream_book().get("runs", [])
+        for run in runs:
+            path = self.host / run["name"] / "summary.json"
+            if not path.is_file():
+                missing.append(run["name"])
+            elif json.loads(path.read_text(encoding="utf-8")).get("bundle_hash") != run["expected_bundle_hash"]:
+                wrong.append(run["name"])
+        self.log().add("digest_checked", chosen_by="host", what="the runs of the downstream test against their arms", ok=not wrong and not missing, wrong=wrong, missing=missing)
+        return {"runs": len(runs), "of_another_bundle": wrong, "not_on_record": missing}
+
+    def expected_bundles(self) -> dict[str, str]:
+        """By run, the bundle its arm was frozen with: the retention runs and the runs of the downstream test, as their scripts were written."""
+        expected: dict[str, str] = {}
+        for name in ("retention.json", "downstream.json"):
+            path = self.cycle / name
+            if path.exists():
+                for run in json.loads(path.read_text(encoding="utf-8")).get("runs", ()):
+                    expected[run["name"]] = run["expected_bundle_hash"]
+        return expected
+
     # ------------------------------------------------------------------------------- the downstream arms
     def downstream_book(self) -> dict[str, Any]:
         path = self.cycle / "downstream.json"
@@ -273,15 +500,28 @@ class Cycle(Curation):
             raise Refused(f"the sealed registration names the arms {sorted(test['arms'])}")
         told = self.downstream_book()
         named = test["arms"][arm]
-        label = named["package"] if "package" in named else state["packages"][named["version"]]
+        previous = told["arms"].get(arm) or {}
+        if previous.get("terminal"):
+            raise Refused(f"the preparation {arm} ended with no runnable submission: it is not prepared again")
+        if corrects:
+            # The permitted correction (the user, PROJECT.md D77): a refused hand-over is corrected as often as registered, and no more.
+            if previous.get("session") != corrects:
+                raise Refused(f"a correcting session corrects the session on record of its preparation ({previous.get('session')}), not {corrects}")
+            if not previous.get("refusals"):
+                raise Refused(f"the hand-over of session {corrects} was not refused by the static check: there is nothing to correct")
+            if int(previous.get("corrections", 0)) >= int(test.get("repair_sessions", 1)):
+                raise Refused(f"the permitted correction has been used for {arm}: a hand-over still refused ends as no runnable submission (`downstream_no_submission`)")
+        if self.reg().get("study"):
+            # A study (framework 0.32.0): ``arm`` names one preparation of an arm, and the arm has to be in the locked branch.
+            label = self.arm_of_the_branch(state, arm, named)
+        else:
+            label = named["package"] if "package" in named else state["packages"][named["version"]]
         each = told.get("allowance_tokens") or int(test["allowance_tokens_per_arm"])
         command = [
             "--method", "friday", "--session", session, "--plan", test["plan"], "--observation", test["look"], "--runs", str(test["runs"]), "--allowance-tokens", str(each),
-            "--repair-sessions", str(test.get("repair_sessions", 1)), "--package", label, "--examples-session", self.reg()["examples_session"], "--actor-harness", str(test.get("actor_harness", 2)),
-            "--constructed-starts",
+            "--repair-sessions", str(test.get("repair_sessions", 1)), "--package", label, "--constructed-starts",
+            *self.harness_arguments(int(test.get("actor_harness", 2)), test, label=label, state=state),
         ]
-        if label != state["packages"]["L0"]:
-            command += ["--package-of-examples", state["packages"]["L0"]]
         if corrects:
             command += ["--corrects", corrects, "--refusals", str(self.cycle / "hand-overs" / f"{corrects}.refusals.json")]
         done = self.transfer_command(*command)
@@ -290,7 +530,10 @@ class Cycle(Curation):
         never = [*self.proposal_texts(state), "learning cycle", "Proposer", "Curator", learning_cycle.CURATION_FILE, learning_cycle.PROPOSAL_FILE, *(named.get("words_this_arm_may_not_hold") or ())]
         self.stop_on_leaks(session, never, who=f"the arm {arm}", outside=[run for run in state["runs"] if run.startswith(self.tag)])
         told.setdefault("allowance_tokens", each)
-        told["arms"][arm] = {"session": session, "package": label, "corrects": corrects, "prepared": done.stdout[done.stdout.find("{"):][:600]}
+        told["arms"][arm] = {
+            "session": session, "package": label, "corrects": corrects, "prepared": done.stdout[done.stdout.find("{"):][:600],
+            "corrections": int(previous.get("corrections", 0)) + 1 if corrects else 0, "sessions": [*(previous.get("sessions") or ([corrects] if corrects else [])), session],
+        }
         (self.cycle / "downstream.json").write_text(json.dumps(told, indent=1), encoding="utf-8")
         return told["arms"][arm]
 
@@ -324,9 +567,18 @@ class Cycle(Curation):
         told = self.downstream_book()
         entry = told["arms"][arm]
         session = entry["session"]
+        if entry.get("terminal"):
+            raise Refused(f"the preparation {arm} ended with no runnable submission: nothing of it is frozen")
+        if entry.get("refusals"):
+            raise Refused(f"the hand-over of session {session} was refused by the static check: it is corrected once, or ends as no runnable submission, and is not frozen as it is")
         if self.handover(session)["package"]["label"] != entry["package"]:
             raise Refused(f"the session {session} of the arm {arm} does not name the package {entry['package']}")
-        label = f"{self.tag}-down-{arm}"
+        # A frozen bundle is labelled by letters, digits and '-'; a preparation of a study is named `<arm>.<k>` (framework
+        # 0.32.0: the label was the name as it is, and no preparation of a study could be frozen).
+        of = lambda name: "-".join(part for part in re.split(r"[^A-Za-z0-9]+", name) if part)  # noqa: E731
+        if sum(of(other) == of(arm) for other in self.sealed()["downstream"]["arms"]) != 1:
+            raise Refused(f"two preparations of the sealed registration would be frozen under one label ({of(arm)})")
+        label = f"{self.tag}-down-{of(arm)}"
         record = self.frozen(label, session, self.sealed()["downstream"]["plan"], f"the downstream test of the learning cycle {self.tag}: the first submission of the arm {arm} (session {session}), frozen before any run after its static checks")
         entry.update(frozen=label, bundle_hash=(record.get("bundle_hash_by_ordering") or {}).get("guided") or record["bundle_hash"])
         (self.cycle / "downstream.json").write_text(json.dumps(told, indent=1), encoding="utf-8")
@@ -337,7 +589,20 @@ class Cycle(Curation):
         test = self.sealed()["downstream"]
         told = self.downstream_book()
         arms = [arm for arm in test["order"] if arm in told["arms"] and told["arms"][arm].get("frozen")]
-        if len(arms) < 2:
+        # A preparation that ended with no runnable submission keeps its assigned starts and runs none of them (PROJECT.md D77).
+        ended = [arm for arm in test["order"] if arm in told["arms"] and told["arms"][arm].get("terminal")]
+        if self.reg().get("study"):
+            # "Once locked, complete both preparations of every included arm": no run is scripted before every one is frozen
+            # or has its terminal outcome on record.
+            lock = self.branch()
+            if lock is None:
+                raise Refused("the branch of the comparison is not locked")
+            due = sorted(slot for slot, named in test["arms"].items() if lock["roles"].get(named["arm"]) is not None and slot not in arms and slot not in ended)
+            if due:
+                raise Refused("both preparations of every included arm are completed before a run of the comparison: not frozen: " + ", ".join(due))
+            if not arms:
+                raise Refused("no preparation of the comparison has a runnable submission: there is no run to script")
+        elif len(arms) < 2:
             raise Refused("fewer than two arms are frozen: there is nothing to compare")
         lines, runs, k = [], [], 0
         for start in sorted(test["starts"]):
@@ -348,20 +613,208 @@ class Cycle(Curation):
                     runs.append({"name": run, "arm": arm, "expected_bundle_hash": told["arms"][arm]["bundle_hash"]})
                 k += 1
         told["runs"] = runs
+        told["assigned_and_not_executed"] = [
+            {"name": f"{self.tag}e{arm}-{start}-{letter}", "arm": arm, "why": told["arms"][arm]["terminal"]} for arm in ended for start in sorted(test["starts"]) for letter in test["letters"]
+        ]
         (self.cycle / "downstream.json").write_text(json.dumps(told, indent=1), encoding="utf-8")
-        return {"script": self.runs_script(f"{self.tag}-evaluation", lines), "runs": len(lines), "arms": arms}
+        return {"script": self.runs_script(f"{self.tag}-evaluation", lines), "runs": len(lines), "arms": arms, "no_runnable_submission": ended}
+
+    def downstream_no_submission(self, arm: str) -> dict[str, Any]:
+        """Record the terminal outcome of a sealed preparation whose hand-over is still refused after the permitted correction.
+
+        The user (PROJECT.md D77): "If a submission still fails the static check after the permitted correction,
+        record 'no runnable submission' as its terminal preparation outcome. Its assigned starts remain in the
+        primary-outcome denominator, with zero successes. Report zero episodes executed and leave execution-only
+        measures, such as tilt and control steps, unmeasured. The other preparations can then proceed under the
+        locked protocol. Apply this rule equally across arms and repetitions." The step reads the book alone, so it
+        is the same for every arm and repetition: the last static check on record refused the hand-over, and the
+        registered number of correcting sessions has been used. A session lost to the infrastructure is no
+        submission that was refused: it is made again by the existing rule before its hand-over is checked.
+        """
+        told = self.downstream_book()
+        entry = told["arms"].get(arm)
+        if entry is None:
+            raise Refused(f"no preparation of {arm} is on record")
+        if entry.get("terminal"):
+            raise Refused(f"the preparation {arm} has ended with no runnable submission already: the outcome on record stands")
+        if entry.get("frozen"):
+            raise Refused(f"the submission of {arm} is frozen: it is a runnable submission")
+        if "refusals" not in entry:
+            raise Refused(f"the static check of the hand-over of session {entry['session']} is not on record (`downstream_take`)")
+        if not entry["refusals"]:
+            raise Refused(f"the hand-over of session {entry['session']} passed its static check: it is frozen, not ended")
+        if int(entry.get("corrections", 0)) < int(self.sealed()["downstream"].get("repair_sessions", 1)):
+            raise Refused(f"the permitted correction has not been used for {arm}: a refused hand-over is corrected first")
+        sessions = list(entry.get("sessions") or [name for name in (entry.get("corrects"), entry["session"]) if name])
+        entry.update(terminal=study_rules.NO_RUNNABLE_SUBMISSION, sessions=sessions)
+        (self.cycle / "downstream.json").write_text(json.dumps(told, indent=1), encoding="utf-8")
+        self.log().add("no_runnable_submission", chosen_by="rule", evidence=sessions, arm=arm, sessions=sessions, refusals=list(entry["refusals"])[:20])
+        return {"arm": arm, "terminal": entry["terminal"], "sessions": sessions, "refusals": list(entry["refusals"])}
+
+    def comparison_tally(self) -> dict[str, Any]:
+        """Host-only: the primary outcome of the sealed comparison by preparation and by arm, every assigned start counted.
+
+        A preparation with a frozen submission: its runs on record, read as :meth:`read` reads them. A preparation
+        that ended with no runnable submission: its assigned starts stay in the denominator with no success, no
+        episode is executed, and the measures that only an execution gives are unmeasured. A run that is not on
+        record yet is named and makes the tally incomplete; it is not counted as a failure.
+        """
+        test, told = self.sealed()["downstream"], self.downstream_book()
+        lock = self.branch() if self.reg().get("study") else None
+        slots = [slot for slot in test["order"] if slot in told["arms"] and (lock is None or lock["roles"].get(test["arms"][slot].get("arm")) is not None)]
+        read = self.read(f"{self.tag}e", test.get("task"))
+        each = len(test["starts"]) * len(test["letters"])
+        # Final placement and handling quality are outcomes of their own (PROJECT.md D78): counted over the runs that
+        # were executed, beside the primary outcome, when the evaluation tells them apart.
+        # Both registered readings of the same runs are counted (PROJECT.md D79): version 8 is the primary one, and
+        # the sensitivity reading, in which the registered angle of a tip is by itself no effect, is told beside it.
+        apart = ("final_placement", "handling_quality")
+        told_apart = "placed" in self.reg()["scoring"] or any(key in outcome for outcome in read.values() for key in apart)
+        by_preparation: dict[str, dict[str, Any]] = {}
+        for slot in slots:
+            entry, arm = told["arms"][slot], test["arms"][slot].get("arm", slot)
+            if entry.get("terminal"):
+                by_preparation[slot] = {
+                    "arm": arm, "preparation_outcome": entry["terminal"], "assigned": each, "executed": 0, "primary_met": 0, "denominator": each,
+                    "execution_only_measures": "unmeasured: no episode was executed", "runs": [],
+                }
+                if told_apart:
+                    # No episode was executed: neither reading has a success on its assigned starts, and there is no pair to count.
+                    by_preparation[slot].update({f"{key}_met": None for key in apart}, sensitivity_primary_met=0, sensitivity_handling_quality_met=None, paired=None)
+                continue
+            names = [run["name"] for run in told.get("runs", ()) if run["arm"] == slot]
+            on_record = [name for name in names if name in read]
+            valid = [name for name in on_record if read[name]["valid"]]
+            by_preparation[slot] = {
+                "arm": arm, "preparation_outcome": "frozen" if entry.get("frozen") else "open", "assigned": each, "executed": len(valid),
+                "primary_met": sum(1 for name in valid if read[name]["ok"]), "denominator": each - (len(on_record) - len(valid)),
+                "execution_only_measures": "measured over the executed runs", "runs": valid,
+                "not_valid": [name for name in on_record if not read[name]["valid"]], "not_on_record": [name for name in names if name not in read],
+            }
+            if told_apart:
+                paired = study_rules.paired_readings({name: read[name] for name in valid})
+                by_preparation[slot].update({f"{key}_met": sum(1 for name in valid if read[name].get(key)) for key in apart})
+                by_preparation[slot].update(
+                    sensitivity_primary_met=paired["sensitivity_primary_met"],
+                    sensitivity_handling_quality_met=paired["handling_quality"][study_rules.PAIRED[0]] + paired["handling_quality"][study_rules.PAIRED[1]],
+                    paired=paired,
+                )
+        by_arm: dict[str, dict[str, Any]] = {}
+        for entry in by_preparation.values():
+            total = by_arm.setdefault(entry["arm"], {"preparations": 0, "no_runnable_submission": 0, "assigned": 0, "executed": 0, "primary_met": 0, "denominator": 0})
+            total["preparations"] += 1
+            total["no_runnable_submission"] += entry["preparation_outcome"] == study_rules.NO_RUNNABLE_SUBMISSION
+            for key in ("assigned", "executed", "primary_met", "denominator"):
+                total[key] += entry[key]
+            if told_apart:
+                for key in (*(f"{name}_met" for name in apart), "sensitivity_primary_met", "sensitivity_handling_quality_met"):
+                    total[key] = total.get(key, 0) + (entry[key] or 0)
+                pairs = total.setdefault("paired_primary_outcome", {**dict.fromkeys(study_rules.PAIRED, 0), "assigned_and_not_executed": 0})
+                if entry["paired"] is None:
+                    pairs["assigned_and_not_executed"] += entry["assigned"]
+                else:
+                    for key in study_rules.PAIRED:
+                        pairs[key] += entry["paired"]["primary_outcome"][key]
+        complete = all(entry["preparation_outcome"] != "open" and not entry.get("not_on_record") and (entry["preparation_outcome"] != "frozen" or entry["executed"] + len(entry["not_valid"]) == each) for entry in by_preparation.values())
+        return {"by_preparation": by_preparation, "by_arm": by_arm, "complete": bool(complete)}
+
+    def paired_readings(self) -> dict[str, Any]:
+        """Host-only: both registered readings of the runs on the cycle's record, as pairs, by task and by arm.
+
+        The user (PROJECT.md D79): "Please preregister and report both scoring readings on the same trajectories. Keep
+        version 8 as the primary outcome ... Use the same release reference and observation window for both readings.
+        Report the paired counts by task and arm, identify how many verdicts change solely because of the tipping
+        rule, and give the measured angles for those cases in the host report. This requires no additional episodes."
+        Every valid run the cycle has on record is read once, as :meth:`primary` reads it: the runs of the cycle's
+        state by task (those made in this cycle apart from the runs of earlier rounds it reads), the retention runs,
+        and the runs of the sealed comparison by arm. A run whose evaluation is not the registered one is refused by
+        its name. The cases whose verdict differs are named with the tip their evaluation measured. The whole report
+        is written beside the cycle's own record on the host's side (``paired_readings.json``); it is told to no role,
+        the cycle's record is given no line of it, and it is no part of what a cycle publishes.
+        """
+        from friday_agent.handling import SENSITIVITY_READING
+
+        state = self.load()
+        groups: dict[str, dict[str, dict[str, Any]]] = {}
+        named: dict[str, str] = {}
+        for run, info in sorted(state.get("runs", {}).items()):
+            if info.get("valid"):
+                part = "of_earlier_rounds" if info.get("kind") == "history" else "of_this_cycle"
+                groups.setdefault(info["task"], {}).setdefault(part, {})[run] = self.primary(run, info["task"])
+                named[run] = f"task {info['task']}, {part.replace('_', ' ')}"
+        told: dict[str, Any] = {
+            "readings": {"primary": "evaluation version 8", "sensitivity": SENSITIVITY_READING},
+            "by_task": {task: {part: study_rules.paired_readings(runs) for part, runs in parts.items()} for task, parts in groups.items()},
+        }
+        every: dict[str, dict[str, Any]] = {run: outcome for parts in groups.values() for runs in parts.values() for run, outcome in runs.items()}
+        if (self.cycle / "retention.json").is_file():
+            read = self.read(f"{self.tag}r")
+            sides: dict[str, dict[str, Any]] = {}
+            for run in json.loads((self.cycle / "retention.json").read_text(encoding="utf-8"))["runs"]:
+                if run["name"] in read:
+                    sides.setdefault(run["arm"], {})[run["name"]] = read[run["name"]]
+                    named[run["name"]] = f"retention of task {self.task}, side {run['arm']}"
+            told["retention"] = {side: study_rules.paired_readings(runs) for side, runs in sorted(sides.items())}
+            every.update({run: outcome for runs in sides.values() for run, outcome in runs.items()})
+        book = self.downstream_book() if self.reg().get("sealed") and (self.cycle / "downstream.json").is_file() else {}
+        if book.get("runs"):
+            test = self.sealed()["downstream"]
+            read = self.read(f"{self.tag}e", test.get("task"))
+            arms: dict[str, dict[str, Any]] = {}
+            slots: dict[str, dict[str, Any]] = {}
+            for run in book["runs"]:
+                if run["name"] in read:
+                    arm = test["arms"][run["arm"]].get("arm", run["arm"])
+                    arms.setdefault(arm, {})[run["name"]] = read[run["name"]]
+                    slots.setdefault(run["arm"], {})[run["name"]] = read[run["name"]]
+                    named[run["name"]] = f"sealed comparison, arm {arm}"
+            told["sealed_comparison"] = {
+                "by_arm": {arm: study_rules.paired_readings(runs) for arm, runs in sorted(arms.items())},
+                "by_preparation": {slot: study_rules.paired_readings(runs) for slot, runs in sorted(slots.items())},
+                "assigned_and_not_executed": len(book.get("assigned_and_not_executed") or ()),
+            }
+            every.update({run: outcome for runs in arms.values() for run, outcome in runs.items()})
+        whole = study_rules.paired_readings(every)
+        told["verdicts_that_differ_by_the_tip_rule_alone"] = {
+            "handling_quality": len(whole["handling_quality_differs_by_the_tip_rule_alone"]), "primary_outcome": len(whole["primary_outcome_differs_by_the_tip_rule_alone"]),
+        }
+        told["cases"] = [
+            {
+                "run": run, "of": named[run], "tipped_after_release_deg": self.release_tip(run), "final_placement": every[run].get("final_placement"),
+                "primary_outcome": {"primary": bool(every[run]["primary"]), "sensitivity": bool(every[run]["sensitivity"]["primary"])},
+                "handling_quality": {"primary": bool(every[run]["handling_quality"]), "sensitivity": bool(every[run]["sensitivity"]["handling_quality"])},
+            }
+            for run in whole["handling_quality_differs_by_the_tip_rule_alone"]
+        ]
+        told["met_by_the_primary_reading_only"] = whole["met_by_the_primary_reading_only"]
+        told["runs_read"] = whole["runs"]
+        report = self.cycle / "paired_readings.json"
+        told["report"] = str(report)
+        report.write_text(json.dumps(told, indent=1), encoding="utf-8")
+        return told
 
     def read(self, prefix: str, task: str | None = None) -> dict[str, Any]:
-        """Host-only: the primary outcome of every run on record whose name begins with the prefix."""
+        """Host-only: the primary outcome of every run on record whose name begins with the prefix.
+
+        Framework 0.32.0: a retention run or a run of the downstream test that ran another bundle than the frozen one
+        of its arm is told as such and has no outcome (``ok`` None, as a run that is not valid): it counts for
+        nothing wherever outcomes are counted. 0.31.0 named such runs in :meth:`retention_check` and read their
+        outcomes here all the same.
+        """
         found = {}
+        expected = self.expected_bundles()
         for directory in sorted(self.host.glob(prefix + "*")):
             if (directory / "summary.json").is_file() and (directory / self.reg()["scoring"].get("evaluation_file", "handling.v4.json")).is_file():
-                found[directory.name] = self.primary(directory.name, task or self.task)
+                bundle = json.loads((directory / "summary.json").read_text(encoding="utf-8")).get("bundle_hash")
+                if directory.name in expected and bundle != expected[directory.name]:
+                    found[directory.name] = {"of_another_bundle": True, "expected_bundle_hash": expected[directory.name], "bundle_hash": bundle, "valid": False, "ok": None}
+                else:
+                    found[directory.name] = self.primary(directory.name, task or self.task)
         return found
 
 
 def main(arguments: Sequence[str] | None = None) -> int:
-    parser = argparse.ArgumentParser(description="One step of a learning cycle on the host (framework 0.31.0)")
+    parser = argparse.ArgumentParser(description="One step of a learning cycle on the host")
     parser.add_argument("--registration", required=True, type=Path)
     parser.add_argument("--run-root", required=True, type=Path)
     parser.add_argument("--config-dir", required=True, type=Path)

@@ -2,14 +2,16 @@
 
 They are what an offline role would hand over: plain source text, run through
 the run entry and loaded through the monitor loader. The fake environment
-moves the first joint by 0.0125 rad per control step, so 0.1 rad is eight
-steps and 0.5 rad is forty.
+follows a joint path at 0.005 rad per control step (the pace of a path that
+is sent, framework 0.34.0), so 0.04 rad is eight steps and 0.2 rad is forty.
+Before that version the servo of the fake arm took 0.0125 rad a step and the
+same programs asked 0.1 and 0.5 rad.
 """
 
 MOVE = """
 state = get_robot_state()
 target = list(state.joint_positions["primary"])
-target[0] = target[0] + 0.1
+target[0] = target[0] + 0.04
 moved = move_to_joints(target)
 print("moved", moved.ok)
 result = {"moved": moved.ok, "steps": moved.steps_executed}
@@ -70,7 +72,7 @@ _HEAD = """
 state = get_robot_state()
 home = list(state.joint_positions["primary"])
 away = list(home)
-away[0] = away[0] + 0.1
+away[0] = away[0] + 0.04
 
 def told(outcome):
     error = outcome.error
@@ -91,7 +93,7 @@ _LONG_ACTIONS = {
 points = []
 for k in range(8):
     point = list(home)
-    point[0] = home[0] + 0.0125 * (k + 1)
+    point[0] = home[0] + 0.005 * (k + 1)
     points.append(point)
 long = execute_trajectory(
     Trajectory(
@@ -156,7 +158,7 @@ BRANCHING = """
 state = get_robot_state()
 home = list(state.joint_positions["primary"])
 away = list(home)
-away[0] = away[0] + 0.1
+away[0] = away[0] + 0.04
 log = []
 moved = move_to_joints(away)
 log.append(("move", moved.ok, moved.steps_executed, moved.terminated, moved.truncated))

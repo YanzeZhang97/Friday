@@ -131,6 +131,10 @@ HOST_ONLY_KEYS = frozenset(
         "scene_variant",
         "scene_variant_sha256",
         "scene_variant_label",
+        "constructed_from",
+        "instruction",
+        "constructed_definition",
+        "constructed_definition_sha256",
         "perturbation",
         "perturbation_sha256",
         "perturbation_label",
@@ -150,6 +154,9 @@ class PlanRefused(Exception):
         super().__init__("; ".join(reasons))
         self.reasons = reasons
         self.notes = notes
+
+
+SAVED_STARTS_SUFFIX = ".npy"
 
 
 @dataclasses.dataclass(frozen=True)
@@ -192,6 +199,17 @@ class EpisodePlan:
     scene_variant: Path | None = None
     scene_variant_sha256: str | None = None
     scene_variant_label: str | None = None
+    # A constructed task (host-only, framework 0.32.0; the user's decision of 2026-11-26, PROJECT.md D73): a task on the scene
+    # and the saved starts of one of the suite's own, with a goal and an instruction of its own. ``constructed_definition``
+    # is its definition file (with its SHA-256), ``task_name`` its own name, ``constructed_from`` the name of the suite's
+    # task (``suite``, ``task_id``) it is built from, and ``instruction`` what the robot is told. All or none; the record
+    # says the task is constructed. Its scene is varied like any other task's by saved starts the host set up
+    # (``scene_variant``, an array file), so that a trial of a learning cycle runs on it; another definition file is not
+    # a variation of it, because the definition is the task's own.
+    constructed_from: str | None = None
+    instruction: str | None = None
+    constructed_definition: Path | None = None
+    constructed_definition_sha256: str | None = None
     # A registered perturbation of the episode (host-only, framework 0.9.0): the file that describes one thing
     # the host does to the scene while the program runs (:mod:`friday_agent.perturbation`), with its SHA-256
     # and the label it was registered under. It is configuration of the run, not part of the bundle.
@@ -247,6 +265,17 @@ class EpisodePlan:
                 raise ValueError("a plan names a fault of an interface by its file, its digest and its label, or names none")
             if self.motion_backend is None:
                 raise ValueError("a fault of an interface is of the planner that checks collisions: the plan names its backend")
+        if (self.constructed_from is None) != (self.instruction is None):
+            raise ValueError("a plan names a constructed task by the task it is built from and its instruction, or names none")
+        if (self.constructed_from is None) != (self.constructed_definition is None) or (self.constructed_definition is None) != (self.constructed_definition_sha256 is None):
+            raise ValueError("a constructed task has a definition file of its own, named with its digest; a plan of no constructed task names none")
+        if self.constructed_from is not None:
+            if self.scene_variant is not None and Path(self.scene_variant).suffix != SAVED_STARTS_SUFFIX:
+                raise ValueError("the scene of a constructed task is varied by saved starts: its definition file is the task's own")
+            if not isinstance(self.constructed_from, str) or not self.constructed_from or self.constructed_from == self.task_name:
+                raise ValueError("a constructed task has a name of its own, another than the task it is built from")
+            if not isinstance(self.instruction, str) or not self.instruction.strip():
+                raise ValueError("a constructed task has an instruction")
         if self.init_mode not in INIT_MODES:
             raise ValueError(f"init_mode must be one of {INIT_MODES}")
         if self.scene_variant is not None and Path(self.scene_variant).suffix == ".npy" and self.init_mode != "saved":
@@ -275,13 +304,18 @@ class EpisodePlan:
         return self.monitor_source is not None
 
     @property
+    def constructed(self) -> bool:
+        """Whether the task is a constructed one: its goal and instruction are not the suite's."""
+        return self.constructed_from is not None
+
+    @property
     def planned(self) -> bool:
         """Whether the episode runs a skill model under the planner."""
         return self.skill_model is not None
 
     def describe(self) -> dict[str, Any]:
         told = dataclasses.asdict(self)
-        for name in ("program", "monitor_spec", "monitor_source", "skill_model", "scene_variant", "perturbation", "interface_fault"):
+        for name in ("program", "monitor_spec", "monitor_source", "skill_model", "scene_variant", "perturbation", "interface_fault", "constructed_definition"):
             told[name] = None if told[name] is None else str(told[name])
         return told
 
@@ -304,8 +338,46 @@ FAMILY_PLANS = (
 )
 
 
+HOST_PLANS_VARIABLE = "FRIDAY_HOST_PLANS"
+
+
+def host_plans_file() -> Path | None:
+    """The host's file of constructed tasks, when the environment names one (:data:`HOST_PLANS_VARIABLE`)."""
+    named = os.environ.get(HOST_PLANS_VARIABLE)
+    return Path(named) if named else None
+
+
+def _host_plans(listed: Mapping[str, EpisodePlan]) -> dict[str, EpisodePlan]:
+    """The constructed tasks the host registered, each as a plan built on one of the framework's (framework 0.32.0).
+
+    A constructed task is the host's: its definition file is no file of the repository, and neither is its goal. The
+    host names it in a JSON file of its own (a list of ``name``, ``built_on``, ``task_name``, ``instruction``,
+    ``definition``, ``definition_sha256``, ``note``): the suite, the number, the starts, the program and the limits
+    are those of the plan it is built on. Every command that takes a plan by name then knows it; the digest of the
+    file is part of the host's record of a learning cycle (:func:`friday_agent.cycle_host.host_record`).
+    """
+    path = host_plans_file()
+    if path is None:
+        return {}
+    found: dict[str, EpisodePlan] = {}
+    for entry in json.loads(path.read_text(encoding="utf-8")):
+        if entry["name"] in listed or entry["name"] in found:
+            raise ValueError(f"{entry['name']} names a plan of the framework or is registered twice: a constructed task has a name of its own")
+        if entry["built_on"] not in listed:
+            raise ValueError(f"{entry['name']} is built on a plan of the framework; {entry['built_on']} is none")
+        base = listed[entry["built_on"]]
+        found[entry["name"]] = dataclasses.replace(
+            base, name=entry["name"], task_name=entry["task_name"], constructed_from=base.task_name, instruction=entry["instruction"],
+            constructed_definition=Path(entry["definition"]), constructed_definition_sha256=entry["definition_sha256"], note=entry["note"],
+        )
+    return found
+
+
 def plans() -> dict[str, EpisodePlan]:
-    """The plans that run without an offline role: those of the first-drawer runbook, and the first record of a second task."""
+    """The plans that run without an offline role: those of the first-drawer runbook, and the first record of a second task.
+
+    And the constructed tasks the host registered, when the environment names its file (:func:`_host_plans`).
+    """
     examples = aspire_root() / "examples" / "libero"
     own = Path(__file__).resolve().parents[2] / "programs"
     listed = (
@@ -402,6 +474,24 @@ def plans() -> dict[str, EpisodePlan]:
             wall_clock_s=1800.0,
             note="the first record of a second task of the scene family: the operator's look-only program, collection_only, nothing attempted",
         ),
+        # The same task from the benchmark's own saved starts (framework 0.32.0; the study of PROJECT.md D73, whose third
+        # learning task this is). A start the host sets up before an episode is a file of saved states, and only a plan
+        # that restores saved states begins from one: a development trial of a learning cycle needs this plan. The plan
+        # above, which places things procedurally for a seed, stays as it was registered.
+        EpisodePlan(
+            name="bowl-in-top-drawer-saved-collection",
+            purpose="development_collection",
+            suite="libero_goal_swap",
+            task_id=3,
+            task_name="open_the_top_drawer_and_put_the_bowl_inside",
+            init_mode="saved",
+            seed=1,
+            program=own / "look_only.py",
+            program_sha256="b590c1ecb0cb74a212d8e6742bd5fdad12173a878334885187a39f5734c32495",
+            step_budget=2000,
+            wall_clock_s=1800.0,
+            note="the top-drawer task from the benchmark's own saved starts (framework 0.32.0): the operator's look-only program, collection_only, nothing attempted",
+        ),
         EpisodePlan(
             name="bowl-on-plate-collection",
             purpose="development_collection",
@@ -437,7 +527,8 @@ def plans() -> dict[str, EpisodePlan]:
             for name, task_id, task_name in FAMILY_PLANS
         ),
     )
-    return {plan.name: plan for plan in listed}
+    told = {plan.name: plan for plan in listed}
+    return {**told, **_host_plans(told)}
 
 
 # ----------------------------------------------------------------------------- what is there
@@ -644,9 +735,6 @@ class SceneVariantRegistry:
         return getattr(self._inner, name)
 
 
-SAVED_STARTS_SUFFIX = ".npy"
-
-
 class SavedStartsRegistry:
     """Upstream's task registry with the task's saved start states replaced by registered ones (framework 0.29.0).
 
@@ -690,11 +778,51 @@ class SavedStartsRegistry:
         return getattr(self._inner, name)
 
 
+class ConstructedTaskRegistry:
+    """Upstream's task registry with a task constructed on the scene and the saved starts of one of the suite's own (framework 0.32.0).
+
+    The definition file (the scene with every initial region as the suite has it, and another goal), the name and
+    the instruction are the constructed task's. The suite, the number and the saved start states are those of the
+    task it is built from, so a start of the one is a start of the other. Upstream is not changed: its adapter takes
+    any registry that resolves a task, and tells the task's name and instruction as the registry gives them.
+    """
+
+    def __init__(self, inner: Any, definition: Path, *, task_name: str, language: str) -> None:
+        self._inner = inner
+        self._definition = Path(definition)
+        self._task_name = task_name
+        self._language = language
+
+    def resolve(self, *arguments: Any, **options: Any) -> Any:
+        return dataclasses.replace(self._inner.resolve(*arguments, **options), bddl_path=self._definition, task_name=self._task_name, language=self._language)
+
+    def get_init_states(self, *arguments: Any, **options: Any) -> Any:
+        return self._inner.get_init_states(*arguments, **options)
+
+    def __getattr__(self, name: str) -> Any:
+        return getattr(self._inner, name)
+
+
 def scene_registry(inner: Any, variant: Path) -> Any:
     """The registry of a registered variation of the scene: saved starts (an array file) or another definition file."""
     if Path(variant).suffix == SAVED_STARTS_SUFFIX:
         return SavedStartsRegistry(inner, Path(variant))
     return SceneVariantRegistry(inner, Path(variant))
+
+
+def registry_of(plan: EpisodePlan, inner: Any, source: Any) -> Any:
+    """The registry a plan's episode is built from: the suite's own, a registered variation of its scene, or a constructed task.
+
+    ``source`` is what ``inner`` resolves the plan's suite and number to: a constructed task has to name it.
+    """
+    if plan.constructed_from is not None:
+        if source.task_name != plan.constructed_from:
+            raise PlanRefused((f"constructed_from_differs:{source.task_name}",))
+        built = ConstructedTaskRegistry(inner, plan.constructed_definition, task_name=plan.task_name, language=plan.instruction)
+        return built if plan.scene_variant is None else scene_registry(built, plan.scene_variant)
+    if plan.scene_variant is not None:
+        return scene_registry(inner, plan.scene_variant)
+    return inner
 
 
 def real_adapter(plan: EpisodePlan, *, sink: Any, recorder: Any, monitors: tuple = ()) -> tuple[Any, Any]:
@@ -706,9 +834,8 @@ def real_adapter(plan: EpisodePlan, *, sink: Any, recorder: Any, monitors: tuple
 
     from friday_agent.adapters.libero_gated import GatedLiberoAdapter
 
-    registry: Any = LiberoSuiteRegistry()
-    if plan.scene_variant is not None:
-        registry = scene_registry(registry, plan.scene_variant)
+    inner: Any = LiberoSuiteRegistry()
+    registry = registry_of(plan, inner, inner.resolve(plan.suite, plan.task_id))
     metadata = registry.resolve(plan.suite, plan.task_id)
     if metadata.task_name != plan.task_name:
         raise PlanRefused((f"task_registry_differs:{metadata.task_name}",))
@@ -910,6 +1037,13 @@ def run_plan(
             except (ValueError, KeyError, TypeError, AttributeError) as error:
                 reasons.append("skill_model_not_usable")
                 notes.append(f"{type(error).__name__}: {error}"[:1500])
+    if plan.constructed_definition is not None:
+        try:
+            if hashlib.sha256(plan.constructed_definition.read_bytes()).hexdigest() != plan.constructed_definition_sha256:
+                reasons.append("constructed_definition_is_not_the_one_the_plan_names")
+        except OSError as error:
+            reasons.append("constructed_definition_not_readable")
+            notes.append(type(error).__name__)
     if plan.scene_variant is not None:
         try:
             scene_digest = hashlib.sha256(plan.scene_variant.read_bytes()).hexdigest()

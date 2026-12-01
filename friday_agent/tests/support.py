@@ -167,8 +167,12 @@ def joint_action(adapter, *, delta: float = 0.0, gripper: float | None = None):
     )
 
 
-def trajectory(adapter, *, steps: int = 4, delta: float = 0.0125):
-    """A joint trajectory from the measured state: ``delta`` rad per control step on the first joint."""
+def trajectory(adapter, *, steps: int = 4, delta: float = 0.005):
+    """A joint trajectory from the measured state: ``delta`` rad per control step on the first joint.
+
+    The default is the pace of a path that is sent (framework 0.34.0): a waypoint is then a control step. It was
+    0.0125 rad, the most the stand-in arm turns in a step, while a trajectory was sent a waypoint a step.
+    """
     from cap_harness.contracts import Trajectory
 
     state = adapter.get_robot_state()

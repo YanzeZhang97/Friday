@@ -130,7 +130,7 @@ def test_the_route_is_the_team_subscription_and_nothing_falls_back_by_itself():
 def test_the_budget_is_one_shared_allowance_counted_without_cache_reads():
     budget = _shipped()["budget"]
 
-    assert budget["shared_tokens"] == 20_000_000
+    assert budget["shared_tokens"] == 33_000_000
     # Raised twice on 2026-11-14 from the 2,000,000 of the budget decision, three times on 2026-11-15, once by the
     # instruction of 2026-11-19 (about 23:50 CST) and twice on 2026-11-25 (PROJECT.md D69, then D71); what was charged
     # before stays charged.
@@ -143,7 +143,25 @@ def test_the_budget_is_one_shared_allowance_counted_without_cache_reads():
         {"date": "2026-11-19", "from_tokens": 10_000_000, "to_tokens": 15_000_000, "earlier_charges": "retained"},
         {"date": "2026-11-25", "from_tokens": 15_000_000, "to_tokens": 17_000_000, "earlier_charges": "retained"},
         {"date": "2026-11-25", "from_tokens": 17_000_000, "to_tokens": 20_000_000, "earlier_charges": "retained"},
+        {"date": "2026-11-26", "from_tokens": 20_000_000, "to_tokens": 28_000_000, "earlier_charges": "retained"},
+        {"date": "2026-11-27", "from_tokens": 28_000_000, "to_tokens": 32_000_000, "earlier_charges": "retained"},
+        {"date": "2026-11-29", "from_tokens": 32_000_000, "to_tokens": 33_000_000, "earlier_charges": "retained"},
     ]
+    # The user's decision of 2026-11-26 (PROJECT.md D73, decision 4): "Raise the cumulative authorization to 28M tokens, plan formal
+    # work against 26M, and preserve the diagnostic reserve"; "The additional 2M between 26M and 28M is exclusively for
+    # preregistered conditional diagnostics"; "Do not charge a formal repeat to the diagnostic reserve". The user's answer of
+    # 2026-11-27 (PROJECT.md D74): "Raise the cumulative authorization to 32M tokens, with 30M for formal work and 2M reserved
+    # for preregistered diagnostics."
+    plan = budget["working_plan"]
+    assert plan == {
+        "formal_tokens": 31_000_000,
+        "diagnostic_reserve_tokens": 2_000_000,
+        "the_reserve_is_for": "preregistered_conditional_diagnostics_only",
+        "a_diagnostic_registers": ["trigger", "question", "allowance_tokens"],
+        "before_a_draw": "the_trigger_that_fired_is_recorded",
+        "a_formal_repeat_is_charged_to": "the_formal_plan",
+    }
+    assert plan["formal_tokens"] + plan["diagnostic_reserve_tokens"] == budget["shared_tokens"]
     assert budget["counting"] == "cache_reads_excluded"
     assert budget["keep_full_usage"] is True
     assert budget["per_session_caps"] is None
@@ -240,14 +258,17 @@ def test_the_rounds_of_2026_11_14_each_have_four_hours_and_three_episodes_and_ke
     # PROJECT.md D67 and D68): eight hours and one development episode, the look-only reset both sessions are given.
     # The clock's twenty-second is the comparison on three conditions after round 19 (the instruction of 2026-11-25,
     # PROJECT.md D69): eight hours and three development episodes, the look-only resets both sessions are given.
-    assert [entry["round"] for entry in rounds] == [2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20, 21, 22, 23, 24]
+    # The clock's twenty-fifth to twenty-ninth are the study of three learning tasks, its sealed comparison and its one
+    # conditional ablation (the decisions of 2026-11-26 and 2026-11-27, PROJECT.md D73 to D79).
+    assert [entry["round"] for entry in rounds] == [2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20, 21, 22, 23, 24, 25, 26, 27, 28, 29, 30]
     assert [entry["date"] for entry in rounds] == [
         "2026-11-14", "2026-11-14", "2026-11-14", "2026-11-15", "2026-11-15", "2026-11-15", "2026-11-16", "2026-11-16", "2026-11-16", "2026-11-17",
         "2026-11-18", "2026-11-19", "2026-11-20", "2026-11-20", "2026-11-21", "2026-11-22", "2026-11-22", "2026-11-23", "2026-11-24",
-        "2026-11-25", "2026-11-25", "2026-11-25", "2026-11-25",
+        "2026-11-25", "2026-11-25", "2026-11-25", "2026-11-25", "2026-11-27", "2026-11-27", "2026-11-27", "2026-11-27", "2026-11-27",
+        "2026-11-29",
     ]
     for entry in rounds:
-        assert (entry["hours"], entry["development_episodes"]) == {8: (4, 4), 9: (6, 14), 10: (6, 14), 11: (6, 16), 12: (6, 20), 13: (6, 12), 14: (12, 36), 15: (8, 24), 16: (8, 24), 17: (8, 26), 18: (8, 26), 19: (8, 26), 20: (8, 26), 21: (8, 1), 22: (8, 3), 23: (8, 40), 24: (8, 1)}.get(entry["round"], (4, 3))
+        assert (entry["hours"], entry["development_episodes"]) == {8: (4, 4), 9: (6, 14), 10: (6, 14), 11: (6, 16), 12: (6, 20), 13: (6, 12), 14: (12, 36), 15: (8, 24), 16: (8, 24), 17: (8, 26), 18: (8, 26), 19: (8, 26), 20: (8, 26), 21: (8, 1), 22: (8, 3), 23: (8, 40), 24: (8, 1), 25: (12, 40), 26: (16, 48), 27: (16, 48), 28: (16, 2), 29: (8, 2), 30: (24, 40)}.get(entry["round"], (4, 3))
         assert entry["starts_at"] == "earlier_of_first_actor_session_or_development_reset_after_readiness_checkpoint"
         assert entry["preparation_counts"] is False and entry["waiting_counts_once_started"] is True
         assert entry["previous_clock_preserved"] is True and entry["charges_and_history_retained"] is True
@@ -370,7 +391,7 @@ def test_the_round_on_motion_validation_is_registered_before_collection():
     assert step["registered_outcome_of_round_13"].startswith("c1_not_met_under_its_registered_criterion")
     assert step["limitations_of_round_13_retained"] == ["carry_monitor", "uncertainty", "cost"] and step["carry_only_repair_session"] == "deferred"
     assert step["order"] == ["motion_interface", "readiness", "learning_from_the_resulting_evidence"]
-    assert step["cumulative_token_limit"] == shipped["budget"]["amendments"][-3]["to_tokens"] == 15_000_000  # the allowance of that round
+    assert step["cumulative_token_limit"] == shipped["budget"]["amendments"][-6]["to_tokens"] == 15_000_000  # the allowance of that round
     # Motion integration.
     assert step["chain"] == ["scene_derived_candidates", "experience_based_prioritization", "task_search_and_motion_validation", "monitored_execution"]
     assert step["reused"] == ["existing_aspire_interfaces", "curobo"] and step["retained_of_friday"] == ["skill_model", "task_search", "execution_loop"]
@@ -1603,7 +1624,7 @@ def test_the_round_on_planning_after_a_hand_off_is_registered_before_collection(
     step = shipped["closed_loop"]["planning_after_handoff"]
     rounds = shipped["development_clock"]["rounds"]
 
-    assert rounds[-7] == {
+    assert rounds[-13] == {
         "round": 18,
         "date": "2026-11-22",
         "hours": 8,
@@ -1681,7 +1702,7 @@ def test_the_round_on_the_planner_continuing_after_an_early_end_of_a_skill_is_re
     step = shipped["closed_loop"]["planner_continuation"]
     rounds = shipped["development_clock"]["rounds"]
 
-    assert rounds[-6] == {
+    assert rounds[-12] == {
         "round": 19,
         "date": "2026-11-23",
         "hours": 8,
@@ -1769,7 +1790,7 @@ def test_the_comparison_of_earlier_placements_first_is_registered_before_collect
     step = shipped["closed_loop"]["earlier_placements_first"]
     rounds = shipped["development_clock"]["rounds"]
 
-    assert rounds[-5] == {
+    assert rounds[-11] == {
         "round": 20,
         "date": "2026-11-24",
         "hours": 8,
@@ -1840,7 +1861,7 @@ def test_the_frozen_transfer_pilot_of_round_19_is_registered_before_collection()
     step = shipped["closed_loop"]["frozen_transfer_pilot"]
     rounds = shipped["development_clock"]["rounds"]
 
-    assert rounds[-4] == {
+    assert rounds[-10] == {
         "round": 21,
         "date": "2026-11-25",
         "hours": 8,
@@ -1909,7 +1930,7 @@ def test_the_comparison_on_three_conditions_after_round_19_is_registered_before_
     step = shipped["closed_loop"]["bowl_on_plate_conditions"]
     rounds = shipped["development_clock"]["rounds"]
 
-    assert rounds[-3] == {
+    assert rounds[-9] == {
         "round": 22,
         "date": "2026-11-25",
         "hours": 8,
@@ -1948,7 +1969,7 @@ def test_the_comparison_on_three_conditions_after_round_19_is_registered_before_
     # The models, and the ceiling raised on the same ledger.
     assert step["implementation_model"] == {"model": "claude-fable-5-2", "effort": "xhigh"}
     assert step["experimental_actor"] == {"model": "claude-opus-5-5", "effort": "xhigh", "route": "the_existing_team_subscription"}
-    assert step["cumulative_token_limit"] == shipped["budget"]["amendments"][-2]["to_tokens"] == 17_000_000  # the allowance of that round
+    assert step["cumulative_token_limit"] == shipped["budget"]["amendments"][-5]["to_tokens"] == 17_000_000  # the allowance of that round
     assert step["raised_from"] == 15_000_000 and step["same_shared_ledger"] is True and step["balance_entering_the_round"] == 2_866_536
     assert step["user_notified_before"] == ["model_sessions", "service_starts", "gpu_runs"]
 
@@ -1959,7 +1980,7 @@ def test_one_learning_cycle_of_three_roles_and_the_paired_test_of_the_library_ar
     cycle, test = shipped["closed_loop"]["learning_cycle"], shipped["closed_loop"]["library_downstream_test"]
     rounds = shipped["development_clock"]["rounds"]
 
-    assert [(entry["round"], entry["hours"], entry["development_episodes"]) for entry in rounds[-2:]] == [(23, 8, 40), (24, 8, 1)]
+    assert [(entry["round"], entry["hours"], entry["development_episodes"]) for entry in rounds if entry["round"] in (23, 24)] == [(23, 8, 40), (24, 8, 1)]
     assert (cycle["round"], test["round"]) == (23, 24) and cycle["instruction"] == "Put the bowl on the plate" and cycle["tasks"] == ["libero_goal_swap:8"]
     assert cycle["starts_from"] == {"task_part": "the_frozen_submission_of_session_0028", "library": "the_shared_package_of_round_18_released_as_L0"}
     assert cycle["actor_harness_version"] == test["preparation"]["actor_harness_version"] == 2
@@ -1978,7 +1999,7 @@ def test_one_learning_cycle_of_three_roles_and_the_paired_test_of_the_library_ar
     assert loop["results_returned_to"] == "the_curator_that_asked" and loop["a_verification_trial"] == "ends_at_the_curator_without_an_actor_session"
     assert loop["level_of_abstraction"] == "left_to_the_curator" and loop["an_unresolved_question"] == "recorded_and_the_claim_limited_accordingly"
     # The budget: the ceiling of 20,000,000 on the same ledger, the estimates, and the reserve for both downstream preparations.
-    assert cycle["cumulative_token_limit"] == shipped["budget"]["shared_tokens"] == 20_000_000 and cycle["raised_from"] == 17_000_000
+    assert cycle["cumulative_token_limit"] == shipped["budget"]["amendments"][-4]["to_tokens"] == 20_000_000 and cycle["raised_from"] == 17_000_000
     assert cycle["balance_entering_the_round"] == 20_000_000 - 15_358_910 == 4_641_090 and cycle["same_shared_ledger"] is True
     estimates, later = cycle["estimates_tokens"], cycle["left_for_later_tokens"]
     assert later["pass_proposer"] == 2 * estimates["actor"] + estimates["curator"] + estimates["curator_return"]
@@ -1998,6 +2019,94 @@ def test_one_learning_cycle_of_three_roles_and_the_paired_test_of_the_library_ar
     assert cycle["quality_rule"] == test["quality_rule"] and cycle["quality_rule"]["primary_outcome"] == "the_goal_is_completed_with_objects_protected_throughout_the_episode"
     # Nothing in the repository names the follow-up goal: every task of the scene family has a plan, and the terms name none.
     assert "tasks" not in test and "instruction" not in test and "stove" not in json.dumps(test)
+
+
+def test_the_study_of_three_learning_tasks_and_its_sealed_comparison_are_registered_before_collection():
+    """The user's decisions of 2026-11-26 and 2026-11-27 (PROJECT.md D73 to D79; each in full in docs/agents/agent-a.md,
+    A-0104, A-0110, A-0112, A-0114, A-0116, A-0117 and A-0118)."""
+    from friday_agent import handling, learning_cycle, quality_principles, study as rules
+    from friday_agent.libero_episode import plans
+    from friday_agent.transfer_round import actor_harness
+
+    shipped = _shipped()
+    study = shipped["closed_loop"]["learning_study"]
+    rounds = {entry["round"]: entry for entry in shipped["development_clock"]["rounds"]}
+    # Five rounds of the development clock: three learning tasks, the sealed comparison, one conditional ablation. The pilot of
+    # 2026-11-29 (PROJECT.md D83) is the round after them and no part of the study.
+    assert study["rounds"] == [25, 26, 27, 28, 29] == sorted(rounds)[-6:-1] and sorted(rounds)[-1] == 30
+    assert [(rounds[number]["hours"], rounds[number]["development_episodes"]) for number in study["rounds"]] == [(12, 40), (16, 48), (16, 48), (16, 2), (8, 2)]
+    assert all(rounds[number]["previous_clock_preserved"] and rounds[number]["charges_and_history_retained"] for number in study["rounds"])
+    # The round before it is not rewritten: the paired test after round 23 was not run, as its own terms say for a retained library.
+    assert study["the_round_before_it"]["round"] == shipped["closed_loop"]["library_downstream_test"]["round"] == 24 and study["the_round_before_it"]["status"] == "not_run"
+    assert shipped["closed_loop"]["library_downstream_test"]["if_the_library_is_retained"] == "the_curators_reasoning_is_recorded_and_the_two_preparations_are_skipped"
+    # The three learning tasks in turn, each starting with the most recently released library (D73).
+    first, second, third = study["learning_tasks"]
+    assert [task["round"] for task in (first, second, third)] == [25, 26, 27] and [task["name"] for task in (first, second, third)] == ["T1", "T1.5", "T2"]
+    assert (first["task"], first["plan"], first["instruction"]) == ("libero_goal_swap:8", "bowl-on-plate-collection", "Put the bowl on the plate")
+    assert first["starts_from"] == {"task_part": "the_frozen_submission_of_session_0031", "library": "L0"}
+    assert second["constructed"] is True and second["instruction"] == "Put the cream cheese box on the plate" and second["starts"] == "the_same_as_the_first_learning_task"
+    assert (third["task"], third["plan"]) == ("libero_goal_swap:3", "bowl-in-top-drawer-saved-collection") and plans()[third["plan"]].task_id == 3
+    # every learning task starts from saved starts, so that a development trial can be set up for it
+    assert plans()[third["plan"]].init_mode == plans()[first["plan"]].init_mode == "saved"
+    assert third["instruction"] == "Open the top layer of the drawer and put the bowl inside" and third["the_drawer_at_the_end"] == "open_or_closed"
+    assert third["requirement"] == "By the end of the episode, the bowl must be released, upright, and stably supported inside the top drawer. Protect objects throughout the episode."
+    assert all(task["starts_from"] == {"task_part": "none_the_actor_prepares_one", "library": "the_most_recently_released"} for task in (second, third))
+    assert study["boundaries"]["each_learning_task_starts_with"] == "the_most_recently_released_library"
+    assert "the_decision_including_a_version_retained_unchanged" in study["boundaries"]["saved_at_each"]
+    # One frozen version of the public quality principles for the three roles, and a short preference by task (D77, D78).
+    assert study["quality_principles"] == {
+        "version": quality_principles.record()["version"], "sha256": quality_principles.record()["sha256"], "read_by": ["proposer", "actor", "curator"],
+        "frozen": "before_learning", "a_task_adds": ["its_goal", "a_short_preference_only_where_acceptance_depends_on_it"],
+    }
+    assert [task["preference"] for task in (first, second, third)] == ["The bowl should end upright.", "The box should end lying flat.", "The bowl should end upright."]
+    assert first["the_preference"] == "makes_an_existing_requirement_of_the_evaluator_explicit_to_the_roles_of_this_task_for_the_first_time"
+    # The same materials for every new-task preparation and every arm; the historical examples and the operator's own findings are withheld (D73 to D75).
+    materials = study["preparation_materials"]
+    assert study["actor_harness_version"] == 4 and actor_harness(4)["version"] == 4
+    assert materials["withheld_from_every_one"] == ["the_two_complete_historical_task_examples", "their_session_notes"]
+    assert {"the_reason_for_the_order_of_the_tasks", "which_skill_to_register_or_use", "operator_findings_about_a_task"} <= set(materials["kept_out_of_role_facing_material"])
+    # Two registered readings of the same trajectories, version 8 the primary one (D78, D79).
+    scoring = study["scoring"]
+    assert scoring["registered"] == "before_learning" and scoring["evaluation_version"] == 8 and scoring["primary_reading"] == "evaluation_version_8"
+    assert scoring["sensitivity_reading"] == handling.SENSITIVITY_READING
+    assert scoring["both_readings_use"] == ["the_same_trajectories", "the_same_release_reference", "the_same_observation_window"]
+    assert scoring["every_other_requirement"] == "identical_in_both_readings" and scoring["additional_episodes_for_the_sensitivity_reading"] == 0
+    assert scoring["outcomes"] == ["final_placement", "handling_quality", "primary"] and scoring["earlier_evaluations"] == "preserved_as_recorded"
+    assert scoring["reported"] == ["paired_counts_by_task_and_arm", "how_many_verdicts_differ_by_the_tip_rule_alone", "the_measured_angle_of_each_such_case_in_the_host_report"]
+    assert scoring["reference_values_the_measurement_procedure_and_measurements"] == "host_only" and scoring["the_same_evaluator_and_reference_for_every_task_version_and_arm"] is True
+    assert not any(character.isdigit() for name in ("the_release_reference", "the_observation_window", "the_sensitivity_reading_differs_in") for character in scoring[name])   # no reference value
+    # The cycles: up to two passes, the limits of the earlier cycle, and conditional steps one at a time (D74).
+    assert study["passes"]["proposer_to_actor_at_most"] == 2 and study["limits"] == shipped["closed_loop"]["learning_cycle"]["limits"]
+    assert set(study["roles"]) == {"proposer", "actor", "curator", "host"} and study["publication"]["rule"] == "friday_agent.library.decide"
+    assert len(learning_cycle.SECOND_PASS_TRIGGERS) >= 3 and study["publication"]["judgement_returned_to_a_role"] is False
+    # The sealed comparison: the branch locked by the host, two preparations for every included arm, every preparation kept (D73, D76, D77).
+    comparison = study["sealed_comparison"]
+    assert comparison["round"] == 28 and comparison["arms"] == ["no_library", "the_first_library", "the_final_library"] and comparison["arms"][0] == rules.NO_LIBRARY
+    assert comparison["preparations_per_arm"] == rules.PREPARATIONS_PER_ARM == 2 and tuple(comparison["branches"]) == rules.BRANCHES
+    assert comparison["a_submission_still_refused_after_the_permitted_correction"] == rules.NO_RUNNABLE_SUBMISSION
+    assert comparison["of_no_runnable_submission"][0] == "its_assigned_starts_stay_in_the_denominator_of_the_primary_outcome_with_no_success"
+    assert comparison["goal"] == "registered_on_the_host_and_sealed_from_the_learning_roles" and not {"task", "plan", "instruction", "tasks"} & set(comparison)
+    assert comparison["traced"] == ["available", "registered", "selected", "executed", "verified"]
+    # One conditional ablation, charged to the reserve and kept apart (D73, D74, D76).
+    ablation = study["conditional_ablation"]
+    assert ablation["round"] == 29 and ablation["at_most_targets"] == 1 and ablation["charged_to"] == "the_diagnostic_reserve" and ablation["if_none_qualifies"] == "skipped"
+    assert ablation["ranking"][:2] == ["direct_paired_evidence", "support_across_distinct_development_starts"]
+    # The budget: the authorization and the working plan of the same ledger, and what is kept for the sealed comparison (D74).
+    budget = study["budget"]
+    # The study was registered under the ceiling of 2026-11-27; the campaign's ceiling was raised once more on 2026-11-29 (PROJECT.md D82).
+    assert budget["cumulative_token_limit"] == 32_000_000 and shipped["budget"]["shared_tokens"] == 33_000_000 and budget["same_shared_ledger"] is True
+    assert budget["formal_tokens"] == 30_000_000 and shipped["budget"]["working_plan"]["formal_tokens"] == 31_000_000 and budget["diagnostic_reserve_tokens"] == shipped["budget"]["working_plan"]["diagnostic_reserve_tokens"]
+    assert budget["balance_entering_the_study"] == 32_000_000 - 16_169_627 and budget["formal_balance_entering_the_study"] == 30_000_000 - 16_169_627
+    assert budget["kept_for_the_sealed_comparison_tokens"] == 3 * comparison["preparations_per_arm"] * budget["allowance_tokens_per_sealed_preparation"] == 6_000_000
+    estimates = study["estimates_tokens"]
+    planned = 3 * (estimates["proposer"] + estimates["actor"] + estimates["curator"]) + 2 * estimates["actor_new_task"] + 3 * estimates["curator_return"] + estimates["proposer"] + estimates["proposer"] + estimates["actor"]
+    assert planned == 7_650_000 and planned <= budget["formal_balance_entering_the_study"] - budget["kept_for_the_sealed_comparison_tokens"]
+    # The models, the route, the notices.
+    assert study["implementation_model"] == {"model": "claude-fable-5-2", "effort": "xhigh"}
+    assert study["experimental_roles"] == {"model": "claude-opus-5-5", "effort": "xhigh", "route": "the_existing_team_subscription"}
+    assert study["user_notified_before"] == ["model_sessions", "service_starts", "gpu_runs"] and study["generative_model_calls_during_episodes"] is False
+    assert study["if_subscription_limits_are_reached"] == "progress_is_saved_and_nothing_switches_to_api_billing_paid_usage_or_another_model"
+    assert "simulator_time_and_researcher_time_apart" in study["recorded"]
 
 
 def test_every_task_of_the_scene_family_has_a_plan_so_that_the_code_singles_out_no_follow_up_goal():

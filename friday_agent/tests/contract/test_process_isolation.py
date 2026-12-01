@@ -30,7 +30,7 @@ from support import Rig, events_named, run_program, scripted_sandbox, spec_for, 
 SETTLE = 2
 FAST = ProcessLimits(program_s=1.5, monitor_load_s=1.5, monitor_callback_s=1.0, start_s=20.0, cpu_margin_s=4)
 NEVER_ENDS = """
-moved = move_to_joints([0.1, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0])
+moved = move_to_joints([0.04, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0])
 count = 0
 while True:
     count = count + 1
@@ -75,7 +75,7 @@ result = {"seen": seen}
 
 
 def _monitored(tmp_path, source=PROGRESS_MONITOR, **options) -> Rig:
-    spec = spec_for({"min_frames": 3, "angle_rad": 0.05})
+    spec = spec_for({"min_frames": 3, "angle_rad": 0.02})
     return Rig(tmp_path, monitors=((spec, declare_monitor(source)),), **options)
 
 
@@ -133,7 +133,7 @@ def test_no_code_of_the_bundle_runs_in_the_host_process(tmp_path, monkeypatch):
 
 
 def test_a_monitor_that_was_loaded_in_the_host_process_is_not_run(tmp_path):
-    spec = spec_for({"min_frames": 3, "angle_rad": 0.05})
+    spec = spec_for({"min_frames": 3, "angle_rad": 0.02})
     rig = Rig(tmp_path, monitors=((spec, load_monitor(PROGRESS_MONITOR)),))
 
     with pytest.raises(ValueError, match="declare_monitor"):
@@ -283,7 +283,7 @@ def test_a_monitor_that_reads_a_name_it_was_not_given_is_refused_when_it_is_decl
 
 def test_a_source_that_went_past_the_declaration_is_refused_by_the_worker_before_anything_is_reset(tmp_path):
     undeclared = MonitorSource(source=UNGIVEN, code_hash=text_hash(UNGIVEN))
-    rig = Rig(tmp_path, monitors=((spec_for({"min_frames": 3, "angle_rad": 0.05}), undeclared),))
+    rig = Rig(tmp_path, monitors=((spec_for({"min_frames": 3, "angle_rad": 0.02}), undeclared),))
 
     with pytest.raises(RunRefused) as refused:
         run_program(rig, MOVE)

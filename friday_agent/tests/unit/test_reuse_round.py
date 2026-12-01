@@ -648,3 +648,24 @@ def test_the_task_that_is_worked_on_is_the_one_of_the_named_plan(tmp_path, capsy
         _main(stage, "status", "--plan", "no-such-plan")
     assert "--plan names one of" in capsys.readouterr().err
     assert _main(stage, "status", "--plan", "bowl-in-top-drawer-collection") == 0
+
+
+def test_the_top_drawer_task_has_a_plan_from_the_benchmarks_saved_starts_beside_the_seeded_one():
+    """Framework 0.32.0 (the study of PROJECT.md D73): a start the host sets up before an episode is a file of saved
+    states, which only a plan that restores saved states can begin from. The third learning task of the study is run
+    from the benchmark's own saved starts like the first one, so that a development trial can be set up for it; the
+    plan of framework 0.12.0, which places things procedurally for a seed, stays as it was registered."""
+    listed = plans()
+    saved, seeded = listed["bowl-in-top-drawer-saved-collection"], listed["bowl-in-top-drawer-collection"]
+    assert (saved.suite, saved.task_id, saved.task_name, saved.init_mode, saved.seed) == ("libero_goal_swap", 3, "open_the_top_drawer_and_put_the_bowl_inside", "saved", 1)
+    assert saved.purpose == "development_collection" and saved.program == seeded.program and saved.program_sha256 == seeded.program_sha256
+    assert (saved.step_budget, saved.wall_clock_s, saved.monitored, saved.planned) == (seeded.step_budget, seeded.wall_clock_s, False, False)
+    assert seeded.init_mode == "seeded"
+    # a variation that is a file of saved starts goes with it, and is refused for the seeded plan
+    import dataclasses
+    from pathlib import Path
+
+    variation = {"scene_variant": Path("/somewhere/starts.npy"), "scene_variant_sha256": "0" * 64, "scene_variant_label": "a start the host set up"}
+    assert dataclasses.replace(saved, **variation).scene_variant_label == "a start the host set up"
+    with pytest.raises(ValueError, match="init_mode saved"):
+        dataclasses.replace(seeded, **variation)

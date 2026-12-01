@@ -34,7 +34,8 @@ NATIVE_TEXT = "cabinet_drawer_joint out of range at 0.31"
 
 
 def _target(rig, delta: float) -> np.ndarray:
-    """The measured joints plus ``delta`` on the first joint: four control steps per 0.05 rad."""
+    """The measured joints plus ``delta`` on the first joint: four control steps per 0.02 rad, at the pace of a path
+    that is sent (0.005 rad a step from framework 0.34.0; the tests asked 0.05 rad while the servo took 0.0125 a step)."""
     target = np.array(rig.adapter.get_robot_state().joint_positions["primary"], dtype=np.float64)
     target[0] += delta
     return target
@@ -89,7 +90,7 @@ def _calls(rig, api) -> dict:
 def test_each_tool_call_is_one_action_named_in_the_public_record(tmp_path):
     rig, api = _open(tmp_path)
 
-    moved = api.move_to_joints(_target(rig, 0.05))
+    moved = api.move_to_joints(_target(rig, 0.02))
     homed = api.go_home()
 
     assert moved.ok and moved.steps_executed == 4
@@ -127,7 +128,7 @@ def test_every_tool_registered_as_control_or_execution_is_a_motion_tool(tmp_path
 
 def test_a_cancellation_inside_a_tool_ends_it_and_is_reported_in_its_result(tmp_path):
     rig, api = _monitored(tmp_path, *[says()] * 5, says("cancel"), says())
-    assert api.move_to_joints(_target(rig, 0.05)).ok  # four steps away from home
+    assert api.move_to_joints(_target(rig, 0.02)).ok  # four steps away from home
 
     result = api.go_home()
 
@@ -152,7 +153,7 @@ def test_a_cancelled_action_is_told_what_the_monitor_said_it_saw(tmp_path):
     saw = says("cancel", deviation_events=raised, progress_status="no_significant_motion")
     rig, api = _monitored(tmp_path, says(), saw, says())
 
-    result = api.move_to_joints(_target(rig, 0.05))
+    result = api.move_to_joints(_target(rig, 0.02))
 
     assert not result.ok and result.error.code is ErrorCode.CANCELLED and result.steps_executed == 2
     asked = result.error.details["monitor_request"]
@@ -177,7 +178,7 @@ def test_a_cancelled_action_is_told_what_the_monitor_said_it_saw(tmp_path):
 def test_a_request_made_on_the_last_step_of_a_tool_still_reaches_the_program(tmp_path):
     rig, api = _monitored(tmp_path, *[says()] * 3, says("recover", recovery="stalled"), says())
 
-    result = api.move_to_joints(_target(rig, 0.05))  # converges on its fourth step
+    result = api.move_to_joints(_target(rig, 0.02))  # converges on its fourth step
 
     assert not result.ok and result.error.code is ErrorCode.CANCELLED
     assert _plain(result.error.details) == {
@@ -199,7 +200,7 @@ def test_a_request_made_on_the_last_step_of_a_tool_still_reaches_the_program(tmp
 def test_a_tool_cut_short_by_the_budget_is_truncated_and_never_terminated(tmp_path):
     rig, api = _open(tmp_path, budget=5, settle=2)
 
-    result = api.move_to_joints(_target(rig, 0.05))
+    result = api.move_to_joints(_target(rig, 0.02))
 
     assert not result.ok and result.truncated and not result.terminated
     assert result.status is ExecutionStatus.TRUNCATED
@@ -216,7 +217,7 @@ def test_a_tool_cut_short_by_the_budget_is_truncated_and_never_terminated(tmp_pa
 def test_a_tool_that_ends_on_the_last_step_of_the_budget_succeeds(tmp_path):
     rig, api = _open(tmp_path, budget=6, settle=2)
 
-    result = api.move_to_joints(_target(rig, 0.05))
+    result = api.move_to_joints(_target(rig, 0.02))
 
     assert result.ok and result.steps_executed == 4 and not result.truncated
     assert not rig.adapter.lifecycle.terminated  # no step was refused
@@ -243,7 +244,7 @@ def test_after_the_end_of_the_episode_every_motion_tool_reports_it_and_sends_not
 def test_a_native_fault_inside_a_tool_ends_the_episode_without_the_native_text(tmp_path):
     rig, api = _open(tmp_path, settle=2, env_options={"fail_at_step": 4, "fail_message": NATIVE_TEXT})
 
-    result = api.move_to_joints(_target(rig, 0.05))
+    result = api.move_to_joints(_target(rig, 0.02))
 
     assert not result.ok and result.truncated
     assert _plain(result.error.details) == {
@@ -266,7 +267,7 @@ def test_a_record_that_fails_inside_a_tool_ends_the_episode_without_the_text_of_
     rig, api = _open(tmp_path, settle=2)
     break_record(rig.recorder, "on_step", lambda row: row["step_index"] == 2)
 
-    result = api.move_to_joints(_target(rig, 0.05))
+    result = api.move_to_joints(_target(rig, 0.02))
 
     assert not result.ok and result.truncated and not result.terminated
     assert result.error.code is ErrorCode.TRUNCATED and not result.error.recoverable
@@ -291,7 +292,7 @@ def test_a_record_that_fails_inside_a_tool_ends_the_episode_without_the_text_of_
 def test_a_confirmed_declaration_inside_a_tool_ends_the_episode_and_names_the_outcome(tmp_path):
     rig, api = _monitored(tmp_path, says(), DONE)
 
-    result = api.move_to_joints(_target(rig, 0.05))
+    result = api.move_to_joints(_target(rig, 0.02))
 
     assert not result.ok and result.truncated
     assert _plain(result.error.details) == {
@@ -319,7 +320,7 @@ def test_a_result_that_carries_the_end_flag_of_the_simulator_is_not_passed_on(tm
     monkeypatch.setattr(rig.adapter, "step", lambda action: leaking)  # as if the gate were bypassed
 
     with pytest.raises(RuntimeError, match="behind the gate"):
-        api.move_to_joints(_target(rig, 0.05))
+        api.move_to_joints(_target(rig, 0.02))
 
     assert rig.adapter.lifecycle.current_action() is None
 
@@ -391,7 +392,7 @@ def test_a_cancel_request_on_a_single_step_is_told_in_its_result_and_the_next_st
 
 def test_the_gate_of_the_planner_reads_how_the_episode_ended_from_the_results_of_the_motion_tools(tmp_path):
     rig, api = _open(tmp_path, budget=5, settle=2)
-    cut_short = api.move_to_joints(_target(rig, 0.05))  # an action names the reason in its error
+    cut_short = api.move_to_joints(_target(rig, 0.02))  # an action names the reason in its error
     gate = ToolGate()
     gate.after("move_to_joints", cut_short)
     assert cut_short.truncated and (gate.over, gate.ended) == (True, "step_budget")
@@ -422,7 +423,7 @@ def test_the_task_context_tells_the_step_budget_and_what_is_left_of_it(tmp_path)
     rig, api = _open(tmp_path, budget=60, settle=2)
 
     before = api.get_task_context()
-    api.move_to_joints(_target(rig, 0.05))
+    api.move_to_joints(_target(rig, 0.02))
     after = api.get_task_context()
 
     def budget(context):
@@ -478,7 +479,7 @@ def test_an_exception_inside_a_tool_leaves_no_action_open(tmp_path, monkeypatch)
             api.move_to_joints(np.zeros(7))
 
     assert rig.adapter.lifecycle.current_action() is None
-    assert api.move_to_joints(_target(rig, 0.05)).ok
+    assert api.move_to_joints(_target(rig, 0.02)).ok
     # The later call is an action of its own, not a part of the one that raised.
     assert [row["action"] for row in rig.recorder.steps] == ["move_to_joints"] * 4
 
@@ -491,7 +492,7 @@ def test_the_overrides_keep_the_signatures_of_upstream_and_are_what_a_program_is
         assert inspect.signature(getattr(FridayApi, name)) == inspect.signature(getattr(CapApi, name)), name
 
     registry = api.register_tools(tool_registry())
-    result = registry.get("move_to_joints")(_target(rig, 0.05))
+    result = registry.get("move_to_joints")(_target(rig, 0.02))
 
     assert result.ok
     assert [row["action"] for row in rig.recorder.steps] == ["move_to_joints"] * 4
@@ -530,7 +531,7 @@ def _episode(tmp_path, success_from_step):
     rig.reset()
     api = rig.api()
     results = [
-        api.move_to_joints(_target(rig, 0.05)),
+        api.move_to_joints(_target(rig, 0.02)),
         api.set_gripper(0.0),
         api.step(joint_action(rig.adapter, delta=0.01)),
         api.execute_trajectory(trajectory(rig.adapter)),
@@ -557,7 +558,7 @@ def test_what_the_host_knows_about_success_changes_nothing_a_program_can_see(tmp
 def test_a_recovery_that_is_not_granted_ends_the_episode_and_the_tool_says_so(tmp_path):
     rig, api = _monitored(tmp_path, says(), says("recover", recovery="stalled"), max_recoveries=0)
 
-    result = api.move_to_joints(_target(rig, 0.05))
+    result = api.move_to_joints(_target(rig, 0.02))
 
     assert not result.ok and result.truncated and result.status is ExecutionStatus.TRUNCATED
     assert _plain(result.error.details) == {

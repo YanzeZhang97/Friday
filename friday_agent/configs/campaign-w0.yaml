@@ -82,7 +82,7 @@ budget:
   # decision; PROJECT.md D60), raised it to 15,000,000. Every earlier charge is retained: the ledger
   # keeps its first line with the first number and gets one more entry for each amendment, in this order.
   # The subscription route, the model and effort of the experimental roles and the counting stay as they are.
-  shared_tokens: 20000000
+  shared_tokens: 33000000
   amendments:
     - date: "2026-11-14"
       from_tokens: 2000000
@@ -120,6 +120,37 @@ budget:
       from_tokens: 17000000
       to_tokens: 20000000
       earlier_charges: retained
+    # Decision of 2026-11-26 (23:39 CST, PROJECT.md D73), decision 4: "Raise the cumulative authorization to 28M tokens, plan
+    # formal work against 26M, and preserve the diagnostic reserve. Record the amendment on the existing ledger, preserving
+    # earlier charges."
+    - date: "2026-11-26"
+      from_tokens: 20000000
+      to_tokens: 28000000
+      earlier_charges: retained
+    # Answer of 2026-11-27 (PROJECT.md D74): "Raise the cumulative authorization to 32M tokens, with 30M for formal work and 2M
+    # reserved for preregistered diagnostics. Update the ledger and forecast accordingly."
+    - date: "2026-11-27"
+      from_tokens: 28000000
+      to_tokens: 32000000
+      earlier_charges: retained
+    # Instruction of 2026-11-29 (PROJECT.md D82): "The approved cumulative ceiling is 33,000,000 tokens: 31,000,000 for formal
+    # work and 2,000,000 for registered diagnostics. Preserve prior charges."
+    - date: "2026-11-29"
+      from_tokens: 32000000
+      to_tokens: 33000000
+      earlier_charges: retained
+  # Framework 0.32.0 (PROJECT.md D73, decision 4, with the numbers of D74): formal work (Curator returns, the Proposer trials the
+  # Curator asks for and second passes under the registered rules included) is planned against formal_tokens of the cumulative count; the
+  # 2,000,000 between it and the authorization is "exclusively for preregistered conditional diagnostics", each registered
+  # on the ledger with its trigger, its question and its allowance, and with the trigger that fired recorded before the
+  # first draw. A formal repeat is never charged to the reserve.
+  working_plan:
+    formal_tokens: 31000000
+    diagnostic_reserve_tokens: 2000000
+    the_reserve_is_for: preregistered_conditional_diagnostics_only
+    a_diagnostic_registers: [trigger, question, allowance_tokens]
+    before_a_draw: the_trigger_that_fired_is_recorded
+    a_formal_repeat_is_charged_to: the_formal_plan
   counting: cache_reads_excluded   # the convention of plan v0.8.1
   keep_full_usage: true            # complete usage records are kept beside the counted number
   covers: [rehearsal, offline_analysis, revisions, all_experimental_roles, subcalls, retries, final_report]
@@ -488,6 +519,73 @@ development_clock:
       date: '2026-11-25'
       hours: 8
       development_episodes: 1
+      starts_at: earlier_of_first_actor_session_or_development_reset_after_readiness_checkpoint
+      preparation_counts: false
+      waiting_counts_once_started: true
+      previous_clock_preserved: true
+      charges_and_history_retained: true
+    # The user's decisions of 2026-11-26 and 2026-11-27 (PROJECT.md D73 to D79; each in full in docs/agents/agent-a.md,
+    # A-0104, A-0110, A-0112, A-0114, A-0116, A-0117 and A-0118): a study of three learning tasks in turn, each a cycle
+    # of the three offline roles (`closed_loop.learning_study`), then a sealed comparison of the library and, when its
+    # registered condition holds, one ablation. The development clock counts them as its twenty-fifth to twenty-ninth
+    # rounds. The twenty-fourth (the paired test after round 23) was not run: the library was retained, and its own
+    # terms skip the test then; the ledger says so in an entry of its own. Every earlier window and charge stays in the
+    # ledger as it is. Registered before collection.
+    - round: 25
+      date: '2026-11-27'
+      hours: 12
+      development_episodes: 40
+      starts_at: earlier_of_first_actor_session_or_development_reset_after_readiness_checkpoint
+      preparation_counts: false
+      waiting_counts_once_started: true
+      previous_clock_preserved: true
+      charges_and_history_retained: true
+    - round: 26
+      date: '2026-11-27'
+      hours: 16
+      development_episodes: 48
+      starts_at: earlier_of_first_actor_session_or_development_reset_after_readiness_checkpoint
+      preparation_counts: false
+      waiting_counts_once_started: true
+      previous_clock_preserved: true
+      charges_and_history_retained: true
+    - round: 27
+      date: '2026-11-27'
+      hours: 16
+      development_episodes: 48
+      starts_at: earlier_of_first_actor_session_or_development_reset_after_readiness_checkpoint
+      preparation_counts: false
+      waiting_counts_once_started: true
+      previous_clock_preserved: true
+      charges_and_history_retained: true
+    - round: 28
+      date: '2026-11-27'
+      hours: 16
+      development_episodes: 2
+      starts_at: earlier_of_first_actor_session_or_development_reset_after_readiness_checkpoint
+      preparation_counts: false
+      waiting_counts_once_started: true
+      previous_clock_preserved: true
+      charges_and_history_retained: true
+    - round: 29
+      date: '2026-11-27'
+      hours: 8
+      development_episodes: 2
+      starts_at: earlier_of_first_actor_session_or_development_reset_after_readiness_checkpoint
+      preparation_counts: false
+      waiting_counts_once_started: true
+      previous_clock_preserved: true
+      charges_and_history_retained: true
+    # The user's instructions of 2026-11-29 (PROJECT.md D82 and D83: "Please register and run the pilot"): one cycle of
+    # the three offline roles on the second version of the cycle's harness, the independent Proposer round first and
+    # then the Curator's loop on two tasks. The development clock counts it as its thirtieth round. The user set no
+    # window: the hours and the episodes are the operator's safety limits (the runs planned are thirty at most, and
+    # waiting for a decision of the user counts once the window has started). Every earlier window and charge stays in
+    # the ledger as it is. Registered before collection.
+    - round: 30
+      date: '2026-11-29'
+      hours: 24
+      development_episodes: 40
       starts_at: earlier_of_first_actor_session_or_development_reset_after_readiness_checkpoint
       preparation_counts: false
       waiting_counts_once_started: true
@@ -2264,6 +2362,276 @@ closed_loop:
     balance_entering_the_round: 4641090
     user_notified_before: *id004
     per_episode_limits: *id005
+    generative_model_calls_during_episodes: false
+  # The user's decisions of 2026-11-26 and 2026-11-27 (PROJECT.md D73 to D79): the terms of the study of three learning
+  # tasks in turn and of the sealed comparison that follows it. What is sealed, every reference value and every
+  # measurement stay on the host; nothing here names the sealed goal.
+  learning_study:
+    rounds:
+    - 25
+    - 26
+    - 27
+    - 28
+    - 29
+    known_as: a study of three learning tasks in turn and a sealed comparison of the library
+    date: '2026-11-27'
+    decisions:
+    - D73
+    - D74
+    - D75
+    - D76
+    - D77
+    - D78
+    - D79
+    what_it_is: three_learning_cycles_of_a_proposer_an_actor_and_a_curator_in_turn_then_a_sealed_comparison_of_the_library
+    the_round_before_it:
+      round: 24
+      status: not_run
+      why: the_library_was_retained_and_its_own_terms_skip_the_paired_test_then
+    learning_tasks:
+    - round: 25
+      name: T1
+      task: libero_goal_swap:8
+      plan: bowl-on-plate-collection
+      instruction: Put the bowl on the plate
+      preference: The bowl should end upright.
+      the_preference: makes_an_existing_requirement_of_the_evaluator_explicit_to_the_roles_of_this_task_for_the_first_time
+      starts_from:
+        task_part: the_frozen_submission_of_session_0031
+        library: L0
+    - round: 26
+      name: T1.5
+      task: a_constructed_task_on_the_scene_of_the_first_learning_task
+      constructed: true
+      plan: registered_on_the_host_and_built_on_bowl-on-plate-collection
+      instruction: Put the cream cheese box on the plate
+      preference: The box should end lying flat.
+      either_broad_face: acceptable
+      starts: the_same_as_the_first_learning_task
+      starts_from:
+        task_part: none_the_actor_prepares_one
+        library: the_most_recently_released
+    - round: 27
+      name: T2
+      task: libero_goal_swap:3
+      plan: bowl-in-top-drawer-saved-collection
+      instruction: Open the top layer of the drawer and put the bowl inside
+      preference: The bowl should end upright.
+      requirement: By the end of the episode, the bowl must be released, upright, and stably supported inside the top drawer.
+        Protect objects throughout the episode.
+      the_drawer_at_the_end: open_or_closed
+      starts_from:
+        task_part: none_the_actor_prepares_one
+        library: the_most_recently_released
+    regression_tasks:
+    - libero_goal_swap:0
+    - libero_goal_swap:2
+    boundaries:
+      each_learning_task_starts_with: the_most_recently_released_library
+      saved_at_each:
+      - the_task_snapshot
+      - the_library_snapshot
+      - the_decision_including_a_version_retained_unchanged
+      provenance:
+      - which_role_first_proposed_shared_knowledge
+      - how_verification_affected_its_scope
+      - whether_a_later_task_used_it
+      the_first_library: what_is_on_record_of_it_before_the_study_is_entered_with_the_registration
+    roles:
+      proposer: selects_development_trials_within_the_registered_scene_operations_or_stops_and_may_compare_documented_scope_with_what_was_registered_and_selected
+      actor: diagnoses_from_the_task_and_the_permitted_records_and_writes_or_revises_the_part_of_the_task
+      curator: owns_the_claims_about_shared_skills_and_proposes_changes_of_the_library
+      host: checks_feasibility_runs_and_scores_frozen_code_and_applies_the_publication_rule
+    actor_harness_version: 4
+    preparation_materials:
+      given_to_every_new_task_preparation_and_every_arm:
+      - the_neutral_interface_examples
+      - the_common_task_skeleton
+      - the_common_file
+      withheld_from_every_one:
+      - the_two_complete_historical_task_examples
+      - their_session_notes
+      the_catalog_sentence: the_same_versioned_instruction_in_every_arm
+      kept_out_of_role_facing_material:
+      - the_reason_for_the_order_of_the_tasks
+      - a_suggested_abstraction
+      - which_skill_to_register_or_use
+      - operator_findings_about_a_task
+    quality_principles:
+      version: 1
+      sha256: 9a83783d9b18c0fc541822cc1d3edfd6c3ad8d99fcab13d55ac8f01481f08fef
+      read_by:
+      - proposer
+      - actor
+      - curator
+      frozen: before_learning
+      a_task_adds:
+      - its_goal
+      - a_short_preference_only_where_acceptance_depends_on_it
+    passes:
+      proposer_to_actor_at_most: 2
+      the_second_starts_only_if: a_registered_condition_holds
+      conditional_steps: opened_one_at_a_time_only_while_what_is_kept_for_the_sealed_comparison_stays_untouched
+    limits:
+      development_trials: 4
+      trials_per_proposal: 2
+      verification_trials: 2
+      sessions:
+        proposer: 4
+        actor: 4
+        curator: 4
+      actor_adaptation_sessions: 1
+      returns_to_the_curator: 2
+      evaluator_runs_per_curator_session: 8
+      proposer_requests_per_curator_session: 1
+    estimates_tokens:
+      proposer: 250000
+      actor: 450000
+      actor_new_task: 800000
+      curator: 600000
+      curator_return: 400000
+      sealed_preparation: 800000
+    scoring:
+      registered: before_learning
+      evaluation_version: 8
+      primary_reading: evaluation_version_8
+      sensitivity_reading: release_tip_measured_and_not_scored
+      both_readings_use:
+      - the_same_trajectories
+      - the_same_release_reference
+      - the_same_observation_window
+      the_sensitivity_reading_differs_in: reaching_the_registered_angle_of_a_tip_at_the_release_is_by_itself_no_effect
+      every_other_requirement: identical_in_both_readings
+      the_placed_thing:
+        the_first_task: the_bowl_ends_upright
+        the_second_task: the_box_ends_flat_on_either_broad_face
+        the_third_task: the_bowl_ends_upright_in_the_drawer
+        the_sealed_task: the_bowl_ends_upright
+      the_release_reference: the_last_control_step_before_the_fingers_begin_to_open
+      the_observation_window: through_the_opening_and_the_registered_settling_after_the_fingers_have_opened
+      outcomes:
+      - final_placement
+      - handling_quality
+      - primary
+      primary_outcome: the_goal_holds_at_the_end_with_the_placed_thing_released_at_rest_and_as_it_has_to_end_and_objects_protected_throughout
+      a_tip_at_the_release_that_recovers: final_placement_credited_and_handling_quality_failed_in_the_primary_reading
+      the_same_evaluator_and_reference_for_every_task_version_and_arm: true
+      earlier_evaluations: preserved_as_recorded
+      reported:
+      - paired_counts_by_task_and_arm
+      - how_many_verdicts_differ_by_the_tip_rule_alone
+      - the_measured_angle_of_each_such_case_in_the_host_report
+      additional_episodes_for_the_sensitivity_reading: 0
+      reference_values_the_measurement_procedure_and_measurements: host_only
+    publication:
+      by: the_host
+      rule: friday_agent.library.decide
+      earlier_versions: preserved
+      judgement_returned_to_a_role: false
+      keeping_an_implementation_task_specific: a_valid_outcome
+    sealed_comparison:
+      round: 28
+      goal: registered_on_the_host_and_sealed_from_the_learning_roles
+      arms:
+      - no_library
+      - the_first_library
+      - the_final_library
+      preparations_per_arm: 2
+      branches:
+      - three_arms_six_preparations
+      - two_arms_four_preparations
+      the_branch_is_locked: by_the_host_after_the_final_library_is_released_and_before_any_sealed_preparation_from_the_library_differences_alone
+      two_arms_only_when: the_libraries_are_identical_from_the_actors_and_the_executors_perspectives
+      once_locked: both_preparations_of_every_included_arm_are_completed
+      each_preparation:
+      - a_fresh_context
+      - no_access_to_other_submissions_or_sealed_results
+      - frozen_before_any_run
+      - evaluated_on_matched_starts
+      the_same_for_every_arm:
+      - the_goal
+      - the_quality_principles_and_the_preference
+      - the_permitted_initial_observation
+      - model_and_effort
+      - budget_rules
+      - tools
+      - the_neutral_materials
+      the_no_library_arm: an_empty_catalog_with_the_common_file
+      a_submission_still_refused_after_the_permitted_correction: no_runnable_submission
+      of_no_runnable_submission:
+      - its_assigned_starts_stay_in_the_denominator_of_the_primary_outcome_with_no_success
+      - zero_episodes_executed
+      - execution_only_measures_unmeasured
+      reported_by:
+      - preparation
+      - arm
+      traced:
+      - available
+      - registered
+      - selected
+      - executed
+      - verified
+      source_task_retention: each_learning_task_before_and_after_its_cycle_on_starts_sealed_during_it
+    conditional_ablation:
+      round: 29
+      task: T1.5
+      at_most_targets: 1
+      selected: before_any_sealed_preparation_or_inspection_of_sealed_outcomes
+      ranking:
+      - direct_paired_evidence
+      - support_across_distinct_development_starts
+      - kind_of_change
+      - name
+      if_none_qualifies: skipped
+      a_change_of_execution_with_a_compatible_interface: the_prepared_task_program_held_fixed_on_matched_starts
+      a_change_that_affects_preparation: both_formal_preparations_of_the_final_library_reused_and_two_fresh_matched_preparations_without_the_change
+      charged_to: the_diagnostic_reserve
+      kept_apart_from: the_formal_arms
+    budget:
+      cumulative_token_limit: 32000000
+      formal_tokens: 30000000
+      diagnostic_reserve_tokens: 2000000
+      same_shared_ledger: true
+      balance_entering_the_study: 15830373
+      formal_balance_entering_the_study: 13830373
+      allowance_tokens_per_sealed_preparation: 1000000
+      kept_for_the_sealed_comparison_tokens: 6000000
+      formal_work_includes:
+      - curator_verification_and_return_sessions
+      - proposer_trials_the_curator_asks_for
+      - second_passes_under_the_registered_rules
+      another_diagnostic_beyond_the_reserve: its_estimate_and_its_question_go_to_the_user_before_it_opens
+    kept_host_side:
+    - the_sealed_goal
+    - its_starts
+    - the_retention_starts
+    - the_evaluations
+    - reference_values
+    - measurements
+    - operator_findings_about_a_task
+    - scene_parameters
+    recorded:
+    - who_chose_each_trial
+    - the_evidence_behind_each_change
+    - researcher_input_with_minutes
+    - tokens_by_role
+    - simulator_time_and_researcher_time_apart
+    frozen_checks_reopenings_registered_in_advance: 6
+    implementation_model:
+      model: claude-fable-5-2
+      effort: xhigh
+    experimental_roles:
+      model: claude-opus-5-5
+      effort: xhigh
+      route: the_existing_team_subscription
+    if_subscription_limits_are_reached: progress_is_saved_and_nothing_switches_to_api_billing_paid_usage_or_another_model
+    user_notified_before:
+    - model_sessions
+    - service_starts
+    - gpu_runs
+    per_episode_limits:
+      step_budget: 4500
+      perception_requests_per_episode: 450
     generative_model_calls_during_episodes: false
 
 # Decision 6 is the scope of the first implementation; it is recorded in the framework

@@ -91,6 +91,15 @@ class FakeNativeEnv:
 
     ``close_error``: when set, ``close`` raises a ``RuntimeError`` with this
     text after it marked the environment as closed.
+
+    ``arm_share`` and ``arm_step_rad`` (framework 0.34.0): how the arm answers a
+    command, as the arm of the benchmark does. In a step a joint closes this
+    share of what it was asked (1: all of it), and turns by at most this much
+    (None: no limit). ``arm_held``: native steps ``(first, last)`` during which
+    the joints do not move whatever is asked, as when something holds the arm
+    (``last`` None: from ``first`` on). ``arm_bound``: the bound of a joint's
+    entry of the native action (0.25 as before; the benchmark's is 1, which at
+    20 control steps a second is 0.05 rad a step).
     """
 
     def __init__(
@@ -106,7 +115,14 @@ class FakeNativeEnv:
         on_step: Callable[[int], None] | None = None,
         chatter: str | None = None,
         close_error: str | None = None,
+        arm_share: float = 1.0,
+        arm_step_rad: float | None = None,
+        arm_held: tuple[int, int | None] | None = None,
+        arm_bound: float = 0.25,
     ) -> None:
+        self.arm_share = arm_share
+        self.arm_step_rad = arm_step_rad
+        self.arm_held = arm_held
         self.chatter = chatter
         self.close_error = close_error
         self._chat("create")
@@ -121,8 +137,8 @@ class FakeNativeEnv:
         self.sim = _FakeSim()
         self.env = self  # the real wrapper keeps the robosuite environment under ``env``
         self.action_spec = (
-            np.array([-0.25] * 7 + [-0.75]),
-            np.array([0.25] * 7 + [0.75]),
+            np.array([-arm_bound] * 7 + [-0.75]),
+            np.array([arm_bound] * 7 + [0.75]),
         )
         self.actions: list[np.ndarray] = []
         self.seed_value: int | None = None
@@ -225,7 +241,12 @@ class FakeNativeEnv:
             raise RuntimeError(self.fail_message)
         self._steps = index
         self._velocity = native[:7].copy()
-        self._joints = self._joints + native[:7] / 20.0
+        turn = self.arm_share * native[:7] / 20.0
+        if self.arm_step_rad is not None:
+            turn = np.clip(turn, -self.arm_step_rad, self.arm_step_rad)
+        if self.arm_held is not None and index >= self.arm_held[0] and (self.arm_held[1] is None or index <= self.arm_held[1]):
+            turn = np.zeros(7)
+        self._joints = self._joints + turn
         self._gripper_m = float(np.clip(self._gripper_m - native[-1] * self.gripper_rate, 0.0, 0.04))
         self._drawer = -0.002 * self._steps
         self._write_hidden_state()

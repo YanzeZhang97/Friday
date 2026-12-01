@@ -43,7 +43,7 @@ def _disk_rig(directory: Path, *, monitor=None, spec=None, **options) -> Rig:
     directory.mkdir(parents=True, exist_ok=True)
     monitors = ()
     if monitor is not None:
-        monitors = ((spec or spec_for({"min_frames": 3, "angle_rad": 0.05}), declare_monitor(monitor)),)
+        monitors = ((spec or spec_for({"min_frames": 3, "angle_rad": 0.02}), declare_monitor(monitor)),)
     return Rig(
         directory,
         monitors=monitors,

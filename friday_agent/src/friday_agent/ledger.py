@@ -47,6 +47,15 @@ entries too, and change none:
   anything more is charged. A second amendment (the instruction of
   2026-11-14, about 17:30 CST: 3,000,000 to 4,500,000) is one more entry: the
   ledger takes the steps the configuration lists, one by one and in order.
+* ``diagnostic_registered`` and ``diagnostic_trigger`` (framework 0.32.0, the user's decision of 2026-11-26,
+  PROJECT.md D73): the campaign plans formal work against a number below the authorization, and what lies between
+  them is a reserve for preregistered conditional diagnostics only. A diagnostic is registered with its trigger,
+  its question and its allowance; the trigger that fired is recorded before the first draw; a session started under
+  a diagnostic says so in its ``session_start`` and is charged to the reserve, and every other session is formal
+  work, held to the plan. Nothing earlier is rewritten: every charge made before the plan counts as formal.
+* ``development_round_not_run`` (framework 0.32.0) is the operator's entry that a round the campaign names is not
+  run: a round whose own terms say when it is skipped leaves no window, no checkpoint and no episode, and the round
+  after it is then the next one. The round in force stays what it was.
 * ``development_round`` authorizes one further development round on the terms
   the campaign configuration names (hours, number of development episodes).
   ``development_round_ready`` is the operator's readiness checkpoint;
@@ -149,6 +158,13 @@ def full_usage_tokens(usage: Mapping[str, int]) -> int:
     return budget_tokens(usage) + normal_usage(usage)["cache_read_input_tokens"]
 
 
+def _plan(working_plan: Any) -> tuple[int, int] | None:
+    """The formal plan and the diagnostic reserve a campaign names, as two counts; ``None`` when it names none."""
+    if working_plan is None:
+        return None
+    return working_plan["formal_tokens"], working_plan["diagnostic_reserve_tokens"]
+
+
 class UsageLedger:
     """The ledger file of one cycle. Every change is one appended line."""
 
@@ -164,6 +180,7 @@ class UsageLedger:
         stages_of_campaign: Mapping[str, float] | None = None,
         amendments_of_campaign: tuple[tuple[int, int], ...] | None = None,
         report_at_of_campaign: int | None = None,
+        plan_of_campaign: tuple[int, int] | None = None,
     ) -> None:
         self.path = path
         self._entries = entries
@@ -177,6 +194,8 @@ class UsageLedger:
         self._amendments_of_campaign = amendments_of_campaign
         # The cumulative use at which the user asked to be told again; None: no such number. It refuses nothing.
         self._report_at_of_campaign = report_at_of_campaign
+        # (formal tokens, diagnostic reserve tokens) of the cumulative count (framework 0.32.0); None: no plan, no reserve.
+        self._plan_of_campaign = plan_of_campaign
 
     # ----------------------------------------------------------------- opening
     @classmethod
@@ -217,6 +236,7 @@ class UsageLedger:
             "stages_of_campaign": stages,
             "amendments_of_campaign": steps,
             "report_at_of_campaign": campaign["budget"].get("report_to_user_at_tokens"),
+            "plan_of_campaign": _plan(campaign["budget"].get("working_plan")),
         }
         if path.exists():
             with open(path, encoding="utf-8") as stream:
@@ -270,6 +290,112 @@ class UsageLedger:
     @property
     def remaining_tokens(self) -> int:
         return self.allowance_tokens - self.spent_tokens
+
+    # ------------------------------------------------------ the plan and the reserve
+    def _diagnostic_of(self) -> dict[str, str]:
+        """By ledger session, the diagnostic it was started under (a formal session is not in it)."""
+        return {
+            entry["session"]: entry["diagnostic"]
+            for entry in self._entries
+            if entry["entry"] == "session_start" and entry.get("diagnostic") is not None
+        }
+
+    @property
+    def diagnostics(self) -> dict[str, dict[str, Any]]:
+        """By name, each registered diagnostic: its allowance, what its sessions were charged, whether its trigger is recorded."""
+        of = self._diagnostic_of()
+        found: dict[str, dict[str, Any]] = {}
+        for entry in self._entries:
+            if entry["entry"] == "diagnostic_registered":
+                found[entry["diagnostic"]] = {"allowance_tokens": entry["allowance_tokens"], "spent_tokens": 0, "trigger_recorded": False}
+            elif entry["entry"] == "diagnostic_trigger":
+                found[entry["diagnostic"]]["trigger_recorded"] = True
+            elif entry["entry"] == "session_end" and entry["session"] in of and entry["budget_tokens"] is not None:
+                found[of[entry["session"]]]["spent_tokens"] += entry["budget_tokens"]
+        return found
+
+    @property
+    def diagnostic_spent_tokens(self) -> int:
+        """Tokens charged by sessions started under a registered diagnostic: what was drawn from the reserve."""
+        return sum(diagnostic["spent_tokens"] for diagnostic in self.diagnostics.values())
+
+    @property
+    def formal_spent_tokens(self) -> int:
+        """Everything charged that no diagnostic was charged: every earlier charge and the formal work."""
+        return self.spent_tokens - self.diagnostic_spent_tokens
+
+    @property
+    def formal_remaining_tokens(self) -> int | None:
+        """What the working plan still holds for formal work; ``None`` when the campaign names no plan."""
+        return None if self._plan_of_campaign is None else self._plan_of_campaign[0] - self.formal_spent_tokens
+
+    @property
+    def reserve_remaining_tokens(self) -> int | None:
+        """What the diagnostic reserve still holds; ``None`` when the campaign names none."""
+        return None if self._plan_of_campaign is None else self._plan_of_campaign[1] - self.diagnostic_spent_tokens
+
+    def room_tokens(self, diagnostic: str | None = None) -> int:
+        """What a session of this kind may still be charged, the count a running session is stopped at.
+
+        Never more than is left of the authorization. Formal work: no more than the working plan still holds. A
+        diagnostic: no more than its registered allowance and the reserve still hold (0 for one that is not
+        registered). A ledger whose campaign names no plan gives what is left of the allowance, as before.
+        """
+        room = self.remaining_tokens
+        if self._plan_of_campaign is None:
+            return room
+        if diagnostic is None:
+            return min(room, self._plan_of_campaign[0] - self.formal_spent_tokens)
+        registered = self.diagnostics.get(diagnostic)
+        own = 0 if registered is None else registered["allowance_tokens"] - registered["spent_tokens"]
+        return min(room, self._plan_of_campaign[1] - self.diagnostic_spent_tokens, own)
+
+    def register_diagnostic(self, name: str, *, trigger: str, question: str, allowance_tokens: int, by: str, note: str) -> dict[str, Any]:
+        """The operator's entry of one conditional diagnostic, made before the work it may follow.
+
+        The user's decision of 2026-11-26 (PROJECT.md D73): "For each diagnostic, register its trigger, question, and
+        allowance, and record which trigger fired before drawing on the reserve." A diagnostic is registered once;
+        its allowance is a count within the reserve. Diagnostics are conditional, so their allowances may add up to
+        more than the reserve: what is drawn may not.
+        """
+        if self._plan_of_campaign is None:
+            raise ValueError("the campaign names no diagnostic reserve")
+        if type(name) is not str or not name.strip():
+            raise ValueError("a diagnostic has a name")
+        if name in self.diagnostics:
+            raise ValueError(f"{name} is already registered")
+        if type(allowance_tokens) is not int or not 0 < allowance_tokens <= self._plan_of_campaign[1]:
+            raise ValueError("the allowance of a diagnostic is a positive count within the reserve")
+        if not all(type(text) is str and text.strip() for text in (trigger, question, by, note)):
+            raise ValueError("a diagnostic is registered with its trigger, its question, who entered it and where it is recorded")
+        return self._append(
+            {"entry": "diagnostic_registered", "diagnostic": name, "trigger": trigger, "question": question,
+             "allowance_tokens": allowance_tokens, "by": by, "note": note}
+        )
+
+    def record_diagnostic_trigger(self, name: str, *, evidence: str, by: str) -> dict[str, Any]:
+        """The operator's entry that the registered trigger of a diagnostic fired, with the record that shows it."""
+        if name not in self.diagnostics:
+            raise ValueError(f"{name} is not a registered diagnostic")
+        if not all(type(text) is str and text.strip() for text in (evidence, by)):
+            raise ValueError("a trigger is recorded with its evidence and who entered it")
+        return self._append({"entry": "diagnostic_trigger", "diagnostic": name, "evidence": evidence, "by": by})
+
+    def _charging_refusal(self, estimate_tokens: int, diagnostic: str | None) -> list[str]:
+        """Why a session of this estimate may not be charged where it says; empty when it may, or when there is no plan."""
+        if diagnostic is None:
+            formal = self.formal_remaining_tokens
+            return ["estimate_beyond_the_formal_plan"] if formal is not None and estimate_tokens > formal else []
+        registered = self.diagnostics.get(diagnostic)
+        if registered is None:
+            return [f"diagnostic_not_registered:{diagnostic}"]
+        if not registered["trigger_recorded"]:
+            return [f"diagnostic_trigger_not_recorded:{diagnostic}"]
+        if estimate_tokens > registered["allowance_tokens"] - registered["spent_tokens"]:
+            return [f"estimate_beyond_the_allowance_of_the_diagnostic:{diagnostic}"]
+        if estimate_tokens > (self.reserve_remaining_tokens or 0):
+            return ["estimate_beyond_the_diagnostic_reserve"]
+        return []
 
     @property
     def open_sessions(self) -> tuple[str, ...]:
@@ -390,6 +516,16 @@ class UsageLedger:
         return None if current is None else current["round"]
 
     @property
+    def development_rounds_not_run(self) -> tuple[int, ...]:
+        """The rounds of the campaign that were entered as not run (:meth:`record_round_not_run`)."""
+        return tuple(entry["round"] for entry in self._entries if entry["entry"] == "development_round_not_run")
+
+    @property
+    def _last_round_on_record(self) -> int:
+        """The latest round the ledger has an entry of, authorized or entered as not run; the first round has none."""
+        return max((self.development_round or 1, *self.development_rounds_not_run))
+
+    @property
     def development_round_ready(self) -> bool:
         return bool(self._of_round("development_round_ready"))
 
@@ -463,6 +599,11 @@ class UsageLedger:
             "allowance_tokens": self.allowance_tokens,
             "spent_tokens": self.spent_tokens,
             "remaining_tokens": self.remaining_tokens,
+            "formal_spent_tokens": self.formal_spent_tokens,
+            "formal_remaining_tokens": self.formal_remaining_tokens,
+            "diagnostic_spent_tokens": self.diagnostic_spent_tokens,
+            "reserve_remaining_tokens": self.reserve_remaining_tokens,
+            "diagnostics": self.diagnostics,
             "report_to_user_at_tokens": self._report_at_of_campaign,
             "report_to_user_due": self._report_at_of_campaign is not None and self.spent_tokens >= self._report_at_of_campaign,
             "full_usage_tokens": sum(entry["full_usage_tokens"] or 0 for entry in ends),
@@ -477,6 +618,7 @@ class UsageLedger:
             "development_window_started_at": self.development_window_started_at,
             "development_window_ends_at": self.development_window_ends_at,
             "development_round": self.development_round,
+            "development_rounds_not_run": list(self.development_rounds_not_run),
             "development_round_ready": self.development_round_ready,
             "development_round_started_at": self.development_round_started_at,
             "development_round_ends_at": self.development_round_ends_at,
@@ -601,7 +743,7 @@ class UsageLedger:
         terms = self._rounds_of_campaign.get(number)
         if terms is None:
             raise ValueError("the campaign configuration does not name this round")
-        if number != (self.development_round or 1) + 1:
+        if number != self._last_round_on_record + 1:
             raise ValueError("a round is authorized once, and it is the next one")
         if not all(type(text) is str and text.strip() for text in (by, note)):
             raise ValueError("an authorization says who gave it and where it is recorded")
@@ -615,6 +757,31 @@ class UsageLedger:
                 "by": by,
                 "note": note,
                 "earlier_window": [self.development_window_started_at, self.development_window_ends_at],
+                "kept": ["earlier_clock_and_window", "token_charges", "episode_history"],
+            }
+        )
+
+    def record_round_not_run(self, number: int, *, by: str, note: str) -> dict[str, Any]:
+        """The operator's entry that a round the campaign names is not run; the round after it is then the next one.
+
+        Framework 0.32.0. A round is authorized once and in the campaign's order, so a round whose own terms skip it
+        (the paired test of the library "runs only if the released library changed") would stand in the way of every
+        later one. The entry says who entered it and where the reason is recorded. Nothing of that round starts: it
+        has no checkpoint, no window and no episode, the round in force and its window stay what they were, and
+        every charge stays in the ledger. A round entered as not run is not authorized afterwards.
+        """
+        if self._rounds_of_campaign.get(number) is None:
+            raise ValueError("the campaign configuration does not name this round")
+        if number != self._last_round_on_record + 1:
+            raise ValueError("a round is entered as not run once, and it is the next one")
+        if not all(type(text) is str and text.strip() for text in (by, note)):
+            raise ValueError("an entry of a round that is not run says who gave it and where it is recorded")
+        return self._append(
+            {
+                "entry": "development_round_not_run",
+                "round": number,
+                "by": by,
+                "note": note,
                 "kept": ["earlier_clock_and_window", "token_charges", "episode_history"],
             }
         )
@@ -772,8 +939,13 @@ class UsageLedger:
         effort: str,
         estimate_tokens: int,
         claude_code_version: str | None,
+        diagnostic: str | None = None,
     ) -> str:
-        """Record that a session is about to start and return its ledger id; refuse when it may not."""
+        """Record that a session is about to start and return its ledger id; refuse when it may not.
+
+        ``diagnostic`` (framework 0.32.0): the registered conditional diagnostic the session belongs to. Its charge
+        is drawn from the diagnostic reserve; a session that names none is formal work and is held to the plan.
+        """
         if phase not in PHASES:
             raise ValueError(f"phase must be one of {PHASES}")
         if type(estimate_tokens) is not int or estimate_tokens <= 0:
@@ -781,6 +953,8 @@ class UsageLedger:
         reasons = list(self.blocked)
         if not reasons and estimate_tokens > self.remaining_tokens:
             reasons.append("estimate_beyond_what_is_left")
+        if not reasons:
+            reasons.extend(self._charging_refusal(estimate_tokens, diagnostic))
         if not reasons and phase == "development":
             reasons.extend(self._development_refusal(role, self._clock()))
         if not reasons and phase == "report" and "final_report" in self._stages_of_campaign:
@@ -814,6 +988,7 @@ class UsageLedger:
                 "effort_requested": effort,
                 "estimate_tokens": estimate_tokens,
                 "claude_code_version": claude_code_version,
+                **({} if diagnostic is None else {"diagnostic": diagnostic}),
             }
         )
         return session

@@ -21,14 +21,14 @@ from support import Counting, Rig, events_named, run_program, spec_for, untouche
 NAME = "joint_progress"
 # One change per part of the bundle, and the entries of the manifest that tell it.
 CHANGES = {
-    "program": ({"program": MOVE.replace("0.1", "0.2")}, {"program_hash"}),
+    "program": ({"program": MOVE.replace("0.04", "0.08")}, {"program_hash"}),
     "monitor code": ({"code": PROGRESS_MONITOR.replace('"opening"', '"closing"')}, {"monitors"}),
     "monitor threshold": ({"angle": 0.06}, {"monitors"}),
     "tool list": ({"without_tool": True}, {"tools", "tool_list_hash"}),
 }
 
 
-def _rig(tmp_path, *, code=PROGRESS_MONITOR, angle=0.05, status=None, without_tool=False) -> Rig:
+def _rig(tmp_path, *, code=PROGRESS_MONITOR, angle=0.02, status=None, without_tool=False) -> Rig:
     spec = spec_for(
         {"min_frames": 3, "angle_rad": angle}, validation_status=status or {"state": "unvalidated"}
     )

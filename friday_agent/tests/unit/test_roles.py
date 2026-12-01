@@ -36,6 +36,7 @@ from support import permissive_umask
 
 CAMPAIGN = load_campaign(Path(__file__).resolve().parents[2] / "configs" / "campaign-w0.yaml")
 ALLOWANCE = CAMPAIGN["budget"]["shared_tokens"]  # the cumulative limit the campaign names now
+FORMAL = CAMPAIGN["budget"]["working_plan"]["formal_tokens"]  # what formal work is planned against (framework 0.32.0)
 FAKE = Path(__file__).resolve().parents[1] / "fake_client.py"
 REPOSITORY = Path(__file__).resolve().parents[3]
 MODEL = "claude-opus-5-5"
@@ -534,7 +535,7 @@ def test_a_session_is_stopped_when_the_stream_reaches_what_is_left_of_the_allowa
     spent = place.ledger.start_session(
         role="actor", phase="rehearsal", model=MODEL, effort="xhigh", estimate_tokens=10, claude_code_version=None
     )
-    place.ledger.end_session(spent, status="ok", usage=_usage(inp=ALLOWANCE - 1_000, created=0, out=0, read=0), reconciled=True, raw={})
+    place.ledger.end_session(spent, status="ok", usage=_usage(inp=FORMAL - 1_000, created=0, out=0, read=0), reconciled=True, raw={})
     started = time.monotonic()
 
     result = place.run(estimate_tokens=1_000)
@@ -542,8 +543,37 @@ def test_a_session_is_stopped_when_the_stream_reaches_what_is_left_of_the_allowa
     assert time.monotonic() - started < 15
     assert result.status == "stopped_at_allowance" and result.reconciled is False
     end = place.ends()[-1]
-    assert end["budget_tokens"] == 1_100 and end["overrun_tokens"] == 100
-    assert place.ledger.blocked == ("allowance_overrun",)  # paid for, recorded, and nothing starts after it
+    # Framework 0.32.0: a formal session is stopped at what the working plan still holds, so the reserve is not drawn by
+    # formal work beyond the message that reached the plan; the authorization itself is not crossed.
+    assert end["budget_tokens"] == 1_100 and end["overrun_tokens"] == 0
+    assert (place.ledger.formal_remaining_tokens, place.ledger.reserve_remaining_tokens) == (-100, ALLOWANCE - FORMAL)
+    with pytest.raises(RoleRefused) as refused:  # paid for, recorded, and no formal session starts after it
+        place.run(estimate_tokens=1)
+    assert refused.value.reasons == ("ledger:estimate_beyond_the_formal_plan",)
+
+
+def test_a_session_of_a_diagnostic_is_stopped_when_the_stream_reaches_the_allowance_of_the_diagnostic(tmp_path):
+    # Framework 0.32.0: what a diagnostic may be charged is its registered allowance, within what the reserve still holds.
+    place = Place(
+        tmp_path,
+        steps=[
+            {"event": INIT},
+            {"event": _assistant("m1", inp=400, created=0, out=100, read=0)},
+            {"event": _assistant("m2", inp=400, created=0, out=200, read=0)},  # 1,100 so far: beyond the diagnostic's 1,000
+            {"sleep": 60},
+            {"event": _result()},
+        ],
+    )
+    place.ledger.register_diagnostic("ablation", trigger="t", question="q", allowance_tokens=1_000, by="operator", note="n")
+    place.ledger.record_diagnostic_trigger("ablation", evidence="e", by="operator")
+    started = time.monotonic()
+
+    result = place.run(estimate_tokens=1_000, diagnostic="ablation")
+
+    assert time.monotonic() - started < 15
+    assert result.status == "stopped_at_allowance"
+    assert place.ledger.diagnostics["ablation"] == {"allowance_tokens": 1_000, "spent_tokens": 1_100, "trigger_recorded": True}
+    assert place.ledger.formal_spent_tokens == 0 and place.ledger.blocked == ()
 
 
 def test_a_session_can_be_stopped_a_margin_before_the_allowance_so_that_the_allowance_is_not_crossed(tmp_path):
@@ -565,7 +595,7 @@ def test_a_session_can_be_stopped_a_margin_before_the_allowance_so_that_the_allo
     spent = place.ledger.start_session(
         role="actor", phase="rehearsal", model=MODEL, effort="xhigh", estimate_tokens=10, claude_code_version=None
     )
-    place.ledger.end_session(spent, status="ok", usage=_usage(inp=ALLOWANCE - 1_000, created=0, out=0, read=0), reconciled=True, raw={})
+    place.ledger.end_session(spent, status="ok", usage=_usage(inp=FORMAL - 1_000, created=0, out=0, read=0), reconciled=True, raw={})
     started = time.monotonic()
 
     result = place.run(estimate_tokens=700, stop_margin_tokens=300)
@@ -574,7 +604,7 @@ def test_a_session_can_be_stopped_a_margin_before_the_allowance_so_that_the_allo
     assert result.status == "stopped_before_allowance" and result.reconciled is False
     end = place.ends()[-1]
     assert end["budget_tokens"] == 750 and end.get("overrun_tokens") in (None, 0)
-    assert place.ledger.blocked == () and place.ledger.remaining_tokens == 250  # nothing was crossed, and nothing is blocked
+    assert place.ledger.blocked == () and place.ledger.formal_remaining_tokens == 250  # the plan was not crossed, and nothing is blocked
     assert end["raw"]["stopped"] == "stopped_before_allowance" and end["raw"]["stop_margin_tokens"] == 300
     with pytest.raises(ValueError, match="margin"):
         place.request(stop_margin_tokens=-1)
@@ -791,6 +821,27 @@ def test_a_session_the_ledger_refuses_is_not_started(tmp_path):
 
     assert refused.value.reasons == ("ledger:estimate_beyond_what_is_left",)
     assert not (place.config / "last-session.json").exists()
+
+
+def test_a_session_of_a_registered_diagnostic_is_charged_to_the_reserve(tmp_path):
+    # Framework 0.32.0 (PROJECT.md D73, decision 4): a request names the registered conditional diagnostic it belongs to;
+    # the ledger refuses one that is not registered, and charges the session to the reserve, not to the formal plan.
+    place = Place(tmp_path)
+
+    with pytest.raises(RoleRefused) as refused:
+        place.run(diagnostic="ablation")
+    place.ledger.register_diagnostic(
+        "ablation", trigger="a change qualifies", question="what it contributes downstream", allowance_tokens=100_000,
+        by="operator", note="registered before the learning cycles",
+    )
+    place.ledger.record_diagnostic_trigger("ablation", evidence="the host's record of the locked target", by="operator")
+    result = place.run(diagnostic="ablation")
+    formal = place.run()
+
+    assert refused.value.reasons == ("ledger:diagnostic_not_registered:ablation",)
+    assert not (place.root / "refused").exists() and result.status == "ok" and formal.status == "ok"
+    assert (place.ledger.diagnostic_spent_tokens, place.ledger.formal_spent_tokens) == (300, 300)
+    assert [entry.get("diagnostic") for entry in place.ledger.entries if entry["entry"] == "session_start"] == ["ablation", None]
 
 
 def test_a_configuration_that_is_not_the_approved_one_starts_nothing(tmp_path):

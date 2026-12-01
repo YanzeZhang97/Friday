@@ -999,8 +999,401 @@ public tools changes, and evaluation versions 1 to 4 read as they did.
   later still counts. Without a host change it reads as version 4.
 
 No terms of a round are registered by this version either.
+
+Version 0.32.0 (2026-11-27, in work) prepares the expanded study the user
+decided on 2026-11-26 at 23:39 CST (PROJECT.md D73). An episode still runs a
+frozen snapshot and calls no model, and evaluation versions 1 to 5 read as
+they did.
+
+- **The working plan and the diagnostic reserve**
+  (:mod:`friday_agent.ledger`, :mod:`friday_agent.roles`): the cumulative
+  authorization is 32,000,000 tokens (28,000,000 by the decision of
+  2026-11-26, then 32,000,000 by the answer of 2026-11-27, PROJECT.md D74),
+  two more amendments on the same ledger with every earlier charge retained;
+  formal work, which includes the Curator's returns, the Proposer's trials
+  for the Curator and second passes under the registered rules, is planned
+  against 30,000,000, and the 2,000,000 between them are only for
+  preregistered conditional diagnostics. A diagnostic is registered on the ledger with its
+  trigger, its question and its allowance, and the trigger that fired is
+  recorded before the first draw. A session names the diagnostic it belongs
+  to, or none: a formal session is refused when it is estimated beyond the
+  plan and is stopped at what the plan still holds, a diagnostic session at
+  its allowance within the reserve. A formal repeat cannot be charged to
+  the reserve.
+- **Evaluation version 6** (:mod:`friday_agent.handling`) is version 5 with
+  one thing measured in the frame of the part that carries it, for a task
+  that puts a bowl into a drawer which may be left open or pushed shut. A
+  registered carrier names the thing, the joint the part slides on, where
+  the part goes in the world for one unit of the joint, and how the record
+  says the thing is inside it (the benchmark's own goal holds at the step).
+  A thing that rides with the part has not moved; one that slides in it, or
+  stays behind while the part moves under it, has. With no movement of the
+  part while the thing is inside it reads as version 5.
+- **The driver's guards** (:mod:`friday_agent.cycle_host`), three points of
+  the review of 0.31.0: the digest of the sources in the host's record is
+  taken by the rule of every run's ``code_hash``
+  (:func:`friday_agent.versions.tree_hash`), so the two can be compared; a
+  registration that names no digest of the host's logic is refused unless
+  it says ``rehearsal: true``; and a retention run or a run of the
+  downstream test that ran another bundle than the frozen one of its arm
+  has no outcome where outcomes are read, with a check of the downstream
+  runs beside the one of the retention runs.
+- **A constructed task** (:mod:`friday_agent.libero_episode`): a plan may
+  name a task built on the scene and the saved starts of one of the suite's
+  own, with a definition file, a name and an instruction of its own
+  (``constructed_from``, ``instruction``). The record says that the task is
+  constructed, and what it is built from stays with the host.
+- **The common package beside the library**
+  (:mod:`friday_agent.common_package`; the user's decision of 2026-11-27,
+  PROJECT.md D75): a registered list of helper functions is cut out of the
+  one source of a released library as it stands, every comment is removed
+  and a comment that states the contract of each is written above it, and
+  the library is laid out as that common file and its own source without
+  what moved. The layout is refused unless every function is the function
+  it was and every shared skill keeps the identity it has in the release
+  (:func:`friday_agent.library.implementation_sha256`). A preparation
+  without a library is given the same common file, an empty catalog, and
+  the two tables the helpers write to with the keys they read. A comparison
+  of libraries then covers the named skills and the learned execution
+  helpers, which stay in the library's own source.
+- **Neutral materials** (:mod:`friday_agent.neutral_materials`): one
+  example for each family of public tools and a skeleton of the four files
+  of a hand-over, written by the operator, the same in every preparation,
+  with nothing of a task in them; one digest names the set.
+- **The Actor's harness, version 4**
+  (:data:`friday_agent.transfer_round.ACTOR_HARNESS_VERSIONS`): the user's
+  sentence on the skill catalog, the package told as the common file beside
+  the library released for the task, the neutral materials in the place of
+  the two earlier tasks and their session notes, and each task's own
+  requirement in the user's words. Versions 1 to 3 are what they were, to
+  the byte.
+- **The Proposer's comparison of scope**
+  (:data:`friday_agent.learning_cycle.SCOPE_WORDS`): given a table of what
+  became of each skill in the runs on record (``use.md``), the Proposer is
+  told in the user's words that it may compare the library's documented
+  scope with what the task registered and what the planner selected, and
+  that a skill not used is by itself no reason for a trial.
+
+The user's revisions of 2026-11-27 13:28 (PROJECT.md D76), before any
+session, registration or run of the study:
+
+- **The Actor's text, version 4, as revised**
+  (:mod:`friday_agent.transfer_round`): an independent preparation is told
+  the guarantee that is kept (``GUARANTEE``) in the place of "this task has
+  not been run by anyone"; the guidance on quality by phase
+  (``QUALITY_BY_PHASE``) follows each task's own requirement, the same in a
+  preparation and in a revision and in every arm; a revision of the first
+  learning task is given the neutral examples and keeps that task's own
+  sentences; ``api.md`` says which public tools the host cannot answer
+  (``with_availability``).
+- **Evaluation version 7** (:func:`friday_agent.handling.score_handling_v7`):
+  version 5's reading with one registered thing read flat against gravity
+  once it has been handled, on either of its broad faces; how far it turned
+  after the fingers opened is measured, and whether such a turn is an effect
+  is the registration's. Versions 4 to 6 and every recorded evaluation are
+  untouched.
+- **The rules of the study** (:mod:`friday_agent.study`): the comparison of
+  two versions of the library reads every file the Actor is given and what
+  the executor loads (the manifest's guidance and the order of the sources
+  among them) and says when a difference is formatting alone; the lock of
+  the branch is a file written once; the one change of a conditional
+  ablation is chosen by a registered ranking.
+- **The driver's steps of a study** (:mod:`friday_agent.cycle_host`,
+  :mod:`friday_agent.cycle_core`): the boundary after a task with its
+  snapshots, the lock of the branch, the sealed preparations by arm and
+  preparation, and the tokens kept for the sealed comparison (no conditional
+  session opens that would cut into them, and a running one is stopped
+  before it does). **A correction:** whether a task was completed is read
+  from ``task_success`` of the host's evaluation; 0.31.0 read ``complete``,
+  which says only that the record has its last rows. No run it had read
+  until then had failed its task.
+- **A constructed task in a learning cycle**
+  (:mod:`friday_agent.libero_episode`): its definition file is named by the
+  plan in fields of its own, so that its scene can be varied by saved starts
+  the host set up for a trial; and the host registers constructed tasks in a
+  file of its own (``FRIDAY_HOST_PLANS``), which every command that takes a
+  plan by name then reads and whose digest is part of the host's record.
+
+The user's decisions of 2026-11-27 16:00 (PROJECT.md D77), likewise before any
+session, registration or run of the study. They replace three things of the
+revisions above: the task's own requirement line with the guidance by phase
+after it, the registered choice of how a turn after the release is read, and
+the first learning task's own sentences in its revisions.
+
+- **One frozen version of the public quality principles for the three
+  roles** (:mod:`friday_agent.quality_principles`): the same lines in every
+  text of the Proposer, the Actor (version 4) and the Curator, for every task
+  and every arm, rendered by one function. A task supplies its goal and, when
+  acceptance depends on something the goal and the principles leave open, one
+  short preference. A cycle registers the version and its digest, and a
+  preparation is refused when the code holds another.
+- **Evaluation version 7, a tip after the release scored apart from the final
+  placement** (:func:`friday_agent.handling.score_handling_v7`): the
+  reference is the orientation at the release; a tip of the registered angle
+  or more in the settling of the release is a loss of control
+  (``tipped_after_release``), and whether the thing then ends released, at
+  rest and flat is told by itself. The registration no longer chooses a
+  reading.
+- **A sealed preparation with no runnable submission**
+  (:mod:`friday_agent.cycle_host`): a hand-over still refused after the
+  permitted correction ends as ``no_runnable_submission``; its assigned
+  starts stay in the denominator of the primary outcome with no success, no
+  episode of it is executed, and the other preparations run
+  (``downstream_no_submission``, ``comparison_tally``). **A correction:** a
+  preparation of a study, named ``<arm>.<k>``, could not be frozen, because
+  a frozen bundle is labelled by letters, digits and ``-``; found by the CPU
+  acceptance before any sealed preparation existed.
+- **The provenance of shared knowledge** (:mod:`friday_agent.study`,
+  ``provenance_record`` of the driver): for what a learning task shared or
+  considered sharing, which role first proposed it, how verification
+  affected its scope, and whether a later task used it, compiled from the
+  cycle's own record and the runs' records at each boundary.
+
+The user's decision of 2026-11-27 17:44 (PROJECT.md D78), likewise before any
+session, registration or run of the study: "Apply the post-release tipping
+rule consistently across this study. [...] Keep final placement and handling
+quality as separate outcomes. [...] Implement this in a new evaluator version
+and preserve the historical evaluations as recorded."
+
+- **Evaluation version 8, one reading for the thing a task places**
+  (:func:`friday_agent.handling.score_handling_v8`): the placed thing is a
+  registration of its own (the thing; whether it ends upright or flat, with
+  the normal of the broad faces of a flat thing; the carrier of a thing put
+  into a part that slides), and a task that places nothing is given none.
+  The orientation reference of a release is the last control step before
+  the fingers begin to open, read from the fingers' own opening in the
+  public record; the tip is measured against gravity from that step to the
+  end of the registered settling after the fingers have opened; a tip of
+  the registered angle or more is a loss of control, and the final placement
+  is credited by itself. ``primary_outcome`` tells ``final_placement`` and
+  ``handling_quality`` apart beside ``primary``. With no such tip, version 8
+  is version 5, 6 (with a carrier) or 7 (a flat thing), effect for effect.
+  Versions 1 to 7 and every recorded evaluation stay as they are.
+- **What each task places, in the driver** (:mod:`friday_agent.cycle_core`,
+  :mod:`friday_agent.cycle_host`): a cycle registers it by task
+  (``scoring.placed``) and the sealed registration for the task of the
+  comparison; the driver writes it by plan for the operator's scorer
+  (``placed_write``, and with every batch of runs), refuses a run that was
+  scored with another placed thing than its task's or has no evaluation of
+  the registered version, and counts final placement and handling quality
+  apart in the tally of the comparison (over the runs that were executed;
+  unmeasured for a preparation with no runnable submission, whose starts
+  stay in the denominator of the primary outcome). A cycle also records
+  what is on record of the preferences its roles are told
+  (``learning_task.preferences_on_record``).
+
+The user's decision of 2026-11-27 19:12 (PROJECT.md D79), likewise before any
+session, registration or run of the study: "Please preregister and report
+both scoring readings on the same trajectories. Keep version 8 as the primary
+outcome. Add a sensitivity analysis in which release-phase tipping is
+measured and reported, but crossing the angle threshold alone does not fail
+handling quality. Keep every other requirement identical [...] Use the same
+release reference and observation window for both readings. Report the
+paired counts by task and arm, identify how many verdicts change solely
+because of the tipping rule [...] This requires no additional episodes."
+
+- **A second reading in every evaluation of version 8**
+  (``sensitivity``, :data:`friday_agent.handling.SENSITIVITY_READING`): the
+  same release, reference step, window and measured tip, every effect but
+  the one of the tip rule, and the verdict that follows. Version 8 stays the
+  primary reading and decides every count that was a count before;
+  ``primary_outcome`` tells handling quality and the primary outcome by the
+  second reading beside it, and an evaluation without it is not read.
+- **Both readings counted as pairs** (:func:`friday_agent.study.paired_readings`;
+  the driver's ``comparison_tally`` by preparation and by arm, and the
+  host-only step ``paired_readings`` by task, for the retention runs and by
+  arm). The runs whose verdict differs, which can only be by the tip rule,
+  are named with the tip their evaluation measured; that report is written
+  on the host's side beside the cycle's own record and is given to no role.
+- **A round the campaign names that is not run**
+  (:meth:`friday_agent.ledger.UsageLedger.record_round_not_run`, the
+  operator's ``round-not-run``): an entry of its own, after which the round
+  that follows is the next one. The paired test the campaign names as its
+  twenty-fourth round was skipped by its own terms when the library was
+  retained; nothing of it is rewritten.
+- **The terms of the study in the campaign** (``closed_loop.learning_study``
+  and the development clock's twenty-fifth to twenty-ninth rounds): the three
+  learning tasks in turn, the materials, the one version of the public
+  quality principles, the two readings, the sealed comparison with its
+  branches, the one conditional ablation, and the budget. Nothing in it
+  names the sealed goal, a reference value or a measurement.
+- **The top-drawer task from saved starts**
+  (``bowl-in-top-drawer-saved-collection``): the third learning task is run
+  from the benchmark's own saved starts like the first, because a start the
+  host sets up for a development trial is a file of saved states. The plan
+  of framework 0.12.0 that places things procedurally for a seed is
+  unchanged.
+- **Regression cases of a publication named task by task**
+  (``publication.regression.cases`` as a map): a later learning task checks
+  a candidate against the tasks before the study on their registered
+  validation starts and against the earlier learning tasks of the study on
+  their development starts. One label for every task, and none, are read as
+  before.
+
+Two changes made while the study ran, each recorded in an addendum to the
+registration of the cycle it was made in (the sources of the framework are
+part of the host's record of a cycle):
+
+- 2026-11-27 20:50, during the first learning task: the stop margin a cycle
+  gives the launcher of a session is counted from what formal work still
+  holds (:meth:`friday_agent.cycle_core.Core.stop_margin`). It was counted
+  from what is left of the authorization, which lies above that by the
+  diagnostic reserve, and the first session of the study was stopped at the
+  first line of its stream.
+- 2026-11-28, after the third learning task and before any sealed
+  preparation (the user's decision of 2026-11-28, PROJECT.md D80): the
+  launcher of an Actor session names the registered conditional diagnostic
+  the session belongs to (:func:`friday_agent.development.run_actor`,
+  ``diagnostic``; the command ``actor --diagnostic NAME``), so that the fresh
+  preparations of the conditional ablation are charged to the diagnostic
+  reserve as registered. The request of a role and the ledger held the field
+  already; the launcher of the Actor did not pass it. A session that names
+  none is formal work, as before.
+
+Version 0.33.0 (2026-11-29, in work) is the second version of the harness of
+a learning cycle, for a pilot of one question: whether the Curator can
+discover a shared subskill and have the same candidate verified in two tasks
+(the user's instructions of 2026-11-29, PROJECT.md D82, after a read-only
+review of the harness, docs/agents/agent-b.md B-0130 and B-0131). Everything
+it adds is behind one registration, ``cycle_harness: 2``, with version 5 of
+the Actor's harness; a cycle that does not name it runs as 0.32.0 ran it, and
+no earlier text, record or evaluation is changed. An episode still runs a
+frozen snapshot and calls no model.
+
+- **Two public principles, numbered** (:mod:`friday_agent.quality_principles`,
+  version 2): the stable state the goal requires at the end, and control of
+  what is handled with protection of the surroundings throughout, the second
+  closing with the registered distinction between tilt in a controlled carry
+  and an uncontrolled tip. Version 1 stays what the study was told.
+- **Quality answers on request** (:mod:`friday_agent.quality_feedback`): a
+  session of any role may leave ``quality_requests.json`` beside its
+  hand-over, naming runs it was given, or the runs made next with what it
+  hands over, and a principle. The host answers by a fixed rule from the
+  evaluation it holds (``met``, ``violated``, ``undetermined``; a run that
+  is not valid is not assessed), tells the primary reading, and keeps the
+  second registered reading beside it on the host. An answer is given to
+  later sessions that are handed the run (``quality.md``); why a role asked
+  stays on the host. No threshold, measurement or remedy is told.
+- **The Proposer chooses what to investigate after a success**
+  (:mod:`friday_agent.learning_cycle`): a trigger of its own when nothing
+  else holds (``review_after_success``), the latitude said whatever called
+  it, the part of the table the host's check applies made visible as
+  offsets from the things a place is given by, and the questions it cannot
+  express kept with the limitation that stops each (``unexpressed``). The
+  frozen code runs a trial first; the Actor is opened for a counterexample
+  only (the task not completed, a step otherwise than predicted, a principle
+  answered ``violated``), with the look at the start of the trial; when the
+  frozen code handles the trial, what that establishes is put on record.
+  A revision says which runs motivated each change and what it predicts,
+  recorded before any run of it.
+- **The development history** (:mod:`friday_agent.history`): at each of its
+  decisions the Curator is given one index, rebuilt from the host's records,
+  of every authorized development run of every registered task, every
+  question with what became of it (run, refused, not valid, not run), every
+  revision, and every candidate with the host's decision as one word.
+  Publication runs and sealed tests are no part of it. What a hand-over
+  cites of what it was given is recorded on the host.
+- **The same frozen candidate on two task copies**
+  (:mod:`friday_agent.cycle_core`, :mod:`friday_agent.cycle_curation`,
+  :mod:`friday_agent.adapter_record`): an entry no record ran is named
+  ``untested`` and says what would change the Curator's mind; an adaptation
+  is of the part of any registered task, one Actor session for one task, on
+  a copy, the part that runs now kept; the host records what each copy
+  changed and what the part supplies to the candidate; and a run of a check
+  returns the program's own check of the effect apart from the independent
+  evaluator's observations (completion and each principle), with every
+  skill the run executed.
+- **The allowance** (:mod:`friday_agent.campaign`): the cumulative ceiling
+  is 33,000,000 tokens, 31,000,000 for formal work and 2,000,000 for
+  registered diagnostics, one more amendment on the same ledger with every
+  earlier charge retained.
+- **A response-limit observer** (:mod:`friday_agent.roles`): what the
+  launcher can see of a session that reaches the client's limit of one
+  response is logged and warned of at each retry boundary; no session is
+  stopped by it.
+
+Version 0.33.1 (2026-11-29) is what the user's instruction that started the
+pilot changed in the second version of the cycle's harness, before any
+session of it ("Please register and run the pilot", 2026-11-29 19:36 CST;
+PROJECT.md D83). Nothing of a cycle without ``cycle_harness: 2`` changes.
+
+- **The two principles in the user's words of that instruction**
+  (:mod:`friday_agent.quality_principles`, version 2): the lines version 2
+  was first drafted with were told to no session and are kept beside them.
+- **The ring is released when the independent round is over**
+  (:meth:`friday_agent.cycle_core.Core.round_over`): "Once that work is
+  complete, release its actual unused balance to the Curator pilot." The
+  release is put on record with what was used and what was not.
+- **The return of the final results is budgeted for**: the Curator's first
+  session leaves a return when the registration says so
+  (``left_for_later_tokens.curator``), and an adaptation leaves the return
+  and every adaptation still to be made.
+- **A run of the current code the Actor has not seen** is read by the
+  counterexample rule also when the Proposer proposes no trial, and a
+  revision records which of the runs it names are trials of the Proposer.
+- **A candidate the Curator revises after the adaptations** is registered,
+  recorded as awaiting validation, and not run: the cycle stops there.
+- **The development history** says what a session proposed apart from what
+  the runs established.
+
+Version 0.33.2 (2026-11-29) is one rule more of the second version of the
+cycle's harness (the user's instruction of 2026-11-29 23:54 CST, PROJECT.md
+D84): the answers to what a session of the Curator asked about quality at
+its hand-over are returned to a session of the Curator before its decision
+is final, while a return is left, whatever the answers say
+(:meth:`friday_agent.cycle_core.Core.answers_undelivered`,
+``answers_to_return`` and ``answers_returned`` in the record). A hand-over
+taken before the rule existed is reopened by a step of its own
+(:meth:`friday_agent.cycle_curation.Curation.answers_return`). The text of
+the return says that an answer is about a whole run, in the user's words.
+And a correction: the copy of a task's part that a session of the Curator is
+given no longer holds the file of what the Actor asked of the host about
+quality (0.33.0 and 0.33.1 copied it with the part, so the Curator's session
+of the pilot could read the Actor's two reasons); the preparation of a
+Proposer's or a Curator's workspace now stops when a reason another role
+gave for a request is found in it.
+
+Version 0.34.0 (2026-11-30) is a change of the Actor's harness, and of
+nothing a role wrote (the user's instruction of 2026-11-30, PROJECT.md D86:
+"Extend the existing trajectory-tracking protection to ordinary motion").
+Every joint path that is sent is cut to the pace of the arm when it is sent
+and followed by what the joints are measured to do
+(:mod:`friday_agent.tracking`):
+
+- **What was audited.** The pace of 0.19.1 held only for a path the checking
+  planner issued or validated, and such a path was sent open loop. The line
+  of ``move_to_pose`` without a strategy (upstream's inverse kinematics and
+  pieces of up to 0.05 rad, one a control step), the servo of
+  ``move_to_joints`` and of ``go_home``, and a trajectory a program built
+  were sent as upstream sends them. The arm cannot follow those: its joints
+  run at their limits one by one and the hand leaves the line. A skill that
+  tries again, or falls back from a refused plan to ``move_to_pose``, took
+  that route.
+- **What is sent now.** ``execute_trajectory`` (the adapter's loop is
+  Friday's own), and with it ``move_to_pose``; ``move_to_joints`` (the
+  straight line to the target in place of the servo), and with it
+  ``go_home``. A point is asked while the measured joints are within
+  0.04 rad of the one before; the same point is asked again while they lag;
+  nothing further is sent when the lag has not come down over eight waiting
+  steps or the control steps of the call are used up. The result then is a
+  ``timeout`` whose details name the reason (``tracking_stalled``,
+  ``tracking_budget``; ``joint_convergence_timeout`` for the budget of
+  ``move_to_joints``) and carry the measured joint positions and the piece
+  of the path that was left. A cancellation by a monitor and the end of the
+  episode reach the program as before.
+- **What is recorded.** A row ``motion_tracking`` for every path that was
+  followed, ``tracking`` (and the steps waited) in the row of its action and
+  in the row of a trajectory, and how paths are sent in the row of the
+  reset. ``checked_path`` is what it was: tracking says whether the arm was
+  on the path, not whether the path was free, and the two are told apart.
+- **What a path costs.** More control steps than before: its points at
+  0.005 rad a step, and the steps the arm was waited for.
+- ``tracking=False`` builds the adapter with upstream's loop and servo, as
+  every version before this one sent them, for a comparison on one state.
+  The single ``step``, the gripper tools and ``move_synchronized`` are
+  untouched.
 """
 
-FRAMEWORK_VERSION = "0.31.0"
+FRAMEWORK_VERSION = "0.34.0"
 
 __all__ = ["FRAMEWORK_VERSION"]

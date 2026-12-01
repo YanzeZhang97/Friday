@@ -433,7 +433,7 @@ def reach(delta):
     return move_to_joints(target)
 
 def there_and_back():
-    out = reach(0.05)
+    out = reach(0.02)
     back = go_home()
     return out.ok and back.ok
 
@@ -467,9 +467,11 @@ def test_the_public_record_says_which_functions_of_the_program_made_each_call(tm
         "call_origin",
         "call_origin",
         *["step"] * 4,
+        "motion_tracking",  # framework 0.34.0: every path that was followed is a row, before the row of its action
         "action_execution",  # framework 0.21.2: every action ends with a row of its own
         "call_origin",
         *["step"] * 4,
+        "motion_tracking",
         "action_execution",
         "program_end",
         "episode_end",

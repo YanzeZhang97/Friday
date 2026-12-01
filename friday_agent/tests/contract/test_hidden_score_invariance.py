@@ -32,7 +32,7 @@ def _without_durations(value):
 
 
 def _episode(tmp_path, success_from_step, monitored):
-    monitors = ((spec_for({"min_frames": 3, "angle_rad": 0.05}), declare_monitor(PROGRESS_MONITOR)),) if monitored else ()
+    monitors = ((spec_for({"min_frames": 3, "angle_rad": 0.02}), declare_monitor(PROGRESS_MONITOR)),) if monitored else ()
     rig = Rig(tmp_path, monitors=monitors, env_options={"success_from_step": success_from_step})
     return rig, run_program(rig, BRANCHING)
 

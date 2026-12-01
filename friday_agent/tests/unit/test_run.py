@@ -22,18 +22,18 @@ from support import (
     valid_spec,
 )
 
-# Four control steps of 0.0125 rad on the first joint.
+# Four control steps of 0.005 rad on the first joint: the pace of a path that is sent (framework 0.34.0).
 MOVE = """
 state = get_robot_state()
 target = list(state.joint_positions["primary"])
-target[0] = target[0] + 0.05
+target[0] = target[0] + 0.02
 moved = move_to_joints(target)
 print("moved", moved.ok)
 result = {"moved": moved.ok, "steps": moved.steps_executed}
 """
 # Eight steps: far enough from the first target that upstream's joint tolerance (0.01 rad)
 # does not end both moves on the same step.
-OTHER_MOVE = MOVE.replace("0.05", "0.1")
+OTHER_MOVE = MOVE.replace("0.02", "0.04")
 
 MONITOR = """
 def monitor(public_observation, action_intent, public_receipt, short_term_state):
@@ -54,7 +54,8 @@ NAME = "joint_progress"
 
 
 def _monitored(tmp_path, **spec_changes) -> Rig:
-    spec = valid_spec(**{"window_and_conditions": {"min_frames": 3, "angle_rad": 0.02}, **spec_changes})
+    # The angle is passed on the second of the four steps of MOVE (0.005 rad a step), so that the third frame is its last step.
+    spec = valid_spec(**{"window_and_conditions": {"min_frames": 3, "angle_rad": 0.008}, **spec_changes})
     return Rig(tmp_path, monitors=((spec, declare_monitor(MONITOR)),))
 
 
@@ -85,8 +86,9 @@ def test_an_episode_runs_one_program_and_records_how_it_ended(tmp_path):
         "recoveries_used": 0,
     }
     # Framework 0.21.2: the action the program made is a row of its own, written when it ended.
-    assert [row["record"] for row in rig.recorder.rows] == ["reset", "event", *["step"] * 4, "event", "event", "event"]
-    assert [row["event"] for row in rig.recorder.events] == ["run_manifest", "action_execution", "program_end", "episode_end"]
+    # Framework 0.34.0: the path the action followed is a row too, written before the row of the action.
+    assert [row["record"] for row in rig.recorder.rows] == ["reset", "event", *["step"] * 4, "event", "event", "event", "event"]
+    assert [row["event"] for row in rig.recorder.events] == ["run_manifest", "motion_tracking", "action_execution", "program_end", "episode_end"]
     action = _events(rig, "action_execution")[0]
     assert (action["action"], action["steps"], action["outcome"], action["checked_path"]) == ("move_to_joints", 4, "completed", False)
     program = _events(rig, "program_end")[0]
@@ -113,6 +115,7 @@ def test_a_monitored_run_ends_on_the_confirmed_declaration_of_its_monitor(tmp_pa
     assert [row["event"] for row in rig.recorder.events] == [
         "run_manifest",
         "monitor_request",
+        "motion_tracking",  # framework 0.34.0: the path of that action, which was followed to its end
         "action_execution",  # framework 0.21.2: the action the declaration came in, told as ended by the episode
         "program_end",
         "episode_end",
@@ -343,7 +346,7 @@ def test_a_record_that_cannot_be_written_invalidates_that_episode_only(tmp_path)
     assert [failure["kind"] for failure in report.host_failures] == ["public_record_failed"]
     assert report.sealed["termination_reason"] == "host_fault"
     # The row of the action was written before the row that failed (framework 0.21.2).
-    assert [row["event"] for row in rig.recorder.events] == ["run_manifest", "action_execution", "episode_end"]
+    assert [row["event"] for row in rig.recorder.events] == ["run_manifest", "motion_tracking", "action_execution", "episode_end"]
     assert rig.sink.final == {"task_success": False, "native_steps": 6}
     assert tells_nothing_of_the_record(rig.recorder.rows, report.sealed, report.invalid_reasons)
 
@@ -521,7 +524,7 @@ def test_under_the_planner_the_origin_of_a_call_names_the_functions_of_the_model
         (3, "get_robot_state", looked),
     ]
     # Every control step of the episode was sent for the call that the skill's `execute` made through `turn`.
-    assert len(rig.recorder.steps) == 4 and {row["call_index"] for row in rig.recorder.steps} == {2}
+    assert len(rig.recorder.steps) == 10 and {row["call_index"] for row in rig.recorder.steps} == {2}  # 0.05 rad at 0.005 rad a step
 
 
 def _ended_by_the_budget(tmp_path) -> Rig:

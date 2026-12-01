@@ -73,6 +73,109 @@ What stays limited: one change for each thing (a second change of the same thing
 that goes on moving from where the host left it is measured against that pose like any standing thing; of a thing the
 host did not name only the first effect of each kind has a step, as in version 4, so a later effect of the same kind
 behind an undecided one is not told apart.
+
+Version 6 (framework 0.32.0; the user's decision of 2026-11-26, PROJECT.md D73, decision 2): version 5's reading with
+one thing measured in the frame of the part that carries it.
+
+A task may put a thing into a part that slides (a bowl into a drawer), and the drawer may be left open or pushed shut:
+"After release, measure bowl displacement relative to the drawer." Versions 4 and 5 know of no drawer, so a bowl that
+rides in a closing drawer reads as a standing thing displaced. Version 6 is given a registered *carrier*: the thing,
+the joint the part slides on, where the part goes in the world for one unit of that joint (a horizontal unit vector),
+and how the record says the thing is inside the part (the benchmark's own goal holds at the step, which the host's
+record keeps as the reward of every step). The joint is read from the simulator's state in the host's record.
+
+* Over every control step at whose both ends the thing was inside the part, the part's movement is taken out of the
+  thing's position before its standing displacement is measured. So a thing that rides with the part has not moved;
+  one that slides in it has moved by how far it slid; one that stays where it was in the world while the part moves
+  under it has moved by as much as the part did; and a thing outside the part is measured in the world as before.
+* Nothing else changes. Tilt and toppling while standing, a drop, a thing still in the hand, and the conditions at the
+  end (released, at rest in the world, upright) are version 5's, and so is every other thing: what the robot's hand or
+  the moving part does to the thing or to a bystander shows as displacement or tilt of that thing.
+
+The part itself is not a tracked body: how hard it was shut is not measured. With no carrier movement while the thing
+is inside, version 6 is version 5, effect for effect. It uses the registered reference of version 4 and adds the
+carrier as a registration of its own; it writes ``handling.v6.json`` and touches no earlier file.
+
+Version 7 (framework 0.32.0; the user's revision of 2026-11-27, PROJECT.md D76): version 5's reading with one thing
+read *flat against gravity* once it has been handled.
+
+A task may set a flat box on a plate, and "either broad face of the box may rest on the plate". Versions 4 and 5 read
+a handled thing's orientation against how it stood at the start, so a box set down on its other broad face reads as
+turned over. Version 7 is given a registered *flat thing*: the thing, and the direction, in the thing's own frame, of
+the normal of its two broad faces. Its **flatness** at a control step is the angle between that normal and the
+vertical, whichever way the normal points (0 degrees on either broad face, 90 on an edge).
+
+* Until its first handling phase the thing is a standing bystander like any other, read against how it stood at the
+  start: a knock before the grasp stays a knock.
+* From its first handling phase on, wherever versions 4 and 5 read the tilt of a standing thing or ask whether it is
+  upright at the end, version 7 reads its flatness against the same registered reference. So a box that stands on an
+  edge after its release is tilted or toppled while standing, and one that is not flat at the end is
+  ``not_flat_at_the_end``. A thing that is released, at rest and flat at the end is *released flat and stable*.
+* While it is handled the tilt is measured and reported and is no effect by itself, as before; a drop is.
+* **A tip after the release is scored apart from the final placement** (the user's decision of 2026-11-27, PROJECT.md
+  D77). The reference is the orientation at the release, and the release begins when the fingers begin to open:
+  how far the thing tipped is the largest angle between its normal at a step from then to the end of the release's
+  settling and its normal at the last step before the opening began (the orientation it was held in). A tip of the
+  registered angle (the tilt reference) or more is a *loss of control* (``tipped_after_release``), an effect: the
+  episode does not meet the handling-quality requirement. Whether the thing then ends released, at rest and flat is
+  told by itself, and when it does *the final placement is credited* although control was lost. After the settling
+  the existing rules read the thing as a standing one. (The first form of this measurement took the orientation when
+  the fingers had opened; on the simulator a box let go leaning fell flat while they were still opening, and it
+  read no tip.)
+
+Every measurement of versions 4 and 5 stays in the output beside it, the original tilt among them. Every other thing
+is read as version 5 reads it. Version 7 uses the registered reference of version 4, adds the flat thing as a
+registration of its own, writes ``handling.v7.json`` and touches no earlier file.
+
+Version 8 (framework 0.32.0; the user's decision of 2026-11-27 17:44, PROJECT.md D78): one reading for *the thing a
+task places*, whatever the task, with a tip after its release scored apart from its final placement.
+
+"Apply the post-release tipping rule consistently across this study. Use it for the cream cheese box in T1.5 and the
+bowl in T1, T2 and the sealed task, with the same host-side angle threshold and settling interval across comparison
+arms. Keep final placement and handling quality as separate outcomes. A bowl that tips after release and rocks back
+upright can receive final-placement credit while failing handling quality." Versions 5 and 6 have no such rule (a
+bowl let go leaning that rocks back upright reads clean), and version 7 has it for a flat thing only. Version 8 is
+given a registered *placed thing*: the thing, how it has to end (``upright``: against how it stood at the start, as
+versions 4 to 6 read it; ``flat``: flat against gravity on either broad face, with the normal of those faces, as
+version 7 reads it) and, when the task puts it into a part that slides, that part's joint, axis and inside-rule (the
+carrier of version 6, read the same way). A task that places nothing is given none, and is read as version 5 reads it.
+
+* **The release, as it can be observed.** The fingers' own opening in the public record says when a grasp ends
+  (:func:`grasps`). The orientation reference of a release is the thing's orientation at *the last control step before
+  the fingers begin to open*: how it was held. The tip is measured from that step, through the opening of the fingers,
+  to the end of the registered settling after the fingers have opened (``release_settle_steps``), which is where the
+  thing's handling phase ends. A reference taken when the fingers had opened missed a thing that fell while they were
+  opening.
+* **The tip is measured against gravity.** Take the direction, in the thing's own frame, that pointed straight up at
+  the reference step. The tip at a later step is the angle between where that direction points then and the vertical
+  (:func:`tip_from`). So a thing that turns about the vertical as a whole has not tipped, however it was held; one that
+  was let go leaning and came upright has tipped by how far it leaned; and nothing of the thing's shape is asked.
+  (Version 7 took the angle between the two normals of a flat thing. The two agree for a thing that tips about a
+  horizontal axis, and differ for a leaning thing that spins; version 7 stays as it is.)
+* **A tip of the registered angle (the tilt reference) or more is a loss of control** (``tipped_after_release``), an
+  effect of the placed thing: the episode does not meet the handling-quality requirement. Whether the thing then ends
+  released, at rest and upright (or flat) is told by itself, and when it does *the final placement is credited*
+  although control was lost. :func:`primary_outcome` tells the two apart: ``final_placement`` (the benchmark's goal at
+  the end, and the thing released, at rest and upright or flat), ``handling_quality`` (the verdict is clean) and
+  ``primary`` (both).
+* After the settling the existing rules read the thing as a standing one, and drops, displacement, a thing still in
+  the hand and every other thing are read as before. The tip of every other thing the robot let go of is measured the
+  same way and told beside it (``tipped_after_release_deg_of_every_released_thing``); it is scored by the rules that
+  thing had, and is no effect.
+* **A second reading of the same record is registered beside it** (the user's decision of 2026-11-27 19:12,
+  PROJECT.md D79: "Please preregister and report both scoring readings on the same trajectories. Keep version 8 as the
+  primary outcome. Add a sensitivity analysis in which release-phase tipping is measured and reported, but crossing
+  the angle threshold alone does not fail handling quality. Keep every other requirement identical, including drops,
+  disturbances, stable release and the required final pose. Use the same release reference and observation window for
+  both readings."). ``sensitivity`` in the evaluation: the same release, reference step, window and measured tip,
+  every effect but ``tipped_after_release``, and the verdict that follows; ``differs_by_the_tip_rule_alone`` says
+  whether the two verdicts differ, which they can only by that one effect. :func:`primary_outcome` tells handling
+  quality and the primary outcome by it under ``sensitivity``; the final placement is the same in both.
+
+With no tip of the registered size, version 8 is version 5 for a thing that ends upright, version 6 when it has a
+carrier and version 7 for a flat thing, effect for effect. It uses the registered reference of version 4 and adds no
+reference value, takes the placed thing as a registration of its own, writes ``handling.v8.json`` and touches no
+earlier file: every recorded evaluation stays what it was.
 """
 
 from __future__ import annotations
@@ -86,6 +189,8 @@ from typing import Any
 import numpy as np
 
 from friday_agent import disturbance as earlier
+from friday_agent.host_record import HOST_RECORD
+from friday_agent.motion_score import motion_series
 
 HANDLING_FILE = "handling.v4.json"
 # A reading of the gripper's opening that changes by less than this share of ``grasp_opening_change`` over a control
@@ -162,14 +267,20 @@ def _phases(told: Mapping[str, Any], found: Sequence[Mapping[str, Any]], referen
 def _by_phase(told: Mapping[str, Any], phases: Sequence[Mapping[str, Any]], reference: Mapping[str, Any], dt: float | None, pose: Mapping[str, Any]) -> dict[str, Any]:
     steps = told["series"]["public_steps"]
     tilt = np.asarray(told["series"]["tilt_deg"], dtype=np.float64)
-    positions = np.stack(pose["position"])
+    # Version 6: a thing that rests inside a registered sliding part is measured where it is in that part's frame.
+    positions = np.stack(pose["standing_position"] if "standing_position" in pose else pose["position"])
     handled = np.zeros(len(steps), dtype=bool)
     for phase in phases:
         handled |= np.array([phase["from_step"] <= step <= phase["to_step"] for step in steps])
     standing = ~handled
     # Standing: tilt against how it stood at the start; displacement against where it stood when the phase began.
-    tilted = earlier._first(list(standing & (tilt >= reference["tilt_disturbed_deg"])), steps)
-    toppled = earlier._first(list(standing & (tilt >= reference["tilt_toppled_deg"])), steps, run=int(reference["toppled_consecutive_steps"]))
+    # Version 7: a registered flat thing is read flat against gravity from its first handling phase on.
+    stood = tilt
+    if "flat_deg" in pose and phases:
+        first = min(phase["from_step"] for phase in phases)
+        stood = np.where(np.array(steps) >= first, np.asarray(pose["flat_deg"], dtype=np.float64), tilt)
+    tilted = earlier._first(list(standing & (stood >= reference["tilt_disturbed_deg"])), steps)
+    toppled = earlier._first(list(standing & (stood >= reference["tilt_toppled_deg"])), steps, run=int(reference["toppled_consecutive_steps"]))
     moved, displaced, origin = 0.0, None, None
     for index in range(len(steps)):
         if not standing[index]:
@@ -191,7 +302,7 @@ def _by_phase(told: Mapping[str, Any], phases: Sequence[Mapping[str, Any]], refe
             "time_at_or_above_the_tilt_reference_s": None if dt is None or not handled.any() else float(over * dt),
         },
         "while_standing": {
-            "peak_tilt_deg": float(tilt[standing].max()) if standing.any() else None,
+            "peak_tilt_deg": float(stood[standing].max()) if standing.any() else None,
             "largest_displacement_m": moved,
             "tilted_at_step": tilted,
             "toppled_at_step": toppled,
@@ -217,7 +328,8 @@ def _object_v4(told: dict[str, Any], phases: Sequence[Mapping[str, Any]], refere
         effects.append("dropped")
     released_well = None
     if was_handled:
-        upright = told["tilt_at_end_deg"] < reference["tilt_disturbed_deg"]
+        # Version 7: for a registered flat thing "upright" is flat against gravity, on either broad face.
+        upright = (float(pose["flat_deg"][-1]) if "flat_deg" in pose else told["tilt_at_end_deg"]) < reference["tilt_disturbed_deg"]
         released_well = bool(not in_hand and release["verdict"] == "released" and told["at_rest_at_end"] and upright)
         if in_hand:
             effects.append("in_the_hand_at_the_end")
@@ -277,13 +389,33 @@ def score_handling(host_directory: Path | str, public_directory: Path | str, ref
 
 
 def primary_outcome(score: Mapping[str, Any], *, goal_at_end: bool, moved: str) -> dict[str, Any]:
-    """The primary outcome of a run of a task that moves ``moved`` onto something: goal, release, protection."""
-    released = moved in score["released_upright_and_stable"]
-    return {
+    """The primary outcome of a run of a task that moves ``moved`` onto something: goal, release, protection.
+
+    Of an evaluation of version 8 with a placed thing the two outcomes are told apart beside it: ``final_placement``
+    (the goal at the end, and the thing released, at rest and upright or flat) and ``handling_quality`` (the verdict
+    is clean: no effect, no loss of control, nothing undecided). ``primary`` is both. ``sensitivity`` tells handling
+    quality and the primary outcome by the second registered reading of the same record, in which the tip of the
+    release is measured and reaching the registered angle is by itself no effect; the final placement is one.
+    """
+    placed = score.get("placed") if score.get("evaluation_version") == 8 else None
+    if placed is not None and placed["thing"] != moved:
+        raise ValueError(f"the primary outcome is asked of {moved!r}, and {placed['thing']!r} was registered as placed")
+    flat = (score.get("flat") or {}).get("thing") == moved or (placed is not None and placed["ends"] == "flat")
+    released = moved in score["released_flat_and_stable" if flat else "released_upright_and_stable"]
+    told = {
         "goal_at_end": bool(goal_at_end),
-        "moved_thing_released_upright_and_stable": released,
+        ("moved_thing_released_flat_and_stable" if flat else "moved_thing_released_upright_and_stable"): released,
         "objects_protected_throughout": bool(score["clean"]),
-        "primary": bool(goal_at_end and released and score["clean"]),
+    }
+    primary = bool(goal_at_end and released and score["clean"])
+    if placed is None:
+        return {**told, "primary": primary}
+    second = score.get("sensitivity")
+    if not isinstance(second, Mapping) or second.get("reading") != SENSITIVITY_READING:
+        raise ValueError("the evaluation has no sensitivity reading beside the primary one: it is scored again before it is read")
+    return {
+        **told, "final_placement": bool(goal_at_end and released), "handling_quality": bool(score["clean"]), "primary": primary,
+        "sensitivity": {"handling_quality": bool(second["clean"]), "primary": bool(goal_at_end and released and second["clean"])},
     }
 
 
@@ -408,7 +540,14 @@ def _named_v5(
 
 
 def score_handling_v5(
-    host_directory: Path | str, public_directory: Path | str, reference: Mapping[str, Any], changes: Sequence[Mapping[str, Any]] | None = None, *, write: bool = True
+    host_directory: Path | str,
+    public_directory: Path | str,
+    reference: Mapping[str, Any],
+    changes: Sequence[Mapping[str, Any]] | None = None,
+    *,
+    write: bool = True,
+    _standing: Mapping[str, Sequence[Any]] | None = None,
+    _flat: Mapping[str, Sequence[float]] | None = None,
 ) -> dict[str, Any]:
     """Version 5's evaluation of one episode: version 4's with the host's own changes taken apart.
 
@@ -416,6 +555,9 @@ def score_handling_v5(
     ``pose_after``; None reads them from the host's summary of the episode (:func:`host_changes_on_record`). The
     reference is the registered one of version 4. ``handling.v5.json`` beside the host's record when ``write``; no
     other file is touched.
+
+    ``_standing`` is version 6's: by thing, the positions its standing displacement is measured at. ``_flat`` is
+    version 7's: by thing, its flatness against gravity at every public control step.
     """
     missing = [name for name in REFERENCE_FIELDS_V4 if name not in reference]
     if missing:
@@ -432,6 +574,10 @@ def score_handling_v5(
     settle_steps = public_reset["steps_charged_at_reset"]
     openings = earlier.gripper_openings(public)
     poses = earlier.object_poses(host_directory, settle_steps=settle_steps, task_objects=())
+    for name, positions in (_standing or {}).items():
+        poses[name] = {**poses[name], "standing_position": list(positions)}
+    for name, series in (_flat or {}).items():
+        poses[name] = {**poses[name], "flat_deg": [float(value) for value in series]}
     found = grasps(openings, float(reference["grasp_opening_change"]))
     by_object: dict[str, Mapping[str, Any]] = {}
     for change in changes:
@@ -502,19 +648,559 @@ def score_handling_v5(
     return score
 
 
+# ------------------------------------------------------------------------------- version 6
+HANDLING_FILE_V6 = "handling.v6.json"
+CARRIER_FIELDS = ("thing", "joint", "axis_xyz", "inside_when")
+INSIDE_WHEN = ("the_benchmark_goal_holds",)
+_JUDGED = ("handled", "released_upright_and_stable", "effects", "undecided", "verdict", "clean")
+
+
+def goal_held(host_directory: Path | str, *, settle_steps: int) -> list[bool]:
+    """Whether the benchmark's goal held at every public control step, from the host's record (its reward at the step).
+
+    Public step 0 is the state the program started in; the reset itself has no reward, and the goal does not hold there.
+    """
+    held = {0: False}
+    for row in earlier.read_rows(Path(host_directory), HOST_RECORD):
+        if row["record"] == "step" and row["step"] >= settle_steps:
+            reward = row.get("reward")
+            held[row["step"] - settle_steps] = bool(type(reward) in (int, float) and reward > 0)
+    return [held[step] for step in sorted(held)]
+
+
+def carried_positions(positions: Sequence[Any], inside: Sequence[bool], slide: Sequence[float], axis: Sequence[float]) -> list[np.ndarray]:
+    """Where a thing is measured at each control step when what its carrier did is taken out.
+
+    ``slide`` is the carrier's joint and ``axis`` where the carrier goes in the world for one unit of it. The
+    carrier's movement over a control step is taken out of the thing's position when the thing was inside the carrier
+    at both ends of that step, and only then: a thing that rides with the carrier stays where it was, one that stays
+    behind while the carrier moves under it has moved by as much, and a thing outside the carrier is measured in the
+    world.
+    """
+    axis = np.asarray(axis, dtype=np.float64)
+    taken_out = 0.0
+    measured = [np.asarray(positions[0], dtype=np.float64)]
+    for index in range(1, len(positions)):
+        if inside[index - 1] and inside[index]:
+            taken_out += float(slide[index]) - float(slide[index - 1])
+        measured.append(np.asarray(positions[index], dtype=np.float64) - axis * taken_out)
+    return measured
+
+
+def _carrier_problems(carrier: Mapping[str, Any]) -> list[str]:
+    if set(carrier) != set(CARRIER_FIELDS):
+        return [f"a carrier names exactly {', '.join(CARRIER_FIELDS)}"]
+    problems = []
+    if type(carrier["thing"]) is not str or not carrier["thing"]:
+        problems.append("the carrier's thing is a name")
+    if type(carrier["joint"]) is not str or not carrier["joint"]:
+        problems.append("the carrier's joint is a name")
+    axis = carrier["axis_xyz"]
+    if not isinstance(axis, Sequence) or isinstance(axis, str) or len(axis) != 3 or any(type(value) not in (int, float) for value in axis):
+        problems.append("the carrier's axis is three numbers")
+    else:
+        if abs(float(np.linalg.norm(axis)) - 1.0) > 1e-6:
+            problems.append("the carrier's axis is a unit vector")
+        elif abs(float(axis[2])) > 1e-6:
+            problems.append("the carrier's axis is horizontal: a sliding part that goes up or down is not read by version 6")
+    if carrier["inside_when"] not in INSIDE_WHEN:
+        problems.append(f"inside_when is one of {', '.join(INSIDE_WHEN)}")
+    return problems
+
+
+def score_handling_v6(
+    host_directory: Path | str,
+    public_directory: Path | str,
+    reference: Mapping[str, Any],
+    carrier: Mapping[str, Any],
+    changes: Sequence[Mapping[str, Any]] | None = None,
+    *,
+    slide: Sequence[float] | None = None,
+    inside: Sequence[bool] | None = None,
+    write: bool = True,
+) -> dict[str, Any]:
+    """Version 6's evaluation of one episode: version 5's, with one thing measured in the frame of the part that carries it.
+
+    ``carrier`` is registered on the host's side before the runs it scores: the ``thing`` (the one the task puts into
+    the part), the ``joint`` the part slides on, ``axis_xyz`` (where the part goes in the world for one unit of the
+    joint, a horizontal unit vector) and ``inside_when`` (how the record says the thing is inside the part: the
+    benchmark's own goal holds). ``slide`` and ``inside`` are the joint and that flag at every public control step;
+    None reads them from the host's record. The reference is the registered one of version 4, and ``changes`` are the
+    host's own changes as for version 5. ``handling.v6.json`` beside the host's record when ``write``; no other file
+    is touched, and versions 4 and 5 over the same record are told beside it.
+    """
+    problems = _carrier_problems(carrier)
+    if problems:
+        raise ValueError("the carrier of version 6: " + "; ".join(problems))
+    host_directory = Path(host_directory)
+    public_reset, _ = earlier._control_dt(earlier.read_rows(public_directory, earlier.PUBLIC_RECORD))
+    settle_steps = public_reset["steps_charged_at_reset"]
+    poses = earlier.object_poses(host_directory, settle_steps=settle_steps, task_objects=())
+    thing = carrier["thing"]
+    if thing not in poses:
+        raise ValueError(f"the carrier names {thing!r}, which is not an object of the record")
+    samples = len(poses[thing]["public_steps"])
+    if slide is None:
+        slide = motion_series(host_directory, {"joint": carrier["joint"], "unit": "m", "sign": 1}, settle_steps=settle_steps)["q"]
+    if inside is None:
+        inside = goal_held(host_directory, settle_steps=settle_steps)
+    if len(slide) != samples or len(inside) != samples:
+        raise ValueError("the carrier's joint and whether the thing is inside are told at every public control step of the record")
+    inside = [bool(flag) for flag in inside]
+    slide = [float(value) for value in slide]
+    measured_at = carried_positions(poses[thing]["position"], inside, slide, carrier["axis_xyz"])
+    plain = score_handling_v5(host_directory, public_directory, reference, changes, write=False)
+    carried = score_handling_v5(host_directory, public_directory, reference, changes, write=False, _standing={thing: measured_at})
+    objects = plain["objects"]
+    for name, told in objects.items():
+        told["version_6"] = carried["objects"][name]["version_5"]
+    both = [index for index in range(1, samples) if inside[index - 1] and inside[index]]
+    score = {
+        "evaluation_version": 6,
+        "reference": dict(reference),
+        "carrier": {
+            **{key: carrier[key] for key in CARRIER_FIELDS},
+            "steps_inside": int(sum(inside)),
+            "slid_while_the_thing_was_inside_m": float(sum(abs(slide[index] - slide[index - 1]) for index in both)),
+            "largest_slide_from_the_start_m": float(max(abs(value - slide[0]) for value in slide)),
+        },
+        "control_steps": plain["control_steps"],
+        "control_dt_s": plain["control_dt_s"],
+        "gripper_openings_read": plain["gripper_openings_read"],
+        "grasps": plain["grasps"],
+        "host_changes": plain["host_changes"],
+        "objects": objects,
+        **{key: carried[key] for key in _JUDGED},
+        # The readings of versions 5 and 4 over the same record, beside it: no part carries anything there.
+        "version_5": {"evaluation_version": 5, **{key: plain[key] for key in _JUDGED}},
+        "version_4": plain["version_4"],
+        "version_3": plain["version_3"],
+    }
+    if write:
+        earlier._private_json(host_directory / HANDLING_FILE_V6, score)
+    return score
+
+
+# ------------------------------------------------------------------------------- version 7
+HANDLING_FILE_V7 = "handling.v7.json"
+FLAT_FIELDS = ("thing", "normal_xyz")
+TIPPED_AFTER_RELEASE = "tipped_after_release"
+
+
+def _in_world(quaternion_xyzw: Sequence[float], axis: Sequence[float]) -> np.ndarray:
+    """A direction of a thing's own frame in the world, from its quaternion in (x, y, z, w)."""
+    x, y, z, w = np.asarray(quaternion_xyzw, dtype=np.float64) / np.linalg.norm(quaternion_xyzw)
+    rotation = np.array([
+        [1 - 2 * (y * y + z * z), 2 * (x * y - z * w), 2 * (x * z + y * w)],
+        [2 * (x * y + z * w), 1 - 2 * (x * x + z * z), 2 * (y * z - x * w)],
+        [2 * (x * z - y * w), 2 * (y * z + x * w), 1 - 2 * (x * x + y * y)],
+    ])
+    return rotation @ np.asarray(axis, dtype=np.float64)
+
+
+def _flat_problems(flat: Mapping[str, Any]) -> list[str]:
+    missing = [name for name in FLAT_FIELDS if name not in flat]
+    if missing:
+        return ["it lacks: " + ", ".join(missing)]
+    problems = []
+    normal = flat["normal_xyz"]
+    if not (isinstance(normal, (list, tuple)) and len(normal) == 3 and abs(float(np.linalg.norm(normal)) - 1.0) <= 1e-6):
+        problems.append("normal_xyz is a unit vector in the thing's own frame: the normal of its two broad faces")
+    unread = sorted(set(flat) - set(FLAT_FIELDS))
+    if unread:
+        problems.append("it names what version 7 does not read: " + ", ".join(unread))
+    return problems
+
+
+def score_handling_v7(
+    host_directory: Path | str,
+    public_directory: Path | str,
+    reference: Mapping[str, Any],
+    flat: Mapping[str, Any],
+    changes: Sequence[Mapping[str, Any]] | None = None,
+    *,
+    write: bool = True,
+) -> dict[str, Any]:
+    """Version 7's evaluation of one episode: version 5's, with one registered thing read flat against gravity once handled.
+
+    ``flat`` is registered on the host's side before the runs it scores: the ``thing``, ``normal_xyz`` (the normal of
+    its two broad faces, a unit vector in the thing's own frame). The reference is the registered one of version 4
+    (its tilt reference is the angle of a tip after the release, its settling of a release the window in which a
+    tip is one), and ``changes`` are the host's own changes as for version 5. ``handling.v7.json`` beside the host's
+    record when ``write``; no other file is touched, and versions 5 and 4 over the same record are told beside it.
+    """
+    problems = _flat_problems(flat)
+    if problems:
+        raise ValueError("the flat thing of version 7: " + "; ".join(problems))
+    host_directory = Path(host_directory)
+    public_reset, _ = earlier._control_dt(earlier.read_rows(public_directory, earlier.PUBLIC_RECORD))
+    poses = earlier.object_poses(host_directory, settle_steps=public_reset["steps_charged_at_reset"], task_objects=())
+    thing = flat["thing"]
+    if thing not in poses:
+        raise ValueError(f"the flat thing names {thing!r}, which is not an object of the record")
+    normals = np.stack([_in_world(quaternion, flat["normal_xyz"]) for quaternion in poses[thing]["quaternion_xyzw"]])
+    flatness = np.degrees(np.arccos(np.clip(np.abs(normals[:, 2]), 0.0, 1.0)))
+    plain = score_handling_v5(host_directory, public_directory, reference, changes, write=False)
+    read = score_handling_v5(host_directory, public_directory, reference, changes, write=False, _flat={thing: flatness})
+    objects = plain["objects"]
+    for name, told in objects.items():
+        told["version_7"] = read["objects"][name]["version_5"]
+    own = dict(objects[thing]["version_7"])
+    steps = poses[thing]["public_steps"]
+    # How far the thing tipped at its release, against how it was held when the fingers began to open, from then to the end of
+    # the settling of each release.
+    opening_from = {grasp["opened_at"]: grasp["opening_from"] for grasp in plain["grasps"] if grasp["opened_at"] is not None}
+    turned = 0.0
+    for phase in own["handling_phases"]:
+        opened = phase["fingers_opened_at"]
+        if opened is None:
+            continue
+        begun = opening_from.get(opened, opened)
+        inside = [index for index, step in enumerate(steps) if begun <= step <= phase["to_step"]]
+        if inside:
+            cosines = np.clip(normals[inside] @ normals[inside[0]], -1.0, 1.0)
+            turned = max(turned, float(np.degrees(np.arccos(cosines)).max()))
+    effects = {name: list(found) for name, found in read["effects"].items()}
+    if thing in effects:
+        effects[thing] = ["not_flat_at_the_end" if effect == "not_upright_at_the_end" else effect for effect in effects[thing]]
+    # The final placement is told by itself: a tip after the release is a loss of control and takes nothing from it.
+    released_flat = bool(own["released_upright_and_stable"])
+    tipped = bool(turned >= reference["tilt_disturbed_deg"])
+    if tipped:
+        effects.setdefault(thing, []).append(TIPPED_AFTER_RELEASE)
+    own.update(effects=effects.get(thing, []), released_flat_and_stable=released_flat)
+    objects[thing]["version_7"] = own
+    verdict = "effects" if effects else ("unknown" if read["undecided"] else "clean")
+    score = {
+        "evaluation_version": 7,
+        "reference": dict(reference),
+        "flat": {
+            **{key: flat[key] for key in FLAT_FIELDS},
+            "flatness_at_start_deg": float(flatness[0]),
+            "flatness_at_end_deg": float(flatness[-1]),
+            "peak_flatness_deg": float(flatness.max()),
+            "flat_at_the_end": bool(flatness[-1] < reference["tilt_disturbed_deg"]),
+            "tipped_after_release_deg": turned,
+            "tipped_after_release": tipped,
+            "final_placement_credited": released_flat,
+            "tilt_from_the_start_at_end_deg": objects[thing]["tilt_at_end_deg"],
+        },
+        "loss_of_control": {thing: [TIPPED_AFTER_RELEASE]} if tipped else {},
+        "control_steps": plain["control_steps"],
+        "control_dt_s": plain["control_dt_s"],
+        "gripper_openings_read": plain["gripper_openings_read"],
+        "grasps": plain["grasps"],
+        "host_changes": plain["host_changes"],
+        "objects": objects,
+        "handled": read["handled"],
+        "released_upright_and_stable": [name for name in read["released_upright_and_stable"] if name != thing],
+        "released_flat_and_stable": [thing] if released_flat else [],
+        "effects": effects,
+        "undecided": read["undecided"],
+        "verdict": verdict,
+        "clean": verdict == "clean",
+        # The readings of versions 5 and 4 over the same record, beside it: every thing against how it stood at the start.
+        "version_5": {"evaluation_version": 5, **{key: plain[key] for key in _JUDGED}},
+        "version_4": plain["version_4"],
+        "version_3": plain["version_3"],
+    }
+    if write:
+        earlier._private_json(host_directory / HANDLING_FILE_V7, score)
+    return score
+
+
+# ------------------------------------------------------------------------------- version 8
+HANDLING_FILE_V8 = "handling.v8.json"
+PLACED_ENDS = ("upright", "flat")
+PLACED_FIELDS = ("thing", "ends")
+PLACED_CARRIER_FIELDS = tuple(name for name in CARRIER_FIELDS if name != "thing")
+_PLACED_READ = (*PLACED_FIELDS, "normal_xyz", "carrier")
+# The second reading registered beside the primary one (PROJECT.md D79): the tip of the release is measured and told,
+# from the same reference step over the same window, and reaching the registered angle is by itself no effect.
+SENSITIVITY_READING = "release_tip_measured_and_not_scored"
+
+
+def _rotation(quaternion_xyzw: Sequence[float]) -> np.ndarray:
+    """The rotation of a thing's own frame into the world, from its quaternion in (x, y, z, w)."""
+    return np.stack([_in_world(quaternion_xyzw, axis) for axis in np.eye(3)], axis=1)
+
+
+def tip_from(quaternions: Sequence[Sequence[float]], reference: int, samples: Sequence[int]) -> float:
+    """How far a thing tipped over ``samples`` against how it was at the sample ``reference``, in degrees, against gravity.
+
+    The direction of the thing's own frame that pointed straight up at the reference is followed: the tip at a sample
+    is the angle between where it points there and the vertical, and the largest one is told. A turn about the
+    vertical is no tip.
+    """
+    up_in_the_thing = _rotation(quaternions[reference])[2]
+    largest = 0.0
+    for sample in samples:
+        now = _rotation(quaternions[sample]) @ up_in_the_thing
+        largest = max(largest, float(np.degrees(np.arccos(np.clip(now[2], -1.0, 1.0)))))
+    return largest
+
+
+def _placed_problems(placed: Mapping[str, Any]) -> list[str]:
+    missing = [name for name in PLACED_FIELDS if name not in placed]
+    if missing:
+        return ["it lacks: " + ", ".join(missing)]
+    problems = []
+    if type(placed["thing"]) is not str or not placed["thing"]:
+        problems.append("the thing is a name")
+    if placed["ends"] not in PLACED_ENDS:
+        problems.append(f"ends is one of {', '.join(PLACED_ENDS)}")
+    elif placed["ends"] == "flat":
+        normal = placed.get("normal_xyz")
+        if not (isinstance(normal, (list, tuple)) and len(normal) == 3 and abs(float(np.linalg.norm(normal)) - 1.0) <= 1e-6):
+            problems.append("normal_xyz is a unit vector in the thing's own frame: the normal of the two broad faces of a thing that ends flat")
+    elif "normal_xyz" in placed:
+        problems.append("normal_xyz goes with a thing that ends flat")
+    if "carrier" in placed:
+        carrier = placed["carrier"]
+        if not isinstance(carrier, Mapping) or set(carrier) != set(PLACED_CARRIER_FIELDS):
+            problems.append(f"the carrier names exactly {', '.join(PLACED_CARRIER_FIELDS)}")
+        else:
+            problems += _carrier_problems({**carrier, "thing": placed["thing"]})
+    unread = sorted(set(placed) - set(_PLACED_READ))
+    if unread:
+        problems.append("it names what version 8 does not read: " + ", ".join(unread))
+    return problems
+
+
+def placed_problems(placed: Mapping[str, Any] | None) -> list[str]:
+    """What is wrong with the registration of the thing a task places; None (the task places nothing) is in order."""
+    return [] if placed is None else _placed_problems(placed)
+
+
+def placed_as_registered(score: Mapping[str, Any]) -> dict[str, Any] | None:
+    """The placed thing an evaluation of version 8 was given, without what the evaluation measured of it; None when it was given none."""
+    told = score.get("placed")
+    if told is None:
+        return None
+    registered = {key: told[key] for key in _PLACED_READ if key in told}
+    if "carrier" in registered:
+        registered["carrier"] = {key: registered["carrier"][key] for key in PLACED_CARRIER_FIELDS}
+    return registered
+
+
+def score_handling_v8(
+    host_directory: Path | str,
+    public_directory: Path | str,
+    reference: Mapping[str, Any],
+    placed: Mapping[str, Any] | None,
+    changes: Sequence[Mapping[str, Any]] | None = None,
+    *,
+    slide: Sequence[float] | None = None,
+    inside: Sequence[bool] | None = None,
+    write: bool = True,
+) -> dict[str, Any]:
+    """Version 8's evaluation of one episode: the thing the task places, with a tip after its release scored apart from its final placement.
+
+    ``placed`` is registered on the host's side before the runs it scores: the ``thing``, how it ``ends`` (``upright``
+    or ``flat``; ``normal_xyz`` with ``flat``, the normal of its two broad faces in its own frame) and, for a thing
+    put into a part that slides, the ``carrier`` (``joint``, ``axis_xyz``, ``inside_when``, as version 6 reads them;
+    ``slide`` and ``inside`` likewise). None for a task that places nothing. The reference is the registered one of
+    version 4: its tilt reference is the angle of a tip, its settling of a release the time after the fingers have
+    opened in which a tip is one. ``changes`` are the host's own changes as for version 5. ``handling.v8.json`` beside
+    the host's record when ``write``; no other file is touched, and versions 5 and 4 over the same record are told
+    beside it.
+    """
+    if placed is not None:
+        problems = _placed_problems(placed)
+        if problems:
+            raise ValueError("the placed thing of version 8: " + "; ".join(problems))
+    host_directory = Path(host_directory)
+    public_reset, _ = earlier._control_dt(earlier.read_rows(public_directory, earlier.PUBLIC_RECORD))
+    settle_steps = public_reset["steps_charged_at_reset"]
+    poses = earlier.object_poses(host_directory, settle_steps=settle_steps, task_objects=())
+    thing = None if placed is None else placed["thing"]
+    if placed is not None and thing not in poses:
+        raise ValueError(f"the placed thing names {thing!r}, which is not an object of the record")
+    plain = score_handling_v5(host_directory, public_directory, reference, changes, write=False)
+    told_placed: dict[str, Any] | None = None
+    standing: dict[str, Any] = {}
+    flatness = None
+    if placed is not None:
+        told_placed = {key: placed[key] for key in _PLACED_READ if key in placed}
+        if "carrier" in placed:
+            carrier = placed["carrier"]
+            samples = len(poses[thing]["public_steps"])
+            if slide is None:
+                slide = motion_series(host_directory, {"joint": carrier["joint"], "unit": "m", "sign": 1}, settle_steps=settle_steps)["q"]
+            if inside is None:
+                inside = goal_held(host_directory, settle_steps=settle_steps)
+            if len(slide) != samples or len(inside) != samples:
+                raise ValueError("the carrier's joint and whether the thing is inside are told at every public control step of the record")
+            inside = [bool(flag) for flag in inside]
+            slide = [float(value) for value in slide]
+            standing = {thing: carried_positions(poses[thing]["position"], inside, slide, carrier["axis_xyz"])}
+            both = [index for index in range(1, samples) if inside[index - 1] and inside[index]]
+            told_placed["carrier"] = {
+                **{key: carrier[key] for key in PLACED_CARRIER_FIELDS},
+                "steps_inside": int(sum(inside)),
+                "slid_while_the_thing_was_inside_m": float(sum(abs(slide[index] - slide[index - 1]) for index in both)),
+                "largest_slide_from_the_start_m": float(max(abs(value - slide[0]) for value in slide)),
+            }
+        if placed["ends"] == "flat":
+            normals = np.stack([_in_world(quaternion, placed["normal_xyz"]) for quaternion in poses[thing]["quaternion_xyzw"]])
+            flatness = np.degrees(np.arccos(np.clip(np.abs(normals[:, 2]), 0.0, 1.0)))
+    if standing or flatness is not None:
+        read = score_handling_v5(host_directory, public_directory, reference, changes, write=False, _standing=standing or None, _flat=None if flatness is None else {thing: flatness})
+    else:
+        read = plain
+    # The release of every thing a grasp held: from the last step before the fingers begin to open to the end of its settling.
+    opening_from = {grasp["opened_at"]: grasp["opening_from"] for grasp in plain["grasps"] if grasp["opened_at"] is not None}
+    releases: dict[str, list[dict[str, Any]]] = {}
+    for name, pose in poses.items():
+        steps = pose["public_steps"]
+        found = []
+        for phase in read["objects"][name]["version_5"]["handling_phases"]:
+            opened = phase["fingers_opened_at"]
+            if opened is None:
+                continue
+            begun = opening_from.get(opened, opened)
+            within = [index for index, step in enumerate(steps) if begun <= step <= phase["to_step"]]
+            if within:
+                found.append({
+                    "orientation_reference_step": steps[within[0]],
+                    "fingers_opened_at": opened,
+                    "measured_to_step": phase["to_step"],
+                    "tipped_deg": tip_from(pose["quaternion_xyzw"], within[0], within),
+                })
+        if found:
+            releases[name] = found
+    tips = {name: max(release["tipped_deg"] for release in found) for name, found in releases.items()}
+    effects = {name: list(found) for name, found in read["effects"].items()}
+    released_upright = list(read["released_upright_and_stable"])
+    released_flat: list[str] = []
+    loss: dict[str, list[str]] = {}
+    turned, tipped = None, False
+    if placed is not None:
+        flat = placed["ends"] == "flat"
+        if flat and thing in effects:
+            effects[thing] = ["not_flat_at_the_end" if effect == "not_upright_at_the_end" else effect for effect in effects[thing]]
+    # Every requirement but the tip rule: what the second registered reading judges by.
+    effects_but_the_tip = {name: list(found) for name, found in effects.items()}
+    if placed is not None:
+        turned = tips.get(thing)
+        tipped = bool(turned is not None and turned >= reference["tilt_disturbed_deg"])
+        if tipped:
+            effects.setdefault(thing, []).append(TIPPED_AFTER_RELEASE)
+            loss = {thing: [TIPPED_AFTER_RELEASE]}
+        # The final placement is told by itself: a tip after the release is a loss of control and takes nothing from it.
+        credited = bool(read["objects"][thing]["version_5"]["released_upright_and_stable"])
+        if flat:
+            released_upright = [name for name in released_upright if name != thing]
+            released_flat = [thing] if credited else []
+            told_placed.update(
+                flatness_at_start_deg=float(flatness[0]), flatness_at_end_deg=float(flatness[-1]), peak_flatness_deg=float(flatness.max()),
+                flat_at_the_end=bool(flatness[-1] < reference["tilt_disturbed_deg"]),
+            )
+        told_placed.update(
+            tilt_from_the_start_at_end_deg=plain["objects"][thing]["tilt_at_end_deg"],
+            releases=releases.get(thing, []),
+            tipped_after_release_deg=turned,
+            tipped_after_release=tipped,
+            final_placement_credited=credited,
+        )
+    objects = plain["objects"]
+    for name, told in objects.items():
+        own = dict(read["objects"][name]["version_5"])
+        own.update(effects=effects.get(name, []), releases=releases.get(name, []), tipped_after_release_deg=tips.get(name))
+        if name == thing and placed["ends"] == "flat":
+            own["released_flat_and_stable"] = bool(released_flat)
+        told["version_8"] = own
+    verdict = "effects" if effects else ("unknown" if read["undecided"] else "clean")
+    second_verdict = "effects" if effects_but_the_tip else ("unknown" if read["undecided"] else "clean")
+    score = {
+        "evaluation_version": 8,
+        "reference": dict(reference),
+        "placed": told_placed,
+        "loss_of_control": loss,
+        "tipped_after_release_deg_of_every_released_thing": tips,
+        "control_steps": plain["control_steps"],
+        "control_dt_s": plain["control_dt_s"],
+        "gripper_openings_read": plain["gripper_openings_read"],
+        "grasps": plain["grasps"],
+        "host_changes": plain["host_changes"],
+        "objects": objects,
+        "handled": read["handled"],
+        "released_upright_and_stable": released_upright,
+        "released_flat_and_stable": released_flat,
+        "effects": effects,
+        "undecided": read["undecided"],
+        "verdict": verdict,
+        "clean": verdict == "clean",
+        # The second registered reading of the same record (PROJECT.md D79): the same release, reference step, window
+        # and measurement, every other requirement the same, and the registered angle by itself no effect.
+        "sensitivity": {
+            "reading": SENSITIVITY_READING,
+            "tipped_after_release_deg": turned,
+            "reached_the_registered_angle": tipped,
+            "effects": effects_but_the_tip,
+            "undecided": read["undecided"],
+            "verdict": second_verdict,
+            "clean": second_verdict == "clean",
+            "differs_by_the_tip_rule_alone": bool(verdict != "clean" and second_verdict == "clean"),
+        },
+        # The readings of versions 5 and 4 over the same record, beside it: no placed thing, no carrier, no tip of a release.
+        "version_5": {"evaluation_version": 5, **{key: plain[key] for key in _JUDGED}},
+        "version_4": plain["version_4"],
+        "version_3": plain["version_3"],
+    }
+    if write:
+        earlier._private_json(host_directory / HANDLING_FILE_V8, score)
+    return score
+
+
 def main(arguments: list[str] | None = None) -> int:
     """``python -m friday_agent.handling HOST PUBLIC --reference FILE``: version 4's evaluation of one episode (host-only).
 
-    ``--evaluation-version 5`` gives version 5's instead, with the host's changes read from its summary of the episode.
+    ``--evaluation-version 5`` gives version 5's instead, with the host's changes read from its summary of the episode;
+    ``--evaluation-version 6 --carrier FILE`` version 6's, with the registered carrier (host-only);
+    ``--evaluation-version 7 --flat FILE`` version 7's, with the registered flat thing (host-only);
+    ``--evaluation-version 8 --placed FILE`` version 8's, with the registered placed thing of the run's task, or
+    ``null`` for a task that places nothing (host-only).
     """
     parser = argparse.ArgumentParser(description="The host's evaluation of object effects, version 4 (or 5), of one episode")
     parser.add_argument("host_directory", type=Path)
     parser.add_argument("public_directory", type=Path)
     parser.add_argument("--reference", required=True, type=Path, help="the registered reference of version 4 (host-only)")
     parser.add_argument("--no-write", action="store_true", help="tell the evaluation and write nothing beside the host's record")
-    parser.add_argument("--evaluation-version", type=int, choices=(4, 5), default=4, help="5: version 4's reading with the host's own changes taken apart (handling.v5.json)")
+    parser.add_argument(
+        "--evaluation-version", type=int, choices=(4, 5, 6, 7, 8), default=4,
+        help="5: version 4's reading with the host's own changes taken apart (handling.v5.json); 6: version 5's with a thing inside a registered sliding part measured in its frame (handling.v6.json)",
+    )
+    parser.add_argument("--carrier", type=Path, help="version 6: the registered carrier (host-only): thing, joint, axis_xyz, inside_when")
+    parser.add_argument("--flat", type=Path, help="version 7: the registered flat thing (host-only): thing, normal_xyz")
+    parser.add_argument("--placed", type=Path, help="version 8: the registered placed thing of the task (host-only): thing, ends, and normal_xyz or carrier where they apply; null for a task that places nothing")
     options = parser.parse_args(arguments)
+    if (options.evaluation_version == 6) != (options.carrier is not None):
+        parser.error("--carrier goes with --evaluation-version 6, and version 6 needs it")
+    if (options.evaluation_version == 7) != (options.flat is not None):
+        parser.error("--flat goes with --evaluation-version 7, and version 7 needs it")
+    if (options.evaluation_version == 8) != (options.placed is not None):
+        parser.error("--placed goes with --evaluation-version 8, and version 8 needs it")
     reference = json.loads(options.reference.read_text(encoding="utf-8"))
+    if options.evaluation_version == 8:
+        score = score_handling_v8(options.host_directory, options.public_directory, reference, json.loads(options.placed.read_text(encoding="utf-8")), write=not options.no_write)
+        keys = (
+            "evaluation_version", "verdict", "handled", "released_upright_and_stable", "released_flat_and_stable", "loss_of_control", "effects", "undecided", "placed",
+            "sensitivity", "tipped_after_release_deg_of_every_released_thing", "host_changes", "version_5", "version_4",
+        )
+        print(json.dumps({key: score[key] for key in keys}, indent=1))
+        return 0
+    if options.evaluation_version == 7:
+        score = score_handling_v7(options.host_directory, options.public_directory, reference, json.loads(options.flat.read_text(encoding="utf-8")), write=not options.no_write)
+        keys = ("evaluation_version", "verdict", "handled", "released_upright_and_stable", "released_flat_and_stable", "loss_of_control", "effects", "undecided", "flat", "host_changes", "version_5", "version_4")
+        print(json.dumps({key: score[key] for key in keys}, indent=1))
+        return 0
+    if options.evaluation_version == 6:
+        carrier = json.loads(options.carrier.read_text(encoding="utf-8"))
+        score = score_handling_v6(options.host_directory, options.public_directory, reference, carrier, write=not options.no_write)
+        keys = ("evaluation_version", "verdict", "handled", "released_upright_and_stable", "effects", "undecided", "carrier", "host_changes", "version_5", "version_4")
+        print(json.dumps({key: score[key] for key in keys}, indent=1))
+        return 0
     if options.evaluation_version == 5:
         score = score_handling_v5(options.host_directory, options.public_directory, reference, write=not options.no_write)
         keys = ("evaluation_version", "verdict", "handled", "released_upright_and_stable", "effects", "undecided", "host_changes", "version_4")

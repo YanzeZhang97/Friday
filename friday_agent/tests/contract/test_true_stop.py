@@ -21,7 +21,7 @@ STUBBORN = """
 state = get_robot_state()
 home = list(state.joint_positions["primary"])
 away = list(home)
-away[0] = away[0] + 0.5
+away[0] = away[0] + 0.2
 
 def reason(outcome):
     return dict(outcome.error.details).get("reason") if outcome.error is not None else None
@@ -135,7 +135,7 @@ def test_a_native_horizon_other_than_the_declared_one_opens_no_episode(tmp_path)
 
 def test_a_hold_after_the_last_step_of_the_budget_sends_nothing_and_confirms_nothing(tmp_path):
     # The third frame at or beyond the angle is the sixth step of the action: the last of the budget.
-    spec = spec_for({"min_frames": 3, "angle_rad": 0.05})
+    spec = spec_for({"min_frames": 3, "angle_rad": 0.02})
     rig = Rig(tmp_path, budget=SETTLE + 6, monitors=((spec, declare_monitor(PROGRESS_MONITOR)),))
 
     report = run_program(rig, STUBBORN)

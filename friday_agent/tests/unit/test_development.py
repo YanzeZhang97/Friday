@@ -257,6 +257,70 @@ def test_an_actor_session_is_not_started_before_the_interfaces_were_declared_rea
     assert ledger.development_window_started_at is None and ledger.spent_tokens == 0
 
 
+def test_an_actor_session_of_a_registered_diagnostic_is_charged_to_the_reserve_and_its_record_says_so(tmp_path):
+    # The user's decision of 2026-11-28 (PROJECT.md D80): the launcher of an Actor session names the registered
+    # conditional diagnostic the session belongs to, so that its charge is drawn from the diagnostic reserve and not
+    # from formal work. A session that names none is formal work, as before, and its record holds no such key.
+    stage = Stage(tmp_path)
+    stage.prepare()
+    stage.play(_write("/work/out/program.py", REVISED))
+    ledger = stage.ledger()
+    ledger.register_diagnostic("ablation", trigger="t", question="q", allowance_tokens=1_000_000, by="operator", note="n")
+    ledger.record_diagnostic_trigger("ablation", evidence="the host's record of the locked target", by="operator")
+    formal_before = ledger.formal_spent_tokens
+
+    told = run_actor(stage.where, CAMPAIGN, session="0001", ledger=ledger, home=stage.home, diagnostic="ablation")
+
+    assert told["status"] == "ok" and told["diagnostic"] == "ablation"
+    assert ledger.formal_spent_tokens == formal_before and ledger.spent_tokens > 0
+    assert ledger.diagnostic_spent_tokens == ledger.spent_tokens == ledger.diagnostics["ablation"]["spent_tokens"]
+    assert json.loads((stage.where.host_only / "dev" / "0001" / "session.json").read_text())["diagnostic"] == "ablation"
+
+
+def test_an_actor_session_of_a_diagnostic_whose_trigger_is_not_on_record_is_not_started(tmp_path):
+    stage = Stage(tmp_path)
+    stage.prepare()
+    stage.play(_write("/work/out/program.py", REVISED))
+    ledger = stage.ledger()
+    ledger.register_diagnostic("ablation", trigger="t", question="q", allowance_tokens=1_000_000, by="operator", note="n")
+
+    told = run_actor(stage.where, CAMPAIGN, session="0001", ledger=ledger, home=stage.home, diagnostic="ablation")
+
+    assert told["status"] == "not_started" and any("diagnostic_trigger_not_recorded:ablation" in reason for reason in told["reasons"])
+    assert told["diagnostic"] == "ablation" and ledger.spent_tokens == 0
+
+
+def test_a_formal_actor_session_keeps_its_record_as_it_was(tmp_path):
+    stage = Stage(tmp_path)
+    stage.prepare()
+    stage.play(_write("/work/out/program.py", REVISED))
+    ledger = stage.ledger()
+
+    told = run_actor(stage.where, CAMPAIGN, session="0001", ledger=ledger, home=stage.home)
+
+    assert told["status"] == "ok" and "diagnostic" not in told
+    assert ledger.formal_spent_tokens == ledger.spent_tokens > 0 and ledger.diagnostic_spent_tokens == 0
+
+
+def test_the_actor_command_takes_the_name_of_a_diagnostic(tmp_path, monkeypatch, capsys):
+    from friday_agent import development
+
+    stage = Stage(tmp_path)
+    stage.prepare()
+    stage.ledger()
+    seen = {}
+
+    def fake(where, campaign, **options):
+        seen.update(options)
+        return {"session": options["session"], "status": "ok"}
+
+    monkeypatch.setattr(development, "run_actor", fake)
+    arguments = ["actor", "--run-root", str(tmp_path / "run"), "--config-dir", str(tmp_path / "config"), "--ledger", str(tmp_path / "cycle" / "ledger.jsonl"), "--session", "0001"]
+
+    assert development.main([*arguments, "--diagnostic", "ablation"]) == 0 and seen["diagnostic"] == "ablation"
+    assert development.main(arguments) == 0 and seen["diagnostic"] is None
+
+
 # ------------------------------------------------------------------- did an image reach the session
 def test_an_image_counts_as_delivered_when_the_read_returned_an_image_block(tmp_path):
     stream = tmp_path / "stream.jsonl"

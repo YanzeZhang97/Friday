@@ -120,7 +120,7 @@ def test_a_granted_recovery_gets_no_step_beyond_the_budget(tmp_path):
 
     assert dict(told["long"])["code"] == "cancelled"
     recovery = dict(told["recovery"])
-    # Back from 0.0375 rad takes three steps; one was left.
+    # Back from 0.015 rad takes three steps; one was left.
     assert (recovery["ok"], recovery["steps"], recovery["code"], recovery["reason"]) == (
         False,
         1,
@@ -155,12 +155,12 @@ def monitor(public_observation, action_intent, public_receipt, short_term_state)
 READING = """
 state = get_robot_state()
 away = list(state.joint_positions["primary"])
-away[0] = away[0] + 0.1
+away[0] = away[0] + 0.04
 moved = move_to_joints(away)
 asked = moved.error.details["monitor_request"]
 turned, words = asked["deviation_events"]
 back = None
-if asked["request"] == "cancel" and turned["event"] == "first_joint_turned" and turned["angle_rad"] > 0.03:
+if asked["request"] == "cancel" and turned["event"] == "first_joint_turned" and turned["angle_rad"] > 0.012:
     back = go_home()
 result = {
     "code": moved.error.code.value,
@@ -181,7 +181,7 @@ def test_the_program_of_a_cancelled_action_reads_what_the_monitor_said_it_saw(tm
     assert report.valid and report.program.ok, report.program.error
     told = dict(report.program.result)
     assert told["code"] == "cancelled" and told["judged"] == (NAME, K, "not_supported", "opening")
-    turned = {"event": "first_joint_turned", "angle_rad": 0.0375, "frames": K}
+    turned = {"event": "first_joint_turned", "angle_rad": 0.015, "frames": K}
     assert dict(told["turned"]) == turned
     assert told["words"] == "look again" and told["back"] is True  # the program went by what it was told
     # The public row of the request says the same.

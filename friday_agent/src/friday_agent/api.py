@@ -67,6 +67,18 @@ reached the end of a path without following it. A path that was checked is
 issued in steps the arm can follow (:func:`paced`, ``CHECKED_STEP_RAD``):
 the planner's waypoints with points added on the straight pieces between
 them. What is digested, sent once and told in the rows is that paced path.
+
+Every path is followed by measurement (framework 0.34.0, :mod:`friday_agent.tracking`). The pace of 0.19.1 held for
+a path the checking planner issued, and such a path was then sent whatever the arm did. The line of ``move_to_pose``
+without a strategy, the servo of ``move_to_joints`` and ``go_home``, and a trajectory of upstream's planner were sent
+as upstream sends them: in pieces the arm cannot follow, so that its joints ran at their limits one by one and the
+hand left the line. From this version every joint path that is sent, whichever tool sends it, is cut to that pace
+when it is sent and followed by what the joints are measured to do: the next point is asked while the arm keeps up,
+the same point is asked again while it lags, and when it stops getting nearer or the control steps of the call are
+used up nothing further is sent and the result carries the measured stopping state and the piece that was left.
+Whether a path was followed and whether it was checked against the scene are two things and are told apart: a row
+``motion_tracking`` for every path that was sent, ``tracking`` in the row of its action, and beside it the
+``checked_path`` of before.
 """
 
 from __future__ import annotations
@@ -75,7 +87,6 @@ import dataclasses
 import functools
 import hashlib
 import inspect
-import math
 from collections.abc import Callable
 from typing import Any
 
@@ -95,6 +106,7 @@ from friday_agent.isolation.loading import executor_names
 from friday_agent.isolation.planner import FRIDAY_TOOLS
 from friday_agent.lifecycle import ActionScope, Refusal
 from friday_agent.public_feedback import refused_execution_result
+from friday_agent.tracking import ADVANCE_LAG_RAD, PACE_RAD, STALL_STEPS, WAIT_STEPS, brief, paced
 
 # The tools of ``CapApi`` that send control steps. A contract test compares this list with
 # the capabilities under which upstream registers its tools.
@@ -301,6 +313,47 @@ _CHECK_NOTE = (
     "check says nothing about how firmly it is held, and nothing about what happens to a thing once it is let go.\n"
     "Whether the arm follows the path is seen when it is sent. A call counts as a solver call."
 )
+_TRACK_NOTE = (
+    "Friday: how a joint path is sent. Whatever sends one -- this tool, or a tool it calls -- the path is cut into\n"
+    f"control steps in which no joint is asked to turn more than {PACE_RAD} rad, which the arm can follow, and is then\n"
+    "followed by what the joints are measured to do. After every control step the lag is measured: how far the farthest\n"
+    f"joint is from the point that was asked. While the lag is within {ADVANCE_LAG_RAD} rad the next point is asked. Beyond it\n"
+    "the same point is asked again and the arm is waited for; at the last point it is waited for until it is within\n"
+    f"the tolerance. Nothing further is sent when the lag has not come down over {STALL_STEPS} waiting steps in a row (the arm\n"
+    "is not getting nearer: something holds it), or when the control steps of the call are used up.\n\n"
+    "A path that was followed to its end: `diagnostics[\"tracking\"]` has `outcome` `followed`, with `points` (the control\n"
+    "steps the path was cut into), `steps` (the control steps that were sent), `waited_steps`, `max_lag_rad`, `lag_rad`\n"
+    "(at the end) and `stopped_at[\"joint_positions\"]` (measured).\n"
+    "A path that was not: the result has `ok=False` with the error code `timeout`; `error.details[\"reason\"]` is\n"
+    "`tracking_stalled` or `tracking_budget`, and `error.details[\"tracking\"]` (also `diagnostics[\"tracking\"]`) carries the\n"
+    "same entries with `points_not_asked` and `unfinished`: `waypoint` (the index, in the path as it was given, of the\n"
+    "waypoint the arm was on its way to), `waypoints_left`, `next_joint_positions` (that waypoint) and\n"
+    "`last_joint_positions` (the end of the path). `final_observation.robot_state` is the arm as it was measured when\n"
+    "the sending stopped. Nothing is sent after that: what to do from there is the caller's decision. When a monitor\n"
+    "cancels the action or the episode ends, the result is the one described above for those cases, and\n"
+    "`diagnostics[\"tracking\"]` has `outcome` `interrupted` or `episode_ended`.\n\n"
+    "What tracking is not. It says whether the arm was where it was asked to be. It does not say what is there: a path\n"
+    "that was followed closely can still run into a thing. Only a path the planner that checks collisions issued or\n"
+    "validated was checked against the scene (`plan_motion` with that planner, `check_motion`); the row of an action\n"
+    "tells the two apart, as `checked_path` and `tracking`.\n"
+    "A path takes more control steps than its waypoints: its points, and the steps the arm was waited for."
+)
+_POSE_TRACK_NOTE = (
+    "Friday: without `strategy` the path is the straight line between the joint positions of the start and of the goal\n"
+    "(inverse kinematics for the goal); nothing is checked against the scene along it. `max_steps` bounds the waypoints\n"
+    "of that line as it is planned (pieces of up to 0.05 rad), as upstream has it, not the control steps it is sent in:\n"
+    f"those are the points of the paced path and at most {WAIT_STEPS} steps of waiting."
+)
+_JOINTS_TRACK_NOTE = (
+    "Friday: the path is the straight line from the measured joint positions to `target`. `max_steps` is the most\n"
+    "control steps the call sends: a target the paced path does not reach within them ends the call with the error code\n"
+    "`timeout` and `reason` `joint_convergence_timeout`, and the tracking entries say how far it got; a new call goes on\n"
+    "from where the arm is."
+)
+_HOME_TRACK_NOTE = (
+    "Friday: the home configuration is approached with `move_to_joints`, up to 4 calls of 120 control steps, each on the\n"
+    "straight line from where the arm is then."
+)
 _SEND_NOTE = (
     "Friday: a trajectory that `plan_motion` issued from the planner that checks collisions, or that `check_motion`\n"
     "validated, is sent at most once.\n"
@@ -319,39 +372,13 @@ _SEND_NOTE = (
 # path is therefore sent in steps of at most this much: a joint that is asked 0.005 rad a step runs at most 0.036 rad
 # behind, short of the 0.05 rad at which it would run at its limit and fall away from the others, so that the arm is on
 # the path that was checked, a little behind where it is asked to be.
-CHECKED_STEP_RAD = 0.005
+CHECKED_STEP_RAD = PACE_RAD
 # A path a program proposes and the planner only checked (framework 0.23.0): what its trajectory names as its planner,
 # and the most control steps it may take (the service's bound on the points of one check).
 CHECKED_PLANNER = "joint_line+curobo_v2_check"
 MAX_CHECK_POINTS = 2000
-
-
-def paced(waypoints: Any, start: Any, limit: float = CHECKED_STEP_RAD) -> tuple[np.ndarray, list[int]]:
-    """A planned path at a pace the arm can follow: the same straight pieces, in more steps.
-
-    ``waypoints`` is the planner's path, one row a waypoint, and ``start`` the configuration it starts from. Each
-    straight piece from one waypoint to the next (the first from ``start``) is cut into as many equal steps as it
-    takes for no joint to turn more than ``limit`` in a step. Every waypoint of the plan stays a point of the
-    result, in its order, and no point is added off the path. A piece of no length adds nothing; a plan that goes
-    nowhere keeps its last waypoint. Returns the points and, for each, the index of the waypoint its piece ends in.
-    """
-    way = np.asarray(waypoints, dtype=np.float64)
-    previous = np.asarray(start, dtype=np.float64)
-    if way.ndim != 2 or len(way) == 0 or previous.shape != way.shape[1:] or not limit > 0.0:
-        raise ValueError("a path is at least one waypoint of the joints of its start, and the limit of a step is positive")
-    points: list[np.ndarray] = []
-    source: list[int] = []
-    for index, waypoint in enumerate(way):
-        longest = float(np.max(np.abs(waypoint - previous)))
-        if longest > 1e-12:
-            pieces = max(1, int(math.ceil(longest / limit - 1e-9)))
-            for k in range(1, pieces + 1):
-                points.append(waypoint if k == pieces else previous + (waypoint - previous) * (k / pieces))
-                source.append(index)
-        previous = waypoint
-    if not points:
-        points, source = [way[-1]], [len(way) - 1]
-    return np.stack(points), source
+# ``paced`` is the code of framework 0.19.1; from 0.34.0 it lives in :mod:`friday_agent.tracking`, which every path
+# that is sent goes through, and is imported here under the name it had.
 
 
 def _documented(upstream: Callable[..., Any], note: str) -> str:
@@ -423,6 +450,7 @@ class FridayApi(CapApi):
                 return refused
         sent_before = lifecycle.sent_steps
         asked_before = len(self._gated.monitor_requests)
+        tracked_before = len(self._gated.tracked)
         self._depth += 1
         try:
             with lifecycle.action(name) as scope:
@@ -430,23 +458,28 @@ class FridayApi(CapApi):
         except BaseException as raised:
             # What the action sent before it raised is told like every action; the exception is the caller's as before.
             self._depth -= 1
-            self._told_action(name, None, steps=lifecycle.sent_steps - sent_before, completed=False, raised=type(raised).__name__)
+            self._told_action(name, None, steps=lifecycle.sent_steps - sent_before, completed=False, raised=type(raised).__name__, tracked=self._gated.tracked[tracked_before:])
             raise
         self._depth -= 1
         if name == "step":
             settled: Any = self._settled_step(result)
         else:
             settled = self._settled(name, scope, result, sent_before=sent_before, asked_before=asked_before)
-        self._told_action(name, settled, steps=lifecycle.sent_steps - sent_before, completed=bool(result.ok))
+        self._told_action(name, settled, steps=lifecycle.sent_steps - sent_before, completed=bool(result.ok), tracked=self._gated.tracked[tracked_before:])
         return settled
 
-    def _told_action(self, name: str, result: Any, *, steps: int, completed: bool, raised: str | None = None) -> None:
+    def _told_action(self, name: str, result: Any, *, steps: int, completed: bool, raised: str | None = None, tracked: Any = ()) -> None:
         """Write the row of one action (framework 0.21.2): the tool, the control steps it sent and how it ended.
 
         ``completed`` is what upstream said of the action before the lifecycle's correction (the tool reached its
         end); ``checked_path`` is true only for a trajectory the checking planner issued that is sent as an action of
         its own. A servo of the joints, a straight line between two configurations, the gripper and a single step
         are not checked against the scene, and their rows say so.
+
+        ``tracked`` (framework 0.34.0) are the joint paths that were followed while the action was open, as the
+        adapter told them. The row then says how the last of them ended (``tracking``), how many there were when
+        there were several, and the control steps the arm was waited for. It is told beside ``checked_path`` and is
+        another thing: whether the arm was on the path, not whether the path was free.
         """
         if raised is not None:
             outcome = "raised"
@@ -474,6 +507,11 @@ class FridayApi(CapApi):
             row["error_code"] = None if code is None else code.value
         if raised is not None:
             row["exception_type"] = raised
+        if tracked:
+            row["tracking"] = tracked[-1]["outcome"]
+            row["tracking_waited_steps"] = int(sum(item["waited_steps"] for item in tracked))
+            if len(tracked) > 1:
+                row["tracked_paths"] = len(tracked)
         self._gated.record_event("action_execution", row)
 
     def _settled_step(self, result: StepResult) -> StepResult:
@@ -822,6 +860,7 @@ def _send_tool() -> Callable[..., Any]:
         if state == "issued":
             self._issued[digest] = "sent"
         before = self._lifecycle.sent_steps
+        tracked_before = len(self._gated.tracked)
         top = not self._depth
         if top:
             self._sending_checked = state == "issued" and row["collision_aware"]
@@ -836,23 +875,65 @@ def _send_tool() -> Callable[..., Any]:
         code = result.error.code if result.error is not None else None
         outcome = "completed" if result.ok else "cancelled" if code is ErrorCode.CANCELLED else "episode_ended" if result.truncated else "failed"
         told = {**row, "outcome": outcome, "steps": steps, "waypoints_not_sent": None if row["waypoints"] is None else max(0, row["waypoints"] - steps)}
+        tracked = self._gated.tracked[tracked_before:]
+        if tracked:
+            # A path that was followed (framework 0.34.0): the waypoints that were left are those the arm was never on
+            # its way to, whatever the control steps were spent on, and the tracking is told beside the outcome.
+            left = tracked[-1].get("unfinished")
+            told["waypoints_not_sent"] = 0 if left is None else int(left["waypoints_left"])
+            told["tracking"] = brief(tracked[-1])
         if outcome == "failed" and code is not None:
             told["error_code"] = code.value
         self._gated.record_event("motion_execution", told)
         return result
 
-    execute_trajectory.__doc__ = f"{gated.__doc__}\n\n{_SEND_NOTE}"
+    execute_trajectory.__doc__ = f"{gated.__doc__}\n\n{_SEND_NOTE}\n\n{_TRACK_NOTE}"
     return execute_trajectory
 
 
-def _motion_tool(name: str) -> Callable[..., Any]:
+def _move_to_joints(self: FridayApi, target: np.ndarray, tolerance: float = 0.01, max_steps: int = 120, *, arm: str = "primary") -> ExecutionResult:
+    """``move_to_joints`` on the straight line to the target, followed by measurement (framework 0.34.0).
+
+    What upstream refuses before it sends anything is refused as it refuses it. Then upstream asks for the target
+    itself at every control step, which the arm answers with every joint at its own limit; here the line from the
+    measured joint positions to the target is cut to the pace of the arm and followed
+    (:meth:`GatedLiberoAdapter.follow_joint_path`), within ``max_steps`` control steps and to ``tolerance``. An
+    adapter built without tracking sends upstream's servo, as before.
+    """
+    if not self._gated.tracking:
+        return CapApi.move_to_joints(self, target, tolerance, max_steps, arm=arm)
+    arm = self._resolve_arm(arm)
+    validation = self._motion_options(tolerance, max_steps)
+    if validation is not None:
+        return validation
+    try:
+        goal = np.asarray(target, dtype=np.float64)
+    except (TypeError, ValueError) as exc:
+        return ExecutionResult(ok=False, steps_executed=0, error=ApiError(code=ErrorCode.INVALID_REQUEST, message=f"joint target must be a finite arm joint vector: {exc}"))
+    state = self.get_robot_state()
+    if arm not in state.joint_positions:
+        return ExecutionResult(ok=False, steps_executed=0, error=ApiError(code=ErrorCode.NOT_FOUND, message=f"unknown arm {arm!r}"))
+    joint_dimension = state.joint_positions[arm].shape[0]
+    if goal.shape != (joint_dimension,) or not bool(np.all(np.isfinite(goal))):
+        return ExecutionResult(ok=False, steps_executed=0, error=ApiError(code=ErrorCode.INVALID_REQUEST, message=f"joint target must be a finite {joint_dimension}-joint vector"))
+    followed, said = self._gated.follow_joint_path(goal.reshape(1, -1), gripper=self._commanded_gripper_position(state, arm), budget=int(max_steps), arrival=float(tolerance))
+    result = self._gated.followed_result(followed, said, tolerance=float(tolerance), timeout_reason="joint_convergence_timeout")
+    if followed.outcome == "budget" and result.error is not None:
+        result = dataclasses.replace(result, error=ApiError(code=result.error.code, message=f"joint target did not converge within max_steps={max_steps}", details=dict(result.error.details)))
+    return result.public_view()
+
+
+def _motion_tool(name: str, own: Callable[..., Any] | None = None, *notes: str) -> Callable[..., Any]:
+    """The tool ``name`` behind the gate. ``own`` is what runs in place of upstream's function (the documentation and
+    the signature stay upstream's); ``notes`` are added to the documentation after the note of every action."""
     upstream = getattr(CapApi, name)
+    runs = upstream if own is None else own
 
     @functools.wraps(upstream)
     def tool(self: FridayApi, *args: Any, **kwargs: Any) -> Any:
-        return self._as_action(name, upstream, args, kwargs)
+        return self._as_action(name, runs, args, kwargs)
 
-    tool.__doc__ = _documented(upstream, _STEP_NOTE if name == "step" else _ACTION_NOTE)
+    tool.__doc__ = "\n\n".join((_documented(upstream, _STEP_NOTE if name == "step" else _ACTION_NOTE), *notes))
     return tool
 
 
@@ -877,6 +958,10 @@ def _task_context_tool() -> Callable[..., Any]:
 for _name in MOTION_TOOLS:
     setattr(FridayApi, _name, _motion_tool(_name))
 del _name
+# The tools that send a joint path (framework 0.34.0): each tells how such a path is sent and what comes back of it.
+FridayApi.move_to_joints = _motion_tool("move_to_joints", _move_to_joints, _JOINTS_TRACK_NOTE, _TRACK_NOTE)
+FridayApi.move_to_pose = _motion_tool("move_to_pose", None, _POSE_TRACK_NOTE, _TRACK_NOTE)
+FridayApi.go_home = _motion_tool("go_home", None, _HOME_TRACK_NOTE, _TRACK_NOTE)
 FridayApi.execute_trajectory = _send_tool()
 FridayApi.plan_motion.__doc__ = _PLAN_NOTE
 FridayApi.check_motion.__doc__ = _CHECK_NOTE

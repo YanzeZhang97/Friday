@@ -44,7 +44,7 @@ PROGRAM = """
 state = get_robot_state()
 seen = segment_text("agentview", "robot arm")
 target = list(state.joint_positions["primary"])
-target[0] = target[0] + 0.1
+target[0] = target[0] + 0.04
 moved = move_to_joints(target)
 result = {"moved": moved.ok, "steps": moved.steps_executed, "seen": seen.ok}
 """
@@ -949,6 +949,139 @@ def test_saved_starts_of_a_scene_variation_replace_the_suites_own_and_nothing_el
     np.save(tmp_path / "flat.npy", np.zeros(4), allow_pickle=False)
     with pytest.raises(ValueError, match="two-dimensional"):
         libero_episode.scene_registry(inner, tmp_path / "flat.npy").resolve(inner.metadata.task_ref)
+
+
+def test_a_constructed_task_has_a_name_and_an_instruction_of_its_own_on_the_scene_and_the_starts_it_is_built_from(tmp_path):
+    """Framework 0.32.0 (the user's decision of 2026-11-26, PROJECT.md D73: a task on the scene of one of the suite's own, with another
+    goal, "Label this as a constructed task"): the definition file, the name and the instruction are the constructed task's; the suite,
+    the number and the saved starts are those of the task it is built from."""
+    inner = FakeTaskRegistry(tmp_path / "hidden_task_definition.bddl")
+    registry = libero_episode.ConstructedTaskRegistry(inner, tmp_path / "constructed.bddl", task_name="put_the_box_there", language="put the box there")
+
+    resolved = registry.resolve(inner.metadata.task_ref)
+
+    assert (resolved.bddl_path, resolved.task_name, resolved.language) == (tmp_path / "constructed.bddl", "put_the_box_there", "put the box there")
+    assert dataclasses.replace(resolved, bddl_path=inner.metadata.bddl_path, task_name=inner.metadata.task_name, language=inner.metadata.language) == inner.metadata
+    assert resolved.task_ref == inner.metadata.task_ref
+    assert registry.get_init_states(inner.metadata.task_ref) is inner.get_init_states(inner.metadata.task_ref)
+
+
+def test_a_plan_names_a_constructed_task_whole_or_not_at_all(tmp_path):
+    stage = Stage(tmp_path)
+    definition = tmp_path / "constructed.bddl"
+    definition.write_text("(define (problem constructed))", encoding="utf-8")
+    digest = hashlib.sha256(definition.read_bytes()).hexdigest()
+    named = dict(task_name="put_the_box_there", constructed_from="fake", instruction="put the box there", constructed_definition=definition, constructed_definition_sha256=digest)
+
+    plan = dataclasses.replace(stage.plan, **named)
+
+    assert plan.constructed is True and stage.plan.constructed is False
+    told = plan.describe()
+    assert (told["task_name"], told["constructed_from"], told["instruction"]) == ("put_the_box_there", "fake", "put the box there")
+    for missing in ("constructed_from", "instruction"):
+        with pytest.raises(ValueError, match="constructed task"):
+            dataclasses.replace(stage.plan, **{**named, missing: None})
+    assert told["constructed_definition"] == str(definition) and told["constructed_definition_sha256"] == digest
+    for missing in ("constructed_definition", "constructed_definition_sha256"):
+        with pytest.raises(ValueError, match="definition file"):
+            dataclasses.replace(stage.plan, **{**named, missing: None})
+    with pytest.raises(ValueError, match="definition file"):
+        dataclasses.replace(stage.plan, constructed_definition=definition, constructed_definition_sha256=digest)   # a definition and no task
+    # Its scene is varied by saved starts the host set up, not by another definition file: the definition is the task's own.
+    starts = dict(scene_variant=tmp_path / "starts.npy", scene_variant_sha256="0" * 64, scene_variant_label="a trial", init_mode="saved")
+    assert dataclasses.replace(stage.plan, **named, **starts).constructed is True
+    with pytest.raises(ValueError, match="saved starts"):
+        dataclasses.replace(stage.plan, **named, **{**starts, "scene_variant": tmp_path / "another.bddl"})
+    with pytest.raises(ValueError, match="name of its own"):
+        dataclasses.replace(stage.plan, **{**named, "task_name": "fake"})
+    with pytest.raises(ValueError, match="instruction"):
+        dataclasses.replace(stage.plan, **{**named, "instruction": "  "})
+    # What a plan is built from, its definition and its instruction are the host's, like the variation of the scene.
+    assert {"constructed_from", "instruction", "constructed_definition", "constructed_definition_sha256"} <= libero_episode.HOST_ONLY_KEYS
+
+
+def test_the_registry_of_a_plan_is_a_constructed_task_only_when_the_plan_says_what_it_is_built_from(tmp_path):
+    inner = FakeTaskRegistry(tmp_path / "hidden_task_definition.bddl")
+    stage = Stage(tmp_path / "stage")
+    definition = tmp_path / "constructed.bddl"
+    definition.write_text("(define (problem constructed))", encoding="utf-8")
+    digest = hashlib.sha256(definition.read_bytes()).hexdigest()
+    scene = dict(scene_variant=definition, scene_variant_sha256=digest, scene_variant_label="a variation")
+    source = inner.metadata
+    plan = dataclasses.replace(stage.plan, task_name="put_the_box_there", constructed_from=source.task_name, instruction="put the box there", constructed_definition=definition, constructed_definition_sha256=digest)
+
+    registry = libero_episode.registry_of(plan, inner, source)
+
+    assert isinstance(registry, libero_episode.ConstructedTaskRegistry)
+    resolved = registry.resolve(source.task_ref)
+    assert (resolved.task_name, resolved.language, resolved.bddl_path) == ("put_the_box_there", "put the box there", definition)
+    with pytest.raises(PlanRefused) as refused:
+        libero_episode.registry_of(dataclasses.replace(plan, constructed_from="another_task"), inner, source)
+    assert refused.value.reasons == (f"constructed_from_differs:{source.task_name}",)
+    # A variation of the scene alone, and a plan that names none, are what they were.
+    assert isinstance(libero_episode.registry_of(dataclasses.replace(stage.plan, **scene), inner, source), libero_episode.SceneVariantRegistry)
+    assert libero_episode.registry_of(stage.plan, inner, source) is inner
+
+
+def test_a_constructed_task_starts_from_saved_starts_the_host_set_up_and_keeps_its_own_definition(tmp_path):
+    """A trial of a learning cycle on a constructed task: the host sets up a scene (saved starts), and the goal and the instruction stay the task's."""
+    inner = FakeTaskRegistry(tmp_path / "hidden_task_definition.bddl")
+    stage = Stage(tmp_path / "stage")
+    definition = tmp_path / "constructed.bddl"
+    definition.write_text("(define (problem constructed))", encoding="utf-8")
+    own = inner.get_init_states(inner.metadata.task_ref)
+    np.save(tmp_path / "starts.npy", np.asarray(own)[:1] + 1.0)
+    source = inner.metadata
+    plan = dataclasses.replace(
+        stage.plan, task_name="put_the_box_there", constructed_from=source.task_name, instruction="put the box there", init_mode="saved",
+        constructed_definition=definition, constructed_definition_sha256=hashlib.sha256(definition.read_bytes()).hexdigest(),
+        scene_variant=tmp_path / "starts.npy", scene_variant_sha256=hashlib.sha256((tmp_path / "starts.npy").read_bytes()).hexdigest(), scene_variant_label="a trial",
+    )
+
+    registry = libero_episode.registry_of(plan, inner, source)
+
+    resolved = registry.resolve(source.task_ref)
+    assert (resolved.task_name, resolved.language, resolved.bddl_path, resolved.init_state_count) == ("put_the_box_there", "put the box there", definition, 1)
+    assert np.array_equal(registry.get_init_states(source.task_ref), np.asarray(own)[:1] + 1.0)
+
+
+def test_the_definition_of_a_constructed_task_is_checked_before_anything_is_built(tmp_path):
+    stage = Stage(tmp_path)
+    definition = tmp_path / "constructed.bddl"
+    definition.write_text("(define (problem constructed))", encoding="utf-8")
+    named = dict(task_name="put_the_box_there", constructed_from="fake", instruction="put the box there", constructed_definition=definition)
+    with pytest.raises(PlanRefused) as refused:
+        stage.run(dataclasses.replace(stage.plan, **named, constructed_definition_sha256="0" * 64))
+    assert refused.value.reasons == ("constructed_definition_is_not_the_one_the_plan_names",) and stage.built == 0
+    with pytest.raises(PlanRefused) as refused:
+        stage.run(dataclasses.replace(stage.plan, **{**named, "constructed_definition": tmp_path / "gone.bddl"}, constructed_definition_sha256="0" * 64))
+    assert refused.value.reasons == ("constructed_definition_not_readable",)
+
+
+def test_constructed_tasks_registered_on_the_host_are_plans_like_any_other(tmp_path, monkeypatch):
+    """A constructed task is the host's: its definition file is no file of the repository. The host names it in a file of its own, and
+    every command that takes a plan by name then knows it."""
+    definition = tmp_path / "constructed.bddl"
+    definition.write_text("(define (problem constructed))", encoding="utf-8")
+    digest = hashlib.sha256(definition.read_bytes()).hexdigest()
+    entry = {"name": "box-there", "built_on": "bowl-on-plate-collection", "task_name": "put_the_box_there", "instruction": "Put the box there",
+             "definition": str(definition), "definition_sha256": digest, "note": "a constructed task of the tests"}
+    listed = tmp_path / "plans.json"
+    listed.write_text(json.dumps([entry]))
+    before = libero_episode.plans()
+    assert "box-there" not in before and libero_episode.host_plans_file() is None
+
+    monkeypatch.setenv(libero_episode.HOST_PLANS_VARIABLE, str(listed))
+
+    plan, base = libero_episode.plans()["box-there"], before["bowl-on-plate-collection"]
+    assert libero_episode.host_plans_file() == listed
+    assert (plan.task_name, plan.constructed_from, plan.instruction, plan.constructed_definition, plan.constructed_definition_sha256) == ("put_the_box_there", base.task_name, "Put the box there", definition, digest)
+    assert (plan.suite, plan.task_id, plan.init_mode, plan.program, plan.step_budget) == (base.suite, base.task_id, base.init_mode, base.program, base.step_budget)
+    assert {name: told for name, told in libero_episode.plans().items() if name != "box-there"} == before
+    for wrong, words in (({"name": "bowl-on-plate-collection"}, "names a plan of the framework"), ({"built_on": "no-such-plan"}, "is built on a plan of the framework")):
+        listed.write_text(json.dumps([{**entry, **wrong}]))
+        with pytest.raises(ValueError, match=words):
+            libero_episode.plans()
 
 
 def test_a_plan_restores_saved_starts_only_in_the_mode_that_restores_saved_states(tmp_path):

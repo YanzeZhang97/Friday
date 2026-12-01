@@ -1,0 +1,15 @@
+{
+ "schema": 1,
+ "task": "<the instruction, word for word>",
+ "facts": {
+  "hand": "position of the hand (x, y, z), base frame, metres, measured",
+  "done": "true when the task is observed to be complete; not observed by this skeleton"
+ },
+ "observe": "observe",
+ "goal": {
+  "check": "goal_reached",
+  "meaning": "the fact `done`"
+ },
+ "finish": null,
+ "skills": []
+}

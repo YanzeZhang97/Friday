@@ -62,12 +62,42 @@ CURATOR_SYSTEM = (
 )
 # The user's words on what a Proposer may decide (PROJECT.md D70, decision 2) and on what a Curator may propose.
 PROPOSER_CHOICES = "A harder case, a simpler control, or stopping can all be reasonable choices."
+# Framework 0.32.0 (the user's decision of 2026-11-26, PROJECT.md D73): "During development, let the Proposer compare the
+# published library's documented scope with what the Actor registered and what the task planner selected. If public
+# evidence suggests an overlooked capability could affect quality or cost, it may propose a bounded trial. Skipping a
+# skill can be the right decision, so non-use alone is insufficient. The Actor receives the permitted execution evidence
+# and diagnoses it independently." The two sentences that say what the Proposer may do are quoted to it as they are.
+SCOPE_QUOTED = (
+    "If public evidence suggests an overlooked capability could affect quality or cost, it may propose a bounded trial.",
+    "Skipping a skill can be the right decision, so non-use alone is insufficient.",
+)
+SCOPE_WORDS = " ".join(SCOPE_QUOTED)
+# Framework 0.32.0 (the user's decision of 2026-11-27, PROJECT.md D75: "apply the same cleaned common package to all arms"):
+# what a Curator is told of the common file when the package it revises holds one.
+COMMON_FILE_WORDS = (
+    "  `{file}` in it is not part of the library: it holds helper functions that every preparation is given, with the\n"
+    "  library or without it. Leave it as it is, to the byte: a package that changes it is refused. What the library is\n"
+    "  to share goes into its other sources.\n"
+)
 CURATOR_CHOICES = (
     "It can propose an executable template, narrow its scope, split it, or recommend withdrawal. Each proposal "
     "should identify its supporting records, expected effect, and tested limits."
 )
 PROPOSER_TRIGGERS = (
     "no_experience", "contradicted_prediction", "task_not_completed", "untested_assumption", "competing_explanations", "open_question", "curator_request",
+    "review_after_success",
+)
+# Framework 0.33.0 (the user's instruction of 2026-11-29, PROJECT.md D82): "Give it an opportunity to review a successful
+# development block even when every prediction held and the Actor left no open question. It decides which generalization or
+# quality claim is worth testing, what observations would distinguish plausible explanations, and whether to propose a trial,
+# a control, or a reasoned stop." The last trigger of the list is that opportunity: it holds, in a cycle of the second
+# version of this harness (``cycle_harness: 2``), when the code that runs now has runs on record and no other trigger holds.
+# What the Proposer may decide is said to it whatever called it (:data:`PROPOSER_LATITUDE`).
+REVIEW_TRIGGER = "review_after_success"
+PROPOSER_LATITUDE = (
+    "Whatever called you, what to investigate is yours to choose: which claim about how far the success of the frozen code\n"
+    "reaches, or about the quality of its runs, is worth testing; what observation would tell plausible explanations apart;\n"
+    "and whether to propose a trial, a control, or to stop with reasons."
 )
 # What may open a second pass from the Proposer to the Actor (the user's decision of 2026-11-25, PROJECT.md D71: "Start the
 # second only if the first leaves a specific question whose answer could change the skill model"): a trigger that names one run
@@ -78,6 +108,12 @@ PROPOSER_TRIGGERS = (
 # an untested assumption, an expectation the matched runs contradict is a contradicted prediction, and a question the Actor
 # says its records cannot settle (with what the answer would change) is an open question.
 SECOND_PASS_TRIGGERS = ("contradicted_prediction", "task_not_completed", "untested_assumption", "open_question")
+# What makes a trial of a pass a counterexample (framework 0.33.0, the same instruction: "If the trial exposes a
+# counterexample, give the Actor the permitted initial observation and public execution record while keeping the Proposer's
+# diagnosis out of its handoff ... If the original program already handles the case, record what that establishes about its
+# scope"). By a fixed rule, from what a role may know: the task was not completed at the end of the run, a step of it ended
+# otherwise than its skill's declaration predicts, or an answer on record about the run says a principle was violated.
+COUNTEREXAMPLE_SIGNS = ("task_not_completed", "a_step_ended_otherwise_than_predicted", "a_principle_answered_violated")
 # The Curator's triggers, the specific before the general. `task_skill_not_considered` and `new_evidence_on_a_decision` are
 # the neutral trigger of the user's decision of 2026-11-26 (PROJECT.md D72): "gives the Curator an opportunity to review a
 # task-local skill when it has execution evidence and has not yet been considered for sharing, or when new evidence could
@@ -87,6 +123,12 @@ CURATOR_TRIGGERS = (
     "common_behaviour_in_different_tasks", "verification_results",
 )
 CURATOR_DECISIONS = ("template", "narrow", "split", "withdraw", "retain")
+# Framework 0.33.0 (the user's instruction of 2026-11-29, PROJECT.md D82: "Give an untested candidate an explicit status"):
+# what a Curator says of an entry it adds or changes, and what the host says of it in its own records. `untested`: no run on
+# record executed this code; the entry is a hypothesis of the Curator's until one does.
+# What an answer about quality is an answer about, in the user's words (2026-11-29 23:54, PROJECT.md D84).
+ANSWERS_ARE_OF_RUNS = "A run-level violation alone does not identify which skill caused it."
+ENTRY_STATUS = ("untested", "supported")
 ENTRY_CHANGES = ("added", "changed", "narrowed", "split", "withdrawn", "unchanged")
 # What a Curator may do with a skill of a task's own (D72: "It may share a whole skill, a condition, a check, or a supported
 # scope restriction, or keep the knowledge local").
@@ -193,8 +235,13 @@ def pairs_text(pairs: Sequence[Mapping[str, Any]], *, what: str = "the code befo
 EXPECTATIONS_FILE = "expectations.json"
 
 
-def expectation_refusals(expectations: Any, *, revised_skills: Sequence[str]) -> list[str]:
+def expectation_refusals(expectations: Any, *, revised_skills: Sequence[str], said: bool = False, runs: Sequence[str] = ()) -> list[str]:
     """Why what an Actor says it expects of its revision cannot be taken, as texts about the file; empty when it can.
+
+    ``said`` (version 5 of the Actor's harness, framework 0.33.0; the user: "Before retesting, record what the Actor
+    changed, which evidence motivated the change, and what difference it predicts"): every expectation also names the
+    runs that motivated the change (``evidence``, names of ``runs``, the runs the session was given; empty when none
+    did) and says what a record of the changed code would show that the record before it did not (``predicts``).
 
     ``expectations.json`` is one object: ``expectations``, a list of ``{"skill", "what", "measure", "direction",
     "applies", "condition"}``, and ``questions``, a list of ``{"question", "would_change"}`` (may be empty). Every
@@ -222,6 +269,14 @@ def expectation_refusals(expectations: Any, *, revised_skills: Sequence[str]) ->
             found.append(f'{name}: `applies` is "every_start" or "some_starts"')
         elif item["applies"] == "some_starts" and (not isinstance(item.get("condition"), str) or not item["condition"].strip()):
             found.append(f"{name}: with `some_starts`, `condition` says which starts, in words")
+        if said:
+            evidence = item.get("evidence")
+            if not isinstance(evidence, list) or not all(isinstance(run, str) for run in evidence):
+                found.append(f"{name}: `evidence` is a list of names of the runs that motivated the change, empty when none did")
+            else:
+                found += [f"{name}: `evidence` names `{run}`, which is no run you were given" for run in evidence if run not in runs]
+            if not isinstance(item.get("predicts"), str) or not item["predicts"].strip():
+                found.append(f"{name}: `predicts` says what a record of the changed code would show that the record before it did not")
     named = {item.get("skill") for item in listed}
     found += [f"`{EXPECTATIONS_FILE}`: the revision added or changed the skill `{skill}`, and no expectation names it" for skill in sorted(set(revised_skills) - named)]
     questions = expectations.get("questions", [])
@@ -298,8 +353,47 @@ OPERATION_FIELDS: Mapping[str, tuple[str, ...]] = {
 }
 
 
-def operations_text(operations: Operations) -> str:
-    """What a Proposer is told of the scene operations: their forms, their bounds, and what the host checks."""
+def bounds_of(box: Sequence[Sequence[float]], centres: Mapping[str, Sequence[float]]) -> dict[str, list[list[float]]]:
+    """Where a thing set on the table stays inside the part of the table the task uses, by the offset from each reference.
+
+    ``box`` is that part of the table as the host's simulator has it (two corners, ``[[x, y], [x, y]]``), ``centres``
+    the centre of each thing a place may be given by, in the same frame. Returned for each reference: the range of
+    ``dx`` and of ``dy`` (metres, cut inward to the centimetre), which is what an operation gives. No absolute place of
+    the host's frame is told.
+    """
+    (x0, y0), (x1, y1) = box
+    cut = lambda low, high: [math.ceil(low * 100.0 - 1e-9) / 100.0, math.floor(high * 100.0 + 1e-9) / 100.0]  # noqa: E731
+    return {name: [cut(x0 - centre[0], x1 - centre[0]), cut(y0 - centre[1], y1 - centre[1])] for name, centre in centres.items()}
+
+
+def bounds_text(bounds: Mapping[str, Mapping[str, Sequence[Sequence[float]]]] | None, operations: Operations) -> str:
+    """The paragraph of :func:`operations_text` that makes the feasible places visible; empty without ``bounds``."""
+    if not bounds:
+        return ""
+    lines = [
+        "", "Where a thing may be set on the table. The host holds a thing set on the table (`set_beside`, `set_between`) to the part of",
+        "the table the task uses, which is one box, the same at every start. The table below gives that box as offsets from the",
+        "centre of each thing a place may be given by, as the scene stands at each start before any operation: a thing set at",
+        f"`[dx, dy]` from that centre is inside the box when both lie in the ranges given (and the offset is at most {operations.max_offset_m:g} m long).",
+        "When an earlier operation of the trial moved the thing a place is given by, the box stays where it was. A thing set on",
+        "another thing (`set_on`) is not held to the box: it has to come to rest on that thing.", "",
+        "| start | offset from the centre of | dx from | dx to | dy from | dy to |", "|---|---|---|---|---|---|",
+    ]
+    for start in operations.starts:
+        for name in operations.references:
+            if name in (bounds.get(start) or {}):
+                (dx0, dx1), (dy0, dy1) = bounds[start][name]
+                lines.append(f"| `{start}` | {name} | {dx0:+.2f} | {dx1:+.2f} | {dy0:+.2f} | {dy1:+.2f} |")
+    return "\n".join(lines) + "\n"
+
+
+def operations_text(operations: Operations, bounds: Mapping[str, Mapping[str, Sequence[Sequence[float]]]] | None = None) -> str:
+    """What a Proposer is told of the scene operations: their forms, their bounds, and what the host checks.
+
+    ``bounds`` (framework 0.33.0, the user's instruction of 2026-11-29: "Make feasible scene operations and bounds
+    visible"): by start and reference, where a thing set on the table stays inside the part of the table the task uses
+    (:func:`bounds_of`). Without it the text is what it was.
+    """
     things = ", ".join(f'"{name}"' for name in operations.movable)
     references = ", ".join(f'"{name}"' for name in operations.references)
     starts = ", ".join(f"`{name}`" for name in operations.starts)
@@ -327,7 +421,7 @@ without the robot and refuses a trial whose scene it cannot stand behind: a set 
 at rest, another thing that moved while the scene came to rest, a thing off the table or out of the robot's reach as
 the task has it, or a scene in which the task is already complete. A refusal is told to you as a text about your
 proposal, and a refused trial uses none of the trials that are left.
-"""
+{bounds_text(bounds, operations)}"""
 
 
 def operation_refusals(operation: Any, operations: Operations) -> list[str]:
@@ -451,8 +545,29 @@ def proposer_text(
     cases: Mapping[str, Sequence[str]] | None = None,
     retained: bool = False,
     expectations: bool = False,
+    scope: bool = False,
+    quality: str | None = None,
+    second: bool = False,
+    bounds: Mapping[str, Mapping[str, Sequence[Sequence[float]]]] | None = None,
+    asking: str | None = None,
 ) -> str:
     """The task of one Proposer session: the goal, what has been run, the operations, the budget and the hand-over.
+
+    ``second`` (framework 0.33.0, a cycle of the second version of this harness; the user's instruction of
+    2026-11-29, PROJECT.md D82): the session is told that what to investigate is its choice whatever called it
+    (:data:`PROPOSER_LATITUDE`), may be called to review a success (:data:`REVIEW_TRIGGER`), may leave questions it
+    cannot express with the limitation that stops each (``unexpressed``), and is told that the Actor is called for a
+    counterexample only and that its question reaches the Curator's history and never the Actor. ``bounds`` makes
+    the feasible places visible (:func:`operations_text`); ``asking`` is the paragraph on asking the host whether a
+    run met a principle (:func:`friday_agent.quality_feedback.request_text`), with ``quality.md`` in the workspace.
+
+    ``quality`` (framework 0.32.0, the user's decision of 2026-11-27 16:00): the public quality principles every role
+    is given, with the preference of this task when it has one, as :func:`friday_agent.quality_principles.block`
+    renders them. They stand where the requirement lines stood, and ``requirements`` is then empty.
+
+    ``scope`` (framework 0.32.0): the workspace holds ``use.md`` (:func:`use_text`), and the text says, in the user's
+    words, that the Proposer may compare what the library documents with what the task registered and what the
+    planner selected. Without it the text is what it was.
 
     ``cases`` (framework 0.31.0): by task, the cases of the catalog (``cases.md``) a trial of this session may name in
     place of a scene it sets up. ``retained``: the request comes from a Curator that keeps the library as it is, so
@@ -467,7 +582,9 @@ def proposer_text(
         raise ValueError(f"a Proposer session is opened on one of {PROPOSER_TRIGGERS}")
     if (trigger == "curator_request") != (request is not None):
         raise ValueError("a request of the Curator is what opens a session on `curator_request`, and nothing else does")
-    required = "\n".join(f"> {line}" for line in requirements)
+    if quality is not None and requirements:
+        raise ValueError("a text is given requirement lines of the task or the quality principles, not both")
+    required = "\n".join(f"> {line}" for line in requirements) if quality is None else quality
     listed = "\n".join(f"- `{name}`: {covered[name]}" for name in records) or "- (none)"
     why = {
         "no_experience": "The code that runs now has no development run of this task on record.",
@@ -485,7 +602,16 @@ def proposer_text(
         ),
         "competing_explanations": "The runs on record leave more than one explanation of what was seen.",
         "open_question": "A question was left for a trial to answer (`questions.md`).",
+        REVIEW_TRIGGER: (
+            "The runs on record of the code that runs now completed the task, every skill in them ended as its declaration predicted, "
+            "and the session that wrote the code left no question. Nothing on record calls for a trial: you are given the opportunity "
+            "to review that success."
+        ),
     }[trigger]
+    if second and request is None:
+        why += "\n\n" + PROPOSER_LATITUDE
+    if (trigger == REVIEW_TRIGGER or bounds is not None or asking is not None) and not second:
+        raise ValueError("a review of a success, the visible bounds and the request about quality belong to the second version of the cycle's harness")
     given_for_a_request = "" if request is None else (
         "- `request.md`: the Curator's request, in its own words.\n"
         + (
@@ -506,12 +632,51 @@ def proposer_text(
         "  and the runs on record that began from it."
         + (" A trial of yours may name one of these in place of a scene you set up: " + "; ".join(f"task `{task}`: " + ", ".join(f"`{name}`" for name in names) for task, names in selectable.items()) + ".\n" if selectable else " None of them can be a trial of this session.\n")
     )
+    use = "" if not scope else (
+        "- `use.md`: for each run on record, which skills the library offered, which the task registered, and how often\n"
+        "  the planner selected, executed and verified each. Made from the public records only.\n"
+    )
+    quoted = "\n".join(f"> {line}" for line in SCOPE_QUOTED)
+    of_scope = "" if not scope else f"""## The library and what this task takes from it
+
+`current/library/` says what each skill of the published library does and where it has been seen to hold.
+`current/skill_model.json` says which of them this task registers, and `use.md` what the planner selected in each run
+on record. You may compare the three. In the user's words, where "it" is you:
+
+{quoted}
+
+A trial of this kind is asked for like any other and within the same budget.
+
+"""
     kind_of_trial = "development" if request is None else "verification"
+    of_answers = "" if asking is None else (
+        "- `quality.md`: what the host's evaluator answered when a session asked whether a run met one of the user's two\n"
+        "  principles; a run and a principle that are not listed were not asked about.\n"
+    )
+    unexpressed = "" if not second else (
+        "- `unexpressed` (may be left out): questions worth a trial that the operations above cannot set up, each\n"
+        "  `{\"question\": ..., \"limitation\": what a trial of it would need that you may not ask for}`. They are kept on\n"
+        "  record with the limitation, whatever you decide, and use no trial.\n"
+    )
+    used_second = (
+        "The host checks that each trial is one you may ask for and that its scene can be stood behind, and runs the frozen\n"
+        "code once from each, before anything is revised. A run is a counterexample when the task was not completed at its end,\n"
+        "when a skill in it ended otherwise than its declaration predicts, or when the evaluator answered `violated` to a\n"
+        "request about it. When a run of your trials is one, or a run on record that the Actor has not yet been given is one,\n"
+        "the Actor is given the task, the look at the start of each run of your trials and the public records, under names of\n"
+        "the host's, and diagnoses them without your question, your explanations or your expectations; its revision is frozen\n"
+        "and run from the same trials and from the development starts. When no run is a counterexample, the frozen code has\n"
+        "handled your trials: no Actor session follows, and what they establish about the scope of that code is put on\n"
+        "record. Your proposal is part of the development history the role that maintains the shared library is given;\n"
+        "nothing of it reaches the Actor. You will be given the records in turn if you are called again."
+    )
     used = (
         "The host checks that each trial is one you may ask for and that its scene can be stood behind, and runs the frozen\n"
         "code once from each. The Actor is then given the task and the public record of each run, under a name of the host's,\n"
         "and diagnoses it without your question, your explanations or your expectations: what you write is kept on the host\n"
         "and reaches no other role. You will be given the records in turn if you are called again."
+        if request is None and not second
+        else used_second
         if request is None
         else "The host checks that each trial is one you may ask for and that its scene can be stood behind. It then runs the task's\n"
         + ("frozen code from each trial with the published version of the library, which the Curator keeps. The public\n" if retained else "frozen code from each trial with the candidate of the library, and with the published version beside it. The public\n")
@@ -552,13 +717,13 @@ run next, so that what is run is worth learning from.
 - `feedback.md`: whether the task was completed at the end of each run. You are not told how a run was judged
   against the requirements.
 - `starts/`: one look at each development start, as the public tools gave it at a reset, before any action.
-{catalog}{given_for_a_request}
+{use}{catalog}{given_for_a_request}{of_answers}
 The runs on record, and the scene each began from:
 
 {listed}
 
-{operations_text(operations)}
-## The budget
+{operations_text(operations, bounds)}
+{of_scope}## The budget
 
 {trials_left} {kind_of_trial} trial(s) are left in this cycle; a proposal asks for at most
 {operations.max_trials_per_proposal}, for instance a case and its control. This session may use
@@ -582,8 +747,8 @@ Write `/work/out/{PROPOSAL_FILE}`, one JSON object:
   "observable": what the record would show}}`. With more than one explanation, at least one trial has to show
   something different under two of them: a trial every explanation predicts alike tells none apart.
 - `reason`: why this is the most informative use of a trial now, or why to stop.
-
-## How your proposal is used
+{unexpressed}
+{"" if asking is None else asking + chr(10)}## How your proposal is used
 
 {used}
 """
@@ -616,6 +781,7 @@ def proposal_refusals(proposal: Any, *, operations: Operations, records: Sequenc
     explanations = proposal.get("explanations")
     if not isinstance(explanations, list) or not explanations or not all(isinstance(item, str) and item.strip() for item in explanations):
         found.append("`explanations` is a list of at least one account")
+    found += unexpressed_refusals(proposal.get("unexpressed"))
     trials = proposal.get("trials")
     if decision == "stop":
         if trials:
@@ -670,9 +836,23 @@ def proposal_refusals(proposal: Any, *, operations: Operations, records: Sequenc
     return found
 
 
+def unexpressed_refusals(unexpressed: Any) -> list[str]:
+    """Why the questions a proposal says it cannot express are not in the form asked for; empty when they are (or none is given)."""
+    if unexpressed is None:
+        return []
+    if not isinstance(unexpressed, list) or not all(
+        isinstance(item, Mapping) and set(item) <= {"question", "limitation"} and all(isinstance(item.get(key), str) and item[key].strip() for key in ("question", "limitation"))
+        for item in unexpressed
+    ):
+        return ["`unexpressed` is a list of `{question, limitation}`, each a text that says something"]
+    return []
+
+
 def proposal_words(proposal: Mapping[str, Any]) -> list[str]:
     """The texts of a proposal that reach no other role: its question, explanations, expectations, reason and trial names."""
     words = [proposal.get("question"), proposal.get("reason"), *(proposal.get("explanations") or ())]
+    for item in proposal.get("unexpressed") or ():
+        words += [item.get("question"), item.get("limitation")] if isinstance(item, Mapping) else []
     words += [item.get("observable") for item in proposal.get("expected") or () if isinstance(item, Mapping)]
     words += [item.get("if") for item in proposal.get("expected") or () if isinstance(item, Mapping)]
     words += [trial.get("name") for trial in proposal.get("trials") or () if isinstance(trial, Mapping)]
@@ -718,8 +898,25 @@ def curator_text(
     triggers: Mapping[str, Sequence[str]] | None = None,
     local: Sequence[Mapping[str, Any]] = (),
     retained: bool = False,
+    quality: str | None = None,
+    second: bool = False,
+    asking: str | None = None,
+    answers_back: int = 0,
 ) -> str:
     """The task of one Curator session: the library, the tasks that use it, their records, the checks, the hand-over.
+
+    ``second`` (framework 0.33.0, a cycle of the second version of this harness; the user's instruction of
+    2026-11-29, PROJECT.md D82): the session is given the development history (``history.md``) and the answers on
+    record about quality (``quality.md``); an entry no record ran is named ``untested`` and says what would change
+    the Curator's mind; the same frozen candidate can be connected to an isolated copy of the part of any task
+    listed, one session of the Actor for each; and what comes back of a check tells the program's own check of an
+    effect apart from what the independent evaluator observed. ``asking`` is the paragraph on asking the host
+    whether a run met a principle (:func:`friday_agent.quality_feedback.request_text`).
+
+    ``quality`` (framework 0.32.0, the user's decision of 2026-11-27 16:00): the public quality principles every role
+    is given (:func:`friday_agent.quality_principles.block` with no preference). The text then says them once, as
+    what every episode of every task has to meet, and names with each task the preference it adds (a task's
+    ``preferences``). Without it the text is what it was.
 
     Framework 0.31.0: ``triggers`` are all the triggers that hold now, each with what it rests on (the session is
     told every one, and ``trigger`` names the first by the fixed order); ``local`` are the skills of the tasks' own
@@ -733,12 +930,21 @@ def curator_text(
     """
     if trigger not in CURATOR_TRIGGERS:
         raise ValueError(f"a Curator session is opened on one of {CURATOR_TRIGGERS}")
-    if (trigger == "verification_results") != bool(returned):
+    if answers_back and not second:
+        raise ValueError("answers about quality come back in the second version of the cycle's harness")
+    if (trigger == "verification_results") != bool(returned or answers_back):
         raise ValueError("results that are returned are what opens a session on `verification_results`, and nothing else does")
+    if asking is not None and not second:
+        raise ValueError("the request about quality belongs to the second version of the cycle's harness")
     limits = {"runs": 0, "proposer_requests": 0, "sessions_after_this": 0, "adaptations": 0, **(limits or {})}
     package = ", ".join(f"`library/{name}`" for name in package_files)
+    from friday_agent.common_package import COMMON_FILE
+
+    of_common = COMMON_FILE_WORDS.format(file=COMMON_FILE) if COMMON_FILE in package_files else ""
     listed = "\n".join(
-        f'- `tasks/{name}/`: the robot is told "{task["language"]}". `part/` is the part of the task that runs now with the library'
+        f'- `tasks/{name}/`: the robot is told "{task["language"]}".'
+        + ("".join(f' For this task the user adds: "{line}"' for line in task.get("preferences") or ()) if quality is not None else "")
+        + " `part/` is the part of the task that runs now with the library"
         + (f"; `earlier/` holds {len(task['earlier'])} earlier version(s) of that part, oldest first ({', '.join(task['earlier'])})" if task.get("earlier") else "")
         + f"; `records/` holds one digest for each of {len(task['records'])} run(s) on record and `index.md`; `feedback.md` says whether the task was completed at the end of each."
         for name, task in tasks.items()
@@ -778,7 +984,35 @@ The parts of the tasks stay as they are either way: what you share is written in
         else "No further session of yours can be opened after this one, so a check of the kinds `evaluator` or `proposer` asked for now is "
         "not run: record what is uncertain in `tested_limits` and limit the claim accordingly."
     )
+    came_back_second = "" if not second else (
+        "For each run the index tells the program's own check of the skill (`verified`) apart from what the independent evaluator\n"
+        "observed (`completed`, and each of the two principles as `met`, `violated` or `undetermined`), names every skill the run\n"
+        "executed, and says whether the part that ran is the one that runs now or a copy adapted to your candidate.\n"
+        "`verification/adapters.md` says for each adapted copy what changed and what the part supplies to the candidate.\n"
+        + ("" if not limits.get("revised_candidate") else
+           "The copies were adapted to the candidate as you handed it over. If you change `/work/out/package/` now, no run has\n"
+           "executed what you hand over: the host records that version as awaiting validation, runs none of it and adapts no part\n"
+           "to it in this cycle, and whether it is validated is decided after the cycle. Say in `summary` what a validation of it\n"
+           "would have to show.\n")
+    )
+    # Framework 0.33.2 (the user, 2026-11-29 23:54: "Give the Curator all 30 answers in the usual public format, linked to their
+    # runs and principles. Keep the host's diagnosis private and leave the comparison between tasks to the Curator. A run-level
+    # violation alone does not identify which skill caused it."): the answers to what the session before this one asked about
+    # quality come back with whatever else comes back, and by themselves when nothing else does.
+    answers_came = "" if not answers_back else (
+        f"You asked the host in your last session whether runs met a principle. The {answers_back} answer(s) are in `quality.md`, each with\n"
+        "its run and its principle, beside the answers that were on record before. An answer is about a whole run. In the user's\n"
+        f'words: "{ANSWERS_ARE_OF_RUNS}" What an answer means for a claim of yours is yours to work out from the public records.\n'
+    )
     back = ""
+    if answers_back and not returned:
+        back = f"""
+## What came back
+
+`previous/{CURATION_FILE}` is what you handed over in your last session. {back_version}
+{answers_came}
+The decision is yours: the host tells you what its evaluator answered, not what to conclude.
+"""
     if returned:
         ids = ", ".join(f"`{name}`" for name in returned)
         back = f"""
@@ -792,9 +1026,75 @@ what you said they show, which runs were not valid, and what could not be run an
 `verification/records/` holds one digest for each run, made from its public record only, and `verification/feedback.md`
 whether the task was completed at the end of each. A trial the Proposer designed for you comes with its proposal
 (`verification/proposals/`).
-
+{came_back_second}{answers_came}
 In the user's words: "{CURATOR_AFTER}" Say so for every check that came back (`verdicts`). The decision is yours: the
 host tells you what the runs showed, not what to conclude.
+"""
+    of_history = "" if not second else (
+        "- `history.md`: the development history, rebuilt at each of your sessions from the host's records: for every task, the\n"
+        "  versions of its part and every development run on record with the scene it began from, the code and the version of\n"
+        "  the library that ran, and what its public record shows; every question a session of the Proposer, of the Actor or of\n"
+        "  yours put to a trial or a check, with what became of it (run, refused by the host, not valid, not run); every revision\n"
+        "  of a part with what its session expected and what matched runs showed; and every candidate of the library with its\n"
+        "  checks, the adaptations made for it and the host's decision. `history/proposals/` holds the Proposer's proposals in\n"
+        "  full. The runs the host makes for its own decision on a candidate, and sealed tests, are no part of it.\n"
+        "- `quality.md`: what the host's evaluator answered when a session asked whether a run met one of the user's two\n"
+        "  principles; a run and a principle that are not listed were not asked about.\n"
+    )
+    beyond = "`feedback.md`" if not second else "`feedback.md` and the answers of `quality.md`"
+    template = "share something executable that the records support: a skill, a condition, a check, or a part of one." if not second else (
+        "share something executable: a skill, a condition, a check, or a part of one. It may be code that no record\n"
+        "  has run yet. Say so (`status`): it is then an explicitly untested candidate, a hypothesis of yours, and the checks you\n"
+        "  ask for are what tests it. To conclude that a behaviour is better kept in its task is as good an outcome."
+    )
+    # Framework 0.33.1 (the user, 2026-11-29 19:36): "Before testing, record what effect the candidate is expected to produce in
+    # each task." The expectation is the Curator's, said for each task before anything is run, and kept from the Actor.
+    adaptations_form = '  - `adaptations`: a list of `{"task": name, "what": text}`, empty when no part has to change.' if not second else (
+        '  - `adaptations`: a list of `{"task": name, "what": text, "expected_effect": text}`, empty when no part has to change.\n'
+        "    `what` is what the Actor is given. `expected_effect` is put on record before anything is run and is not given to\n"
+        "    the Actor: what your candidate is expected to do in that task once the part is connected to it, which of its\n"
+        "    entries the planner should select there and from what kind of start, and what in a record would show its effect."
+    )
+    adapting = (
+        f"which and how (`adaptations`): the Actor makes that change as a session of its own, and {limits['adaptations']} such\n"
+        "session(s) can be opened in this cycle. A skill that no part registers is executed by no run."
+        if not second else
+        f"which and how (`adaptations`): the Actor makes that change as a session of its own, one session for one task, and\n"
+        f"{limits['adaptations']} such session(s) can be opened in this cycle, for any of the tasks listed above. Each session connects\n"
+        "the same frozen candidate to a copy of the part of its task; the part that runs now stays as it is, and the host records\n"
+        "what the copy changed. A claim about two tasks is tested by connecting the candidate to both. A skill that no part\n"
+        "registers is executed by no run."
+    )
+    evaluator_more = "" if not second else (
+        " With the published version beside it, the same case is\n  run by the part as it runs now with the published library, and by the copy of the part that was adapted to your candidate\n"
+        "  (or the part as it is, where none was) with the candidate: a matched pair from one start."
+    )
+    comes_back = "" if not second else """
+What comes back of a run of a check tells apart two kinds of evidence. From the public record: whether the skill under
+test was selected and executed, and whether its predicted effect was confirmed, which is the program's own check, made
+by the planner from the facts the part of the task observes. From the independent evaluator: whether the task was
+completed at the end, and whether the episode met each of the user's two principles. For a task whose part was adapted,
+`verification/adapters.md` says what the adaptation changed, what the part supplies to your candidate and which of the
+control steps of the skill were sent by the candidate's own functions.
+"""
+    status_field = "" if not second else (
+        ' "status": "supported" when a record you were given ran this code and "untested" when none did,\n'
+        '    "would_change": what evidence would change your mind about the entry,'
+    )
+    package_rule = "" if not second else (
+        "\nThe package is read by sessions of the Actor, which are given none of the Proposer's words: no file of\n"
+        "`/work/out/package` may repeat a sentence of a proposal or the name the Proposer gave a trial. A package that does is\n"
+        "refused.\n"
+    )
+    level_untested = "" if not second else "`untested` while no run on record has executed the code behind it, "
+    of_quality = "" if quality is None else f"""
+## Requirements given by the user
+
+Besides its instruction, every episode of every task has to meet these requirements, given by the user:
+
+{quality}
+
+Where a task adds a preference of its own, it is told with the task below.
 """
     text = f"""# Maintaining the shared skill library
 
@@ -810,7 +1110,7 @@ documentation say and do.
 The version published now is `{version}`. Its history:
 
 {told}
-
+{of_quality}
 ## Why you are called now
 
 {why}
@@ -818,25 +1118,25 @@ The version published now is `{version}`. Its history:
 ## What you are given
 
 - `library/`: version `{version}`, as published. It is for reading.
-- `/work/out/package/`: {"the candidate you handed over last" if returned else "a copy of it"}, for you to change.
-{listed}
+- `/work/out/package/`: {"the candidate you handed over last" if (returned or answers_back) else "a copy of it"}, for you to change.
+{of_common}{listed}
 - `invocations.md`: for each run on record, which skills were registered, selected, executed and verified, and which
   functions of the library sent the control steps of each executed skill. Made from the public records only.
 - `cases.md`: the catalog of development cases the host can run again, by task, each with the scene it begins from
   and the runs on record that began from it.
 - `pairs.md`: matched runs side by side (the same start, the code before a change and after it), with the planner's
   counters and the control steps of each.
-- `skill_guide.md`: how a skill model is written, checked and run by the planner; section 12 says how the package
+{of_history}- `skill_guide.md`: how a skill model is written, checked and run by the planner; section 12 says how the package
   runs with the part of a task.
 
 The records are development records. Nothing here says how a run was judged against its requirements beyond
-`feedback.md`.
+{beyond}.
 {back}{of_local}
 ## What you may decide
 
 In the user's words: "{CURATOR_CHOICES}" Keeping the library as it is is a decision like the others.
 
-- `template`: share something executable that the records support: a skill, a condition, a check, or a part of one.
+- `template`: {template}
 - `narrow`: keep a shared skill and narrow what it is said to hold for. A narrowing can be executable (a condition in
   its entry, which is then a changed implementation and is run again), or a claim of scope that leaves the code and
   the entry as they are (`scopes`), which the host checks against the records you cite and nothing else.
@@ -848,9 +1148,8 @@ In the user's words: "{CURATOR_CHOICES}" Keeping the library as it is is a decis
 records support for one kind of thing only is as good an outcome as a wider one.
 
 The parts of the tasks are not yours to change. If a change of the library needs the part of a task to change, say
-which and how (`adaptations`): the Actor makes that change as a session of its own, and {limits["adaptations"]} such
-session(s) can be opened in this cycle. A skill that no part registers is executed by no run.
-
+{adapting}
+{package_rule}
 ## Your claims and how they are checked
 
 In the user's words: "{CURATOR_OWNERSHIP}" You are the Curator. The evaluator is the host: it runs frozen code and
@@ -864,9 +1163,9 @@ your claim leaves open, say which of three ways answers it (`checks`):
   does not answer for yours, and is told to you as such. You say what the records show of the skill (`shows`), and
   the host reads the same from the planner's rows: when a record shows otherwise, the check comes back to you.
 - `evaluator`. "{ROUTING_RULE["evaluator"]}" You name cases of `cases.md`. The host runs the frozen code of the task
-  from each with `/work/out/package`, and with the published version beside it when you ask for that.
+  from each with `/work/out/package`, and with the published version beside it when you ask for that.{evaluator_more}
 - `proposer`. "{ROUTING_RULE["proposer"]}" You do not design the trial.
-
+{comes_back}
 A check is about the package you hand over. With `retain` that is the published version: you can keep the library as
 it is and still ask the evaluator or the Proposer about it, and the result comes back to you. A run that is not valid
 (a fault of the simulator or of a service, not of the code) is made once more and is told to you as not valid.
@@ -886,7 +1185,7 @@ Proposer. {after}
   - `entries`: for each shared skill your proposal adds, changes, narrows, splits or withdraws:
     `{{"skill": name, "change": one of {list(ENTRY_CHANGES[:-1])}, "supporting_records": [names of runs on record],
     "expected_effect": what a run would show if the proposal is right, "tested_limits": what the records did and did
-    not cover, "scope": what the entry is said to hold for}}`. For `retain` the list may be empty.
+    not cover, "scope": what the entry is said to hold for{"," if second else ""}{status_field}}}`. For `retain` the list may be empty.
   - `scopes`: a list, empty when you make no claim of scope. Each is `{{"skill": a shared skill, "restriction": when
     the skill applies or does not, in a sentence a session that prepares a new task can act on, "shows": what the
     records you cite show of the skill, one of {list(ENDINGS)}, "records": [names of runs on record]}}`. Write the same
@@ -895,7 +1194,7 @@ Proposer. {after}
   - `considered`: for each skill of a task's own that awaits a decision (listed above when there is one):
     `{{"task": name, "skill": name, "disposition": one of {list(DISPOSITIONS)}, "why": text, "records": [names of
     runs on record], "entry": the shared skill the knowledge goes into}}`; `entry` is left out for `keep_local`.
-  - `adaptations`: a list of `{{"task": name, "what": text}}`, empty when no part has to change.
+{adaptations_form}
   - `checks`: a list, empty when you ask for none. Each is `{{"id": a short name in lower-case letters, digits and
     '-', at most {NAME_LENGTH} characters, that you have not used before, "skill": the shared skill it is about, "question": what is uncertain,
     "prediction": what a record would show if your claim holds, "would_change": which result would change your
@@ -929,11 +1228,11 @@ Proposer. {after}
    A candidate that changes no code and no entry is published on its claims of scope alone: each has to cite at least
    one record of the same frozen implementation, and every record it cites has to show what you said it shows.
    Earlier versions stay as they are.
-5. **Evidence level.** The host, not you, marks each shared skill: a `candidate` while runs of one task support it,
+5. **Evidence level.** The host, not you, marks each shared skill: {level_untested}a `candidate` while runs of one task support it,
    `validated across two goals` once the same frozen implementation was executed with its predicted effects in runs
    of two different tasks, each meeting its quality requirements.
 
-This session may use {allowance_tokens:,} tokens; a session that reaches that is stopped, and what `/work/out` holds
+{"" if asking is None else asking + chr(10)}This session may use {allowance_tokens:,} tokens; a session that reaches that is stopped, and what `/work/out` holds
 then is what is taken.
 """
     if used_ids:
@@ -957,8 +1256,12 @@ def curation_refusals(
     limits: Mapping[str, int] | None = None,
     previous_dir: Path | str | None = None,
     local: Sequence[Mapping[str, Any]] = (),
+    second: bool = False,
 ) -> list[str]:
     """Why a Curator's hand-over cannot go to the runs, as texts about its files only; empty when it can.
+
+    ``second`` (framework 0.33.0): an entry that is not withdrawn says its ``status`` (one of :data:`ENTRY_STATUS`)
+    and what would change the Curator's mind (``would_change``), and an adaptation is asked once for a task.
 
     Framework 0.31.0: ``local`` are the skills of the tasks' own that await a decision of this session (``task`` and
     ``skill``): ``considered`` says for each what becomes of it (:func:`considered_refusals`). ``scopes`` are claims
@@ -991,6 +1294,11 @@ def curation_refusals(
     adaptations = curation.get("adaptations")
     if not isinstance(adaptations, list) or not all(isinstance(item, Mapping) and item.get("task") in tasks and isinstance(item.get("what"), str) for item in adaptations):
         found.append(f"`adaptations` is a list of `{{task, what}}`, each task one of {list(tasks)}")
+    elif second and len({item["task"] for item in adaptations}) != len(adaptations):
+        found.append("`adaptations` names a task once: one session of the Actor adapts the part of one task")
+    elif second:
+        found += [f"adaptation of `{item['task']}`: `expected_effect` says what the candidate is expected to do in that task, before anything is run"
+                  for item in adaptations if not isinstance(item.get("expected_effect"), str) or not item["expected_effect"].strip()]
     before, after = library.implementations(parent_dir), ({} if package_refusals else library.implementations(candidate_dir))
     found += check_refusals(curation, skills=sorted(set(before) | set(after)), records=records, cases=cases or {}, returned=returned, used_ids=used_ids, limits=limits)
     identical = library.snapshot_sha256(parent_dir) == library.snapshot_sha256(candidate_dir)
@@ -1018,9 +1326,11 @@ def curation_refusals(
             found.append(f"an entry names a `skill` and a `change` that is one of {list(ENTRY_CHANGES[:-1])}")
             continue
         named.add(skill)
-        for key in ("expected_effect", "tested_limits", "scope"):
+        for key in ("expected_effect", "tested_limits", "scope", *(("would_change",) if second and change != "withdrawn" else ())):
             if not isinstance(item.get(key), str) or not item[key].strip():
                 found.append(f"entry `{skill}`: `{key}` is a text that says something")
+        if second and change != "withdrawn" and item.get("status") not in ENTRY_STATUS:
+            found.append(f"entry `{skill}`: `status` is one of {list(ENTRY_STATUS)}")
         supporting = item.get("supporting_records")
         if not isinstance(supporting, list) or not supporting or not all(isinstance(name, str) for name in supporting):
             found.append(f"entry `{skill}`: `supporting_records` names at least one run on record")
@@ -1038,6 +1348,44 @@ def curation_refusals(
     if not differing and not scoped and not found:
         found.append("the package differs from the published version in no shared skill and makes no claim of scope: say what the change is for, or `retain`")
     return found
+
+
+def entry_status(skill: str, *, identity: str | None, traces: Mapping[str, Mapping[str, Any]]) -> str:
+    """What the records say of the code behind one shared skill of a candidate: one of :data:`ENTRY_STATUS`. A fixed rule.
+
+    ``supported`` when a run on record of the same frozen implementation (``identity``,
+    :func:`friday_agent.library.implementation_sha256`) executed the skill; ``untested`` when none did."""
+    ran = any((told.get("implementations") or {}).get(skill) == identity and ((told.get("skills") or {}).get(skill) or {}).get("executed", 0) > 0 for told in traces.values())
+    return ENTRY_STATUS[1] if identity is not None and ran else ENTRY_STATUS[0]
+
+
+def status_refusals(entries: Sequence[Mapping[str, Any]], *, candidate: Mapping[str, str], traces: Mapping[str, Mapping[str, Any]]) -> list[str]:
+    """Why what a hand-over says of the status of its entries cannot be taken: an entry is said supported and no record
+    it was given ran its code. To call an entry untested is always taken: it is then tested as a hypothesis."""
+    return [
+        f"entry `{item['skill']}`: it is said `supported`, and no run you were given executed the code your package holds for it: an entry no record ran is `untested`"
+        for item in entries
+        if item.get("change") != "withdrawn" and item.get("status") == ENTRY_STATUS[1] and entry_status(item["skill"], identity=candidate.get(item["skill"]), traces=traces) != ENTRY_STATUS[1]
+    ]
+
+
+def cited_records(curation: Mapping[str, Any], known: Sequence[str]) -> dict[str, list[str]]:
+    """Which of the runs a Curator was given its hand-over cites: host-only, for the report (framework 0.33.0).
+
+    The user (PROJECT.md D82): "distinguish evidence available to the Curator from evidence it actually cited."
+    ``named``: the runs in the fields that take names of runs (supporting records, records of a claim of scope, of a
+    decision about a skill of a task's own, of a check on existing evidence). ``mentioned``: the runs whose name
+    stands in a text of the hand-over (its summary, an entry, a check, a verdict, an adaptation) and in no such field.
+    """
+    known = set(known)
+    named: set[str] = set()
+    for key, field in (("entries", "supporting_records"), ("scopes", "records"), ("considered", "records"), ("checks", "records")):
+        for item in curation.get(key) or ():
+            if isinstance(item, Mapping):
+                named |= {name for name in item.get(field) or () if isinstance(name, str)}
+    text = json.dumps(curation, ensure_ascii=False)
+    mentioned = {name for name in known - named if len(name) >= 4 and re.search(r"(?<![A-Za-z0-9_-])" + re.escape(name) + r"(?![A-Za-z0-9_-])", text)}
+    return {"named": sorted(named & known), "mentioned": sorted(mentioned)}
 
 
 def scope_refusals(scopes: Any, *, skills: Sequence[str], records: Sequence[str], package_dir: Path | str | None) -> list[str]:
@@ -1313,8 +1661,14 @@ def request_of(check: Mapping[str, Any]) -> dict[str, Any]:
     return {key: check[key] for key in ("id", "skill", "question", "explanations", "prediction", "would_change")}
 
 
-def verification_text(results: Sequence[Mapping[str, Any]]) -> str:
+def verification_text(results: Sequence[Mapping[str, Any]], *, second: bool = False) -> str:
     """``verification/index.md``: for each check that comes back, what was asked, what was run and what it showed.
+
+    ``second`` (framework 0.33.0, the user's instruction of 2026-11-29: "Return selection, execution, effect, and
+    whole-episode quality to the Curator, identifying program self-checks and independent observations separately"):
+    each run tells the part that ran (``part``), the program's own check of the skill beside the independent
+    evaluator's observations (``completed`` and ``quality``, a principle to its answer), and every skill the run
+    executed (``skills``).
 
     Each result is a routed check (:func:`route_checks`) with ``candidate`` (``label`` and ``snapshot_sha256``) and,
     once the host ran it, ``runs`` (``name``, ``task``, ``case``, ``scene``, ``version``, ``completed``, the trace
@@ -1327,6 +1681,15 @@ def verification_text(results: Sequence[Mapping[str, Any]]) -> str:
         "Made from the public records only. `completed`: whether the task was completed at the end of the run. `selected`, `executed`,",
         "`verified`: how often the skill under test was in a plan the planner chose, was run, and ended done with every predicted",
         "effect confirmed. `otherwise than predicted`: whether a step of any skill in the run ended otherwise than its entry predicts.", "",
+    ] if not second else [
+        "# What came back of your checks", "",
+        "Two kinds of evidence are told apart. **The program's own check**, from the public record: `selected`, `executed` and",
+        "`verified` say how often the skill under test was in a plan the planner chose, was run, and ended done with every predicted",
+        "effect confirmed by the planner from the facts the part of the task observes; `otherwise than predicted` says whether a step",
+        "of any skill in the run ended otherwise than its entry predicts. **The independent evaluator**, from the host's own record",
+        "of the run: `completed` (the task at the end), and `principle 1` and `principle 2` (`met`, `violated`, or `undetermined`",
+        "when it could not tell; nothing else of its record is told). `the part that ran`: the part of the task as it runs now, or",
+        "a copy of it that a session of the Actor adapted to your candidate (`adapters.md`).", "",
     ]
     for result in results:
         candidate = result.get("candidate") or {}
@@ -1353,7 +1716,26 @@ def verification_text(results: Sequence[Mapping[str, Any]]) -> str:
         if result.get("trials"):
             lines.append("")
         runs = result.get("runs") or ()
-        if runs:
+        if runs and second:
+            lines += [
+                "| run | task | case | the scene it began from | version of the library | the part that ran | selected | executed | verified (the program's own check) | otherwise than predicted | completed (the evaluator) | principle 1 (the evaluator) | principle 2 (the evaluator) |",
+                "|---|---|---|---|---|---|---|---|---|---|---|---|---|",
+            ]
+            executed_lines = []
+            for run in runs:
+                if run.get("not_run") or run.get("valid") is False:
+                    why = f"not run: {run['not_run']}" if run.get("not_run") else f"not valid, and not assessed: {run.get('why_not_valid') or 'the run does not count'}"
+                    lines.append(f"| {'-' if run.get('not_run') else '`' + run['name'] + '`'} | {run['task']} | `{run['case']}` | {run.get('scene', '')} | {run['version']} | | {why} | | | | | | |")
+                    continue
+                entry, quality = run.get("skill") or {}, run.get("quality") or {}
+                lines.append(
+                    f"| `{run['name']}` | {run['task']} | `{run['case']}` | {run.get('scene', '')} | {run['version']} | {run.get('part', '')} | {entry.get('selected', 0)} | {entry.get('executed', 0)} | "
+                    f"{entry.get('verified', 0)} | {'yes' if run.get('contradicted') else 'no'} | {'yes' if run['completed'] else 'no'} | {quality.get('1', '-')} | {quality.get('2', '-')} |"
+                )
+                ran = ", ".join(f"`{name}` ({told.get('verified', 0)} of {told.get('executed', 0)} verified{', from the library' if told.get('available') else ''})" for name, told in sorted((run.get("skills") or {}).items()) if told.get("executed"))
+                executed_lines.append(f"- `{run['name']}`: skills executed: {ran or 'none'}." + (f" Control steps of the skill under test: {entry.get('control_steps', 0)}, of them sent by functions of the library only: {entry.get('control_steps_by_package_functions_only', 0)}." if entry.get("executed") else ""))
+            lines += ["", *executed_lines, ""]
+        elif runs:
             lines += ["| run | task | case | the scene it began from | version of the library | completed | selected | executed | verified | otherwise than predicted |", "|---|---|---|---|---|---|---|---|---|---|"]
             for run in runs:
                 if run.get("not_run"):
@@ -1463,6 +1845,25 @@ def invocations_text(traces: Mapping[str, Mapping[str, Any]]) -> str:
     return "\n".join(lines)
 
 
+def use_text(traces: Mapping[str, Mapping[str, Any]]) -> str:
+    """``use.md`` of a Proposer: for each run, what became of each skill. No function of the library is named."""
+    lines = [
+        "# What became of each skill in the runs on record", "",
+        "Made from the public records only. `from the library`: an entry of the published library; `registered`: named by the",
+        "task's declaration; `selected`: how often it was in a plan the planner chose; `executed`: how often the planner ran",
+        "it; `verified`: how often it ended with every predicted effect confirmed.", "",
+    ]
+    for name, told in traces.items():
+        lines += [f"## {told.get('task', '')}: run `{name}`", "", "| skill | from the library | registered | selected | executed | verified | control steps |", "|---|---|---|---|---|---|---|"]
+        for skill, entry in told["skills"].items():
+            lines.append(
+                f"| `{skill}` | {'yes' if entry['available'] else 'no'} | {'yes' if entry['registered'] else 'no'} | {entry['selected']} | {entry['executed']} | "
+                f"{entry['verified']} | {entry.get('control_steps', 0)} |"
+            )
+        lines.append("")
+    return "\n".join(lines)
+
+
 # ----------------------------------------------------------------------------------- triggers and stopping rules
 def next_step(state: Mapping[str, Any]) -> dict[str, Any]:
     """Which step comes next in a cycle, on which trigger, or why the cycle stops. A fixed rule: no model decides it.
@@ -1492,9 +1893,16 @@ def next_step(state: Mapping[str, Any]) -> dict[str, Any]:
     and after what it has to leave for later, would be less than the reserve.
     """
     later = state.get("later") or {}
+    # Framework 0.33.0 (the user's instruction of 2026-11-29, PROJECT.md D82: "Ring-fence 0.90M of the remaining formal budget
+    # for the independent Proposer round and a possible Actor revision"): with ``ring_fence_left`` in the state, the two
+    # sessions of a pass are opened within what the ring still holds and nothing else, and every other session leaves
+    # the ring untouched.
+    ring = state.get("ring_fence_left")
 
     def affordable(role: str, kind: str | None = None) -> bool:
-        return state["tokens_left"] - state["estimates"][role] - later.get(kind, 0) >= state["reserve_tokens"]
+        if ring is not None and kind in ("pass_proposer", "pass_actor"):
+            return min(ring, state["tokens_left"]) >= state["estimates"][role]
+        return state["tokens_left"] - state["estimates"][role] - later.get(kind, 0) >= state["reserve_tokens"] + (ring or 0)
 
     left = state["sessions_left"]
     if state.get("candidate_awaiting_checks"):
@@ -1511,7 +1919,9 @@ def next_step(state: Mapping[str, Any]) -> dict[str, Any]:
             if left["proposer"] > 0 and state.get("verification_trials_left", 0) > 0 and affordable("proposer", "request"):
                 return {"step": "session", "role": "proposer", "trigger": "curator_request", "records": [], "checks": [verification["to_design"][0]]}
             return {"step": "check_unresolved", "checks": list(verification["to_design"]), "why": "no session of the Proposer or no verification trial is left or affordable: the question stays open and the claim is limited accordingly"}
-        if verification.get("unreturned"):
+        # Framework 0.33.2: answers to what the Curator asked about quality that no session of its own was given are returned
+        # like the results of its checks, also when no check has a result to return (``answers``).
+        if verification.get("unreturned") or verification.get("answers"):
             if left["curator"] > 0 and affordable("curator_return" if "curator_return" in state["estimates"] else "curator"):
                 return {"step": "session", "role": "curator", "trigger": "verification_results", "records": [], "checks": list(verification["unreturned"])}
             return {"step": "results_not_returned", "checks": list(verification["unreturned"]), "why": "no session of the Curator is left or affordable to return the results to: the candidate goes to the publication rule as it stands"}
@@ -1528,7 +1938,7 @@ def next_step(state: Mapping[str, Any]) -> dict[str, Any]:
         blocked.append("a trigger of the Proposer holds, and no Proposer session left or affordable")
     curator = state.get("curator_triggers") or {}
     if curator:
-        if left["curator"] > 0 and affordable("curator"):
+        if left["curator"] > 0 and affordable("curator", "curator"):
             trigger = next(name for name in CURATOR_TRIGGERS if name in curator)
             return {"step": "session", "role": "curator", "trigger": trigger, "records": list(curator[trigger]), "triggers": {name: list(curator[name]) for name in CURATOR_TRIGGERS if name in curator}}
         blocked.append("a trigger of the Curator holds, and no Curator session left or affordable")
@@ -1551,6 +1961,7 @@ def proposer_triggers(
     second_pass: bool = False,
     revised_skills: Sequence[str] = (),
     expectations: Sequence[Mapping[str, Any]] = (),
+    review: bool = False,
 ) -> dict[str, list[str]]:
     """The Proposer's triggers that hold, from the records alone, each with the runs (or the source) it rests on.
 
@@ -1571,6 +1982,9 @@ def proposer_triggers(
     they show as expected opens nothing, so runs that execute exactly as before with less search answer the
     question of cost by themselves. ``questions`` (what the Actor says its records cannot settle, with what the
     answer would change) open a pass in the second pass as in the first.
+
+    ``review`` (framework 0.33.0, :data:`REVIEW_TRIGGER`): in the first pass, when the code that runs now has runs on
+    record and nothing else holds, the Proposer is given the opportunity to review that success.
     """
     found: dict[str, list[str]] = {}
     if not runs_of_current_code:
@@ -1595,6 +2009,22 @@ def proposer_triggers(
     never = sorted(registered - selected)
     if never or unmet or (notes or "").strip():
         found["untested_assumption"] = [f"registered and never selected: {name}" for name in never] + unmet + (["notes.md of the code that runs now"] if (notes or "").strip() else [])
+    if review and runs_of_current_code and not found:
+        found[REVIEW_TRIGGER] = list(runs_of_current_code)
+    return found
+
+
+def counterexample_signs(*, completed: bool, contradicted: bool, answers: Sequence[str] = ()) -> list[str]:
+    """Which of :data:`COUNTEREXAMPLE_SIGNS` one valid run of a trial shows; empty when the frozen code handled it.
+
+    ``answers``: the answers on record about the run (the words a role may be given)."""
+    found = []
+    if not completed:
+        found.append(COUNTEREXAMPLE_SIGNS[0])
+    if contradicted:
+        found.append(COUNTEREXAMPLE_SIGNS[1])
+    if "violated" in answers:
+        found.append(COUNTEREXAMPLE_SIGNS[2])
     return found
 
 
@@ -1642,6 +2072,18 @@ STEPS = (
     "revision_test_run", "publication_run", "adaptation_hand_over", "hand_over_refused",
     # framework 0.31.0
     "run_not_valid", "run_again", "expectations_read", "considered", "scope_checked", "digest_checked", "publication_refused", "launch_refused", "host_scripts",
+    # Framework 0.32.0, a study of several tasks: what the part a cycle starts from was written with, the boundary after a
+    # task, the lock of the branch of the sealed comparison, and the one change a conditional ablation withdraws.
+    "part_at_the_start", "boundary", "branch_locked", "ablation_target", "no_runnable_submission", "provenance", "preferences_at_the_start",
+    # Framework 0.33.0, the second version of the cycle's harness: a request about quality and its answer, a trial the frozen
+    # code handled and a counterexample, a question a Proposer could not express, what an adapted copy of a part changed,
+    # the status of an entry, what a Curator was given and what it cited, and what an Actor said of its revision before a retest.
+    "quality_requested", "quality_answered", "trial_handled", "counterexample", "question_not_expressible", "adapter_recorded", "entry_status", "history_given", "revision_recorded",
+    # Framework 0.33.1: what the independent round left of its allocation, released to the rest of the cycle; and a candidate the
+    # Curator revised after the adaptations of the cycle, which awaits validation.
+    "ring_fence_released", "candidate_awaiting_validation",
+    # Framework 0.33.2: answers about quality that a hand-over of the Curator left undelivered, and their return to it.
+    "answers_to_return", "answers_returned",
 )
 
 
@@ -1684,8 +2126,21 @@ class CycleLog:
 # ----------------------------------------------------------------------------------- the frozen harness
 def harness_record(
     *, campaign: Mapping[str, Any], actor: Mapping[str, Any], operations: Operations, limits: Mapping[str, Any], criteria: Mapping[str, Any], host: Mapping[str, Any] | None = None,
+    quality: bool = False, scope: bool = False, second: bool = False, requests: int = 0,
 ) -> dict[str, Any]:
     """What is frozen of the three roles before formal collection, with one digest over all of it.
+
+    ``second`` (framework 0.33.0): the cycle is registered with the second version of this harness. The texts of the
+    Proposer and the Curator are rendered as such a cycle tells them (the review of a success, the visible bounds, the
+    request about quality with ``requests`` at a hand-over, the development history, the untested status), the
+    principles are version 2, and the record names the version of the harness, the form of a request and the signs of
+    a counterexample; without it the record is what it was.
+
+    ``quality`` and ``scope`` (framework 0.32.0): the cycle is registered with the public quality principles every
+    role is given, and with the Proposer's comparison of what a library documents with what was registered and
+    selected. The texts of the Proposer and the Curator are then rendered as such a cycle tells them, with a stand-in
+    for the preference of a task, and the record names the version of the principles; without either the record is
+    what it was.
 
     The texts of each role (system text, prompt, and the task text rendered on fixed stand-in values, so that a
     change of a sentence changes the digest), the tools, the model and effort of the campaign, the scene operations,
@@ -1696,13 +2151,32 @@ def harness_record(
     """
     from friday_agent.roles import FILE_TOOLS
 
-    stand_in = {"language": "<instruction>", "requirements": ("<requirement>",), "allowance_tokens": 0}
+    from friday_agent import quality_principles
+
+    from friday_agent import quality_feedback
+
+    if second and not quality:
+        raise ValueError("the second version of the cycle's harness tells the quality principles: a cycle that uses it registers them")
+    principles = quality_feedback.PRINCIPLES_VERSION if second else quality_principles.VERSION
+    stand_in: dict[str, Any] = {"language": "<instruction>", "requirements": ("<requirement>",), "allowance_tokens": 0}
+    if quality:
+        stand_in = {**stand_in, "requirements": (), "quality": quality_principles.block(("<preference>",), principles)}
+    if scope:
+        stand_in = {**stand_in, "scope": True}
+    asking = quality_feedback.request_text(runs="<runs>", next_runs="<next>", limit=requests) if second else None
+    if second:
+        stand_in = {**stand_in, "second": True, "asking": asking, "bounds": {start: {name: [[0.0, 0.0], [0.0, 0.0]] for name in operations.references} for start in operations.starts}}
     proposer = proposer_text(operations=operations, records=("<run>",), covered={"<run>": "<scene>"}, trigger="no_experience", trials_left=0, **stand_in)
     asked = proposer_text(
         operations=operations, records=("<run>",), covered={"<run>": "<scene>"}, trigger="curator_request", trials_left=0,
         request={"id": "<check>", "skill": "<skill>", "question": "<question>", "explanations": ["<a>", "<b>"], "prediction": "<prediction>", "would_change": "<change>"}, **stand_in,
     )
-    of_curator = {"version": "<version>", "package_files": ("README.md",), "tasks": {"<task>": {"language": "<instruction>", "records": ["<run>"], "earlier": []}}, "history": (), "allowance_tokens": 0}
+    of_curator: dict[str, Any] = {"version": "<version>", "package_files": ("README.md",), "tasks": {"<task>": {"language": "<instruction>", "records": ["<run>"], "earlier": []}}, "history": (), "allowance_tokens": 0}
+    if quality:
+        of_curator["tasks"]["<task>"]["preferences"] = ["<preference>"]
+        of_curator["quality"] = quality_principles.block((), principles)
+    if second:
+        of_curator.update(second=True, asking=quality_feedback.request_text(runs="<runs>", next_runs=None, limit=requests))
     curator = curator_text(trigger="local_revision_may_transfer", **of_curator)
     returned = curator_text(trigger="verification_results", returned=("<check>",), **of_curator)
     with_local = curator_text(trigger="task_skill_not_considered", local=({"task": "<task>", "skill": "<skill>", "why": "<why>"},), **of_curator)
@@ -1717,7 +2191,7 @@ def harness_record(
             "proposer": {
                 "system": PROPOSER_SYSTEM, "prompt": PROMPT, "task_text_sha256": _sha(proposer), "task_text_for_a_request_of_the_curator_sha256": _sha(asked),
                 "task_text_with_the_catalog_sha256": _sha(with_catalog),
-                "triggers": list(PROPOSER_TRIGGERS), "second_pass_triggers": list(SECOND_PASS_TRIGGERS), "hands_over": [PROPOSAL_FILE],
+                "triggers": [name for name in PROPOSER_TRIGGERS if second or name != REVIEW_TRIGGER], "second_pass_triggers": list(SECOND_PASS_TRIGGERS), "hands_over": [PROPOSAL_FILE],
             },
             "actor": dict(actor),
             "curator": {
@@ -1735,6 +2209,24 @@ def harness_record(
         "measures_returned_side_by_side": list(MEASURES),
         "host": None if host is None else dict(host),
     }
+    if quality:
+        told["quality_principles"] = quality_principles.record(principles)
+    if scope:
+        told["scope_comparison"] = True
+    if second:
+        told["cycle_harness"] = 2
+        told["roles"]["proposer"]["task_text_for_a_review_of_a_success_sha256"] = _sha(
+            proposer_text(operations=operations, records=("<run>",), covered={"<run>": "<scene>"}, trigger=REVIEW_TRIGGER, trials_left=0, **stand_in)
+        )
+        told["roles"]["proposer"]["latitude"] = PROPOSER_LATITUDE
+        told["roles"]["curator"]["entry_status"] = list(ENTRY_STATUS)
+        told["quality_feedback"] = {
+            "request_file": quality_feedback.REQUESTS_FILE, "answers_file": quality_feedback.ANSWERS_FILE, "answers": list(quality_feedback.ANSWERS),
+            "not_assessed": quality_feedback.NOT_ASSESSED, "requests_at_a_hand_over": requests, "request_text_sha256": _sha(asking or ""),
+            "answers_text_sha256": _sha(quality_feedback.answers_text(())), "reading_told_to_a_role": "primary", "reading_kept_on_the_host_beside_it": "sensitivity",
+        }
+        told["counterexample_signs"] = list(COUNTEREXAMPLE_SIGNS)
+        told["returned_of_a_check_run"] = {"the_programs_own_check": ["selected", "executed", "verified", "otherwise_than_predicted"], "the_independent_evaluator": ["completed", "principle_1", "principle_2"]}
     return {**told, "sha256": _sha(json.dumps(told, sort_keys=True, ensure_ascii=False))}
 
 
@@ -1776,6 +2268,7 @@ def prepare_proposer(
     requirements: Sequence[str],
     operations: Operations,
     current: Mapping[str, Path | str],
+    quality: str | None = None,
     library_dir: Path | str,
     records: Mapping[str, Path | str],
     covered: Mapping[str, str],
@@ -1794,8 +2287,21 @@ def prepare_proposer(
     retained: bool = False,
     expectations: str | None = None,
     pairs: Sequence[Mapping[str, Any]] | None = None,
+    traces: Mapping[str, Mapping[str, Any]] | None = None,
+    second: bool = False,
+    bounds: Mapping[str, Mapping[str, Sequence[Sequence[float]]]] | None = None,
+    asking: str | None = None,
+    answers: Sequence[Mapping[str, Any]] | None = None,
 ) -> dict[str, Any]:
     """Write the workspace of one Proposer session and the host's record of what it was handed.
+
+    Framework 0.33.0 (``second``, the second version of the cycle's harness): ``bounds`` and ``asking`` as
+    :func:`proposer_text` takes them, and ``answers`` (what ``quality.md`` tells,
+    :func:`friday_agent.quality_feedback.answers_text`), written when ``asking`` is given.
+
+    Framework 0.32.0: ``traces`` (by run, what :func:`friday_agent.library.skill_trace` tells) writes ``use.md`` and
+    makes the text say that the Proposer may compare the library's documented scope with what was registered and
+    selected (:data:`SCOPE_WORDS`).
 
     Framework 0.31.0: ``cases`` is the catalog (``cases.md``, :func:`cases_text`) and ``selectable`` the cases of it
     a trial of this session may name; ``retained`` says that the Curator that asks keeps the library as it is
@@ -1845,6 +2351,12 @@ def prepare_proposer(
     if expectations is not None:
         (workspace / "current" / "expectations.md").write_text(expectations, encoding="utf-8")
         (workspace / "pairs.md").write_text(pairs_text(pairs or ()), encoding="utf-8")
+    if traces is not None:
+        (workspace / "use.md").write_text(use_text(traces), encoding="utf-8")
+    if asking is not None:
+        from friday_agent import quality_feedback
+
+        (workspace / quality_feedback.ANSWERS_FILE).write_text(quality_feedback.answers_text(answers or ()), encoding="utf-8")
     if request is not None:
         if not retained:
             (workspace / "candidate").mkdir()
@@ -1862,7 +2374,8 @@ def prepare_proposer(
     text = proposer_text(
         language=language, requirements=requirements, operations=operations, records=list(records), covered=covered, trigger=trigger,
         trials_left=trials_left, allowance_tokens=allowance_tokens, refusals=refusals, request=request,
-        cases=None if cases is None else dict(selectable or {}), retained=retained, expectations=expectations is not None,
+        cases=None if cases is None else dict(selectable or {}), retained=retained, expectations=expectations is not None, scope=traces is not None, quality=quality,
+        second=second, bounds=bounds, asking=asking,
     )
     (workspace / "task.md").write_text(text, encoding="utf-8")
     found = leaks(workspace, forbidden)
@@ -1876,8 +2389,11 @@ def prepare_proposer(
         "covered": dict(covered), "feedback": dict(feedback), "trials_left": trials_left, "allowance_tokens": allowance_tokens, "questions": list(questions),
         "refusals_told": list(refusals), "session_prompts": {"system": PROPOSER_SYSTEM, "prompt": PROMPT}, "framework_version": FRAMEWORK_VERSION,
         "selectable_cases": None if cases is None else {task: list(names) for task, names in (selectable or {}).items()}, "retained": retained,
+        "scope_comparison": traces is not None, "quality_told": quality,
         "workspace": str(workspace), "time": time.time(), "files": _close(workspace),
     }
+    if second:
+        told.update(cycle_harness=2, bounds=None if bounds is None else {start: dict(listed) for start, listed in bounds.items()}, quality_answers_told=list(answers or ()), asking=asking is not None)
     _private_json(session_dir / "handover.json", told)
     return told
 
@@ -1906,8 +2422,25 @@ def prepare_curator(
     local: Sequence[Mapping[str, Any]] | None = None,
     pairs: Sequence[Mapping[str, Any]] | None = None,
     retained: bool = False,
+    quality: str | None = None,
+    second: bool = False,
+    asking: str | None = None,
+    answers: Sequence[Mapping[str, Any]] | None = None,
+    development_history: str | None = None,
+    proposals: Mapping[str, Any] | None = None,
+    adapters: str | None = None,
+    answers_back: int = 0,
 ) -> dict[str, Any]:
     """Write the workspace of one Curator session and the host's record of what it was handed.
+
+    Framework 0.33.0 (``second``, the second version of the cycle's harness): ``development_history`` is the text of
+    ``history.md`` (:func:`friday_agent.history.text`) and ``proposals`` the proposals it names, by the name of
+    their file under ``history/proposals/``; ``asking`` and ``answers`` as for :func:`prepare_proposer`;
+    ``adapters`` the text of ``verification/adapters.md`` when results come back
+    (:func:`friday_agent.adapter_record.text`).
+
+    ``quality`` (framework 0.32.0): the public quality principles every role is given, as :func:`curator_text` takes
+    them; each task of ``tasks`` then carries its ``preferences``.
 
     Framework 0.31.0: ``triggers`` are all the triggers that hold; ``local`` the skills of the tasks' own
     (:func:`local_skills`), written as ``local_skills.md``, of which those that await a decision are named in the
@@ -1957,17 +2490,30 @@ def prepare_curator(
         for name, proposal in (verification.get("proposals") or {}).items():
             (base / "proposals").mkdir(exist_ok=True)
             (base / "proposals" / f"{name}.json").write_text(json.dumps(proposal, indent=2, sort_keys=True, ensure_ascii=False) + "\n", encoding="utf-8")
-        (base / "index.md").write_text(verification_text(verification["results"]), encoding="utf-8")
+        (base / "index.md").write_text(verification_text(verification["results"], second=second), encoding="utf-8")
+        if second:
+            (base / "adapters.md").write_text(adapters or "# The adapted copies of the parts\n\nNo part was adapted for these checks.\n", encoding="utf-8")
         returned = [result["id"] for result in verification["results"]]
+    if second:
+        from friday_agent import quality_feedback
+
+        (workspace / "history.md").write_text(development_history or "# The development history\n\nNothing is on record.\n", encoding="utf-8")
+        for name, proposal in (proposals or {}).items():
+            (workspace / "history" / "proposals").mkdir(parents=True, exist_ok=True)
+            (workspace / "history" / "proposals" / f"{name}.json").write_text(json.dumps(proposal, indent=2, sort_keys=True, ensure_ascii=False) + "\n", encoding="utf-8")
+        (workspace / quality_feedback.ANSWERS_FILE).write_text(quality_feedback.answers_text(answers or ()), encoding="utf-8")
     (workspace / "cases.md").write_text(cases_text(cases or {}), encoding="utf-8")
     (workspace / "pairs.md").write_text(pairs_text(pairs or (), what="the code or the version of the library before a change and after it"), encoding="utf-8")
     (workspace / "local_skills.md").write_text(local_skills_text(local or ()), encoding="utf-8")
     awaiting = [{"task": item["task"], "skill": item["skill"], "why": item["why"]} for item in local or () if item.get("awaits")]
     for name, task in tasks.items():
         base = workspace / "tasks" / name
-        shutil.copytree(task["part"], base / "part")
+        # Framework 0.33.2: what a session of the Actor asked of the host about quality, with its reasons, is no part of the part
+        # (the user, 2026-11-29: "Keep the requester's rationale ... host-side"). 0.33.0 and 0.33.1 copied the file with the part.
+        without_requests = shutil.ignore_patterns("quality_requests.json")
+        shutil.copytree(task["part"], base / "part", ignore=without_requests)
         for label, source in (task.get("earlier") or {}).items():
-            shutil.copytree(source, base / "earlier" / label)
+            shutil.copytree(source, base / "earlier" / label, ignore=without_requests)
         (base / "records").mkdir(parents=True, exist_ok=True)
         if task["records"]:
             write_digests(base / "records", dict(task["records"]))
@@ -1976,9 +2522,13 @@ def prepare_curator(
     (workspace / "skill_guide.md").write_text(skill_guide, encoding="utf-8")
     package_files = sorted(str(path.relative_to(library_dir)) for path in library_dir.rglob("*") if path.is_file())
     told_tasks = {name: {"language": task["language"], "records": list(task["records"]), "earlier": list(task.get("earlier") or {})} for name, task in tasks.items()}
+    if quality is not None:
+        for name, task in tasks.items():
+            told_tasks[name]["preferences"] = list(task.get("preferences") or ())
     text = curator_text(
         version=version, package_files=package_files, tasks=told_tasks, trigger=trigger, history=history, allowance_tokens=allowance_tokens, refusals=refusals,
-        limits=limits, returned=returned, used_ids=used_ids, triggers=triggers, local=awaiting, retained=retained,
+        limits=limits, returned=returned, used_ids=used_ids, triggers=triggers, local=awaiting, retained=retained, quality=quality,
+        second=second, asking=asking, **({"answers_back": answers_back} if answers_back else {}),
     )
     (workspace / "task.md").write_text(text, encoding="utf-8")
     found = leaks(workspace, forbidden)
@@ -1991,10 +2541,12 @@ def prepare_curator(
         "records": {name: {run: str(source) for run, source in task["records"].items()} for name, task in tasks.items()},
         "allowance_tokens": allowance_tokens, "refusals_told": list(refusals), "session_prompts": {"system": CURATOR_SYSTEM, "prompt": PROMPT},
         "cases": {task: list(listed) for task, listed in (cases or {}).items()}, "limits": dict(limits or {}), "used_ids": list(used_ids), "returned": returned,
-        "triggers": {name: list(value) for name, value in (triggers or {}).items()}, "local_awaiting": awaiting, "retained": retained,
+        "triggers": {name: list(value) for name, value in (triggers or {}).items()}, "local_awaiting": awaiting, "retained": retained, "quality_told": quality,
         "returned_records": {name: str(source) for name, source in ((verification or {}).get("records") or {}).items()},
         "framework_version": FRAMEWORK_VERSION, "workspace": str(workspace), "time": time.time(), "files": _close(workspace),
     }
+    if second:
+        told.update(cycle_harness=2, quality_answers_told=list(answers or ()), history_bytes=len((development_history or "").encode("utf-8")), proposals_given=sorted(proposals or {}), asking=asking is not None)
     _private_json(session_dir / "handover.json", told)
     return told
 

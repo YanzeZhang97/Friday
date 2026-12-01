@@ -34,7 +34,8 @@ from pathlib import Path
 from typing import Any
 
 import friday_agent
-from friday_agent import development, learning_cycle, library, shared_round, skill_package, skill_round
+from friday_agent import development, learning_cycle, library, quality_feedback, shared_round, skill_package, skill_round
+from friday_agent import study as study_rules
 from friday_agent.rows import read_rows
 
 CODE_FILES = ("program.py", "skill_model.json", "monitor.py", "monitor_spec.json")
@@ -149,6 +150,148 @@ class Core:
     def published_label(self, state: Mapping[str, Any]) -> str:
         return state["packages"][state["published"]]
 
+    @property
+    def second(self) -> bool:
+        """Whether the cycle is registered with the second version of the cycle's harness (framework 0.33.0, ``cycle_harness: 2``).
+
+        The user's instruction of 2026-11-29 (PROJECT.md D82). Everything that version adds is behind this one
+        registration: a cycle that does not name it runs as framework 0.32.0 ran it.
+        """
+        return int(self.reg().get("cycle_harness", 1)) >= 2
+
+    def part_of(self, state: Mapping[str, Any], task: str) -> str:
+        """The session whose hand-over is the part of a task that runs now: the learning task's, a part this cycle
+        published for another task (framework 0.33.0), or the one the registration names."""
+        if task == self.task:
+            return state["part"]
+        return (state.get("task_parts") or {}).get(task) or self.reg()["tasks"][task]["part_session"]
+
+    # ------------------------------------------------------------------------------- quality answers on request
+    def requests_limit(self) -> int:
+        return int((self.reg().get("quality_feedback") or {}).get("requests_at_a_hand_over", 0)) if self.second else 0
+
+    def asking(self, *, runs: str, next_runs: str | None) -> str | None:
+        """The paragraph a session is told about asking whether a run met a principle; None in a cycle of the first version."""
+        return quality_feedback.request_text(runs=runs, next_runs=next_runs, limit=self.requests_limit()) if self.second else None
+
+    def quality_readings(self, run: str, task: str) -> dict[str, dict[int, str]] | None:
+        """Host-only: what the host's evaluation says of each principle for one run, by both registered readings; None for a run that is not valid."""
+        told = self.primary(run, task)
+        if not told["valid"]:
+            return None
+        registered = self.reg()["scoring"]
+        scored = json.loads((self.host / run / registered.get("evaluation_file", "handling.v4.json")).read_text(encoding="utf-8"))
+        return quality_feedback.readings(scored, goal_at_end=bool(told["goal_at_end"]), moved=registered["moved_thing"][task])
+
+    def quality_answer(self, state: dict[str, Any], run: str, principle: int, *, asked_by: str, request: int | None = None) -> str:
+        """Answer one request about one run on record, by the fixed rule; the word a role may be given. Kept in the state and the record."""
+        book = state.setdefault("quality", {"requests": [], "answers": {}, "pending": []})
+        known = (book["answers"].get(run) or {}).get(str(principle))
+        info = state["runs"][run]
+        found = self.quality_readings(run, info["task"]) if info["valid"] else None
+        word = quality_feedback.NOT_ASSESSED if found is None else found["primary"][principle]
+        if known is None:
+            book["answers"].setdefault(run, {})[str(principle)] = word
+        # The second registered reading stays on the host: it is in this line of the record and in no file a role is given.
+        self.log().add(
+            "quality_answered", chosen_by="rule", evidence=[run], run=run, task=info["task"], principle=principle, answer=word, asked_by=asked_by, request=request,
+            reading="primary", sensitivity=None if found is None else (found.get("sensitivity") or {}).get(principle), already_on_record=known is not None,
+        )
+        return word
+
+    def quality_take(self, state: dict[str, Any], session: str, role: str, *, names: Mapping[str, str], ahead: Mapping[str, Any] | None) -> list[str]:
+        """Read the requests a session left beside its hand-over; refusals as texts about the file, empty when they are taken.
+
+        ``names``: the name the session knows a run by, to the run. ``ahead``: what ``"next"`` asks about for this
+        session (``{"session": S}``: the runs of the hand-over of session S; ``{"proposer": S}``: the runs of the
+        trials session S proposes), or None when it cannot ask ahead. A request about runs on record is answered at
+        once; one about runs to come waits for them (:meth:`quality_pending`). Nothing is told here: an answer
+        reaches a session through ``quality.md`` when it is prepared.
+        """
+        if not self.second:
+            return []
+        path = self.out_dir(session) / quality_feedback.REQUESTS_FILE
+        if not path.is_file():
+            return []
+        handed, unread = learning_cycle.read_hand_over(self.out_dir(session), quality_feedback.REQUESTS_FILE)
+        refusals = unread or quality_feedback.request_refusals(handed, runs=list(names), limit=self.requests_limit(), next_allowed=ahead is not None)
+        if refusals:
+            return refusals
+        book = state.setdefault("quality", {"requests": [], "answers": {}, "pending": []})
+        for item in handed["requests"]:
+            number = len(book["requests"])
+            asked = item["runs"]
+            book["requests"].append({"n": number, "role": role, "session": session, "principle": item["principle"], "runs": asked if asked == quality_feedback.NEXT else [names[name] for name in asked], "why": item["why"]})
+            self.log().add("quality_requested", chosen_by=f"{role}:{session}", evidence=[] if asked == quality_feedback.NEXT else [names[name] for name in asked], request=number, principle=item["principle"], runs=asked, why=item["why"])
+            if asked == quality_feedback.NEXT:
+                book["pending"].append({"request": number, "role": role, "session": session, "principle": item["principle"], **dict(ahead or {})})
+            else:
+                for name in asked:
+                    self.quality_answer(state, names[name], item["principle"], asked_by=f"{role}:{session}", request=number)
+        return []
+
+    def quality_pending(self, state: dict[str, Any], run: str, item: Mapping[str, Any], *, last_attempt: bool) -> None:
+        """Answer the requests that wait for a run that has just been taken (``item``: the entry of ``to_run`` it was).
+
+        A run that is not valid is not assessed and is made once more by the registered rule; the request then waits
+        for that run, and is told as not assessed only when no further attempt follows.
+        """
+        info = state["runs"][run]
+        for waiting in (state.get("quality") or {}).get("pending") or ():
+            of_session = waiting.get("session") is not None and "proposer" not in waiting and info["session"] == waiting["session"]
+            of_trials = "proposer" in waiting and info["kind"] == "trial" and (state["trials"].get(item.get("handed_case")) or {}).get("proposer") == waiting["proposer"]
+            if (of_session or of_trials) and (info["valid"] or last_attempt):
+                self.quality_answer(state, run, waiting["principle"], asked_by=f"{waiting['role']}:{waiting['session']}", request=waiting["request"])
+
+    def answers_for(self, state: Mapping[str, Any], names: Mapping[str, str]) -> list[dict[str, Any]]:
+        """Every answer on record about the runs a session is handed (``names``: run to the name the session knows it by)."""
+        book = (state.get("quality") or {}).get("answers") or {}
+        return [{"run": names[run], "principle": int(principle), "answer": word} for run, told in sorted(book.items()) if run in names for principle, word in sorted(told.items())]
+
+    def answers_undelivered(self) -> list[dict[str, Any]]:
+        """The answers on record to requests of the Curator that no session of the Curator has been given (framework 0.33.2).
+
+        An answer reaches a session through ``quality.md`` when the session is prepared, so the answers to what a
+        session of the Curator asked at its hand-over are those put on record since the last session of the Curator
+        was prepared. Read from the record of the cycle; what the answers say plays no part.
+        """
+        entries = self.log().entries()
+        last = max((index for index, entry in enumerate(entries) if entry["step"] == "trigger" and entry.get("role") == "curator"), default=None)
+        if last is None:
+            return []
+        return [{"run": entry["run"], "principle": entry["principle"], "request": entry.get("request")} for entry in entries[last + 1:]
+                if entry["step"] == "quality_answered" and str(entry.get("asked_by") or "").startswith("curator:")]
+
+    def request_words(self, but: str | None = None) -> list[str]:
+        """Why sessions asked about quality: texts that reach no other role (``but``: the role whose own words are not looked for)."""
+        return sorted({
+            entry["why"].strip() for entry in self.log().entries()
+            if entry["step"] == "quality_requested" and len(str(entry.get("why") or "").strip()) >= 4 and not (but is not None and str(entry.get("chosen_by")).startswith(f"{but}:"))
+        })
+
+    def operation_bounds(self) -> dict[str, Any] | None:
+        """Where a thing may be set on the table, by start and reference, from the host's simulator (CPU); None when it does not tell.
+
+        Framework 0.33.0 (the user: "Make feasible scene operations and bounds visible"). Each start is restored and
+        left to come to rest without an operation; the adapter's own account names the part of the table the task
+        uses, the same box its feasibility check applies. Written once to the cycle's directory.
+        """
+        if not self.second or self.world is None:
+            return None
+        path = self.cycle / "bounds.json"
+        if path.is_file():
+            return json.loads(path.read_text(encoding="utf-8"))
+        world, operations = self.world(self.reg()), self.operations()
+        found: dict[str, Any] = {}
+        for start in operations.starts:
+            realised = learning_cycle.realise(world, {"start": start, "operations": []})
+            box = realised["facts"].get("box_of_the_table_the_task_uses")
+            if box is None:
+                return None
+            found[start] = learning_cycle.bounds_of(box, {name: world.centre(name) for name in operations.references})
+        path.write_text(json.dumps(found, indent=1), encoding="utf-8")
+        return found
+
     # ------------------------------------------------------------------------------- commands of the framework (CPU)
     def _module(self, module: str, arguments: Sequence[str]) -> subprocess.CompletedProcess[str]:
         """One command of the framework's own command line on this run root, on the CPU."""
@@ -165,16 +308,110 @@ class Core:
 
     # ------------------------------------------------------------------------------- what a run shows
     def completed(self, run: str) -> bool:
+        """Whether the task was completed at the end of a run, by the host's evaluation of it.
+
+        Framework 0.32.0. ``task_success`` says it; ``complete`` says only that the record has its last rows, and
+        0.31.0 (like the operator's script before it) read that one, so every run that ended was told as
+        completed. No run it had read until then had failed its task; the first one that does is read rightly.
+        A record that is not complete says nothing of the task: the step is refused.
+        """
         evaluation = json.loads((self.host / run / "evaluation.json").read_text(encoding="utf-8"))
-        return bool(evaluation["complete"] if "complete" in evaluation else evaluation["task_success"])
+        if evaluation.get("complete") is not True or type(evaluation.get("task_success")) is not bool:
+            raise Refused(f"the host's evaluation of {run} is not complete: whether the task was completed is not on record")
+        return evaluation["task_success"]
+
+    def placed(self) -> dict[str, Any] | None:
+        """By plan, the thing its task places (None for a task that places nothing); None when the registration names none.
+
+        Framework 0.32.0, evaluation version 8 (PROJECT.md D78): "Apply the post-release tipping rule consistently
+        across this study." Every task whose runs the cycle scores says what it places, or that it places nothing
+        (``scoring.placed``, by task), and the task of the sealed comparison says it in the sealed registration
+        (``downstream.placed``). The placed thing is the thing the task moves (``scoring.moved_thing``), so the two
+        outcomes of a run are asked of the same thing.
+        """
+        from friday_agent import handling
+
+        registered = self.reg()
+        scoring = registered["scoring"]
+        if "placed" not in scoring:
+            return None
+        if scoring.get("evaluation_file") != handling.HANDLING_FILE_V8:
+            raise Refused(f"what each task places is read by evaluation version 8: the registered evaluation file is {handling.HANDLING_FILE_V8}")
+        plans = registered.get("plans") or {}
+        named = dict(scoring["placed"])
+        for task in plans:
+            if task not in named:
+                raise Refused(f"the registration does not say what {task} places, or that it places nothing (`scoring.placed`)")
+        tasks = [(task, plans.get(task), told) for task, told in named.items()]
+        sealed = registered.get("sealed")
+        if sealed:
+            test = json.loads((self.host / sealed["file"]).read_text(encoding="utf-8")).get("downstream") or {}
+            if "plan" in test:
+                if "placed" not in test:
+                    raise Refused("the sealed registration does not say what the task of the comparison places, or that it places nothing (`downstream.placed`)")
+                tasks.append((test.get("task") or self.task, test["plan"], test["placed"]))
+        by_plan: dict[str, Any] = {}
+        for task, plan, told in tasks:
+            if plan is None:
+                raise Refused(f"`scoring.placed` names {task}, which has no plan")
+            problems = handling.placed_problems(told)
+            if problems:
+                raise Refused(f"what {task} places: " + "; ".join(problems))
+            if told is not None and told["thing"] != scoring["moved_thing"].get(task):
+                raise Refused(f"what {task} places is the thing the task moves (`scoring.moved_thing`): {told['thing']} is registered as placed")
+            if plan in by_plan and by_plan[plan] != told:
+                raise Refused(f"two tasks of one plan ({plan}) place different things: a run is scored by its plan")
+            by_plan[plan] = told
+        return by_plan
+
+    def placed_write(self) -> dict[str, Any]:
+        """Write, by plan, what its task places into the cycle's directory, where the operator's scorer reads it; returns the directory.
+
+        A batch of runs writes these files itself (:meth:`runs_script`). The step is for the runs of earlier rounds
+        that the cycle reads: they are scored by the registered version, into a file of that version beside their
+        recorded evaluations, before the cycle reads them.
+        """
+        by_plan = self.placed()
+        if by_plan is None:
+            raise Refused("the registration names no placed thing (`scoring.placed`): there is nothing to write")
+        directory = self.cycle / "placed"
+        directory.mkdir(parents=True, exist_ok=True)
+        for plan, told in by_plan.items():
+            (directory / f"{plan}.json").write_text(json.dumps(told, indent=1), encoding="utf-8")
+        return {"directory": str(directory), "plans": by_plan}
+
+    def placed_of(self, task: str) -> dict[str, Any] | None:
+        """The thing a task places, as registered; the registration names placed things (:meth:`placed`)."""
+        by_plan, registered = self.placed(), self.reg()
+        plan = (registered.get("plans") or {}).get(task)
+        if plan is None and registered.get("sealed"):
+            test = json.loads((self.host / registered["sealed"]["file"]).read_text(encoding="utf-8")).get("downstream") or {}
+            if (test.get("task") or self.task) == task:
+                plan = test.get("plan")
+        if by_plan is None or plan not in by_plan:
+            raise Refused(f"what {task} places is not registered")
+        return by_plan[plan]
 
     def primary(self, run: str, task: str) -> dict[str, Any]:
-        """The primary outcome registered for the task: host-only, told to no role. ``ok`` is None for a run that is not valid."""
-        from friday_agent.handling import primary_outcome
+        """The primary outcome registered for the task: host-only, told to no role. ``ok`` is None for a run that is not valid.
+
+        Of a cycle that registers what each task places (evaluation version 8), final placement and handling quality
+        are told apart beside it, and a run that was scored with another placed thing than its task's is refused.
+        Version 8 is the primary reading and decides ``ok``; the second registered reading of the same record
+        (PROJECT.md D79) is told under ``sensitivity``, and an evaluation that lacks it is refused by the run's name.
+        """
+        from friday_agent.handling import SENSITIVITY_READING, placed_as_registered, primary_outcome
 
         registered = self.reg()["scoring"]
         summary = json.loads((self.host / run / "summary.json").read_text(encoding="utf-8"))
-        scored = json.loads((self.host / run / registered.get("evaluation_file", "handling.v4.json")).read_text(encoding="utf-8"))
+        file = self.host / run / registered.get("evaluation_file", "handling.v4.json")
+        if not file.is_file():
+            raise Refused(f"{run} has no evaluation of the registered version ({file.name}): it is scored before it is read")
+        scored = json.loads(file.read_text(encoding="utf-8"))
+        if "placed" in registered and (scored.get("evaluation_version") != 8 or placed_as_registered(scored) != self.placed_of(task)):
+            raise Refused(f"{run} was not scored with what its task places ({task}): its evaluation is not read")
+        if "placed" in registered and (scored.get("sensitivity") or {}).get("reading") != SENSITIVITY_READING:
+            raise Refused(f"{run} has no sensitivity reading beside the primary one ({file.name}): it is scored again before it is read")
         goal = self.completed(run)
         moved = registered["moved_thing"][task]
         if moved is None:
@@ -182,6 +419,11 @@ class Core:
         else:
             told = primary_outcome(scored, goal_at_end=goal, moved=moved)
         return {**told, "valid": not summary["invalid_reasons"], "ok": bool(told["primary"]) if not summary["invalid_reasons"] else None}
+
+    def release_tip(self, run: str) -> float | None:
+        """Host-only, for the host's report alone: how far the placed thing of a run tipped at its release, as its evaluation measured it."""
+        scored = json.loads((self.host / run / self.reg()["scoring"].get("evaluation_file", "handling.v4.json")).read_text(encoding="utf-8"))
+        return (scored.get("placed") or {}).get("tipped_after_release_deg")
 
     def trace(self, run: str, info: Mapping[str, Any]) -> dict[str, Any]:
         """What the public record of a run shows of its skills (:func:`friday_agent.library.skill_trace` and the execution record)."""
@@ -270,7 +512,94 @@ class Core:
 
     # ------------------------------------------------------------------------------- the fixed rule
     def tokens_left(self) -> int:
-        return self.ledger().remaining_tokens
+        """What formal work may still be charged: what is left of the authorization, and no more than the working plan holds.
+
+        Framework 0.32.0. 0.31.0 read what was left of the authorization, of which a reserve for registered
+        diagnostics is no part of what a cycle may plan with.
+        """
+        return self.ledger().room_tokens()
+
+    def fence(self) -> int:
+        """The tokens a cycle of a study leaves untouched (framework 0.32.0; 0 for a cycle of no study).
+
+        Every preparation of the sealed comparison at its allowance, of the larger branch until the branch is locked
+        (:func:`friday_agent.study.fence_tokens`), and what the registration says the later learning tasks need.
+        The user (PROJECT.md D74): "protect the sealed comparison and all required independent preparations, and
+        open additional learning passes only when their registered conditions hold."
+        """
+        told = self.reg().get("study")
+        if not told:
+            return 0
+        lock = study_rules.read_lock(self.host / told["dir"] / study_rules.LOCK_FILE)
+        kept = study_rules.fence_tokens(
+            arms=None if lock is None else len(lock["arms"]), preparations_per_arm=study_rules.PREPARATIONS_PER_ARM, allowance_tokens=int(told["sealed"]["allowance_tokens_per_preparation"]),
+        )
+        return kept + int(told.get("kept_for_later_tasks_tokens", 0))
+
+    def stop_margin(self, kind: str) -> int:
+        """What has to be left of what formal work may still be charged when a running session of this kind is stopped.
+
+        A session may use its allowance. In a study it may use no more than what formal work still holds above the
+        fence, so that a session that runs to its limit leaves the sealed comparison paid for. The operator's
+        launcher of an Actor session takes the number from here; :meth:`session_run` uses it itself.
+
+        The launcher counts a session against :meth:`friday_agent.ledger.UsageLedger.room_tokens` and stops it once
+        its stream has used more than that less the margin (:mod:`friday_agent.roles`), so the margin is counted
+        from the room. Until 2026-11-27 20:50 it was counted from what is left of the authorization, which lies
+        above the room by the diagnostic reserve: the margin was larger than the room, and the first session of the
+        study was stopped at the first line of its stream, before the model had answered.
+        """
+        led, allowance = self.ledger(), int(self.reg()["allowances_tokens"][kind])
+        room = led.room_tokens()
+        state = self.load() if self.reg().get("ring_fence") else {}
+        ring = self.ring(state)
+        if ring is not None and not ring.get("released"):
+            # Framework 0.33.0: a session of the independent round is stopped at what its ring still holds; every other session
+            # at what formal work holds above the ring. Once the ring is released (0.33.1) the ordinary rule below holds.
+            opened = state.get("open_session") or {}
+            of_the_round = opened.get("role") in ("proposer", "actor") and opened.get("trigger") not in ("curator_request", "adaptation_to_a_candidate")
+            return room - (min(allowance, ring["left"], room) if of_the_round else min(allowance, max(0, room - ring["left"])))
+        if not self.reg().get("study"):
+            return max(0, room - allowance)
+        return room - min(allowance, max(0, room - self.fence()))
+
+    def session_tokens(self, session: str) -> int:
+        """What a session of this cycle was charged, from the host's record of it; 0 for one that has no record of its end."""
+        from friday_agent.ledger import budget_tokens
+
+        path = self.dev / session / "session.json"
+        usage = json.loads(path.read_text(encoding="utf-8")).get("usage") if path.is_file() else None
+        return int(budget_tokens(usage)) if usage else 0
+
+    def ring(self, state: Mapping[str, Any]) -> dict[str, int] | None:
+        """The allocation ring-fenced for the independent Proposer round and a revision by the Actor; None when the registration names none.
+
+        Framework 0.33.0 (``ring_fence.tokens``). Charged to it: the sessions of this cycle's passes, which are the
+        Proposer's sessions that no check of the Curator opened and the Actor's sessions that are no adaptation. What
+        it still holds is kept from every other session of the cycle, used or not.
+        """
+        told = self.reg().get("ring_fence")
+        if not told:
+            return None
+        spent = sum(
+            self.session_tokens(str(entry["session"])) for entry in self.log().entries()
+            if entry["step"] == "trigger" and ((entry.get("role") == "proposer" and entry.get("trigger") != "curator_request") or (entry.get("role") == "actor" and entry.get("trigger") != "adaptation_to_a_candidate"))
+        )
+        left = max(0, int(told["tokens"]) - spent)
+        if state.get("ring_released"):
+            # Framework 0.33.1 (the user, 2026-11-29 19:36): "Once that work is complete, release its actual unused balance to the
+            # Curator pilot." What the round did not use is formal work's again, for every session.
+            return {"tokens": int(told["tokens"]), "spent": spent, "left": 0, "released": True, "unused_when_released": int(state["ring_released"]["unused"])}
+        return {"tokens": int(told["tokens"]), "spent": spent, "left": left}
+
+    @staticmethod
+    def round_over(state: Mapping[str, Any], told: Mapping[str, Any]) -> bool:
+        """Whether the independent round of the cycle is complete (framework 0.33.1): no session of it is open, no run is due,
+        the Actor has been handed every run that calls for it, and the fixed rule calls the Proposer for no further pass."""
+        opened = state.get("open_session") or {}
+        of_the_round = opened.get("role") in ("proposer", "actor") and opened.get("trigger") not in ("curator_request", "adaptation_to_a_candidate")
+        proposer_open = bool(told["proposer_triggers"]) and not told["proposer_stopped"] and told["trials_left"] > 0 and told["passes_left"] > 0
+        return not (of_the_round or state.get("to_run") or told["unseen_runs"] or proposer_open)
 
     def current_runs(self, state: Mapping[str, Any]) -> list[str]:
         """The valid runs on record of the code of the learning task that runs now, with the published version."""
@@ -288,14 +617,20 @@ class Core:
         proposer = learning_cycle.proposer_triggers(
             traces=told, runs_of_current_code=self.current_runs(state), notes=notes.read_text(encoding="utf-8") if notes is not None and notes.is_file() else None,
             second_pass=state["passes"] >= 1, revised_skills=state.get("revised_skills", []), expectations=state.get("expectations") or (),
-            questions=[item["question"] for item in state.get("questions") or ()],
+            questions=[item["question"] for item in state.get("questions") or ()], review=self.second,
         )
         shared = sorted(skill_package.shared_entries(self.published_dir(state)))
         curator = {} if state.get("curation_closed") else learning_cycle.curator_triggers(
             traces=told, revised_since_curation=state["revised_since_curation"], shared=shared, decisions=self.decisions(),
         )
         used = {role: len(sessions) for role, sessions in state["sessions"].items()}
-        return {
+        later = dict(registered["left_for_later_tokens"])
+        if self.second:
+            # Framework 0.33.1 (the user: "Budget for the Curator to receive the final results"): an adaptation leaves the return
+            # of the results and every adaptation still to be made after it.
+            waiting = len((state.get("verification") or {}).get("adaptations") or ())
+            later["adaptation"] = int(later.get("adaptation", 0)) + max(0, waiting - 1) * int(registered["estimates_tokens"]["actor"])
+        found = {
             "candidate_awaiting_checks": bool(state.get("candidate_awaiting_checks")),
             "verification": state.get("verification"),
             "unseen_runs": list(state["unseen"]),
@@ -306,9 +641,18 @@ class Core:
             "sessions_left": {role: limits["sessions"][role] - used.get(role, 0) for role in ("proposer", "actor", "curator")},
             "proposer_stopped": bool(state.get("proposer_stopped")),
             "proposer_triggers": proposer, "curator_triggers": curator,
-            "tokens_left": self.tokens_left(), "reserve_tokens": registered["reserve_tokens"],
-            "estimates": registered["estimates_tokens"], "later": registered["left_for_later_tokens"],
+            # In a study the fence is kept like the registered reserve: no conditional session opens that would cut into it.
+            "tokens_left": self.tokens_left(), "reserve_tokens": registered["reserve_tokens"] + self.fence(),
+            "estimates": registered["estimates_tokens"], "later": later,
         }
+        if registered.get("ring_fence"):
+            # The ring is kept while the independent round is open. When the round is over what it did not use is released:
+            # the state then names no ring, and every session is opened by the ordinary rule.
+            over = bool(state.get("ring_released")) or (self.second and self.round_over(state, found))
+            found["independent_round_over"] = over
+            if not over:
+                found["ring_fence_left"] = self.ring(state)["left"]
+        return found
 
     def next_step(self, state: Mapping[str, Any] | None = None) -> dict[str, Any]:
         state = self.load() if state is None else state
@@ -316,12 +660,18 @@ class Core:
             return {"step": "runs", "runs": [run["name"] for run in state["to_run"]]}
         if state.get("refusals"):
             return {"step": "stop", "why": ["the host refused a step: " + "; ".join(state["refusals"])]}
+        if state.get("awaiting_validation"):
+            # Framework 0.33.1 (the user, 2026-11-29 19:36): "If it produces a revised candidate at that point, mark that version as
+            # awaiting validation and bring me the evidence and estimate before a second pair of adaptations."
+            return {"step": "stop", "why": [f"the Curator revised the candidate after the adaptations of this cycle: `{state['awaiting_validation']['package']}` awaits validation, and a second pair of adaptations is the user's decision"]}
         return learning_cycle.next_step(self.cycle_state(state))
 
     def status(self) -> dict[str, Any]:
         state = self.load()
         told = self.cycle_state(state)
         brief = {key: told[key] for key in ("candidate_awaiting_checks", "verification", "unseen_runs", "trials_left", "passes_left", "verification_trials_left", "adaptations_left", "sessions_left", "proposer_stopped", "tokens_left")}
+        if self.reg().get("ring_fence"):
+            brief["ring_fence"] = {**self.ring(state), "independent_round_over": told.get("independent_round_over")}
         brief["proposer_triggers"] = {name: len(value) for name, value in told["proposer_triggers"].items()}
         brief["curator_triggers"] = {name: len(value) for name, value in told["curator_triggers"].items()}
         brief["to_run"] = [run["name"] for run in state.get("to_run") or ()]
@@ -459,17 +809,26 @@ class Core:
         refusals = json.loads((self.cycle / "proposals" / f"{corrects}.refusals.json").read_text(encoding="utf-8")) if corrects else ()
         places = self.where()
         development_starts = registered["starts"]["development"]
+        more: dict[str, Any] = {}
+        if self.second:
+            more = {
+                "second": True, "bounds": self.operation_bounds(), "answers": self.answers_for(state, {run: run for run in records}),
+                "asking": self.asking(runs="those of `records/`", next_runs=None if request else "the runs the host makes from the trials you propose"),
+            }
         handed = learning_cycle.prepare_proposer(
             workspace=development._workspace(places, session), session_dir=development._session_dir(places, session), session=session,
-            language=registered["learning_task"]["language"], requirements=registered["learning_task"]["requirements"], operations=self.operations(),
+            language=registered["learning_task"]["language"], operations=self.operations(),
+            requirements=() if self.principles() else registered["learning_task"]["requirements"], quality=self.quality(self.task),
             current={"skill_model": self.out_dir(state["part"]) / "skill_model.json", "notes": self.out_dir(state["part"]) / "notes.md"},
             library_dir=self.published_dir(state), records={name: self.public / name for name in records}, covered=records,
             feedback={name: self.completed(name) for name in records}, starts={name: self.public / start["look"] for name, start in development_starts.items()},
             trigger=step["trigger"], trials_left=told["verification_trials_left"] if request else told["trials_left"], allowance_tokens=registered["allowances_tokens"]["proposer"],
-            refusals=refusals, forbidden=self.sealed_words(), request=request, candidate_dir=candidate,
+            refusals=refusals, forbidden=[*self.sealed_words(), *(self.request_words(but="proposer") if self.second else ())], request=request, candidate_dir=candidate,
             questions=[f"{item['question']} (it would change: {item['would_change']})" for item in state.get("questions") or ()],
             cases={task: {case: {"scene": entry["scene"], "runs": entry["runs"]} for case, entry in listed.items()} for task, listed in catalog.items()},
             selectable=selectable, retained=retained, expectations=self.expectations_text(state), pairs=self.pairs(state),
+            # Framework 0.32.0: the comparison of the library's documented scope with what the task registered and the planner selected.
+            traces=self.traces(state, [run for run in records]) if registered.get("scope_comparison") else None, **more,
         )
         self.log().add("trigger", chosen_by="rule", evidence=step.get("records") or step.get("checks") or [], role="proposer", trigger=step["trigger"], session=session, corrects=corrects)
         state["sessions"]["proposer"].append(session)
@@ -482,10 +841,9 @@ class Core:
         registered = self.reg()
         kind = "curator_return" if role == "curator" and self.handover(session)["trigger"] == "verification_results" else role
         led = self.ledger()
-        allowance = registered["allowances_tokens"][kind]
         told = learning_cycle.run_role(
             self.where(), self.campaign(), session=session, role=role, ledger=led, estimate_tokens=registered["estimates_tokens"][kind],
-            wall_clock_s=registered["wall_clock_s"][role], stop_margin_tokens=max(0, led.remaining_tokens - allowance),
+            wall_clock_s=registered["wall_clock_s"][role], stop_margin_tokens=self.stop_margin(kind),
         )
         return {key: told.get(key) for key in ("session", "role", "status", "reasons", "usage", "model_reported", "effort_sent", "reconciled", "handed_over")}
 
@@ -501,6 +859,9 @@ class Core:
         records = self.task_records(state)
         left = told["verification_trials_left"] if for_check else told["trials_left"]
         refusals = unread or learning_cycle.proposal_refusals(handed, operations=self.operations(), records=list(records), trials_left=left, cases=opened.get("selectable"))
+        if not refusals:
+            # Framework 0.33.0: what the session asks about quality is read with its proposal, and refused with it when it is not in form.
+            refusals = self.quality_take(state, session, "proposer", names={run: run for run in records}, ahead=None if for_check else {"proposer": session})
         (self.cycle / "proposals").mkdir(exist_ok=True)
         result: dict[str, Any] = {"session": session, "for_check": for_check, "decision": None if handed is None else handed.get("decision"), "refusals": refusals}
 
@@ -515,6 +876,9 @@ class Core:
         if refusals:
             return refuse(refusals)
         (self.cycle / "proposals" / f"{session}.json").write_text(json.dumps(handed, indent=1), encoding="utf-8")
+        for item in handed.get("unexpressed") or ():
+            # "Preserve worthwhile questions the harness cannot express" (the user, 2026-11-29): kept with the limitation, whatever the decision.
+            self.log().add("question_not_expressible", chosen_by=f"proposer:{session}", question=item["question"], limitation=item["limitation"], for_check=for_check)
         if handed["decision"] == "stop":
             self.log().add("proposal_accepted", chosen_by=f"proposer:{session}", evidence=handed["evidence"], decision="stop", question=handed["question"], reason=handed["reason"], for_check=for_check)
             if for_check:
@@ -525,6 +889,8 @@ class Core:
                 self.log().add("check_unresolved", chosen_by=f"proposer:{session}", check=for_check, why=handed["reason"])
             else:
                 state["proposer_stopped"] = True
+                if self.second:
+                    self.judge_block(state, session)
             state["open_session"] = None
             self.save(state)
             return result
@@ -591,6 +957,16 @@ class Core:
         path.parent.mkdir(exist_ok=True)
         body = "\n".join(lines)
         score = registered.get("score_script", "score20.sh")
+        # Evaluation version 8: a run is scored with what the task of its plan places (the third word of its line).
+        by_plan = self.placed()
+        if by_plan is not None:
+            unknown = sorted({line.split()[3] for line in lines} - set(by_plan))
+            if unknown:
+                raise Refused("a run of a plan whose task does not say what it places cannot be scored: " + ", ".join(unknown))
+            directory = self.placed_write()["directory"]
+            score = f'{score}" "$1" "{directory}/$3.json'
+        else:
+            score = f'{score}" "$1'
         path.write_text(f"""#!/bin/bash
 # Operator's batch {name} of the learning cycle {self.tag} (written by friday_agent.cycle_core, framework {friday_agent.FRAMEWORK_VERSION}).
 # One run at a time; a run on record is skipped; it stops when a service does not answer or a run leaves no record.
@@ -604,7 +980,7 @@ one() {{  # one NAME SESSION PLAN CASES CASE     a development episode of a sess
   "$T/dev.sh" episode --session "$2" --plan "$3" --cases "$4" --case "$5" --name "$1" --ordering guided --launch > "$T/episode-$1.out" 2>&1
   echo "$(date '+%T') end $1 exit $?"
   if [ ! -e "$R/host_only/$1/summary.json" ]; then echo "$(date '+%T') stopped: $1 left no record; see episode-$1.out"; exit 3; fi
-  "$T/{score}" "$1"
+  "$T/{score}"
 }}
 check() {{  # check NAME LABEL PLAN CASES CASE     a check of a frozen bundle
   if [ -e "$R/host_only/$1/summary.json" ]; then echo "$(date '+%T') skip $1: it is on record"; return; fi
@@ -612,7 +988,7 @@ check() {{  # check NAME LABEL PLAN CASES CASE     a check of a frozen bundle
   "$T/dev.sh" check --plan "$3" --cases "$4" --case "$5" --name "$1" --label "$2" --ordering guided --launch > "$T/check-$1.out" 2>&1
   echo "$(date '+%T') end $1 exit $?"
   if [ ! -e "$R/host_only/$1/summary.json" ]; then echo "$(date '+%T') stopped: $1 left no record; see check-$1.out"; exit 3; fi
-  "$T/{score}" "$1"
+  "$T/{score}"
 }}
 {body}
 echo "$(date '+%T') {name} done"
@@ -664,6 +1040,9 @@ echo "$(date '+%T') {name} done"
             info["handed_as"] = (run.get("handed_case") or run["case"]) if run["kind"] == "trial" else f'{run.get("handed_case") or run["case"]}-{run["session"]}'
             state["runs"][name] = info
             taken.append(name)
+            if self.second:
+                # Framework 0.33.0: the requests about quality that waited for this run. A run that is not valid is not assessed.
+                self.quality_pending(state, name, run, last_attempt=valid or not (bool(summary["invalid_reasons"]) and run["attempt"] <= again))
             if not valid:
                 reasons = list(summary["invalid_reasons"]) or ["another bundle than the frozen one"]
                 log.add("run_not_valid", chosen_by="host", evidence=[name], run=name, kind=run["kind"], attempt=run["attempt"], reasons=reasons)
@@ -701,17 +1080,99 @@ echo "$(date '+%T') {name} done"
         info = state["runs"][name]
         told = self.traces(state, [name])[name]
         skill = told["skills"].get(state["curation"]["results"][check]["skill"]) or {}
-        return {"name": name, "task": info["task"], "case": info["case"], "scene": info["scene"], "version": version, "valid": True, "completed": told["completed"],
-                "contradicted": told["contradicted"], "skill": {key: skill.get(key, 0) for key in ("selected", "executed", "verified")}}
+        found = {"name": name, "task": info["task"], "case": info["case"], "scene": info["scene"], "version": version, "valid": True, "completed": told["completed"],
+                 "contradicted": told["contradicted"], "skill": {key: skill.get(key, 0) for key in ("selected", "executed", "verified")}}
+        if self.second:
+            # Framework 0.33.0 (the user: "Return selection, execution, effect, and whole-episode quality to the Curator, identifying
+            # program self-checks and independent observations separately"): the part that ran, every skill the run executed,
+            # the control steps of the skill under test by who sent them, and the evaluator's answer for each principle.
+            adapted = ((state.get("curation") or {}).get("adapted") or {}).values()
+            found["skill"].update({key: skill.get(key, 0) for key in ("control_steps", "control_steps_by_package_functions_only")})
+            found["skills"] = {key: {"available": bool(entry.get("available")), **{count: entry.get(count, 0) for count in ("selected", "executed", "verified")}} for key, entry in told["skills"].items() if entry.get("selected") or entry.get("executed")}
+            found["part"] = f"a copy adapted to the candidate (session {info['session']})" if info["session"] in adapted else f"the part as it runs now (session {info['session']})"
+            found["quality"] = {str(principle): self.quality_answer(state, name, principle, asked_by="rule: a run of a check is returned with both principles") for principle in quality_feedback.PRINCIPLE_NUMBERS}  # type: ignore[arg-type]
+        return found
+
+    def judge_trials(self, state: dict[str, Any]) -> None:
+        """Whether the trials of a pass exposed a counterexample, by the fixed rule (framework 0.33.0); done once for a pass.
+
+        The user (PROJECT.md D82): "Run the frozen program on the proposed trial first. If the trial exposes a
+        counterexample, give the Actor the permitted initial observation and public execution record ... If the
+        original program already handles the case, record what that establishes about its scope." A counterexample
+        (:func:`friday_agent.learning_cycle.counterexample_signs`) leaves the runs for the Actor; otherwise no Actor
+        session is opened for them, and what they establish is put on record. The same signs are read from the runs of
+        the code that runs now which the Actor has not been handed (the development block that called the Proposer):
+        a sign there is a counterexample on record already, and the Actor is given it with the trials that probe it.
+        """
+        runs = list(state["unseen"])
+        block = [run for run in self.current_runs(state) if run not in runs and run not in state.get("handed_to_actor", []) and run not in state.get("handled", [])]
+        told = self.traces(state, [*runs, *block])
+        answers = (state.get("quality") or {}).get("answers") or {}
+        signs = {run: learning_cycle.counterexample_signs(completed=told[run]["completed"], contradicted=told[run]["contradicted"], answers=list((answers.get(run) or {}).values())) for run in [*runs, *block]}
+        proposer = next((state["trials"][state["runs"][run]["handed_case"]]["proposer"] for run in runs if state["runs"][run].get("handed_case") in state["trials"]), None)
+        state["judged_pass"] = state["passes"]
+        if any(signs.values()):
+            self.log().add("counterexample", chosen_by="rule", evidence=[run for run, found in signs.items() if found], proposer=proposer, signs=sorted({sign for found in signs.values() for sign in found}),
+                           in_the_trials={run: signs[run] for run in runs}, in_the_runs_the_actor_was_not_given={run: signs[run] for run in block if signs[run]}, part=state["part"], library=state["published"])
+            return
+        establishes = "; ".join(
+            f"from {state['runs'][run]['scene']}, the part of session {state['part']} with the library {state['published']} completed the task and every step ended as its skill predicts"
+            + ("".join(f", and principle {principle} was answered `{word}`" for principle, word in sorted((answers.get(run) or {}).items())))
+            for run in runs
+        )
+        self.log().add("trial_handled", chosen_by="rule", evidence=runs, proposer=proposer, part=state["part"], library=state["published"], establishes=establishes, answers={run: answers.get(run) or {} for run in runs})
+        state.setdefault("handled", []).extend(runs)
+        state["unseen"] = []
+
+    def judge_block(self, state: dict[str, Any], proposer: str) -> None:
+        """The Proposer proposed no trial: whether a run of the code that runs now, which the Actor has not been handed, is a counterexample (framework 0.33.1).
+
+        The user (2026-11-29 19:36): "An authorized development run of the current code that the Actor has not
+        previously seen may also trigger a revision. Record the trigger so we can tell which changes followed from the
+        Proposer's trial and which came from other evidence." The same signs as for a trial, read by the same rule;
+        a run that shows one is left for the Actor, and the record says that no trial is behind it.
+        """
+        block = [run for run in self.current_runs(state) if run not in state.get("handed_to_actor", []) and run not in state.get("handled", [])]
+        told = self.traces(state, block)
+        answers = (state.get("quality") or {}).get("answers") or {}
+        signs = {run: learning_cycle.counterexample_signs(completed=told[run]["completed"], contradicted=told[run]["contradicted"], answers=list((answers.get(run) or {}).values())) for run in block}
+        found = [run for run in block if signs[run]]
+        if not found:
+            return
+        self.log().add("counterexample", chosen_by="rule", evidence=found, proposer=proposer, signs=sorted({sign for run in found for sign in signs[run]}), in_the_trials={},
+                       in_the_runs_the_actor_was_not_given={run: signs[run] for run in found}, part=state["part"], library=state["published"], what="the Proposer proposed no trial: the sign is in a development run of the code that runs now")
+        state["unseen"] = found
+
+    def entry_statuses(self, state: Mapping[str, Any]) -> dict[str, str]:
+        """The status of each entry the Curator's candidate adds or changes, by the records now (framework 0.33.0): ``untested`` until a run executes its code.
+
+        Put on record when it is first told and whenever it changes ("Give an untested candidate an explicit status")."""
+        curation = state.get("curation") or {}
+        if not self.second or curation.get("retain", True) or not curation.get("package"):
+            return {}
+        identity = library.implementations(self.package_dir(curation["package"]))
+        traces = self.traces(state, [run for run, info in state["runs"].items() if info["valid"]])
+        known = {entry.get("skill"): entry.get("status") for entry in self.log().entries() if entry["step"] == "entry_status" and entry.get("package") == curation["package"]}
+        found = {}
+        for item in curation["handed"].get("entries") or ():
+            if item.get("change") == "withdrawn" or item.get("skill") not in identity:
+                continue
+            found[item["skill"]] = learning_cycle.entry_status(item["skill"], identity=identity[item["skill"]], traces=traces)
+            if known.get(item["skill"]) != found[item["skill"]]:
+                self.log().add("entry_status", chosen_by="host", package=curation["package"], skill=item["skill"], status=found[item["skill"]], said_by_the_curator=item.get("status"), change=item.get("change"))
+        return found
 
     def after_runs(self, state: dict[str, Any]) -> None:
         """What follows when no run is due any more: the checks that were run are ready to return, the expectations of a revision are read."""
+        if self.second and state.get("unseen") and state.get("judged_pass") != state["passes"]:
+            self.judge_trials(state)
         verification = state.get("verification")
         if verification and verification.get("to_run"):
             for name in verification["to_run"]:
                 state["curation"]["results"][name]["status"] = "run"
             verification["unreturned"] += verification["to_run"]
             verification["to_run"] = []
+            self.entry_statuses(state)
         handed = state.get("expectations_handed")
         if handed is not None and state.get("tests_unseen"):
             pairs = self.pairs(state)
@@ -730,45 +1191,77 @@ echo "$(date '+%T') {name} done"
         return words
 
     def actor_prepare(self, session: str, corrects: str | None = None) -> dict[str, Any]:
-        """Write the workspace of an Actor session the fixed rule calls for: a revision of its part, or an adaptation to a candidate (CPU)."""
+        """Write the workspace of an Actor session the fixed rule calls for: a revision of its part, or an adaptation to a candidate (CPU).
+
+        Framework 0.33.0, a cycle of the second version of the harness: an adaptation is of the part of any registered
+        task, one session for one task (the user: "Allow the Actor to connect the same frozen candidate to two isolated
+        task copies, including an earlier task"); a revision is given the look at the start of each run of a trial it
+        is handed ("the permitted initial observation"); and every session the answers on record about the runs it is
+        handed. The part that runs now is copied for the session and stays as it is.
+        """
         state, registered = self.load(), self.reg()
         step = self.next_step(state)
         if step.get("role") != "actor":
             raise Refused(f"the fixed rule does not call the Actor now: {step}")
         adaptation = step["trigger"] == "adaptation_to_a_candidate"
-        task = registered["learning_task"]
-        looks = {name: start["look"] for name, start in registered["starts"]["development"].items()}
+        name = (step.get("tasks") or [self.task])[0] if adaptation and self.second else self.task
+        own = name == self.task
+        task = registered["learning_task"] if own else {**registered["tasks"][name], "plan": registered["plans"][name]}
+        part = self.part_of(state, name)
+        looks = {start: told["look"] for start, told in registered["starts"]["development"].items()} if own else {}
+        first_look = looks[sorted(looks)[0]] if looks else None
         text = None
         if adaptation:
             label = state["curation"]["package"]
-            of_the_part = [run for run, info in state["runs"].items() if info["task"] == self.task and info["session"] == state["part"] and info["valid"] and info["package"] == self.published_label(state)]
+            of_the_part = [run for run, info in state["runs"].items() if info["task"] == name and info["session"] == part and info["valid"] and (not own or info["package"] == self.published_label(state))]
             # The trials and tests of this cycle; when the part has none (an adaptation without a pass before it), its runs on record.
             handed_runs = [run for run in of_the_part if state["runs"][run]["kind"] in ("trial", "test")] or of_the_part
+            if not own:
+                # A task of an earlier cycle: the newest valid run of its part from each case, as many as the registration
+                # allows, and the look at the start of some of them (the reset of each run's own public record).
+                newest: dict[Any, str] = {}
+                for run in of_the_part:
+                    newest[(state["runs"][run]["cases"], state["runs"][run]["case"])] = run
+                handed_runs = list(newest.values())[-int(registered["limits"].get("adaptation_evidence_runs", 6)):]
+                if not handed_runs:
+                    raise Refused(f"no valid run of the part of `{name}` (session {part}) is on record: its adaptation would be given no look and no evidence")
+                looks = {state["runs"][run]["handed_as"]: run for run in handed_runs[:3]}
+                first_look = looks[sorted(looks)[0]]
             (self.cycle / "curation").mkdir(exist_ok=True)
             text = self.cycle / "curation" / f"{session}.adaptation.txt"
-            text.write_text(next(item["what"] for item in state["curation"]["handed"]["adaptations"] if item["task"] == self.task), encoding="utf-8")
+            text.write_text(next(item["what"] for item in state["curation"]["handed"]["adaptations"] if item["task"] == name), encoding="utf-8")
             runs_next = len(registered["revision_tests"]["plain_starts"]) + len(state.get("pass_trials") or [])
+            if self.second:
+                # The runs that follow an adaptation are those of the Curator's checks on this task.
+                asked = {item.get("case") for result in (state["curation"].get("results") or {}).values() for item in (result.get("runs") or result.get("planned") or ()) if isinstance(item, Mapping) and item.get("task") == name}
+                runs_next = max(1, len(asked))
         else:
             label = self.published_label(state)
             earlier = [run for run, info in state["runs"].items() if info["task"] == self.task and info["valid"] and info["session"] == state["part"] and info["kind"] in ("history", "baseline") and run not in state.get("handed_to_actor", [])]
-            handed_runs = earlier + list(state["unseen"]) + list(state.get("tests_unseen") or [])
+            handed_runs = list(dict.fromkeys(earlier + list(state["unseen"]) + list(state.get("tests_unseen") or [])))
             runs_next = len(state.get("pass_trials") or []) + len(registered["revision_tests"]["plain_starts"])
+            if self.second:
+                looks.update({state["runs"][run]["handed_as"]: run for run in handed_runs if state["runs"][run]["kind"] == "trial"})
         names = {run: state["runs"][run]["handed_as"] for run in handed_runs}
         harness = int(registered.get("actor_harness", 3))
         command = [
-            "--method", "friday", "--session", session, "--plan", task["plan"], "--observation", looks[sorted(looks)[0]], "--runs", str(runs_next),
-            "--allowance-tokens", str(registered["allowances_tokens"]["actor"]), "--repair-sessions", "1", "--package", label, "--examples-session", registered["examples_session"],
-            "--previous-session", state["part"], "--actor-harness", str(harness), "--development", "--constructed-starts",
+            "--method", "friday", "--session", session, "--plan", task["plan"], "--observation", first_look, "--runs", str(runs_next),
+            "--allowance-tokens", str(registered["allowances_tokens"]["actor"]), "--repair-sessions", "1", "--package", label,
+            "--previous-session", part, "--development", "--constructed-starts",
+            *self.harness_arguments(harness, task, label=label, state=state),
         ]
         if harness >= 3:
             (self.cycle / "pairs").mkdir(exist_ok=True)
             pairs_file = self.cycle / "pairs" / f"{session}.md"
-            pairs_file.write_text(learning_cycle.pairs_text(self.pairs(state)), encoding="utf-8")
+            pairs_file.write_text(learning_cycle.pairs_text(self.pairs(state) if own else []), encoding="utf-8")
             command += ["--expectations", "--pairs", str(pairs_file)]
-        if label != state["packages"]["L0"]:
-            command += ["--package-of-examples", state["packages"]["L0"]]
-        for name, record in sorted(looks.items()):
-            command += ["--look", f"{name}:{record}"]
+        if self.second:
+            (self.cycle / "quality").mkdir(exist_ok=True)
+            answers_file = self.cycle / "quality" / f"{session}.md"
+            answers_file.write_text(quality_feedback.answers_text(self.answers_for(state, names)), encoding="utf-8")
+            command += ["--quality-answers", str(answers_file)]
+        for look, record in sorted(looks.items()):
+            command += ["--look", f"{look}:{record}"]
         for run in handed_runs:
             command += ["--earlier-run", f"{names[run]}:{run}:{'completed' if self.completed(run) else 'not'}"]
         if adaptation:
@@ -778,15 +1271,101 @@ echo "$(date '+%T') {name} done"
         done = self.transfer_command(*command)
         if done.returncode != 0:
             raise Refused(f"the preparation failed: {done.stdout[-800:]} {done.stderr[-1200:]}")
-        self.stop_on_leaks(session, [*self.proposal_texts(state), *self.sealed_words()], who="the Actor")
-        self.log().add("trigger", chosen_by="rule", evidence=handed_runs, role="actor", trigger=step["trigger"], session=session, corrects=corrects, package=label, actor_harness=harness)
+        self.stop_on_leaks(session, [*self.proposal_texts(state), *self.request_words(but="actor"), *self.sealed_words()], who="the Actor")
+        self.log().add("trigger", chosen_by="rule", evidence=handed_runs, role="actor", trigger=step["trigger"], session=session, corrects=corrects, package=label, actor_harness=harness, **({"task": name, "part": part, "looks": sorted(looks)} if self.second else {}))
         state["sessions"]["actor"].append(session)
         state["handed_to_actor"] = sorted({*state.get("handed_to_actor", []), *handed_runs})
         if adaptation:
             state["adaptations"] = state.get("adaptations", 0) + (0 if corrects else 1)
-        state["open_session"] = {"role": "actor", "session": session, "trigger": step["trigger"], "handed_runs": handed_runs, "package": label, "harness": harness}
+        state["open_session"] = {"role": "actor", "session": session, "trigger": step["trigger"], "handed_runs": handed_runs, "package": label, "harness": harness, "task": name}
         self.save(state)
-        return {"session": session, "trigger": step["trigger"], "package": label, "handed_runs": names, "prepared": done.stdout[done.stdout.find("{"):][:600]}
+        return {"session": session, "trigger": step["trigger"], "task": name, "package": label, "handed_runs": names, "prepared": done.stdout[done.stdout.find("{"):][:600]}
+
+    # ------------------------------------------------------------------------------- the quality principles
+    def principles(self) -> dict[str, Any] | None:
+        """The public quality principles of this cycle, checked against what was registered; None when it registers none.
+
+        The user (PROJECT.md D77): "Give the Proposer, Actor and Curator the same public quality principles. Freeze
+        one version before learning and use it across all tasks and comparison arms." Version 4 of the Actor's
+        harness tells them, so a cycle that uses it registers them and the two other roles are told the same; and
+        the version of the code has to be the one the registration names.
+        """
+        from friday_agent import quality_principles
+
+        registered = self.reg()
+        named, fourth = registered.get("quality_principles"), int(registered.get("actor_harness", 3)) >= 4
+        if named is None and not fourth:
+            return None
+        if named is None:
+            raise Refused("version 4 of the Actor's harness tells the public quality principles: a cycle that uses it registers them (`quality_principles`), so that the Proposer and the Curator are told the same")
+        if not fourth:
+            raise Refused("the quality principles are registered with version 4 of the Actor's harness, which tells them: an Actor of an earlier version would be told other requirements than the two other roles")
+        from friday_agent.transfer_round import PRINCIPLES_OF_HARNESS
+
+        harness = int(registered.get("actor_harness", 3))
+        if self.second and harness < 5:
+            raise Refused("the second version of the cycle's harness is registered with version 5 of the Actor's harness, which tells the same two principles and the same request about quality")
+        if harness >= 5 and not self.second:
+            raise Refused("version 5 of the Actor's harness is registered with the second version of the cycle's harness (`cycle_harness: 2`): the three roles are told the same principles")
+        now = quality_principles.record(PRINCIPLES_OF_HARNESS[harness])
+        if named.get("version") != now["version"] or named.get("sha256") != now["sha256"]:
+            raise Refused(
+                f"the quality principles of this code (version {now['version']}, {now['sha256'][:12]}) are not the version that was registered "
+                f"(version {named.get('version')}, {str(named.get('sha256'))[:12]}): one version is frozen before learning and used across all tasks and arms"
+            )
+        return now
+
+    def preferences(self, task: str, told: Mapping[str, Any] | None = None) -> tuple[str, ...]:
+        """The short preferences a task adds to the principles, from its one place in the registration (none is usual)."""
+        from friday_agent import quality_principles
+
+        registered = self.reg()
+        if told is None:
+            told = registered["learning_task"] if task == self.task else registered["tasks"][task]
+            also = (registered.get("tasks") or {}).get(task) or {}
+            if task == self.task and "preferences" in also and list(also["preferences"]) != list(told.get("preferences") or ()):
+                raise Refused(f"the preferences of {task} are registered in two places that do not agree (`learning_task` and `tasks`)")
+        if told.get("task_requirements"):
+            raise Refused("with the quality principles a task registers its goal and, when it has any, its preferences (`preferences`): it has no requirement lines of its own (`task_requirements`)")
+        preferences = tuple(told.get("preferences") or ())
+        refusals = quality_principles.preference_refusals(preferences, int((registered.get("quality_principles") or {}).get("version", quality_principles.VERSION)))
+        if refusals:
+            raise Refused("the preferences of a task: " + "; ".join(refusals))
+        return preferences
+
+    def quality(self, task: str | None) -> str | None:
+        """What a role is told of quality: the principles, and the preferences of ``task`` when one is named. None without principles."""
+        from friday_agent import quality_principles
+
+        principles = self.principles()
+        if principles is None:
+            return None
+        return quality_principles.block(self.preferences(task) if task is not None else (), principles["version"])
+
+    def harness_arguments(self, harness: int, task: Mapping[str, Any], *, label: str, state: Mapping[str, Any]) -> list[str]:
+        """The arguments of a preparation that follow from the version of the Actor's harness.
+
+        Up to version 3: the session whose hand-over gives the examples, and the package they were handed over
+        with when another version of the library is given. Version 4 (framework 0.32.0): the neutral examples, so
+        neither; the preferences ``task`` adds to the quality principles every role is given, when it adds any; and
+        the host's registration of the public tools it cannot answer, which the text of `api.md` then says.
+        """
+        registered = self.reg()
+        if harness < 4:
+            told = ["--actor-harness", str(harness), "--examples-session", registered["examples_session"]]
+            return told + (["--package-of-examples", state["packages"]["L0"]] if label != state["packages"]["L0"] else [])
+        self.principles()
+        told = ["--actor-harness", str(harness)]
+        if harness >= 5:
+            told += ["--quality-requests", str(self.requests_limit())]
+        for text in self.preferences("", task):
+            told += ["--preference", text]
+        unavailable = registered.get("tools_unavailable_on_this_host")
+        if unavailable:
+            path = self.cycle / "tools-unavailable-on-this-host.json"
+            path.write_text(json.dumps(unavailable, indent=1), encoding="utf-8")
+            told += ["--unavailable-tools", str(path)]
+        return told
 
     def stop_on_leaks(self, session: str, forbidden: Sequence[str], *, who: str, outside: Sequence[str] = (), allowed_below: str = "package/") -> None:
         """Scan the workspace of a prepared session; on a hit remove it and what the host recorded of it, and refuse.
@@ -816,26 +1395,42 @@ echo "$(date '+%T') {name} done"
         return list(checked.get("refusals") or checked.get("notes") or []) if checked.get("refused") else list(checked.get("refusals", []))
 
     def actor_take(self, session: str) -> dict[str, Any]:
-        """Read what an Actor session handed over: the static checks (CPU). Nothing is run."""
+        """Read what an Actor session handed over: the static checks (CPU). Nothing is run.
+
+        Framework 0.33.0, a cycle of the second version of the harness: the hand-over of an adaptation is the copy of
+        the part of the task the session was opened for, checked with that task's plan and compared with that task's
+        part, and what it changed is recorded (:mod:`friday_agent.adapter_record`). Of a revision, what the session
+        says it changed, on which runs and with what prediction is put on record here, before any run of it is
+        planned ("Before retesting, record what the Actor changed, which evidence motivated the change, and what
+        difference it predicts").
+        """
+        from friday_agent import adapter_record
+
         state, registered = self.load(), self.reg()
         opened = state["open_session"]
         if opened["session"] != session or opened["role"] != "actor":
             raise Refused(f"session {session} is not the open session of the Actor")
-        refusals = self.hand_over_check(session, registered["learning_task"]["plan"])
-        part_out, out = self.out_dir(state["part"]), self.out_dir(session)
+        name = opened.get("task") or self.task
+        own = name == self.task
+        part = self.part_of(state, name)
+        refusals = self.hand_over_check(session, registered["learning_task"]["plan"] if own else registered["plans"][name])
+        part_out, out = self.out_dir(part), self.out_dir(session)
         changed = sorted(path.name for path in out.iterdir() if path.is_file() and (not (part_out / path.name).is_file() or path.read_bytes() != (part_out / path.name).read_bytes()))
         adaptation = opened["trigger"] == "adaptation_to_a_candidate"
-        runs_changed = any(name in changed for name in CODE_FILES)
+        runs_changed = any(file in changed for file in CODE_FILES)
         revised: list[str] = []
         handed_expectations = None
+        known = {state["runs"][run]["handed_as"]: run for run in opened["handed_runs"]}
         if not refusals:
-            before, after = self.declared(state["part"]), self.declared(session)
-            revised = sorted(name for name in after if before.get(name) != after[name])
+            before, after = self.declared(part), self.declared(session)
+            revised = sorted(skill for skill in after if before.get(skill) != after[skill])
             if "program.py" in changed and not revised:
-                revised = sorted(name for name, entry in after.items() if skill_package.SHARED not in entry)
+                revised = sorted(skill for skill, entry in after.items() if skill_package.SHARED not in entry)
             if opened.get("harness", 1) >= 3 and not adaptation:
                 handed_expectations, unread = learning_cycle.read_hand_over(out, learning_cycle.EXPECTATIONS_FILE)
-                refusals = unread or learning_cycle.expectation_refusals(handed_expectations, revised_skills=revised if runs_changed else [])
+                refusals = unread or learning_cycle.expectation_refusals(handed_expectations, revised_skills=revised if runs_changed else [], **({"said": True, "runs": sorted(known)} if self.second else {}))
+        if not refusals:
+            refusals = self.quality_take(state, session, "actor", names=known, ahead={"session": session})
         if refusals:
             (self.cycle / "hand-overs").mkdir(exist_ok=True)
             (self.cycle / "hand-overs" / f"{session}.refusals.json").write_text(json.dumps(refusals, indent=1), encoding="utf-8")
@@ -844,7 +1439,16 @@ echo "$(date '+%T') {name} done"
             state["last_refused"] = {"role": "actor", "session": session, "trigger": opened["trigger"]}
             self.save(state)
             return {"session": session, "refusals": refusals, "changed": changed}
-        if adaptation:
+        if adaptation and self.second:
+            state["curation"].setdefault("adapted", {})[name] = session
+            state["verification"]["adaptations"] = [task for task in state["verification"]["adaptations"] if task != name]
+            record = adapter_record.record(original_dir=part_out, adapted_dir=out, candidate_dir=self.package_dir(opened["package"]))
+            state["curation"].setdefault("adapters", {})[name] = {"session": session, "original": part, "record": record}
+            self.log().add("adaptation_hand_over", chosen_by=f"actor:{session}", evidence=opened["handed_runs"], changed=changed, package=opened["package"], declaration_changed=revised, task=name, original=part)
+            self.log().add("adapter_recorded", chosen_by="host", task=name, session=session, original=part, package=opened["package"], program=record["program"], declaration=record["declaration"],
+                           supplies=record["the_adapter_supplies"], observation=record["the_observation_behind_an_effect"], other_files_changed=record["other_files_changed"])
+            self.close_verification_if_done(state)
+        elif adaptation:
             state["curation"]["adapted"] = {self.task: session}
             state["verification"]["adaptations"] = []
             self.log().add("adaptation_hand_over", chosen_by=f"actor:{session}", evidence=opened["handed_runs"], changed=changed, package=opened["package"], declaration_changed=revised)
@@ -860,6 +1464,18 @@ echo "$(date '+%T') {name} done"
             state.setdefault("actor_left_as_is", []).append(session)
         else:
             self.log().add("actor_hand_over", chosen_by=f"actor:{session}", evidence=opened["handed_runs"], changed=changed, declaration_changed=revised, expectations=None if handed_expectations is None else len(handed_expectations["expectations"]))
+            if self.second:
+                cited = sorted({known[run] for item in (handed_expectations or {}).get("expectations") or () for run in item.get("evidence") or ()})
+                of_a_trial = [run for run in cited if state["runs"][run]["kind"] == "trial"]
+                self.log().add(
+                    "revision_recorded", chosen_by=f"actor:{session}", evidence=cited, session=session, parent=state["part"],
+                    # Framework 0.33.1: which of the runs the session names are trials the Proposer designed, and which are other
+                    # development runs of the code ("which changes followed from the Proposer's trial and which came from other evidence").
+                    followed_from={"trials_of_the_proposer": of_a_trial, "other_development_runs": [run for run in cited if run not in of_a_trial],
+                                   "handed_trials": [run for run in opened["handed_runs"] if state["runs"][run]["kind"] == "trial"]},
+                    changes=[{key: item.get(key) for key in ("skill", "what", "evidence", "predicts", "measure", "direction", "applies", "condition")} for item in (handed_expectations or {}).get("expectations") or ()],
+                    program=adapter_record.program_changes((part_out / "program.py").read_text(encoding="utf-8"), (out / "program.py").read_text(encoding="utf-8")), before_any_run_of_it=True,
+                )
             state["parts_before"].append(state["part"])
             state["part"] = session
             state["revised_skills"] = revised
@@ -882,6 +1498,6 @@ echo "$(date '+%T') {name} done"
     @staticmethod
     def close_verification_if_done(state: dict[str, Any]) -> None:
         verification = state.get("verification")
-        if verification is not None and not any(verification.get(key) for key in ("adaptations", "to_run", "to_design", "unreturned")):
+        if verification is not None and not any(verification.get(key) for key in ("adaptations", "to_run", "to_design", "unreturned", "answers")):
             state["verification"] = None
             state["candidate_awaiting_checks"] = True

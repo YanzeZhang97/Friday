@@ -115,7 +115,50 @@ EVIDENCE_DIR = "evidence"
 #      the code before the last revision and after it side by side (`pairs.md`), and a hand-over of what the session
 #      expects of its own changes (`expectations.json`), which the host compares with matched runs by a fixed rule.
 #      The text of a new-task preparation is version 2's.
-ACTOR_HARNESS_VERSIONS = (1, 2, 3)
+#   4  (framework 0.32.0; the user's decisions of 2026-11-26 and 2026-11-27, PROJECT.md D73 to D75) for a study in which
+#      what a library contributes is traced. A new-task preparation: the user's sentence on the skill catalog
+#      (:data:`CATALOG_SENTENCE`) in the place of version 2's; the package told as a common file of helpers, the same
+#      in every preparation, beside the skill library released for the task, which may share no skill; the neutral
+#      examples (:mod:`friday_agent.neutral_materials`) in the place of the two earlier tasks and the notes of their
+#      session, which are withheld; and the task's own requirement in the user's words when one is registered. A
+#      revision: version 3's text with the package and the examples told likewise, and the requirement of the task
+#      that is revised in the place of the first learning task's sentences.
+#      The user's revisions of 2026-11-27 13:28 (PROJECT.md D76), before any session of version 4: an independent
+#      preparation is told the guarantee that is kept (:data:`GUARANTEE`) in the place of "this task has not been run
+#      by anyone", which the host cannot promise where a task is prepared more than once or was run by the operator,
+#      and its title and its system text say nothing of the kind; the guidance on quality by phase
+#      (:data:`QUALITY_BY_PHASE`) follows each task's own requirement, the same in a preparation and in a revision
+#      and in every arm; a revision of the first learning task keeps that task's own sentences; and `api.md` says
+#      which tools this host cannot answer (:func:`with_availability`).
+#      The user's decision of 2026-11-27 16:00 (PROJECT.md D77), before any session of version 4: "Give the Proposer,
+#      Actor and Curator the same public quality principles. Freeze one version before learning and use it across all
+#      tasks and comparison arms." The requirements of every text of version 4 are the principles
+#      (:mod:`friday_agent.quality_principles`), which hold the two standing requirements and the guidance on quality
+#      by phase, and after them the short preference of the task when it has one. No text of version 4 holds a
+#      requirement line of a task's own any more, the first learning task's sentences included.
+#   5  (framework 0.33.0; the user's instructions of 2026-11-29, PROJECT.md D82) version 4 for a cycle of the second
+#      version of the cycle's harness. The requirements are version 2 of the quality principles, two numbered lines
+#      shared by the three roles. Every text carries the same paragraph on asking the host whether a run met one of
+#      them (:mod:`friday_agent.quality_feedback`), and a revision is given the answers on record (`quality.md`). A
+#      revision is given the look at the start of each run of a trial it is handed, and says of each change which runs
+#      motivated it and what it predicts (`evidence` and `predicts` of an expectation). An adaptation is told that it
+#      hands over a copy, that the part that runs now is kept, and that the host records what the copy changes.
+ACTOR_HARNESS_VERSIONS = (1, 2, 3, 4, 5)
+# The version of the quality principles each version of the harness tells (:data:`friday_agent.quality_principles.VERSIONS`).
+PRINCIPLES_OF_HARNESS = {4: 1, 5: 2}
+CATALOG_SENTENCE = "Inspect the supplied skill catalog, which may be empty, and decide which entries, if any, to register."
+GUARANTEE = "You receive no target-task execution feedback during preparation. Your submission will be frozen before its first scored run."
+QUALITY_BY_PHASE = (
+    "Tilt alone during a controlled carry is recorded. Drops, loss of control, disturbance to other objects, and the "
+    "required release and final placement still count.",
+)
+SYSTEM_4_NEW_TASK = (
+    "You prepare Friday, a robot manipulation agent, for a task. You work offline: you read what is in /work and "
+    "write the code that will run. You have file tools only and cannot run code. Everything you may use is in /work; "
+    "everything you hand over goes to /work/out."
+)
+TITLE_4 = "# Preparation of a task"
+TOOLS_HEADING = "# Public tools of a program\n"
 EXPECTATIONS_FILE = "expectations.json"
 LIBRARY_SENTENCE = "When preparing a new task, first consult the released skill library and decide which skills, if any, to register for the task."
 PROMPT = """Read /work/task.md first and follow it. The files it names are in /work.
@@ -126,6 +169,28 @@ GRID_LOWER, GRID_UPPER, GRID_CELL = (0.2, -0.5, -0.05), (1.0, 0.5, 0.6), 0.015
 
 
 # ------------------------------------------------------------------------------- the texts
+def _principle_lines(version: int = 1) -> tuple[str, ...]:
+    from friday_agent import quality_principles
+
+    return tuple(quality_principles.lines_of(version))
+
+
+def _principles_record(version: int = 1) -> dict[str, Any]:
+    from friday_agent import quality_principles
+
+    told = quality_principles.record(version)
+    return {"version": told["version"], "sha256": told["sha256"]}
+
+
+def _principles(preferences: Sequence[str], task_requirements: Sequence[str] | None, version: int = 1) -> str:
+    """The quality principles and the task's preferences as a text of version 4 (version 1 of the principles) or 5 (version 2) holds them."""
+    from friday_agent import quality_principles
+
+    if task_requirements:
+        raise ValueError("a text is given requirement lines of the task or the quality principles, not both")
+    return quality_principles.block(preferences, version)
+
+
 def common_text(
     *,
     language: str,
@@ -135,15 +200,42 @@ def common_text(
     allowance_tokens: int,
     repair_sessions: int,
     native_starts: bool = True,
+    task_requirements: Sequence[str] = (),
+    guarantee: bool = False,
+    principles: bool | int = False,
+    preferences: Sequence[str] = (),
+    asking: str | None = None,
 ) -> str:
     """What both sessions are told alike: the task, the requirements, the one look, how the hand-over is used.
 
+    ``principles`` may be the number of the version of the principles (version 5 of the Actor's harness tells
+    version 2; ``True`` is version 1). ``asking`` (version 5): the paragraph on asking the host whether a run met a
+    principle (:func:`friday_agent.quality_feedback.request_text`).
+
+    ``principles`` (version 4 of the Actor's harness, the user's decision of 2026-11-27 16:00): the requirements are
+    the public quality principles every role is given (:mod:`friday_agent.quality_principles`), and after them the
+    ``preferences`` of this task when it has any. A text is given requirement lines or the principles, not both.
+
+    ``guarantee`` (version 4 of the Actor's harness): the user's two sentences (:data:`GUARANTEE`) in the place of
+    the sentence that the task has not been run by anyone.
+
     ``native_starts`` (framework 0.30.0): False when some of the starts that count were set up by the host, so that
     the text does not say that things stand where the benchmark sets them. The text is otherwise the same.
+    ``task_requirements`` (framework 0.32.0): what the user asked of this task besides the standing requirements,
+    in the user's words; nothing is added when there is none.
     """
     requirements = "\n".join(f"> {line}" for line in REQUIREMENTS)
+    own = "" if not task_requirements else "\nand, for this task, in the user's words:\n\n" + "\n".join(f"> {line}" for line in task_requirements) + "\n"
+    if principles:
+        requirements, own = _principles(preferences, task_requirements, int(principles)), ""
+    elif preferences:
+        raise ValueError("a preference of a task follows the quality principles: a text without them has none")
     listed = "\n".join(f"- `{OBSERVATION_DIR}/{name}`" for name in observation)
     where = "the same things, set where the benchmark sets them, at places" if native_starts else "the same things, at places"
+    history = GUARANTEE if guarantee else (
+        "This task has not been run by anyone: there is no record of an episode of it, and none will be made before what you\n"
+        "hand over is frozen."
+    )
     return f"""## The task
 
 The robot is a Franka arm at a table, with one camera that looks at the scene (`agentview`) and one in its hand
@@ -151,15 +243,14 @@ The robot is a Franka arm at a table, with one camera that looks at the scene (`
 
 > {language}
 
-This task has not been run by anyone: there is no record of an episode of it, and none will be made before what you
-hand over is frozen.
+{history}
 
 ## Requirements given by the user
 
 Besides its instruction, every episode has to meet these requirements, given by the user:
 
 {requirements}
-
+{own}
 They hold for every thing in the scene, the one the instruction names included, and over the whole episode. At the
 end the thing the instruction names is to be where the instruction asks, set down by the gripper, released and at
 rest. Any way of completing the task that meets the requirements is as good as any other.
@@ -177,7 +268,7 @@ files is labelled, and nothing says what is in the way of what. The runs that co
 same task: {where} that differ from start to start. A program
 has to find what it needs in each episode with the public tools.
 
-## How what you hand over is used
+{"" if asking is None else asking + chr(10)}## How what you hand over is used
 
 1. **Static checks.** What you hand over is checked without running any of it: it has to parse, pass the checks the
    executor makes before it runs a program, and read no name that nothing gives. If a check refuses it, you are told
@@ -210,8 +301,26 @@ def second_text(
     adaptation: str | None = None,
     expectations: bool = False,
     pairs: bool = False,
+    task_requirements: Sequence[str] | None = None,
+    principles: bool | int = False,
+    preferences: Sequence[str] = (),
+    asking: str | None = None,
+    fifth: bool = False,
 ) -> str:
     """What both sessions of a second preparation are told alike: the task, the requirements, the looks, the earlier runs.
+
+    ``fifth`` (version 5 of the Actor's harness, framework 0.33.0): a look may be the start of a run of ``evidence/``
+    (the start of a trial the session is handed); the answers on record about quality are given (``quality.md``); an
+    expectation names the runs that motivated its change and what it predicts; and an adaptation is told that it
+    hands over a copy whose changes the host records. ``asking``: the paragraph on asking the host whether a run met
+    a principle. ``principles`` may be the number of the version of the principles.
+
+    ``principles`` and ``preferences``: as for :func:`common_text`; the first learning task's own sentences are
+    then not in the text.
+
+    ``task_requirements`` (framework 0.32.0): what the user asked of the task that is prepared again, in the user's
+    words. ``None`` is the first learning task, whose sentences (:data:`REQUIREMENTS_SECOND`) the text has held since
+    framework 0.29.0.
 
     ``expectations`` and ``pairs`` (the Actor's harness version 3, framework 0.31.0): the session says what it expects
     of its own changes in ``expectations.json``, and is given the matched runs of the code before the last revision
@@ -240,6 +349,11 @@ start from other starts, and at some of them things stand where they stood in no
         "- `pairs.md`: matched runs side by side: the code before the last revision and the code after it, from the same\n"
         "  starts, with the planner's counters and the control steps of each. Made from the public records only.\n"
     )
+    said = "" if not fifth else (
+        ' Each expectation also carries\n  `"evidence": [the names of the runs of `' + EVIDENCE_DIR + '/` that motivated the change, empty when none did]` and\n'
+        '  `"predicts": what a record of the changed code would show that the record before it did not`. They are put on\n'
+        "  record before the changed code runs."
+    )
     of_expectations = "" if not expectations else f"""
 ## What you expect of your changes
 
@@ -251,7 +365,7 @@ Write `/work/out/{EXPECTATIONS_FILE}`, one JSON object with two lists:
   "some_starts", "condition": with "some_starts", which starts, in words}}`. The host runs the code before your
   change and the code after it from the same starts and puts the measure of the two runs side by side. An
   expectation that applies to some starts is tested only by a pair of runs in which that measure differs: when no
-  such pair is on record, the condition you name is what remains to be tested.
+  such pair is on record, the condition you name is what remains to be tested.{said}
 - `questions`: a list of `{{"question": something the records you were given cannot settle, "would_change": what of
   the code the answer would change}}`, empty when the records leave none.
 
@@ -269,9 +383,35 @@ it. In its words:
 
 The package's own documentation says what it holds now. Which of its skills your declaration takes, and how, stays
 yours to decide; the earlier runs were made with the package as it was before."""
+        if fifth:
+            history += """
+
+What you hand over is a copy of the part of this task. The part that runs now stays as it is, and the same candidate
+is connected to the parts of other tasks by sessions like this one. The host records what your copy changes against
+the part, function by function. Where a run of the copy is compared with a run of the part from the same start, a
+difference can be traced to the candidate only as far as the rest of the part was left as it is: change what the
+connection needs, and say in `notes.md` what else you changed and why."""
     requirements = "\n".join(f"> {line}" for line in REQUIREMENTS)
-    handling = "\n".join(f"> {line}" for line in REQUIREMENTS_SECOND)
+    handling = "\n".join(f"> {line}" for line in (REQUIREMENTS_SECOND if task_requirements is None else task_requirements))
+    required = f"{requirements}\n\nand, for this task, in the user's words:\n\n{handling}"
+    if principles:
+        required = _principles(preferences, task_requirements, int(principles))
+    elif preferences:
+        raise ValueError("a preference of a task follows the quality principles: a text without them has none")
     listed = "\n".join(f"- `{OBSERVATION_DIR}/{name}/`: " + ", ".join(f"`{file}`" for file in files) for name, files in looks.items())
+    of_looks = (
+        "`observation.md` in each says how its files were made. Nothing was run from these starts, nothing in the files is\n"
+        "labelled, and nothing says what is in the way of what."
+        if not fifth else
+        f"`observation.md` in each says how its files were made. A look that carries the name of a run of `{EVIDENCE_DIR}/` is the\n"
+        "start that run began from; nothing was run from the others. Nothing in the files is labelled, and nothing says what\n"
+        "is in the way of what."
+    )
+    judged = "You are not told how a run was judged\n  against the requirements." if not fifth else (
+        "How a run met the\n  requirements is told where a session asked, and nowhere else.\n"
+        "- `quality.md`: what the host's evaluator answered when a session asked whether a run met one of the user's two\n"
+        "  principles; a run and a principle that are not listed were not asked about."
+    )
     return f"""## The task
 
 The robot is a Franka arm at a table, with one camera that looks at the scene (`agentview`) and one in its hand
@@ -285,11 +425,7 @@ The robot is a Franka arm at a table, with one camera that looks at the scene (`
 
 Besides its instruction, every episode has to meet these requirements, given by the user:
 
-{requirements}
-
-and, for this task, in the user's words:
-
-{handling}
+{required}
 
 They hold for every thing in the scene and over the whole episode. Which grasp, which route, whether anything is
 moved out of the way, and which skill does it are yours to decide. Nothing here names a place or a remedy.
@@ -301,8 +437,7 @@ action:
 
 {listed}
 
-`observation.md` in each says how its files were made. Nothing was run from these starts, nothing in the files is
-labelled, and nothing says what is in the way of what. The runs that count start from other starts: the same
+{of_looks} The runs that count start from other starts: the same
 things, at places that differ from start to start as these looks differ among themselves. A program has to find
 what it needs in each episode with the public tools.
 
@@ -312,10 +447,9 @@ what it needs in each episode with the public tools.
   holds when you stop is what is taken, whether you changed it or wrote it anew.
 - `{EVIDENCE_DIR}/`: one digest for each of those runs ({", ".join(earlier_runs)}), made from its public record
   only, and `index.md` with one line for each. They restate rows of the records and add no judgement.
-- `feedback.md`: whether the task was completed at the end of each run. You are not told how a run was judged
-  against the requirements.
+- `feedback.md`: whether the task was completed at the end of each run. {judged}
 {of_pairs}{of_expectations}
-## How what you hand over is used
+{"" if asking is None else asking + chr(10)}## How what you hand over is used
 
 1. **Static checks.** What you hand over is checked without running any of it: it has to parse, pass the checks the
    executor makes before it runs a program, and read no name that nothing gives. If a check refuses it, you are told
@@ -335,14 +469,21 @@ what holds here, also where another text you are given says otherwise.
 """
 
 
-def friday_text(*, common: str, package_files: Sequence[str], examples: Mapping[str, str], notes: Sequence[str], perception: str, harness: int = 1) -> str:
+def friday_text(
+    *, common: str, package_files: Sequence[str], examples: Mapping[str, str], notes: Sequence[str], perception: str, harness: int = 1, catalog_sentence: bool = True
+) -> str:
     """The task of Friday's preparation session: the frozen package and planner, the earlier tasks as examples, four files.
 
     ``harness``: the version of the Actor's harness (:data:`ACTOR_HARNESS_VERSIONS`). From version 2 the user's
     sentence (:data:`LIBRARY_SENTENCE`) heads what the session is given; version 1 is the text as it was, to the byte.
+    Version 4 is a text of its own (:func:`_friday_text_4`): ``examples`` and ``notes`` are not read, and
+    ``catalog_sentence`` says whether the user's sentence on the catalog heads what is given (a new task) or not (a
+    revision).
     """
     if harness not in ACTOR_HARNESS_VERSIONS:
         raise ValueError(f"the Actor's harness has the versions {ACTOR_HARNESS_VERSIONS}")
+    if harness >= 4:
+        return _friday_text_4(common=common, package_files=package_files, perception=perception, catalog_sentence=catalog_sentence)
     lookup = f"{LIBRARY_SENTENCE}\n\n" if harness >= 2 else ""
     package = ", ".join(f"`{PACKAGE_DIR}/{name}`" for name in package_files)
     tasks = "\n".join(
@@ -390,6 +531,58 @@ episode shows: nothing here says that this task needs one, and nothing says that
 """
 
 
+def _friday_text_4(*, common: str, package_files: Sequence[str], perception: str, catalog_sentence: bool) -> str:
+    """Version 4 of the text of Friday's preparation session: the catalog, the common file, the neutral examples."""
+    from friday_agent.common_package import COMMON_FILE
+
+    lookup = f"{CATALOG_SENTENCE}\n\n" if catalog_sentence else ""
+    package = ", ".join(f"`{PACKAGE_DIR}/{name}`" for name in package_files)
+    return f"""{TITLE_4}
+
+{common}
+## What you are given
+
+{lookup}- `api.md`: the Python a program may use and its public tools, and which of them this host cannot answer.
+- `skill_guide.md`: how a skill model is written, checked and run by the planner, with the bounds of the planner as
+  they are. The planner is not yours to change. Section 12 says how a shared package runs with the part of a task.
+- `monitor_guide.md`: how a monitor is written and declared, with the limits as they are. {perception}
+- `{PACKAGE_DIR}/`: what runs with your part, registered and **frozen**:
+  {package}.
+  What runs in an episode is one source: the sources of the package in the order `{PACKAGE_DIR}/package.json` lists
+  them, your `program.py` after them. You may not change the package, define a function under the name of one of
+  its functions, or bind again a name it binds at its top level.
+  - `{PACKAGE_DIR}/{COMMON_FILE}`: helper functions over the public tools, the same file in every preparation. The
+    comment above each function says what it takes and returns. It holds no skill.
+  - The other files are the skill library released for this task. `{PACKAGE_DIR}/skill_model.json` is its **skill
+    catalog**: the entries of the skills the library shares, which may be none. Your declaration registers an entry
+    by naming it (`skill_guide.md`, section 12). `{PACKAGE_DIR}/README.md` is the library's own documentation: what
+    it holds, and what a skill of it asks of the part of a task. Where it names a file for a function that
+    `{COMMON_FILE}` holds, `{COMMON_FILE}` is where that function is.
+- `{EXAMPLES_DIR}/`: `tools.py`, one example for each family of public tools, and `skeleton/`, the four files of a
+  hand-over with nothing of a task in them. `{EXAMPLES_DIR}/README.md` says what they are and what they leave to
+  you. They are the same in every preparation.
+- `{OBSERVATION_DIR}/`: the one look at the scene (above).
+
+## What you hand over
+
+Write into `/work/out`:
+
+- `program.py`: the part of this task: its facts, its goal, its own skills, and what a skill you register from the
+  catalog asks of a task.
+- `skill_model.json`: the declaration the planner runs.
+- `monitor.py` and `monitor_spec.json`: the monitor of this task. A monitor is what declares an episode complete: it
+  judges, during the episode and from the public observations only, whether the task is complete, and asks for
+  `declare_done` when its evidence carries `supported`. An episode in which nothing declares ends when the program
+  ends or a limit is reached, and its completion is then not declared. A monitor is asked to be right when it
+  declares, not to declare. It is called only while the program sends control steps.
+- `{NOTES}` (optional, at most 80 lines): what you assumed and could not check without a run.
+
+Whether an entry of the catalog is registered, and whether a registered skill is used, is for your declaration and
+the planner to settle from what an episode shows: nothing here says that this task needs one, and nothing says that
+it does not.
+"""
+
+
 def aspire_text(*, common: str, release: str, files: int) -> str:
     """The task of ASPIRE's preparation session: the tracked files of the pinned release, one program."""
     return f"""# Preparation of a task that has not been run
@@ -424,6 +617,7 @@ def as_second(text: str, *, runs_before: int) -> str:
     """A method's own text for a second preparation: the sentences that say the task has not run say what holds now."""
     changes = (
         ("# Preparation of a task that has not been run", "# A second preparation of a task"),
+        (TITLE_4 + "\n", "# A second preparation of a task\n"),  # version 4's title, which says nothing of earlier runs
         (f"- `{OBSERVATION_DIR}/`: the one look at the scene (above).", f"- `{OBSERVATION_DIR}/`: the looks at the scene (above).\n- `{PREVIOUS_DIR}/`, `{EVIDENCE_DIR}/`, `feedback.md`: what the earlier runs left (above)."),
         ("Write into `/work/out`:", "`/work/out` holds a copy of what ran before. Change it or write it anew; what it holds when you stop is taken:"),
         ("written; this one has not been run.", f"written; this one has been run {runs_before} times, by what is in `{PREVIOUS_DIR}/`."),
@@ -446,15 +640,25 @@ def actor_harness(version: int) -> dict[str, Any]:
         raise ValueError(f"the Actor's harness has the versions {ACTOR_HARNESS_VERSIONS}")
     limits = {"step_budget": 0, "settle_steps": 0, "wall_clock_s": 0.0}
     values = {"language": "<instruction>", "limits": limits, "runs": 0, "allowance_tokens": 0, "repair_sessions": 0}
+    # Version 4 tells the quality principles and the task's preference: a stand-in holds the place of the preference,
+    # so that the sentences around it count.
+    own: dict[str, Any] = {"principles": PRINCIPLES_OF_HARNESS[version], "preferences": ("<preference>",)} if version >= 4 else {}
+    fifth: dict[str, Any] = {}
+    if version >= 5:
+        from friday_agent import quality_feedback
+
+        own["asking"] = quality_feedback.request_text(runs="<runs>", next_runs="<next>", limit=0)
+        fifth = {"fifth": True}
     new_task = friday_text(
-        common=common_text(observation=("<file>",), **values), package_files=("<file>",), examples={"<task>": "<instruction>"}, notes=("<notes>",),
+        common=common_text(observation=("<file>",), guarantee=version >= 4, **values, **own), package_files=("<file>",), examples={"<task>": "<instruction>"}, notes=("<notes>",),
         perception="<perception>", harness=version,
     )
     def revised(**more: Any) -> str:
         return as_second(
             friday_text(
-                common=second_text(looks={"<look>": ("<file>",)}, earlier_runs=("<run>",), development=version >= 2, expectations=version >= 3, pairs=version >= 3, **more, **values),
-                package_files=("<file>",), examples={"<task>": "<instruction>"}, notes=("<notes>",), perception="<perception>", harness=1,
+                common=second_text(looks={"<look>": ("<file>",)}, earlier_runs=("<run>",), development=version >= 2, expectations=version >= 3, pairs=version >= 3, **more, **values, **own, **fifth),
+                package_files=("<file>",), examples={"<task>": "<instruction>"}, notes=("<notes>",), perception="<perception>", harness=version if version >= 4 else 1,
+                catalog_sentence=False,
             ),
             runs_before=1,
         )
@@ -462,15 +666,28 @@ def actor_harness(version: int) -> dict[str, Any]:
     digest = lambda text: hashlib.sha256(text.encode("utf-8")).hexdigest()  # noqa: E731
     told = {
         "version": version,
-        "system": {"new_task": SYSTEM["friday"], "revision": SYSTEM_SECOND["friday"]},
+        "system": {"new_task": SYSTEM_4_NEW_TASK if version >= 4 else SYSTEM["friday"], "revision": SYSTEM_SECOND["friday"]},
         "prompt": PROMPT,
-        "library_sentence": LIBRARY_SENTENCE if version >= 2 else None,
+        "library_sentence": LIBRARY_SENTENCE if 2 <= version <= 3 else None,
         "new_task_text_sha256": digest(new_task),
         "revision_text_sha256": digest(revised()),
         "hands_over": list(FRIDAY_OUT),
     }
     if version >= 2:
         told["adaptation_text_sha256"] = digest(revised(adaptation="<what the Curator asked>"))
+    if version >= 4:
+        from friday_agent import neutral_materials
+
+        told["catalog_sentence"] = CATALOG_SENTENCE
+        told["neutral_materials"] = neutral_materials.record()
+        from friday_agent import quality_principles
+
+        told["guarantee"] = GUARANTEE
+        told["quality_principles"] = quality_principles.record(PRINCIPLES_OF_HARNESS[version])
+    if version >= 5:
+        from friday_agent import quality_feedback
+
+        told["quality_feedback"] = {"request_file": quality_feedback.REQUESTS_FILE, "answers_file": quality_feedback.ANSWERS_FILE, "answers": list(quality_feedback.ANSWERS)}
     return told
 
 
@@ -617,6 +834,25 @@ def _private(path: Path, value: Any) -> None:
         stream.write("\n")
 
 
+def with_availability(api_text: str, unavailable: Mapping[str, Sequence[str]], *, tool_names: Sequence[str]) -> str:
+    """``api.md`` with what this host cannot answer said at the head of its tools (framework 0.32.0).
+
+    The user's revision of 2026-11-27 (PROJECT.md D76): "State in the common API guide that the grasp-proposal
+    service is unavailable on this host. Every arm should know which tools it can actually call." ``unavailable``
+    is the host's registration: why, in words, to the tools it holds for. Nothing is added when it is empty.
+    """
+    if not unavailable:
+        return api_text
+    unknown = sorted(name for names in unavailable.values() for name in names if name not in tool_names)
+    if unknown:
+        raise ValueError("tools named as unavailable are no public tools: " + ", ".join(unknown))
+    if api_text.count(TOOLS_HEADING) != 1:
+        raise ValueError("the documentation has no one heading `# Public tools of a program`")
+    lines = "".join("- " + ", ".join(f"`{name}`" for name in names) + f": {why}.\n" for why, names in unavailable.items())
+    said = "\nEvery tool listed below can be called on this host, except these, which answer nothing here:\n\n" + lines
+    return api_text.replace(TOOLS_HEADING, TOOLS_HEADING + said)
+
+
 def prepare(
     *,
     method: str,
@@ -639,8 +875,31 @@ def prepare(
     second: Mapping[str, Any] | None = None,
     actor_harness: int = 1,
     native_starts: bool = True,
+    task_requirements: Sequence[str] = (),
+    unavailable_tools: Mapping[str, Sequence[str]] | None = None,
+    preferences: Sequence[str] = (),
+    quality_requests: int | None = None,
+    quality_answers: str | None = None,
 ) -> dict[str, Any]:
     """Write the workspace of one preparation session and the host's record of what it was handed.
+
+    ``quality_requests`` and ``quality_answers`` (version 5 of the Actor's harness, framework 0.33.0): how many
+    requests about quality a hand-over may make, which the text says with the form of a request
+    (:mod:`friday_agent.quality_feedback`), and, for a second preparation, the text of ``quality.md``: the answers on
+    record about the runs the session is given.
+
+    ``preferences`` (version 4 of the Actor's harness, the user's decision of 2026-11-27 16:00): the short preferences
+    of this task. Friday's text of version 4 holds the public quality principles every role is given
+    (:mod:`friday_agent.quality_principles`) and after them these; it is given no requirement line of a task's own.
+
+    ``unavailable_tools`` (framework 0.32.0): the host's registration of the public tools it cannot answer, why to
+    the tools (:func:`with_availability`); said in ``api.md`` and kept in the record.
+
+    ``task_requirements`` (framework 0.32.0): what the user asked of this task besides the standing requirements, in
+    the user's words. For a second preparation, none given means the first learning task's sentences, as before.
+    With version 4 of the Actor's harness ``friday`` carries ``neutral: True``: the neutral examples are written
+    into the workspace in the place of the earlier tasks and the notes of their session (``examples`` and
+    ``example_tasks`` are then not read).
 
     ``actor_harness`` (framework 0.30.0) is the version of the Actor's harness Friday's text is written in, kept in
     the record; ``native_starts`` is passed to :func:`common_text`. ``second`` may carry ``development: True``: a
@@ -662,11 +921,36 @@ def prepare(
     workspace, session_dir = Path(workspace), Path(session_dir)
     workspace.mkdir(parents=True, exist_ok=False, mode=0o700)
     (workspace / "out").mkdir(mode=0o700)
+    # Version 4: the requirements are the quality principles every role is given, and the task's preferences after
+    # them, in a preparation and in a revision alike and for every task.
+    fourth = actor_harness >= 4 and method == "friday"
+    fifth = actor_harness >= 5 and method == "friday"
+    if fifth != (quality_requests is not None) or (quality_answers is not None and not fifth):
+        raise ValueError("version 5 of the Actor's harness, and no other, says how many requests about quality a hand-over may make")
+    principles: bool | int = PRINCIPLES_OF_HARNESS[actor_harness] if fourth else False
+    asking = None
+    if fifth:
+        from friday_agent import quality_feedback
+
+        asking = quality_feedback.request_text(
+            runs="none yet: no run of this task is on record" if second is None else f"those of `{EVIDENCE_DIR}/`",
+            next_runs="the runs the host makes with what you hand over, until a later session of your role is opened", limit=int(quality_requests),
+        )
+    if fourth and task_requirements:
+        raise ValueError("version 4 of the Actor's harness tells the quality principles and the task's preferences: it is given no requirement line of a task's own")
+    if preferences and not fourth:
+        raise ValueError("the preferences of a task go with version 4 of the Actor's harness")
+    preferences = tuple(preferences)
     if second is None:
         observation = write_observation(observation_from, workspace / OBSERVATION_DIR)
         common = common_text(
             language=language, limits=limits, observation=observation, runs=runs, allowance_tokens=allowance_tokens, repair_sessions=repair_sessions,
             native_starts=native_starts,
+            task_requirements=tuple(task_requirements),
+            guarantee=fourth,
+            principles=principles,
+            preferences=preferences,
+            asking=asking,
         )
     else:
         from friday_agent.evidence import write_digests
@@ -685,12 +969,19 @@ def prepare(
             adaptation=second.get("adaptation"),
             expectations=bool(second.get("expectations")),
             pairs=second.get("pairs") is not None,
+            task_requirements=tuple(task_requirements) or None,
+            principles=principles,
+            preferences=preferences,
+            asking=asking,
+            fifth=fifth,
         )
+        if fifth:
+            (workspace / quality_feedback.ANSWERS_FILE).write_text(quality_answers if quality_answers is not None else quality_feedback.answers_text(()), encoding="utf-8")
         if second.get("pairs") is not None:
             (workspace / "pairs.md").write_text(second["pairs"], encoding="utf-8")
         (workspace / PREVIOUS_DIR).mkdir()
         for path in sorted(Path(second["previous"]).iterdir()):
-            if path.is_file():
+            if path.is_file() and path.name != "quality_requests.json":  # what an earlier session asked of the host is no part of what ran
                 shutil.copyfile(path, workspace / PREVIOUS_DIR / path.name)
                 # What an earlier session expected of its changes is for reading: this session says what it expects of its own.
                 if not refusals and not (second.get("expectations") and path.name == EXPECTATIONS_FILE):
@@ -702,10 +993,10 @@ def prepare(
             + "".join(f"- Run {name}: at its end the task was {'completed' if done else 'not completed'}.\n" for name, done in second["feedback"].items()),
             encoding="utf-8",
         )
-    (workspace / "api.md").write_text(api_text, encoding="utf-8")
+    (workspace / "api.md").write_text(with_availability(api_text, unavailable_tools or {}, tool_names=tool_names), encoding="utf-8")
     told: dict[str, Any] = {
         "session": session,
-        "scope": "preparation_of_a_task_that_has_not_run"
+        "scope": ("independent_preparation_without_target_task_feedback" if fourth else "preparation_of_a_task_that_has_not_run")
         if second is None
         else "revision_between_development_runs_of_a_learning_cycle"
         if second.get("development") and second.get("adaptation") is None
@@ -716,13 +1007,23 @@ def prepare(
         "plan": plan,
         "tool_names": list(tool_names),
         "learning_records": [],
-        "requirements": [{"source": "user", "text": text} for text in (REQUIREMENTS if second is None else (*REQUIREMENTS, *REQUIREMENTS_SECOND))],
+        "requirements": [
+            {"source": "user", "text": text}
+            for text in (
+                (*_principle_lines(int(principles)), *preferences) if fourth
+                else (*REQUIREMENTS, *task_requirements) if second is None
+                else (*REQUIREMENTS, *(task_requirements or REQUIREMENTS_SECOND))
+            )
+        ],
         "language": language,
         "limits": dict(limits),
         "runs": runs,
         "allowance_tokens": allowance_tokens,
         "repair_sessions": repair_sessions,
-        "session_prompts": {"system": (SYSTEM if second is None else SYSTEM_SECOND)[method], "prompt": PROMPT},
+        "session_prompts": {"system": SYSTEM_4_NEW_TASK if fourth and second is None else (SYSTEM if second is None else SYSTEM_SECOND)[method], "prompt": PROMPT},
+        "tools_unavailable_on_this_host": {why: list(names) for why, names in (unavailable_tools or {}).items()},
+        "quality_principles": _principles_record(int(principles)) if fourth else None,
+        "preferences": list(preferences),
         "framework_version": FRAMEWORK_VERSION,
         "workspace": str(workspace),
         "time": time.time(),
@@ -730,24 +1031,38 @@ def prepare(
     if method == "friday":
         if friday is None:
             raise ValueError("Friday's preparation names its package, its examples and its guides")
-        package_dir, examples = Path(friday["package_dir"]), Path(friday["examples"])
+        neutral = bool(friday.get("neutral"))
+        if neutral and actor_harness < 4:
+            raise ValueError("the neutral examples are given with version 4 of the Actor's harness")
+        if actor_harness >= 4 and not neutral:
+            raise ValueError("version 4 of the Actor's harness gives the neutral examples: `neutral` is not set")
+        package_dir = Path(friday["package_dir"])
         package_files = [name for name in ("README.md", *friday["package"]["files"], "skill_model.json", "package.json") if (package_dir / name).is_file()]
         (workspace / PACKAGE_DIR).mkdir()
         for name in package_files:
             shutil.copyfile(package_dir / name, workspace / PACKAGE_DIR / name)
         notes = []
-        for name in sorted(friday["example_tasks"]):
-            shutil.copytree(examples / "tasks" / name, workspace / EXAMPLES_DIR / "tasks" / name)
-        for path in sorted(examples.glob("*.md")):
-            shutil.copyfile(path, workspace / EXAMPLES_DIR / path.name)
-            notes.append(path.name)
+        if neutral:
+            from friday_agent import neutral_materials
+
+            neutral_materials.write(workspace / EXAMPLES_DIR)
+            told["neutral_materials"] = neutral_materials.record()
+        else:
+            examples = Path(friday["examples"])
+            for name in sorted(friday["example_tasks"]):
+                shutil.copytree(examples / "tasks" / name, workspace / EXAMPLES_DIR / "tasks" / name)
+            for path in sorted(examples.glob("*.md")):
+                shutil.copyfile(path, workspace / EXAMPLES_DIR / path.name)
+                notes.append(path.name)
         (workspace / "skill_guide.md").write_text(friday["guides"]["skill_guide"], encoding="utf-8")
         (workspace / "monitor_guide.md").write_text(friday["guides"]["monitor_guide"], encoding="utf-8")
         text = friday_text(
-            common=common, package_files=package_files, examples=friday["example_tasks"], notes=notes, perception=friday["perception"],
+            common=common, package_files=package_files, examples={} if neutral else friday["example_tasks"], notes=notes, perception=friday["perception"],
             # The sentence on the library belongs to the preparation of a new task only (framework 0.31.0: a revision is
-            # written without it whatever the version of the harness; 0.30.0 needed version 1 named for that).
-            harness=actor_harness if second is None else 1,
+            # written without it whatever the version of the harness; 0.30.0 needed version 1 named for that). Version 4
+            # is a text of its own, for a new task and for a revision.
+            harness=actor_harness if second is None or actor_harness >= 4 else 1,
+            catalog_sentence=second is None,
         )
         told.update(package=dict(friday["package"]), monitor_required=True, skill_model=True, hands_over=list(FRIDAY_OUT), actor_harness_version=actor_harness)
         if not native_starts:
@@ -760,6 +1075,8 @@ def prepare(
         told.update(release=release, monitor_required=False, skill_model=False, hands_over=list(ASPIRE_OUT))
     if second is not None:
         text = as_second(text, runs_before=len(second["evidence"]))
+    if fifth:
+        told["quality_requests_at_a_hand_over"] = int(quality_requests)
     if refusals:
         if previous_out is None:
             raise ValueError("a session that corrects a refused hand-over is given that hand-over")
@@ -820,12 +1137,17 @@ def main(arguments: list[str] | None = None) -> int:
     parser.add_argument("--look", action="append", default=[], help="second preparation: NAME:RECORD, a look-only public record (repeat)")
     parser.add_argument("--previous-session", help="second preparation: the session whose hand-over ran before")
     parser.add_argument("--earlier-run", action="append", default=[], help="second preparation: NAME:RECORD:completed|not, a run of that hand-over (repeat)")
-    parser.add_argument("--actor-harness", type=int, default=1, choices=ACTOR_HARNESS_VERSIONS, help="friday: the version of the Actor's harness (0.30.0)")
+    parser.add_argument("--actor-harness", type=int, default=1, choices=ACTOR_HARNESS_VERSIONS, help="friday: the version of the Actor's harness (0.30.0); version 4 (0.32.0) gives the neutral examples and takes no --examples-session")
+    parser.add_argument("--task-requirement", action="append", default=[], help="what the user asked of this task besides the standing requirements, in the user's words (repeat); not with --actor-harness 4")
+    parser.add_argument("--preference", action="append", default=[], help="with --actor-harness 4: a short preference of this task, told after the quality principles every role is given (repeat)")
+    parser.add_argument("--unavailable-tools", type=Path, help="a JSON object of the host's registration: why, in words, to the public tools this host cannot answer")
     parser.add_argument("--development", action="store_true", help="second preparation: a revision between development runs of a learning cycle")
     parser.add_argument("--adaptation", type=Path, help="with --development: a text file with what the role that maintains the library asked of the part")
     parser.add_argument("--expectations", action="store_true", help="with --development (harness 3): the session hands over what it expects of its changes")
     parser.add_argument("--pairs", type=Path, help="with --development (harness 3): a text file with the matched runs side by side")
     parser.add_argument("--constructed-starts", action="store_true", help="the starts that count are set up by the host, not all as the benchmark sets them")
+    parser.add_argument("--quality-requests", type=int, help="with --actor-harness 5: how many requests about quality a hand-over may make")
+    parser.add_argument("--quality-answers", type=Path, help="with --actor-harness 5, a second preparation: a text file with the answers on record about the runs the session is given")
     parser.add_argument("--package-of-examples", help="friday: the label of the package the examples were handed over with, when --package is another version of the library")
     options = parser.parse_args(arguments)
     campaign = load_campaign(options.campaign)
@@ -837,7 +1159,31 @@ def main(arguments: list[str] | None = None) -> int:
     public = where.public / options.observation
     language = development._public_reset(public)["task"]["language"]
     friday = aspire = None
-    if options.method == "friday":
+    if options.method == "friday" and options.actor_harness >= 4:
+        # Version 4: the neutral examples; the package as it is registered, with no earlier hand-over beside it.
+        if options.examples_session is not None or options.package_of_examples is not None:
+            raise SystemExit("version 4 of the Actor's harness gives the neutral examples: it takes no --examples-session and no --package-of-examples")
+        package_dir, given, digest = development._handed_package(where, options.package)
+        feature_limits = FeatureLimits.of_campaign(campaign)
+        bounds = Bounds.from_mapping(campaign["skill_search"]["bounds"])
+        files = [file.path for file in given.files]
+        friday = {
+            "package_dir": package_dir,
+            "package": {
+                "files": files, "from_session": given.from_session, "label": options.package, "manifest_sha256": digest,
+                "model_entries_sha256": skill_package.entries_sha256(package_dir), "name": given.name, "shared": True,
+            },
+            "neutral": True,
+            "guides": {
+                "skill_guide": skill_round.skill_guide(bounds, account=True)
+                + shared_round.shared_guide(tuple(files))
+                + skill_round.pool_guide(bounds)
+                + (skill_round.motion_guide(bounds, seed_plan.search_policy) if seed_plan.search_policy is not None else ""),
+                "monitor_guide": development.monitor_guide(feature_limits, max_recoveries=seed_plan.max_recoveries),
+            },
+            "perception": f"The monitors of an episode may make {feature_limits.perception_requests_per_episode} perception requests in all.",
+        }
+    elif options.method == "friday":
         package_dir, _package, digest = development._handed_package(where, options.package)
         source = development._session_dir(where, options.examples_session)
         shared = json.loads((source / "handover.json").read_text(encoding="utf-8"))["shared"]
@@ -924,6 +1270,11 @@ def main(arguments: list[str] | None = None) -> int:
         second=second,
         actor_harness=options.actor_harness,
         native_starts=not options.constructed_starts,
+        task_requirements=tuple(options.task_requirement),
+        preferences=tuple(options.preference),
+        unavailable_tools=None if options.unavailable_tools is None else json.loads(options.unavailable_tools.read_text(encoding="utf-8")),
+        quality_requests=options.quality_requests,
+        quality_answers=None if options.quality_answers is None else options.quality_answers.read_text(encoding="utf-8"),
     )
     print(json.dumps({key: told[key] for key in ("session", "method", "workspace", "hands_over")} | {"files": len(told["files"]), "bytes": sum(entry["bytes"] for entry in told["files"])}, indent=1))
     return 0
