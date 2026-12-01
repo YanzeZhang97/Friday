@@ -1,0 +1,54 @@
+{
+  "decision": "trial",
+  "question": "With the wine bottle standing on the plate and the one table place every recorded relocation used, (0.76, -0.04), taken by the cream cheese, does relocate_bottle still find a place that meets the task's place rules (notes A5: 'a place satisfying all rules exists in every start', checked only by hand), carry the bottle there past the bowl and the stove without disturbing anything, and set it down upright, so that put_bowl_on_plate then places the bowl?",
+  "evidence": [
+    "b20F-e1-z",
+    "b20F-e2-z",
+    "b20F-e3-z",
+    "b20F-e4-z",
+    "b20F-e5-z",
+    "b20F-e1-x",
+    "b20F-e3-y",
+    "b20F-e5-y"
+  ],
+  "explanations": [
+    "alt-place-ok: with (0.76, -0.04) occupied, the pool offers a place on the far side of the bowl, by the stove (about x 0.46-0.71, y 0.31-0.41: the only grid points that keep >= 0.20 m from the bowl and the plate, y >= -0.06, reach <= 0.80 and stay out from under the start arm). The checked carry passes the bowl and stove high enough and is validated. The bottle stands at the new place, and the bowl is then placed as in the z runs.",
+    "no-place: no grid point passes task_place_clear + place_observed + reachable in this layout, so A5 fails. relocate_bottle has no binding, set_down_clear stays failed, put_bowl_on_plate is never offered, and the planner ends with the bottle still on the plate and the bowl not moved.",
+    "carry-not-validated-or-held: a place is offered, but the longer carried motion to the far side of the bowl is refused or unanswered by the checking planner, at validation or in execution. The relocation then ends refused / no_answer / put back, or held over the place. If it ends held, place_held_bottle is offered and selected for the first time.",
+    "disturbs-on-new-way: the relocation runs to a new place but something is disturbed on the way or at the set-down. This could be the bowl, which the carry passes within about 0.04-0.10 m of; the cream cheese, if a place about 0.06-0.08 m from it is chosen (a 0.02 m body gap to a thing that is not a bottle was never tried); or the bottle itself not standing at an untested place after the drop from the plate's height."
+  ],
+  "trials": [
+    {
+      "name": "d1-plate-bottle-front-place-taken",
+      "start": "d1",
+      "operations": [
+        {"op": "set_on", "thing": "wine bottle", "on": "plate"},
+        {"op": "set_beside", "thing": "cream cheese", "of": "plate", "offset_m": [0.30, 0.0]}
+      ],
+      "kind": "case"
+    }
+  ],
+  "expected": [
+    {
+      "trial": "d1-plate-bottle-front-place-taken",
+      "if": "alt-place-ok",
+      "observable": "Plans relocate_bottle -> put_bowl_on_plate, both judged as_predicted. The validation evidence names a place other than [0.76, -0.04], with y about 0.3-0.41, and approach, carry and descent are all validated. Changes of bottle-like things show one 'relocated' from about the plate's centre to that place, by 'robot (intended)'. Changes of the cream cheese are []. relocated_bottle_released_upright_and_stable is held, with the bottle seen standing there at the last observation, and no monitor events. put_bowl_on_plate: tries 1 (or a re-aim only), released over the plate. Declared done at about 2000-2400 steps, longer than the z runs' 1840-2140."
+    },
+    {
+      "trial": "d1-plate-bottle-front-place-taken",
+      "if": "no-place",
+      "observable": "No relocate_bottle binding: pool_candidates 0 and candidates_rejected > 0, with reasons such as task (place_clear), footprint/gap and reach. No validations, and no skill executed. put_bowl_on_plate is never chosen because set_down_clear fails. The planner ends without a complete sequence and without declare_done, with the bowl at its start and the bottle still on the plate (task not completed)."
+    },
+    {
+      "trial": "d1-plate-bottle-front-place-taken",
+      "if": "carry-not-validated-or-held",
+      "observable": "The validation of the chosen place shows carry or descent refused/unknown, or execution plans are refused/unknown with the bottle carried. One possibility: relocate_bottle ends failed (refused / no_answer / place put back) and the planner retries other places or stops. The other: the relocation ends held, the account lists 'relocations that ended with the bottle in the hand: 1', and the sequence then contains place_held_bottle with its own judgement, held fallbacks or arm checks recorded."
+    },
+    {
+      "trial": "d1-plate-bottle-front-place-taken",
+      "if": "disturbs-on-new-way",
+      "observable": "The relocation runs, then one of three things shows. (a) put_bowl_on_plate's first look finds the bowl away from its start, so there are tries > 1, a re-aim, or a bowl_moved cancel. (b) The cream cheese changes (moved by 'robot'). (c) The relocated bottle is lying or toppled: a bottle_lying event, a 'toppled' change, or relocated_bottle_released_upright_and_stable violated. Each with the place and the carry height in the validation evidence."
+    }
+  ],
+  "reason": "All 20 runs on record completed. place_held_bottle, the skill never selected, can only be offered after relocate_bottle fails a set-down at a place it had validated. Nothing changes during an episode, so no scene operation can cause that. The other branch of task_bottles (relocate when no bowl grasp is clear) would need every bowl side blocked: sides 225/270/315 are blocked at the plate by the rack, but 180, 135, 90, 45 and 0 cannot all be blocked with two operations. Notes assumption A5 can be checked, and it is the weakest point of the relocation path. All five z runs put the bottle at the same grid point (0.76, -0.04), which is only about 1-2 cm clear of the 0.20 m bowl exclusion by the start heightmaps (bowl about (0.605-0.62, 0.12-0.13)). Every other front grid point is already excluded (bowl distance < 0.20, y < -0.06, reach > 0.80), so a start with the bowl slightly further forward leaves only places across the bowl near the stove, or none. No run has used such a place, a carry past the bowl, or a release there. Putting the cream cheese on that point keeps the bowl and the plate where all records had them, so the only new variable is the place's availability. The record separates the outcomes by the pool, the rejections, the validation verdicts, the relocation's place, the changes and the monitor events. The five z runs are the control: same bottle-on-plate relocation, place free, all placed at (0.76, -0.04). So no trial is spent on a control, and three trials stay for following up whichever account the record supports, e.g. place_held_bottle if the carry ends held."
+}

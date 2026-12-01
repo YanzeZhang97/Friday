@@ -271,6 +271,15 @@ of the report had said that ASPIRE used fewer at four of five starts, which misr
 comparison on the same instruction over three registered conditions, with a revised quality rule registered before
 collection and a cumulative allowance of 17,000,000 tokens on the same ledger; neither is part of these two commits.
 
+**Addition, 2026-11-25 19:19 CST, by Agent B (operator): the harness of one learning cycle of three offline roles is written
+and walked through on the CPU (framework 0.30.0, uncommitted); no model session has been opened.** The user's
+instruction of 2026-11-25 about 18:40 CST (PROJECT.md D70). Framework 0.29.0 and the comparison's records are committed
+(`c0d6a16`). Framework 0.30.0 adds the released skill library with its versions, the Proposer and the Curator beside
+the Actor, and version 2 of the Actor's harness (the user's one sentence in the preparation of a new task). The whole
+pilot does not fit what is left of the cumulative allowance (1,641,090 of 17,000,000 tokens), so the estimate and the
+options are with the user before any session; nothing of the pilot is registered yet. See "The harness of one learning
+cycle of three roles".
+
 **Addition, 2026-11-25 18:45 CST, by Agent B (operator): the comparison on three conditions is closed and committed at the
 user's word (framework 0.29.0).** The user's instruction of 2026-11-25 about 18:40 CST (PROJECT.md D70). The registered
 result is preserved as the user states it: "both methods scored 15/15. Friday left the bottle in place on all five
@@ -6158,6 +6167,292 @@ preparation, a blind transfer (both sessions saw the three kinds of start, unlab
 success between the methods. Cumulative tokens 15,358,910 of 17,000,000. Whole suite on the frozen code: 4078 passed,
 1 skipped. Framework 0.29.0 and the records of the comparison are not committed.
 
+## The harness of one learning cycle of three roles, 2026-11-25 (framework 0.30.0)
+
+The user's instruction of 2026-11-25 about 18:40 CST (PROJECT.md D70): "one autonomous learning cycle, followed by a
+paired test of whether the updated skill library helps Friday on a different task". The architecture reference is
+`docs/research/2026-11-25-friday-proposer-actor-curator-design.md`. This section says what the framework gained and
+what was checked on the CPU. **No model session has been opened, no GPU used, and nothing of the pilot is registered:**
+the task pair, the budgets and the criteria are registered apart, before collection.
+
+### What existed, and the smallest missing pieces
+
+| Need | Existed | Added in 0.30.0 |
+|---|---|---|
+| An offline session of a role, on the ledger | `roles.run_role_session`, the campaign's roles, the ledger | the roles `proposer` and `curator` in the campaign; `learning_cycle.run_role` |
+| The Actor's entries | a new task (`transfer_round.prepare`), a revision after runs (its `second`), the static checks, the freeze | the user's one sentence, as version 2 of the Actor's harness; the history sentence of a revision between development runs |
+| Scenes that differ | saved-start variations, the reset-only audit | scene operations a Proposer may ask for, as a text and as checks; the host's simulator behind a small interface |
+| A shared package | registered packages by label, the checks of a shared package, the split of a shared hand-over | versions of the library written once, with parent, proposal, checks and decision (`library`) |
+| What ran | `execution_record` (which functions sent the control steps) | the trace of each skill in a record: available, registered, selected, executed, verified |
+| Who decides what runs next | the operator | one fixed rule (`learning_cycle.next_step`) and the host's record of the cycle |
+
+### The three roles
+
+All three work between episodes, with file tools only, on `claude-opus-5-5` at `xhigh` as the campaign has it. An
+episode runs a frozen snapshot and calls no model.
+
+- **Proposer** (new). Called when the code that runs has no development run, a prediction was contradicted in a
+  record, a registered skill was never selected or the notes name an unchecked assumption, or a question was left
+  for a trial. It is given the task and the user's requirements, the declarations (not the programs), the digests of
+  the public records with the completion of each run, a look at each development start, the scene operations and the
+  trials left. It hands over `proposal.json`: `trial` or `stop`, its question, the records it rests on, the accounts a
+  trial would tell apart, at most two trials (a case and its control), and what each account predicts. The host
+  refuses a proposal that is not within the registered operations and budget, and a trial whose scene it cannot stand
+  behind; a refusal is a text about the proposal. The user: "A harder case, a simpler control, or stopping can all be
+  reasonable choices."
+- **Actor** (existing). Given the task and the public record of each run under a name of the host's. Nothing of the
+  Proposer's question, explanations, expectations or trial names is in its workspace: the host scans the workspace
+  for those words before the session starts. It revises the task's program, declaration and monitor as before.
+- **Curator** (new). Called when the part of a task was revised since the library was last published, when runs of
+  different tasks move the arm through the same functions of the library without a shared skill naming it, or when a
+  shared skill ended otherwise than its entry predicts. It is given the published version, a copy to change, the
+  parts of the tasks that use it with their earlier versions, the digests of the registered records, and what ran in
+  each. It hands over the package as it proposes it and `curation.json`: one of `template`, `narrow`, `split`,
+  `withdraw`, `retain`, and for each shared skill that differs its supporting records, expected effect, tested limits
+  and scope. It may not change the part of a task; it names the adaptation, and the Actor makes it.
+
+**The order is fixed, not judged:** the host's checks of a candidate first; then the Actor, when there is a run it has
+not seen; then the Proposer, while trials are left and one of its triggers holds; then the Curator, when one of its
+triggers holds; otherwise the cycle stops and the rule says why. A session is not started when what would be left
+after it is less than what is kept for the test that follows the cycle.
+
+### The library and the host's decision
+
+A version is `package/` and `release.json`, written once: its parent, who proposed it on which records, the checks,
+the decision, and what each shared skill rests on.
+
+- **The same frozen implementation** is decided by a digest of the skill's entry and of the source of every function
+  of the package its functions reach (comments, layout and unrelated functions do not count; a changed constant does).
+- **Evidence level**, in the user's words: "A finding supported by one task can remain a candidate. Mark it as
+  validated across two goals once the same frozen implementation has produced the expected effect in both and each
+  meets its quality requirements." The host computes it from the traces and its own evaluation; no role sets it.
+- **Decision on a candidate**, fixed before one exists: `reject` on a static refusal or on any paired run the parent
+  version passed and the candidate failed; `keep_as_candidate` when nothing was lost but a run is missing or an added
+  or changed skill produced its expected effect in no passing acceptance run; `publish` otherwise; `retain` when the
+  package is the parent's, byte for byte. A candidate that is not published is kept beside the versions with the
+  reasons, and the library stays where it was.
+
+### The Actor's harness, versioned
+
+Version 1 is every text as frameworks 0.28.0 and 0.29.0 had it, to the byte. Version 2 adds one sentence, the user's,
+at the head of "What you are given" in the preparation of a new task:
+
+> When preparing a new task, first consult the released skill library and decide which skills, if any, to register for the task.
+
+and lets the second preparation's text serve a revision between development runs (one paragraph on the task's history
+says what holds then). `transfer_round.actor_harness(2)` is its record; `learning_cycle.harness_record` holds the
+three roles' texts, tools, model, effort, scene operations, limits and criteria under one digest, to be written once
+before formal collection.
+
+### Checked on the CPU
+
+- **30 new tests** (`test_library.py`, `test_learning_cycle.py`); whole suite 4108 passed, 1 skipped; ruff clean.
+- **One whole cycle walked through** with the stand-in client and a table of four things in place of the simulator:
+  the rule calls the Proposer; its first proposal is refused and told back; the second is taken and its scenes stood
+  behind; the runs reach the Actor under the host's names with none of the Proposer's words; the Curator's candidate
+  is published as a new version; a later candidate loses a regression run and is rejected, and the library stays at
+  the published version; a session prepared for one role is not started as another.
+- **The publication path walked with round 9's own packages and records** (the user: "Round 9's Actor produced that
+  implementation. Use it to test the engineering workflow"): the package round 8 registered as the parent, the
+  package round 9's Actor handed over as the candidate, round 9's validation runs of both bundles on the same starts
+  as the pairs. Read-only on the records; a scratch library on the host. No static refusal; no run lost; the
+  candidate is published and `relocate_bottle` is marked validated across two goals. The proposal object of this
+  walk was written by the operator from round 9's report: it tests the pipeline, not a Curator. The walk also
+  corrected the decision rule before it was fixed: a run that both versions fail is told and does not decide.
+
+### Mechanisms read
+
+RSIAgent, CoEvoSkills and ASPIRE were read for mechanisms that answer a need here. Taken: a per-decision record of
+what the evidence covers and what was picked (ASPIRE's coordinator); the proposer's reasoning kept out of the solver's
+hand-off, and stopping for a stated reason (RSIAgent); admission of a shared entry by checks its proposer does not
+run, with a third outcome besides accepted and refuted (ASPIRE's verifier, here the host's runs); "validated" against
+"candidate" as release labels (CoEvoSkills); versions written once and a library digest in every hand-over (RSIAgent,
+ASPIRE). Not taken: broad-then-deep curricula, consumer grades of library sections, a surrogate test writer. None of
+the three reports an ablation that isolates its verifier or its curation step.
+
+### Addition of 2026-11-26 00:27 CST: the Curator's self-verification loop, and the terms of the two rounds (framework 0.30.0, still uncommitted)
+
+On the user's instruction of 2026-11-25, about 23:28 CST (PROJECT.md D71; in full in `docs/agents/agent-b.md` B-0124),
+made before the harness was frozen. Nothing of the executor, the planner, the public tools or any version of the
+evaluation changed.
+
+**Who owns what** (the user's words, quoted in the Curator's task text): "The Curator owns the claim about a skill and
+decides how to revise it. The independent evaluator executes checks and scores the evidence. The Proposer designs a new
+experiment when one is needed."
+
+**Checks.** A Curator's hand-over (`curation.json`) may list `checks`. Each names a shared skill, what is uncertain, the
+prediction under test (what a record would show if the claim holds), what result would change the Curator's decision,
+and one of three routes (`learning_cycle.ROUTING_RULE`, the user's sentences):
+
+| route | what the Curator gives | what the host does (`route_checks`, a fixed rule) |
+|---|---|---|
+| `existing_evidence` | records, the behaviour exercised, the scope they support | sorts the records into those of the same frozen implementation in which the skill was executed (`library.implementation_sha256`), those of another implementation, and those in which it was not executed; records of other code do not answer for the candidate's |
+| `evaluator` | development cases of `cases.md`, a purpose (`check_candidate`, `reproduce_failure`, `regression`), and whether the published version runs beside the candidate | runs the frozen code of the task from each case with the candidate, and with the published version when asked; a run on record of the same code and case is taken |
+| `proposer` | at least two explanations the cases on record leave | opens a Proposer session that is given the Curator's own words about that one check and what the candidate says of itself; the host checks the trial's scene and runs the candidate and the published version from it |
+
+**The return.** Results go back to the Curator that asked, in a session of its own (`verification/`): the candidate, the
+prediction under test, each run with the scene it began from, whether the task was completed at its end, how often the
+skill under test was selected, executed and verified, whether a step ended otherwise than predicted, the published
+version's run beside it, and what could not be run and why. It is the same boundary as an Actor's development
+feedback: nothing of how a run was judged against the requirements. The Curator answers every returned check with a
+verdict (`retain`, `narrow`, `revise`, `withdraw`) and a reason; a verdict to narrow, revise or withdraw has to change
+the package. A revision may be checked again while a return is left. A trial for a check ends at the Curator: no Actor
+session is opened for it and its record does not enter an Actor's hand-off. A hand-over that asks for no run is final
+and goes to the publication rule (`library.decide`), whose runs are judged on the host and returned to no role. A check
+that could not be answered stays in the release record as unresolved. With `retain` the host takes the published
+version whatever `out/package` holds.
+
+**Level of abstraction.** The task text quotes "Let the evidence determine the level of abstraction." and says that an
+entry the records support for one kind of thing only is as good an outcome as a wider one. Nothing suggests a wider
+entry.
+
+**Adaptation.** A skill no part registers is executed by no run, so a candidate may ask for the part of a task to
+change (`adaptations`). The Actor makes that change in one session of its own (`second_text(adaptation=...)`, part of
+harness version 2): the task text quotes what the Curator asked, and which skills the declaration takes stays the
+Actor's decision.
+
+**Order and budget** (`next_step`). The host's publication runs; then the Curator's loop to its end (adaptation, the
+evaluator's runs, a trial designed for a check, the return); then the Actor for a trial it has not seen; then the
+Proposer while passes and trials are left and a trigger holds; then the Curator. A second pass starts only on a
+trigger that names a run or a skill of the code the first pass left (`SECOND_PASS_TRIGGERS`): a step that ended
+otherwise than predicted, a run that did not complete the task, or a skill the last revision added or changed that no
+run of it selected. A session is not opened when what is left after its estimate, and after what it has to leave for
+the steps its result needs (`later`), would be less than the reserve kept for the downstream test.
+
+**Terms** (`configs/campaign-w0.yaml`): the cumulative allowance is 20,000,000 tokens on the same ledger;
+`closed_loop.learning_cycle` (the development clock's twenty-third round, forty development episodes) and
+`closed_loop.library_downstream_test` (the twenty-fourth, one). The follow-up goal is not named in the repository: every
+task of the scene family has a look-only plan (`libero_episode.FAMILY_PLANS`), and the terms of round 24 name none.
+The Actor's command line (`python -m friday_agent.transfer_round`) takes `--actor-harness`, `--development`,
+`--adaptation`, `--constructed-starts` and `--package-of-examples` (a later version of the library with the examples of
+the earlier one).
+
+**Checked on the CPU**: 40 tests in `tests/unit/test_learning_cycle.py` and `tests/unit/test_library.py`, among them one
+whole loop of the Curator with stand-in sessions (three checks, one for each route; a record of other code that does not
+answer; the evaluator's paired runs; a trial designed from the Curator's own words; the return; a narrowing verdict; the
+revision published; no Actor session for the trial). Whole suite 4370 passed, 1 skipped (2026-11-26 00:16:49 CST); ruff
+clean.
+
+## The repairs after the first learning cycle, 2026-11-26 (framework 0.31.0)
+
+The user's decision of 2026-11-26 about 15:48 CST (PROJECT.md D72), after a review of the harness that ran round 23:
+"Please correct Round 23, repair the harness, and then extend the study to one independent learning task." This
+section says what the framework gained and what was checked on the CPU. **No model session has been opened, no GPU
+used, and nothing of a new round is registered.** Round 23's records, scores and decisions are as they were; its
+report carries a dated correction (section 9 of `records/2026-11-26-learning-cycle/report.md`).
+
+### What was wrong, and where it is repaired
+
+Every defect below was on a path round 23 did not take. Round 23's driver was an operator's script outside the
+repository (`lc_host.py`, `downstream.py`), written for one task and changed twice while the round ran.
+
+| defect of 0.30.0 | repair in 0.31.0 | where |
+|---|---|---|
+| a hand-over that kept the library and asked the Proposer for a trial stopped the cycle (a path was built from a missing package label) | with `retain` the package under check is the published version: the request is prepared, the trial runs with that version alone, and the result returns to the Curator that asked | `cycle_core.Core.proposer_prepare`, `cycle_curation.Curation.curation_take`, `learning_cycle.route_checks(retained=)` |
+| a check on existing evidence was "supported" whenever a record of the same code existed, whatever the record showed; with only such checks the hand-over was final | the Curator says what its records show of the skill (`shows`, one of four endings); the host reads the same from the planner's rows; a record that shows otherwise comes back to the Curator; a predicted failure ending is consistent | `learning_cycle.evidence_of`, `ending_of` |
+| a verification run that was not valid looked like any other in what came back | told as not valid; "an invalid run is run once more" (registered in round 23, without code) is now the driver's | `cycle_core.Core.runs_take`, `learning_cycle.verification_text` |
+| after an adaptation by the Actor nothing marked the candidate as awaiting its publication runs | the Curator's loop is closed where it ends, and the candidate goes to the publication rule | `cycle_core.Core.close_verification_if_done` |
+| `library.decide` returned `publish` for a changed package with nothing run; a regression task missing from the registration was skipped; an invalid parent run read as "the parent cannot run this task" | a changed package is never published on nothing; the registered comparisons are passed as `required`; a side without a valid run blocks; an unknown task is refused | `library.decide`, `cycle_curation.Curation.required_comparisons`, `publication_plan`, `settle` |
+| the "after" side of retention froze the old session when `L1` came without an adaptation, so it ran `L0` under a note that said `L1` | every side is an **arm**: the part paired with one version, frozen before any run and checked (the session names the version's package; the registered package is the version's files; the code is the part's); every run carries the bundle of its arm, and a run of another bundle counts for nothing | `cycle_curation.Curation.arm`, `cycle_host.Cycle.retention_batch`, `retention_check` |
+| the downstream workspace scan recorded what it found and went on | a workspace that holds what it may not is removed, the refusal is recorded, and nothing starts | `cycle_core.Core.stop_on_leaks`, `cycle_host.Cycle.downstream_prepare` |
+| the host's scripts were outside the version record | the driver is three modules of the framework; the frozen harness holds their digests and those of the operator's launchers and of the simulator's adapter; a step that changes something is refused when the digest is not the registered one or one an addendum names | `cycle_host.host_record`, `Cycle.guard` |
+| a name of a trial or a check was bounded at 24 characters and no text said so (two deviations in round 23) | forty characters, said in every text that asks for a name | `learning_cycle.NAME_LENGTH` |
+| a revision's text was written with the library sentence unless harness version 1 was named | a revision is written without it whatever the version | `transfer_round.prepare` |
+
+### What the roles are given and asked that they were not
+
+- **A neutral trigger for the Curator** (`task_skill_not_considered`, `new_evidence_on_a_decision`). Every skill of a
+  task's own that was executed in a run on record and that no Curator has decided about is listed, with its runs
+  (`local_skills.md`); so is one decided about that later runs show otherwise, or whose part was revised and has run.
+  The Curator says for each what becomes of it (`considered`): share the skill, a condition, a check or a claim of
+  scope, or keep it local. The decisions are kept with the library (`considered.json`). The rule names no skill and no
+  remedy. The Curator is told every trigger that holds, not the first alone.
+- **One catalog of development cases** (`cases.md`) for the Proposer and the Curator: every development case
+  registered for a task whose frozen part is on record, by one rule. A trial of the Proposer may name a case of it in
+  place of a scene it sets up; for a request of the Curator, a case of any task.
+- **Matched runs side by side** (`pairs.md`, for the Actor and the Curator, and for the Proposer of a second pass):
+  the planner's candidates, condition evaluations and solver calls in planning, the execution attempts and the control
+  steps of two runs from the same start, the code before a change and after it. Made from the public records only.
+- **What a revision is expected to change** (`expectations.json`, the Actor's harness version 3): for each skill the
+  revision changed, a measure, a direction, and whether it applies at every start or at some, with the condition in
+  words; and the questions its records cannot settle. The host compares each with the matched runs by a fixed rule
+  (`learning_cycle.expectation_results`).
+- **The rule of the second pass.** It opens on an expectation the matched runs contradict, on one whose condition no
+  matched run met, on a revised skill no run selected, on a run that did not complete or ended otherwise than
+  predicted, or on a question the Actor left. It does not open on runs that execute as before with less search: the
+  pairs answer that by themselves.
+- **A proposal tells its explanations apart**: one predicted observable for each trial and each explanation, and with
+  two or more explanations at least one trial predicted differently by two of them.
+- **A claim of scope** (`scopes`): when a shared skill applies or does not, with the ending the records it cites
+  show. It changes no code and no entry, so the evidence of the unchanged implementation still counts; it is written
+  into `notes` of the package's `skill_model.json`, where a session that prepares a new task reads it. The host
+  publishes a package that differs in its claims of scope alone without a run, when each claim cites at least one
+  record of the same frozen implementation and every record it cites shows what it says.
+
+### Evaluation version 5
+
+`handling.py` gains version 5: version 4 with the host's registered mid-episode changes as an input. A thing the host
+moved is read before the change and after it by version 4's own rules, and the jump between is the host's; what the
+robot did to it before or later still counts; a thing the host did not name that begins to move at the host's step is
+`undecided`, and a run with anything undecided is not protected. Without a host change it reads as version 4.
+Versions 1 to 4 are untouched and no recorded evaluation is rewritten. On the three round 18 runs in which a held
+bottle was set down after the host moved things, version 4 reads the host's own moves as disturbances and version 5
+reads all three as protected, as round 18's registered attributed reading did; on 22 runs without a host change the
+two versions agree. Limits: one change for each thing; a thing that only turns in place at the host's step stays the
+robot's; a host change of a handled thing is `undecided`.
+
+### What was checked on the CPU
+
+- **Unit tests.** The whole suite on this tree: 4408 passed, 1 skipped, ruff clean (2026-11-26 16:46 to 16:51 CST). New:
+  `tests/unit/test_cycle_rules.py` (23 tests of the rules above) and `tests/unit/test_handling_v5.py` (15, synthetic
+  records). `tests/unit/test_learning_cycle.py` has its fixtures and assertions in the forms of 0.31.0; no test was
+  deleted or renamed. Two assertions elsewhere were changed and say why: the terms of round 23 are compared with what
+  was registered and not with this version's constant, and a number that must not reach the public record is no
+  longer one the framework's own version contains.
+- **Acceptance through the host's entry points.** The acceptance (`accept.py`, on the host side) calls the methods
+  the formal cycle will call (`friday_agent.cycle_host.Cycle`, and its command line) on scratch run roots built from
+  the real sessions, packages, registered cases and public records of round 23 and earlier. Two things are stood in
+  for, and only these: a model session (the script writes what a role would hand over) and an episode in the
+  simulator (the record of a real run is copied under the name of the run that is due, with the bundle its arm was
+  frozen with, another one, or as not valid, as the case needs; its evaluation is computed by the real scorer).
+  Scene set-up, workspace preparation, static checks, freezing, routing and the publication rule are the real ones.
+  Five scenarios, 79 checks, none failed (2026-11-26 16:35 to 16:41 CST):
+  - *A, a kept library is questioned.* With nothing revised the fixed rule opens the Curator on the neutral trigger;
+    the catalog holds the round 18 hand-off cases; a `retain` with an evaluator check, a request to the Proposer and
+    a check on existing evidence is routed; the evaluator's run is made with the published version alone, its first
+    attempt is not valid and it is made once more; the request reaches the Proposer, whose trials (one scene the
+    host sets up, one case of the catalog) are run; a record that shows otherwise than the Curator said is found;
+    all three results return to the Curator that asked; the library is retained and the decisions about the tasks'
+    own skills are kept with it.
+  - *B, a candidate that changes code and asks for an adaptation.* The adapted candidate reaches the publication
+    checks; six arms are frozen and checked before a run; with every required comparison on record it is published;
+    with one comparison without a valid run it stays a candidate; with one run of another bundle no version is
+    decided on; without its plan of runs, or with a regression task the registration does not hold, the step is
+    refused.
+  - *C, a claim of scope.* A claim whose records show otherwise is refused; a supported one is published without a
+    run, and the evidence level of the unchanged code stands; the "after" arm of the unadapted new version is a
+    pairing of the same part with the new package; the downstream workspace of an arm whose package names the
+    Curator is removed and nothing starts, and a clean arm is prepared.
+  - *E, round 23's pass replayed through the new rules.* Its proposal as written is refused and, with one
+    prediction for each explanation, taken; its revision without expectations is refused; with them, the matched
+    runs answer "fewer solver calls" and leave the condition on the grasp sides unmet; a second pass opens on that
+    condition, and would not on the less search alone.
+  - *F, the host's logic.* The command line opens a cycle and tells the next step; a step that changes something
+    is refused when the digest of the host's logic is not the registered one, and goes on once an addendum names it.
+- **Not checked without the simulator:** that a run loads the bundle its arm was frozen with (the runner refuses
+  another, as before; the driver now compares the record too), and a live replay of a hand-off case. Both wait for a
+  registered round and a notice before GPU use.
+
+### What this version does not do
+
+- It registers no round and opens no session. The task sequence, the starts, the applicability criteria and the
+  budgets of the next study are registered apart, before collection.
+- The adapter of the host's simulator behind the scene operations stays on the host (it holds names of the
+  simulator); its digest is part of the frozen harness.
+- A claim of scope is checked by what its records show of the skill (one of four endings). Whether the condition it
+  names in words held in those records is not read by the host.
+- "New evidence on a decision" is read from endings and revised parts. A change of cost alone does not raise it.
+
 ## Operating a round: what an operator needs (as of 0.10.0, 2026-11-15)
 
 Written so that a second operator can continue the work (the user's word of 2026-11-15: Agent B
@@ -6674,6 +6969,10 @@ criterion or a recovery, and none is agent learning.
 | a second preparation of a task for both methods (0.29.0) | `transfer_round.py`: `second_text`, `as_second`, `prepare(second=...)` | `tests/unit/test_transfer_round.py` |
 | freezing before a first run (0.28.0) | `development.freeze_bundle(episode=None, plan=...)` and `freeze --before-any-run`: the bundle hash of the plan of the hand-over, told without building or resetting; the static checks have to pass; the record says nothing had run. | The same test file: frozen once, from the plan of the hand-over only; a check runs that bundle; a freeze from an episode is what it was. |
 | the frozen-transfer pilot of round 19, its terms and its task (0.28.0) | `closed_loop.frozen_transfer_pilot` and the twenty-first round of the development clock in `configs/campaign-w0.yaml` and `campaign.py`; `libero_episode.plans()["bowl-on-plate-collection"]`. | The starts, the protected objects, the violations and the reading rules are registered on the host side. The evaluation of object effects is unchanged (`tests/unit/test_disturbance_bowl_on_plate.py`). |
+| the host's driver of a learning cycle (0.31.0; host side only) | `cycle_core.py`, `cycle_curation.py`, `cycle_host.py`: the steps between the sessions of a cycle for any learning task (what a role is handed, the checks and routing of a hand-over, the arms and their freezing, the runs that are due with the retry rule, the publication rule's plan and decision, retention and downstream arms), and `host_record`, the digests of this logic and of the operator's launchers, kept in the frozen harness. | `tests/unit/test_cycle_rules.py` for the rules; the CPU acceptance on the host side for the steps (see "The repairs after the first learning cycle"). The adapter of the simulator behind the scene operations stays on the host. |
+| the publication rule's guards and a package that changes no code (0.31.0) | `library.decide(required=, unsupported=, documentation_only=)`, `library.same_code`; `learning_cycle.scope_refusals`, `scope_results`. | `tests/unit/test_cycle_rules.py`, `tests/unit/test_library.py`. A claim of scope is checked by the ending its records show, not by the condition it names in words. |
+| what the roles are given and asked since the first cycle (0.31.0) | `learning_cycle.py`: the Curator's two neutral triggers, `local_skills`, `considered_refusals`, `evidence_of` and `ending_of`, `pairs_text`, `expectation_refusals` and `expectation_results`, the rule of the second pass in `proposer_triggers`, the catalog in `proposer_text` and `proposal_refusals`, `NAME_LENGTH`; `transfer_round.py`: the Actor's harness version 3. | The texts are the framework's, written by the operator after the user's decision of 2026-11-26; none is a role's. The triggers name no skill and no remedy. |
+| the host's evaluation with the host's own mid-episode changes as an input (0.31.0; host-only) | `handling.py`: `score_handling_v5` and `--evaluation-version 5`; version 4's function is untouched. | `tests/unit/test_handling_v5.py` (synthetic records). One change for each thing; a thing the host did not name that begins to move at the host's step is `undecided`. |
 
 ## Known limits
 

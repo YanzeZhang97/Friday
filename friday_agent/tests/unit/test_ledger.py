@@ -105,8 +105,8 @@ def test_a_new_ledger_carries_the_allowance_of_the_campaign(tmp_path):
         ledger = _ledger(tmp_path)
         _session(ledger)
 
-    assert ledger.allowance_tokens == 17_000_000  # the cumulative limit since the amendment of 2026-11-25
-    assert (ledger.spent_tokens, ledger.remaining_tokens, ledger.blocked) == (150, 17_000_000 - 150, ())
+    assert ledger.allowance_tokens == 20_000_000  # the cumulative limit since the second amendment of 2026-11-25
+    assert (ledger.spent_tokens, ledger.remaining_tokens, ledger.blocked) == (150, 20_000_000 - 150, ())
     head = json.loads(ledger.path.read_text().splitlines()[0])
     assert head["entry"] == "open" and head["counting"] == "cache_reads_excluded"
     assert head["campaign"] == "w0-first-drawer" and head["rehearsals_approved"] == 2
@@ -122,7 +122,7 @@ def test_sessions_of_every_role_and_phase_draw_on_the_one_allowance(tmp_path):
     _session(ledger, phase="report", role="final_report", usage=_usage(inp=10, created=0, out=5, read=0))
 
     assert ledger.spent_tokens == 150 + 1500 + 15
-    assert ledger.remaining_tokens == 17_000_000 - 1665
+    assert ledger.remaining_tokens == 20_000_000 - 1665
     summary = ledger.summary()
     # The report the user asked for at about 9,000,000 is not due, and the summary says at which number it will be.
     assert (summary["report_to_user_at_tokens"], summary["report_to_user_due"]) == (9_000_000, False)
@@ -395,6 +395,8 @@ def test_a_further_rehearsal_needs_the_configuration_and_the_operators_entry_in_
     ledger.amend_allowance(15_000_000, by="operator", note="the user, 2026-11-19 about 23:50, the second decision")
     assert ledger.blocked == ("allowance_differs_from_the_campaign",)
     ledger.amend_allowance(17_000_000, by="operator", note="the user, 2026-11-25 about 12:50, item 5")
+    assert ledger.blocked == ("allowance_differs_from_the_campaign",)
+    ledger.amend_allowance(20_000_000, by="operator", note="the user, 2026-11-25 about 23:28, decision 1")
     assert ledger.blocked == ()
 
     ledger.approve_rehearsals(2, by="operator", note="the user, 2026-11-13: '2. Do it'")

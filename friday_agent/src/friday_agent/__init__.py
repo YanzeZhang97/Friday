@@ -917,8 +917,90 @@ Nothing a program meets is changed.
   cumulative allowance from 15,000,000 to 17,000,000 on the same ledger.
 
 A bundle frozen under 0.28.0 is, under 0.29.0, the bundle it was.
+
+Version 0.30.0 (2026-11-25) is the harness of one learning cycle of three
+offline roles, on the host side only (the user's instruction of 2026-11-25
+about 18:40 CST, PROJECT.md D70; the architecture reference is
+docs/research/2026-11-25-friday-proposer-actor-curator-design.md). An episode
+runs a frozen snapshot and calls no model, as before; nothing of the executor,
+the planner, the public tools or an evaluation changes.
+
+- **The released skill library** (:mod:`friday_agent.library`): the versions
+  of the shared package, each written once with its parent, the proposal it
+  came from, what the host checked and what it decided. The host computes the
+  identity of the implementation of each shared skill, the evidence level of
+  each (``candidate``, or ``validated_across_two_goals`` once the same frozen
+  implementation was executed with its predicted effects confirmed in runs of
+  two goals that each met their quality requirements), the decision on a
+  candidate from its static checks, acceptance runs and regression runs, and
+  the trace of each skill in a record (available, registered, selected,
+  executed, verified).
+- **The Proposer and the Curator** (:mod:`friday_agent.learning_cycle`; the
+  roles ``proposer`` and ``curator`` of the campaign): their texts, their
+  workspaces, the checks of what each hands over (a proposal of development
+  trials from registered scene operations; a candidate package with its
+  supporting records, expected effect and tested limits), the fixed rule of
+  which role runs next on which trigger and when a cycle stops, the host's
+  record of the cycle (who chose each trial, on which evidence each change
+  rests, every researcher input with its minutes), and the scan that keeps
+  the Proposer's question, explanations and expectations out of the Actor's
+  hand-off and what is sealed out of every workspace.
+- **The Actor's harness, versioned** (:data:`friday_agent.transfer_round.ACTOR_HARNESS_VERSIONS`):
+  version 2 adds the user's one sentence to the preparation of a new task,
+  "When preparing a new task, first consult the released skill library and
+  decide which skills, if any, to register for the task.", and lets the
+  second preparation's text serve a revision between development runs.
+  Version 1 is every text as it was, to the byte.
+
+No terms of a round are registered by this version: the learning cycle's
+task pair, budgets and criteria are registered apart, before collection.
+
+Version 0.31.0 (2026-11-26) repairs that harness after its first cycle and
+brings the host's side of it under version control (the user's decision of
+2026-11-26 about 15:48 CST, PROJECT.md D72). An episode still runs a frozen
+snapshot and calls no model; nothing of the executor, the planner or the
+public tools changes, and evaluation versions 1 to 4 read as they did.
+
+- **The host's driver** (:mod:`friday_agent.cycle_core`,
+  :mod:`friday_agent.cycle_curation`, :mod:`friday_agent.cycle_host`): the
+  steps between sessions, until now an operator's script for one task and one
+  round. A hand-over that keeps the library can ask the evaluator or the
+  Proposer about it and is returned the result; a run that is not valid is
+  made once more, as registered; an adapted candidate goes on to the
+  publication rule; every arm (a part with one version of the library) is
+  frozen and checked before its runs, and a run of another bundle counts for
+  nothing; a workspace that holds what it may not is removed and no session
+  starts. The digests of this logic and of the operator's launchers are part
+  of the frozen harness.
+- **The publication rule** (:func:`friday_agent.library.decide`) no longer
+  decides on nothing: a changed package without its registered comparisons,
+  or with a side that has no valid run, stays a candidate. A package that
+  changes no code and no entry is published on its claims of scope alone,
+  each checked against the records it cites.
+- **The roles' rules** (:mod:`friday_agent.learning_cycle`): a neutral trigger
+  gives the Curator every skill of a task's own that has run and has not been
+  decided about, or has new evidence since (it may share a skill, a
+  condition, a check or a claim of scope, or keep it local); the Proposer and
+  the Curator are given one catalog of the development cases the host can
+  run again; a proposal says what each explanation predicts for each trial; a
+  check on existing evidence says what its records show, and a record that
+  shows otherwise comes back to the Curator; names may have forty characters,
+  and the texts say so.
+- **Matched runs side by side** (``pairs.md``) go to the Actor and the
+  Curator: the planner's counters and the control steps of the code before a
+  change and after it. **The Actor's harness, version 3**, asks a revision
+  what it expects of its changes (``expectations.json``); the host compares
+  that with the matched runs by a fixed rule, and a second pass opens on an
+  expectation they contradict or on a condition no run met, not on less
+  search at equal execution, which the pairs already answer.
+- **Evaluation version 5** (:mod:`friday_agent.handling`) is version 4 with
+  the host's registered mid-episode changes as an input: a thing the host
+  moved is read before the change and after it, and what the robot did to it
+  later still counts. Without a host change it reads as version 4.
+
+No terms of a round are registered by this version either.
 """
 
-FRAMEWORK_VERSION = "0.29.0"
+FRAMEWORK_VERSION = "0.31.0"
 
 __all__ = ["FRAMEWORK_VERSION"]

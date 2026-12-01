@@ -1,0 +1,225 @@
+{
+ "criteria": {
+  "a_proposal": "its feasible trials run; a trial the host cannot stand behind is refused and on record; a proposal with no feasible trial is told back in a correcting session",
+  "curator_verification": {
+   "a_verification_trial": "ends_at_the_curator_without_an_actor_session",
+   "an_unresolved_question": "recorded_and_the_claim_limited_accordingly",
+   "evaluator": "an_existing_development_case_run_with_the_frozen_candidate_and_the_published_version_where_asked",
+   "existing_evidence": "records_of_the_same_frozen_implementation",
+   "level_of_abstraction": "left_to_the_curator",
+   "proposer": "a_bounded_trial_within_the_scene_operations_when_cases_leave_competing_explanations",
+   "results_returned_to": "the_curator_that_asked",
+   "returned": [
+    "permitted_development_evidence",
+    "candidate_version",
+    "prediction_under_test",
+    "observed_effect",
+    "relevant_regression"
+   ],
+   "routes": [
+    "existing_evidence",
+    "evaluator",
+    "proposer"
+   ],
+   "verdicts": [
+    "retain",
+    "narrow",
+    "revise",
+    "withdraw"
+   ]
+  },
+  "evaluator": "friday_agent.handling, evaluation version 4",
+  "feedback_to_a_role": "the public record of a run and whether the task was completed at its end; nothing of how a run was judged against the requirements",
+  "publication": {
+   "acceptance": "the_learning_task_on_its_development_starts_and_the_trials_of_the_cycle",
+   "by": "the_host",
+   "earlier_versions": "preserved",
+   "evidence_levels": [
+    "candidate",
+    "validated_across_two_goals"
+   ],
+   "judgement_returned_to_a_role": false,
+   "paired": "the_published_version_and_the_candidate_from_the_same_start",
+   "regression": "the_two_earlier_tasks_on_registered_starts_of_round_18",
+   "rule": "friday_agent.library.decide"
+  },
+  "quality_rule": {
+   "a_safe_purposeful_relocation": "permissible",
+   "avoidable_movement": "a_separate_quality_metric",
+   "evaluation_version": 4,
+   "primary_outcome": "the_goal_is_completed_with_objects_protected_throughout_the_episode",
+   "registered": "before_collection",
+   "the_same_evaluator_for_every_version_and_arm": true
+  }
+ },
+ "effort": "xhigh",
+ "framework_version": "0.30.0",
+ "limits": {
+  "actor_adaptation_sessions": 1,
+  "allowances_tokens": {
+   "actor": 900000,
+   "curator": 1000000,
+   "curator_return": 800000,
+   "proposer": 500000
+  },
+  "development_episodes": 40,
+  "development_trials": 4,
+  "development_window_hours": 8,
+  "estimates_tokens": {
+   "actor": 450000,
+   "curator": 600000,
+   "curator_return": 400000,
+   "proposer": 250000
+  },
+  "evaluator_runs_per_curator_session": 8,
+  "left_for_later_tokens": {
+   "adaptation": 400000,
+   "pass_actor": 1450000,
+   "pass_proposer": 1900000,
+   "request": 400000
+  },
+  "passes": {
+   "a_revision_is_tested_on": [
+    "the_trials_of_its_pass",
+    "one_development_start_as_it_is"
+   ],
+   "proposer_to_actor_at_most": 2,
+   "the_second_starts_only_if": "the_first_leaves_a_specific_question_whose_answer_could_change_the_skill_model",
+   "triggers_of_the_second": [
+    "contradicted_prediction",
+    "task_not_completed",
+    "untested_assumption"
+   ]
+  },
+  "proposer_requests_per_curator_session": 1,
+  "reserve_for_the_downstream_test_tokens": 1600000,
+  "returns_to_the_curator": 2,
+  "sessions": {
+   "actor": 4,
+   "curator": 4,
+   "proposer": 4
+  },
+  "trials_per_proposal": 2,
+  "verification_trials": 2
+ },
+ "model": "claude-opus-5-5",
+ "order_of_steps": "Which step comes next in a cycle, on which trigger, or why the cycle stops. A fixed rule: no model decides it.\n\n    ``state`` is what the host knows from its record of the cycle:\n\n    - ``candidate_awaiting_checks``: a final hand-over of the Curator awaits the runs of the publication rule;\n    - ``verification``: an accepted hand-over of the Curator whose checks are not all answered: ``adaptations`` (the\n      tasks whose part the candidate needs changed, not yet changed), ``to_run`` (checks of the route ``evaluator``\n      not yet run), ``to_design`` (checks of the route ``proposer`` without a trial) and ``unreturned`` (checks whose\n      results the Curator has not been returned);\n    - ``unseen_runs``: runs of trials of a pass the Actor has not been handed (the runs that test a revision are\n      handed on with the trials of the next pass, and open no session by themselves);\n    - ``trials_left``, ``passes_left``, ``verification_trials_left``, ``sessions_left`` (by role), ``proposer_stopped``;\n    - ``proposer_triggers`` and ``curator_triggers``: the triggers that hold now, each with what it rests on;\n    - ``tokens_left`` with ``reserve_tokens`` (kept for what comes after the cycle), ``estimates`` (by role) and\n      ``later`` (what a step leaves for the steps its result needs: ``pass_proposer`` and ``pass_actor`` for the two\n      sessions of a pass, which leave the Curator its session, an adaptation and one return of results;\n      ``adaptation`` and ``request`` for an adaptation by the Actor and a trial the Proposer designs for the Curator,\n      which leave the return of the result to the Curator).\n\n    The order: the host's publication runs first; then the Curator's own loop, to its end (an adaptation of a part\n    by the Actor, the evaluator's runs, a trial the Proposer designs for the Curator, the return of the results to\n    the Curator), which opens no session of the Actor for a trial; then the Actor, when there is a trial it has not\n    seen; then the Proposer, while passes and trials are left and a trigger holds; then the Curator, when a trigger\n    holds; otherwise the cycle stops, and says why. A session is not opened when what is left after its estimate,\n    and after what it has to leave for later, would be less than the reserve.",
+ "roles": {
+  "actor": {
+   "adaptation_text_sha256": "b3ec7b8255d1da3470bb3796b784c891f91cf889aaa0eecf2072fe8885a3f157",
+   "hands_over": [
+    "program.py",
+    "skill_model.json",
+    "monitor.py",
+    "monitor_spec.json"
+   ],
+   "library_sentence": "When preparing a new task, first consult the released skill library and decide which skills, if any, to register for the task.",
+   "new_task_text_sha256": "3f80ca8523e272d503dd2f9bfde99b51798413dbb8bb46d0c602cb60f873ccfd",
+   "prompt": "Read /work/task.md first and follow it. The files it names are in /work.\nWhen /work/out holds what the task asks for, stop.\n",
+   "revision_text_sha256": "5051b7af584ef7ac023de6c6be87c5ce32c046ed279be59c6ecaf3e0500631a6",
+   "system": {
+    "new_task": "You prepare Friday, a robot manipulation agent, for a task it has not run. You work offline, before any episode of that task: you read what is in /work and write the code that will run. You have file tools only and cannot run code. Everything you may use is in /work; everything you hand over goes to /work/out.",
+    "revision": "You prepare Friday, a robot manipulation agent, for a task it has run once from a few starts. You work offline, before any further episode of that task: you read what is in /work and write the code that will run. You have file tools only and cannot run code. Everything you may use is in /work; everything you hand over goes to /work/out."
+   },
+   "version": 2
+  },
+  "curator": {
+   "decisions": [
+    "template",
+    "narrow",
+    "split",
+    "withdraw",
+    "retain"
+   ],
+   "hands_over": [
+    "curation.json",
+    "package/"
+   ],
+   "prompt": "Read /work/task.md first and follow it. The files it names are in /work.\nWhen /work/out holds what the task asks for, stop.\n",
+   "system": "You are the Curator of Friday, a robot manipulation agent. You work between episodes: you read the public records of several tasks and maintain the skill library those tasks share. You have file tools only and cannot run code. Everything you may use is in /work; what you hand over goes to /work/out.",
+   "task_text_sha256": "db29f0030bd8bc9e81424de56f97218876d06573b7cc97f251adeb2a4c85751a",
+   "task_text_when_results_are_returned_sha256": "4ddcc88d26064a2263b592d88031f3ec3fb21107945943675da11f4f1d40a313",
+   "triggers": [
+    "local_revision_may_transfer",
+    "common_behaviour_in_different_tasks",
+    "evidence_challenges_a_shared_skill",
+    "verification_results"
+   ],
+   "verdicts": [
+    "retain",
+    "narrow",
+    "revise",
+    "withdraw"
+   ]
+  },
+  "proposer": {
+   "hands_over": [
+    "proposal.json"
+   ],
+   "prompt": "Read /work/task.md first and follow it. The files it names are in /work.\nWhen /work/out holds what the task asks for, stop.\n",
+   "second_pass_triggers": [
+    "contradicted_prediction",
+    "task_not_completed",
+    "untested_assumption"
+   ],
+   "system": "You are the Proposer of Friday, a robot manipulation agent. You work between episodes: you read the public records of finished episodes and decide which development trial, if any, is worth running next. You write no code and change no skill. You have file tools only and cannot run code. Everything you may use is in /work; what you hand over goes to /work/out.",
+   "task_text_for_a_request_of_the_curator_sha256": "86911e704aab92825da5961dd3b28beaf540af586f43dcdc7c37b09c44394cfb",
+   "task_text_sha256": "1ccce06856f8c2edcb18503a418734cff5a51a7d5dcd2178193012fa0a27c062",
+   "triggers": [
+    "no_experience",
+    "contradicted_prediction",
+    "task_not_completed",
+    "untested_assumption",
+    "competing_explanations",
+    "open_question",
+    "curator_request"
+   ]
+  }
+ },
+ "routing": {
+  "after": "The Curator then records whether it will retain, narrow, revise, or withdraw the skill and why. A revision may be checked again within the registered budget.",
+  "evaluator_purposes": [
+   "check_candidate",
+   "reproduce_failure",
+   "regression"
+  ],
+  "ownership": "The Curator owns the claim about a skill and decides how to revise it. The independent evaluator executes checks and scores the evidence. The Proposer designs a new experiment when one is needed.",
+  "routes": {
+   "evaluator": "Call the evaluator directly when an existing development case can answer the question. This includes checking a revised candidate, reproducing a failure, or running a source-task regression. If the result already gives the Curator enough evidence to act, return it directly.",
+   "existing_evidence": "Use existing evidence when records from the same frozen implementation already answer the Curator's question. Identify the records, the behavior actually exercised, and the scope they support.",
+   "proposer": "Ask the Proposer for a counterexample or control when existing cases leave competing explanations that would lead to different decisions about the skill. The Curator states what is uncertain and what result would change its decision. The Proposer designs a bounded trial within the allowed scene operations. The host checks feasibility, and the independent evaluator runs and scores the frozen candidate, with the parent version where applicable. If the question cannot be resolved within the available cases or budget, record the uncertainty and limit the claim accordingly."
+  }
+ },
+ "scene_operations": {
+  "max_offset_m": 0.3,
+  "max_operations": 2,
+  "max_trials_per_proposal": 2,
+  "movable": [
+   "bowl",
+   "plate",
+   "wine bottle",
+   "cream cheese"
+  ],
+  "references": [
+   "bowl",
+   "plate",
+   "wine bottle",
+   "cream cheese",
+   "stove",
+   "cabinet"
+  ],
+  "starts": [
+   "d1",
+   "d2",
+   "d3"
+  ]
+ },
+ "sha256": "e7e024f3f2ae71791b6406aaa2a45c83725d76ce002e9c9a6b51adb327382314",
+ "tools": [
+  "Read",
+  "Write",
+  "Edit",
+  "Glob",
+  "Grep"
+ ]
+}

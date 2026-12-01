@@ -104,6 +104,20 @@ SYSTEM_SECOND = {
 }
 PREVIOUS_DIR = "previous"
 EVIDENCE_DIR = "evidence"
+# The Actor's harness, versioned (framework 0.30.0; the user's instruction of 2026-11-25, PROJECT.md D70: "Add one
+# sentence to the new-task preparation prompt ... Version this change and freeze the Actor harness").
+#   1  the texts of Friday's preparation sessions as of frameworks 0.28.0 and 0.29.0;
+#   2  version 1 with the user's sentence at the head of "What you are given" of a new-task preparation, and, for a
+#      revision between development runs of a learning cycle, the second preparation's text with the sentence on
+#      the task's history saying what holds then. Nothing else of a text differs from version 1.
+#   3  (framework 0.31.0; the user's decision of 2026-11-26, PROJECT.md D72: "Return paired planning-cost counters to the
+#      Actor and Curator") version 2, and for a revision between development runs two things more: the matched runs of
+#      the code before the last revision and after it side by side (`pairs.md`), and a hand-over of what the session
+#      expects of its own changes (`expectations.json`), which the host compares with matched runs by a fixed rule.
+#      The text of a new-task preparation is version 2's.
+ACTOR_HARNESS_VERSIONS = (1, 2, 3)
+EXPECTATIONS_FILE = "expectations.json"
+LIBRARY_SENTENCE = "When preparing a new task, first consult the released skill library and decide which skills, if any, to register for the task."
 PROMPT = """Read /work/task.md first and follow it. The files it names are in /work.
 When /work/out holds what the task asks for, stop.
 """
@@ -120,10 +134,16 @@ def common_text(
     runs: int,
     allowance_tokens: int,
     repair_sessions: int,
+    native_starts: bool = True,
 ) -> str:
-    """What both sessions are told alike: the task, the requirements, the one look, how the hand-over is used."""
+    """What both sessions are told alike: the task, the requirements, the one look, how the hand-over is used.
+
+    ``native_starts`` (framework 0.30.0): False when some of the starts that count were set up by the host, so that
+    the text does not say that things stand where the benchmark sets them. The text is otherwise the same.
+    """
     requirements = "\n".join(f"> {line}" for line in REQUIREMENTS)
     listed = "\n".join(f"- `{OBSERVATION_DIR}/{name}`" for name in observation)
+    where = "the same things, set where the benchmark sets them, at places" if native_starts else "the same things, at places"
     return f"""## The task
 
 The robot is a Franka arm at a table, with one camera that looks at the scene (`agentview`) and one in its hand
@@ -154,7 +174,7 @@ Nothing here names a place or a remedy.
 
 `{OBSERVATION_DIR}/observation.md` says how each file was made. Nothing was run from that start, nothing in the
 files is labelled, and nothing says what is in the way of what. The runs that count start from other starts of the
-same task: the same things, set where the benchmark sets them, at places that differ from start to start. A program
+same task: {where} that differ from start to start. A program
 has to find what it needs in each episode with the public tools.
 
 ## How what you hand over is used
@@ -186,8 +206,69 @@ def second_text(
     runs: int,
     allowance_tokens: int,
     repair_sessions: int,
+    development: bool = False,
+    adaptation: str | None = None,
+    expectations: bool = False,
+    pairs: bool = False,
 ) -> str:
-    """What both sessions of a second preparation are told alike: the task, the requirements, the looks, the earlier runs."""
+    """What both sessions of a second preparation are told alike: the task, the requirements, the looks, the earlier runs.
+
+    ``expectations`` and ``pairs`` (the Actor's harness version 3, framework 0.31.0): the session says what it expects
+    of its own changes in ``expectations.json``, and is given the matched runs of the code before the last revision
+    and after it side by side (``pairs.md``).
+
+    ``development`` (framework 0.30.0): the session revises, between development runs of a learning cycle, code that
+    was frozen and has run since; the one paragraph on the task's history says that, and nothing else differs.
+    ``adaptation`` (with ``development``): the package the session is given is a candidate of a new version of the
+    shared library, and the role that maintains the library asks for the part of this task to be adapted to it; one
+    more paragraph says so and quotes what that role asked. What the declaration takes stays the session's decision.
+    """
+    if adaptation is not None and not development:
+        raise ValueError("an adaptation to a candidate of the library is a revision between development runs")
+    history = (
+        f"""This task has been run before. The code in `{PREVIOUS_DIR}/` is what runs now: it was frozen, and has since run
+once from each of {len(earlier_runs)} development starts. What those runs left is below. The runs that count start
+from other starts, and at some of them things may stand where they stood in none of those {len(earlier_runs)}."""
+        if development
+        else f"""This task has been run before: once from each of {len(earlier_runs)} starts, by the code in `{PREVIOUS_DIR}/`,
+which was prepared for it without a run and then frozen. What those runs left is below. The runs that count now
+start from other starts, and at some of them things stand where they stood in none of those {len(earlier_runs)}."""
+    )
+    from friday_agent.learning_cycle import DIRECTIONS, MEASURES
+
+    of_pairs = "" if not pairs else (
+        "- `pairs.md`: matched runs side by side: the code before the last revision and the code after it, from the same\n"
+        "  starts, with the planner's counters and the control steps of each. Made from the public records only.\n"
+    )
+    of_expectations = "" if not expectations else f"""
+## What you expect of your changes
+
+Write `/work/out/{EXPECTATIONS_FILE}`, one JSON object with two lists:
+
+- `expectations`: for each skill of the declaration that you added or changed, at least one
+  `{{"skill": name, "what": what you changed and why, in a sentence, "measure": one of {list(MEASURES)},
+  "direction": one of {list(DIRECTIONS)} against the code before your change, "applies": "every_start" or
+  "some_starts", "condition": with "some_starts", which starts, in words}}`. The host runs the code before your
+  change and the code after it from the same starts and puts the measure of the two runs side by side. An
+  expectation that applies to some starts is tested only by a pair of runs in which that measure differs: when no
+  such pair is on record, the condition you name is what remains to be tested.
+- `questions`: a list of `{{"question": something the records you were given cannot settle, "would_change": what of
+  the code the answer would change}}`, empty when the records leave none.
+
+If you leave the code that runs as it is, `expectations` is empty.
+"""
+    if adaptation is not None:
+        asked = "\n".join(f"> {line}" for line in adaptation.strip().splitlines())
+        history += f"""
+
+The shared package you are given now is not the one that code was written with: it is a candidate of a new version of
+the shared library. The role that maintains the library proposes it and asks that the part of this task be adapted to
+it. In its words:
+
+{asked}
+
+The package's own documentation says what it holds now. Which of its skills your declaration takes, and how, stays
+yours to decide; the earlier runs were made with the package as it was before."""
     requirements = "\n".join(f"> {line}" for line in REQUIREMENTS)
     handling = "\n".join(f"> {line}" for line in REQUIREMENTS_SECOND)
     listed = "\n".join(f"- `{OBSERVATION_DIR}/{name}/`: " + ", ".join(f"`{file}`" for file in files) for name, files in looks.items())
@@ -198,9 +279,7 @@ The robot is a Franka arm at a table, with one camera that looks at the scene (`
 
 > {language}
 
-This task has been run before: once from each of {len(earlier_runs)} starts, by the code in `{PREVIOUS_DIR}/`,
-which was prepared for it without a run and then frozen. What those runs left is below. The runs that count now
-start from other starts, and at some of them things stand where they stood in none of those {len(earlier_runs)}.
+{history}
 
 ## Requirements given by the user
 
@@ -235,7 +314,7 @@ what it needs in each episode with the public tools.
   only, and `index.md` with one line for each. They restate rows of the records and add no judgement.
 - `feedback.md`: whether the task was completed at the end of each run. You are not told how a run was judged
   against the requirements.
-
+{of_pairs}{of_expectations}
 ## How what you hand over is used
 
 1. **Static checks.** What you hand over is checked without running any of it: it has to parse, pass the checks the
@@ -256,8 +335,15 @@ what holds here, also where another text you are given says otherwise.
 """
 
 
-def friday_text(*, common: str, package_files: Sequence[str], examples: Mapping[str, str], notes: Sequence[str], perception: str) -> str:
-    """The task of Friday's preparation session: the frozen package and planner, the earlier tasks as examples, four files."""
+def friday_text(*, common: str, package_files: Sequence[str], examples: Mapping[str, str], notes: Sequence[str], perception: str, harness: int = 1) -> str:
+    """The task of Friday's preparation session: the frozen package and planner, the earlier tasks as examples, four files.
+
+    ``harness``: the version of the Actor's harness (:data:`ACTOR_HARNESS_VERSIONS`). From version 2 the user's
+    sentence (:data:`LIBRARY_SENTENCE`) heads what the session is given; version 1 is the text as it was, to the byte.
+    """
+    if harness not in ACTOR_HARNESS_VERSIONS:
+        raise ValueError(f"the Actor's harness has the versions {ACTOR_HARNESS_VERSIONS}")
+    lookup = f"{LIBRARY_SENTENCE}\n\n" if harness >= 2 else ""
     package = ", ".join(f"`{PACKAGE_DIR}/{name}`" for name in package_files)
     tasks = "\n".join(
         f'  - `{EXAMPLES_DIR}/tasks/{name}/`: the robot was told "{told}": `program.py`, `skill_model.json`, `monitor.py`, `monitor_spec.json`.'
@@ -269,7 +355,7 @@ def friday_text(*, common: str, package_files: Sequence[str], examples: Mapping[
 {common}
 ## What you are given
 
-- `api.md`: the Python a program may use and its public tools.
+{lookup}- `api.md`: the Python a program may use and its public tools.
 - `skill_guide.md`: how a skill model is written, checked and run by the planner, with the bounds of the planner as
   they are. The planner is not yours to change. Section 12 says how a shared package runs with the part of a task.
 - `monitor_guide.md`: how a monitor is written and declared, with the limits as they are. {perception}
@@ -348,6 +434,44 @@ def as_second(text: str, *, runs_before: int) -> str:
     if "has not been run" in text:
         raise ValueError("the text of a second preparation still says the task has not been run")
     return text
+
+
+def actor_harness(version: int) -> dict[str, Any]:
+    """The record of one version of the Actor's harness: its texts, with digests of the task texts on stand-in values.
+
+    A sentence changed in a text changes the digest; the values a session is given (its task, its limits, its files)
+    do not. Kept with the frozen harness of a learning cycle (:func:`friday_agent.learning_cycle.harness_record`).
+    """
+    if version not in ACTOR_HARNESS_VERSIONS:
+        raise ValueError(f"the Actor's harness has the versions {ACTOR_HARNESS_VERSIONS}")
+    limits = {"step_budget": 0, "settle_steps": 0, "wall_clock_s": 0.0}
+    values = {"language": "<instruction>", "limits": limits, "runs": 0, "allowance_tokens": 0, "repair_sessions": 0}
+    new_task = friday_text(
+        common=common_text(observation=("<file>",), **values), package_files=("<file>",), examples={"<task>": "<instruction>"}, notes=("<notes>",),
+        perception="<perception>", harness=version,
+    )
+    def revised(**more: Any) -> str:
+        return as_second(
+            friday_text(
+                common=second_text(looks={"<look>": ("<file>",)}, earlier_runs=("<run>",), development=version >= 2, expectations=version >= 3, pairs=version >= 3, **more, **values),
+                package_files=("<file>",), examples={"<task>": "<instruction>"}, notes=("<notes>",), perception="<perception>", harness=1,
+            ),
+            runs_before=1,
+        )
+
+    digest = lambda text: hashlib.sha256(text.encode("utf-8")).hexdigest()  # noqa: E731
+    told = {
+        "version": version,
+        "system": {"new_task": SYSTEM["friday"], "revision": SYSTEM_SECOND["friday"]},
+        "prompt": PROMPT,
+        "library_sentence": LIBRARY_SENTENCE if version >= 2 else None,
+        "new_task_text_sha256": digest(new_task),
+        "revision_text_sha256": digest(revised()),
+        "hands_over": list(FRIDAY_OUT),
+    }
+    if version >= 2:
+        told["adaptation_text_sha256"] = digest(revised(adaptation="<what the Curator asked>"))
+    return told
 
 
 # ------------------------------------------------------------------------------- the one look
@@ -513,8 +637,15 @@ def prepare(
     refusals: Sequence[str] = (),
     previous_out: Path | str | None = None,
     second: Mapping[str, Any] | None = None,
+    actor_harness: int = 1,
+    native_starts: bool = True,
 ) -> dict[str, Any]:
     """Write the workspace of one preparation session and the host's record of what it was handed.
+
+    ``actor_harness`` (framework 0.30.0) is the version of the Actor's harness Friday's text is written in, kept in
+    the record; ``native_starts`` is passed to :func:`common_text`. ``second`` may carry ``development: True``: a
+    revision between development runs of a learning cycle (:func:`second_text`), and with it ``adaptation``: what
+    the role that maintains the library asked of the part, when the package given is a candidate of a new version.
 
     ``friday``: ``package_dir`` (the registered package), ``package`` (its entry of a hand-over record), ``examples``
     (the frozen hand-over the examples are copied from), ``example_tasks`` (name to instruction), ``guides``
@@ -534,7 +665,8 @@ def prepare(
     if second is None:
         observation = write_observation(observation_from, workspace / OBSERVATION_DIR)
         common = common_text(
-            language=language, limits=limits, observation=observation, runs=runs, allowance_tokens=allowance_tokens, repair_sessions=repair_sessions
+            language=language, limits=limits, observation=observation, runs=runs, allowance_tokens=allowance_tokens, repair_sessions=repair_sessions,
+            native_starts=native_starts,
         )
     else:
         from friday_agent.evidence import write_digests
@@ -549,12 +681,19 @@ def prepare(
             runs=runs,
             allowance_tokens=allowance_tokens,
             repair_sessions=repair_sessions,
+            development=bool(second.get("development")),
+            adaptation=second.get("adaptation"),
+            expectations=bool(second.get("expectations")),
+            pairs=second.get("pairs") is not None,
         )
+        if second.get("pairs") is not None:
+            (workspace / "pairs.md").write_text(second["pairs"], encoding="utf-8")
         (workspace / PREVIOUS_DIR).mkdir()
         for path in sorted(Path(second["previous"]).iterdir()):
             if path.is_file():
                 shutil.copyfile(path, workspace / PREVIOUS_DIR / path.name)
-                if not refusals:
+                # What an earlier session expected of its changes is for reading: this session says what it expects of its own.
+                if not refusals and not (second.get("expectations") and path.name == EXPECTATIONS_FILE):
                     shutil.copyfile(path, workspace / "out" / path.name)
         (workspace / EVIDENCE_DIR).mkdir()
         write_digests(workspace / EVIDENCE_DIR, dict(second["evidence"]))
@@ -566,7 +705,13 @@ def prepare(
     (workspace / "api.md").write_text(api_text, encoding="utf-8")
     told: dict[str, Any] = {
         "session": session,
-        "scope": "preparation_of_a_task_that_has_not_run" if second is None else "second_preparation_after_the_methods_earlier_hand_over_ran",
+        "scope": "preparation_of_a_task_that_has_not_run"
+        if second is None
+        else "revision_between_development_runs_of_a_learning_cycle"
+        if second.get("development") and second.get("adaptation") is None
+        else "adaptation_of_a_task_part_to_a_candidate_of_the_library"
+        if second.get("development")
+        else "second_preparation_after_the_methods_earlier_hand_over_ran",
         "method": method,
         "plan": plan,
         "tool_names": list(tool_names),
@@ -598,8 +743,15 @@ def prepare(
             notes.append(path.name)
         (workspace / "skill_guide.md").write_text(friday["guides"]["skill_guide"], encoding="utf-8")
         (workspace / "monitor_guide.md").write_text(friday["guides"]["monitor_guide"], encoding="utf-8")
-        text = friday_text(common=common, package_files=package_files, examples=friday["example_tasks"], notes=notes, perception=friday["perception"])
-        told.update(package=dict(friday["package"]), monitor_required=True, skill_model=True, hands_over=list(FRIDAY_OUT))
+        text = friday_text(
+            common=common, package_files=package_files, examples=friday["example_tasks"], notes=notes, perception=friday["perception"],
+            # The sentence on the library belongs to the preparation of a new task only (framework 0.31.0: a revision is
+            # written without it whatever the version of the harness; 0.30.0 needed version 1 named for that).
+            harness=actor_harness if second is None else 1,
+        )
+        told.update(package=dict(friday["package"]), monitor_required=True, skill_model=True, hands_over=list(FRIDAY_OUT), actor_harness_version=actor_harness)
+        if not native_starts:
+            told["native_starts"] = False
     else:
         if aspire is None:
             raise ValueError("ASPIRE's preparation names the repository and the commit of the release")
@@ -640,7 +792,7 @@ def main(arguments: list[str] | None = None) -> int:
     """``python -m friday_agent.transfer_round --run-root R --config-dir C --ledger L --method M --session S --observation NAME ...``."""
     import dataclasses
 
-    from friday_agent import development, shared_round, skill_round
+    from friday_agent import development, shared_round, skill_package, skill_round
     from friday_agent.campaign import load_campaign
     from friday_agent.features import FeatureLimits
     from friday_agent.isolation.planner import Bounds
@@ -668,6 +820,13 @@ def main(arguments: list[str] | None = None) -> int:
     parser.add_argument("--look", action="append", default=[], help="second preparation: NAME:RECORD, a look-only public record (repeat)")
     parser.add_argument("--previous-session", help="second preparation: the session whose hand-over ran before")
     parser.add_argument("--earlier-run", action="append", default=[], help="second preparation: NAME:RECORD:completed|not, a run of that hand-over (repeat)")
+    parser.add_argument("--actor-harness", type=int, default=1, choices=ACTOR_HARNESS_VERSIONS, help="friday: the version of the Actor's harness (0.30.0)")
+    parser.add_argument("--development", action="store_true", help="second preparation: a revision between development runs of a learning cycle")
+    parser.add_argument("--adaptation", type=Path, help="with --development: a text file with what the role that maintains the library asked of the part")
+    parser.add_argument("--expectations", action="store_true", help="with --development (harness 3): the session hands over what it expects of its changes")
+    parser.add_argument("--pairs", type=Path, help="with --development (harness 3): a text file with the matched runs side by side")
+    parser.add_argument("--constructed-starts", action="store_true", help="the starts that count are set up by the host, not all as the benchmark sets them")
+    parser.add_argument("--package-of-examples", help="friday: the label of the package the examples were handed over with, when --package is another version of the library")
     options = parser.parse_args(arguments)
     campaign = load_campaign(options.campaign)
     where = places(options.run_root, options.config_dir, options.ledger)
@@ -685,8 +844,18 @@ def main(arguments: list[str] | None = None) -> int:
         # The package as the part of a task of that hand-over names it: its label, its manifest and its entries.
         part = development._session_dir(where, sorted(shared["sessions"].values())[0])
         handed = json.loads((part / "handover.json").read_text(encoding="utf-8"))["package"]
-        if handed["label"] != options.package or handed["manifest_sha256"] != digest:
+        if options.package_of_examples is None and (handed["label"] != options.package or handed["manifest_sha256"] != digest):
             raise SystemExit("the examples were not handed over with the package that is named")
+        if options.package_of_examples is not None:
+            # A later version of the library with the examples of the earlier one (framework 0.30.0): the examples are
+            # what was handed over with the package named here, and the package given is the one --package registers.
+            if handed["label"] != options.package_of_examples:
+                raise SystemExit("the examples were not handed over with the package that --package-of-examples names")
+            given = development._handed_package(where, options.package)[1]
+            handed = {
+                **handed, "label": options.package, "manifest_sha256": digest, "name": given.name, "files": [file.path for file in given.files],
+                "model_entries_sha256": skill_package.entries_sha256(package_dir),
+            }
         feature_limits = FeatureLimits.of_campaign(campaign)
         bounds = Bounds.from_mapping(campaign["skill_search"]["bounds"])
         tasks = {task["name"]: task["language"] for task in shared["tasks"]}
@@ -726,6 +895,14 @@ def main(arguments: list[str] | None = None) -> int:
             "evidence": {name: where.public / record for name, record, _ in earlier},
             "feedback": {name: done == "completed" for name, _, done in earlier},
         }
+        if options.development:
+            second["development"] = True
+        if options.adaptation is not None:
+            second["adaptation"] = options.adaptation.read_text(encoding="utf-8")
+        if options.expectations:
+            second["expectations"] = True
+        if options.pairs is not None:
+            second["pairs"] = options.pairs.read_text(encoding="utf-8")
     told = prepare(
         method=options.method,
         workspace=development._workspace(where, options.session),
@@ -745,6 +922,8 @@ def main(arguments: list[str] | None = None) -> int:
         refusals=refusals,
         previous_out=previous_out,
         second=second,
+        actor_harness=options.actor_harness,
+        native_starts=not options.constructed_starts,
     )
     print(json.dumps({key: told[key] for key in ("session", "method", "workspace", "hands_over")} | {"files": len(told["files"]), "bytes": sum(entry["bytes"] for entry in told["files"])}, indent=1))
     return 0

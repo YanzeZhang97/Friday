@@ -293,6 +293,17 @@ def aspire_root() -> Path:
     return Path(cap_harness.__file__).resolve().parents[2]
 
 
+# The tasks of the scene family that had no plan before framework 0.30.0: the name of the plan, the task and its name.
+FAMILY_PLANS = (
+    ("bowl-on-stove-collection", 1, "put_the_bowl_on_the_stove"),
+    ("bowl-on-cabinet-collection", 4, "put_the_bowl_on_top_of_the_cabinet"),
+    ("plate-to-stove-front-collection", 5, "push_the_plate_to_the_front_of_the_stove"),
+    ("cream-cheese-in-bowl-collection", 6, "put_the_cream_cheese_in_the_bowl"),
+    ("stove-on-collection", 7, "turn_on_the_stove"),
+    ("bottle-on-rack-collection", 9, "put_the_wine_bottle_on_the_rack"),
+)
+
+
 def plans() -> dict[str, EpisodePlan]:
     """The plans that run without an offline role: those of the first-drawer runbook, and the first record of a second task."""
     examples = aspire_root() / "examples" / "libero"
@@ -404,6 +415,26 @@ def plans() -> dict[str, EpisodePlan]:
             step_budget=2000,
             wall_clock_s=1800.0,
             note="the task of the frozen-transfer pilot (framework 0.28.0), from the benchmark's own saved starts: the operator's look-only program, collection_only, nothing attempted",
+        ),
+        # The other six tasks of the scene family (framework 0.30.0), from the benchmark's own saved starts, each with
+        # the operator's look-only program. All of them are named, so that which of them is the follow-up goal of a
+        # learning cycle is the registration's (kept on the host until the cycle has ended) and not the code's.
+        *(
+            EpisodePlan(
+                name=name,
+                purpose="development_collection",
+                suite="libero_goal_swap",
+                task_id=task_id,
+                task_name=task_name,
+                init_mode="saved",
+                seed=1,
+                program=own / "look_only.py",
+                program_sha256="b590c1ecb0cb74a212d8e6742bd5fdad12173a878334885187a39f5734c32495",
+                step_budget=2000,
+                wall_clock_s=1800.0,
+                note="a task of the scene family (framework 0.30.0), from the benchmark's own saved starts: the operator's look-only program, collection_only, nothing attempted",
+            )
+            for name, task_id, task_name in FAMILY_PLANS
         ),
     )
     return {plan.name: plan for plan in listed}

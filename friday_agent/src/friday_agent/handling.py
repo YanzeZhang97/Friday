@@ -44,6 +44,35 @@ What counts, by phase:
   upright (its tilt from how it stood at the start below the reference).
 
 ``clean`` means no effect and nothing undecided, as before.
+
+Version 5 (framework 0.31.0; the user's instruction of 2026-11-26, PROJECT.md D72): version 4's reading with what
+the host itself changed during the episode taken apart.
+
+A registered change of the host's puts a standing thing somewhere else between two control steps. Version 4 reads the
+records alone and has no word of it, so the move counts as a displacement of a thing nobody handled. Version 5 is given
+the changes as the host's summary keeps them (the thing, the native step, the pose before and the pose after) and reads
+
+* **a thing the host moved** in two parts, each by version 4's own rules: before the change against how and where it
+  stood at the start, after the change against how and where the host left it. The move between the two parts is the
+  host's and is no effect. What the robot did to the thing before the change stays an effect; what it does to it after
+  the change is an effect. The conditions at the end (released, at rest, upright) are those of the last part.
+* **a thing the host did not name** as version 4 does, with one exception: when it stood still before the host's step
+  and starts to move at that step (the control step that first shows the change, or one of the
+  ``HOST_STEP_ONSET_STEPS`` that follow), an effect that falls inside that stretch of movement is *undecided*, under
+  the effect's name with ``_from_the_hosts_step``. From poses alone, what the host's change set off cannot be told
+  from what the robot did at the same moment. The stretch ends when the thing has not moved for ``rest_window_steps``
+  control steps; an effect after that is the robot's again.
+* **a thing the host moved while it was being handled** as undecided (``changed_by_the_host_while_handled``).
+
+``clean`` keeps its meaning: no effect and nothing undecided. So a run with an undecided thing is not counted as
+"objects protected throughout", and the output says which thing and why. With no change of the host's, version 5 is
+version 4, effect for effect. It uses the registered reference of version 4 as it is and adds no reference value;
+``handling.v4.json`` and every earlier file stay as they are, and version 5 writes ``handling.v5.json`` beside them.
+
+What stays limited: one change for each thing (a second change of the same thing is refused); a thing the host moved
+that goes on moving from where the host left it is measured against that pose like any standing thing; of a thing the
+host did not name only the first effect of each kind has a step, as in version 4, so a later effect of the same kind
+behind an undecided one is not told apart.
 """
 
 from __future__ import annotations
@@ -258,15 +287,239 @@ def primary_outcome(score: Mapping[str, Any], *, goal_at_end: bool, moved: str) 
     }
 
 
+# ------------------------------------------------------------------------------- version 5
+HANDLING_FILE_V5 = "handling.v5.json"
+HOST_STEP_ONSET_STEPS = 2
+FROM_THE_HOSTS_STEP = "_from_the_hosts_step"
+WHILE_HANDLED = "changed_by_the_host_while_handled"
+AT_THE_END_EFFECTS = ("in_the_hand_at_the_end", "not_at_rest_at_the_end", "not_upright_at_the_end")
+
+
+def host_changes_on_record(host_directory: Path | str) -> list[Mapping[str, Any]]:
+    """The changes the host applied in an episode, as its own summary keeps them: one for each thing it moved; none when it applied none."""
+    path = Path(host_directory) / "summary.json"
+    if not path.is_file():
+        raise ValueError("the host's summary is not on record: give the host's changes, or an empty list when there were none")
+    summary = json.loads(path.read_text(encoding="utf-8"))
+    return list(earlier.host_changes_of((summary.get("perturbation") or {}).get("applied")))
+
+
+def _moved_from_the_hosts_step(pose: Mapping[str, Any], index: int, phases: Sequence[Mapping[str, Any]], reference: Mapping[str, Any]) -> dict[str, Any] | None:
+    """The stretch of control steps over which a thing the host did not name kept moving from the host's step on.
+
+    ``index`` is the sample that first shows the host's change. None when the thing was being handled then, when it
+    was moving already in the ``rest_window_steps`` before, or when it did not start to move at that step.
+    """
+    steps = pose["public_steps"]
+    if any(phase["from_step"] <= steps[index] <= phase["to_step"] for phase in phases):
+        return None
+    moved = np.linalg.norm(np.diff(np.stack(pose["position"]), axis=0), axis=1)  # moved[k - 1]: over the control step that led to sample k
+    window = int(reference["rest_window_steps"])
+
+    def moving(sample: int) -> bool:
+        return bool(moved[sample - 1] >= earlier.MOVING_M_PER_STEP)
+
+    if any(moving(sample) for sample in range(max(1, index - window), index)):
+        return None
+    onset = next((sample for sample in range(max(1, index), min(len(steps), index + 1 + HOST_STEP_ONSET_STEPS)) if moving(sample)), None)
+    if onset is None:
+        return None
+    end, still = onset, 0
+    for sample in range(onset + 1, len(steps)):
+        if moving(sample):
+            end, still = sample, 0
+        else:
+            still += 1
+            if still >= window:
+                break
+    return {"host_step": steps[index], "from_step": steps[onset], "to_step": steps[end]}
+
+
+def _unnamed_v5(told: Mapping[str, Any], pose: Mapping[str, Any], shown_at: Sequence[int], reference: Mapping[str, Any]) -> dict[str, Any]:
+    """Version 5's reading of a thing the host did not name: version 4's, with what began at a host's step undecided."""
+    whole = told["version_4"]
+    effects, undecided, stretches = list(whole["effects"]), list(whole["undecided"]), []
+    standing = whole["while_standing"]
+    fall = told["descent"]["largest_free_descent_steps"]
+    when = {
+        "toppled_while_standing": standing["toppled_at_step"],
+        "tilted_while_standing": standing["tilted_at_step"],
+        "displaced_while_not_handled": standing["displaced_at_step"],
+        "dropped": None if fall is None else fall[1],
+    }
+    for index in shown_at:
+        stretch = _moved_from_the_hosts_step(pose, index, whole["handling_phases"], reference)
+        if stretch is None:
+            continue
+        stretches.append(stretch)
+        for effect in list(effects):
+            step = when.get(effect)
+            if step is not None and stretch["from_step"] <= step <= stretch["to_step"]:
+                effects.remove(effect)
+                undecided.append(effect + FROM_THE_HOSTS_STEP)
+    return {**whole, "effects": effects, "undecided": undecided, "host_change": None, "moved_from_the_hosts_step": stretches}
+
+
+def _named_v5(
+    told: Mapping[str, Any], pose: Mapping[str, Any], index: int, found: Sequence[Mapping[str, Any]], reference: Mapping[str, Any], dt: float | None, openings: Mapping[int, float]
+) -> dict[str, Any]:
+    """Version 5's reading of a thing the host moved: version 4's rules over the part before and the part after the change."""
+    whole = told["version_4"]
+    steps = pose["public_steps"]
+    # Handled at the change: the last step before it, or the step that first shows it, lies in a handling phase.
+    around = (steps[max(0, index - 1)], steps[index])
+    handled_then = any(phase["from_step"] <= step <= phase["to_step"] for phase in whole["handling_phases"] for step in around)
+    parts: dict[str, dict[str, Any] | None] = {}
+    for key, part in ((earlier.BEFORE_HOST_CHANGE, slice(None, index)), (earlier.AFTER_HOST_CHANGE, slice(index, None))):
+        cut = {name: value[part] for name, value in pose.items()}
+        if key == earlier.BEFORE_HOST_CHANGE and len(cut["public_steps"]) < 2:
+            parts[key] = None  # a single sample has nothing to be measured against
+            continue
+        measured = earlier._measured_v3(cut, reference, dt, openings)
+        phases = _phases(measured, found, reference) if "relative_position" in cut else []
+        parts[key] = {**_object_v4(measured, phases, reference, dt, cut), "from_step": cut["public_steps"][0], "to_step": cut["public_steps"][-1]}
+    before, after = parts[earlier.BEFORE_HOST_CHANGE], parts[earlier.AFTER_HOST_CHANGE]
+    assert after is not None
+    effects: list[str] = []
+    undecided: list[str] = []
+    if before is not None:
+        # What the end of the first part looks like is the moment of the host's change, not the end of the episode:
+        # its conditions at the end count for a thing the robot had handled and let go of before the change.
+        kept = [effect for effect in before["effects"] if effect not in AT_THE_END_EFFECTS or (before["handled"] and not handled_then)]
+        effects += kept
+        undecided += before["undecided"]
+    effects += [effect for effect in after["effects"] if effect not in effects]
+    undecided += [reason for reason in after["undecided"] if reason not in undecided]
+    if handled_then:
+        undecided.append(WHILE_HANDLED)
+    handled = bool(after["handled"] or (before is not None and before["handled"]))
+    released = after["released_upright_and_stable"] if after["handled"] else (before["released_upright_and_stable"] if before is not None and before["handled"] else None)
+    return {
+        "handling_phases": [*([] if before is None else before["handling_phases"]), *after["handling_phases"]],
+        "handled": handled,
+        "released_upright_and_stable": released,
+        "effects": effects,
+        "undecided": undecided,
+        "host_change": {"first_public_step_after": steps[index], "handled_at_the_change": bool(handled_then)},
+        earlier.BEFORE_HOST_CHANGE: before,
+        earlier.AFTER_HOST_CHANGE: after,
+        "moved_from_the_hosts_step": [],
+    }
+
+
+def score_handling_v5(
+    host_directory: Path | str, public_directory: Path | str, reference: Mapping[str, Any], changes: Sequence[Mapping[str, Any]] | None = None, *, write: bool = True
+) -> dict[str, Any]:
+    """Version 5's evaluation of one episode: version 4's with the host's own changes taken apart.
+
+    ``changes`` are the changes the host applied, each with its ``object``, ``native_step``, ``pose_before`` and
+    ``pose_after``; None reads them from the host's summary of the episode (:func:`host_changes_on_record`). The
+    reference is the registered one of version 4. ``handling.v5.json`` beside the host's record when ``write``; no
+    other file is touched.
+    """
+    missing = [name for name in REFERENCE_FIELDS_V4 if name not in reference]
+    if missing:
+        raise ValueError(f"the handling reference (version 4) lacks: {', '.join(missing)}")
+    if reference.get("evaluation_version") != 4:
+        raise ValueError("version 5 uses the registered reference of version 4: it names evaluation_version 4")
+    if tuple(reference["task_objects"]):
+        raise ValueError("version 5 measures every thing: task_objects is empty, and what was handled is read from the records")
+    host_directory = Path(host_directory)
+    if changes is None:
+        changes = host_changes_on_record(host_directory)
+    public = earlier.read_rows(public_directory, earlier.PUBLIC_RECORD)
+    public_reset, dt = earlier._control_dt(public)
+    settle_steps = public_reset["steps_charged_at_reset"]
+    openings = earlier.gripper_openings(public)
+    poses = earlier.object_poses(host_directory, settle_steps=settle_steps, task_objects=())
+    found = grasps(openings, float(reference["grasp_opening_change"]))
+    by_object: dict[str, Mapping[str, Any]] = {}
+    for change in changes:
+        name = change.get("object")
+        if name not in poses:
+            raise ValueError(f"the host's change names {name!r}, which is not an object of the record")
+        if name in by_object:
+            raise ValueError(f"{name} was changed twice: one change per object is taken apart")
+        by_object[name] = change
+    cuts = {name: earlier._first_sample_after(poses[name], change, settle_steps) for name, change in by_object.items()}
+    objects: dict[str, dict[str, Any]] = {}
+    for name, pose in poses.items():
+        told = earlier._measured_v3(pose, reference, dt, openings)
+        phases = _phases(told, found, reference) if "relative_position" in pose else []
+        told["version_4"] = _object_v4(told, phases, reference, dt, pose)
+        objects[name] = told
+    shown_at = sorted(set(cuts.values()))  # every thing has the same control steps: a sample index is the same step for all
+    for name, told in objects.items():
+        if name in cuts:
+            told["version_5"] = _named_v5(told, poses[name], cuts[name], found, reference, dt, openings)
+        else:
+            told["version_5"] = _unnamed_v5(told, poses[name], shown_at, reference)
+
+    def judged(version: str) -> dict[str, Any]:
+        effects = {name: told[version]["effects"] for name, told in objects.items() if told[version]["effects"]}
+        undecided = {name: told[version]["undecided"] for name, told in objects.items() if told[version]["undecided"]}
+        verdict = "effects" if effects else ("unknown" if undecided else "clean")
+        return {
+            "handled": sorted(name for name, told in objects.items() if told[version]["handled"]),
+            "released_upright_and_stable": sorted(name for name, told in objects.items() if told[version]["released_upright_and_stable"]),
+            "effects": effects,
+            "undecided": undecided,
+            "verdict": verdict,
+            "clean": verdict == "clean",
+        }
+
+    told_changes = []
+    for name, change in by_object.items():
+        before = np.asarray(change["pose_before"], dtype=np.float64)[:3]
+        after = np.asarray(change["pose_after"], dtype=np.float64)[:3]
+        told_changes.append(
+            {
+                "object": name,
+                "native_step": int(change["native_step"]),
+                "public_step": int(change["native_step"]) - settle_steps,
+                "first_public_step_after": int(poses[name]["public_steps"][cuts[name]]),
+                "moved_by_the_host_m": float(np.linalg.norm(after - before)),
+                "measured_before": objects[name]["version_5"][earlier.BEFORE_HOST_CHANGE] is not None,
+                "handled_at_the_change": objects[name]["version_5"]["host_change"]["handled_at_the_change"],
+            }
+        )
+    score = {
+        "evaluation_version": 5,
+        "reference": dict(reference),
+        "control_steps": max((len(pose["public_steps"]) - 1 for pose in poses.values()), default=0),
+        "control_dt_s": dt,
+        "gripper_openings_read": len(openings),
+        "grasps": found,
+        "host_changes": told_changes,
+        "objects": objects,
+        **judged("version_5"),
+        # The reading of version 4 over the same record, beside it: the host's changes not taken apart.
+        "version_4": {"evaluation_version": 4, **judged("version_4")},
+        "version_3": earlier._score_v3(objects, reference),
+    }
+    if write:
+        earlier._private_json(host_directory / HANDLING_FILE_V5, score)
+    return score
+
+
 def main(arguments: list[str] | None = None) -> int:
-    """``python -m friday_agent.handling HOST PUBLIC --reference FILE``: version 4's evaluation of one episode (host-only)."""
-    parser = argparse.ArgumentParser(description="The host's evaluation of object effects, version 4, of one episode")
+    """``python -m friday_agent.handling HOST PUBLIC --reference FILE``: version 4's evaluation of one episode (host-only).
+
+    ``--evaluation-version 5`` gives version 5's instead, with the host's changes read from its summary of the episode.
+    """
+    parser = argparse.ArgumentParser(description="The host's evaluation of object effects, version 4 (or 5), of one episode")
     parser.add_argument("host_directory", type=Path)
     parser.add_argument("public_directory", type=Path)
     parser.add_argument("--reference", required=True, type=Path, help="the registered reference of version 4 (host-only)")
     parser.add_argument("--no-write", action="store_true", help="tell the evaluation and write nothing beside the host's record")
+    parser.add_argument("--evaluation-version", type=int, choices=(4, 5), default=4, help="5: version 4's reading with the host's own changes taken apart (handling.v5.json)")
     options = parser.parse_args(arguments)
     reference = json.loads(options.reference.read_text(encoding="utf-8"))
+    if options.evaluation_version == 5:
+        score = score_handling_v5(options.host_directory, options.public_directory, reference, write=not options.no_write)
+        keys = ("evaluation_version", "verdict", "handled", "released_upright_and_stable", "effects", "undecided", "host_changes", "version_4")
+        print(json.dumps({key: score[key] for key in keys}, indent=1))
+        return 0
     score = score_handling(options.host_directory, options.public_directory, reference, write=not options.no_write)
     print(json.dumps({key: score[key] for key in ("evaluation_version", "verdict", "handled", "released_upright_and_stable", "effects", "undecided")}, indent=1))
     return 0

@@ -1,0 +1,401 @@
+"""The released skill library (framework 0.30.0): the versions of the shared skill package, each kept as published.
+
+The user's instruction of 2026-11-25 (PROJECT.md D70): "Save the initial library as `L0`. ... Save the resulting
+library as `L1`. Retaining the original version is a valid outcome", and of a proposal of the Curator: "The host runs
+acceptance and source-task regression checks before publishing a new version."
+
+A version is a directory ``<root>/<version>/`` on the host: ``package/`` (the files of the shared package as they
+run, with the usage documentation the package itself carries) and ``release.json`` (the host's record: the parent
+version, who proposed it and on which records, what the host checked, what it decided, and what each shared skill is
+supported by). A version is written once and never changed. A candidate the host does not publish is kept beside the
+versions, under ``<root>/candidates/<name>/``, with the decision that kept it out.
+
+Three things are computed here and nowhere judged by a role:
+
+- **the identity of an implementation** (:func:`implementation_sha256`): the entry of a shared skill and the source
+  of every function of the package its functions reach. Two versions hold "the same frozen implementation" of a skill
+  when this digest is the same, whatever else of the package changed;
+- **the evidence level of a skill** (:func:`evidence_levels`): ``validated_across_two_goals`` once the same
+  implementation was executed with its predicted effects confirmed in runs of two different goals, each of which met
+  its quality requirements by the host's evaluation; ``candidate`` with fewer (the user: "A finding supported by one
+  task can remain a candidate. Mark it as validated across two goals once the same frozen implementation has produced
+  the expected effect in both and each meets its quality requirements");
+- **the decision on a candidate** (:func:`decide`): from the static checks, the paired acceptance and regression
+  runs, and whether each added or changed skill produced its expected effect, by criteria fixed before the
+  candidate existed.
+
+:func:`skill_trace` reads, from the rows of one public record, what became of each skill: available in the library,
+registered by the task's declaration, selected in a plan the planner chose, executed, and verified (executed with
+every predicted effect confirmed).
+"""
+
+from __future__ import annotations
+
+import ast
+import hashlib
+import json
+import os
+import re
+import shutil
+import time
+from collections.abc import Mapping, Sequence
+from pathlib import Path
+from typing import Any
+
+from friday_agent import FRAMEWORK_VERSION, skill_package
+
+RELEASE_FILE = "release.json"
+PACKAGE_DIR = "package"
+CANDIDATES_DIR = "candidates"
+LEVELS = ("candidate", "validated_across_two_goals")
+DECISIONS = ("publish", "keep_as_candidate", "reject", "retain")
+_NAME = re.compile(r"[A-Za-z0-9][A-Za-z0-9-]{0,39}")
+
+
+# ----------------------------------------------------------------------------------- digests
+def snapshot_sha256(package_dir: Path | str) -> str:
+    """The digest of a package directory as it is: every file below it, by its path and its bytes."""
+    root = Path(package_dir)
+    digest = hashlib.sha256()
+    for path in sorted(item for item in root.rglob("*") if item.is_file()):
+        digest.update(str(path.relative_to(root)).encode("utf-8") + b"\0")
+        digest.update(hashlib.sha256(path.read_bytes()).digest())
+    return digest.hexdigest()
+
+
+def _entry_functions(entry: Mapping[str, Any]) -> list[str]:
+    named: list[Any] = [entry.get("candidates"), entry.get("execute"), entry.get("validate")]
+    named += [item.get("check") for item in entry.get("conditions") or () if isinstance(item, Mapping)]
+    named += [item.get("predict") for item in entry.get("effects") or () if isinstance(item, Mapping)]
+    checks = entry.get("checks")
+    if isinstance(checks, Mapping):
+        named += [checks.get("completion"), checks.get("deviation")]
+    return sorted({item for item in named if isinstance(item, str)})
+
+
+def implementation_sha256(package_dir: Path | str, skill: str) -> str:
+    """The identity of the implementation of one shared skill of a package. Static: nothing is run.
+
+    It covers the entry of the skill in the package's ``skill_model.json``, the source of every function of the
+    package reached from the functions the entry names (a function is reached when a function already reached reads
+    its name), and every statement at the top level of the package that is not a function (constants and imports:
+    all of them, so that a changed constant is a changed implementation of every skill). Comments and layout are
+    not part of it. ``KeyError`` when the package shares no skill of that name.
+    """
+    entries = skill_package.shared_entries(package_dir)
+    entry = entries[skill]
+    functions: dict[str, ast.FunctionDef] = {}
+    top: list[str] = []
+    for file in skill_package.load_package(package_dir).files:
+        for node in ast.parse(file.text).body:
+            if isinstance(node, ast.FunctionDef):
+                functions.setdefault(node.name, node)
+            else:
+                top.append(ast.dump(node))
+    reached: dict[str, str] = {}
+    waiting = [name for name in _entry_functions(entry) if name in functions]
+    while waiting:
+        name = waiting.pop()
+        if name in reached:
+            continue
+        reached[name] = ast.dump(functions[name])
+        waiting += [node.id for node in ast.walk(functions[name]) if isinstance(node, ast.Name) and node.id in functions and node.id not in reached]
+    told = {"entry": entry, "functions": dict(sorted(reached.items())), "top_level": sorted(top)}
+    return hashlib.sha256(json.dumps(told, sort_keys=True, ensure_ascii=False).encode("utf-8")).hexdigest()
+
+
+def implementations(package_dir: Path | str) -> dict[str, str]:
+    """:func:`implementation_sha256` of every skill the package shares, by the name of the skill."""
+    return {name: implementation_sha256(package_dir, name) for name in sorted(skill_package.shared_entries(package_dir))}
+
+
+def same_code(first_dir: Path | str, second_dir: Path | str) -> bool:
+    """Whether two packages run the same frozen implementation: the same files of code, byte for byte, and the same
+    entry for every shared skill. What may still differ is what a package says of its skills (``README.md`` and the
+    ``notes`` of ``skill_model.json``, which are part of no entry)."""
+    first, second = (skill_package.load_package(directory) for directory in (first_dir, second_dir))
+    code = [{file.path: hashlib.sha256(file.text.encode("utf-8")).hexdigest() for file in package.files} for package in (first, second)]
+    return code[0] == code[1] and skill_package.shared_entries(first_dir) == skill_package.shared_entries(second_dir)
+
+
+# ----------------------------------------------------------------------------------- the trace of one record
+def skill_trace(rows: Sequence[Mapping[str, Any]], *, available: Sequence[str], registered: Sequence[str]) -> dict[str, dict[str, Any]]:
+    """What became of each skill in one episode, from the rows of its public record.
+
+    ``available`` are the skills the library shares; ``registered`` the shared skills the task's declaration took
+    (:func:`friday_agent.skill_package.expand_declaration`). Read from the planner's rows: ``selected`` counts the
+    chosen plans a skill is a step of, ``executed`` the steps the planner closed for it, ``done`` those whose
+    execution ended ``done``, and ``verified`` those that ended ``done`` with every predicted effect confirmed (the
+    planner's judgement ``as_predicted``). A skill of the task's own that was executed is listed too, as neither
+    available nor registered.
+    """
+    found: dict[str, dict[str, Any]] = {
+        name: {"available": True, "registered": name in registered, "selected": 0, "executed": 0, "done": 0, "verified": 0}
+        for name in sorted(available)
+    }
+
+    def of(name: str) -> dict[str, Any]:
+        return found.setdefault(name, {"available": False, "registered": name in registered, "selected": 0, "executed": 0, "done": 0, "verified": 0})
+
+    for row in rows:
+        told = row.get("planner") if row.get("event") == "skill_search" else None
+        if not isinstance(told, Mapping):
+            continue
+        if told.get("kind") == "search" and isinstance(told.get("chosen"), Mapping):
+            for name in sorted({step.get("skill") for step in told["chosen"].get("steps") or () if isinstance(step.get("skill"), str)}):
+                of(name)["selected"] += 1
+        elif told.get("kind") == "step" and isinstance(told.get("skill"), str):
+            entry = of(told["skill"])
+            entry["executed"] += 1
+            done = (told.get("execution") or {}).get("status") == "done"
+            entry["done"] += int(done)
+            entry["verified"] += int(done and told.get("judgement") == "as_predicted")
+    return found
+
+
+# ----------------------------------------------------------------------------------- evidence levels
+def evidence_levels(current: Mapping[str, str], uses: Sequence[Mapping[str, Any]]) -> dict[str, dict[str, Any]]:
+    """The evidence level of each shared skill of a version, from the uses the host has on record.
+
+    ``current`` gives the implementation digest of each skill of the version (:func:`implementations`). A use is one
+    run: ``skill``, ``implementation`` (the digest of what ran), ``goal`` (the instruction of the task), ``record``
+    (the name of its public record), ``verified`` (the skill was executed and ended done with its predicted effects
+    confirmed, :func:`skill_trace`) and ``quality_met`` (the run met the quality requirements of its task by the
+    host's evaluation). Only uses of the same implementation count. A goal supports a skill when at least one of its
+    runs has both ``verified`` and ``quality_met``.
+    """
+    told: dict[str, dict[str, Any]] = {}
+    for skill, digest in sorted(current.items()):
+        same = [use for use in uses if use.get("skill") == skill and use.get("implementation") == digest]
+        goals: dict[str, list[str]] = {}
+        for use in same:
+            if use.get("verified") and use.get("quality_met"):
+                goals.setdefault(str(use["goal"]), []).append(str(use["record"]))
+        told[skill] = {
+            "implementation_sha256": digest,
+            "level": LEVELS[1] if len(goals) >= 2 else LEVELS[0],
+            "supported_by": {goal: sorted(records) for goal, records in sorted(goals.items())},
+            "runs_of_this_implementation": len(same),
+            "runs_of_another_implementation": sum(1 for use in uses if use.get("skill") == skill and use.get("implementation") != digest),
+        }
+    return told
+
+
+# ----------------------------------------------------------------------------------- the decision on a candidate
+def decide(
+    *,
+    identical: bool,
+    static_refusals: Sequence[str],
+    acceptance: Sequence[Mapping[str, Any]],
+    regression: Sequence[Mapping[str, Any]],
+    effects: Mapping[str, Sequence[str]],
+    required: Sequence[Mapping[str, Any]] = (),
+    unsupported: Sequence[str] = (),
+    documentation_only: bool = False,
+) -> dict[str, Any]:
+    """What becomes of a candidate version, by criteria fixed before it existed.
+
+    ``identical``: the candidate's package is byte for byte the parent's (the Curator retained it). ``acceptance``
+    (runs of the task the change comes from) and ``regression`` (runs of every task that uses the library) are
+    paired runs, each ``{"task", "start", "parent_ok", "candidate_ok"}``, where ``ok`` is the registered primary
+    outcome of the run (goal reached with objects protected throughout); ``candidate_ok`` is None for a run that was
+    not made, and ``parent_ok`` is None where the parent version has no way to run the task. ``effects`` gives, for
+    each shared skill the proposal adds, changes or splits off, the acceptance runs of the candidate in which that
+    skill was executed with its predicted effects confirmed and the run met its primary outcome.
+
+    - ``retain``: the candidate is the parent; nothing is published and nothing has to be run.
+    - ``reject``: a static check refuses it, or a run of the candidate fails where the parent's passed (acceptance
+      or regression: a candidate that loses a run is rejected).
+    - ``keep_as_candidate``: nothing was lost, but a run is missing, or a skill the proposal adds or changes
+      produced its expected effect in no acceptance run that met its primary outcome.
+    - ``publish``: no refusal, no run lost, no run missing, and every added or changed skill produced its expected
+      effect in at least one acceptance run that met its primary outcome. A run that both versions fail is told in
+      the record and does not decide.
+
+    Since framework 0.31.0 a changed package is never published on nothing. ``required`` are the comparisons
+    registered before the candidate existed, each ``{"kind": "acceptance" or "regression", "task", "start"}``: one
+    that is not among the runs, or whose candidate's or parent's side has no valid run, keeps the package a
+    candidate. A pair whose parent's side should exist and does not (no run, or a run that is not valid) carries
+    ``parent_missing``; ``parent_ok`` None without it still means that the parent version has no way to run the
+    task. A changed package with no acceptance and no regression pair at all is kept as a candidate.
+    ``unsupported`` are the claims of scope the records the proposal cites do not support
+    (:func:`friday_agent.learning_cycle.scope_results`): any of them keeps the package a candidate.
+    ``documentation_only``: every file of code and every entry of the candidate is the parent's, so that the same
+    frozen implementation runs (a matching digest of the code establishes provenance); what differs is what the
+    package says a skill holds for. No run is asked of such a candidate: it is published when it states at least
+    one claim of scope and the records support every one.
+    """
+    if identical:
+        return {"decision": "retain", "reasons": ["the candidate is the parent version, byte for byte"]}
+    reasons: list[str] = [f"static check: {text}" for text in static_refusals]
+    for kind, runs in (("acceptance", acceptance), ("regression", regression)):
+        reasons += [
+            f"{kind}: task {run['task']}, start {run['start']}: the parent version met the primary outcome and the candidate did not"
+            for run in runs
+            if run.get("parent_ok") and run.get("candidate_ok") is False
+        ]
+    if reasons:
+        return {"decision": "reject", "reasons": reasons}
+    reasons = [f"claim of scope not supported by the records it cites: {text}" for text in unsupported]
+    if documentation_only:
+        if reasons:
+            return {"decision": "keep_as_candidate", "reasons": reasons}
+        return {"decision": "publish", "reasons": ["no static refusal; the code and the entries are the parent version's (the same frozen implementation); every claim of scope is supported by the records it cites"]}
+    if not acceptance and not regression:
+        reasons.append("no comparison was run: a changed package is not published without its acceptance and regression runs")
+    pairs = {("acceptance", run["task"], run["start"]): run for run in acceptance} | {("regression", run["task"], run["start"]): run for run in regression}
+    for item in required:
+        if (item["kind"], item["task"], item["start"]) not in pairs:
+            reasons.append(f"required comparison missing: {item['kind']}, task {item['task']}, start {item['start']}")
+    reasons += [f"not run: task {run['task']}, start {run['start']}" for run in (*acceptance, *regression) if run.get("candidate_ok") is None]
+    reasons += [f"not run by the parent version (no valid run): task {run['task']}, start {run['start']}" for run in (*acceptance, *regression) if run.get("parent_ok") is None and run.get("parent_missing")]
+    reasons += [f"the shared skill `{skill}` produced its expected effect in no acceptance run that met the primary outcome" for skill, runs in sorted(effects.items()) if not runs]
+    if reasons:
+        return {"decision": "keep_as_candidate", "reasons": reasons}
+    both = [f"task {run['task']}, start {run['start']}" for run in (*acceptance, *regression) if run.get("candidate_ok") is False]
+    told = ["no static refusal; no run lost against the parent version; every added or changed skill produced its expected effect in a run that met the primary outcome"]
+    if both:
+        told.append("failed by the candidate and not passed by the parent either (told, not deciding): " + "; ".join(both))
+    return {"decision": "publish", "reasons": told}
+
+
+# ----------------------------------------------------------------------------------- versions on disk
+def _private(path: Path, value: Any) -> None:
+    path.parent.mkdir(parents=True, exist_ok=True, mode=0o700)
+    descriptor = os.open(path, os.O_WRONLY | os.O_CREAT | os.O_EXCL, 0o600)
+    with os.fdopen(descriptor, "w", encoding="utf-8") as stream:
+        json.dump(value, stream, indent=2, sort_keys=True, ensure_ascii=False)
+        stream.write("\n")
+
+
+def _checked(name: str) -> str:
+    if not _NAME.fullmatch(name) or name == CANDIDATES_DIR:
+        raise ValueError(f"a version of the library is named with letters, digits and '-': {name!r}")
+    return name
+
+
+def versions(root: Path | str) -> list[dict[str, Any]]:
+    """The published versions below ``root``, oldest first, each with its record."""
+    root = Path(root)
+    found = [json.loads((path / RELEASE_FILE).read_text(encoding="utf-8")) for path in root.iterdir() if (path / RELEASE_FILE).is_file()] if root.is_dir() else []
+    return sorted(found, key=lambda record: (record["time"], record["version"]))
+
+
+def read_version(root: Path | str, version: str) -> dict[str, Any]:
+    """The record of one published version; ``ValueError`` when what is on disk is not what was published."""
+    directory = Path(root) / _checked(version)
+    record = json.loads((directory / RELEASE_FILE).read_text(encoding="utf-8"))
+    if snapshot_sha256(directory / PACKAGE_DIR) != record["snapshot_sha256"]:
+        raise ValueError(f"version {version} of the library is not what was published: its files changed")
+    return record
+
+
+def _write(directory: Path, package_dir: Path, record: dict[str, Any]) -> dict[str, Any]:
+    directory.mkdir(parents=True, mode=0o700)  # FileExistsError: a version is written once
+    shutil.copytree(package_dir, directory / PACKAGE_DIR)
+    for path in (directory / PACKAGE_DIR).rglob("*"):
+        os.chmod(path, 0o700 if path.is_dir() else 0o400)
+    record = {
+        **record,
+        "snapshot_sha256": snapshot_sha256(directory / PACKAGE_DIR),
+        "implementations": implementations(directory / PACKAGE_DIR),
+        "shared_skills": sorted(skill_package.shared_entries(directory / PACKAGE_DIR)),
+        "framework_version": FRAMEWORK_VERSION,
+        "time": time.time(),
+    }
+    _private(directory / RELEASE_FILE, record)
+    return record
+
+
+def release_initial(root: Path | str, version: str, package_dir: Path | str, *, label: str, by: str, note: str, uses: Sequence[Mapping[str, Any]] = ()) -> dict[str, Any]:
+    """Keep a registered package as the first version of the library. Written once; ``FileExistsError`` otherwise."""
+    package_dir = Path(package_dir)
+    record = {
+        "version": _checked(version),
+        "parent": None,
+        "decision": "initial",
+        "package_label": label,
+        "by": by,
+        "note": note,
+        "proposal": None,
+        "checks": None,
+        "evidence": evidence_levels(implementations(package_dir), uses),
+    }
+    return _write(Path(root) / version, package_dir, record)
+
+
+def settle_candidate(
+    root: Path | str,
+    *,
+    name: str,
+    version: str,
+    parent: str,
+    package_dir: Path | str,
+    proposal: Mapping[str, Any],
+    proposed_by: Mapping[str, Any],
+    static_refusals: Sequence[str],
+    acceptance: Sequence[Mapping[str, Any]],
+    regression: Sequence[Mapping[str, Any]],
+    effects: Mapping[str, Sequence[str]],
+    uses: Sequence[Mapping[str, Any]] = (),
+    label: str | None = None,
+    required: Sequence[Mapping[str, Any]] = (),
+    unsupported: Sequence[str] = (),
+    documentation_only: bool = False,
+) -> dict[str, Any]:
+    """Decide on a candidate (:func:`decide`) and write what follows: a new version, or the candidate kept out.
+
+    ``publish`` writes ``<root>/<version>/`` with the parent named; every other decision writes
+    ``<root>/candidates/<name>/`` with the package as proposed and the decision, and no version: the library stays
+    at ``parent``. The record names the supporting records, the expected effect and the tested limits as the
+    proposal gives them, and the evidence level the host computes for each skill of the candidate.
+    """
+    root, package_dir = Path(root), Path(package_dir)
+    parent_record = read_version(root, parent)
+    identical = snapshot_sha256(package_dir) == parent_record["snapshot_sha256"]
+    decision = decide(
+        identical=identical, static_refusals=static_refusals, acceptance=acceptance, regression=regression, effects=effects,
+        required=required, unsupported=unsupported, documentation_only=documentation_only,
+    )
+    try:
+        evidence: dict[str, Any] | None = evidence_levels(implementations(package_dir), uses)
+    except (ValueError, KeyError, SyntaxError):
+        evidence = None  # a package the static checks refuse may not be readable as one
+    record = {
+        "version": _checked(version) if decision["decision"] == "publish" else None,
+        "candidate": _checked(name),
+        "parent": parent,
+        "decision": decision["decision"],
+        "reasons": decision["reasons"],
+        "package_label": label,
+        "by": dict(proposed_by),
+        "proposal": dict(proposal),
+        "checks": {
+            "static_refusals": list(static_refusals),
+            "acceptance": [dict(run) for run in acceptance],
+            "regression": [dict(run) for run in regression],
+            "expected_effect_seen_in": {skill: list(runs) for skill, runs in sorted(effects.items())},
+            "required": [dict(item) for item in required],
+            "claims_of_scope_not_supported": list(unsupported),
+            "documentation_only": bool(documentation_only),
+        },
+        "evidence": evidence,
+    }
+    if decision["decision"] == "publish":
+        return _write(root / version, package_dir, record)
+    directory = root / CANDIDATES_DIR / name
+    directory.mkdir(parents=True, mode=0o700)  # FileExistsError: a candidate is settled once
+    if evidence is not None:
+        shutil.copytree(package_dir, directory / PACKAGE_DIR)
+        record.update(snapshot_sha256=snapshot_sha256(directory / PACKAGE_DIR), implementations=implementations(directory / PACKAGE_DIR))
+    record.update(framework_version=FRAMEWORK_VERSION, time=time.time())
+    _private(directory / RELEASE_FILE, record)
+    return record
+
+
+def current(root: Path | str) -> dict[str, Any]:
+    """The newest published version: what a new task is prepared with."""
+    found = versions(root)
+    if not found:
+        raise ValueError("the library has no version")
+    return found[-1]

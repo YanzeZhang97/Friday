@@ -21,7 +21,7 @@ from contract_sources import MOVE
 from friday_agent.adapters.fake import HIDDEN_OBSERVATION_KEYS
 from support import RECORD_TEXT, Rig, break_record, run_program, tells_nothing_of_the_record
 
-NATIVE_TEXT = "cabinet_drawer_joint out of range at 0.31"
+NATIVE_TEXT = "cabinet_drawer_joint out of range at 0.3173"  # not 0.31: the record names framework version 0.31.0
 # Everything the public tools tell about the task, the robot and the scene, as text.
 READ_ALL = """
 context = get_task_context()
@@ -71,7 +71,7 @@ def test_what_the_native_environment_raises_reaches_the_program_as_a_kind_and_a_
     assert report.valid and dict(report.program.result) == {"moved": False, "steps": 2}
     assert report.sealed["termination_reason"] == "native_fault"
     assert "native_step_failed" in _public(rig, report) and "RuntimeError" in _public(rig, report)
-    for word in ("cabinet_drawer_joint", "out of range", "0.31"):
+    for word in ("cabinet_drawer_joint", "out of range", "0.3173"):
         assert word not in _public(rig, report)
     assert [row["message"] for row in rig.sink.faults] == [NATIVE_TEXT]
 
