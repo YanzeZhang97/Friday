@@ -414,6 +414,23 @@ def decisions_refusals(expectations: Any, *, runs: Mapping[str, int | None], fil
     return refusals
 
 
+def runs_given(by_task: Mapping[str, Any], results: Sequence[Mapping[str, Any]], *, returned: Sequence[str], last: Mapping[str, int | None]) -> dict[str, dict[str, int | None]]:
+    """For each task, the runs of it a session of the Curator was given, each with its last control step or None.
+
+    ``by_task``: the runs below ``tasks/<name>/``. ``results``: the results of the checks that came back to the
+    session; ``returned``: the runs given with them below ``verification/``. Framework 0.37.1: a run that came back
+    is a run of its task that the session was given. Until then only the runs below ``tasks/`` were counted, and a
+    comparison that named a stretch of a run returned to the session was refused as "not a run you were given" (the
+    return of round 32; PROJECT.md D90, the user's decision of 2026-12-01 22:02 CST).
+    """
+    runs = {name: {run: last.get(run) for run in (listed or ())} for name, listed in by_task.items()}
+    for result in results:
+        for run in result.get("runs") or ():
+            if run.get("name") in returned and run.get("task") in runs:
+                runs[run["task"]][run["name"]] = last.get(run["name"])
+    return runs
+
+
 def comparison_refusals(curation: Any, *, tasks: Mapping[str, Mapping[str, Any]]) -> list[str]:
     """Why what a hand-over of the Curator adds in this version is not in form.
 

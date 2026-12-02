@@ -271,6 +271,23 @@ of the report had said that ASPIRE used fewer at four of five starts, which misr
 comparison on the same instruction over three registered conditions, with a revised quality rule registered before
 collection and a cumulative allowance of 17,000,000 tokens on the same ledger; neither is part of these two commits.
 
+**Addition, 2026-12-02 05:26 CST, by Agent B (operator): frameworks 0.37.0 and 0.37.1 are committed at the user's word, as two
+commits, in the local repository only; the records of round 32 follow in a third.** The user's word at the close-out of
+round 32 (2026-12-02 05:09 CST, item 2): "Commit frameworks 0.37.0 and 0.37.1 and their Round 32 records locally. Keep
+the versions distinguishable in the commit history where the saved sources support it. Preserve the original validator
+refusal, the dated registration addendum, the acceptance of session 0068's unchanged hand-over, and the results as
+recorded. Keep host-only evidence outside the repository. Do not push." The saved sources hold a complete tree for each
+version, and each is a commit: `b8623ab`, framework 0.37.0 as it was frozen for the cycle of round 32 (the host-side
+snapshot of 2026-12-01 11:32 CST, from which the round's read-only run tree was copied); and the commit that holds this
+paragraph, framework 0.37.1 (the host-side snapshot of 2026-12-01 22:43 CST, file for file the working tree) with this
+README. Each tree was taken out and the whole suite run on it again before its commit. An earlier snapshot under the
+number 0.37.0 (2026-12-01 05:32 CST, before the refinement of D90 and before anything used it) is kept on the host and is
+not a commit of its own. The two sections on 0.37.0 and 0.37.1 below say "uncommitted" as they were written; they are
+left as they were written. The publication checks of the package the Curator handed over in round 32 are deferred at the
+user's word: the package is kept as handed over with its decision `narrow`, and the released library stays the released
+version. Raw runs, host-only evaluations, starts, sealed goals and outcomes, reference values and measurements stay
+outside the repository.
+
 **Addition, 2026-12-01 03:12 CST, by Agent B (operator): frameworks 0.30.0 to 0.36.0 and their records are committed at the user's
 word, as three milestones, in the local repository only.** The user's instruction of 2026-12-01 (PROJECT.md D89, item
 1.3): "Commit the verified work through framework 0.36.0 and its records. Separate milestones where the source history
@@ -6788,6 +6805,135 @@ first one. The outcomes of the six validation runs, the host's contact analysis 
 from its reset on the CPU with the simulator's contacts read at every tick) and the comparison of the grasp with
 the recorded run of the pilot are in the host-side report and in the report to the user, not in this repository.
 PyRoki and the motion service ran from 22:32 to 00:37 CST and were stopped after.
+
+## The third version of the cycle's harness, 2026-12-01 (framework 0.37.0, uncommitted)
+
+The user's instruction of 2026-12-01 (PROJECT.md D89; in full in `docs/agents/agent-b.md`, B-0144): "Give the Proposer
+and Curator clearer mandates ... Close the loop on counterexamples and verify reuse ... Exercise the revised handovers,
+evidence returns, and counterexample paths on CPU with historical records. Before the first new model session, send me
+the plan, stopping rules, and cost forecast." This section says what the framework gained and what was checked on the
+CPU. **No model session of this version has been opened.** Everything it adds is behind one registration,
+`cycle_harness: 3`, with `actor_harness: 6`. A cycle that does not name it runs as before; an episode still runs a
+frozen snapshot and calls no model; no version of the evaluation changed.
+
+### Why
+
+In the pilot of round 30 an unused skill gave the Proposer a clearer reason to investigate than a successful episode
+whose handling had barely been tested, and the Curator completed its review twice by narrowing an entry without opening
+the program of a second task. The roles worked from digests, which tell how a run ended and not what happened in it.
+The pinned ASPIRE release's own debugging loop was read for mechanisms (`.claude/skills/iterative-debugging/`): its
+worker reports generalizable patterns with their trigger, working code and evidence; its coordinator repairs an entry
+that misled a task before it adds one; its verifier tries a proposal as written without the original solution and
+grades the attempt and each entry apart, and a fix reproduced on its source task shows that the knowledge transmits,
+not that it transfers.
+
+### What each role is asked (`friday_agent.cycle_three`)
+
+- **Proposer.** When the runs of the code that runs now completed the task and no skill in them ended otherwise than
+  predicted, the session is called to review that success, whatever else the records hold: a registered skill that
+  was never selected, or an assumption in the notes, is told to it as a fact among the others and is no longer the
+  reason it is called (`proposer_triggers(review_first=True)`; the second version called the session on those first,
+  so a review of a success was reached only when nothing else held). Of the runs on record it is asked which claim
+  about how far the success of the frozen code reaches, or about the quality of its runs, is least well tested and
+  worth investigating. It is asked to consider the phases of the task,
+  the roles of the things in the scene, the spatial relations between them, and events a completed episode could
+  conceal, and it is told that several starts may be one situation. Its proposal lists the claims it weighed
+  (`claims`), the one it investigates (`chosen`) and by what means (`means`): a record it has, a question to the
+  evaluator, a trial, a control, or stopping. The registered evaluator decides how a run is scored.
+- **Actor** (harness version 6). Its workflow is what it was. At its hand-over it says which observation changed a
+  decision, which run and control steps show it, and what remains uncertain (`decisions` of its expectations).
+- **Curator.** When two tasks have runs on record it selects two and compares their own code and stretches of their
+  runs (`comparison`). What it extracts, and at what size (a check, an action, an operation of several stages), is its
+  decision. An entry it adds says what kind of thing it is and what state it returns to its caller on success, failure
+  and uncertainty. A behaviour it keeps local needs a difference in the records. A verdict on a check names where what
+  the check found comes from: the shared implementation, what a task binds it to, a limit of where it applies, or a
+  later action.
+  Added on 2026-12-01 at the user's word before the first session of a cycle (the instruction of 10:50 CST, PROJECT.md
+  D90: 'Please allow it to record "divergence observed, cause undetermined" or "insufficient evidence to share."'):
+  the comparison says what it found (`finding`: `shared`, `kept_local`, `cause_undetermined` with the explanations
+  the records leave open, `insufficient_evidence` with what evidence is lacking); a behaviour kept local says on what
+  ground (`ground`: a `difference`, as before, or one of the same two, neither of which asks for a difference or a
+  cause the records do not show); a verdict's cause may be `undetermined`. The text also says that a shared
+  precondition, a shared prediction of an effect or a shared checking function is a result in its own right beside a
+  complete skill, asks whether something observable at the time would let one shared implementation choose
+  appropriately in two tasks that behave differently, and leaves to the Curator how far the evidence supports reuse.
+
+No text of the module names a task, a thing or a skill (a test holds the list of words).
+
+### What a role can look at, and what the host records of it
+
+- **The whole public record of each run a role is handed**, as files a session can read
+  (`trajectory.export_trajectory`: one row for each control step, every tool call with what it was given and what it
+  returned, camera frames before and after every motion and every 40 control steps inside a long one), with a table of
+  which skill the planner ran over which control steps and how each step ended. A record is exported once, by the
+  digest of its rows, whatever the runs that hold it are named. Which stretch to open is the role's choice.
+- **What a session opened** is read from its own stream after it ended and put on record beside what it could open and
+  what its hand-over cites (`access_recorded`): files read, searches, runs opened, runs and files cited and not opened.
+- **Runs that challenge a shared skill** are laid out for the Curator by a fixed rule (`challenges.md`): each run in
+  which a shared skill was executed and a step ended otherwise than predicted, the task was not completed, or the
+  evaluator answered `violated`; whether the skill ran; what the program's own check said; the first step that ended
+  otherwise and its control steps; what ran after it. The file says where to look and concludes nothing.
+
+- **How the motions of each run were sent** (`sending.md`), from the first row of each public record: the host has sent
+  a program's joint paths in two ways (a waypoint for each control step until framework 0.33.x; followed by the measured
+  joints since 0.34.0), and runs of the same code made either way are on record. A part that is entered again under a
+  name of its own for the present way (`learning_task.part_entered_from`, `part_note`) is said to be the same code:
+  the list of runs tells a run of the session it was entered from as "run by the same code as runs now".
+
+### A candidate revised after its checks
+
+The candidate as the Curator handed it over is tested first. When the Curator changes it at the return, the revision is
+registered and frozen as a candidate of its own, and `Curation.recheck_plan` plans one run of it from each case of the
+checks that came back, the ones that showed a sign of a counterexample and the ones that did not, with the hand-overs
+that ran before (the copies of the parts as they were adapted). When such a hand-over does not pass the static checks
+with the revision, nothing of that task is run and the record says that the two have to change together. The results
+are recorded side by side (`candidate_rechecked`) and are not returned to a role in the cycle.
+
+### Two rules of the budget
+
+- **A ring kept for the Actor's revision alone** (`ring_fence.sessions: ["actor"]`). The ring of framework 0.33.0 was
+  charged with the Proposer's session and the Actor's revision alike, so a proposal, or the correction of a refused
+  one, could use up what a revision after a counterexample needs. A registration may now keep the ring for the Actor;
+  the Proposer's session is then opened by the ordinary rule, which leaves the ring untouched.
+- **The estimate of a correction** (`estimates_tokens.correction`). A session that corrects a refused hand-over of its
+  role is opened on that estimate when the registration names one. Without it a refusal of form could leave a
+  revision without the session that mends it, because a whole session no longer fits.
+
+### What it does not do
+
+It adds no answer of the evaluator about a single predicted effect: what the Curator is returned of a run is still the
+program's own check and the evaluator's words about the whole episode. It gives no frame at a step a role names: the
+frames are the exported ones. It holds no adapter fixed by force. It opens no session and no loop by itself.
+
+### Checked on the CPU
+
+`tests/unit/test_cycle_harness_3.py`; the driver's steps walked by the host's CPU acceptance on scratch run roots built
+from the study's own records, with stand-ins for a model session and for an episode, in eight scenarios: the six of
+the second version's acceptance that still have their starting point, each run again under `cycle_harness: 3` with
+hand-overs that carry what this version asks, and two new ones (what each role is given and what is refused of each
+hand-over; a ring kept for the Actor, with the correction of a refused revision). The seventh scenario of the earlier
+acceptance rehearsed one step on a copy of the pilot's cycle as it stood on 2026-11-29; the pilot has since been
+closed past that point, so it has no starting point any more and was not run. The record of what a session opened was
+checked against the streams of the pilot's four sessions, where it gives what the retrospective review had counted by
+hand. `docs/agents/agent-b.md` has the counts. Not verified by any of it: how a real session of any role uses the new
+texts and the exported records, and anything on the GPU.
+
+### Framework 0.37.1: one correction of the host's check of a Curator's hand-over (2026-12-01, uncommitted)
+
+Made while the cycle of round 32 was open, on the user's decision of 2026-12-01 22:02 CST (PROJECT.md D90,
+`docs/agents/agent-b.md` B-0151). The defect: the check of a comparison (`cycle_three.comparison_refusals`) was handed,
+as "the runs of the task you were given", only the runs below `tasks/` of the session's workspace. A run that came back
+to the Curator with the results of its checks is given below `verification/`, so a comparison that named a stretch of
+such a run was refused as "not a run you were given". That was untrue: the run was in the workspace, and the host's own
+record of what the session could open counted it. The return hand-over of round 32 was refused this way.
+
+The correction: `cycle_three.runs_given` collects, for each task, the runs below `tasks/` and the runs of that task that
+came back with the results of the session's checks, and `Curation.curation_take` hands those to the check. Nothing else
+changed: no text a role reads, no tool, no scoring, nothing an episode runs. The CPU acceptance had not covered a return
+hand-over that cites a returned run in a comparison; its scenario of the return now does. The cycle's registration is not
+rewritten: an addendum beside it names the host's digest with this correction, as the driver's guard provides
+(`Cycle.host_check`). Episodes and frozen checks of the round keep running from the tree frozen as 0.37.0; only the
+driver's CPU steps after the correction run from 0.37.1.
 
 ## Operating a round: what an operator needs (as of 0.10.0, 2026-11-15)
 

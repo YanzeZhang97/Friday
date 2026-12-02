@@ -1499,8 +1499,18 @@ a frozen snapshot and calls no model; no version of the evaluation changes.
 - **The development clock's thirty-second round** is in the campaign (the
   operator's safety limits; the user set no window).
 
+Version 0.37.1 (2026-12-01) is one correction of the host's check of a
+Curator's hand-over, made while the cycle of round 32 was open, on the user's
+decision of 2026-12-01 22:02 CST (PROJECT.md D90; the registration of the
+round has an addendum for it). The check of a comparison counted as "the runs
+you were given" only the runs below ``tasks/``; a run that came back to the
+Curator with the results of its checks, below ``verification/``, was refused
+there as "not a run you were given", which was untrue
+(:func:`friday_agent.cycle_three.runs_given`). No text a role reads, no
+tool, no scoring and nothing an episode runs changed.
+
 """
 
-FRAMEWORK_VERSION = "0.37.0"
+FRAMEWORK_VERSION = "0.37.1"
 
 __all__ = ["FRAMEWORK_VERSION"]

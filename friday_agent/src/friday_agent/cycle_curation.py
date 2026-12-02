@@ -271,10 +271,15 @@ class Curation(Core):
                 files = [entry["path"] for entry in self.handover(session).get("files") or ()]
                 last = self.exports([run for run in opened["records"] if (self.public / run).is_dir()])
                 told_tasks = {}
+                # Framework 0.37.1: the runs that came back with the results of its checks are runs it was given, each of its task.
+                came_back = [(curation.get("results") or {}).get(name) or {} for name in opened["returned"]]
+                runs_of = cycle_three.runs_given(
+                    {name: self.handover(session)["records"].get(name) or {} for name in self.handover(session).get("tasks") or {}}, came_back,
+                    returned=sorted(self.handover(session).get("returned_records") or ()), last=last,
+                )
                 for name in self.handover(session).get("tasks") or {}:
                     below = [path for path in files if path.startswith(f"tasks/{name}/")]
-                    runs = {run: last.get(run) for run in (self.handover(session)["records"].get(name) or {})}
-                    told_tasks[name] = {"files": {*below, *[path.removeprefix(f"tasks/{name}/") for path in below]}, "runs": runs}
+                    told_tasks[name] = {"files": {*below, *[path.removeprefix(f"tasks/{name}/") for path in below]}, "runs": runs_of[name]}
                 refusals = cycle_three.comparison_refusals(handed, tasks=told_tasks)
         if self.second and not refusals and not retain:
             # Framework 0.33.0: an entry that is said supported was run by a record the session was given; and the package,

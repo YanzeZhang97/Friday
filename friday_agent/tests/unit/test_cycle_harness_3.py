@@ -163,6 +163,26 @@ def test_a_curator_compares_the_own_code_and_stretches_of_runs_of_two_tasks():
     assert any("has 200 control steps" in line for line in cycle_three.comparison_refusals({"comparison": comparison(intervals=[{"task": "a", "run": "a1", "from_step": 10, "to_step": 500, "shows": "s"}, comparison()["intervals"][1]])}, tasks=TASKS))
 
 
+def test_a_run_that_came_back_with_the_results_of_a_check_is_a_run_of_its_task_the_curator_was_given():
+    # Framework 0.37.1 (the return of round 32): the runs below `verification/` count with those below `tasks/`.
+    results = [
+        {"id": "k1", "runs": [{"name": "back-b", "task": "b", "valid": True}, {"name": "back-other", "task": "z", "valid": True}, {"name": "not-returned", "task": "a", "valid": True}]},
+        {"id": "k2", "route": "existing_evidence"},
+    ]
+    runs = cycle_three.runs_given({"a": {"a1": "/p/a1"}, "b": {"b1": "/p/b1"}, "c": {}}, results, returned=["back-b", "back-other"], last={"a1": 200, "b1": 300, "back-b": 120})
+    assert runs == {"a": {"a1": 200}, "b": {"b1": 300, "back-b": 120}, "c": {}}
+    tasks = {name: {"files": TASKS[name]["files"], "runs": runs[name]} for name in TASKS}
+    cited = comparison(intervals=[comparison()["intervals"][0], {"task": "b", "run": "back-b", "from_step": 5, "to_step": 120, "shows": "t"}])
+    assert cycle_three.comparison_refusals({"comparison": cited}, tasks=tasks) == []
+    # As before: a run that was not given, a stretch past the run's end, and a returned run named under another task.
+    assert cycle_three.comparison_refusals({"comparison": cited}, tasks=TASKS) == ["`comparison.intervals` 2: `back-b` is not a run you were given"]
+    past = comparison(intervals=[comparison()["intervals"][0], {"task": "b", "run": "back-b", "from_step": 5, "to_step": 121, "shows": "t"}])
+    assert cycle_three.comparison_refusals({"comparison": past}, tasks=tasks) == ["`comparison.intervals` 2: `back-b` has 120 control steps; a stretch ends within them"]
+    other = comparison(intervals=[{"task": "a", "run": "back-b", "from_step": 5, "to_step": 120, "shows": "s"}, comparison()["intervals"][1]])
+    assert cycle_three.comparison_refusals({"comparison": other}, tasks=tasks) == ["`comparison.intervals` 1: `back-b` is not a run you were given"]
+    assert cycle_three.runs_given({"a": {"a1": "/p/a1"}}, [], returned=[], last={}) == {"a": {"a1": None}}
+
+
 def test_an_added_entry_says_what_it_is_and_what_it_returns_and_a_local_one_what_difference_keeps_it_local():
     base = {"comparison": comparison()}
     entry = {"skill": "s", "change": "added", "kind": "check", "returns": {"success": "a", "failure": "b", "uncertain": "c"}}
