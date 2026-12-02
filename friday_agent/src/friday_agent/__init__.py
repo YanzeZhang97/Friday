@@ -1462,8 +1462,45 @@ of every episode is unchanged.
 - **The terms.** The cumulative allowance is 35,000,000 tokens (33,000,000
   planned for formal work, 2,000,000 for registered diagnostics), entered as an
   amendment on the same ledger; the development clock's thirty-first round.
+Version 0.37.0 (2026-12-01) is the third version of the harness of a learning
+cycle (``cycle_harness: 3``, with version 6 of the Actor's harness), on the
+user's instruction of 2026-12-01 (PROJECT.md D89: "Give the Proposer and
+Curator clearer mandates ... Close the loop on counterexamples and verify
+reuse"). A cycle that does not name it runs as it did; an episode still runs
+a frozen snapshot and calls no model; no version of the evaluation changes.
+
+- **What each role is asked** (:mod:`friday_agent.cycle_three`): the Proposer,
+  of the runs on record, which claim about generalization or quality is
+  least well tested and worth investigating, with the choice of means left to
+  it (a record it has, a question to the evaluator, a trial, a control, or
+  stopping); the Actor, at its hand-over, which observation changed a
+  decision, which run and stretch of it shows it, and what remains uncertain;
+  the Curator, to select two related tasks and compare their own code and
+  stretches of their runs, to say of an entry it adds what kind of thing it is
+  and what it returns to its caller on success, failure and uncertainty, and
+  to say of a behaviour it keeps local what difference in the records
+  supports that. No text names a task, a thing or a skill.
+- **Stretches of runs**: every role is given the whole public record of each
+  run it is handed as files a session can read
+  (:func:`friday_agent.trajectory.export_trajectory`, exported once for each
+  record), with a table of which skill ran over which control steps.
+- **What a session opened** is read from its own stream after it ended and
+  put on record beside what it could open and what its hand-over cites.
+- **A run that challenges a shared skill** is laid out for the Curator by a
+  fixed rule from the public records and the answers on record: whether the
+  skill ran, what the program's own check said, the first step that ended
+  otherwise than predicted, and what ran after it.
+- **A candidate revised after its checks came back** is frozen apart and run
+  once more from the cases of those checks, with the copies of the parts as
+  they were adapted (:meth:`friday_agent.cycle_curation.Curation.recheck_plan`);
+  the candidate as it was submitted was tested first. Where the revision
+  needs a part to change with it, nothing of that task is run and the record
+  says that the two have to change together.
+- **The development clock's thirty-second round** is in the campaign (the
+  operator's safety limits; the user set no window).
+
 """
 
-FRAMEWORK_VERSION = "0.36.0"
+FRAMEWORK_VERSION = "0.37.0"
 
 __all__ = ["FRAMEWORK_VERSION"]

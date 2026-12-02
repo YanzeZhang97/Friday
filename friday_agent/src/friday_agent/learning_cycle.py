@@ -1898,11 +1898,25 @@ def next_step(state: Mapping[str, Any]) -> dict[str, Any]:
     # sessions of a pass are opened within what the ring still holds and nothing else, and every other session leaves
     # the ring untouched.
     ring = state.get("ring_fence_left")
+    # Framework 0.37.0: a registration may keep the ring for the Actor's revision alone (``ring_fence.sessions: ["actor"]``;
+    # the user, 2026-11-30 and 2026-12-01: 900,000 tokens reserved for Friday's validation). The Proposer's session is then
+    # opened by the ordinary rule, which leaves the ring untouched.
+    ring_kinds = tuple(state.get("ring_fence_kinds") or ("pass_proposer", "pass_actor"))
+
+    # Framework 0.37.0: a session that corrects a refused hand-over of its role is given that hand-over and the refusals, and is
+    # opened on the estimate registered for a correction (``estimates.correction``) when there is one. Without it a refusal of
+    # form could leave a revision without the session that mends it, because a whole session no longer fits.
+    correcting = state.get("correcting")
+
+    def estimate(role: str) -> int:
+        if correcting == role and "correction" in state["estimates"]:
+            return int(state["estimates"]["correction"])
+        return int(state["estimates"][role])
 
     def affordable(role: str, kind: str | None = None) -> bool:
-        if ring is not None and kind in ("pass_proposer", "pass_actor"):
-            return min(ring, state["tokens_left"]) >= state["estimates"][role]
-        return state["tokens_left"] - state["estimates"][role] - later.get(kind, 0) >= state["reserve_tokens"] + (ring or 0)
+        if ring is not None and kind in ring_kinds:
+            return min(ring, state["tokens_left"]) >= estimate(role)
+        return state["tokens_left"] - estimate(role) - later.get(kind, 0) >= state["reserve_tokens"] + (ring or 0)
 
     left = state["sessions_left"]
     if state.get("candidate_awaiting_checks"):
@@ -1934,6 +1948,8 @@ def next_step(state: Mapping[str, Any]) -> dict[str, Any]:
     if proposer and not state.get("proposer_stopped") and state["trials_left"] > 0 and state.get("passes_left", 1) > 0:
         if left["proposer"] > 0 and affordable("proposer", "pass_proposer"):
             trigger = next(name for name in PROPOSER_TRIGGERS if name in proposer)
+            if state.get("review_first") and REVIEW_TRIGGER in proposer:
+                trigger = REVIEW_TRIGGER  # framework 0.37.0: a success is reviewed as such, whatever else the records hold
             return {"step": "session", "role": "proposer", "trigger": trigger, "records": list(proposer[trigger])}
         blocked.append("a trigger of the Proposer holds, and no Proposer session left or affordable")
     curator = state.get("curator_triggers") or {}
@@ -1962,6 +1978,7 @@ def proposer_triggers(
     revised_skills: Sequence[str] = (),
     expectations: Sequence[Mapping[str, Any]] = (),
     review: bool = False,
+    review_first: bool = False,
 ) -> dict[str, list[str]]:
     """The Proposer's triggers that hold, from the records alone, each with the runs (or the source) it rests on.
 
@@ -1985,6 +2002,13 @@ def proposer_triggers(
 
     ``review`` (framework 0.33.0, :data:`REVIEW_TRIGGER`): in the first pass, when the code that runs now has runs on
     record and nothing else holds, the Proposer is given the opportunity to review that success.
+
+    ``review_first`` (framework 0.37.0, the third version of the cycle's harness; the user, 2026-12-01: "An unused
+    skill gave the Proposer a clearer reason to investigate than a successful episode whose handling quality had
+    barely been tested"): in the first pass the review of a success holds whenever the runs of the code that runs now
+    completed the task and no skill in them ended otherwise than predicted, also when a registered skill was never
+    selected or the notes name an assumption. Those then hold beside it, and the fixed rule calls the session on the
+    review (:func:`next_step`): they are facts of the records it is told, not the reason it is called.
     """
     found: dict[str, list[str]] = {}
     if not runs_of_current_code:
@@ -2009,7 +2033,9 @@ def proposer_triggers(
     never = sorted(registered - selected)
     if never or unmet or (notes or "").strip():
         found["untested_assumption"] = [f"registered and never selected: {name}" for name in never] + unmet + (["notes.md of the code that runs now"] if (notes or "").strip() else [])
-    if review and runs_of_current_code and not found:
+    if review_first and runs_of_current_code and "contradicted_prediction" not in found and "task_not_completed" not in found:
+        found[REVIEW_TRIGGER] = list(runs_of_current_code)
+    elif review and runs_of_current_code and not found:
         found[REVIEW_TRIGGER] = list(runs_of_current_code)
     return found
 
@@ -2082,6 +2108,9 @@ STEPS = (
     # Framework 0.33.1: what the independent round left of its allocation, released to the rest of the cycle; and a candidate the
     # Curator revised after the adaptations of the cycle, which awaits validation.
     "ring_fence_released", "candidate_awaiting_validation",
+    # Framework 0.37.0, the third version of the cycle's harness: what a session could open, opened and cited; the runs that
+    # challenge a shared skill as they were laid out for the Curator; and the recheck of a candidate revised after its checks.
+    "access_recorded", "challenges_given", "recheck_planned", "recheck_run", "recheck_not_run", "candidate_rechecked",
     # Framework 0.33.2: answers about quality that a hand-over of the Curator left undelivered, and their return to it.
     "answers_to_return", "answers_returned",
 )
@@ -2126,7 +2155,7 @@ class CycleLog:
 # ----------------------------------------------------------------------------------- the frozen harness
 def harness_record(
     *, campaign: Mapping[str, Any], actor: Mapping[str, Any], operations: Operations, limits: Mapping[str, Any], criteria: Mapping[str, Any], host: Mapping[str, Any] | None = None,
-    quality: bool = False, scope: bool = False, second: bool = False, requests: int = 0,
+    quality: bool = False, scope: bool = False, second: bool = False, requests: int = 0, third: bool = False,
 ) -> dict[str, Any]:
     """What is frozen of the three roles before formal collection, with one digest over all of it.
 
@@ -2227,6 +2256,18 @@ def harness_record(
         }
         told["counterexample_signs"] = list(COUNTEREXAMPLE_SIGNS)
         told["returned_of_a_check_run"] = {"the_programs_own_check": ["selected", "executed", "verified", "otherwise_than_predicted"], "the_independent_evaluator": ["completed", "principle_1", "principle_2"]}
+    if third:
+        # Framework 0.37.0: the third version builds on the second; what it adds is recorded by the module that holds it.
+        from friday_agent import cycle_three
+
+        if not second:
+            raise ValueError("the third version of the cycle's harness builds on the second")
+        told["cycle_harness"] = 3
+        told["third"] = cycle_three.record()
+        told["roles"]["proposer"]["task_text_for_a_review_of_a_success_with_the_third_version_sha256"] = _sha(cycle_three.proposer_text(
+            proposer_text(operations=operations, records=("<run>",), covered={"<run>": "<scene>"}, trigger=REVIEW_TRIGGER, trials_left=0, **stand_in)
+        ))
+        told["roles"]["curator"]["task_text_with_the_third_version_sha256"] = _sha(cycle_three.curator_text(curator))
     return {**told, "sha256": _sha(json.dumps(told, sort_keys=True, ensure_ascii=False))}
 
 
@@ -2292,6 +2333,10 @@ def prepare_proposer(
     bounds: Mapping[str, Mapping[str, Sequence[Sequence[float]]]] | None = None,
     asking: str | None = None,
     answers: Sequence[Mapping[str, Any]] | None = None,
+    third: bool = False,
+    trajectory_cache: Path | str | None = None,
+    part_note: str | None = None,
+    also: Sequence[str] = (),
 ) -> dict[str, Any]:
     """Write the workspace of one Proposer session and the host's record of what it was handed.
 
@@ -2377,6 +2422,17 @@ def prepare_proposer(
         cases=None if cases is None else dict(selectable or {}), retained=retained, expectations=expectations is not None, scope=traces is not None, quality=quality,
         second=second, bounds=bounds, asking=asking,
     )
+    if third:
+        # Framework 0.37.0 (the third version of the cycle's harness): what a success has and has not tested, and the whole
+        # public record of each run on record as files a session can read.
+        from friday_agent import cycle_three
+
+        if not second or trajectory_cache is None:
+            shutil.rmtree(workspace)
+            raise ValueError("the third version of the cycle's harness builds on the second and gives the exported records of the runs")
+        text = cycle_three.proposer_text(text, also=also if trigger == REVIEW_TRIGGER else ())
+        cycle_three.give_runs(list(records), trajectory_cache, workspace / cycle_three.TRAJECTORIES_DIR)
+        (workspace / cycle_three.SENDING_FILE).write_text(cycle_three.sending_text({"the runs on record": {name: cycle_three.followed(source) for name, source in records.items()}}, note=part_note), encoding="utf-8")
     (workspace / "task.md").write_text(text, encoding="utf-8")
     found = leaks(workspace, forbidden)
     if found:
@@ -2394,6 +2450,8 @@ def prepare_proposer(
     }
     if second:
         told.update(cycle_harness=2, bounds=None if bounds is None else {start: dict(listed) for start, listed in bounds.items()}, quality_answers_told=list(answers or ()), asking=asking is not None)
+    if third:
+        told.update(cycle_harness=3, trajectories_given=sorted(records))
     _private_json(session_dir / "handover.json", told)
     return told
 
@@ -2430,6 +2488,10 @@ def prepare_curator(
     proposals: Mapping[str, Any] | None = None,
     adapters: str | None = None,
     answers_back: int = 0,
+    third: bool = False,
+    trajectory_cache: Path | str | None = None,
+    challenges: str | None = None,
+    part_note: str | None = None,
 ) -> dict[str, Any]:
     """Write the workspace of one Curator session and the host's record of what it was handed.
 
@@ -2530,6 +2592,24 @@ def prepare_curator(
         limits=limits, returned=returned, used_ids=used_ids, triggers=triggers, local=awaiting, retained=retained, quality=quality,
         second=second, asking=asking, **({"answers_back": answers_back} if answers_back else {}),
     )
+    if third:
+        # Framework 0.37.0 (the third version of the cycle's harness): the comparison of two tasks, the whole public record
+        # of each run as files a session can read, and the runs that challenge a shared skill laid out by a fixed rule.
+        from friday_agent import cycle_three
+
+        if not second or trajectory_cache is None:
+            shutil.rmtree(workspace)
+            raise ValueError("the third version of the cycle's harness builds on the second and gives the exported records of the runs")
+        text = cycle_three.curator_text(text, comparing=sum(1 for task in tasks.values() if task["records"]) >= 2)
+        for name, task in tasks.items():
+            cycle_three.give_runs(list(task["records"]), trajectory_cache, workspace / "tasks" / name / cycle_three.TRAJECTORIES_DIR)
+        if verification and verification.get("records"):
+            cycle_three.give_runs(list(verification["records"]), trajectory_cache, workspace / "verification" / cycle_three.TRAJECTORIES_DIR)
+        (workspace / cycle_three.CHALLENGES_FILE).write_text(challenges or cycle_three.challenges_text(()), encoding="utf-8")
+        sent = {name: {run: cycle_three.followed(source) for run, source in task["records"].items()} for name, task in tasks.items()}
+        if verification and verification.get("records"):
+            sent["the runs of the checks that came back"] = {run: cycle_three.followed(source) for run, source in verification["records"].items()}
+        (workspace / cycle_three.SENDING_FILE).write_text(cycle_three.sending_text(sent, note=part_note), encoding="utf-8")
     (workspace / "task.md").write_text(text, encoding="utf-8")
     found = leaks(workspace, forbidden)
     if found:
@@ -2547,6 +2627,8 @@ def prepare_curator(
     }
     if second:
         told.update(cycle_harness=2, quality_answers_told=list(answers or ()), history_bytes=len((development_history or "").encode("utf-8")), proposals_given=sorted(proposals or {}), asking=asking is not None)
+    if third:
+        told.update(cycle_harness=3, trajectories_given={name: sorted(task["records"]) for name, task in tasks.items()}, challenges_bytes=len((challenges or "").encode("utf-8")))
     _private_json(session_dir / "handover.json", told)
     return told
 

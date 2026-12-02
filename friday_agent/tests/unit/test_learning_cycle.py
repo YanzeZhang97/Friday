@@ -302,7 +302,7 @@ def test_version_2_of_the_actors_harness_adds_the_users_sentence_to_a_new_task_a
     three = transfer_round.actor_harness(3)
     assert three["new_task_text_sha256"] == two["new_task_text_sha256"] and three["revision_text_sha256"] != two["revision_text_sha256"]
     with pytest.raises(ValueError, match="versions"):
-        transfer_round.actor_harness(6)       # framework 0.32.0 added version 4 (test_actor_harness_v4.py), 0.33.0 version 5 (test_cycle_harness_2.py)
+        transfer_round.actor_harness(7)       # framework 0.32.0 added version 4 (test_actor_harness_v4.py), 0.33.0 version 5 (test_cycle_harness_2.py), 0.37.0 version 6 (test_cycle_harness_3.py)
 
 
 def test_starts_the_host_set_up_are_not_said_to_be_as_the_benchmark_sets_them(tmp_path):

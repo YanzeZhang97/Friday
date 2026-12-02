@@ -159,6 +159,49 @@ class Core:
         """
         return int(self.reg().get("cycle_harness", 1)) >= 2
 
+    @property
+    def third(self) -> bool:
+        """Whether the cycle is registered with the third version of the cycle's harness (framework 0.37.0, ``cycle_harness: 3``).
+
+        It builds on the second: what each role is asked of the records, the whole public record of each run as files
+        a session can read, and the host's record of what a session opened (:mod:`friday_agent.cycle_three`).
+        """
+        return int(self.reg().get("cycle_harness", 1)) >= 3
+
+    @property
+    def export_cache(self) -> Path:
+        """Where the exported public records are kept: the registered directory of the host (`export_cache`), or the cycle's own."""
+        named = self.reg().get("export_cache")
+        return Path(named) if named else self.cycle / "exports"
+
+    def exports(self, runs: Sequence[str]) -> dict[str, int]:
+        """Export the public record of each of ``runs`` once (CPU; made from the public record alone) and tell its last control step."""
+        from friday_agent import cycle_three
+
+        return cycle_three.export_runs({run: self.public / run for run in runs}, self.export_cache, workers=int(self.reg().get("export_workers", 8)))
+
+    def access(self, session: str, role: str, handed: Any, runs: Sequence[str] | Mapping[str, str]) -> dict[str, Any] | None:
+        """Put on record what a session could open, what it opened and what its hand-over cites (the third version of the harness).
+
+        ``runs``: the runs the session was given, by the names it was given them under. Read from the session's own
+        stream after it ended; None when the session left no stream (a stand-in session of an acceptance run).
+        """
+        from friday_agent import cycle_three
+
+        directory = development._session_dir(self.where(), session)
+        record = json.loads((directory / "session.json").read_text(encoding="utf-8")) if (directory / "session.json").is_file() else {}
+        stream = record.get("stream")
+        if not stream or not Path(stream).is_file():
+            return None
+        files = [entry["path"] for entry in self.handover(session).get("files") or ()]
+        told = cycle_three.access_record(files=files, reads=cycle_three.tool_reads(stream), handed=handed, runs=sorted(runs))
+        (self.cycle / "access").mkdir(exist_ok=True)
+        (self.cycle / "access" / f"{session}.json").write_text(json.dumps(told, indent=1, sort_keys=True), encoding="utf-8")
+        opened, cited = told["opened"], told["cited"]
+        self.log().add("access_recorded", chosen_by="host", session=session, role=role, could_open=told["could_open"], files_opened=len(opened["files"]), reads=opened["reads"], by_kind=opened["by_kind"],
+                       runs_opened=opened["runs"], searches=len(opened["searches"]), runs_cited=cited["runs"], runs_cited_and_not_opened=cited["runs_cited_and_not_opened"], files_cited_and_not_opened=cited["files_cited_and_not_opened"])
+        return told
+
     def part_of(self, state: Mapping[str, Any], task: str) -> str:
         """The session whose hand-over is the part of a task that runs now: the learning task's, a part this cycle
         published for another task (framework 0.33.0), or the one the registration names."""
@@ -557,7 +600,7 @@ class Core:
             # Framework 0.33.0: a session of the independent round is stopped at what its ring still holds; every other session
             # at what formal work holds above the ring. Once the ring is released (0.33.1) the ordinary rule below holds.
             opened = state.get("open_session") or {}
-            of_the_round = opened.get("role") in ("proposer", "actor") and opened.get("trigger") not in ("curator_request", "adaptation_to_a_candidate")
+            of_the_round = opened.get("role") in self.ring_roles() and opened.get("trigger") not in ("curator_request", "adaptation_to_a_candidate")
             return room - (min(allowance, ring["left"], room) if of_the_round else min(allowance, max(0, room - ring["left"])))
         if not self.reg().get("study"):
             return max(0, room - allowance)
@@ -571,6 +614,19 @@ class Core:
         usage = json.loads(path.read_text(encoding="utf-8")).get("usage") if path.is_file() else None
         return int(budget_tokens(usage)) if usage else 0
 
+    def ring_roles(self) -> tuple[str, ...]:
+        """The roles whose sessions of a pass are charged to the ring: the Proposer and the Actor, or those the registration names.
+
+        Framework 0.37.0 (``ring_fence.sessions``): a ring kept for the Actor's revision alone leaves the Proposer's
+        session to the ordinary rule, so that a proposal, or the correction of a refused one, cannot use up what a
+        revision after a counterexample needs.
+        """
+        named = (self.reg().get("ring_fence") or {}).get("sessions")
+        roles = tuple(named) if named else ("proposer", "actor")
+        if not roles or any(role not in ("proposer", "actor") for role in roles):
+            raise Refused("`ring_fence.sessions` names the Proposer, the Actor, or both")
+        return roles
+
     def ring(self, state: Mapping[str, Any]) -> dict[str, int] | None:
         """The allocation ring-fenced for the independent Proposer round and a revision by the Actor; None when the registration names none.
 
@@ -581,9 +637,10 @@ class Core:
         told = self.reg().get("ring_fence")
         if not told:
             return None
+        roles = self.ring_roles()
         spent = sum(
             self.session_tokens(str(entry["session"])) for entry in self.log().entries()
-            if entry["step"] == "trigger" and ((entry.get("role") == "proposer" and entry.get("trigger") != "curator_request") or (entry.get("role") == "actor" and entry.get("trigger") != "adaptation_to_a_candidate"))
+            if entry["step"] == "trigger" and entry.get("role") in roles and ((entry.get("role") == "proposer" and entry.get("trigger") != "curator_request") or (entry.get("role") == "actor" and entry.get("trigger") != "adaptation_to_a_candidate"))
         )
         left = max(0, int(told["tokens"]) - spent)
         if state.get("ring_released"):
@@ -617,7 +674,7 @@ class Core:
         proposer = learning_cycle.proposer_triggers(
             traces=told, runs_of_current_code=self.current_runs(state), notes=notes.read_text(encoding="utf-8") if notes is not None and notes.is_file() else None,
             second_pass=state["passes"] >= 1, revised_skills=state.get("revised_skills", []), expectations=state.get("expectations") or (),
-            questions=[item["question"] for item in state.get("questions") or ()], review=self.second,
+            questions=[item["question"] for item in state.get("questions") or ()], review=self.second, review_first=self.third,
         )
         shared = sorted(skill_package.shared_entries(self.published_dir(state)))
         curator = {} if state.get("curation_closed") else learning_cycle.curator_triggers(
@@ -645,6 +702,10 @@ class Core:
             "tokens_left": self.tokens_left(), "reserve_tokens": registered["reserve_tokens"] + self.fence(),
             "estimates": registered["estimates_tokens"], "later": later,
         }
+        if self.third and state.get("last_refused"):
+            found["correcting"] = state["last_refused"]["role"]
+        if self.third:
+            found["review_first"] = True
         if registered.get("ring_fence"):
             # The ring is kept while the independent round is open. When the round is over what it did not use is released:
             # the state then names no ring, and every session is opened by the ordinary rule.
@@ -652,6 +713,7 @@ class Core:
             found["independent_round_over"] = over
             if not over:
                 found["ring_fence_left"] = self.ring(state)["left"]
+                found["ring_fence_kinds"] = [f"pass_{role}" for role in self.ring_roles()]
         return found
 
     def next_step(self, state: Mapping[str, Any] | None = None) -> dict[str, Any]:
@@ -660,6 +722,10 @@ class Core:
             return {"step": "runs", "runs": [run["name"] for run in state["to_run"]]}
         if state.get("refusals"):
             return {"step": "stop", "why": ["the host refused a step: " + "; ".join(state["refusals"])]}
+        if self.third and state.get("awaiting_validation") and not state["awaiting_validation"].get("rechecked"):
+            # Framework 0.37.0 (the user, 2026-12-01): "Test the submitted candidate as written first. Freeze any revision
+            # separately and recheck the counterexample and earlier passing controls."
+            return {"step": "recheck", "package": state["awaiting_validation"]["package"], "why": "the Curator revised the candidate after its checks came back: the revision is frozen apart and run from the cases of those checks"}
         if state.get("awaiting_validation"):
             # Framework 0.33.1 (the user, 2026-11-29 19:36): "If it produces a revised candidate at that point, mark that version as
             # awaiting validation and bring me the evidence and estimate before a second pair of adaptations."
@@ -752,11 +818,20 @@ class Core:
     def task_records(self, state: Mapping[str, Any], *, kinds: Sequence[str] | None = None) -> dict[str, str]:
         """The valid runs of the learning task a role is handed, oldest first, each with one line on its scene and its code."""
         current = (state["part"], self.published_label(state))
+        # Framework 0.37.0: a part entered again under a name of its own (`learning_task.part_entered_from`) is the same code
+        # as the session it was entered from; a run of that session with the same library is told as such.
+        entered_from = self.reg()["learning_task"].get("part_entered_from") if self.third else None
+        same_code = (entered_from, self.published_label(state)) if entered_from and state["part"] == self.reg()["start"].get("part") else None
         found = {}
         for run, info in state["runs"].items():
             if info["task"] != self.task or not info["valid"] or (kinds is not None and info["kind"] not in kinds):
                 continue
-            found[run] = info["scene"] + ("; run by the code that runs now" if (info["session"], info["package"]) == current else "; run by code that has since been revised or by another version of the library")
+            if (info["session"], info["package"]) == current:
+                found[run] = info["scene"] + "; run by the code that runs now"
+            elif same_code is not None and (info["session"], info["package"]) == same_code:
+                found[run] = info["scene"] + f"; run by the same code as runs now, under the session it was written in ({entered_from}); `sending.md` says how the motions of each run were sent"
+            else:
+                found[run] = info["scene"] + "; run by code that has since been revised or by another version of the library"
         return found
 
     def skill_guide_text(self) -> str:
@@ -815,6 +890,10 @@ class Core:
                 "second": True, "bounds": self.operation_bounds(), "answers": self.answers_for(state, {run: run for run in records}),
                 "asking": self.asking(runs="those of `records/`", next_runs=None if request else "the runs the host makes from the trials you propose"),
             }
+        if self.third:
+            self.exports(list(records))
+            more.update(third=True, trajectory_cache=self.export_cache, part_note=self.reg()["learning_task"].get("part_note"),
+                        also=[name for name in learning_cycle.PROPOSER_TRIGGERS if name in told["proposer_triggers"] and name != learning_cycle.REVIEW_TRIGGER])
         handed = learning_cycle.prepare_proposer(
             workspace=development._workspace(places, session), session_dir=development._session_dir(places, session), session=session,
             language=registered["learning_task"]["language"], operations=self.operations(),
@@ -841,8 +920,12 @@ class Core:
         registered = self.reg()
         kind = "curator_return" if role == "curator" and self.handover(session)["trigger"] == "verification_results" else role
         led = self.ledger()
+        estimate = registered["estimates_tokens"][kind]
+        if self.third and self.handover(session).get("refusals_told") and "correction" in registered["estimates_tokens"]:
+            # Framework 0.37.0: a session that corrects a refused hand-over is charged against the estimate of a correction.
+            estimate = registered["estimates_tokens"]["correction"]
         told = learning_cycle.run_role(
-            self.where(), self.campaign(), session=session, role=role, ledger=led, estimate_tokens=registered["estimates_tokens"][kind],
+            self.where(), self.campaign(), session=session, role=role, ledger=led, estimate_tokens=estimate,
             wall_clock_s=registered["wall_clock_s"][role], stop_margin_tokens=self.stop_margin(kind),
         )
         return {key: told.get(key) for key in ("session", "role", "status", "reasons", "usage", "model_reported", "effort_sent", "reconciled", "handed_over")}
@@ -859,6 +942,13 @@ class Core:
         records = self.task_records(state)
         left = told["verification_trials_left"] if for_check else told["trials_left"]
         refusals = unread or learning_cycle.proposal_refusals(handed, operations=self.operations(), records=list(records), trials_left=left, cases=opened.get("selectable"))
+        if self.third:
+            from friday_agent import cycle_three
+
+            self.access(session, "proposer", handed, list(records))
+            if not refusals and not for_check:
+                # Framework 0.37.0: which claim is least well tested, and by what means the proposal investigates it.
+                refusals = cycle_three.claims_refusals(handed, records=self.exports(list(records)), requested=(self.out_dir(session) / quality_feedback.REQUESTS_FILE).is_file())
         if not refusals:
             # Framework 0.33.0: what the session asks about quality is read with its proposal, and refused with it when it is not in form.
             refusals = self.quality_take(state, session, "proposer", names={run: run for run in records}, ahead=None if for_check else {"proposer": session})
@@ -1050,6 +1140,8 @@ echo "$(date '+%T') {name} done"
                 if run["kind"] == "check":
                     why = "the run was not valid and is made once more; nothing of it is read" if retried else "the run made again was not valid either; nothing of it is read" if run["attempt"] > 1 else "the run was not valid; nothing of it is read"
                     state["curation"]["results"][run["check"]].setdefault("runs", []).append({"name": name, "task": task, "case": run["case"], "scene": info["scene"], "version": run["version"], "valid": False, "why_not_valid": why})
+                if run["kind"] == "recheck" and not retried:
+                    state["awaiting_validation"]["recheck"]["not_run"].append({"task": task, "case": run["case"], "of": run["of"], "why": "the run of the revised candidate was not valid; nothing of it is read", "run": name})
                 if retried:
                     retry = {**run, "name": f"{name}-r{run['attempt'] + 1}", "attempt": run["attempt"] + 1, "retry_of": name}
                     left.append(retry)
@@ -1067,6 +1159,13 @@ echo "$(date '+%T') {name} done"
                 state["curation"]["results"][run["check"]].setdefault("runs", []).append(self.check_run_told(state, name, run["check"], version=run["version"]))
             elif run["kind"] == "baseline":
                 log.add("host_input", chosen_by="host", what="a run of the code that runs now from a development start as it is, registered before the cycle", run=name, case=run["case"], valid=True)
+            elif run["kind"] == "recheck":
+                # Framework 0.37.0: a run of the revised candidate from a case of the checks that came back, beside the run of the
+                # candidate as it was submitted.
+                told = self.check_run_told(state, name, run["check"], version="candidate")
+                told.update(version="revised", of=run["of"], signs_before=run["signs_before"], part=f"the hand-over of session {run['parent']} with the revised candidate (session {run['session']})")
+                state["awaiting_validation"]["recheck"]["runs"].append(told)
+                log.add("recheck_run", chosen_by="rule", evidence=[run["of"]], run=name, of=run["of"], check=run["check"], case=run["case"], task=task, valid=True)
             elif run["kind"] == "publication":
                 log.add("publication_run", chosen_by="rule", run=name, version=run["version"], case=run["case"], task=task, valid=True, slot=run.get("slot"))
         state["to_run"] = left
@@ -1173,6 +1272,19 @@ echo "$(date '+%T') {name} done"
             verification["unreturned"] += verification["to_run"]
             verification["to_run"] = []
             self.entry_statuses(state)
+        waiting = state.get("awaiting_validation")
+        if self.third and waiting and waiting.get("recheck") is not None and not waiting.get("rechecked"):
+            # Framework 0.37.0: what the revised candidate did from the cases of the checks, beside the candidate as it was submitted.
+            waiting["rechecked"] = True
+            before = {item["name"]: item for item in waiting["tested"]["runs"]}
+            sides = []
+            for told in waiting["recheck"]["runs"]:
+                signs = learning_cycle.counterexample_signs(completed=bool(told["completed"]), contradicted=bool(told["contradicted"]), answers=[word for word in (told.get("quality") or {}).values()])
+                sides.append({"task": told["task"], "case": told["case"], "check": before[told["of"]]["check"], "submitted": told["of"], "signs_submitted": before[told["of"]]["signs"], "revised": told["name"], "signs_revised": signs,
+                              "skill_revised": told["skill"]})
+            waiting["recheck"]["sides"] = sides
+            self.log().add("candidate_rechecked", chosen_by="rule", evidence=[side["revised"] for side in sides], package=waiting["package"], revises=waiting["revises"], sides=sides, not_run=waiting["recheck"]["not_run"],
+                           what="the revised candidate, frozen apart, was run from the cases of the checks that came back; the copies of the parts are the ones adapted to the candidate before the change")
         handed = state.get("expectations_handed")
         if handed is not None and state.get("tests_unseen"):
             pairs = self.pairs(state)
@@ -1260,6 +1372,9 @@ echo "$(date '+%T') {name} done"
             answers_file = self.cycle / "quality" / f"{session}.md"
             answers_file.write_text(quality_feedback.answers_text(self.answers_for(state, names)), encoding="utf-8")
             command += ["--quality-answers", str(answers_file)]
+        if harness >= 6:
+            self.exports(handed_runs)
+            command += ["--trajectory-cache", str(self.export_cache)]
         for look, record in sorted(looks.items()):
             command += ["--look", f"{look}:{record}"]
         for run in handed_runs:
@@ -1307,6 +1422,8 @@ echo "$(date '+%T') {name} done"
             raise Refused("the second version of the cycle's harness is registered with version 5 of the Actor's harness, which tells the same two principles and the same request about quality")
         if harness >= 5 and not self.second:
             raise Refused("version 5 of the Actor's harness is registered with the second version of the cycle's harness (`cycle_harness: 2`): the three roles are told the same principles")
+        if self.third != (harness >= 6):
+            raise Refused("the third version of the cycle's harness (`cycle_harness: 3`) is registered with version 6 of the Actor's harness, and that version with no other: the three roles are given the same kind of record")
         now = quality_principles.record(PRINCIPLES_OF_HARNESS[harness])
         if named.get("version") != now["version"] or named.get("sha256") != now["sha256"]:
             raise Refused(
@@ -1429,6 +1546,15 @@ echo "$(date '+%T') {name} done"
             if opened.get("harness", 1) >= 3 and not adaptation:
                 handed_expectations, unread = learning_cycle.read_hand_over(out, learning_cycle.EXPECTATIONS_FILE)
                 refusals = unread or learning_cycle.expectation_refusals(handed_expectations, revised_skills=revised if runs_changed else [], **({"said": True, "runs": sorted(known)} if self.second else {}))
+                if self.third and not refusals:
+                    # Framework 0.37.0: which observation changed a decision, which run and stretch of it shows it, what remains uncertain.
+                    from friday_agent import cycle_three
+
+                    last = self.exports(list(known.values()))
+                    given = [entry["path"] for entry in self.handover(session).get("files") or ()]
+                    refusals = cycle_three.decisions_refusals(handed_expectations, runs={handed_as: last[run] for handed_as, run in known.items()}, files=given, changed=runs_changed)
+        if self.third:
+            self.access(session, "actor", handed_expectations, sorted(known))
         if not refusals:
             refusals = self.quality_take(state, session, "actor", names=known, ahead={"session": session})
         if refusals:

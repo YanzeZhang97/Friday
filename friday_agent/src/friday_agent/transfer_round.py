@@ -143,9 +143,22 @@ EVIDENCE_DIR = "evidence"
 #      revision is given the look at the start of each run of a trial it is handed, and says of each change which runs
 #      motivated it and what it predicts (`evidence` and `predicts` of an expectation). An adaptation is told that it
 #      hands over a copy, that the part that runs now is kept, and that the host records what the copy changes.
-ACTOR_HARNESS_VERSIONS = (1, 2, 3, 4, 5)
+#   6: framework 0.37.0 (the user's instruction of 2026-12-01, PROJECT.md D89), with the third version of the cycle's
+#      harness: "Preserve the existing execution and revision workflow. At handover, ask which observation changed a
+#      decision, which run or interval shows it, and what remains uncertain. Give the Actor its permitted records and
+#      feedback." Everything of version 5 as it is. A revision is also given the whole public record of each run it is
+#      handed as files a session can read (`trajectories/`), and its expectations carry the list `decisions`.
+ACTOR_HARNESS_VERSIONS = (1, 2, 3, 4, 5, 6)
 # The version of the quality principles each version of the harness tells (:data:`friday_agent.quality_principles.VERSIONS`).
-PRINCIPLES_OF_HARNESS = {4: 1, 5: 2}
+PRINCIPLES_OF_HARNESS = {4: 1, 5: 2, 6: 2}
+
+
+def sixth_text(text: str) -> str:
+    """What both sessions of a second preparation are told, with what version 6 of the Actor's harness adds to it."""
+    from friday_agent import cycle_three
+
+    text = cycle_three._after_line(text, f"- `{EVIDENCE_DIR}/`: one digest", cycle_three.actor_given(EVIDENCE_DIR))
+    return cycle_three.actor_expectations(text)
 CATALOG_SENTENCE = "Inspect the supplied skill catalog, which may be empty, and decide which entries, if any, to register."
 GUARANTEE = "You receive no target-task execution feedback during preparation. Your submission will be frozen before its first scored run."
 QUALITY_BY_PHASE = (
@@ -656,7 +669,7 @@ def actor_harness(version: int) -> dict[str, Any]:
     def revised(**more: Any) -> str:
         return as_second(
             friday_text(
-                common=second_text(looks={"<look>": ("<file>",)}, earlier_runs=("<run>",), development=version >= 2, expectations=version >= 3, pairs=version >= 3, **more, **values, **own, **fifth),
+                common=(sixth_text if version >= 6 else str)(second_text(looks={"<look>": ("<file>",)}, earlier_runs=("<run>",), development=version >= 2, expectations=version >= 3, pairs=version >= 3, **more, **values, **own, **fifth)),
                 package_files=("<file>",), examples={"<task>": "<instruction>"}, notes=("<notes>",), perception="<perception>", harness=version if version >= 4 else 1,
                 catalog_sentence=False,
             ),
@@ -880,8 +893,13 @@ def prepare(
     preferences: Sequence[str] = (),
     quality_requests: int | None = None,
     quality_answers: str | None = None,
+    trajectory_cache: Path | str | None = None,
 ) -> dict[str, Any]:
     """Write the workspace of one preparation session and the host's record of what it was handed.
+
+    ``trajectory_cache`` (version 6 of the Actor's harness, framework 0.37.0): the host's directory of exported public
+    records (:func:`friday_agent.cycle_three.export_runs`), from which a second preparation is given the whole record
+    of each run of ``evidence/`` under the name the run is handed by (``second["records"]``: that name to the run's).
 
     ``quality_requests`` and ``quality_answers`` (version 5 of the Actor's harness, framework 0.33.0): how many
     requests about quality a hand-over may make, which the text says with the form of a request
@@ -925,6 +943,7 @@ def prepare(
     # them, in a preparation and in a revision alike and for every task.
     fourth = actor_harness >= 4 and method == "friday"
     fifth = actor_harness >= 5 and method == "friday"
+    sixth = actor_harness >= 6 and method == "friday" and second is not None
     if fifth != (quality_requests is not None) or (quality_answers is not None and not fifth):
         raise ValueError("version 5 of the Actor's harness, and no other, says how many requests about quality a hand-over may make")
     principles: bool | int = PRINCIPLES_OF_HARNESS[actor_harness] if fourth else False
@@ -975,6 +994,13 @@ def prepare(
             asking=asking,
             fifth=fifth,
         )
+        if sixth:
+            from friday_agent import cycle_three
+
+            if not second.get("expectations") or trajectory_cache is None or "records" not in second:
+                raise ValueError("version 6 of the Actor's harness gives a revision the exported records of its runs and asks for its expectations")
+            common = sixth_text(common)
+            cycle_three.give_runs(dict(second["records"]), trajectory_cache, workspace / cycle_three.TRAJECTORIES_DIR)
         if fifth:
             (workspace / quality_feedback.ANSWERS_FILE).write_text(quality_answers if quality_answers is not None else quality_feedback.answers_text(()), encoding="utf-8")
         if second.get("pairs") is not None:
@@ -1077,6 +1103,8 @@ def prepare(
         text = as_second(text, runs_before=len(second["evidence"]))
     if fifth:
         told["quality_requests_at_a_hand_over"] = int(quality_requests)
+    if sixth:
+        told["trajectories_given"] = dict(second["records"])
     if refusals:
         if previous_out is None:
             raise ValueError("a session that corrects a refused hand-over is given that hand-over")
@@ -1146,6 +1174,7 @@ def main(arguments: list[str] | None = None) -> int:
     parser.add_argument("--expectations", action="store_true", help="with --development (harness 3): the session hands over what it expects of its changes")
     parser.add_argument("--pairs", type=Path, help="with --development (harness 3): a text file with the matched runs side by side")
     parser.add_argument("--constructed-starts", action="store_true", help="the starts that count are set up by the host, not all as the benchmark sets them")
+    parser.add_argument("--trajectory-cache", type=Path, help="with --actor-harness 6, a second preparation: the host's directory of exported public records, by the name of each run")
     parser.add_argument("--quality-requests", type=int, help="with --actor-harness 5: how many requests about quality a hand-over may make")
     parser.add_argument("--quality-answers", type=Path, help="with --actor-harness 5, a second preparation: a text file with the answers on record about the runs the session is given")
     parser.add_argument("--package-of-examples", help="friday: the label of the package the examples were handed over with, when --package is another version of the library")
@@ -1240,6 +1269,7 @@ def main(arguments: list[str] | None = None) -> int:
             "previous": development._session_dir(where, options.previous_session) / "actor_out",
             "evidence": {name: where.public / record for name, record, _ in earlier},
             "feedback": {name: done == "completed" for name, _, done in earlier},
+            "records": {name: record for name, record, _ in earlier},
         }
         if options.development:
             second["development"] = True
@@ -1275,6 +1305,7 @@ def main(arguments: list[str] | None = None) -> int:
         unavailable_tools=None if options.unavailable_tools is None else json.loads(options.unavailable_tools.read_text(encoding="utf-8")),
         quality_requests=options.quality_requests,
         quality_answers=None if options.quality_answers is None else options.quality_answers.read_text(encoding="utf-8"),
+        trajectory_cache=options.trajectory_cache,
     )
     print(json.dumps({key: told[key] for key in ("session", "method", "workspace", "hands_over")} | {"files": len(told["files"]), "bytes": sum(entry["bytes"] for entry in told["files"])}, indent=1))
     return 0

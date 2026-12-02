@@ -118,7 +118,7 @@ class Cycle(Curation):
             campaign=self.campaign(), actor=actor_harness(int(registered.get("actor_harness", 3))), operations=self.operations(), limits=registered["limits"],
             criteria=registered["scoring"]["criteria"], host=self.host_record_now(),
             quality=self.principles() is not None, scope=bool(registered.get("scope_comparison")),
-            **({"second": True, "requests": self.requests_limit()} if self.second else {}),
+            **({"second": True, "requests": self.requests_limit()} if self.second else {}), **({"third": True} if self.third else {}),
         )
 
     def open_cycle(self) -> dict[str, Any]:

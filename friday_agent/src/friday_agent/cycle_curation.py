@@ -184,6 +184,19 @@ class Curation(Core):
                 "adapters": adapter_record.text(adapters, executed=executed) if (returning and adapters) else None,
                 "answers_back": answers_back,
             }
+        if self.third:
+            # Framework 0.37.0: the whole public record of every run the session is given, and the runs that challenge a shared
+            # skill laid out by a fixed rule from the public records and the answers on record.
+            from friday_agent import cycle_three, skill_package
+            from friday_agent.rows import read_rows
+
+            self.exports([*given, *returned_runs])
+            candidate_dir = self.out_dir(curation["session"]) / "package" if (curation.get("session") and not curation.get("retain")) else None
+            shared = sorted({*skill_package.shared_entries(self.published_dir(state)), *(skill_package.shared_entries(candidate_dir) if candidate_dir is not None and candidate_dir.is_dir() else ())})
+            listed = [*given, *[run for run in returned_runs if run in state["runs"]]]
+            found = cycle_three.challenges(self.traces(state, listed), {run: cycle_three.timeline(read_rows(self.public / run, "record")) for run in listed}, shared=shared, answers=more["answers"])
+            more.update(third=True, trajectory_cache=self.export_cache, challenges=cycle_three.challenges_text(found), part_note=registered["learning_task"].get("part_note"))
+            self.log().add("challenges_given", chosen_by="rule", evidence=sorted({item["run"] for item in found}), to=f"curator:{session}", runs=len({item["run"] for item in found}), skills=sorted({item["skill"] for item in found}))
             self.log().add("history_given", chosen_by="host", evidence=sorted(told_history["told"]["runs"]), to=f"curator:{session}", runs=len(told_history["told"]["runs"]), questions=len(told_history["told"]["questions"]),
                            revisions=len(told_history["told"]["revisions"]), candidates=len(told_history["told"]["candidates"]), left_unanswered=len(told_history["told"]["left"]), bytes=len(told_history["text"].encode("utf-8")))
         handed = learning_cycle.prepare_curator(
@@ -248,6 +261,21 @@ class Curation(Core):
             **({"second": True} if self.second else {}),
         )
         told_traces = self.traces(state, [run for run in opened["records"] if run in state["runs"]])
+        if self.third:
+            from friday_agent import cycle_three
+
+            self.access(session, "curator", handed, opened["records"])
+            if not refusals:
+                # Framework 0.37.0: the comparison of two tasks, what an added entry returns to its caller, and what
+                # difference in the records supports a behaviour kept local.
+                files = [entry["path"] for entry in self.handover(session).get("files") or ()]
+                last = self.exports([run for run in opened["records"] if (self.public / run).is_dir()])
+                told_tasks = {}
+                for name in self.handover(session).get("tasks") or {}:
+                    below = [path for path in files if path.startswith(f"tasks/{name}/")]
+                    runs = {run: last.get(run) for run in (self.handover(session)["records"].get(name) or {})}
+                    told_tasks[name] = {"files": {*below, *[path.removeprefix(f"tasks/{name}/") for path in below]}, "runs": runs}
+                refusals = cycle_three.comparison_refusals(handed, tasks=told_tasks)
         if self.second and not refusals and not retain:
             # Framework 0.33.0: an entry that is said supported was run by a record the session was given; and the package,
             # which sessions of the Actor read, repeats nothing of a proposal.
@@ -363,6 +391,16 @@ class Curation(Core):
                 "package": label, "session": session, "revises": curation.get("package"), "adaptations_asked": wanted, "checks_asked": [told["id"] for told in routed],
                 "estimate_tokens": {"adaptations": len(tasks_to_adapt) * int(estimates["actor"]), "return_to_the_curator": int(estimates["curator_return"])},
             }
+            if self.third:
+                # Framework 0.37.0: the runs of the candidate as it was submitted that the revision is rechecked from, each with the
+                # signs a role may know of it (:data:`friday_agent.learning_cycle.COUNTEREXAMPLE_SIGNS`).
+                tested = []
+                for check in opened["returned"]:
+                    for run in (curation.get("results") or {}).get(check, {}).get("runs") or ():
+                        if run.get("name") and run.get("valid") is not False and run.get("version") == "candidate":
+                            signs = learning_cycle.counterexample_signs(completed=bool(run.get("completed")), contradicted=bool(run.get("contradicted")), answers=list((run.get("quality") or {}).values()))
+                            tested.append({"check": check, "name": run["name"], "task": run["task"], "case": run["case"], "cases": state["runs"][run["name"]]["cases"], "session": state["runs"][run["name"]]["session"], "signs": signs})
+                state["awaiting_validation"]["tested"] = {"package": curation.get("package"), "runs": tested}
             log.add("candidate_awaiting_validation", chosen_by="rule", evidence=[], package=label, revises=curation.get("package"), session=session,
                     entries=[{"skill": item["skill"], "change": item["change"], "status": item.get("status")} for item in handed.get("entries") or ()],
                     adaptations_asked=wanted, checks_asked=[told["id"] for told in routed], estimate_tokens=state["awaiting_validation"]["estimate_tokens"],
@@ -552,6 +590,56 @@ class Curation(Core):
             self.after_runs(state)
         self.save(state)
         return {"to_run": [run["name"] for run in to_run], "reused": reused}
+
+    # ------------------------------------------------------------------------------- the recheck of a revised candidate
+    def recheck_plan(self) -> dict[str, Any]:
+        """The runs that recheck a candidate the Curator revised after its checks came back (framework 0.37.0; CPU, no session).
+
+        The user (2026-12-01, PROJECT.md D89): "Test the submitted candidate as written first. Freeze any revision
+        separately and recheck the counterexample and earlier passing controls." The candidate as it was submitted has
+        run. For each of its runs that came back, the hand-over that ran (a copy of a part adapted to the candidate,
+        or a part as it is) is paired with the revised candidate without a model session, checked statically, frozen
+        under a label of its own, and run once from the same case. When the pairing does not pass the static checks,
+        the candidate and the adapter have to change together: nothing of that task is run, and the record says so.
+        """
+        state, registered = self.load(), self.reg()
+        step = self.next_step(state)
+        if step["step"] != "recheck":
+            raise Refused(f"the fixed rule does not call for the recheck of a revised candidate now: {step}")
+        waiting = state["awaiting_validation"]
+        label, log = waiting["package"], self.log()
+        to_run: list[dict[str, Any]] = []
+        not_run: list[dict[str, Any]] = []
+        arms: dict[str, dict[str, Any] | None] = {}
+        for item in waiting["tested"]["runs"]:
+            task, parent = item["task"], item["session"]
+            if parent not in arms:
+                name = f"{parent}x{hashlib.sha256(label.encode('utf-8')).hexdigest()[:8]}"
+                handed = self.handover(parent)
+                if not (self.dev / name / "handover.json").is_file():
+                    learning_cycle.task_session(
+                        self.where(), session=name, parent=parent, task=task, plan=registered["plans"][task], part_dir=self.out_dir(parent), package_label=label,
+                        tool_names=handed["tool_names"], requirements=handed.get("requirements") or (), account_required=bool(handed.get("account_required")),
+                    )
+                refusals = self.hand_over_check(name, registered["plans"][task])
+                if refusals:
+                    arms[parent] = None
+                    not_run.append({"task": task, "session": parent, "why": "the hand-over that ran with the candidate as it was submitted does not pass the static checks with the revised candidate: the two have to change together", "refusals": refusals})
+                    log.add("recheck_not_run", chosen_by="host", task=task, session=parent, package=label, refusals=refusals)
+                else:
+                    frozen_label = f"{self.tag}-{task.replace('_', '-')}-{name}"
+                    record = self.frozen(frozen_label, name, registered["plans"][task], f"the learning cycle {self.tag}: the hand-over of session {parent} with the revised candidate {label}, frozen before its recheck")
+                    arms[parent] = {"task": task, "version": "candidate", "session": name, "package": label, "label": frozen_label, "bundle_hash": (record.get("bundle_hash_by_ordering") or {}).get("guided") or record["bundle_hash"]}
+            arm = arms[parent]
+            if arm is not None:
+                to_run.append(self.arm_run(state, f"{self.tag}-rc{state['curation']['n']}-{task}-{item['case']}", arm, cases=item["cases"], case=item["case"], how="check", kind="recheck", check=item["check"], of=item["name"], parent=parent, signs_before=item["signs"]))
+        waiting["recheck"] = {"not_run": not_run, "runs": [], "planned": [run["name"] for run in to_run]}
+        state["to_run"] = to_run
+        log.add("recheck_planned", chosen_by="rule", evidence=[item["name"] for item in waiting["tested"]["runs"]], package=label, revises=waiting["revises"], runs=[run["name"] for run in to_run], not_run=[item["task"] for item in not_run])
+        if not to_run:
+            self.after_runs(state)
+        self.save(state)
+        return {"package": label, "to_run": [run["name"] for run in to_run], "not_run": not_run}
 
     # ------------------------------------------------------------------------------- publication
     def required_comparisons(self, state: Mapping[str, Any]) -> list[dict[str, Any]]:

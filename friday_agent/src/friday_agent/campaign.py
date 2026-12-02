@@ -662,6 +662,19 @@ APPROVED_W0: Mapping[str, Any] = MappingProxyType(
                     'waiting_counts_once_started': True,
                     'previous_clock_preserved': True,
                     'charges_and_history_retained': True},
+                # The user's instruction of 2026-12-01 (PROJECT.md D89): one cycle of the third version of the cycle's
+                # harness on the top-drawer task; its terms are the host's registration of the round. The development clock
+                # counts it as its thirty-second round. The user set no window: the hours and the episodes are the
+                # operator's safety limits. Every earlier window and charge stays in the ledger as it is.
+                {   'round': 32,
+                    'date': '2026-12-01',
+                    'hours': 48,
+                    'development_episodes': 60,
+                    'starts_at': 'earlier_of_first_actor_session_or_development_reset_after_readiness_checkpoint',
+                    'preparation_counts': False,
+                    'waiting_counts_once_started': True,
+                    'previous_clock_preserved': True,
+                    'charges_and_history_retained': True},
             ],
         },
         # Runbook, section 4 (the table of limits), kept by the instruction of 2026-11-14, item 4: after

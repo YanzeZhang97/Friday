@@ -127,7 +127,7 @@ def test_the_record_of_version_4_names_the_sentence_and_the_neutral_materials():
     assert four["new_task_text_sha256"] != three["new_task_text_sha256"] and four["revision_text_sha256"] != three["revision_text_sha256"]
     assert four["prompt"] == three["prompt"] and four["hands_over"] == three["hands_over"]
     with pytest.raises(ValueError, match="versions"):
-        transfer_round.actor_harness(6)       # framework 0.33.0 added version 5 (test_cycle_harness_2.py)
+        transfer_round.actor_harness(7)       # framework 0.33.0 added version 5 (test_cycle_harness_2.py), 0.37.0 version 6 (test_cycle_harness_3.py)
 
 
 def test_the_neutral_examples_are_refused_under_an_earlier_version_and_asked_for_under_version_4(tmp_path):

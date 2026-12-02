@@ -518,11 +518,14 @@ def test_the_seventh_round_comes_after_the_sixth_and_the_twenty_fourth_is_the_la
     # The pilot of 2026-11-29 (PROJECT.md D83) is the round after the study.
     pilot = ledger.authorize_development_round(30, by="user", note="the user's instruction of 2026-11-29 (D83): register and run the pilot")
     assert (pilot["round"], pilot["hours"], pilot["episodes"]) == (30, 24, 40)
-    # The independent trial of 2026-11-30 (PROJECT.md D88) is the round after the pilot, and the last the campaign names.
+    # The independent trial of 2026-11-30 (PROJECT.md D88) is the round after the pilot.
     trial = ledger.authorize_development_round(31, by="user", note="the user's decision of 2026-11-30 (D88): the independent trial")
     assert (trial["round"], trial["hours"], trial["episodes"]) == (31, 24, 16)
+    # The cycle of the third version of the harness (2026-12-01, PROJECT.md D89) is the round after it, and the last the campaign names.
+    cycle = ledger.authorize_development_round(32, by="user", note="the user's instruction of 2026-12-01 (D89): one complete cycle")
+    assert (cycle["round"], cycle["hours"], cycle["episodes"]) == (32, 48, 60)
     with pytest.raises(ValueError, match="does not name this round"):
-        ledger.authorize_development_round(32, by="user", note="n")
+        ledger.authorize_development_round(33, by="user", note="n")
 
 
 def test_a_round_the_campaign_names_that_is_not_run_is_entered_as_such_and_the_round_after_it_is_the_next(tmp_path):

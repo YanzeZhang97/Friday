@@ -263,16 +263,17 @@ def test_the_rounds_of_2026_11_14_each_have_four_hours_and_three_episodes_and_ke
     # PROJECT.md D69): eight hours and three development episodes, the look-only resets both sessions are given.
     # The clock's twenty-fifth to twenty-ninth are the study of three learning tasks, its sealed comparison and its one
     # conditional ablation (the decisions of 2026-11-26 and 2026-11-27, PROJECT.md D73 to D79).
-    assert [entry["round"] for entry in rounds] == [2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20, 21, 22, 23, 24, 25, 26, 27, 28, 29, 30, 31]
+    assert [entry["round"] for entry in rounds] == [2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20, 21, 22, 23, 24, 25, 26, 27, 28, 29, 30, 31, 32]
     assert [entry["date"] for entry in rounds] == [
         "2026-11-14", "2026-11-14", "2026-11-14", "2026-11-15", "2026-11-15", "2026-11-15", "2026-11-16", "2026-11-16", "2026-11-16", "2026-11-17",
         "2026-11-18", "2026-11-19", "2026-11-20", "2026-11-20", "2026-11-21", "2026-11-22", "2026-11-22", "2026-11-23", "2026-11-24",
         "2026-11-25", "2026-11-25", "2026-11-25", "2026-11-25", "2026-11-27", "2026-11-27", "2026-11-27", "2026-11-27", "2026-11-27",
         "2026-11-29",
         "2026-11-30",
+        "2026-12-01",
     ]
     for entry in rounds:
-        assert (entry["hours"], entry["development_episodes"]) == {8: (4, 4), 9: (6, 14), 10: (6, 14), 11: (6, 16), 12: (6, 20), 13: (6, 12), 14: (12, 36), 15: (8, 24), 16: (8, 24), 17: (8, 26), 18: (8, 26), 19: (8, 26), 20: (8, 26), 21: (8, 1), 22: (8, 3), 23: (8, 40), 24: (8, 1), 25: (12, 40), 26: (16, 48), 27: (16, 48), 28: (16, 2), 29: (8, 2), 30: (24, 40), 31: (24, 16)}.get(entry["round"], (4, 3))
+        assert (entry["hours"], entry["development_episodes"]) == {8: (4, 4), 9: (6, 14), 10: (6, 14), 11: (6, 16), 12: (6, 20), 13: (6, 12), 14: (12, 36), 15: (8, 24), 16: (8, 24), 17: (8, 26), 18: (8, 26), 19: (8, 26), 20: (8, 26), 21: (8, 1), 22: (8, 3), 23: (8, 40), 24: (8, 1), 25: (12, 40), 26: (16, 48), 27: (16, 48), 28: (16, 2), 29: (8, 2), 30: (24, 40), 31: (24, 16), 32: (48, 60)}.get(entry["round"], (4, 3))
         assert entry["starts_at"] == "earlier_of_first_actor_session_or_development_reset_after_readiness_checkpoint"
         assert entry["preparation_counts"] is False and entry["waiting_counts_once_started"] is True
         assert entry["previous_clock_preserved"] is True and entry["charges_and_history_retained"] is True
@@ -1628,7 +1629,7 @@ def test_the_round_on_planning_after_a_hand_off_is_registered_before_collection(
     step = shipped["closed_loop"]["planning_after_handoff"]
     rounds = shipped["development_clock"]["rounds"]
 
-    assert rounds[-14] == {
+    assert rounds[-15] == {
         "round": 18,
         "date": "2026-11-22",
         "hours": 8,
@@ -1706,7 +1707,7 @@ def test_the_round_on_the_planner_continuing_after_an_early_end_of_a_skill_is_re
     step = shipped["closed_loop"]["planner_continuation"]
     rounds = shipped["development_clock"]["rounds"]
 
-    assert rounds[-13] == {
+    assert rounds[-14] == {
         "round": 19,
         "date": "2026-11-23",
         "hours": 8,
@@ -1794,7 +1795,7 @@ def test_the_comparison_of_earlier_placements_first_is_registered_before_collect
     step = shipped["closed_loop"]["earlier_placements_first"]
     rounds = shipped["development_clock"]["rounds"]
 
-    assert rounds[-12] == {
+    assert rounds[-13] == {
         "round": 20,
         "date": "2026-11-24",
         "hours": 8,
@@ -1865,7 +1866,7 @@ def test_the_frozen_transfer_pilot_of_round_19_is_registered_before_collection()
     step = shipped["closed_loop"]["frozen_transfer_pilot"]
     rounds = shipped["development_clock"]["rounds"]
 
-    assert rounds[-11] == {
+    assert rounds[-12] == {
         "round": 21,
         "date": "2026-11-25",
         "hours": 8,
@@ -1934,7 +1935,7 @@ def test_the_comparison_on_three_conditions_after_round_19_is_registered_before_
     step = shipped["closed_loop"]["bowl_on_plate_conditions"]
     rounds = shipped["development_clock"]["rounds"]
 
-    assert rounds[-10] == {
+    assert rounds[-11] == {
         "round": 22,
         "date": "2026-11-25",
         "hours": 8,
@@ -2038,7 +2039,9 @@ def test_the_study_of_three_learning_tasks_and_its_sealed_comparison_are_registe
     # Five rounds of the development clock: three learning tasks, the sealed comparison, one conditional ablation. The pilot of
     # 2026-11-29 (PROJECT.md D83) is the round after them and no part of the study.
     # The independent trial of 2026-11-30 (PROJECT.md D88) is the round after the pilot and no part of the study either.
-    assert study["rounds"] == [25, 26, 27, 28, 29] == sorted(rounds)[-7:-2] and sorted(rounds)[-2:] == [30, 31]
+    # The cycle of the third version of the harness (2026-12-01, PROJECT.md D89) is the round after that trial.
+    assert study["rounds"] == [25, 26, 27, 28, 29] == sorted(rounds)[-8:-3] and sorted(rounds)[-3:] == [30, 31, 32]
+    assert (rounds[32]["date"], rounds[32]["hours"], rounds[32]["development_episodes"]) == ("2026-12-01", 48, 60) and {key: rounds[32][key] for key in rounds[31] if key not in ("round", "date", "hours", "development_episodes")} == {key: rounds[31][key] for key in rounds[31] if key not in ("round", "date", "hours", "development_episodes")}
     assert rounds[31] == {
         "round": 31,
         "date": "2026-11-30",
