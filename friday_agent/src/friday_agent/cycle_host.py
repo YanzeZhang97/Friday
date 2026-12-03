@@ -759,11 +759,21 @@ class Cycle(Curation):
                 raise Refused("both preparations of every included arm are completed before a run of the comparison: not frozen: " + ", ".join(due))
             if not arms:
                 raise Refused("no preparation of the comparison has a runnable submission: there is no run to script")
-        elif not arms or len(arms) + len(ended) < 2:
+        else:
             # Framework 0.40.0: a preparation that ended with no runnable submission keeps its assigned starts in the tally and runs
             # none of them, and the other preparations run (the rule of PROJECT.md D77, which the user asked for again on
             # 2026-12-03, D95, item 4); until then a comparison outside a study was not scripted with fewer than two frozen arms.
-            raise Refused("fewer than two arms are frozen or have ended with no runnable submission, or none is frozen: there is nothing to compare")
+            # Framework 0.40.1: every preparation the sealed registration names is frozen or has its terminal outcome on record
+            # before a run is scripted, as in a study. 0.40.0 counted the arms that were frozen or ended and asked for two, which
+            # is all of them only when there are two: with four preparations, the runs of three were scripted while the fourth was
+            # still refused and not ended (found by the CPU acceptance of 2026-12-03, before any comparison of more than two).
+            if sorted(test["order"]) != sorted(test["arms"]):
+                raise Refused("the order of the sealed registration names every preparation once: " + ", ".join(sorted(set(test["order"]) ^ set(test["arms"])) or sorted(test["order"])))
+            due = [slot for slot in test["order"] if slot not in arms and slot not in ended]
+            if due:
+                raise Refused("every preparation of the comparison is frozen or has ended with no runnable submission before a run of it: not frozen: " + ", ".join(due))
+            if not arms:
+                raise Refused("no preparation of the comparison has a runnable submission: there is no run to script")
         lines, runs, k = [], [], 0
         for start in sorted(test["starts"]):
             for letter in test["letters"]:

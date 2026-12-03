@@ -7206,6 +7206,50 @@ closes the gap, and the paragraph above on the relaxation says what the rule is 
 more than two. (A first pass of the check stopped earlier for a reason of the check's own: the neutral skeleton of a
 workspace is refused by the static check as it is, so the stand-in for a hand-over is a real one of another task.)
 
+## What a comparison of four preparations needs, 2026-12-03 (framework 0.40.1)
+
+The user's decision of 2026-12-03 11:23 CST (PROJECT.md D96), item 3: "Run two independent Actor preparations per arm,
+four in total. Register all four in advance, keep their workspaces independent and freeze their submissions before
+revealing evaluation results." Item 4: "Raise the cumulative ceiling to 41.35M tokens. Allocate the increase to formal work
+and preserve the diagnostic reserve." Item 6: "Before registration, complete the CPU acceptance check for a preparation that
+ends without a runnable submission. Confirm that the other runnable preparations proceed, that the affected preparation's
+starts stay in the primary denominator with zero successes, and that its physical outcomes are recorded as unmeasured
+because no episodes ran. Then commit 0.40.0 locally, freeze the tested version and proceed under the registered protocol."
+
+Two changes, and nothing else: no text of any role, no tool, no scoring and nothing an episode runs changed.
+
+**No run of a comparison is scripted while a preparation is neither frozen nor ended (`Cycle.evaluation_batch`).** Outside a
+study, every preparation the sealed registration names has to be frozen or to have its terminal outcome on record, and the
+order has to name each of them once; at least one has to be frozen. In a study this was the rule already. 0.40.0 counted
+the preparations that were frozen or ended and asked for two (the dated note above). With two preparations nothing
+changes: both frozen, or one frozen and one ended.
+
+**The campaign.** The cumulative authorization is 41,350,000 tokens, an amendment of its own on the same ledger (from
+36,750,000; every earlier charge retained): 39,350,000 for formal work, and the reserve for registered diagnostics is the
+2,000,000 it was. The development clock's thirty-fourth round is the comparison: the user set no window, so its 72 hours
+and 4 development episodes are the operator's safety limits (the one look that all four preparations are given, and its
+repeats when it is not valid; the runs of the frozen first submissions are checks of frozen bundles, which have the stage
+of their own). An Actor session or a reset opens it, as every round before the continuation.
+
+**Checked.** Unit tests: `tests/unit/test_cycle_host.py`, nine more (four preparations with one that is not prepared, not
+checked, refused once, or refused twice and not ended: nothing is scripted and nothing is written; three of four run and
+the fourth keeps its starts, with the tally by preparation and by arm; four frozen alternate the arm that runs first; none
+runnable; an order that leaves one out; two arms as before), and the tests of the campaign, the ledger and the rehearsal
+with the new amendment and round. Whole suite: 5097 passed (2026-12-03 11:48 CST), ruff clean. The CPU acceptance the user
+asked for, on these files through the host's entry points (a scratch root with a copy of the real ledger, on which the
+amendment, the round and its readiness are entered as they will be on the real one; no model session, no episode; the
+stand-in for a hand-over is a real one of another task, and the stand-ins for the runs are real records of a task that
+places the same thing the same way, so that the tally reads real evaluations): 43 checks, 0 failed (11:54 CST). It shows:
+four preparations are registered in advance and each gets a workspace of its own; the two workspaces of an arm are the
+same file for file, and those of the two arms differ in the package and in the two texts that list its files; one
+hand-over is refused, corrected once and refused again, and a second correction is refused; the three others are frozen;
+**no run is scripted while the fourth is neither frozen nor ended**; its terminal outcome is recorded once, by the rule;
+then **the three others proceed** (eighteen runs, each start once by each frozen bundle, the first one rotating);
+**the starts of the fourth stay in the denominator of the primary outcome with no success** (six assigned, none executed,
+none met, six in the denominator; by arm twelve in the denominator with six executed); and **its physical outcomes are
+recorded as unmeasured** (final placement and handling quality are `None`, not counted as failed; "unmeasured: no episode
+was executed"), before the runs and after them alike. Nothing of the real run root or of the real ledger was written.
+
 ## Operating a round: what an operator needs (as of 0.10.0, 2026-11-15)
 
 Written so that a second operator can continue the work (the user's word of 2026-11-15: Agent B

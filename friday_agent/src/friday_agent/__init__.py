@@ -1654,8 +1654,30 @@ No tool, no scoring and nothing an episode runs changed. A cycle whose
 registration names an earlier version of the Actor's harness is told and
 asked what it was.
 
+Version 0.40.1 (2026-12-03) is what a comparison of four preparations on a
+task that was never prepared needs (the user's decision of 2026-12-03,
+PROJECT.md D96):
+
+- **No run of a comparison is scripted while a preparation is neither frozen
+  nor ended** (:meth:`friday_agent.cycle_host.Cycle.evaluation_batch`).
+  0.40.0 counted the preparations that were frozen or had ended with no
+  runnable submission and asked for two, which is all of them only when
+  there are two; the CPU acceptance the user asked for before registration
+  showed the runs of three scripted while the fourth was refused twice and
+  its terminal outcome was not on record. Every preparation the sealed
+  registration names now has to be frozen or ended, as in a study, and the
+  order has to name each of them once.
+- **The cumulative authorization is 41,350,000 tokens** ("Raise the
+  cumulative ceiling to 41.35M tokens. Allocate the increase to formal work
+  and preserve the diagnostic reserve."): an amendment of its own on the
+  same ledger, 39,350,000 for formal work and the reserve of 2,000,000 as it
+  was. **The development clock's thirty-fourth round** is the comparison.
+
+No text of any role, no tool, no scoring and nothing an episode runs
+changed.
+
 """
 
-FRAMEWORK_VERSION = "0.40.0"
+FRAMEWORK_VERSION = "0.40.1"
 
 __all__ = ["FRAMEWORK_VERSION"]

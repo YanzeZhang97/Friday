@@ -136,7 +136,9 @@ APPROVED_W0: Mapping[str, Any] = MappingProxyType(
             # an entry of its own, in this order.
             # Instruction of 2026-12-02 (13:42 CST, PROJECT.md D93): from 35,000,000 to 36,750,000 ("Raise the cumulative ceiling
             # by 1.75M to 36.75M tokens, all of the increase for formal work. Keep the diagnostic reserve intact.").
-            "shared_tokens": 36_750_000,
+            # Decision of 2026-12-03 (11:23 CST, PROJECT.md D96, item 4): from 36,750,000 to 41,350,000 ("Raise the cumulative
+            # ceiling to 41.35M tokens. Allocate the increase to formal work and preserve the diagnostic reserve.").
+            "shared_tokens": 41_350_000,
             "amendments": [
                 {"date": "2026-11-14", "from_tokens": 2_000_000, "to_tokens": 3_000_000, "earlier_charges": "retained"},
                 {"date": "2026-11-14", "from_tokens": 3_000_000, "to_tokens": 4_500_000, "earlier_charges": "retained"},
@@ -155,6 +157,9 @@ APPROVED_W0: Mapping[str, Any] = MappingProxyType(
                 # Instruction of 2026-12-02 (13:42 CST, PROJECT.md D93): "Raise the cumulative ceiling by 1.75M to 36.75M tokens,
                 # all of the increase for formal work. Keep the diagnostic reserve intact."
                 {"date": "2026-12-02", "from_tokens": 35_000_000, "to_tokens": 36_750_000, "earlier_charges": "retained"},
+                # Decision of 2026-12-03 (11:23 CST, PROJECT.md D96, item 4): "Raise the cumulative ceiling to 41.35M tokens.
+                # Allocate the increase to formal work and preserve the diagnostic reserve."
+                {"date": "2026-12-03", "from_tokens": 36_750_000, "to_tokens": 41_350_000, "earlier_charges": "retained"},
             ],
             # Framework 0.32.0 (PROJECT.md D73, decision 4): formal work is planned against `formal_tokens` of the
             # cumulative count; what lies between it and the authorization is "exclusively for preregistered
@@ -164,7 +169,7 @@ APPROVED_W0: Mapping[str, Any] = MappingProxyType(
             # diagnostic session that is not registered, whose trigger is not recorded, or that is estimated
             # beyond its allowance or beyond what the reserve still holds.
             "working_plan": {
-                "formal_tokens": 34_750_000,
+                "formal_tokens": 39_350_000,
                 "diagnostic_reserve_tokens": 2_000_000,
                 "the_reserve_is_for": "preregistered_conditional_diagnostics_only",
                 "a_diagnostic_registers": ["trigger", "question", "allowance_tokens"],
@@ -692,6 +697,22 @@ APPROVED_W0: Mapping[str, Any] = MappingProxyType(
                     'development_episodes': 24,
                     # The round is the Curator's loop alone: its first session is the Curator's, and that opens it.
                     'starts_at': 'earlier_of_first_session_or_development_reset_after_readiness_checkpoint',
+                    'preparation_counts': False,
+                    'waiting_counts_once_started': True,
+                    'previous_clock_preserved': True,
+                    'charges_and_history_retained': True},
+                # The user's decision of 2026-12-03 (11:23 CST, PROJECT.md D96): a comparison of first programs on a task that
+                # was never prepared, two independent preparations with each of two libraries, registered apart from round 33,
+                # which stays closed. The development clock counts it as its thirty-fourth round. The user set no window: the
+                # hours and the episodes are the operator's safety limits (the one look of the task, a reset that is given to
+                # all four preparations, and its repeats when it is not valid; the runs of the frozen first submissions are
+                # checks of frozen bundles and have the stage of their own). Every earlier window and charge stays in the
+                # ledger as it is.
+                {   'round': 34,
+                    'date': '2026-12-03',
+                    'hours': 72,
+                    'development_episodes': 4,
+                    'starts_at': 'earlier_of_first_actor_session_or_development_reset_after_readiness_checkpoint',
                     'preparation_counts': False,
                     'waiting_counts_once_started': True,
                     'previous_clock_preserved': True,

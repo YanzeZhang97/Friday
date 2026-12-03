@@ -586,6 +586,112 @@ def test_a_preparation_named_with_a_dot_is_frozen_under_a_label_a_frozen_bundle_
     assert len(set(labels)) == 4
 
 
+# ----------------------------------------------------------------------------- more than two preparations outside a study
+# The user's decision of 2026-12-03 (PROJECT.md D96, item 3): "Run two independent Actor preparations per arm, four in total.
+# Register all four in advance, keep their workspaces independent and freeze their submissions before revealing evaluation
+# results." And item 6: "Confirm that the other runnable preparations proceed, that the affected preparation's starts stay
+# in the primary denominator with zero successes, and that its physical outcomes are recorded as unmeasured because no
+# episodes ran." Framework 0.40.0 counted the arms that were frozen or ended and asked for two (found by the CPU acceptance).
+FOUR = {
+    "original.1": {"arm": "original", "version": "L0"}, "original.2": {"arm": "original", "version": "L0"},
+    "expanded.1": {"arm": "expanded", "package": "label-more"}, "expanded.2": {"arm": "expanded", "package": "label-more"},
+}
+FOUR_ORDER = ["original.1", "expanded.1", "original.2", "expanded.2"]
+
+
+def comparing_outside_a_study(tmp_path, book: dict, *, arms: dict = FOUR, order: list = FOUR_ORDER) -> Probe:
+    """A cycle of no study that holds a sealed comparison, with the book of its preparations as given."""
+    test = {
+        "arms": arms, "order": order, "allowance_tokens_per_arm": 1, "repair_sessions": 1, "plan": "<plan>", "cases": "<cases>",
+        "starts": ["s1", "s2"], "letters": ["a", "b", "c"], "look": "<look>", "runs": 6, "actor_harness": 7,
+    }
+    made = cycle(tmp_path, rehearsal=True, sealed={"file": "sealed.json"})
+    (made.host / "sealed.json").write_text(json.dumps({"downstream": test}))
+    (made.cycle / "state.json").write_text(json.dumps({"packages": {"L0": "label-0"}, "published": "L0", "runs": {}}))
+    (made.cycle / "downstream.json").write_text(json.dumps({"arms": book}))
+    made = again(made)
+    made.runs_script = lambda name, lines: lines       # the script itself is the launcher's
+    return made
+
+
+@pytest.mark.parametrize(
+    "fourth",
+    [
+        None,                                                                                               # not prepared yet
+        {"session": "9004", "package": "label-more", "corrects": None},                                     # prepared, its hand-over not checked
+        {"session": "9004", "package": "label-more", "corrects": None, "refusals": ["x"]},                  # refused, the correction not used
+        dict(REFUSED_TWICE),                                                                                # refused twice, its terminal outcome not on record
+    ],
+)
+def test_no_run_of_four_preparations_is_scripted_while_one_is_neither_frozen_nor_ended(tmp_path, fourth):
+    book = {slot: frozen_slot(slot) for slot in FOUR if slot != "expanded.2"}
+    made = comparing_outside_a_study(tmp_path, book if fourth is None else {**book, "expanded.2": fourth})
+    with pytest.raises(Refused, match="not frozen: expanded.2"):
+        made.evaluation_batch()
+    assert "runs" not in again(made).downstream_book()   # nothing was written
+
+
+def test_three_of_four_preparations_run_and_the_one_without_a_submission_keeps_its_starts(tmp_path):
+    book = {slot: frozen_slot(slot) for slot in FOUR if slot != "expanded.2"}
+    made = comparing_outside_a_study(tmp_path, {**book, "expanded.2": {**REFUSED_TWICE, "terminal": "no_runnable_submission"}})
+    told = made.evaluation_batch()
+    assert told["arms"] == ["original.1", "expanded.1", "original.2"] and told["no_runnable_submission"] == ["expanded.2"] and told["runs"] == 18
+    lines = [line.split() for line in told["script"]]
+    assert not any("expanded.2" in line[1] for line in lines)
+    # each start in each form is run once by each frozen bundle, and which runs first rotates from one to the next
+    by_start: dict = {}
+    for line in lines:
+        by_start.setdefault(line[5], []).append(line[2])
+    assert list(by_start) == ["s1-a", "s1-b", "s1-c", "s2-a", "s2-b", "s2-c"]
+    assert all(sorted(labels) == ["t-down-expanded.1", "t-down-original.1", "t-down-original.2"] for labels in by_start.values())
+    assert [labels[0] for labels in by_start.values()] == ["t-down-original.1", "t-down-expanded.1", "t-down-original.2"] * 2
+    written = again(made).downstream_book()
+    assert written["assigned_and_not_executed"] == [{"name": f"teexpanded.2-{start}-{letter}", "arm": "expanded.2", "why": "no_runnable_submission"} for start in ("s1", "s2") for letter in "abc"]
+    # the tally: its six starts are in the denominator with no success, no episode is executed, and what only an execution gives is unmeasured
+    for run in written["runs"]:
+        ran(made, run["name"], run["expected_bundle_hash"])
+    made.primary = lambda run, task: {"primary": run != "teoriginal.2-s2-c", "valid": True, "ok": run != "teoriginal.2-s2-c"}
+    tally = made.comparison_tally()
+    assert tally["by_preparation"]["expanded.2"] == {
+        "arm": "expanded", "preparation_outcome": "no_runnable_submission", "assigned": 6, "executed": 0, "primary_met": 0, "denominator": 6,
+        "execution_only_measures": "unmeasured: no episode was executed", "runs": [],
+    }
+    assert tally["by_arm"]["expanded"] == {"preparations": 2, "no_runnable_submission": 1, "assigned": 12, "executed": 6, "primary_met": 6, "denominator": 12}
+    assert tally["by_arm"]["original"] == {"preparations": 2, "no_runnable_submission": 0, "assigned": 12, "executed": 12, "primary_met": 11, "denominator": 12}
+    assert tally["complete"] is True
+
+
+def test_four_frozen_preparations_alternate_the_arm_that_runs_first(tmp_path):
+    made = comparing_outside_a_study(tmp_path, {slot: frozen_slot(slot) for slot in FOUR})
+    told = made.evaluation_batch()
+    assert told["runs"] == 24 and told["no_runnable_submission"] == []
+    firsts = [line.split()[1] for line in told["script"]][::4]
+    assert [name.split("-")[0] for name in firsts] == ["teoriginal.1", "teexpanded.1", "teoriginal.2", "teexpanded.2", "teoriginal.1", "teexpanded.1"]
+
+
+def test_a_comparison_in_which_no_preparation_has_a_runnable_submission_scripts_no_run(tmp_path):
+    made = comparing_outside_a_study(tmp_path, {slot: {**REFUSED_TWICE, "terminal": "no_runnable_submission"} for slot in FOUR})
+    with pytest.raises(Refused, match="no preparation of the comparison has a runnable submission"):
+        made.evaluation_batch()
+
+
+def test_the_order_of_a_comparison_names_every_preparation(tmp_path):
+    made = comparing_outside_a_study(tmp_path, {slot: frozen_slot(slot) for slot in FOUR}, order=FOUR_ORDER[:3])
+    with pytest.raises(Refused, match="names every preparation once: expanded.2"):
+        made.evaluation_batch()
+
+
+def test_two_arms_outside_a_study_are_scripted_when_both_are_frozen_and_not_before(tmp_path):
+    two = {"L0": {"version": "L0"}, "L1": {"package": "label-1"}}
+    waiting = comparing_outside_a_study(tmp_path / "waiting", {"L1": frozen_slot("L1")}, arms=two, order=["L1", "L0"])
+    with pytest.raises(Refused, match="not frozen: L0"):
+        waiting.evaluation_batch()
+    made = comparing_outside_a_study(tmp_path / "made", {slot: frozen_slot(slot) for slot in two}, arms=two, order=["L1", "L0"])
+    told = made.evaluation_batch()
+    assert told["arms"] == ["L1", "L0"] and told["runs"] == 12
+    assert [line.split()[1] for line in told["script"]][:4] == ["teL1-s1-a", "teL0-s1-a", "teL0-s1-b", "teL1-s1-b"]
+
+
 # ----------------------------------------------------------------------------- the provenance of shared knowledge
 # The user's decision of 2026-11-26 (PROJECT.md D73): "Record which role first proposed any shared knowledge, how
 # verification affected its scope, and whether a later task used it."
