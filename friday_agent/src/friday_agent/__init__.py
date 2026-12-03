@@ -1549,8 +1549,80 @@ No tool, no scoring, nothing an episode runs and no text of the Proposer or
 the Actor changed. The Curator's task text is what it was for every trigger
 that existed before.
 
+Version 0.39.0 (2026-12-03) is the smallest change of the host that lets the
+candidate of that continuation be tested as it was handed over (the user's
+instruction of 2026-12-03 00:54 CST, PROJECT.md D94: "Make the smallest host
+change needed to test this candidate. Allow a Curator entry and its
+evaluation request to name a function in the frozen package. Bind the
+verification record to the exact package, source file, function, and
+implementation that ran."). The Curator's session had added a module with a
+function that a skill of a task's own is to call, had named that function in
+an entry and in two checks, and had reached its token limit while it wrote
+the form.
+
+- **An entry and a check may name a function of the package that is no
+  shared skill** (:func:`friday_agent.learning_cycle.curation_refusals`,
+  :func:`~friday_agent.learning_cycle.check_refusals`). The function has to
+  be defined in the package; a name that is neither a shared skill nor a
+  function is refused as before. A check about a function is put to the
+  evaluator: the planner's rows, which a check on existing evidence reads,
+  tell nothing of a function. No planner action is registered for it: a
+  task's own skill calls it, because the package and the part of a task are
+  one source.
+- **The identity of an implementation** (:func:`friday_agent.library.implementation_sha256`)
+  counts the statements at the top level of the files that hold a function
+  the skill reaches, and of another file only what the skill's code names or
+  what is not an assignment of a literal. Until now every statement of every
+  file counted, so a module added beside a skill made every record of that
+  skill a record "of another implementation". For a package in which every
+  file holds a function reached, the identity is the number it was. A
+  function has an identity by the same rule
+  (:func:`~friday_agent.library.function_sha256`), and
+  :func:`~friday_agent.library.dependencies` tells what an identity rests on
+  and which statements were counted because they could not be shown
+  independent.
+- **What a run shows of a function** (:meth:`friday_agent.cycle_core.Core.function_use`,
+  :func:`friday_agent.skill_package.function_record`): the package that ran
+  by its label and the digest of its files, the file that defines the
+  function with its digest and the digest the source that ran names for it,
+  the identity of the function's code, and from the public record the tool
+  calls made with the function on the call stack and the control steps they
+  sent, by the executed skill they were made under. It is returned with each
+  run of a check about a function, and an entry that names a function is
+  ``supported`` once a run shows it so.
+- **A file of a hand-over can be restored from the record of its session**
+  (:meth:`friday_agent.cycle_host.Cycle.hand_over_recover`), when an addendum
+  to the registration names the session, the file and the digest: the last
+  call of the stream that writes the file, which the stream holds no result
+  for, with content of that digest. Nothing else of the hand-over is touched.
+- **What a session that is returned results may be given beside them**, as an
+  addendum to the registration says (``return_to_the_curator``): a question
+  of the user, answered in ``out/answer.md`` before the task is opened; facts
+  of the process; what the host established independently about the runs
+  (``verification/observations.md``, taken by
+  :meth:`~friday_agent.cycle_host.Cycle.observations_take`; the framework
+  knows nothing of what it says); and the answers about quality of the cycle
+  that is continued, restored with the time each was put on record
+  (:meth:`~friday_agent.cycle_host.Cycle.answers_restore`).
+- **A candidate changed after its checks can be left to the user**
+  (``revision_after_checks: "the_users_approval"``): it is recorded as
+  awaiting validation, the session is told so, and no run of it is made.
+- **An addendum beside a registration may add terms** the registration does
+  not hold (:data:`friday_agent.cycle_core.ADDENDUM_TERMS`); it replaces none.
+- The publication rule refuses a candidate that lists a function: it says
+  what supports a shared skill and not what supports a function.
+- **A session can be stopped with a registered safety still left of what
+  formal work holds** (``stop_safety_tokens``): a session is stopped when a
+  message of its stream crosses the line, and one message can be tens of
+  thousands of tokens. Nothing changes while more than that is left beside
+  the session's allowance.
+
+No tool, no scoring, nothing an episode runs and no text of the Proposer or
+the Actor changed. The Curator's form says, for every session from here on,
+that an entry and a check may name a function of the package.
+
 """
 
-FRAMEWORK_VERSION = "0.38.0"
+FRAMEWORK_VERSION = "0.39.0"
 
 __all__ = ["FRAMEWORK_VERSION"]

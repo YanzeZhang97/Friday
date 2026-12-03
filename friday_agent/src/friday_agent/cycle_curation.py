@@ -184,7 +184,7 @@ class Curation(Core):
             adapters = curation.get("adapters") or {}
             more = {
                 "second": True, "development_history": told_history["text"], "proposals": told_history["proposals"],
-                "answers": self.answers_for(state, {run: run for run in [*given, *returned_runs]}), "asking": self.asking(runs="those of `tasks/` and `verification/`", next_runs=None),
+                "answers": self.answers_for(state, {run: run for run in [*given, *returned_runs]}, marked=True), "asking": self.asking(runs="those of `tasks/` and `verification/`", next_runs=None),
                 "adapters": adapter_record.text(adapters, executed=executed) if (returning and adapters) else None,
                 "answers_back": answers_back,
             }
@@ -203,6 +203,26 @@ class Curation(Core):
             self.log().add("challenges_given", chosen_by="rule", evidence=sorted({item["run"] for item in found}), to=f"curator:{session}", runs=len({item["run"] for item in found}), skills=sorted({item["skill"] for item in found}))
             self.log().add("history_given", chosen_by="host", evidence=sorted(told_history["told"]["runs"]), to=f"curator:{session}", runs=len(told_history["told"]["runs"]), questions=len(told_history["told"]["questions"]),
                            revisions=len(told_history["told"]["revisions"]), candidates=len(told_history["told"]["candidates"]), left_unanswered=len(told_history["told"]["left"]), bytes=len(told_history["text"].encode("utf-8")))
+        if returning:
+            # Framework 0.39.0 (the user, 2026-12-03 00:54 CST, PROJECT.md D94): what a session that is returned results is given
+            # beside them, as the registration (an addendum to it) says: the user's question, facts of the process, what the host
+            # established independently about the runs, and the answers about quality restored from the cycle that is continued.
+            back = registered.get("return_to_the_curator") or {}
+            seen = (state.get("verification") or {}).get("observations")
+            if back.get("observations") and not seen:
+                raise Refused("the registration returns the host's own observations with the results, and none has been taken (observations_take)")
+            if back.get("question"):
+                more["question"] = str(back["question"])
+                more["host_notes"] = [str(line) for line in back.get("notes") or ()]
+            if seen:
+                more["observations"] = (self.cycle / seen["file"]).read_text(encoding="utf-8")
+                if hashlib.sha256(more["observations"].encode("utf-8")).hexdigest() != seen["sha256"]:
+                    raise Refused("the host's observations on disk are not the file that was taken")
+            restored = sum(1 for item in more.get("answers") or () if item.get("since"))
+            if restored:
+                more["restored_answers"] = restored
+            if told_limits.get("revised_candidate") and registered.get("revision_after_checks") == "the_users_approval":
+                more["revision_awaits_approval"] = True
         handed = learning_cycle.prepare_curator(
             workspace=development._workspace(places, session), session_dir=development._session_dir(places, session), session=session, version=state["published"],
             library_dir=self.published_dir(state), tasks=tasks, traces=traces, skill_guide=self.skill_guide_text(), trigger=step["trigger"], history=history,
@@ -219,7 +239,9 @@ class Curation(Core):
         log.add("trigger", chosen_by="rule", evidence=step.get("records") or step.get("checks") or [], role="curator", trigger=step["trigger"], session=session, corrects=corrects, limits=told_limits,
                 triggers=sorted(step.get("triggers") or told["curator_triggers"]), awaiting=[f"{item['task']}/{item['skill']}" for item in awaiting])
         if returning:
-            log.add("results_returned", chosen_by="host", evidence=returned_runs, checks=step["checks"], to=f"curator:{session}", asked_by=f"curator:{curation['session']}")
+            log.add("results_returned", chosen_by="host", evidence=returned_runs, checks=step["checks"], to=f"curator:{session}", asked_by=f"curator:{curation['session']}",
+                    **({"with_them": {key: (more[key] if key in ("restored_answers", "revision_awaits_approval") else True) for key in ("question", "observations", "restored_answers", "revision_awaits_approval") if more.get(key)}}
+                       if any(more.get(key) for key in ("question", "observations", "restored_answers", "revision_awaits_approval")) else {}))
         if undelivered:
             given_now = {(item["run"], item["principle"]) for item in more["answers"]}
             log.add("answers_returned", chosen_by="host", evidence=sorted({item["run"] for item in undelivered}), to=f"curator:{session}", asked_by=f"curator:{curation['session']}", answers=len(undelivered),
@@ -289,7 +311,12 @@ class Curation(Core):
         if self.second and not refusals and not retain:
             # Framework 0.33.0: an entry that is said supported was run by a record the session was given; and the package,
             # which sessions of the Actor read, repeats nothing of a proposal.
-            refusals = learning_cycle.status_refusals(handed.get("entries") or (), candidate=library.implementations(candidate_dir), traces=told_traces)
+            # Framework 0.39.0: an entry that names a function of the package that is no shared skill is `supported` when a record the
+            # session was given shows the same code of it on a call stack. Records are read for it only when an entry says so.
+            of_functions = self.function_entries(handed, candidate_dir, published_dir)
+            said_supported = [item["skill"] for item in handed.get("entries") or () if item.get("skill") in of_functions and item.get("status") == learning_cycle.ENTRY_STATUS[1] and item.get("change") != "withdrawn"]
+            identities = {**library.implementations(candidate_dir), **{name: library.function_sha256(candidate_dir, name) for name in of_functions if name in library.package_functions(candidate_dir)}}
+            refusals = learning_cycle.status_refusals(handed.get("entries") or (), candidate=identities, traces=self.with_functions(state, told_traces, said_supported) if said_supported else told_traces)
             refusals += [f"package: `{hit.split(': ', 1)[0]}` repeats a text of a proposal ({hit.split(': ', 1)[1]}): the package is read by sessions that are given none of the Proposer's words" for hit in learning_cycle.leaks(candidate_dir, self.proposal_words_given(state))]
         if self.second and not refusals:
             refusals = self.quality_take(state, session, "curator", names={run: run for run in opened["records"] if run in state["runs"]}, ahead=None)
@@ -689,6 +716,11 @@ class Curation(Core):
             self.save(state)
             return {"retain": True, "to_run": []}
         candidate_dir = self.out_dir(curation["session"]) / "package"
+        of_functions = self.function_entries(curation["handed"], candidate_dir, self.published_dir(state))
+        if of_functions:
+            # Framework 0.39.0: the publication rule says what supports a shared skill (executed, with its predicted effects
+            # confirmed, in a run that met its requirements). It does not say what supports a function no planner selects.
+            raise Refused(f"the candidate lists {of_functions}, function(s) of the package that are no shared skill: the publication rule does not say what supports such an entry, and whether the candidate is published is the user's decision")
         if library.same_code(self.published_dir(state), candidate_dir):
             state["publication"] = {"required": [], "slots": {}, "documentation_only": True}
             self.save(state)

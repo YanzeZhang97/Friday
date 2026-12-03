@@ -271,6 +271,20 @@ of the report had said that ASPIRE used fewer at four of five starts, which misr
 comparison on the same instruction over three registered conditions, with a revised quality rule registered before
 collection and a cumulative allowance of 17,000,000 tokens on the same ledger; neither is part of these two commits.
 
+**Addition, 2026-12-03 04:30 CST, by Agent B (operator): frameworks 0.38.0 and 0.39.0 are committed at the user's word, as two
+commits, in the local repository only; the records of round 33 from B-0154 on follow in a third.** The user's word
+(2026-12-03 04:20 CST, PROJECT.md D95, item 1): "Please commit frameworks 0.38.0 and 0.39.0 and the Round 33 records from
+B-0154 onward, keeping the framework versions and study records identifiable. Do this before the new harness work. Keep
+the commits local." The saved sources hold a complete tree for each version, and each is a commit: `9ea8bf3`, framework
+0.38.0 as it was frozen for the continuation of round 33 (the host-side snapshot of 2026-12-02 15:08 CST, from which the
+round's read-only run tree was copied); and the commit that holds this paragraph, framework 0.39.0 (the host-side snapshot
+of 2026-12-03 01:39 CST, file for file the working tree and the read-only run tree that the steps, sessions and episodes of
+round 33 after its addendum ran from) with this README. Each tree was taken out and the whole suite run on it again before
+its commit. The two sections on 0.38.0 and 0.39.0 below say "uncommitted" as they were written; they are left as they were
+written. When this was written the released library was the version it had been before round 33 (L3), and the candidate the
+Curator handed over in round 33 was no version of it. Raw runs, host-only evaluations, starts, sealed goals and outcomes,
+reference values and measurements stay outside the repository.
+
 **Addition, 2026-12-02 05:26 CST, by Agent B (operator): frameworks 0.37.0 and 0.37.1 are committed at the user's word, as two
 commits, in the local repository only; the records of round 32 follow in a third.** The user's word at the close-out of
 round 32 (2026-12-02 05:09 CST, item 2): "Commit frameworks 0.37.0 and 0.37.1 and their Round 32 records locally. Keep
@@ -6934,6 +6948,163 @@ hand-over that cites a returned run in a comparison; its scenario of the return 
 rewritten: an addendum beside it names the host's digest with this correction, as the driver's guard provides
 (`Cycle.host_check`). Episodes and frozen checks of the round keep running from the tree frozen as 0.37.0; only the
 driver's CPU steps after the correction run from 0.37.1.
+
+## A continuation from a hand-over of the Curator, 2026-12-02 (framework 0.38.0, uncommitted)
+
+The user's instruction of 2026-12-02 13:42 CST (PROJECT.md D93, `docs/agents/agent-b.md` B-0156): "Please proceed with
+the shortest viable continuation from 0068. The main question is whether the Curator, given a genuine opportunity to
+verify an idea, will propose an executable candidate that two source tasks can use. If it does, run the test. If the
+path stops, use the records to locate the first concrete barrier. Register the continuation separately and keep Round
+32 closed with its original outcome." And: "Make only the changes needed to continue from 0068, preserve its output,
+and verify an accepted candidate."
+
+### Why a change was needed
+
+In round 32 the Curator's return session (0068) could ask for no further run, and its hand-over said what it would
+test. Four things stood between that hand-over and a test (B-0155 and B-0156). A cycle opened from a registration
+starts with no hand-over of the Curator, so its next session would have been given a copy of the published library and
+nothing of what it had concluded. The allowance did not hold the path. One prompt opens a session, so nothing could be
+asked before the form was in the workspace. And the ledger opened a development round only with an Actor session or a
+reset of the simulator, where a round that is the Curator's loop alone begins with the Curator's session.
+
+### What 0.38.0 adds
+
+- **A cycle can continue from a hand-over.** `start.continues` of a registration names the session of an earlier cycle
+  and the digests of its file and of its package. `Cycle.open_cycle` opens nothing when the hand-over on disk is not
+  that one, and enters the continuation on the cycle's record as the user's. The earlier cycle is read and never
+  written. `start.revised_since_curation` carries what held when that hand-over was made: the tasks whose part was
+  revised since the library was last published.
+- **The trigger `continuation`.** While no hand-over of the new cycle has been taken, the fixed rule calls the Curator
+  on it, first of its triggers (`Core.cycle_state`, `learning_cycle.CURATOR_TRIGGERS`). The session is opened by the
+  ordinary rule of the budget.
+- **What the session is given** (`learning_cycle.prepare_curator(continues_from=...)`): the file of that hand-over as
+  `previous/curation.json`, byte for byte (it is not rendered or rewritten); its package as `/work/out/package`, to
+  change or to leave; the records of every task as every session of the Curator is given them (the runs that came back
+  with the checks of the earlier cycle are records of their tasks now); the names of checks it may not use again; and
+  the task text, which says what the session continues from and is otherwise the form of every session.
+- **The question before the form.** `question.md` holds what has changed (two adaptations of source tasks, matched
+  runs, the results returned), the user's question word for word, and the list of what `/work` holds. The session's
+  prompt (`CONTINUATION_PROMPT`) asks it to write its answer to `out/answer.md`, in its own words, before it opens
+  `task.md`. Nothing enforces the order: the form is a file of the workspace from the start, because one prompt opens a
+  session and no second message is sent. The session's own stream shows in which order it opened and wrote files, and
+  the operator reads the order from there. The text beside the question names no kind of candidate, no decision of the
+  form, no task and no skill (a test holds it to that). What a session can still see of the form before it answers
+  is on record with the session: its own earlier hand-over is a filled form, and the history, the list of the tasks'
+  own skills and the library's documentation use the form's words for earlier decisions.
+- **Matched runs made anew.** `matched_runs: "made_anew"` of a registration makes `Curation.checks_plan` run both sides
+  of every pair again, where a valid run of the published side from the same case on record answered before.
+- **A round the Curator's session opens.** The terms of a round may say
+  `starts_at: earlier_of_first_session_or_development_reset_after_readiness_checkpoint`
+  (`ledger.ANY_SESSION_OPENS_THE_ROUND`): the first session of any role then opens its window. Every earlier round
+  keeps its terms and is opened by an Actor session or a reset and by nothing else.
+- **The allowance and the clock.** 36,750,000 tokens, 34,750,000 of them for formal work, the diagnostic reserve as it
+  was, as an amendment on the same ledger; the development clock's thirty-third round.
+
+### What it does not do
+
+It sends no second message to a session and holds no file back from a workspace. It changes no text of the Proposer or
+the Actor, no tool, no scoring and nothing an episode runs; the Curator's task text is what it was for every trigger
+that existed before. It does not reopen round 32: that round's registration, state, record, sessions and packages are
+read and not written, and its outcome stands as recorded.
+
+### Checked on the CPU
+
+The whole suite and ruff on the working tree, with five tests of the rule, the texts and the workspace
+(`tests/unit/test_continuation.py`) and the tests of the ledger and the campaign moved to the new ceiling and the new
+round. On the host, a walk of the actual entry points (`friday_agent.cycle_host.Cycle`) on a scratch root that holds
+round 32's cycle as it stands, with the registration as it is written for the real root and a scratch copy of the
+ledger: a hand-over on disk that differs from the registered one opens nothing; the cycle opens from the part round 32
+left and continues from the hand-over of session 0068 by its digests; the Curator is called on `continuation` and is
+given exactly the runs session 0068 was given, its hand-over byte for byte and its package; a refused hand-over is kept
+as written and corrected by a session that is given it; an explicitly untested candidate is taken, the same frozen
+candidate is connected to copies of two parts with the originals preserved, the eight matched runs of the plan are all
+made anew, and the results return to the Curator; round 32's state and record are byte for byte what they were at the
+end. A model session and an episode of the simulator are stood in for. The numbers are in `docs/agents/agent-b.md`,
+B-0156.
+
+What ran on which files: the whole walk ran on the tree before the ledger's rule for opening a round was added (43
+checks; the one that failed was a check of the walk's own script, which had read a four-letter word out of the
+compressed bytes of an image, and was corrected). The walk on the final tree, with the ledger's gate added to it, passed
+its first 24 checks, through the preparation of the first session's workspace, the refusal of an unreadable hand-over and
+the rule after it, and was then stopped by the system, not by a failure: another account's process had used up the
+machine's memory, and the session's own background tasks are stopped when that happens. It was not started again. The
+steps it did not reach (the take of a candidate, the two adaptations, the eight runs, the return) are those the first
+walk passed, on files the ledger's change did not touch.
+
+## A function of the package as a candidate, and what a return carries, 2026-12-03 (framework 0.39.0, uncommitted)
+
+The user's instruction of 2026-12-03 00:54 CST (PROJECT.md D94, `docs/agents/agent-b.md` B-0160): "Make the smallest
+host change needed to test this candidate. Allow a Curator entry and its evaluation request to name a function in the
+frozen package. Bind the verification record to the exact package, source file, function, and implementation that ran.
+Each task's own skill should be able to call `rim_pinch` without registering it as a separate planner action."
+
+### Why a change was needed
+
+The session that continued (0069) answered the user's question, added a module to the package with a function for a
+skill of a task's own to call, named that function in an entry and in two checks of its form, and reached its token
+limit while it was writing the form: the write is the last call of its stream, was never run, and left no file. A
+read-only trial of the host's checks on that form and package found two things they would refuse. An entry and a check
+had to name a shared skill of the package, and this function is none. And the identity of a shared skill counted every
+statement at the top level of every file of the package, so the constants of the added module made every record of the
+two existing skills a record "of another implementation".
+
+### What 0.39.0 adds
+
+- **An entry and a check may name a function of the package that is no shared skill.** The function has to be defined
+  in the package; a name that is neither a shared skill nor a function is refused as before. A check about a function
+  is put to the evaluator, because a check on existing evidence is read from the planner's rows, which tell nothing of
+  a function. No planner action is registered for it: the package and the part of a task are one source, so a task's
+  own skill calls it.
+- **The identity of an implementation** (`library.implementation_sha256`) counts every statement at the top level of
+  the files that hold a function the skill reaches, as before. Of a file that holds none, a statement counts only when
+  it binds a name the skill's code names (`depends_on`) or is anything else than an assignment of a literal to names
+  (`uncertain`: what it does to the rest of the package is not read, so it is not assumed to do nothing).
+  `library.dependencies` lists both kinds for a reader. For a package in which every file holds a function reached,
+  the identity is the number it was. A function has an identity by the same rule (`library.function_sha256`).
+- **What a run shows of a function** (`Core.function_use`, `skill_package.function_record`): the package that ran by
+  its label and the digest of its files, the file that defines the function with its digest and the digest the source
+  that ran names for it, the identity of the function's code, and, from the public record, the tool calls made with
+  the function on the call stack and the control steps they sent, by the executed skill they were made under. Each run
+  of a check about a function comes back with it, and an entry that names a function is `supported` once a run of the
+  same code shows it so.
+- **A file of a hand-over can be restored from the record of its session** (`Cycle.hand_over_recover`) when an addendum
+  to the registration names the session, the file and the digest: the last call of the stream that writes the file,
+  which the stream holds no result for, with content of that digest. Nothing else of the hand-over is touched, and the
+  recovery is entered on the cycle's record as the user's decision.
+- **What a session that is returned results may be given beside them**, as an addendum says (`return_to_the_curator`):
+  a question of the user, answered in `out/answer.md` before the task is opened; facts of the process; what the host
+  established independently about the runs (`verification/observations.md`, taken by `Cycle.observations_take`: a
+  text of the operator's diagnostic, of which the framework knows nothing); and the answers about quality of the cycle
+  that is continued, restored with the time each was put on record (`Cycle.answers_restore`), which `quality.md` marks.
+- **A candidate changed after its checks can be left to the user** (`revision_after_checks: "the_users_approval"`): it
+  is recorded as awaiting validation, the session is told so, and no run of it is planned.
+- **An addendum beside a registration may add terms** the registration does not hold (`cycle_core.ADDENDUM_TERMS`); it
+  replaces none.
+- **A session can be stopped with a registered safety still left** of what formal work holds (`stop_safety_tokens`): a
+  session is stopped when a message of its stream crosses the line, and one message can be tens of thousands of tokens.
+  Nothing changes while more than that is left beside the session's allowance.
+- The publication rule plans nothing for a candidate that lists a function: it says what supports a shared skill, and
+  not what supports a function no planner selects.
+
+### What it does not do
+
+It changes no text of the Proposer or the Actor, no tool, no scoring and nothing an episode runs. It does not judge what
+a function did: the record says whether it was on a call stack and what was sent while it was. The host's own finding
+about a run is the operator's, made by a rule put on record before the runs exist, and reaches a session as a text.
+The Curator's form says, for every session from here on, that an entry and a check may name a function of the package.
+
+### Checked on the CPU
+
+The whole suite and ruff on the working tree, with twenty tests of the rules, the texts, the workspace and the driver's
+new steps (`tests/unit/test_function_entries.py`). On the host: the identity rule against every identity the cycle's
+record holds, the released library and the candidate; and a walk of the actual entry points on a scratch root that
+holds rounds 32 and 33 as they stand, with the real registration and an addendum as it was then written for the real
+root: a changed host takes no step without the addendum; a hand-over that names a function the package does not define
+is refused; the form is restored byte for byte and taken as it was written; both adaptations, the eight matched runs
+made anew with four arms frozen before any run, and the return to the Curator with the question first, the host's
+observations, the marked answers and the record of the function run by run; a candidate the return changes is recorded
+as awaiting validation and nothing of it is planned. A model session and an episode of the simulator are stood in for.
+The numbers are in `docs/agents/agent-b.md`, B-0160.
 
 ## Operating a round: what an operator needs (as of 0.10.0, 2026-11-15)
 

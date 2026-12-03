@@ -1121,3 +1121,73 @@ def execution_record(rows: Sequence[Mapping[str, Any]], source: str, shared_skil
         "executed": executed,
         "outside_an_executed_skill": outside,
     }
+
+
+def function_record(rows: Sequence[Mapping[str, Any]], source: str, function: str) -> dict[str, Any]:
+    """What the public record of an episode shows of one function of the source that ran (framework 0.39.0).
+
+    A function of a package that is no shared skill is no step of the planner: no row of the planner names it. What
+    the record does show is every tool call that was made while the function was on the call stack (the rows
+    ``call_origin``, which name the functions on the stack of each tool call with their lines) and the control steps
+    those calls sent. ``rows`` and ``source`` as for :func:`execution_record`. Returns the tool calls and the control
+    steps with the function on the stack, in all, by tool and by the part of the source its frame was in (a file of
+    the package, or the session's own program when that defines a function of the name again); the first and the
+    last control step of those calls; and the same by the executed skill of the planner the calls were made under
+    (``skill`` None for calls outside an executed skill). A record without ``call_origin`` rows shows nothing of a
+    function: ``calls_with_an_origin`` is 0 then and nothing is claimed.
+    """
+    parts = parts_of(source)
+    steps_of_call: dict[int, int] = {}
+    for row in rows:
+        if row.get("record") == "step" and row.get("phase") != "hold" and type(row.get("call_index")) is int:
+            steps_of_call[row["call_index"]] = steps_of_call.get(row["call_index"], 0) + 1
+
+    def fresh(skill: str | None, index: Any) -> dict[str, Any]:
+        return {"skill": skill, "index": index, "status": None, "judgement": None, "tool_calls": 0, "control_steps": 0}
+
+    told: dict[str, Any] = {"function": function, "calls_with_an_origin": 0, "tool_calls": 0, "control_steps": 0, "by_tool": {}, "by_part": {}, "first_step": None, "last_step": None}
+    under: list[dict[str, Any]] = []
+    outside = fresh(None, None)
+    current: dict[str, Any] | None = None
+    for row in rows:
+        planner = row.get("planner") if row.get("event") == "skill_search" else None
+        if isinstance(planner, Mapping) and planner.get("kind") == "step_start":
+            current = fresh(planner.get("skill"), planner.get("index"))
+            continue
+        if isinstance(planner, Mapping) and planner.get("kind") == "step" and current is not None:
+            execution = planner.get("execution") if isinstance(planner.get("execution"), Mapping) else {}
+            current["status"], current["judgement"] = execution.get("status"), planner.get("judgement")
+            if current["tool_calls"]:
+                under.append(current)
+            current = None
+            continue
+        if row.get("event") != "call_origin" or type(row.get("call_index")) is not int:
+            continue
+        told["calls_with_an_origin"] += 1
+        frames = [part_of_line(parts, int(item[1])) for item in row.get("by") or () if isinstance(item, list | tuple) and len(item) == 2 and type(item[1]) is int and str(item[0]) == function]
+        if not frames:
+            continue
+        sent = steps_of_call.get(row["call_index"], 0)
+        tool = str(row.get("tool")).rsplit(".", 1)[-1]
+        told["tool_calls"] += 1
+        told["control_steps"] += sent
+        told["by_tool"][tool] = told["by_tool"].get(tool, 0) + 1
+        for part in dict.fromkeys(frames):
+            told["by_part"][part] = told["by_part"].get(part, 0) + 1
+        if type(row.get("step_index")) is int:
+            told["first_step"] = row["step_index"] if told["first_step"] is None else told["first_step"]
+            told["last_step"] = row["step_index"] + sent
+        entry = current if current is not None else outside
+        entry["tool_calls"] += 1
+        entry["control_steps"] += sent
+    if current is not None and current["tool_calls"]:
+        under.append(current)  # a skill the record never closed
+    if outside["tool_calls"]:
+        under.append(outside)
+    return {**told, "by_tool": dict(sorted(told["by_tool"].items())), "under": under}
+
+
+def part_digest(source: str, file: str) -> str | None:
+    """The digest of a file of a package as the assembled source that ran names it (:func:`assemble`); None when it names no such file."""
+    found = re.search(re.escape(MARK_PACKAGE) + r" `[^`\n]*`, file " + re.escape(file) + r", sha256 ([0-9a-f]{64})", source)
+    return found.group(1) if found else None

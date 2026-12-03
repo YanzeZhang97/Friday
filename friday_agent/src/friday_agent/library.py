@@ -14,7 +14,9 @@ Three things are computed here and nowhere judged by a role:
 
 - **the identity of an implementation** (:func:`implementation_sha256`): the entry of a shared skill and the source
   of every function of the package its functions reach. Two versions hold "the same frozen implementation" of a skill
-  when this digest is the same, whatever else of the package changed;
+  when this digest is the same, whatever else of the package changed. Framework 0.39.0: a module added beside a skill,
+  whose constants nothing of the skill names, is such a change of something else; and a function of a package that is
+  no shared skill has an identity by the same rule (:func:`function_sha256`);
 - **the evidence level of a skill** (:func:`evidence_levels`): ``validated_across_two_goals`` once the same
   implementation was executed with its predicted effects confirmed in runs of two different goals, each of which met
   its quality requirements by the host's evaluation; ``candidate`` with fewer (the user: "A finding supported by one
@@ -73,35 +75,141 @@ def _entry_functions(entry: Mapping[str, Any]) -> list[str]:
     return sorted({item for item in named if isinstance(item, str)})
 
 
-def implementation_sha256(package_dir: Path | str, skill: str) -> str:
-    """The identity of the implementation of one shared skill of a package. Static: nothing is run.
+def _plain(node: ast.stmt) -> set[str] | None:
+    """The names a statement at the top level of a file binds when it does nothing else: an assignment of a literal to
+    names, or a text that stands by itself. None for any other statement: what it does is not read."""
+    if isinstance(node, ast.Expr) and isinstance(node.value, ast.Constant):
+        return set()
+    if not isinstance(node, ast.Assign) or not all(isinstance(target, ast.Name) for target in node.targets):
+        return None
+    try:
+        ast.literal_eval(node.value)
+    except (ValueError, TypeError, SyntaxError, MemoryError, RecursionError):
+        return None
+    return {target.id for target in node.targets}  # type: ignore[union-attr]
 
-    It covers the entry of the skill in the package's ``skill_model.json``, the source of every function of the
-    package reached from the functions the entry names (a function is reached when a function already reached reads
-    its name), and every statement at the top level of the package that is not a function (constants and imports:
-    all of them, so that a changed constant is a changed implementation of every skill). Comments and layout are
-    not part of it. ``KeyError`` when the package shares no skill of that name.
+
+def _names(node: ast.AST) -> set[str]:
+    return {item.id for item in ast.walk(node) if isinstance(item, ast.Name)}
+
+
+def _identity(package_dir: Path | str, roots: Sequence[str]) -> tuple[dict[str, str], list[str], dict[str, Any]]:
+    """What the identity of code of a package covers, from the functions it starts at (``roots``). Static.
+
+    Returns the source of every function reached (a function is reached when a function already reached reads its
+    name), the statements at the top level of the package that count, and what a reader should review.
+
+    Which statements count (framework 0.39.0). Every statement that is not a function, of every file that holds a
+    function reached: a changed constant of such a file is a changed implementation. Of a file that holds no function
+    reached, a statement is left out only when it is an assignment of a literal to names that neither the functions
+    reached nor a counted statement names; a statement that binds such a name counts (``depends_on``), and so does
+    every statement that is anything else than an assignment of a literal (``uncertain``: what it does to the rest of
+    the package is not read, so it is not assumed to do nothing). Until 0.39.0 every statement of every file counted,
+    so that a module added beside a skill changed the identity of the skill although nothing the skill runs had
+    changed. For a package in which every file holds a function reached, the two rules give the same statements.
     """
-    entries = skill_package.shared_entries(package_dir)
-    entry = entries[skill]
     functions: dict[str, ast.FunctionDef] = {}
-    top: list[str] = []
+    where: dict[str, str] = {}
+    statements: dict[str, list[ast.stmt]] = {}
     for file in skill_package.load_package(package_dir).files:
+        statements[file.path] = []
         for node in ast.parse(file.text).body:
             if isinstance(node, ast.FunctionDef):
-                functions.setdefault(node.name, node)
+                if node.name not in functions:
+                    functions[node.name], where[node.name] = node, file.path
             else:
-                top.append(ast.dump(node))
+                statements[file.path].append(node)
     reached: dict[str, str] = {}
-    waiting = [name for name in _entry_functions(entry) if name in functions]
+    waiting = [name for name in roots if name in functions]
     while waiting:
         name = waiting.pop()
         if name in reached:
             continue
         reached[name] = ast.dump(functions[name])
         waiting += [node.id for node in ast.walk(functions[name]) if isinstance(node, ast.Name) and node.id in functions and node.id not in reached]
-    told = {"entry": entry, "functions": dict(sorted(reached.items())), "top_level": sorted(top)}
+    home = {where[name] for name in reached}
+    counted: list[tuple[str, ast.stmt]] = [(path, node) for path, nodes in statements.items() if path in home for node in nodes]
+    needed: set[str] = set()
+    for name in reached:
+        needed |= _names(functions[name])
+    for _path, node in counted:
+        needed |= _names(node)
+    review: list[dict[str, Any]] = []
+    left = [(path, node) for path, nodes in statements.items() if path not in home for node in nodes]
+    changed = True
+    while changed:
+        changed = False
+        for item in list(left):
+            path, node = item
+            bound = _plain(node)
+            if bound is not None and not (bound & needed):
+                continue
+            review.append({"file": path, "line": node.lineno, "kind": "uncertain" if bound is None else "depends_on",
+                           "why": "a statement that is not an assignment of a literal to names: what it does to the rest of the package is not read" if bound is None
+                           else f"it binds {', '.join(sorted(bound & needed))}, which the code reached names"})
+            left.remove(item)
+            counted.append(item)
+            needed |= _names(node)
+            changed = True
+    told = {
+        "files_with_a_function_reached": sorted(home), "files_with_none": sorted(set(statements) - home),
+        "statements_counted": len(counted), "statements_left_out": len(left), "left_out_by_file": {path: sum(1 for other, _node in left if other == path) for path in sorted(set(statements) - home)},
+        "counted_from_files_with_no_function_reached": sorted(review, key=lambda item: (item["file"], item["line"])),
+        # A function a counted statement names and no function reached reads (a table of functions, say) is not followed: its
+        # source is no part of the identity. The rule has been so since framework 0.30.0; it is told here for a reader.
+        "functions_named_by_a_counted_statement_and_not_reached": sorted({name for _path, node in counted for name in _names(node) if name in functions and name not in reached}),
+    }
+    return dict(sorted(reached.items())), sorted(ast.dump(node) for _path, node in counted), told
+
+
+def implementation_sha256(package_dir: Path | str, skill: str) -> str:
+    """The identity of the implementation of one shared skill of a package. Static: nothing is run.
+
+    It covers the entry of the skill in the package's ``skill_model.json``, the source of every function of the
+    package reached from the functions the entry names (a function is reached when a function already reached reads
+    its name), and the statements at the top level of the package that are not functions and that the skill depends
+    on or may depend on (:func:`_identity`: all of them in a file that holds a function reached, so that a changed
+    constant is a changed implementation). Comments and layout are not part of it. ``KeyError`` when the package
+    shares no skill of that name.
+    """
+    entry = skill_package.shared_entries(package_dir)[skill]
+    reached, top, _review = _identity(package_dir, _entry_functions(entry))
+    told = {"entry": entry, "functions": reached, "top_level": top}
     return hashlib.sha256(json.dumps(told, sort_keys=True, ensure_ascii=False).encode("utf-8")).hexdigest()
+
+
+def package_functions(package_dir: Path | str) -> dict[str, dict[str, str]]:
+    """Every function a package defines at the top level of a file, with the file that holds it and that file's digest."""
+    found: dict[str, dict[str, str]] = {}
+    for file in skill_package.load_package(package_dir).files:
+        for node in ast.parse(file.text).body:
+            if isinstance(node, ast.FunctionDef) and node.name not in found:
+                found[node.name] = {"file": file.path, "file_sha256": file.sha256}
+    return found
+
+
+def function_sha256(package_dir: Path | str, function: str) -> str:
+    """The identity of one function of a package that is no shared skill (framework 0.39.0). Static.
+
+    The same rule as for a shared skill, begun at the function itself: its source, the source of every function of
+    the package it reaches, and the statements at the top level that count for them. ``KeyError`` when the package
+    defines no function of that name.
+    """
+    if function not in package_functions(package_dir):
+        raise KeyError(function)
+    reached, top, _review = _identity(package_dir, [function])
+    told = {"function": function, "functions": reached, "top_level": top}
+    return hashlib.sha256(json.dumps(told, sort_keys=True, ensure_ascii=False).encode("utf-8")).hexdigest()
+
+
+def dependencies(package_dir: Path | str, name: str) -> dict[str, Any]:
+    """What the identity of a shared skill, or of a function, of a package rests on, for a reader to review (:func:`_identity`)."""
+    entries = skill_package.shared_entries(package_dir)
+    roots = _entry_functions(entries[name]) if name in entries else [name]
+    if name not in entries and name not in package_functions(package_dir):
+        raise KeyError(name)
+    reached, _top, told = _identity(package_dir, roots)
+    return {"name": name, "is": "shared_skill" if name in entries else "function", "functions_reached": len(reached), **told}
 
 
 def implementations(package_dir: Path | str) -> dict[str, str]:

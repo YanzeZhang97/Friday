@@ -42,6 +42,11 @@ CODE_FILES = ("program.py", "skill_model.json", "monitor.py", "monitor_spec.json
 REGISTRATION_FILE = "registration.json"  # the host's record beside a registered package: not part of the package
 
 
+# Framework 0.39.0: the terms an addendum beside a registration may add to it. An addendum replaces no term: the registration
+# stays as it was registered, and what it does not hold is read from the addendum that adds it.
+ADDENDUM_TERMS = ("revision_after_checks", "return_to_the_curator", "recovered_hand_overs", "stop_safety_tokens")
+
+
 class Refused(Exception):
     """A step that is not taken, with why. Nothing was changed by the step."""
 
@@ -99,7 +104,13 @@ class Core:
 
     # ------------------------------------------------------------------------------- places and records
     def reg(self) -> dict[str, Any]:
-        return json.loads(self.registration.read_text(encoding="utf-8"))
+        registered = json.loads(self.registration.read_text(encoding="utf-8"))
+        for path in sorted(self.registration.parent.glob(self.registration.stem + ".addendum-*.json")):
+            for key, value in (json.loads(path.read_text(encoding="utf-8")).get("terms") or {}).items():
+                if key not in ADDENDUM_TERMS or key in registered:
+                    raise Refused(f"{path.name} adds the term `{key}`: an addendum adds one of {list(ADDENDUM_TERMS)} that the registration does not hold, and replaces none")
+                registered[key] = value
+        return registered
 
     def where(self) -> Any:
         from friday_agent.rehearsal import places
@@ -286,10 +297,15 @@ class Core:
             if (of_session or of_trials) and (info["valid"] or last_attempt):
                 self.quality_answer(state, run, waiting["principle"], asked_by=f"{waiting['role']}:{waiting['session']}", request=waiting["request"])
 
-    def answers_for(self, state: Mapping[str, Any], names: Mapping[str, str]) -> list[dict[str, Any]]:
-        """Every answer on record about the runs a session is handed (``names``: run to the name the session knows it by)."""
+    def answers_for(self, state: Mapping[str, Any], names: Mapping[str, str], *, marked: bool = False) -> list[dict[str, Any]]:
+        """Every answer on record about the runs a session is handed (``names``: run to the name the session knows it by).
+
+        ``marked`` (framework 0.39.0, for a session of the Curator): an answer restored from the cycle that is continued
+        carries ``since``, when it was put on record (:meth:`friday_agent.cycle_host.Cycle.answers_restore`)."""
         book = (state.get("quality") or {}).get("answers") or {}
-        return [{"run": names[run], "principle": int(principle), "answer": word} for run, told in sorted(book.items()) if run in names for principle, word in sorted(told.items())]
+        since = ((state.get("quality") or {}).get("since") or {}) if marked else {}
+        return [{"run": names[run], "principle": int(principle), "answer": word, **({"since": since[run][principle]} if principle in (since.get(run) or {}) else {})}
+                for run, told in sorted(book.items()) if run in names for principle, word in sorted(told.items())]
 
     def answers_undelivered(self) -> list[dict[str, Any]]:
         """The answers on record to requests of the Curator that no session of the Curator has been given (framework 0.33.2).
@@ -498,6 +514,72 @@ class Core:
             "implementations": {name: identity[name] for name in available}, "own_skills": list(taken["own"]), "registered": list(taken["shared"]),
         }
 
+    def function_use(self, run: str, info: Mapping[str, Any], function: str) -> dict[str, Any]:
+        """What the record of one run shows of one function of the package that ran it, bound to that package (framework 0.39.0).
+
+        The user (2026-12-03 00:54 CST, PROJECT.md D94): "Bind the verification record to the exact package, source
+        file, function, and implementation that ran." The package the run's session names, by its label and the
+        digest of its files; the file of it that defines the function, by its digest, and the digest the source that
+        ran names for that file; the identity of the function's code (:func:`friday_agent.library.function_sha256`);
+        and, from the public record, the tool calls made with the function on the call stack and the control steps
+        they sent, in all and by the executed skill they were made under
+        (:func:`friday_agent.skill_package.function_record`). Only frames in the package's file count: a function of
+        that name the part of the task defines again is told as such and is not the package's.
+        """
+        package = self.package_dir(info["package"])
+        defined = library.package_functions(package).get(function)
+        # The digest of the package is the one that is the same for the package as it was handed over and as it is registered
+        # for runs (:func:`package_snapshot`): the registration writes a manifest of its own.
+        told: dict[str, Any] = {"function": function, "package": info["package"], "package_snapshot_sha256": package_snapshot(package), "defined_in_the_package": defined is not None}
+        if defined is None:
+            return told
+        summary = json.loads((self.host / run / "summary.json").read_text(encoding="utf-8"))
+        source = Path(summary["plan"]["program"]).read_text(encoding="utf-8")
+        record = skill_package.function_record(read_rows(self.public / run, "record"), source, function)
+        part = f"{skill_package.PART_PACKAGE}{defined['file']}"
+        of_the_package = record["by_part"].get(part, 0)
+        told.update(
+            file=defined["file"], file_sha256=defined["file_sha256"], file_that_ran_sha256=skill_package.part_digest(source, defined["file"]),
+            implementation_sha256=library.function_sha256(package, function), calls_with_an_origin=record["calls_with_an_origin"],
+            defined_again_by_the_part=any(name != part for name in record["by_part"]), by_part=record["by_part"],
+        )
+        if of_the_package and of_the_package == record["tool_calls"]:
+            told.update({key: record[key] for key in ("tool_calls", "control_steps", "by_tool", "first_step", "last_step", "under")})
+        else:
+            # No frame of the package's file (or frames of another definition among them): nothing is claimed for the package's function.
+            told.update(tool_calls=0, control_steps=0, by_tool={}, first_step=None, last_step=None, under=[])
+        return told
+
+    def with_functions(self, state: Mapping[str, Any], traces: Mapping[str, Mapping[str, Any]], functions: Sequence[str]) -> dict[str, dict[str, Any]]:
+        """``traces`` with what each run shows of the named functions of its package (framework 0.39.0): the identity of each
+        in the package that produced the run and the tool calls with it on the call stack. The record of a run is read
+        only when its package defines the function; what is read is kept with the cycle."""
+        if not functions:
+            return {run: dict(told) for run, told in traces.items()}
+        cache = self.cycle / "functions"
+        cache.mkdir(exist_ok=True)
+        defined: dict[str, dict[str, str]] = {}
+        found = {}
+        for run, told in traces.items():
+            label = state["runs"][run]["package"]
+            if label not in defined:
+                package = self.package_dir(label)
+                defined[label] = {name: library.function_sha256(package, name) for name in functions if name in library.package_functions(package)}
+            calls = {}
+            for name in defined[label]:
+                path = cache / f"{run}.{name}.json"
+                if not path.exists():
+                    path.write_text(json.dumps(self.function_use(run, state["runs"][run], name), indent=1, sort_keys=True), encoding="utf-8")
+                calls[name] = int(json.loads(path.read_text(encoding="utf-8")).get("tool_calls", 0))
+            found[run] = {**told, "function_implementations": dict(defined[label]), "function_calls": calls}
+        return found
+
+    def function_entries(self, handed: Mapping[str, Any], candidate_dir: Path, published_dir: Path) -> list[str]:
+        """The entries of a hand-over that name a function of the package that is no shared skill (framework 0.39.0)."""
+        shared = {*skill_package.shared_entries(candidate_dir), *skill_package.shared_entries(published_dir)}
+        functions = {*library.package_functions(candidate_dir), *library.package_functions(published_dir)}
+        return sorted({item["skill"] for item in handed.get("entries") or () if isinstance(item.get("skill"), str) and item["skill"] not in shared and item["skill"] in functions})
+
     def traces(self, state: Mapping[str, Any], runs: Sequence[str] | None = None) -> dict[str, dict[str, Any]]:
         cache = self.cycle / "traces"
         cache.mkdir(exist_ok=True)
@@ -603,7 +685,12 @@ class Core:
             of_the_round = opened.get("role") in self.ring_roles() and opened.get("trigger") not in ("curator_request", "adaptation_to_a_candidate")
             return room - (min(allowance, ring["left"], room) if of_the_round else min(allowance, max(0, room - ring["left"])))
         if not self.reg().get("study"):
-            return max(0, room - allowance)
+            # Framework 0.39.0 (`stop_safety_tokens`): a session is stopped when a message of its stream crosses the line, and one
+            # message can be tens of thousands of tokens. A cycle may therefore keep at least so much of what formal work holds
+            # out of every session's reach, so that the message that crosses the line cannot reach what lies beyond formal work
+            # (the user, 2026-12-03: "Keep the diagnostic reserve intact."). It changes nothing while more than that is left
+            # beside the session's allowance.
+            return max(int(self.reg().get("stop_safety_tokens", 0)), room - allowance)
         return room - min(allowance, max(0, room - self.fence()))
 
     def session_tokens(self, session: str) -> int:
@@ -726,13 +813,16 @@ class Core:
             return {"step": "runs", "runs": [run["name"] for run in state["to_run"]]}
         if state.get("refusals"):
             return {"step": "stop", "why": ["the host refused a step: " + "; ".join(state["refusals"])]}
-        if self.third and state.get("awaiting_validation") and not state["awaiting_validation"].get("rechecked"):
+        if self.third and state.get("awaiting_validation") and not state["awaiting_validation"].get("rechecked") and self.reg().get("revision_after_checks") != "the_users_approval":
             # Framework 0.37.0 (the user, 2026-12-01): "Test the submitted candidate as written first. Freeze any revision
             # separately and recheck the counterexample and earlier passing controls."
             return {"step": "recheck", "package": state["awaiting_validation"]["package"], "why": "the Curator revised the candidate after its checks came back: the revision is frozen apart and run from the cases of those checks"}
         if state.get("awaiting_validation"):
             # Framework 0.33.1 (the user, 2026-11-29 19:36): "If it produces a revised candidate at that point, mark that version as
             # awaiting validation and bring me the evidence and estimate before a second pair of adaptations."
+            # Framework 0.39.0 (the user, 2026-12-03 00:54 CST: "Keep the tested candidate frozen. Bring any proposed code change,
+            # retest plan, and cost back for approval."): with `revision_after_checks: "the_users_approval"` the revision is not
+            # rechecked either, and the cycle stops here.
             return {"step": "stop", "why": [f"the Curator revised the candidate after the adaptations of this cycle: `{state['awaiting_validation']['package']}` awaits validation, and a second pair of adaptations is the user's decision"]}
         return learning_cycle.next_step(self.cycle_state(state))
 
@@ -1185,6 +1275,11 @@ echo "$(date '+%T') {name} done"
         skill = told["skills"].get(state["curation"]["results"][check]["skill"]) or {}
         found = {"name": name, "task": info["task"], "case": info["case"], "scene": info["scene"], "version": version, "valid": True, "completed": told["completed"],
                  "contradicted": told["contradicted"], "skill": {key: skill.get(key, 0) for key in ("selected", "executed", "verified")}}
+        named = state["curation"]["results"][check]["skill"]
+        if named not in told["skills"] and named not in told["implementations"] and named in library.package_functions(self.package_dir(state["curation"]["package"])):
+            # Framework 0.39.0: the check is about a function of the candidate that is no shared skill. What the run shows of it
+            # is read from the call stacks of its tool calls and bound to the package, the file and the code that ran.
+            found["function"] = self.function_use(name, info, named)
         if self.second:
             # Framework 0.33.0 (the user: "Return selection, execution, effect, and whole-episode quality to the Curator, identifying
             # program self-checks and independent observations separately"): the part that ran, every skill the run executed,
@@ -1255,6 +1350,12 @@ echo "$(date '+%T') {name} done"
             return {}
         identity = library.implementations(self.package_dir(curation["package"]))
         traces = self.traces(state, [run for run, info in state["runs"].items() if info["valid"]])
+        # Framework 0.39.0: an entry that names a function of the package that is no shared skill has a status by the same rule,
+        # read from the call stacks of the runs of the same code.
+        of_functions = self.function_entries(curation["handed"], self.package_dir(curation["package"]), self.published_dir(state))
+        if of_functions:
+            traces = self.with_functions(state, traces, of_functions)
+            identity = {**identity, **{name: library.function_sha256(self.package_dir(curation["package"]), name) for name in of_functions if name in library.package_functions(self.package_dir(curation["package"]))}}
         known = {entry.get("skill"): entry.get("status") for entry in self.log().entries() if entry["step"] == "entry_status" and entry.get("package") == curation["package"]}
         found = {}
         for item in curation["handed"].get("entries") or ():

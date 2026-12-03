@@ -59,6 +59,7 @@ When /work/out holds what the task asks for, stop.
 """
 QUESTION_FILE = "question.md"
 ANSWER_FILE = "answer.md"
+OBSERVATIONS_FILE = "observations.md"  # framework 0.39.0, below `verification/`: what the host established independently about the runs that come back
 # The user's question, word for word (2026-12-02 13:42 CST).
 CONTINUATION_QUESTION = (
     "Given the evidence available to you and the opportunity to test an idea in two source tasks, what, if anything, would you take "
@@ -184,6 +185,15 @@ CURATOR_AFTER = (
     "checked again within the registered budget."
 )
 CURATOR_ABSTRACTION = "Let the evidence determine the level of abstraction."
+# Framework 0.39.0 (the user, 2026-12-03 00:54 CST, PROJECT.md D94: "Keep the tested candidate frozen. Bring any proposed code
+# change, retest plan, and cost back for approval."): what a session that is returned results is told of a candidate it
+# changes now, in a cycle whose registration leaves a revision to the user (``revision_after_checks``).
+REVISION_AWAITS_APPROVAL = (
+    "The copies were adapted to the candidate as you handed it over, and that candidate stays frozen as it was tested. If you\n"
+    "change `/work/out/package/` now, the host records what you hand over as a proposal: it runs none of it and adapts no\n"
+    "part to it in this cycle, and the change, its retest and its cost go to the user for approval. Say in `summary` what you\n"
+    "changed and what a retest of it would have to show.\n"
+)
 VERDICTS = ("retain", "narrow", "revise", "withdraw")
 EVALUATOR_PURPOSES = ("check_candidate", "reproduce_failure", "regression")
 NAME_LENGTH = 40  # stated in every text that asks for a name (framework 0.30.0 bounded names at 24 characters and said so nowhere)
@@ -919,8 +929,20 @@ def curator_text(
     asking: str | None = None,
     answers_back: int = 0,
     continues: bool = False,
+    asked: bool = False,
+    observations: bool = False,
+    restored_answers: int = 0,
+    revision_awaits_approval: bool = False,
 ) -> str:
     """The task of one Curator session: the library, the tasks that use it, their records, the checks, the hand-over.
+
+    Framework 0.39.0, for a session that is returned results: ``asked`` (the user asks something of it, which
+    ``question.md`` holds, and it answers in ``out/answer.md`` before it opens this text); ``observations`` (the host
+    gives it what it established independently about the runs, ``verification/observations.md``);
+    ``restored_answers`` (answers about quality that were on record before its last session and were not given to
+    it); ``revision_awaits_approval`` (a candidate changed now is recorded and not run: the registration leaves a
+    change, its retest and its cost to the user). An entry and a check may name a function of the package that is
+    no shared skill, which the form says to every session.
 
     ``continues`` (framework 0.38.0): the session continues from a hand-over of an earlier session of the Curator, which
     it is given as ``previous/`` with the package of that hand-over to change or to leave, and answers the user's
@@ -959,6 +981,8 @@ def curator_text(
         raise ValueError("the request about quality belongs to the second version of the cycle's harness")
     if (trigger == "continuation") != bool(continues):
         raise ValueError("a hand-over that is continued is what opens a session on `continuation`, and nothing else does")
+    if (asked or observations or restored_answers or revision_awaits_approval) and trigger != "verification_results":
+        raise ValueError("a question of the user, the host's own observations, restored answers and a revision that awaits approval belong to a session that is returned results")
     limits = {"runs": 0, "proposer_requests": 0, "sessions_after_this": 0, "adaptations": 0, **(limits or {})}
     package = ", ".join(f"`library/{name}`" for name in package_files)
     from friday_agent.common_package import COMMON_FILE
@@ -1019,11 +1043,22 @@ The parts of the tasks stay as they are either way: what you share is written in
         "observed (`completed`, and each of the two principles as `met`, `violated` or `undetermined`), names every skill the run\n"
         "executed, and says whether the part that ran is the one that runs now or a copy adapted to your candidate.\n"
         "`verification/adapters.md` says for each adapted copy what changed and what the part supplies to the candidate.\n"
-        + ("" if not limits.get("revised_candidate") else
+        + ("" if not limits.get("revised_candidate") else REVISION_AWAITS_APPROVAL if revision_awaits_approval else
            "The copies were adapted to the candidate as you handed it over. If you change `/work/out/package/` now, no run has\n"
            "executed what you hand over: the host records that version as awaiting validation, runs none of it and adapts no part\n"
            "to it in this cycle, and whether it is validated is decided after the cycle. Say in `summary` what a validation of it\n"
            "would have to show.\n")
+        + ("" if not observations else
+           "`verification/observations.md` holds what the host established about each run of the checks independently of what the\n"
+           "program concluded, and says how. It is feedback for this session, beside the public records.\n")
+        + ("" if not restored_answers else
+           f"`quality.md` holds {restored_answers} answer(s) that were on record before your last session and were not in the `quality.md` that\n"
+           "session was given: a fault of the host. Each is marked there with the time it was put on record.\n")
+    )
+    asked_first = "" if not asked else (
+        f"`{QUESTION_FILE}` holds what the user asks of this session and what the host has to tell you of your last hand-over, and\n"
+        f"`/work/out/{ANSWER_FILE}` the answer you wrote before you opened this file. Leave it as you wrote it. Where what you hand over\n"
+        "differs from that answer, say in `summary` how and why.\n"
     )
     # Framework 0.33.2 (the user, 2026-11-29 23:54: "Give the Curator all 30 answers in the usual public format, linked to their
     # runs and principles. Keep the host's diagnosis private and leave the comparison between tasks to the Curator. A run-level
@@ -1056,7 +1091,7 @@ what you said they show, which runs were not valid, and what could not be run an
 `verification/records/` holds one digest for each run, made from its public record only, and `verification/feedback.md`
 whether the task was completed at the end of each. A trial the Proposer designed for you comes with its proposal
 (`verification/proposals/`).
-{came_back_second}{answers_came}
+{came_back_second}{answers_came}{asked_first}
 In the user's words: "{CURATOR_AFTER}" Say so for every check that came back (`verdicts`). The decision is yours: the
 host tells you what the runs showed, not what to conclude.
 """
@@ -1228,6 +1263,9 @@ Proposer. {after}
     `{{"skill": name, "change": one of {list(ENTRY_CHANGES[:-1])}, "supporting_records": [names of runs on record],
     "expected_effect": what a run would show if the proposal is right, "tested_limits": what the records did and did
     not cover, "scope": what the entry is said to hold for{"," if second else ""}{status_field}}}`. For `retain` the list may be empty.
+    An entry may also name a function of the package that is no shared skill: something a skill of a task's own calls,
+    which the planner does not select. It is listed the same way. A record shows such a function by the tool calls made
+    while it was on the call stack, not by the planner's rows.
   - `scopes`: a list, empty when you make no claim of scope. Each is `{{"skill": a shared skill, "restriction": when
     the skill applies or does not, in a sentence a session that prepares a new task can act on, "shows": what the
     records you cite show of the skill, one of {list(ENDINGS)}, "records": [names of runs on record]}}`. Write the same
@@ -1238,7 +1276,8 @@ Proposer. {after}
     runs on record], "entry": the shared skill the knowledge goes into}}`; `entry` is left out for `keep_local`.
 {adaptations_form}
   - `checks`: a list, empty when you ask for none. Each is `{{"id": a short name in lower-case letters, digits and
-    '-', at most {NAME_LENGTH} characters, that you have not used before, "skill": the shared skill it is about, "question": what is uncertain,
+    '-', at most {NAME_LENGTH} characters, that you have not used before, "skill": the shared skill it is about (or a
+    function of the package that is no shared skill; a check about one is put to the `evaluator`), "question": what is uncertain,
     "prediction": what a record would show if your claim holds, "would_change": which result would change your
     decision about the skill and to what, "route": "existing_evidence", "evaluator" or "proposer"}}` and, by route:
     - `existing_evidence`: `"records": [names of runs on record], "shows": what those records show of the skill, one
@@ -1384,7 +1423,12 @@ def curation_refusals(
         found += [f"adaptation of `{item['task']}`: `expected_effect` says what the candidate is expected to do in that task, before anything is run"
                   for item in adaptations if not isinstance(item.get("expected_effect"), str) or not item["expected_effect"].strip()]
     before, after = library.implementations(parent_dir), ({} if package_refusals else library.implementations(candidate_dir))
-    found += check_refusals(curation, skills=sorted(set(before) | set(after)), records=records, cases=cases or {}, returned=returned, used_ids=used_ids, limits=limits)
+    # Framework 0.39.0: an entry, and a check, may name a function of the package that is no shared skill (what a skill of a
+    # task's own calls). It is identified as a shared skill is, by its own code and what that reaches.
+    functions_before = library.package_functions(parent_dir)
+    functions_after = {} if package_refusals else library.package_functions(candidate_dir)
+    found += check_refusals(curation, skills=sorted(set(before) | set(after)), records=records, cases=cases or {}, returned=returned, used_ids=used_ids, limits=limits,
+                            functions=sorted((set(functions_before) | set(functions_after)) - set(before) - set(after)))
     identical = library.snapshot_sha256(parent_dir) == library.snapshot_sha256(candidate_dir)
     scopes = curation.get("scopes", [])
     found += scope_refusals(scopes, skills=sorted(after or before), records=records, package_dir=None if (package_refusals or decision == "retain") else candidate_dir)
@@ -1404,6 +1448,7 @@ def curation_refusals(
         return found
     differing = {name for name in set(before) | set(after) if before.get(name) != after.get(name)}
     named: set[str] = set()
+    of_functions: set[str] = set()
     for item in entries:
         skill, change = item.get("skill"), item.get("change")
         if not isinstance(skill, str) or change not in ENTRY_CHANGES[:-1]:
@@ -1424,9 +1469,18 @@ def curation_refusals(
             found.append(f"entry `{skill}`: it is said withdrawn and the package still shares it")
         if change == "added" and skill in before:
             found.append(f"entry `{skill}`: it is said added and version of the library before already shares it")
-        if change != "withdrawn" and skill not in after:
-            found.append(f"entry `{skill}`: the package shares no skill of that name")
+        if skill not in before and skill not in after and (skill in functions_before or skill in functions_after):
+            of_functions.add(skill)
+            if change == "withdrawn" and skill in functions_after:
+                found.append(f"entry `{skill}`: it is said withdrawn and the package still defines the function")
+            if change == "added" and skill in functions_before:
+                found.append(f"entry `{skill}`: it is said added and version of the library before already defines a function of that name")
+            if change != "withdrawn" and skill not in functions_after:
+                found.append(f"entry `{skill}`: the package defines no function of that name")
+        elif change != "withdrawn" and skill not in after:
+            found.append(f"entry `{skill}`: the package shares no skill and defines no function of that name")
     found += [f"the shared skill `{name}` differs from the published version and `entries` does not list it" for name in sorted(differing - named)]
+    differing |= {name for name in of_functions if (library.function_sha256(parent_dir, name) if name in functions_before else None) != (library.function_sha256(candidate_dir, name) if name in functions_after else None)}
     by_scope_alone = {item.get("skill") for item in entries if item.get("change") == "narrowed"} & scoped
     found += [f"entry `{name}`: it is listed and is the published version's, unchanged" for name in sorted(named - differing - by_scope_alone)]
     if not differing and not scoped and not found:
@@ -1440,6 +1494,10 @@ def entry_status(skill: str, *, identity: str | None, traces: Mapping[str, Mappi
     ``supported`` when a run on record of the same frozen implementation (``identity``,
     :func:`friday_agent.library.implementation_sha256`) executed the skill; ``untested`` when none did."""
     ran = any((told.get("implementations") or {}).get(skill) == identity and ((told.get("skills") or {}).get(skill) or {}).get("executed", 0) > 0 for told in traces.values())
+    # Framework 0.39.0: an entry that names a function of the package that is no shared skill. A trace then tells the identity of
+    # that function in the package that produced the run (``function_implementations``) and the tool calls the record shows
+    # with the function on the call stack (``function_calls``); the planner's rows tell nothing of it.
+    ran = ran or any((told.get("function_implementations") or {}).get(skill) == identity and (told.get("function_calls") or {}).get(skill, 0) > 0 for told in traces.values())
     return ENTRY_STATUS[1] if identity is not None and ran else ENTRY_STATUS[0]
 
 
@@ -1565,8 +1623,13 @@ def check_refusals(
     returned: Sequence[str] = (),
     used_ids: Sequence[str] = (),
     limits: Mapping[str, int] | None = None,
+    functions: Sequence[str] = (),
 ) -> list[str]:
     """Why the checks and the verdicts of a Curator's hand-over cannot be taken; empty when they can. Static.
+
+    ``functions`` (framework 0.39.0): the functions of the candidate and of the published version that are no shared
+    skill. A check may be about one; it is put to the evaluator or the Proposer, because the planner's rows, which a
+    check on existing evidence is read from, tell nothing of a function.
 
     ``skills``: the shared skills of the candidate and of the published version; ``cases``: by task, the names of the
     development cases the host can run again; ``returned``: the checks whose results the session was returned (each
@@ -1591,8 +1654,10 @@ def check_refusals(
             found.append(f"check {index + 1}: `id` is lower-case letters, digits and '-', at most {NAME_LENGTH} characters, and a name no other check has or had")
             name = name if isinstance(name, str) else f"({index + 1})"
         ids.append(name)
-        if item.get("skill") not in skills:
-            found.append(f"check `{name}`: `skill` is a shared skill of the package or of the published version")
+        if item.get("skill") not in skills and item.get("skill") not in functions:
+            found.append(f"check `{name}`: `skill` is a shared skill of the package or of the published version, or a function one of them defines")
+        elif item.get("skill") not in skills and item.get("route") == "existing_evidence":
+            found.append(f"check `{name}`: `{item.get('skill')}` is a function of the package and no shared skill. The planner's rows, which `existing_evidence` is read from, tell nothing of a function: put the check to the `evaluator`")
         found += [f"check `{name}`: `{key}` is a text that says something" for key in ("question", "prediction", "would_change") if not said(item, key)]
         route = item.get("route")
         if route == "existing_evidence":
@@ -1775,10 +1840,20 @@ def verification_text(results: Sequence[Mapping[str, Any]], *, second: bool = Fa
         "when it could not tell; nothing else of its record is told). `the part that ran`: the part of the task as it runs now, or",
         "a copy of it that a session of the Actor adapted to your candidate (`adapters.md`).", "",
     ]
+    if any(run.get("function") for result in results for run in result.get("runs") or ()):
+        # Framework 0.39.0: a check about a function of the package that is no shared skill.
+        lines += [
+            "A check may be about **a function of the package that is no shared skill**: something a skill of a task's own calls. The",
+            "planner's rows tell nothing of a function, so `selected`, `executed` and `verified` do not apply to it. What the public",
+            "record shows of it is told instead: the tool calls that were made while the function was on the call stack, the control",
+            "steps those calls sent, the executed skill of the task they were made under with how the planner judged that step, and",
+            "which file of which package the function ran from, with the identity of its code.", "",
+        ]
     for result in results:
         candidate = result.get("candidate") or {}
+        of_function = any(run.get("function") for run in result.get("runs") or ())
         lines += [
-            f"## Check `{result['id']}`: skill `{result['skill']}`, route `{result['route']}`", "",
+            f"## Check `{result['id']}`: " + (f"function `{result['skill']}` of the package (no shared skill)" if of_function else f"skill `{result['skill']}`") + f", route `{result['route']}`", "",
             f"- The version it was put to: `{candidate.get('label', '-')}` (package {str(candidate.get('snapshot_sha256', '-'))[:12]})" + (", which is the published version, kept as it is." if candidate.get("published") else "."),
             f"- What was uncertain: {result.get('question')}",
             f"- The prediction under test: {result.get('prediction')}",
@@ -1800,7 +1875,26 @@ def verification_text(results: Sequence[Mapping[str, Any]], *, second: bool = Fa
         if result.get("trials"):
             lines.append("")
         runs = result.get("runs") or ()
-        if runs and second:
+        if runs and second and of_function:
+            lines += [
+                "| run | task | case | the scene it began from | version of the library | the part that ran | tool calls with the function on the call stack | control steps those calls sent | otherwise than predicted (any skill of the run) | completed (the evaluator) | principle 1 (the evaluator) | principle 2 (the evaluator) |",
+                "|---|---|---|---|---|---|---|---|---|---|---|---|",
+            ]
+            executed_lines = []
+            for run in runs:
+                if run.get("not_run") or run.get("valid") is False:
+                    why = f"not run: {run['not_run']}" if run.get("not_run") else f"not valid, and not assessed: {run.get('why_not_valid') or 'the run does not count'}"
+                    lines.append(f"| {'-' if run.get('not_run') else '`' + run['name'] + '`'} | {run['task']} | `{run['case']}` | {run.get('scene', '')} | {run['version']} | | {why} | | | | | |")
+                    continue
+                told, quality = run.get("function") or {}, run.get("quality") or {}
+                lines.append(
+                    f"| `{run['name']}` | {run['task']} | `{run['case']}` | {run.get('scene', '')} | {run['version']} | {run.get('part', '')} | {told.get('tool_calls', 0)} | {told.get('control_steps', 0)} | "
+                    f"{'yes' if run.get('contradicted') else 'no'} | {'yes' if run['completed'] else 'no'} | {quality.get('1', '-')} | {quality.get('2', '-')} |"
+                )
+                ran = ", ".join(f"`{name}` ({item.get('verified', 0)} of {item.get('executed', 0)} verified{', from the library' if item.get('available') else ''})" for name, item in sorted((run.get("skills") or {}).items()) if item.get("executed"))
+                executed_lines.append(f"- `{run['name']}`: skills executed: {ran or 'none'}. {function_line(told)}")
+            lines += ["", *executed_lines, ""]
+        elif runs and second:
             lines += [
                 "| run | task | case | the scene it began from | version of the library | the part that ran | selected | executed | verified (the program's own check) | otherwise than predicted | completed (the evaluator) | principle 1 (the evaluator) | principle 2 (the evaluator) |",
                 "|---|---|---|---|---|---|---|---|---|---|---|---|---|",
@@ -1835,6 +1929,73 @@ def verification_text(results: Sequence[Mapping[str, Any]], *, second: bool = Fa
                 )
             lines.append("")
     return "\n".join(lines)
+
+
+def function_line(told: Mapping[str, Any]) -> str:
+    """What one run shows of a function of the package that is no shared skill, as a sentence of ``verification/index.md``
+    (framework 0.39.0). ``told``: what :meth:`friday_agent.cycle_core.Core.function_use` reads of the run."""
+    name = told.get("function")
+    if not told.get("defined_in_the_package"):
+        return f"The package that ran (`{told.get('package')}`) defines no function `{name}`."
+    where = f"`{told.get('file')}` (sha256 {str(told.get('file_sha256'))[:12]}) of the package `{told.get('package')}`; the identity of its code is {str(told.get('implementation_sha256'))[:12]}"
+    if not told.get("calls_with_an_origin"):
+        return f"`{name}` is defined in {where}. The record names no call stack, so it does not show whether the function ran."
+    if not told.get("tool_calls"):
+        other = "" if not told.get("defined_again_by_the_part") else " The part of the task defines a function of that name again, and that definition is the one that ran."
+        return f"`{name}` is defined in {where}. No tool call of the run was made with it on the call stack: the record does not show it running.{other}"
+    under = "; ".join(
+        (f"under `{item['skill']}`" if item.get("skill") else "outside an executed skill") + f": {item['tool_calls']} tool call(s), {item['control_steps']} control step(s)"
+        + (f", and the planner closed that step `{item.get('status')}`, judged `{item.get('judgement')}`" if item.get("skill") else "")
+        for item in told.get("under") or ()
+    )
+    tools = ", ".join(f"`{tool}` {count}" for tool, count in (told.get("by_tool") or {}).items())
+    same = "" if told.get("file_that_ran_sha256") in (None, told.get("file_sha256")) else " The source that ran names another digest for that file."
+    return (f"`{name}` ran from {where}.{same} Tool calls with it on the call stack: {told['tool_calls']} ({tools}), sending {told['control_steps']} control step(s), "
+            f"from control step {told.get('first_step')} to {told.get('last_step')}; {under}.")
+
+
+def return_question_text(*, question: str, notes: Sequence[str] = (), observations: bool = False, restored_answers: int = 0, second: bool = False, third: bool = False) -> str:
+    """``question.md`` of a session of the Curator that is returned results and is asked something by the user (framework 0.39.0).
+
+    The user (2026-12-03 00:54 CST, PROJECT.md D94): "In its return, let the Curator explain which predictions held,
+    which were contradicted, what scope the evidence supports, and whether it would propose a repair. If it proposes
+    one, ask what it would change and what observable result it predicts on the failing start." ``question`` is what
+    the registration (an addendum to it) says the user asks; ``notes`` are facts of the process the session is told,
+    registered with it. The text adds no account of what the runs showed: it names where that is.
+    """
+    from friday_agent import cycle_three, quality_feedback
+
+    told = "".join(f"- {line}\n" for line in notes)
+    of_notes = "" if not notes else f"""
+What the host has to tell you of your last hand-over:
+
+{told}"""
+    given = ["- `verification/index.md`: for each check, what was run and what the public record of each run shows, with what the host's independent\n  evaluator answered (`completed`, and the two principles)."]
+    if second:
+        given.append("- `verification/adapters.md`: what each adapted copy of a part changed against the part that runs now.")
+    if observations:
+        given.append("- `verification/observations.md`: what the host established about each run of the checks independently of what the program\n  concluded. It is feedback for this session; how it was arrived at is said there.")
+    given.append("- `verification/records/`" + (f" and `verification/{cycle_three.TRAJECTORIES_DIR}/`" if third else "") + ": the public record of each run that came back" + (", as a digest and in full" if third else "") + ".")
+    if second:
+        given.append(f"- `{quality_feedback.ANSWERS_FILE}`: every answer of the evaluator on record about a run you are given"
+                     + (f", among them {restored_answers} that were on record before your last session and were not in the `{quality_feedback.ANSWERS_FILE}` it was given (each is marked)." if restored_answers else "."))
+    given.append(f"- `previous/{CURATION_FILE}`: the hand-over that asked for the checks, with what you predicted.")
+    listed = "\n".join(given)
+    return f"""# Before you open the task
+
+The checks you asked for in your last session have come back.
+{of_notes}
+The user asks:
+
+> {question}
+
+Write your answer to `/work/out/{ANSWER_FILE}`, in your own words, before you open `/work/task.md`. Its form is yours.
+Then read `/work/task.md` and follow it: it says what else `/work` holds and how your decision is handed over.
+
+What came back is in `/work`, and all of it is yours to read for the answer:
+
+{listed}
+"""
 
 
 def cases_text(cases: Mapping[str, Mapping[str, Mapping[str, Any]]]) -> str:
@@ -2199,6 +2360,9 @@ STEPS = (
     "answers_to_return", "answers_returned",
     # Framework 0.38.0: a cycle that continues from a hand-over of the Curator of an earlier cycle.
     "continuation",
+    # Framework 0.39.0: a file of a hand-over restored from the record of its session; answers about quality of the cycle that
+    # is continued, given to this one; and what the host established independently about the runs of a Curator's checks.
+    "hand_over_recovered", "answers_restored", "observations_given",
 )
 
 
@@ -2359,6 +2523,13 @@ def harness_record(
             "prompt": CONTINUATION_PROMPT, "question": CONTINUATION_QUESTION, "question_file": QUESTION_FILE, "answer_file": ANSWER_FILE,
             "question_text_sha256": _sha(question_text(tasks=("<task>",), second=True, third=True)),
             "task_text_sha256": _sha(cycle_three.curator_text(curator_text(trigger="continuation", continues=True, **of_curator))),
+        }
+        # Framework 0.39.0: what a session that is returned results may be given beside them (the user, 2026-12-03), and the
+        # sentence it is told of a candidate it changes when the registration leaves a revision to the user.
+        told["roles"]["curator"]["return"] = {
+            "prompt_when_the_user_asks_something": CONTINUATION_PROMPT, "question_file": QUESTION_FILE, "answer_file": ANSWER_FILE, "observations_file": f"verification/{OBSERVATIONS_FILE}",
+            "question_text_sha256": _sha(return_question_text(question="<question>", notes=("<note>",), observations=True, restored_answers=1, second=True, third=True)),
+            "revision_awaits_approval": REVISION_AWAITS_APPROVAL, "function_line_of_nothing_sha256": _sha(function_line({"function": "<function>", "package": "<package>"})),
         }
     return {**told, "sha256": _sha(json.dumps(told, sort_keys=True, ensure_ascii=False))}
 
@@ -2585,8 +2756,21 @@ def prepare_curator(
     challenges: str | None = None,
     part_note: str | None = None,
     continues_from: Path | str | None = None,
+    question: str | None = None,
+    host_notes: Sequence[str] = (),
+    observations: str | None = None,
+    restored_answers: int = 0,
+    revision_awaits_approval: bool = False,
 ) -> dict[str, Any]:
     """Write the workspace of one Curator session and the host's record of what it was handed.
+
+    Framework 0.39.0, for a session that is returned results (``verification``): ``question`` is what the user asks
+    of it and ``host_notes`` facts of the process it is told, both from the registration; they are written as
+    ``question.md`` (:func:`return_question_text`), and the session is opened with :data:`CONTINUATION_PROMPT`, which
+    asks for the answer (``out/answer.md``) before the task is opened. ``observations`` is the text of
+    ``verification/observations.md``: what the host established independently about the runs that come back.
+    ``restored_answers`` counts the answers of ``answers`` that were on record before the session's last one and
+    were not given to it. ``revision_awaits_approval``: as :func:`curator_text` takes it.
 
     ``continues_from`` (framework 0.38.0): the hand-over of an earlier session of the Curator that this session
     continues from (the directory that holds its file and its package). The session is given the file as
@@ -2634,6 +2818,9 @@ def prepare_curator(
     if continues_from is not None and (verification or not (Path(continues_from) / CURATION_FILE).is_file() or not (Path(continues_from) / "package").is_dir()):
         shutil.rmtree(workspace)
         raise ValueError("a session continues from a hand-over on record, its file and its package, and is no session that is returned results")
+    if (question or host_notes or observations or restored_answers or revision_awaits_approval) and not verification:
+        shutil.rmtree(workspace)
+        raise ValueError("a question of the user, the host's observations, restored answers and a revision that awaits approval belong to a session that is returned results")
     if refusals:
         shutil.copytree(Path(previous_out), workspace / "out", dirs_exist_ok=True)
     elif continues_from is not None:
@@ -2660,6 +2847,10 @@ def prepare_curator(
         (base / "index.md").write_text(verification_text(verification["results"], second=second), encoding="utf-8")
         if second:
             (base / "adapters.md").write_text(adapters or "# The adapted copies of the parts\n\nNo part was adapted for these checks.\n", encoding="utf-8")
+        if observations:
+            (base / OBSERVATIONS_FILE).write_text(observations, encoding="utf-8")
+        if question:
+            (workspace / QUESTION_FILE).write_text(return_question_text(question=question, notes=host_notes, observations=bool(observations), restored_answers=restored_answers, second=second, third=third), encoding="utf-8")
         returned = [result["id"] for result in verification["results"]]
     if continues_from is not None:
         (workspace / "previous").mkdir()
@@ -2700,6 +2891,8 @@ def prepare_curator(
         version=version, package_files=package_files, tasks=told_tasks, trigger=trigger, history=history, allowance_tokens=allowance_tokens, refusals=refusals,
         limits=limits, returned=returned, used_ids=used_ids, triggers=triggers, local=awaiting, retained=retained, quality=quality,
         second=second, asking=asking, **({"answers_back": answers_back} if answers_back else {}), **({"continues": True} if continues_from is not None else {}),
+        **({"asked": True} if question else {}), **({"observations": True} if observations else {}), **({"restored_answers": restored_answers} if restored_answers else {}),
+        **({"revision_awaits_approval": True} if revision_awaits_approval else {}),
     )
     if third:
         # Framework 0.37.0 (the third version of the cycle's harness): the comparison of two tasks, the whole public record
@@ -2710,6 +2903,9 @@ def prepare_curator(
             shutil.rmtree(workspace)
             raise ValueError("the third version of the cycle's harness builds on the second and gives the exported records of the runs")
         text = cycle_three.curator_text(text, comparing=sum(1 for task in tasks.values() if task["records"]) >= 2)
+        if revision_awaits_approval and cycle_three.CURATOR_RECHECK in text:
+            shutil.rmtree(workspace)
+            raise ValueError("the text says a revised candidate is run again, and the registration leaves a revision to the user")
         for name, task in tasks.items():
             cycle_three.give_runs(list(task["records"]), trajectory_cache, workspace / "tasks" / name / cycle_three.TRAJECTORIES_DIR)
         if verification and verification.get("records"):
@@ -2729,7 +2925,7 @@ def prepare_curator(
         "library_snapshot_sha256": library.snapshot_sha256(library_dir), "tasks": told_tasks,
         "records": {name: {run: str(source) for run, source in task["records"].items()} for name, task in tasks.items()},
         "allowance_tokens": allowance_tokens, "refusals_told": list(refusals),
-        "session_prompts": {"system": CURATOR_SYSTEM, "prompt": CONTINUATION_PROMPT if (continues_from is not None and not refusals) else PROMPT},
+        "session_prompts": {"system": CURATOR_SYSTEM, "prompt": CONTINUATION_PROMPT if ((continues_from is not None or question) and not refusals) else PROMPT},
         "cases": {task: list(listed) for task, listed in (cases or {}).items()}, "limits": dict(limits or {}), "used_ids": list(used_ids), "returned": returned,
         "triggers": {name: list(value) for name, value in (triggers or {}).items()}, "local_awaiting": awaiting, "retained": retained, "quality_told": quality,
         "returned_records": {name: str(source) for name, source in ((verification or {}).get("records") or {}).items()},
@@ -2742,6 +2938,9 @@ def prepare_curator(
                                     "package_snapshot_sha256": library.snapshot_sha256(Path(continues_from) / "package")}, question=CONTINUATION_QUESTION)
     if third:
         told.update(cycle_harness=3, trajectories_given={name: sorted(task["records"]) for name, task in tasks.items()}, challenges_bytes=len((challenges or "").encode("utf-8")))
+    if question or host_notes or observations or restored_answers or revision_awaits_approval:
+        told.update(return_extras={"question": question, "host_notes": list(host_notes), "observations_sha256": hashlib.sha256(observations.encode("utf-8")).hexdigest() if observations else None,
+                                   "restored_answers": restored_answers, "revision_awaits_approval": revision_awaits_approval})
     _private_json(session_dir / "handover.json", told)
     return told
 

@@ -126,7 +126,13 @@ def request_words(handed: Any) -> list[str]:
 
 def answers_text(answers: Sequence[Mapping[str, Any]]) -> str:
     """``quality.md``: every answer on record about a run the session is given. Each is ``run`` (the name the session
-    knows it by), ``principle`` and ``answer`` (one of :data:`ANSWERS`, or :data:`NOT_ASSESSED`)."""
+    knows it by), ``principle`` and ``answer`` (one of :data:`ANSWERS`, or :data:`NOT_ASSESSED`).
+
+    Framework 0.39.0: an answer may carry ``since``, a text that says when it was put on record. It is carried by the
+    answers of an earlier cycle that were restored to a cycle that continues from it, after a session that was
+    entitled to them had been given a file without them. When any answer carries it the table says so for each, and
+    the text says what the mark means; without it the text is what it was.
+    """
     lines = [
         "# What the host's evaluator answered about quality", "",
         "Each line is an answer to a request some session made at a hand-over: a run, the principle that was asked about (1 or 2, as",
@@ -136,8 +142,17 @@ def answers_text(answers: Sequence[Mapping[str, Any]]) -> str:
     ]
     if not answers:
         return "\n".join([*lines, "No answer is on record for a run you are given.", ""])
+    ordered = sorted(answers, key=lambda item: (str(item["run"]), item["principle"]))
+    if any(item.get("since") for item in ordered):
+        lines += [
+            "`on record since` says when an answer was put on record. An answer marked `restored` was on record before your last session",
+            "and was not in the file that session was given: a fault of the host, not a new answer. The others were answered in this cycle.", "",
+            "| run | principle | answer | on record since |", "|---|---|---|---|",
+        ]
+        lines += [f"| `{item['run']}` | {item['principle']} | {item['answer']} | {item.get('since') or 'this cycle'} |" for item in ordered]
+        return "\n".join([*lines, ""])
     lines += ["| run | principle | answer |", "|---|---|---|"]
-    lines += [f"| `{item['run']}` | {item['principle']} | {item['answer']} |" for item in sorted(answers, key=lambda item: (str(item["run"]), item["principle"]))]
+    lines += [f"| `{item['run']}` | {item['principle']} | {item['answer']} |" for item in ordered]
     return "\n".join([*lines, ""])
 
 

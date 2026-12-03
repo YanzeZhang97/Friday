@@ -268,6 +268,145 @@ class Cycle(Curation):
         self.save(state)
         return {"stopped": step["why"], "snapshots": state["snapshots"]}
 
+    # ------------------------------------------------------------------------------- framework 0.39.0: what a continuation needed
+    def hand_over_recover(self, session: str) -> dict[str, Any]:
+        """Restore a file of the open session's hand-over from the record of that session, byte for byte (CPU; nothing is run).
+
+        The user (2026-12-03 00:54 CST, PROJECT.md D94): "Recover the 0069 hand-over as issued. Restore the submission
+        form byte for byte from the session record and verify its digest against the preserved copy. Keep the
+        candidate code, dependencies, and package exactly as handed over." A session that reaches its token limit is
+        stopped at once: a file it was writing in its last call is in its stream and not on disk. The registration (an
+        addendum, ``recovered_hand_overs``) names the session, the file and the digest of its bytes. The last call of
+        the session's stream that writes that file is read; it has to be a call the stream holds no result for (it
+        never ran), and its content has to have the registered digest. The file is then written beside what the
+        session handed over, of which nothing else is touched, and the recovery is entered on the cycle's record as the
+        user's decision. Nothing is taken here: the hand-over is read by :meth:`curation_take` like any other.
+        """
+        state = self.load()
+        named = (self.reg().get("recovered_hand_overs") or {}).get(session)
+        opened = state.get("open_session") or {}
+        if named is None:
+            raise Refused(f"the registration names no hand-over of session {session} to recover")
+        if opened.get("session") != session:
+            raise Refused(f"session {session} is not the open session: a hand-over that was taken or refused is not recovered")
+        target = self.out_dir(session) / named["file"]
+        if target.exists():
+            raise Refused(f"{named['file']} is among what session {session} handed over: nothing is recovered over a file that is there")
+        told = json.loads((self.dev / session / "session.json").read_text(encoding="utf-8"))
+        calls: dict[str, dict[str, Any]] = {}
+        results: set[str] = set()
+        lines = 0
+        for line in Path(told["stream"]).read_text(encoding="utf-8").splitlines():
+            if not line.strip():
+                continue
+            lines += 1
+            content = ((json.loads(line).get("message") or {}).get("content")) if line.lstrip().startswith("{") else None
+            for block in content if isinstance(content, list) else ():
+                if isinstance(block, Mapping) and block.get("type") == "tool_use" and block.get("name") == "Write" and (block.get("input") or {}).get("file_path") == f"/work/out/{named['file']}":
+                    calls[str(block.get("id"))] = {"content": (block.get("input") or {}).get("content"), "line": lines}
+                elif isinstance(block, Mapping) and block.get("type") == "tool_result":
+                    results.add(str(block.get("tool_use_id")))
+        if not calls:
+            raise Refused(f"the stream of session {session} holds no call that writes /work/out/{named['file']}")
+        last = list(calls)[-1]
+        text = calls[last]["content"]
+        if last in results or not isinstance(text, str):
+            raise Refused(f"the last call of session {session} that writes {named['file']} has a result in its stream: the file it wrote is the session's own, and nothing is recovered")
+        data = text.encode("utf-8")
+        digest = hashlib.sha256(data).hexdigest()
+        if digest != named["sha256"]:
+            raise Refused(f"the content of that call has the digest {digest[:16]}, and the registration names {str(named['sha256'])[:16]}: nothing is recovered")
+        before = {str(path.relative_to(self.out_dir(session))): hashlib.sha256(path.read_bytes()).hexdigest() for path in sorted(self.out_dir(session).rglob("*")) if path.is_file()}
+        descriptor = os.open(target, os.O_WRONLY | os.O_CREAT | os.O_EXCL, 0o600)
+        with os.fdopen(descriptor, "wb") as stream:
+            stream.write(data)
+        after = {str(path.relative_to(self.out_dir(session))): hashlib.sha256(path.read_bytes()).hexdigest() for path in sorted(self.out_dir(session).rglob("*")) if path.is_file()}
+        if {key: value for key, value in after.items() if key != named["file"]} != before:
+            raise Refused("what the session handed over changed while the file was restored")
+        record = {"session": session, "file": named["file"], "sha256": digest, "bytes": len(data), "stream": told["stream"], "stream_sha256": hashlib.sha256(Path(told["stream"]).read_bytes()).hexdigest(),
+                  "tool_use_id": last, "stream_line": calls[last]["line"], "calls_that_write_the_file": len(calls), "the_call_has_a_result": False, "session_status": told.get("status"),
+                  "handed_over_as_it_was": before, "package_snapshot_sha256": library.snapshot_sha256(self.out_dir(session) / "package") if (self.out_dir(session) / "package").is_dir() else None,
+                  "why": named.get("why"), "time": time.time(), "by": self.by}
+        (self.cycle / "curation").mkdir(exist_ok=True)
+        (self.cycle / "curation" / f"{session}.recovered.json").write_text(json.dumps(record, indent=1, sort_keys=True), encoding="utf-8")
+        self.log().add("hand_over_recovered", chosen_by="user", evidence=[], session=session, file=named["file"], sha256=digest, bytes=len(data), tool_use_id=last, session_status=told.get("status"),
+                       package_snapshot_sha256=record["package_snapshot_sha256"], why=named.get("why"),
+                       what="the file was in the last call of the session's stream and not on disk: the session was stopped at its token limit before the call ran. It is restored byte for byte; nothing else of the hand-over is touched")
+        return {key: record[key] for key in ("session", "file", "sha256", "bytes", "tool_use_id", "session_status", "package_snapshot_sha256")}
+
+    def answers_restore(self) -> dict[str, Any]:
+        """Give this cycle the answers about quality that are on record in the cycle it continues from (CPU; no session, no run).
+
+        The user (2026-12-03 00:54 CST, PROJECT.md D94): "restore the Round 32 development quality answers that 0069
+        was entitled to see. Label when they became available." A cycle that continues from a hand-over opens with the
+        runs of the earlier cycle and without its answers, so the session that continued was given a ``quality.md``
+        that said none was on record. Every answer the earlier cycle holds about a run that is on this cycle's record
+        is entered here as it stands, with the time it was first put on record there; an answer this cycle already
+        holds is left. No evaluation is read again and nothing is answered anew.
+        """
+        state = self.load()
+        continued = state.get("continuation") or {}
+        if not self.second or not continued.get("from_cycle"):
+            raise Refused("answers are restored to a cycle of the second version of the harness that continues from a hand-over of an earlier cycle")
+        source = self.host / continued["from_cycle"]
+        earlier = json.loads((source / "state.json").read_text(encoding="utf-8"))
+        first: dict[tuple[str, str], float] = {}
+        for entry in learning_cycle.CycleLog(source / "cycle.jsonl").entries():
+            if entry["step"] == "quality_answered":
+                first.setdefault((str(entry["run"]), str(entry["principle"])), float(entry["time"]))
+        tag = next((item["tag"] for item in self.reg().get("history_cycles") or () if item["dir"] == continued["from_cycle"]), continued["from_cycle"])
+        book = state.setdefault("quality", {"requests": [], "answers": {}, "pending": []})
+        since = book.setdefault("since", {})
+        restored, not_on_this_record, already = [], [], []
+        for run, told in sorted(((earlier.get("quality") or {}).get("answers") or {}).items()):
+            for principle, word in sorted(told.items()):
+                if run not in state["runs"]:
+                    not_on_this_record.append((run, principle))
+                elif (book["answers"].get(run) or {}).get(principle) is not None:
+                    already.append((run, principle))
+                else:
+                    when = first.get((run, principle))
+                    book["answers"].setdefault(run, {})[principle] = word
+                    since.setdefault(run, {})[principle] = (time.strftime("%Y-%m-%d %H:%M %Z", time.localtime(when)) if when else "an earlier cycle") + f", in the cycle {tag} (restored)"
+                    restored.append((run, principle))
+        self.log().add("answers_restored", chosen_by="user", evidence=sorted({run for run, _principle in restored}), from_cycle=continued["from_cycle"], answers=len(restored), runs=len({run for run, _principle in restored}),
+                       not_on_this_record=len(not_on_this_record), already_on_record=len(already),
+                       what="the answers about quality on record in the cycle that is continued, about runs on this cycle's record, entered as they stand with the time each was first put on record")
+        self.save(state)
+        return {"restored": len(restored), "runs": len({run for run, _principle in restored}), "not_on_this_record": len(not_on_this_record), "already_on_record": len(already)}
+
+    def observations_take(self, file: str) -> dict[str, Any]:
+        """Take what the host established independently about the runs of the Curator's checks, to return it with their results (CPU).
+
+        The user (2026-12-03 00:54 CST, PROJECT.md D94): "After all eight episodes, give the Curator the host's
+        independent verdict for every original and adapted run. These verdicts are authorized development feedback
+        for its final return. ... Keep raw host trajectories and other host-only measurements on the host side."
+        ``file`` is a text the operator's diagnostic wrote, by a rule put on record before the runs were read. It is
+        taken once the runs of the checks are on record and before the session that is returned them is prepared; it
+        is kept with the cycle, and the workspace it goes into is searched for what a role may not hold like every
+        other file of it. The framework knows nothing of what it says.
+        """
+        state = self.load()
+        verification = state.get("verification")
+        step = self.next_step(state)
+        if not verification or step.get("trigger") != "verification_results" or state.get("open_session"):
+            raise Refused(f"the host's observations are taken when the results of the Curator's checks are ready to be returned: {step}")
+        if not (self.reg().get("return_to_the_curator") or {}).get("observations"):
+            raise Refused("the registration does not return observations of the host with the results")
+        text = Path(file).read_text(encoding="utf-8")
+        if not text.strip():
+            raise Refused("the file says nothing")
+        digest = hashlib.sha256(text.encode("utf-8")).hexdigest()
+        (self.cycle / "observations").mkdir(exist_ok=True)
+        kept = Path("observations") / f"{digest[:16]}.md"
+        (self.cycle / kept).write_text(text, encoding="utf-8")
+        runs = sorted({run["name"] for name in step.get("checks") or () for run in state["curation"]["results"][name].get("runs") or () if run.get("name")})
+        verification["observations"] = {"file": str(kept), "sha256": digest, "bytes": len(text.encode("utf-8")), "source": str(file)}
+        self.log().add("observations_given", chosen_by="host", evidence=runs, sha256=digest, bytes=len(text.encode("utf-8")), source=str(file), checks=list(step.get("checks") or ()),
+                       what="what the host established about the runs of the checks independently of the program, by a rule put on record before the runs were read; returned to the Curator with the results")
+        self.save(state)
+        return {"taken": str(kept), "sha256": digest, "runs_named": runs}
+
     # ------------------------------------------------------------------------------- a study of several tasks
     def study_dir(self) -> Path:
         told = self.reg().get("study")
