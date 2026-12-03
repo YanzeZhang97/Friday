@@ -148,9 +148,24 @@ EVIDENCE_DIR = "evidence"
 #      decision, which run or interval shows it, and what remains uncertain. Give the Actor its permitted records and
 #      feedback." Everything of version 5 as it is. A revision is also given the whole public record of each run it is
 #      handed as files a session can read (`trajectories/`), and its expectations carry the list `decisions`.
-ACTOR_HARNESS_VERSIONS = (1, 2, 3, 4, 5, 6)
+#   7: framework 0.40.0 (the user's instruction of 2026-12-03, PROJECT.md D95, items 2 and 3). Everything of version 6
+#      as it is, and two things more. An adaptation says in `adaptation.json` which work of the part's own code a
+#      component of the package takes over in its copy and what became of the code that did it (removed, kept as a
+#      fallback with its condition, kept because its need could not be established); the host checks the file against
+#      the files (:func:`friday_agent.adapter_record.consolidation_refusals`). And every text of the preparation of a
+#      task says in one sentence that a file of the library may hold functions that are no entry of the catalog, which
+#      code of the part may call (:data:`FUNCTIONS_SENTENCE`): it names none and recommends none.
+ACTOR_HARNESS_VERSIONS = (1, 2, 3, 4, 5, 6, 7)
 # The version of the quality principles each version of the harness tells (:data:`friday_agent.quality_principles.VERSIONS`).
-PRINCIPLES_OF_HARNESS = {4: 1, 5: 2, 6: 2}
+PRINCIPLES_OF_HARNESS = {4: 1, 5: 2, 6: 2, 7: 2}
+# Version 7: what the bullet on the library says after its sentence on the catalog. General: it names no function and no task.
+FUNCTIONS_SENTENCE = (
+    "A file of the library may also define functions that are no entry of the catalog. The package and your\n"
+    "    `program.py` run as one source, so code of your part may call such a function by its name, as it may call a\n"
+    "    function of `{common}`; where the library holds one, its documentation says what it takes and returns. Whether\n"
+    "    your part calls one is yours to decide."
+)
+ADAPTATION_FILE = "adaptation.json"
 
 
 def sixth_text(text: str) -> str:
@@ -319,8 +334,12 @@ def second_text(
     preferences: Sequence[str] = (),
     asking: str | None = None,
     fifth: bool = False,
+    seventh: bool = False,
 ) -> str:
     """What both sessions of a second preparation are told alike: the task, the requirements, the looks, the earlier runs.
+
+    ``seventh`` (version 7 of the Actor's harness, framework 0.40.0): an adaptation says what its copy took over from
+    the part's own code and what became of that code (`adaptation.json`).
 
     ``fifth`` (version 5 of the Actor's harness, framework 0.33.0): a look may be the start of a run of ``evidence/``
     (the start of a trial the session is handed); the answers on record about quality are given (``quality.md``); an
@@ -404,6 +423,35 @@ is connected to the parts of other tasks by sessions like this one. The host rec
 the part, function by function. Where a run of the copy is compared with a run of the part from the same start, a
 difference can be traced to the candidate only as far as the rest of the part was left as it is: change what the
 connection needs, and say in `notes.md` what else you changed and why."""
+        if seventh:
+            history += f"""
+
+Where your copy connects a component of the package that the part did not (a function of the package that code of
+your copy calls, or an entry of its catalog that your declaration registers), say which work of the part's own code
+that component does in your copy, and decide what becomes of the code of the part that did that work before:
+
+- Remove what the code of your copy and the records you were given establish is no longer needed.
+- Keep what serves a condition the component does not cover, and say which condition: that is a fallback.
+- Where you cannot establish whether a function is still needed, keep it and say what you could not establish.
+
+Write this as `/work/out/{ADAPTATION_FILE}`, one JSON object with two lists:
+
+- `takes_over`: for each such component that does work of the part's own code, `{{"component": its name,
+  "responsibility": what code of the part did before and the component does in your copy, in a sentence,
+  "local_functions": [the functions of the part that did it]}}`. A component the role that maintains the library adds
+  or changes, and your copy connects, is always told. A function of the part that only calls the component now is
+  not one of `local_functions`, unless it keeps its old way beside the call.
+- `local_code`: for each function named in a `local_functions`, and for every function of the part that your copy no
+  longer defines, `{{"function": name, "status": "removed", "kept_as_fallback" or "kept_uncertain", "why": how you
+  established it, or what you could not establish, in a sentence}}`, and with `kept_as_fallback` also
+  `"condition": the condition under which your copy still runs it`.
+
+Both lists are empty when your copy connects nothing the part did not and removes no function. The host checks the
+file against your copy and the part: a function told as removed is a function of the part that your copy neither
+defines nor names; a function told as kept is defined in your copy; a fallback is still named by code of your copy,
+by its declaration or by the package. Whether a function is needed is yours to establish, and the host does not look for code
+you could have removed. The file goes, with the host's own record of what your copy changed, to the role that
+maintains the library."""
     requirements = "\n".join(f"> {line}" for line in REQUIREMENTS)
     handling = "\n".join(f"> {line}" for line in (REQUIREMENTS_SECOND if task_requirements is None else task_requirements))
     required = f"{requirements}\n\nand, for this task, in the user's words:\n\n{handling}"
@@ -496,7 +544,7 @@ def friday_text(
     if harness not in ACTOR_HARNESS_VERSIONS:
         raise ValueError(f"the Actor's harness has the versions {ACTOR_HARNESS_VERSIONS}")
     if harness >= 4:
-        return _friday_text_4(common=common, package_files=package_files, perception=perception, catalog_sentence=catalog_sentence)
+        return _friday_text_4(common=common, package_files=package_files, perception=perception, catalog_sentence=catalog_sentence, functions=harness >= 7)
     lookup = f"{LIBRARY_SENTENCE}\n\n" if harness >= 2 else ""
     package = ", ".join(f"`{PACKAGE_DIR}/{name}`" for name in package_files)
     tasks = "\n".join(
@@ -544,10 +592,15 @@ episode shows: nothing here says that this task needs one, and nothing says that
 """
 
 
-def _friday_text_4(*, common: str, package_files: Sequence[str], perception: str, catalog_sentence: bool) -> str:
-    """Version 4 of the text of Friday's preparation session: the catalog, the common file, the neutral examples."""
+def _friday_text_4(*, common: str, package_files: Sequence[str], perception: str, catalog_sentence: bool, functions: bool = False) -> str:
+    """Version 4 of the text of Friday's preparation session: the catalog, the common file, the neutral examples.
+
+    ``functions`` (version 7, framework 0.40.0): the bullet on the library also says that a file of it may hold
+    functions that are no entry of the catalog (:data:`FUNCTIONS_SENTENCE`).
+    """
     from friday_agent.common_package import COMMON_FILE
 
+    of_functions = "" if not functions else "\n    " + FUNCTIONS_SENTENCE.format(common=COMMON_FILE)
     lookup = f"{CATALOG_SENTENCE}\n\n" if catalog_sentence else ""
     package = ", ".join(f"`{PACKAGE_DIR}/{name}`" for name in package_files)
     return f"""{TITLE_4}
@@ -570,7 +623,7 @@ def _friday_text_4(*, common: str, package_files: Sequence[str], perception: str
     catalog**: the entries of the skills the library shares, which may be none. Your declaration registers an entry
     by naming it (`skill_guide.md`, section 12). `{PACKAGE_DIR}/README.md` is the library's own documentation: what
     it holds, and what a skill of it asks of the part of a task. Where it names a file for a function that
-    `{COMMON_FILE}` holds, `{COMMON_FILE}` is where that function is.
+    `{COMMON_FILE}` holds, `{COMMON_FILE}` is where that function is.{of_functions}
 - `{EXAMPLES_DIR}/`: `tools.py`, one example for each family of public tools, and `skeleton/`, the four files of a
   hand-over with nothing of a task in them. `{EXAMPLES_DIR}/README.md` says what they are and what they leave to
   you. They are the same in every preparation.
@@ -662,6 +715,8 @@ def actor_harness(version: int) -> dict[str, Any]:
 
         own["asking"] = quality_feedback.request_text(runs="<runs>", next_runs="<next>", limit=0)
         fifth = {"fifth": True}
+    if version >= 7:
+        fifth["seventh"] = True
     new_task = friday_text(
         common=common_text(observation=("<file>",), guarantee=version >= 4, **values, **own), package_files=("<file>",), examples={"<task>": "<instruction>"}, notes=("<notes>",),
         perception="<perception>", harness=version,
@@ -701,6 +756,12 @@ def actor_harness(version: int) -> dict[str, Any]:
         from friday_agent import quality_feedback
 
         told["quality_feedback"] = {"request_file": quality_feedback.REQUESTS_FILE, "answers_file": quality_feedback.ANSWERS_FILE, "answers": list(quality_feedback.ANSWERS)}
+    if version >= 7:
+        from friday_agent.adapter_record import LOCAL_STATUSES
+        from friday_agent.common_package import COMMON_FILE
+
+        told["functions_sentence"] = FUNCTIONS_SENTENCE.format(common=COMMON_FILE)
+        told["adaptation_record"] = {"file": ADAPTATION_FILE, "statuses": list(LOCAL_STATUSES)}
     return told
 
 
@@ -944,6 +1005,7 @@ def prepare(
     fourth = actor_harness >= 4 and method == "friday"
     fifth = actor_harness >= 5 and method == "friday"
     sixth = actor_harness >= 6 and method == "friday" and second is not None
+    seventh = actor_harness >= 7 and method == "friday"
     if fifth != (quality_requests is not None) or (quality_answers is not None and not fifth):
         raise ValueError("version 5 of the Actor's harness, and no other, says how many requests about quality a hand-over may make")
     principles: bool | int = PRINCIPLES_OF_HARNESS[actor_harness] if fourth else False
@@ -993,6 +1055,7 @@ def prepare(
             preferences=preferences,
             asking=asking,
             fifth=fifth,
+            seventh=seventh,
         )
         if sixth:
             from friday_agent import cycle_three
@@ -1010,7 +1073,8 @@ def prepare(
             if path.is_file() and path.name != "quality_requests.json":  # what an earlier session asked of the host is no part of what ran
                 shutil.copyfile(path, workspace / PREVIOUS_DIR / path.name)
                 # What an earlier session expected of its changes is for reading: this session says what it expects of its own.
-                if not refusals and not (second.get("expectations") and path.name == EXPECTATIONS_FILE):
+                # The same holds for what an earlier adaptation said its copy took over (version 7).
+                if not refusals and not (second.get("expectations") and path.name == EXPECTATIONS_FILE) and not (seventh and path.name == ADAPTATION_FILE):
                     shutil.copyfile(path, workspace / "out" / path.name)
         (workspace / EVIDENCE_DIR).mkdir()
         write_digests(workspace / EVIDENCE_DIR, dict(second["evidence"]))
@@ -1105,6 +1169,8 @@ def prepare(
         told["quality_requests_at_a_hand_over"] = int(quality_requests)
     if sixth:
         told["trajectories_given"] = dict(second["records"])
+    if seventh and second is not None and second.get("adaptation") is not None:
+        told["adaptation_record"] = ADAPTATION_FILE
     if refusals:
         if previous_out is None:
             raise ValueError("a session that corrects a refused hand-over is given that hand-over")

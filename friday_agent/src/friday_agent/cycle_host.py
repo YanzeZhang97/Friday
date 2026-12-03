@@ -759,8 +759,11 @@ class Cycle(Curation):
                 raise Refused("both preparations of every included arm are completed before a run of the comparison: not frozen: " + ", ".join(due))
             if not arms:
                 raise Refused("no preparation of the comparison has a runnable submission: there is no run to script")
-        elif len(arms) < 2:
-            raise Refused("fewer than two arms are frozen: there is nothing to compare")
+        elif not arms or len(arms) + len(ended) < 2:
+            # Framework 0.40.0: a preparation that ended with no runnable submission keeps its assigned starts in the tally and runs
+            # none of them, and the other preparations run (the rule of PROJECT.md D77, which the user asked for again on
+            # 2026-12-03, D95, item 4); until then a comparison outside a study was not scripted with fewer than two frozen arms.
+            raise Refused("fewer than two arms are frozen or have ended with no runnable submission, or none is frozen: there is nothing to compare")
         lines, runs, k = [], [], 0
         for start in sorted(test["starts"]):
             for letter in test["letters"]:

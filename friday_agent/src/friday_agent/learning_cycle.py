@@ -188,6 +188,58 @@ CURATOR_ABSTRACTION = "Let the evidence determine the level of abstraction."
 # Framework 0.39.0 (the user, 2026-12-03 00:54 CST, PROJECT.md D94: "Keep the tested candidate frozen. Bring any proposed code
 # change, retest plan, and cost back for approval."): what a session that is returned results is told of a candidate it
 # changes now, in a cycle whose registration leaves a revision to the user (``revision_after_checks``).
+# Framework 0.40.0 (the user, 2026-12-03 04:20 CST, PROJECT.md D95, item 2: "The Curator should use the adaptation record and matched
+# runs to explain what the shared implementation took over, what remains local, and which paths actually ran."): what a session
+# that is returned results is told, and the field of its form, when a copy that came back says what it took over.
+CONSOLIDATION_TOLD = (
+    "`verification/adapters.md` also holds, for {tasks}, what the session that adapted the copy said of it: which work of the\n"
+    "part's own code your candidate does in the copy, and what became of the code that did it (removed, kept as a fallback with\n"
+    "the condition it serves, kept because its need could not be established). For each run of the copy that came back it says\n"
+    "which of those functions the public record shows on the call stack of a tool call. Use both to say in `consolidation`\n"
+    "(below) what your candidate took over, what remains code of the part, and which of these paths the runs show to have run.\n"
+)
+CONSOLIDATION_FORM = (
+    '  - `consolidation`: for each task whose copy says what it took over ({tasks}): `{{"task": name, "took_over": what your\n'
+    '    candidate does in the copy that code of the part did before, "remains_local": what of that work is still code of the\n'
+    '    part in the copy and why (a fallback and its condition, a function kept because its need was not established), or\n'
+    '    that nothing remains, "ran": which of these paths the runs that came back show to have run, and which they do not\n'
+    '    show, "records": [names of those runs]}}`. It is your reading of `verification/adapters.md` and of the runs; the\n'
+    "    host checks that it is there and names runs of the copy, and nothing else of it.\n"
+)
+
+
+def consolidation_refusals(curation: Any, asked: Mapping[str, Sequence[str]] | None) -> list[str]:
+    """Why the ``consolidation`` of a Curator's return cannot be taken; empty when it can, and when none is asked. Static.
+
+    ``asked``: by task, the runs of its adapted copy that came back, for the tasks whose copy says what it took over
+    (framework 0.40.0). The form says for each of them what the candidate took over, what remains code of the part and
+    which paths the runs show (three texts that say something), and names runs of that copy. What the texts say is the
+    Curator's reading: the host checks that it is there and what it names.
+    """
+    if not asked:
+        return []
+    said = curation.get("consolidation") if isinstance(curation, Mapping) else None
+    if not isinstance(said, list) or not all(isinstance(item, Mapping) for item in said):
+        return [f"`consolidation` is a list with one mapping for each task whose copy says what it took over: {sorted(asked)}"]
+    found: list[str] = []
+    by_task = {item.get("task"): item for item in said}
+    found += [f"`consolidation` names the task `{task}`: no copy of it says what it took over" for task in by_task if task not in asked]
+    for task, runs in sorted(asked.items()):
+        item = by_task.get(task)
+        if item is None:
+            found.append(f"`consolidation` says nothing of the task `{task}`, whose copy says what it took over (`verification/adapters.md`)")
+            continue
+        found += [f"`consolidation` of `{task}`: `{key}` is a text that says something" for key in ("took_over", "remains_local", "ran") if not isinstance(item.get(key), str) or not item[key].strip()]
+        named = item.get("records")
+        if not isinstance(named, list) or not all(isinstance(run, str) for run in named):
+            found.append(f"`consolidation` of `{task}`: `records` is a list of names of runs of the copy that came back")
+            continue
+        found += [f"`consolidation` of `{task}`: `records` names `{run}`, which is no run of the copy that came back" for run in named if run not in runs]
+        if runs and not named:
+            found.append(f"`consolidation` of `{task}`: `records` names the runs of the copy your reading rests on: {sorted(runs)}")
+    return found
+
+
 REVISION_AWAITS_APPROVAL = (
     "The copies were adapted to the candidate as you handed it over, and that candidate stays frozen as it was tested. If you\n"
     "change `/work/out/package/` now, the host records what you hand over as a proposal: it runs none of it and adapts no\n"
@@ -933,6 +985,7 @@ def curator_text(
     observations: bool = False,
     restored_answers: int = 0,
     revision_awaits_approval: bool = False,
+    consolidation: Sequence[str] = (),
 ) -> str:
     """The task of one Curator session: the library, the tasks that use it, their records, the checks, the hand-over.
 
@@ -981,8 +1034,10 @@ def curator_text(
         raise ValueError("the request about quality belongs to the second version of the cycle's harness")
     if (trigger == "continuation") != bool(continues):
         raise ValueError("a hand-over that is continued is what opens a session on `continuation`, and nothing else does")
-    if (asked or observations or restored_answers or revision_awaits_approval) and trigger != "verification_results":
-        raise ValueError("a question of the user, the host's own observations, restored answers and a revision that awaits approval belong to a session that is returned results")
+    if (asked or observations or restored_answers or revision_awaits_approval or consolidation) and trigger != "verification_results":
+        raise ValueError("a question of the user, the host's own observations, restored answers, a revision that awaits approval and what a copy took over belong to a session that is returned results")
+    of_tasks = ", ".join(f"`{name}`" for name in consolidation)
+    consolidation_form = "" if not consolidation else CONSOLIDATION_FORM.format(tasks=of_tasks)
     limits = {"runs": 0, "proposer_requests": 0, "sessions_after_this": 0, "adaptations": 0, **(limits or {})}
     package = ", ".join(f"`library/{name}`" for name in package_files)
     from friday_agent.common_package import COMMON_FILE
@@ -1048,6 +1103,7 @@ The parts of the tasks stay as they are either way: what you share is written in
            "executed what you hand over: the host records that version as awaiting validation, runs none of it and adapts no part\n"
            "to it in this cycle, and whether it is validated is decided after the cycle. Say in `summary` what a validation of it\n"
            "would have to show.\n")
+        + ("" if not consolidation else CONSOLIDATION_TOLD.format(tasks=of_tasks))
         + ("" if not observations else
            "`verification/observations.md` holds what the host established about each run of the checks independently of what the\n"
            "program concluded, and says how. It is feedback for this session, beside the public records.\n")
@@ -1289,7 +1345,7 @@ Proposer. {after}
     - `proposer`: `"explanations": [the accounts the cases on record leave, at least two]`.
   - `verdicts`: when checks came back, for each of them `{{"check": id, "decision": one of {list(VERDICTS)},
     "why": text}}`: whether you retain, narrow, revise or withdraw the skill as the candidate has it.
-
+{consolidation_form}
 ## How your proposal is used
 
 1. **Static checks.** The package has to pass the checks of every shared package, each `supporting_records` has to
@@ -2530,6 +2586,8 @@ def harness_record(
             "prompt_when_the_user_asks_something": CONTINUATION_PROMPT, "question_file": QUESTION_FILE, "answer_file": ANSWER_FILE, "observations_file": f"verification/{OBSERVATIONS_FILE}",
             "question_text_sha256": _sha(return_question_text(question="<question>", notes=("<note>",), observations=True, restored_answers=1, second=True, third=True)),
             "revision_awaits_approval": REVISION_AWAITS_APPROVAL, "function_line_of_nothing_sha256": _sha(function_line({"function": "<function>", "package": "<package>"})),
+            # Framework 0.40.0: what a return is told and asked when a copy that came back says what it took over.
+            "consolidation": {"told": CONSOLIDATION_TOLD, "form": CONSOLIDATION_FORM},
         }
     return {**told, "sha256": _sha(json.dumps(told, sort_keys=True, ensure_ascii=False))}
 
@@ -2761,6 +2819,7 @@ def prepare_curator(
     observations: str | None = None,
     restored_answers: int = 0,
     revision_awaits_approval: bool = False,
+    consolidation: Mapping[str, Sequence[str]] | None = None,
 ) -> dict[str, Any]:
     """Write the workspace of one Curator session and the host's record of what it was handed.
 
@@ -2771,6 +2830,11 @@ def prepare_curator(
     ``verification/observations.md``: what the host established independently about the runs that come back.
     ``restored_answers`` counts the answers of ``answers`` that were on record before the session's last one and
     were not given to it. ``revision_awaits_approval``: as :func:`curator_text` takes it.
+
+    Framework 0.40.0: ``consolidation`` names, by task, the runs of an adapted copy that come back, for the tasks whose
+    copy says what it took over from the part's own code (``adapters`` then holds that and which of it ran): the task
+    text asks the session to say what the candidate took over, what remains local and which paths ran, and the form
+    carries the field (:data:`CONSOLIDATION_FORM`, checked by :func:`consolidation_refusals`).
 
     ``continues_from`` (framework 0.38.0): the hand-over of an earlier session of the Curator that this session
     continues from (the directory that holds its file and its package). The session is given the file as
@@ -2818,7 +2882,7 @@ def prepare_curator(
     if continues_from is not None and (verification or not (Path(continues_from) / CURATION_FILE).is_file() or not (Path(continues_from) / "package").is_dir()):
         shutil.rmtree(workspace)
         raise ValueError("a session continues from a hand-over on record, its file and its package, and is no session that is returned results")
-    if (question or host_notes or observations or restored_answers or revision_awaits_approval) and not verification:
+    if (question or host_notes or observations or restored_answers or revision_awaits_approval or consolidation) and not verification:
         shutil.rmtree(workspace)
         raise ValueError("a question of the user, the host's observations, restored answers and a revision that awaits approval belong to a session that is returned results")
     if refusals:
@@ -2892,7 +2956,7 @@ def prepare_curator(
         limits=limits, returned=returned, used_ids=used_ids, triggers=triggers, local=awaiting, retained=retained, quality=quality,
         second=second, asking=asking, **({"answers_back": answers_back} if answers_back else {}), **({"continues": True} if continues_from is not None else {}),
         **({"asked": True} if question else {}), **({"observations": True} if observations else {}), **({"restored_answers": restored_answers} if restored_answers else {}),
-        **({"revision_awaits_approval": True} if revision_awaits_approval else {}),
+        **({"revision_awaits_approval": True} if revision_awaits_approval else {}), **({"consolidation": sorted(consolidation)} if consolidation else {}),
     )
     if third:
         # Framework 0.37.0 (the third version of the cycle's harness): the comparison of two tasks, the whole public record
@@ -2941,6 +3005,8 @@ def prepare_curator(
     if question or host_notes or observations or restored_answers or revision_awaits_approval:
         told.update(return_extras={"question": question, "host_notes": list(host_notes), "observations_sha256": hashlib.sha256(observations.encode("utf-8")).hexdigest() if observations else None,
                                    "restored_answers": restored_answers, "revision_awaits_approval": revision_awaits_approval})
+    if consolidation:
+        told.update(consolidation_asked={task: sorted(runs) for task, runs in consolidation.items()})
     _private_json(session_dir / "handover.json", told)
     return told
 

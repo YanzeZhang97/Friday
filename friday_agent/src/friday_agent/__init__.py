@@ -1621,8 +1621,41 @@ No tool, no scoring, nothing an episode runs and no text of the Proposer or
 the Actor changed. The Curator's form says, for every session from here on,
 that an entry and a check may name a function of the package.
 
+Version 0.40.0 (2026-12-03) lets the roles maintain the code they
+consolidate (the user's instruction of 2026-12-03, PROJECT.md D95, items 2
+and 3): "Make the smallest change needed in the existing Actor adaptation
+and Curator return." It is version 7 of the Actor's harness; every earlier
+version of every text is what it was, to the byte.
+
+- **An adaptation says what its copy took over**
+  (``adaptation.json``, :mod:`friday_agent.adapter_record`): for each
+  component of the package the copy connects and the part did not, which
+  work of the part's own code it does, and what became of the code that did
+  it: ``removed``, ``kept_as_fallback`` with the condition it serves, or
+  ``kept_uncertain`` with what could not be established. The host checks the
+  file against the files (what is told as removed is gone and unnamed, what
+  is told as kept is there, a fallback is still named and names its
+  condition) and decides nothing of what is redundant: it holds no analysis
+  of a program beyond the names a file defines and uses.
+- **The Curator's return reads that record with the runs**
+  (:data:`friday_agent.learning_cycle.CONSOLIDATION_FORM`):
+  ``verification/adapters.md`` holds what the copy's session said and, for
+  each run of the copy that came back, which of the functions it named the
+  public record shows on the call stack of a tool call
+  (:func:`friday_agent.adapter_record.ran`); the form's ``consolidation``
+  says what the candidate took over, what remains local and which paths ran.
+  A function that calls no tool leaves no such row, and the text says so.
+- **A preparation is told in one sentence that a library may hold functions
+  that are no entry of its catalog**, which code of the part may call
+  (:data:`friday_agent.transfer_round.FUNCTIONS_SENTENCE`). It names no
+  function and recommends none.
+
+No tool, no scoring and nothing an episode runs changed. A cycle whose
+registration names an earlier version of the Actor's harness is told and
+asked what it was.
+
 """
 
-FRAMEWORK_VERSION = "0.39.0"
+FRAMEWORK_VERSION = "0.40.0"
 
 __all__ = ["FRAMEWORK_VERSION"]

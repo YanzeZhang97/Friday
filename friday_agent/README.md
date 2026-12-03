@@ -7106,6 +7106,106 @@ observations, the marked answers and the record of the function run by run; a ca
 as awaiting validation and nothing of it is planned. A model session and an episode of the simulator are stood in for.
 The numbers are in `docs/agents/agent-b.md`, B-0160.
 
+## The roles maintain the code they consolidate, 2026-12-03 (framework 0.40.0, uncommitted)
+
+The user's instruction of 2026-12-03 04:20 CST (PROJECT.md D95, item 2): "Make the smallest change needed in the existing
+Actor adaptation and Curator return. When an Actor connects a shared component in a task copy, have it identify which
+local responsibility the component takes over. Before freezing the copy, the Actor should remove local code it can
+establish is redundant, retain fallbacks that serve a distinct condition, and explain that condition. If it cannot
+establish whether a function is still needed, it can keep it and record the uncertainty." And: "The Curator should use
+the adaptation record and matched runs to explain what the shared implementation took over, what remains local, and which
+paths actually ran." And, of the comparison that follows (item 3): "If a clarification is missing, give both arms the
+same general sentence explaining that a library may also expose functions callable from task code. Let the Actor choose
+what to use."
+
+It is version 7 of the Actor's harness (`--actor-harness 7`). Every text of every earlier version is what it was, to the
+byte; a cycle whose registration names an earlier version is told and asked what it was.
+
+**What an adaptation is asked (`friday_agent.transfer_round.second_text`, `seventh`).** A session that adapts a copy of a
+part to a candidate writes `adaptation.json` beside its code, two lists:
+
+- `takes_over`: for a component of the package that its copy connects and the part did not (a function its code calls, an
+  entry its declaration registers) and that does work of the part's own code: the component, the work, and the functions
+  of the part that did it. A component the candidate's hand-over adds or changes is always told.
+- `local_code`: for each of those functions, and for every function of the part the copy no longer defines: `removed`,
+  `kept_as_fallback` with the `condition` it serves that the component does not, or `kept_uncertain`, each with `why`.
+
+The text gives the three rules in general words (remove what the code and the records establish is no longer needed; keep
+what serves a condition the component does not cover and say which; keep what cannot be established and say what could
+not be) and names no function, no task and no example.
+
+**What the host checks (`friday_agent.adapter_record.consolidation_refusals`).** The file against the files, statically:
+a function told as removed is a function of the part that the copy neither defines nor names (nor does its declaration or
+the package); a function told as kept is defined in the copy; a fallback names its condition and is still named by code of
+the copy, by its declaration or by the package; a component named is one of the package and one the copy connects; a
+component the candidate adds or changes and the copy newly connects is told; every function the copy dropped is told. A
+refusal is a text about the session's files and goes to the one correcting session, as every refusal of a static check.
+**The host does not look for code that could be removed**: whether a function is redundant is the session's to establish,
+and the host holds no analysis of a program beyond the names a file defines and uses.
+
+**What the Curator's return is given and asked.** `verification/adapters.md` (`friday_agent.adapter_record.text`) holds,
+beside the host's own record of each copy, what the copy's session said, and for each run of the copy that came back which
+of the functions it named the public record shows on the call stack of a tool call, with the tool calls and control steps
+(`friday_agent.adapter_record.ran`). A function that calls no tool leaves no such row, and the text says so. The task text
+of the return says this in one paragraph (`CONSOLIDATION_TOLD`), and the form carries `consolidation`
+(`CONSOLIDATION_FORM`): for each task whose copy says what it took over, what the candidate took over, what remains code
+of the part and why, which paths the runs show to have run, and the runs. The host checks that the reading is there for
+each such task and names runs of that copy (`friday_agent.learning_cycle.consolidation_refusals`); what it says is the
+Curator's.
+
+**One sentence for every preparation (`FUNCTIONS_SENTENCE`).** The bullet on the library in the text of a preparation
+says, after its sentence on the catalog, that a file of the library may also define functions that are no entry of the
+catalog, that code of the part may call such a function by its name as it may call a function of the common file, that
+the library's documentation says what one takes and returns where it holds one, and that whether the part calls one is
+the session's to decide. It names no function and recommends none.
+
+**One relaxation of the comparison of preparations (`Cycle.evaluation_batch`).** Outside a study, the runs of a comparison
+were not scripted with fewer than two frozen arms. A preparation that ended with no runnable submission keeps its assigned
+starts in the tally with no success and runs none of them, and the other preparations run (PROJECT.md D77, asked for again
+in D95, item 4): the runs are now scripted when at least one arm is frozen and every other one named has its terminal
+outcome on record.
+
+**Checked.** Unit tests: `tests/unit/test_consolidation.py` (12 tests, on made-up parts and packages). Whole suite on the final files: 5088 passed
+(2026-12-03 05:29 CST; a first run showed two tests that expected version 7 of the Actor's harness to be unknown, which
+now expect that of version 8); ruff clean. CPU acceptance on a scratch copy of round 33, put back to the moment before its two
+adaptations, through the real host entry points, with the two copies of round 33 as its Actor sessions handed them over
+(the frozen programs themselves are read and not written): a record that tells functions as removed which the copy still
+defines is refused with the reason, the same copy with the definitions taken out is taken, a copy that keeps a fallback
+and names its condition is taken, the eight matched runs are stood in for by the eight real records so that what ran is
+read from real call stacks, the return is asked for its reading and a form without it is refused. 28 checks, 0 failed
+(2026-12-03 05:35 CST on the final files; first at 05:14). Before the first such pass: one pass stopped at the scratch ledger (it held the round's later sessions, so no
+adaptation was affordable; the scratch ledger is now cut to the moment before the adaptations), one pass found a fault of
+the change (a variable of the driver's step shadowed by the new loop; corrected), and one pass failed in two of the
+operator's own check expressions.
+
+CPU acceptance shows that the workflow carries both cases. No model session made such a decision yet: the first Actor
+session that adapts a copy under this version is the first evidence of it.
+
+**Dated note, 2026-12-03 (the suite, the frozen copy, the commit, and one gap).** Whole suite on these sources and tests:
+5088 passed (05:29 CST; a first run showed 2 failures, two tests that expected version 7 of the Actor's harness to be
+unknown), ruff clean. The acceptance above was run again on the final files (05:35 CST): 28 checks, 0 failed. The sources,
+tests and configuration were copied to the host-side snapshot `framework-0.40.0-consolidation` and to a read-only run tree
+(05:35:47 CST); the working tree was checked against the snapshot's digests before the commit. Committed locally as a
+milestone of its own at the user's word (2026-12-03 11:23 CST, PROJECT.md D96, item 6: "Before registration, complete the
+CPU acceptance check for a preparation that ends without a runnable submission. ... Then commit 0.40.0 locally, freeze the
+tested version and proceed under the registered protocol.").
+
+That check was run on the frozen copy of this version before the commit (11:32 CST; a scratch root, the host's own entry
+points, no model session and no episode): a comparison of four preparations outside a study, two of each of two arms, in
+which the hand-over of one is refused by the static check, corrected once and refused again. 41 checks, 1 failed. What
+holds in this version: the terminal outcome is recorded only after the permitted correction was used and refused, once,
+and the preparation is then not frozen and not prepared again; the runs of the three other preparations are scripted,
+each start once by each frozen bundle; the starts of the fourth are on record as assigned and not executed; in the tally
+they are in the denominator of the primary outcome with no success, no episode is counted as executed, and final placement
+and handling quality are told as not measured (`None`), not as failed; by arm the denominator holds every assigned start.
+**What does not hold in this version (the one failure):** while that fourth preparation was refused twice and its terminal
+outcome was not yet on record, `Cycle.evaluation_batch` scripted the runs of the three others. The relaxation above counts
+the arms that are frozen or ended and asks for two; with two preparations that is all of them, with four it is not. A
+comparison of more than two preparations outside a study is therefore not run with this version: the next one (0.40.1)
+closes the gap, and the paragraph above on the relaxation says what the rule is meant to be, not what 0.40.0 does for
+more than two. (A first pass of the check stopped earlier for a reason of the check's own: the neutral skeleton of a
+workspace is refused by the static check as it is, so the stand-in for a hand-over is a real one of another task.)
+
 ## Operating a round: what an operator needs (as of 0.10.0, 2026-11-15)
 
 Written so that a second operator can continue the work (the user's word of 2026-11-15: Agent B

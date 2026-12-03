@@ -1528,7 +1528,7 @@ echo "$(date '+%T') {name} done"
         if harness >= 5 and not self.second:
             raise Refused("version 5 of the Actor's harness is registered with the second version of the cycle's harness (`cycle_harness: 2`): the three roles are told the same principles")
         if self.third != (harness >= 6):
-            raise Refused("the third version of the cycle's harness (`cycle_harness: 3`) is registered with version 6 of the Actor's harness, and that version with no other: the three roles are given the same kind of record")
+            raise Refused("the third version of the cycle's harness (`cycle_harness: 3`) is registered with version 6 of the Actor's harness or a later one, and those versions with no other: the three roles are given the same kind of record")
         now = quality_principles.record(PRINCIPLES_OF_HARNESS[harness])
         if named.get("version") != now["version"] or named.get("sha256") != now["sha256"]:
             raise Refused(
@@ -1658,6 +1658,13 @@ echo "$(date '+%T') {name} done"
                     last = self.exports(list(known.values()))
                     given = [entry["path"] for entry in self.handover(session).get("files") or ()]
                     refusals = cycle_three.decisions_refusals(handed_expectations, runs={handed_as: last[run] for handed_as, run in known.items()}, files=given, changed=runs_changed)
+        handed_adaptation = None
+        if not refusals and adaptation and opened.get("harness", 1) >= 7:
+            # Framework 0.40.0: what the copy took over from the part's own code and what became of that code, as the session
+            # says it (`adaptation.json`), checked against the two versions of the part and the candidate. Static.
+            handed_adaptation, unread = learning_cycle.read_hand_over(out, adapter_record.ADAPTATION_FILE)
+            asked = [item["skill"] for item in state["curation"]["handed"].get("entries") or () if item.get("change") in ("added", "changed", "split")]
+            refusals = unread or adapter_record.consolidation_refusals(handed_adaptation, original_dir=part_out, adapted_dir=out, candidate_dir=self.package_dir(opened["package"]), entries=asked)
         if self.third:
             self.access(session, "actor", handed_expectations, sorted(known))
         if not refusals:
@@ -1674,10 +1681,14 @@ echo "$(date '+%T') {name} done"
             state["curation"].setdefault("adapted", {})[name] = session
             state["verification"]["adaptations"] = [task for task in state["verification"]["adaptations"] if task != name]
             record = adapter_record.record(original_dir=part_out, adapted_dir=out, candidate_dir=self.package_dir(opened["package"]))
-            state["curation"].setdefault("adapters", {})[name] = {"session": session, "original": part, "record": record}
+            state["curation"].setdefault("adapters", {})[name] = {"session": session, "original": part, "record": record, **({} if handed_adaptation is None else {"consolidation": handed_adaptation})}
             self.log().add("adaptation_hand_over", chosen_by=f"actor:{session}", evidence=opened["handed_runs"], changed=changed, package=opened["package"], declaration_changed=revised, task=name, original=part)
             self.log().add("adapter_recorded", chosen_by="host", task=name, session=session, original=part, package=opened["package"], program=record["program"], declaration=record["declaration"],
-                           supplies=record["the_adapter_supplies"], observation=record["the_observation_behind_an_effect"], other_files_changed=record["other_files_changed"])
+                           supplies=record["the_adapter_supplies"], observation=record["the_observation_behind_an_effect"], other_files_changed=record["other_files_changed"],
+                           **({} if handed_adaptation is None else {"said_by_the_actor": {
+                               "takes_over": [{"component": item["component"], "local_functions": list(item["local_functions"])} for item in handed_adaptation["takes_over"]],
+                               "local_code": {status: sorted(item["function"] for item in handed_adaptation["local_code"] if item["status"] == status) for status in adapter_record.LOCAL_STATUSES},
+                           }}))
             self.close_verification_if_done(state)
         elif adaptation:
             state["curation"]["adapted"] = {self.task: session}

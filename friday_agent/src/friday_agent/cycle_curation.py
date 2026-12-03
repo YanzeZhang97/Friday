@@ -20,11 +20,13 @@ from __future__ import annotations
 import hashlib
 import json
 from collections.abc import Mapping, Sequence
+from pathlib import Path
 from typing import Any
 
 from friday_agent import adapter_record, common_package, development, learning_cycle, library, shared_round
 from friday_agent import history as development_history
 from friday_agent.cycle_core import CODE_FILES, Core, Refused, _sha, package_snapshot
+from friday_agent.rows import read_rows
 
 
 class Curation(Core):
@@ -182,17 +184,31 @@ class Curation(Core):
                     if run.get("name") and str(run.get("part", "")).startswith("a copy adapted") and (run.get("skill") or {}).get("executed"):
                         executed.setdefault(run["task"], []).append({"run": run["name"], "skill": result["skill"], **{key: run["skill"].get(key, 0) for key in ("control_steps", "control_steps_by_package_functions_only")}})
             adapters = curation.get("adapters") or {}
+            consolidation_asked: dict[str, list[str]] = {}
+            if returning and any(adapter.get("consolidation") is not None for adapter in adapters.values()):
+                # Framework 0.40.0: for each run of an adapted copy that comes back, which of the functions the copy's session named
+                # (the components it connected, the code of the part it kept) the public record shows on the call stack of a tool call.
+                # Made for the text of this session; the state keeps the copies' records as they were taken.
+                adapters = {task: dict(adapter) for task, adapter in adapters.items()}
+                for task, adapter in adapters.items():
+                    if adapter.get("consolidation") is None:
+                        continue
+                    names = adapter_record.consolidation_names(adapter["consolidation"])
+                    of_the_copy = [run for run in returned_runs if run in state["runs"] and state["runs"][run]["task"] == task and state["runs"][run]["session"] == adapter["session"]]
+                    adapter["ran"] = [{"run": run, **adapter_record.ran(read_rows(self.public / run, "record"), Path(json.loads((self.host / run / "summary.json").read_text(encoding="utf-8"))["plan"]["program"]).read_text(encoding="utf-8"), names)}
+                                      for run in of_the_copy]
+                    consolidation_asked[task] = of_the_copy
             more = {
                 "second": True, "development_history": told_history["text"], "proposals": told_history["proposals"],
                 "answers": self.answers_for(state, {run: run for run in [*given, *returned_runs]}, marked=True), "asking": self.asking(runs="those of `tasks/` and `verification/`", next_runs=None),
                 "adapters": adapter_record.text(adapters, executed=executed) if (returning and adapters) else None,
                 "answers_back": answers_back,
+                **({"consolidation": consolidation_asked} if consolidation_asked else {}),
             }
         if self.third:
             # Framework 0.37.0: the whole public record of every run the session is given, and the runs that challenge a shared
             # skill laid out by a fixed rule from the public records and the answers on record.
             from friday_agent import cycle_three, skill_package
-            from friday_agent.rows import read_rows
 
             self.exports([*given, *returned_runs])
             candidate_dir = self.out_dir(curation["session"]) / "package" if (curation.get("session") and not curation.get("retain")) else None
@@ -257,6 +273,7 @@ class Curation(Core):
             "role": "curator", "session": session, "trigger": step["trigger"], "limits": told_limits, "returned": list(step.get("checks") or []) if returning else [],
             "records": given + returned_runs, "cases": {task: sorted(listed) for task, listed in catalog.items()}, "used_ids": used_ids, "local": awaiting,
             **({"answers_returned": answers_back} if answers_back else {}),
+            **({"consolidation": more["consolidation"]} if more.get("consolidation") else {}),
         }
         self.save(state)
         return {"session": session, "trigger": step["trigger"], "limits": told_limits, "files": len(handed["files"]), "bytes": sum(entry["bytes"] for entry in handed["files"]), "records": len(given), "returned": handed["returned"], "awaiting": awaiting}
@@ -287,6 +304,9 @@ class Curation(Core):
             cases=opened["cases"], returned=opened["returned"], used_ids=opened["used_ids"], limits=opened["limits"], previous_dir=previous, local=opened.get("local") or (),
             **({"second": True} if self.second else {}),
         )
+        if not unread and opened.get("consolidation"):
+            # Framework 0.40.0: what the candidate took over in each adapted copy, what remains local and which paths ran, as the Curator reads it.
+            refusals = [*refusals, *learning_cycle.consolidation_refusals(handed, opened["consolidation"])]
         told_traces = self.traces(state, [run for run in opened["records"] if run in state["runs"]])
         if self.third:
             from friday_agent import cycle_three
