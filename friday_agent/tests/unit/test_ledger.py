@@ -106,8 +106,8 @@ def test_a_new_ledger_carries_the_allowance_of_the_campaign(tmp_path):
         ledger = _ledger(tmp_path)
         _session(ledger)
 
-    assert ledger.allowance_tokens == 35_000_000  # the cumulative authorization since the amendment of 2026-11-30
-    assert (ledger.spent_tokens, ledger.remaining_tokens, ledger.blocked) == (150, 35_000_000 - 150, ())
+    assert ledger.allowance_tokens == 36_750_000  # the cumulative authorization since the amendment of 2026-12-02
+    assert (ledger.spent_tokens, ledger.remaining_tokens, ledger.blocked) == (150, 36_750_000 - 150, ())
     head = json.loads(ledger.path.read_text().splitlines()[0])
     assert head["entry"] == "open" and head["counting"] == "cache_reads_excluded"
     assert head["campaign"] == "w0-first-drawer" and head["rehearsals_approved"] == 2
@@ -123,7 +123,7 @@ def test_sessions_of_every_role_and_phase_draw_on_the_one_allowance(tmp_path):
     _session(ledger, phase="report", role="final_report", usage=_usage(inp=10, created=0, out=5, read=0))
 
     assert ledger.spent_tokens == 150 + 1500 + 15
-    assert ledger.remaining_tokens == 35_000_000 - 1665
+    assert ledger.remaining_tokens == 36_750_000 - 1665
     summary = ledger.summary()
     # The report the user asked for at about 9,000,000 is not due, and the summary says at which number it will be.
     assert (summary["report_to_user_at_tokens"], summary["report_to_user_due"]) == (9_000_000, False)
@@ -409,6 +409,8 @@ def test_a_further_rehearsal_needs_the_configuration_and_the_operators_entry_in_
     ledger.amend_allowance(33_000_000, by="operator", note="the user, 2026-11-29, the approved cumulative ceiling")
     assert ledger.blocked == ("allowance_differs_from_the_campaign",)
     ledger.amend_allowance(35_000_000, by="operator", note="the user, 2026-11-30 22:12, decision 1")
+    assert ledger.blocked == ("allowance_differs_from_the_campaign",)
+    ledger.amend_allowance(36_750_000, by="operator", note="the user, 2026-12-02 13:42, the ceiling of the continuation")
     assert ledger.blocked == ()
 
     ledger.approve_rehearsals(2, by="operator", note="the user, 2026-11-13: '2. Do it'")
@@ -740,13 +742,13 @@ def test_a_new_ledger_holds_the_plan_and_the_reserve_apart(tmp_path):
     ledger = _ledger(tmp_path)
 
     assert (ledger.formal_spent_tokens, ledger.diagnostic_spent_tokens) == (0, 0)
-    assert (ledger.formal_remaining_tokens, ledger.reserve_remaining_tokens) == (33_000_000, 2_000_000)
+    assert (ledger.formal_remaining_tokens, ledger.reserve_remaining_tokens) == (34_750_000, 2_000_000)
     assert ledger.formal_remaining_tokens + ledger.reserve_remaining_tokens == ledger.remaining_tokens == ALLOWANCE
 
 
 def test_a_formal_session_is_not_estimated_beyond_the_working_plan(tmp_path):
     ledger = _ledger(tmp_path)
-    _charge(ledger, 32_500_000)
+    _charge(ledger, 34_250_000)
 
     with pytest.raises(LedgerRefusal) as refusal:
         _start(ledger, 600_000)
@@ -771,7 +773,7 @@ def test_the_reserve_is_drawn_only_by_a_registered_diagnostic_whose_trigger_was_
     assert unknown.value.reasons == ("diagnostic_not_registered:ablation",)
     assert not_fired.value.reasons == ("diagnostic_trigger_not_recorded:ablation",)
     assert (ledger.spent_tokens, ledger.diagnostic_spent_tokens, ledger.formal_spent_tokens) == (250_000, 250_000, 0)
-    assert (ledger.formal_remaining_tokens, ledger.reserve_remaining_tokens) == (33_000_000, 1_750_000)
+    assert (ledger.formal_remaining_tokens, ledger.reserve_remaining_tokens) == (34_750_000, 1_750_000)
     started = [entry for entry in ledger.entries if entry["entry"] == "session_start"]
     assert started[-1]["diagnostic"] == "ablation"
     kinds = [entry["entry"] for entry in ledger.entries]
@@ -810,7 +812,7 @@ def test_a_diagnostic_stays_within_its_allowance_and_within_what_the_reserve_sti
         "first": {"allowance_tokens": 1_500_000, "spent_tokens": 1_400_000, "trigger_recorded": True},
         "second": {"allowance_tokens": 1_500_000, "spent_tokens": 600_000, "trigger_recorded": True},
     }
-    assert (ledger.reserve_remaining_tokens, ledger.formal_remaining_tokens) == (0, 33_000_000)
+    assert (ledger.reserve_remaining_tokens, ledger.formal_remaining_tokens) == (0, 34_750_000)
 
 
 def test_a_diagnostic_is_registered_once_with_its_trigger_its_question_and_its_allowance(tmp_path):
@@ -840,8 +842,8 @@ def test_what_a_session_may_still_be_charged_is_the_plan_for_formal_work_and_its
     _registered(ledger, "small", allowance=300_000)
     _registered(ledger, "large", allowance=1_900_000)
 
-    assert (ledger.room_tokens(), ledger.room_tokens("small"), ledger.room_tokens("large")) == (33_000_000, 300_000, 1_900_000)
-    _charge(ledger, 32_000_000)
+    assert (ledger.room_tokens(), ledger.room_tokens("small"), ledger.room_tokens("large")) == (34_750_000, 300_000, 1_900_000)
+    _charge(ledger, 33_750_000)
     _charge(ledger, 200_000, diagnostic="small")
     assert (ledger.room_tokens(), ledger.room_tokens("small"), ledger.room_tokens("large")) == (1_000_000, 100_000, 1_800_000)
     assert ledger.room_tokens("unknown") == 0
@@ -859,6 +861,6 @@ def test_the_summary_reports_the_plan_and_the_reserve(tmp_path):
 
     summary = ledger.summary()
 
-    assert (summary["formal_spent_tokens"], summary["formal_remaining_tokens"]) == (1_000_000, 32_000_000)
+    assert (summary["formal_spent_tokens"], summary["formal_remaining_tokens"]) == (1_000_000, 33_750_000)
     assert (summary["diagnostic_spent_tokens"], summary["reserve_remaining_tokens"]) == (300_000, 1_700_000)
     assert summary["diagnostics"] == {"ablation": {"allowance_tokens": 800_000, "spent_tokens": 300_000, "trigger_recorded": True}}

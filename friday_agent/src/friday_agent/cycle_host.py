@@ -142,12 +142,30 @@ class Cycle(Curation):
             if self.task not in registered["study"]["tasks"] or any(entry["after"] == self.task for entry in self.boundaries()):
                 raise Refused(f"{self.task} is no learning task of the study that still has its cycle to run")
         library.read_version(self.library, start["published"])  # ValueError when the version on disk is not what was published
+        continues = start.get("continues")
+        if continues:
+            # Framework 0.38.0 (the user, 2026-12-02 13:42 CST, PROJECT.md D93: "Register the continuation separately and keep
+            # Round 32 closed with its original outcome."): the cycle continues from a hand-over of the Curator that an earlier
+            # cycle took, which stays where it is and as it is. The registration names its session and the digests of its file
+            # and of its package; a hand-over on disk that is not the one registered opens nothing.
+            source = self.out_dir(continues["session"])
+            found = {"curation_sha256": hashlib.sha256((source / learning_cycle.CURATION_FILE).read_bytes()).hexdigest() if (source / learning_cycle.CURATION_FILE).is_file() else None,
+                     "package_snapshot_sha256": library.snapshot_sha256(source / "package") if (source / "package").is_dir() else None}
+            if any(found[key] is None or found[key] != continues.get(key) for key in found):
+                raise Refused(f"the hand-over of session {continues['session']} on record is not the one the registration continues from: {found}")
+            state["continuation"] = {"session": continues["session"], "from_cycle": continues.get("cycle_dir"), "used_ids": list(continues.get("used_ids") or ()), **found}
+            # What held when that hand-over was made and still holds: the tasks whose part was revised since the library was last published.
+            state["revised_since_curation"] = sorted(start.get("revised_since_curation") or ())
         self.cycle.mkdir(parents=True, exist_ok=True, mode=0o700)
         harness = self.harness()
         (self.cycle / "harness.json").write_text(json.dumps(harness, indent=1, sort_keys=True), encoding="utf-8")
         self.save(state)
         log = self.log()
         log.add("cycle_opened", chosen_by="host", library=start["published"], part=start.get("part"), registration=str(self.registration), harness_sha256=harness["sha256"], host_sha256=harness["host"]["sha256"])
+        if continues:
+            log.add("continuation", chosen_by="user", evidence=[], session=continues["session"], from_cycle=continues.get("cycle_dir"), curation_sha256=state["continuation"]["curation_sha256"],
+                    package_snapshot_sha256=state["continuation"]["package_snapshot_sha256"], instruction=continues.get("instruction"),
+                    what="the cycle continues from this hand-over of the Curator, which stays in the record of its own cycle as it was taken")
         if registered["learning_task"].get("part_developed_with"):
             # What the part a cycle starts from was written with, when that is not what this cycle gives (framework 0.32.0).
             log.add("part_at_the_start", chosen_by="host", part=start.get("part"), developed_with=registered["learning_task"]["part_developed_with"])

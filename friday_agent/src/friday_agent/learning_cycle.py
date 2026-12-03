@@ -49,6 +49,22 @@ ROLES = ("proposer", "actor", "curator")
 PROMPT = """Read /work/task.md first and follow it. The files it names are in /work.
 When /work/out holds what the task asks for, stop.
 """
+# Framework 0.38.0 (the user's instruction of 2026-12-02 13:42 CST, PROJECT.md D93): a session of the Curator that continues
+# from a hand-over of an earlier session is asked one question by the user and answers it in its own words before it opens
+# the task. The form of the hand-over is in the workspace all the while (one prompt opens a session): the order is asked
+# for here, and the session's own stream shows whether it was kept.
+CONTINUATION_PROMPT = """Read /work/question.md first and do what it asks before you open /work/task.md.
+Then read /work/task.md and follow it. The files they name are in /work.
+When /work/out holds what the task asks for, stop.
+"""
+QUESTION_FILE = "question.md"
+ANSWER_FILE = "answer.md"
+# The user's question, word for word (2026-12-02 13:42 CST).
+CONTINUATION_QUESTION = (
+    "Given the evidence available to you and the opportunity to test an idea in two source tasks, what, if anything, would you take "
+    "forward for verification? Identify the tasks, describe what you would test, and give your reason. If you would keep the behavior "
+    "local, explain why."
+)
 PROPOSER_SYSTEM = (
     "You are the Proposer of Friday, a robot manipulation agent. You work between episodes: you read the public "
     "records of finished episodes and decide which development trial, if any, is worth running next. You write no "
@@ -119,7 +135,7 @@ COUNTEREXAMPLE_SIGNS = ("task_not_completed", "a_step_ended_otherwise_than_predi
 # task-local skill when it has execution evidence and has not yet been considered for sharing, or when new evidence could
 # change an earlier decision".
 CURATOR_TRIGGERS = (
-    "local_revision_may_transfer", "task_skill_not_considered", "new_evidence_on_a_decision", "evidence_challenges_a_shared_skill",
+    "continuation", "local_revision_may_transfer", "task_skill_not_considered", "new_evidence_on_a_decision", "evidence_challenges_a_shared_skill",
     "common_behaviour_in_different_tasks", "verification_results",
 )
 CURATOR_DECISIONS = ("template", "narrow", "split", "withdraw", "retain")
@@ -902,8 +918,13 @@ def curator_text(
     second: bool = False,
     asking: str | None = None,
     answers_back: int = 0,
+    continues: bool = False,
 ) -> str:
     """The task of one Curator session: the library, the tasks that use it, their records, the checks, the hand-over.
+
+    ``continues`` (framework 0.38.0): the session continues from a hand-over of an earlier session of the Curator, which
+    it is given as ``previous/`` with the package of that hand-over to change or to leave, and answers the user's
+    question (``question.md``) before it opens this text. It is opened on ``continuation`` and on nothing else.
 
     ``second`` (framework 0.33.0, a cycle of the second version of this harness; the user's instruction of
     2026-11-29, PROJECT.md D82): the session is given the development history (``history.md``) and the answers on
@@ -936,6 +957,8 @@ def curator_text(
         raise ValueError("results that are returned are what opens a session on `verification_results`, and nothing else does")
     if asking is not None and not second:
         raise ValueError("the request about quality belongs to the second version of the cycle's harness")
+    if (trigger == "continuation") != bool(continues):
+        raise ValueError("a hand-over that is continued is what opens a session on `continuation`, and nothing else does")
     limits = {"runs": 0, "proposer_requests": 0, "sessions_after_this": 0, "adaptations": 0, **(limits or {})}
     package = ", ".join(f"`library/{name}`" for name in package_files)
     from friday_agent.common_package import COMMON_FILE
@@ -950,6 +973,13 @@ def curator_text(
         for name, task in tasks.items()
     )
     why = {
+        "continuation": (
+            f"This session continues from the hand-over of your last session (`previous/{CURATION_FILE}`). When you made it, no further session\n"
+            "of yours could be opened, so nothing that needed a run could be asked for. That has changed: this session may ask for\n"
+            "the parts of two tasks to be adapted and for runs of the evaluator, within the limits this text names, and the results\n"
+            f"come back to you in a further session of yours. `{QUESTION_FILE}` holds the question the user asks of this session, and\n"
+            f"`/work/out/{ANSWER_FILE}` the answer you wrote before you opened this file."
+        ),
         "local_revision_may_transfer": "The part of a task was revised on its own records since the library was last published: a local revision may hold for other tasks.",
         "task_skill_not_considered": "A skill of a task's own has been executed in runs on record, and no session of yours has yet decided whether it, or something of it, belongs in the shared library (`local_skills.md`).",
         "new_evidence_on_a_decision": "Runs on record since an earlier decision of yours about a skill of a task's own show that skill in a way the records of that decision did not: another ending, or a revised part (`local_skills.md`).",
@@ -1029,6 +1059,18 @@ whether the task was completed at the end of each. A trial the Proposer designed
 {came_back_second}{answers_came}
 In the user's words: "{CURATOR_AFTER}" Say so for every check that came back (`verdicts`). The decision is yours: the
 host tells you what the runs showed, not what to conclude.
+"""
+    if continues:
+        back = f"""
+## What you continue from
+
+`previous/{CURATION_FILE}` is what you handed over in your last session, as you wrote it, and `/work/out/package/` holds the
+package you handed over with it, for you to change or to leave. The checks of that hand-over and of the one before it
+were answered then: the runs that were made for them are among the records of their tasks (`tasks/`), and what you
+concluded from them is in that hand-over. What you hand over now is a hand-over of its own, in the form this text
+describes.
+
+Leave `/work/out/{ANSWER_FILE}` as you wrote it. Where what you hand over differs from that answer, say in `summary` how and why.
 """
     of_history = "" if not second else (
         "- `history.md`: the development history, rebuilt at each of your sessions from the host's records: for every task, the\n"
@@ -1118,7 +1160,7 @@ The version published now is `{version}`. Its history:
 ## What you are given
 
 - `library/`: version `{version}`, as published. It is for reading.
-- `/work/out/package/`: {"the candidate you handed over last" if (returned or answers_back) else "a copy of it"}, for you to change.
+- `/work/out/package/`: {"the package you handed over last" if continues else "the candidate you handed over last" if (returned or answers_back) else "a copy of it"}, for you to change.
 {of_common}{listed}
 - `invocations.md`: for each run on record, which skills were registered, selected, executed and verified, and which
   functions of the library sent the control steps of each executed skill. Made from the public records only.
@@ -1240,6 +1282,48 @@ then is what is taken.
     if refusals:
         text = text.rstrip("\n") + "\n\n## What the host refused\n\n`/work/out` holds what you handed over. It was refused and nothing of it was run. The refusals, as texts about your files:\n\n" + "".join(f"- {line}\n" for line in refusals)
     return text
+
+
+def question_text(*, tasks: Sequence[str], second: bool = False, third: bool = False) -> str:
+    """``question.md`` of a Curator session that continues from a hand-over (framework 0.38.0): what has changed, the user's question, where the evidence is.
+
+    The user (2026-12-02 13:42 CST, PROJECT.md D93): "Tell the Curator that two source-task adaptations, matched runs,
+    and feedback are available. A single neutral question is enough"; "Keep researcher hypotheses, examples, and
+    candidate-type suggestions out of that question." The text names no kind of candidate, no task and no skill; the
+    list of what `/work` holds is the list of the task's own, by the names of the files.
+    """
+    from friday_agent import cycle_three, quality_feedback
+
+    per_run = f", the whole public record of each run (`{cycle_three.TRAJECTORIES_DIR}/`)" if third else ""
+    laid_out = ["`local_skills.md`", "`invocations.md`", "`pairs.md`", "`cases.md`"]
+    if second:
+        laid_out = ["`history.md`", *laid_out, f"`{quality_feedback.ANSWERS_FILE}`"]
+    if third:
+        laid_out += [f"`{cycle_three.CHALLENGES_FILE}`", f"`{cycle_three.SENDING_FILE}`"]
+    return f"""# Before you open the task
+
+This session continues from the hand-over of your last session, which `/work/previous/{CURATION_FILE}` holds as you wrote it.
+When you made it, no further session of yours could be opened, so nothing that needed a run could be asked for. That
+has changed. In this session you may have the parts of two source tasks adapted to what you propose, each on a copy of
+its own, and matched runs made from development starts, each start run by the task as it is and by its adapted copy.
+What the runs show comes back to you in a further session of yours.
+
+The user asks:
+
+> {CONTINUATION_QUESTION}
+
+Write your answer to `/work/out/{ANSWER_FILE}`, in your own words, before you open `/work/task.md`. Its form is yours.
+Then read `/work/task.md` and follow it: it says how what you propose is handed over and checked.
+
+The evidence is in `/work`, and all of it is yours to read for the answer:
+
+- `previous/{CURATION_FILE}`: your last hand-over.
+- `tasks/<task>/` for each of {", ".join(f"`{name}`" for name in tasks)}: the part of the task that runs now (`part/`), earlier versions of it where there are
+  any (`earlier/`), a digest of each run on record (`records/`){per_run} and whether the task was completed at the
+  end of each (`feedback.md`).
+- `library/`: the shared library as it is published. `skill_guide.md`: how a skill model is written, checked and run.
+- {", ".join(laid_out)}: what the host laid out from the public records and from the answers on record.
+"""
 
 
 def curation_refusals(
@@ -2113,6 +2197,8 @@ STEPS = (
     "access_recorded", "challenges_given", "recheck_planned", "recheck_run", "recheck_not_run", "candidate_rechecked",
     # Framework 0.33.2: answers about quality that a hand-over of the Curator left undelivered, and their return to it.
     "answers_to_return", "answers_returned",
+    # Framework 0.38.0: a cycle that continues from a hand-over of the Curator of an earlier cycle.
+    "continuation",
 )
 
 
@@ -2268,6 +2354,12 @@ def harness_record(
             proposer_text(operations=operations, records=("<run>",), covered={"<run>": "<scene>"}, trigger=REVIEW_TRIGGER, trials_left=0, **stand_in)
         ))
         told["roles"]["curator"]["task_text_with_the_third_version_sha256"] = _sha(cycle_three.curator_text(curator))
+        # Framework 0.38.0: a session that continues from a hand-over of an earlier session of the Curator (the user, 2026-12-02).
+        told["roles"]["curator"]["continuation"] = {
+            "prompt": CONTINUATION_PROMPT, "question": CONTINUATION_QUESTION, "question_file": QUESTION_FILE, "answer_file": ANSWER_FILE,
+            "question_text_sha256": _sha(question_text(tasks=("<task>",), second=True, third=True)),
+            "task_text_sha256": _sha(cycle_three.curator_text(curator_text(trigger="continuation", continues=True, **of_curator))),
+        }
     return {**told, "sha256": _sha(json.dumps(told, sort_keys=True, ensure_ascii=False))}
 
 
@@ -2492,8 +2584,15 @@ def prepare_curator(
     trajectory_cache: Path | str | None = None,
     challenges: str | None = None,
     part_note: str | None = None,
+    continues_from: Path | str | None = None,
 ) -> dict[str, Any]:
     """Write the workspace of one Curator session and the host's record of what it was handed.
+
+    ``continues_from`` (framework 0.38.0): the hand-over of an earlier session of the Curator that this session
+    continues from (the directory that holds its file and its package). The session is given the file as
+    ``previous/``, the package as ``/work/out/package`` to change or to leave, and ``question.md``
+    (:func:`question_text`), and is opened with :data:`CONTINUATION_PROMPT`. A session that corrects a refused
+    hand-over of such a session is given what it handed over, as every correction is, with the same ``previous/``.
 
     Framework 0.33.0 (``second``, the second version of the cycle's harness): ``development_history`` is the text of
     ``history.md`` (:func:`friday_agent.history.text`) and ``proposals`` the proposals it names, by the name of
@@ -2532,8 +2631,14 @@ def prepare_curator(
     if (refusals or verification) and previous_out is None:
         shutil.rmtree(workspace)
         raise ValueError("a session that corrects a refused hand-over, or is returned results, is given the hand-over it made")
+    if continues_from is not None and (verification or not (Path(continues_from) / CURATION_FILE).is_file() or not (Path(continues_from) / "package").is_dir()):
+        shutil.rmtree(workspace)
+        raise ValueError("a session continues from a hand-over on record, its file and its package, and is no session that is returned results")
     if refusals:
         shutil.copytree(Path(previous_out), workspace / "out", dirs_exist_ok=True)
+    elif continues_from is not None:
+        # The package of the hand-over that is continued, to change or to leave; its file is for reading (below).
+        shutil.copytree(Path(continues_from) / "package", workspace / "out" / "package")
     elif verification and not retained:
         # The candidate as it was handed over, to change or to leave; the file of the hand-over is for reading.
         shutil.copytree(Path(previous_out) / "package", workspace / "out" / "package")
@@ -2556,6 +2661,10 @@ def prepare_curator(
         if second:
             (base / "adapters.md").write_text(adapters or "# The adapted copies of the parts\n\nNo part was adapted for these checks.\n", encoding="utf-8")
         returned = [result["id"] for result in verification["results"]]
+    if continues_from is not None:
+        (workspace / "previous").mkdir()
+        shutil.copyfile(Path(continues_from) / CURATION_FILE, workspace / "previous" / CURATION_FILE)
+        (workspace / QUESTION_FILE).write_text(question_text(tasks=list(tasks), second=second, third=third), encoding="utf-8")
     if second:
         from friday_agent import quality_feedback
 
@@ -2590,7 +2699,7 @@ def prepare_curator(
     text = curator_text(
         version=version, package_files=package_files, tasks=told_tasks, trigger=trigger, history=history, allowance_tokens=allowance_tokens, refusals=refusals,
         limits=limits, returned=returned, used_ids=used_ids, triggers=triggers, local=awaiting, retained=retained, quality=quality,
-        second=second, asking=asking, **({"answers_back": answers_back} if answers_back else {}),
+        second=second, asking=asking, **({"answers_back": answers_back} if answers_back else {}), **({"continues": True} if continues_from is not None else {}),
     )
     if third:
         # Framework 0.37.0 (the third version of the cycle's harness): the comparison of two tasks, the whole public record
@@ -2619,7 +2728,8 @@ def prepare_curator(
         "session": session, "role": "curator", "scope": "curation_of_the_shared_library", "trigger": trigger, "version": version,
         "library_snapshot_sha256": library.snapshot_sha256(library_dir), "tasks": told_tasks,
         "records": {name: {run: str(source) for run, source in task["records"].items()} for name, task in tasks.items()},
-        "allowance_tokens": allowance_tokens, "refusals_told": list(refusals), "session_prompts": {"system": CURATOR_SYSTEM, "prompt": PROMPT},
+        "allowance_tokens": allowance_tokens, "refusals_told": list(refusals),
+        "session_prompts": {"system": CURATOR_SYSTEM, "prompt": CONTINUATION_PROMPT if (continues_from is not None and not refusals) else PROMPT},
         "cases": {task: list(listed) for task, listed in (cases or {}).items()}, "limits": dict(limits or {}), "used_ids": list(used_ids), "returned": returned,
         "triggers": {name: list(value) for name, value in (triggers or {}).items()}, "local_awaiting": awaiting, "retained": retained, "quality_told": quality,
         "returned_records": {name: str(source) for name, source in ((verification or {}).get("records") or {}).items()},
@@ -2627,6 +2737,9 @@ def prepare_curator(
     }
     if second:
         told.update(cycle_harness=2, quality_answers_told=list(answers or ()), history_bytes=len((development_history or "").encode("utf-8")), proposals_given=sorted(proposals or {}), asking=asking is not None)
+    if continues_from is not None:
+        told.update(continues_from={"directory": str(continues_from), "curation_sha256": hashlib.sha256((Path(continues_from) / CURATION_FILE).read_bytes()).hexdigest(),
+                                    "package_snapshot_sha256": library.snapshot_sha256(Path(continues_from) / "package")}, question=CONTINUATION_QUESTION)
     if third:
         told.update(cycle_harness=3, trajectories_given={name: sorted(task["records"]) for name, task in tasks.items()}, challenges_bytes=len((challenges or "").encode("utf-8")))
     _private_json(session_dir / "handover.json", told)

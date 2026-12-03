@@ -1509,8 +1509,48 @@ there as "not a run you were given", which was untrue
 (:func:`friday_agent.cycle_three.runs_given`). No text a role reads, no
 tool, no scoring and nothing an episode runs changed.
 
+Version 0.38.0 (2026-12-02) is what a continuation from a hand-over of the
+Curator needs, on the user's instruction of 2026-12-02 13:42 CST
+(PROJECT.md D93: "Make only the changes needed to continue from 0068,
+preserve its output, and verify an accepted candidate."). Round 32 stays
+closed as it was recorded; nothing of its registration, its state or its
+record is changed by this version.
+
+- **A cycle can continue from a hand-over of the Curator** that an earlier
+  cycle took (``start.continues`` of a registration: the session and the
+  digests of its file and of its package; a hand-over on disk that differs
+  opens nothing). The fixed rule then calls the Curator on ``continuation``,
+  first of its triggers, until a hand-over of the new cycle is taken. The
+  session is given that hand-over as ``previous/``, its package to change or
+  to leave, the records it is entitled to as every session of the Curator
+  is, and the names of checks it may not use again.
+- **The user's question comes before the form.** The session is opened with
+  a prompt of its own (:data:`friday_agent.learning_cycle.CONTINUATION_PROMPT`)
+  that asks it to read ``question.md`` and to write its answer, in its own
+  words, to ``out/answer.md`` before it opens ``task.md``. The form is in the
+  workspace all the while: one prompt opens a session, and no second message
+  is sent. Whether the order was kept is read from the session's own stream.
+  The question is the user's, word for word; the text beside it names no kind
+  of candidate, no task and no skill.
+- **The runs of a check can all be made anew** (``matched_runs: "made_anew"``
+  of a registration): the side of a matched pair that runs the part as it is
+  with the published library is then run again beside the candidate's, where
+  a valid run of it from the same case on record answered before.
+- **The cumulative allowance is 36,750,000 tokens**, 34,750,000 of them for
+  formal work, with the diagnostic reserve as it was, as an amendment on the
+  same ledger; **the development clock's thirty-third round** is in the
+  campaign (the operator's safety limits; the user set no window). Its terms
+  let the first session of any role open it
+  (:data:`friday_agent.ledger.ANY_SESSION_OPENS_THE_ROUND`): the round is the
+  Curator's loop alone, and until now only an Actor session or a reset of the
+  simulator opened a round.
+
+No tool, no scoring, nothing an episode runs and no text of the Proposer or
+the Actor changed. The Curator's task text is what it was for every trigger
+that existed before.
+
 """
 
-FRAMEWORK_VERSION = "0.37.1"
+FRAMEWORK_VERSION = "0.38.0"
 
 __all__ = ["FRAMEWORK_VERSION"]

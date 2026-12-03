@@ -78,6 +78,7 @@ def _raised(ledger) -> None:
     ledger.amend_allowance(32_000_000, by="user", note="the user's answer of 2026-11-27 on the budget rule")
     ledger.amend_allowance(33_000_000, by="user", note="the user's instruction of 2026-11-29: the approved cumulative ceiling")
     ledger.amend_allowance(35_000_000, by="user", note="the user's decision of 2026-11-30, 22:12, decision 1")
+    ledger.amend_allowance(36_750_000, by="user", note="the user's instruction of 2026-12-02, 13:42: the ceiling of the continuation")
 
 
 def _round(ledger) -> None:
@@ -95,7 +96,7 @@ def _ready(ledger) -> dict:
 def test_a_new_ledger_opens_with_the_allowance_the_campaign_now_has(tmp_path):
     ledger = UsageLedger.open(tmp_path / "ledger.jsonl", campaign=CAMPAIGN, clock=Clock())
 
-    assert ledger.allowance_tokens == 35_000_000 and ledger.blocked == ()
+    assert ledger.allowance_tokens == 36_750_000 and ledger.blocked == ()
 
 
 def test_the_ledger_of_the_cycle_keeps_its_first_line_and_waits_for_the_amendment_to_be_entered(tmp_path):
@@ -174,11 +175,15 @@ def test_the_ledger_of_the_cycle_keeps_its_first_line_and_waits_for_the_amendmen
     assert ledger.blocked == ("allowance_differs_from_the_campaign",)
     twelfth = ledger.amend_allowance(35_000_000, by="user", note="the user's decision of 2026-11-30, 22:12, decision 1")
     assert (twelfth["from_tokens"], twelfth["to_tokens"], twelfth["charged_before"]) == (33_000_000, 35_000_000, 1_862_842)
+    # The amendment of 2026-12-02 (PROJECT.md D93) is not entered yet.
+    assert ledger.blocked == ("allowance_differs_from_the_campaign",)
+    thirteenth = ledger.amend_allowance(36_750_000, by="user", note="the user's instruction of 2026-12-02, 13:42: the ceiling of the continuation")
+    assert (thirteenth["from_tokens"], thirteenth["to_tokens"], thirteenth["charged_before"]) == (35_000_000, 36_750_000, 1_862_842)
     assert ledger.blocked == () and path.read_text().splitlines()[0] == first_line  # the first line is what it was
     again = UsageLedger.open(path, campaign=CAMPAIGN, clock=Clock())
-    assert again.allowance_tokens == 35_000_000 and again.remaining_tokens == 33_137_158
+    assert again.allowance_tokens == 36_750_000 and again.remaining_tokens == 34_887_158
     # Every charge made before the plan counts as formal work; nothing was drawn from the reserve.
-    assert (again.formal_spent_tokens, again.formal_remaining_tokens, again.reserve_remaining_tokens) == (1_862_842, 31_137_158, 2_000_000)
+    assert (again.formal_spent_tokens, again.formal_remaining_tokens, again.reserve_remaining_tokens) == (1_862_842, 32_887_158, 2_000_000)
     assert [entry["to_tokens"] for entry in again.entries if entry["entry"] == "allowance_amendment"] == [
         3_000_000,
         4_500_000,
@@ -192,6 +197,7 @@ def test_the_ledger_of_the_cycle_keeps_its_first_line_and_waits_for_the_amendmen
         32_000_000,
         33_000_000,
         35_000_000,
+        36_750_000,
     ]
 
 
@@ -521,11 +527,22 @@ def test_the_seventh_round_comes_after_the_sixth_and_the_twenty_fourth_is_the_la
     # The independent trial of 2026-11-30 (PROJECT.md D88) is the round after the pilot.
     trial = ledger.authorize_development_round(31, by="user", note="the user's decision of 2026-11-30 (D88): the independent trial")
     assert (trial["round"], trial["hours"], trial["episodes"]) == (31, 24, 16)
-    # The cycle of the third version of the harness (2026-12-01, PROJECT.md D89) is the round after it, and the last the campaign names.
+    # The cycle of the third version of the harness (2026-12-01, PROJECT.md D89) is the round after it.
     cycle = ledger.authorize_development_round(32, by="user", note="the user's instruction of 2026-12-01 (D89): one complete cycle")
     assert (cycle["round"], cycle["hours"], cycle["episodes"]) == (32, 48, 60)
+    # The continuation from the hand-over of the Curator's session 0068 (2026-12-02, PROJECT.md D93) is the round after it, and the last the campaign names.
+    continuation = ledger.authorize_development_round(33, by="user", note="the user's instruction of 2026-12-02 (D93): the continuation from 0068")
+    assert (continuation["round"], continuation["hours"], continuation["episodes"]) == (33, 48, 24)
     with pytest.raises(ValueError, match="does not name this round"):
-        ledger.authorize_development_round(33, by="user", note="n")
+        ledger.authorize_development_round(34, by="user", note="n")
+    # Framework 0.38.0: that round is the Curator's loop alone, and its terms let the first session of any role open it
+    # (every round before it is opened by an Actor session or a reset and by nothing else).
+    assert continuation["starts_at"] == "earlier_of_first_session_or_development_reset_after_readiness_checkpoint" and cycle["starts_at"] == "earlier_of_first_actor_session_or_development_reset_after_readiness_checkpoint"
+    ledger.declare_round_ready(by="operator", note="the CPU acceptance of the continuation", checkpoint=("whole suite", "CPU acceptance"), framework_version="0.38.0")
+    assert ledger.development_round_started_at is None
+    _session(ledger, role="curator", estimate=650_000, charged=1_000)
+    opened = [entry for entry in ledger.entries if entry["entry"] == "development_round_start"][-1]
+    assert (opened["round"], opened["reason"], opened["role"]) == (33, "first session of the round", "curator") and ledger.development_round_started_at == opened["starts_at"]
 
 
 def test_a_round_the_campaign_names_that_is_not_run_is_entered_as_such_and_the_round_after_it_is_the_next(tmp_path):
@@ -569,12 +586,12 @@ def test_the_charges_of_the_round_draw_on_the_same_balance(tmp_path):
 
     _session(ledger, estimate=600_000, charged=500_000)
 
-    assert ledger.spent_tokens == 1_862_842 + 500_000 and ledger.remaining_tokens == 32_637_158
+    assert ledger.spent_tokens == 1_862_842 + 500_000 and ledger.remaining_tokens == 34_387_158
     with pytest.raises(LedgerRefusal) as refused:
-        _session(ledger, estimate=32_637_159)
+        _session(ledger, estimate=34_387_159)
     assert refused.value.reasons == ("estimate_beyond_what_is_left",)
     with pytest.raises(LedgerRefusal) as planned:  # and formal work is held to the plan below the authorization (framework 0.32.0)
-        _session(ledger, estimate=30_637_159)
+        _session(ledger, estimate=32_387_159)
     assert planned.value.reasons == ("estimate_beyond_the_formal_plan",)
 
 

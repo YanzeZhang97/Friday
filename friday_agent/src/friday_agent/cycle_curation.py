@@ -131,6 +131,10 @@ class Curation(Core):
         returning = step["trigger"] == "verification_results"
         limits, estimates = registered["limits"], registered["estimates_tokens"]
         curation = state.get("curation") or {}
+        # Framework 0.38.0: a session opened on `continuation` is given the hand-over the cycle continues from, and may not
+        # use again the names of checks that hand-over and the ones before it used.
+        continued = state.get("continuation") if step["trigger"] == "continuation" else None
+        used_ids = list(curation.get("used_ids") or (continued or {}).get("used_ids") or ())
         kind = "curator_return" if returning else "curator"
         left_after = told["tokens_left"] - estimates[kind] - told["reserve_tokens"] - told.get("ring_fence_left", 0)
         returns_left = limits["returns_to_the_curator"] - curation.get("returns", 0) - (1 if returning else 0)
@@ -206,7 +210,8 @@ class Curation(Core):
             # Framework 0.33.2: why another role asked about quality reaches no workspace of the Curator; the preparation stops when it would.
             forbidden=[*self.sealed_words(), *(self.request_words(but="curator") if self.second else ())],
             cases={task: {case: {"scene": entry["scene"], "runs": entry["runs"]} for case, entry in listed.items()} for task, listed in catalog.items()}, limits=told_limits,
-            used_ids=curation.get("used_ids", []), verification=verification, triggers=step.get("triggers") or told["curator_triggers"], local=local, pairs=self.all_pairs(state),
+            **({"continues_from": self.out_dir(continued["session"])} if continued else {}),
+            used_ids=used_ids, verification=verification, triggers=step.get("triggers") or told["curator_triggers"], local=local, pairs=self.all_pairs(state),
             retained=retained and returning and not corrects, quality=self.quality(None), **more,
         )
         awaiting = [{"task": item["task"], "skill": item["skill"]} for item in local if item["awaits"]]
@@ -228,7 +233,7 @@ class Curation(Core):
         state["sessions"]["curator"].append(session)
         state["open_session"] = {
             "role": "curator", "session": session, "trigger": step["trigger"], "limits": told_limits, "returned": list(step.get("checks") or []) if returning else [],
-            "records": given + returned_runs, "cases": {task: sorted(listed) for task, listed in catalog.items()}, "used_ids": curation.get("used_ids", []), "local": awaiting,
+            "records": given + returned_runs, "cases": {task: sorted(listed) for task, listed in catalog.items()}, "used_ids": used_ids, "local": awaiting,
             **({"answers_returned": answers_back} if answers_back else {}),
         }
         self.save(state)
@@ -582,7 +587,12 @@ class Curation(Core):
             for asked in wanted:
                 arm = self.arm(state, asked["task"], asked["version"])
                 cases = asked.get("cases") or self.case_label(state, asked["task"], asked["case"])
-                on_record = self.valid_run(state, session=arm["session"], cases=cases, case=asked["case"])
+                # Framework 0.38.0: a registration may ask that every run of a check is made anew (`matched_runs: "made_anew"`), so
+                # that both sides of a pair run on the same day under the same services (the user, 2026-12-02: "Run the planned
+                # eight episodes: two matched development starts per task, each run with the original and adapted program.").
+                # Without it a valid run of that side from that case already on record answers, as before.
+                anew = self.reg().get("matched_runs") == "made_anew"
+                on_record = None if anew else self.valid_run(state, session=arm["session"], cases=cases, case=asked["case"])
                 if on_record:
                     result["runs"].append(self.check_run_told({**state, "curation": curation}, on_record, name, version=asked["version"]))
                     log.add("check_run", chosen_by=chosen_by, evidence=[on_record], check=name, run=on_record, version=asked["version"], case=asked["case"], task=asked["task"], reused=True)

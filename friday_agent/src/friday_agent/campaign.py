@@ -134,7 +134,9 @@ APPROVED_W0: Mapping[str, Any] = MappingProxyType(
             # charges.").
             # Every earlier charge is retained, nothing is refunded. The ledger takes each amendment as
             # an entry of its own, in this order.
-            "shared_tokens": 35_000_000,
+            # Instruction of 2026-12-02 (13:42 CST, PROJECT.md D93): from 35,000,000 to 36,750,000 ("Raise the cumulative ceiling
+            # by 1.75M to 36.75M tokens, all of the increase for formal work. Keep the diagnostic reserve intact.").
+            "shared_tokens": 36_750_000,
             "amendments": [
                 {"date": "2026-11-14", "from_tokens": 2_000_000, "to_tokens": 3_000_000, "earlier_charges": "retained"},
                 {"date": "2026-11-14", "from_tokens": 3_000_000, "to_tokens": 4_500_000, "earlier_charges": "retained"},
@@ -150,6 +152,9 @@ APPROVED_W0: Mapping[str, Any] = MappingProxyType(
                 # Decision of 2026-11-30 (PROJECT.md D88): "Raise the cumulative ceiling to 35M tokens. The additional 2M
                 # goes entirely to formal experiments, bringing the allocation to 33M formal and 2M diagnostic."
                 {"date": "2026-11-30", "from_tokens": 33_000_000, "to_tokens": 35_000_000, "earlier_charges": "retained"},
+                # Instruction of 2026-12-02 (13:42 CST, PROJECT.md D93): "Raise the cumulative ceiling by 1.75M to 36.75M tokens,
+                # all of the increase for formal work. Keep the diagnostic reserve intact."
+                {"date": "2026-12-02", "from_tokens": 35_000_000, "to_tokens": 36_750_000, "earlier_charges": "retained"},
             ],
             # Framework 0.32.0 (PROJECT.md D73, decision 4): formal work is planned against `formal_tokens` of the
             # cumulative count; what lies between it and the authorization is "exclusively for preregistered
@@ -159,7 +164,7 @@ APPROVED_W0: Mapping[str, Any] = MappingProxyType(
             # diagnostic session that is not registered, whose trigger is not recorded, or that is estimated
             # beyond its allowance or beyond what the reserve still holds.
             "working_plan": {
-                "formal_tokens": 33_000_000,
+                "formal_tokens": 34_750_000,
                 "diagnostic_reserve_tokens": 2_000_000,
                 "the_reserve_is_for": "preregistered_conditional_diagnostics_only",
                 "a_diagnostic_registers": ["trigger", "question", "allowance_tokens"],
@@ -671,6 +676,22 @@ APPROVED_W0: Mapping[str, Any] = MappingProxyType(
                     'hours': 48,
                     'development_episodes': 60,
                     'starts_at': 'earlier_of_first_actor_session_or_development_reset_after_readiness_checkpoint',
+                    'preparation_counts': False,
+                    'waiting_counts_once_started': True,
+                    'previous_clock_preserved': True,
+                    'charges_and_history_retained': True},
+                # The user's instruction of 2026-12-02 (13:42 CST, PROJECT.md D93): a continuation from the frozen hand-over of
+                # the Curator's session 0068, registered apart from round 32, which stays closed with its original outcome.
+                # The development clock counts it as its thirty-third round. The user set no window: the hours and the
+                # episodes are the operator's safety limits (the eight matched runs of the plan, one repeat of each run that
+                # is not valid, and the recheck of a revised candidate with its repeats). Every earlier window and charge
+                # stays in the ledger as it is.
+                {   'round': 33,
+                    'date': '2026-12-02',
+                    'hours': 48,
+                    'development_episodes': 24,
+                    # The round is the Curator's loop alone: its first session is the Curator's, and that opens it.
+                    'starts_at': 'earlier_of_first_session_or_development_reset_after_readiness_checkpoint',
                     'preparation_counts': False,
                     'waiting_counts_once_started': True,
                     'previous_clock_preserved': True,

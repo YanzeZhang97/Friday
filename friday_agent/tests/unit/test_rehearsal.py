@@ -340,7 +340,8 @@ def _ledger_opened_with_one(path: Path) -> None:
     tenth = {"entry": "allowance_amendment", "from_tokens": 28_000_000, "to_tokens": 32_000_000, "charged_before": 0, "by": "user", "note": "n", "time": 12.0}
     eleventh = {"entry": "allowance_amendment", "from_tokens": 32_000_000, "to_tokens": 33_000_000, "charged_before": 0, "by": "user", "note": "n", "time": 13.0}
     twelfth = {"entry": "allowance_amendment", "from_tokens": 33_000_000, "to_tokens": 35_000_000, "charged_before": 0, "by": "user", "note": "n", "time": 14.0}
-    path.write_text("".join(json.dumps(line) + "\n" for line in (head, started, raised, again, third, fourth, fifth, sixth, seventh, eighth, ninth, tenth, eleventh, twelfth)))
+    thirteenth = {"entry": "allowance_amendment", "from_tokens": 35_000_000, "to_tokens": 36_750_000, "charged_before": 0, "by": "user", "note": "n", "time": 15.0}
+    path.write_text("".join(json.dumps(line) + "\n" for line in (head, started, raised, again, third, fourth, fifth, sixth, seventh, eighth, ninth, tenth, eleventh, twelfth, thirteenth)))
 
 
 def test_a_second_rehearsal_starts_only_after_the_approval_is_entered_in_the_ledger(tmp_path, capsys):
@@ -421,7 +422,7 @@ def test_the_preflight_calls_no_model_and_says_what_it_found(tmp_path):
     assert all(value is True for value in found["worker_sandbox"].values())
     assert all(value is True for value in found["role_sandbox"].values())
     assert found["client_version"] == "9.9.9 (Stand-in Client)"
-    assert found["ledger"]["remaining_tokens"] == 35_000_000 and found["ledger"]["rehearsals_started"] == 0
+    assert found["ledger"]["remaining_tokens"] == 36_750_000 and found["ledger"]["rehearsals_started"] == 0
     assert stage.seen() == [] and not (stage.where.config / "last-session.json").exists()
 
 

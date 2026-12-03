@@ -62,7 +62,11 @@ entries too, and change none:
   ``development_round_start`` is written at the earlier of the first actor
   session or the first development reset of the round after that checkpoint,
   with the absolute start and end of the round's window. Preparation before
-  the start is not in the window; once it has started, waiting is. While a
+  the start is not in the window; once it has started, waiting is. A round
+  whose terms say ``starts_at: earlier_of_first_session_or_development_reset_after_readiness_checkpoint``
+  (framework 0.38.0) is opened by the first session of any role: a round
+  that is the Curator's loop alone has no Actor session and no reset before
+  the Curator's. While a
   round is authorized its window and its number of resets are what binds
   development; the earlier clock, its window and its resets stay on record.
 * ``stage_start`` opens the window of a stage after development (the frozen
@@ -109,6 +113,10 @@ STATUSES = (
 # and nothing switches to another billing route, to paid extra usage or to another model.
 STOPPING_STATUSES = ("limit_reached", "auth_failed", "model_mismatch", "effort_mismatch", "extra_usage")
 
+
+# Framework 0.38.0 (the continuation of 2026-12-02, PROJECT.md D93): the terms of a round that the first session of any
+# role opens. Every earlier round names the Actor's first session or a reset, and is opened by nothing else.
+ANY_SESSION_OPENS_THE_ROUND = "earlier_of_first_session_or_development_reset_after_readiness_checkpoint"
 
 class LedgerRefusal(Exception):
     """A session may not start. ``reasons`` say why."""
@@ -574,7 +582,8 @@ class UsageLedger:
                 return ("development_round_not_declared_ready",)
             ends = self.development_round_ends_at
             if ends is None:
-                if role is not None and role != "actor":
+                # Framework 0.38.0: a round whose own terms say so is opened by the first session of any role.
+                if role is not None and role != "actor" and self._round_entry.get("starts_at") != ANY_SESSION_OPENS_THE_ROUND:
                     return ("development_round_opens_with_an_actor_session_or_a_reset",)
                 return ()
             if now >= ends:
@@ -965,7 +974,7 @@ class UsageLedger:
             self.enter_stage("final_report", note=f"first report session ({role})")
         if phase == "development" and self._round_entry is not None:
             if self.development_round_started_at is None:
-                self._start_round("first actor session of the round", role)
+                self._start_round("first actor session of the round" if role == "actor" else "first session of the round", role)
         elif phase == "development":
             if not self.development_clock_amended:
                 self.start_development_clock("first offline model call of the development phase")

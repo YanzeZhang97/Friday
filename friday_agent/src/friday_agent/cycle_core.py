@@ -680,6 +680,10 @@ class Core:
         curator = {} if state.get("curation_closed") else learning_cycle.curator_triggers(
             traces=told, revised_since_curation=state["revised_since_curation"], shared=shared, decisions=self.decisions(),
         )
+        if state.get("continuation") and state.get("curation") is None and not state.get("curation_closed"):
+            # Framework 0.38.0: a cycle that continues from a hand-over of the Curator calls the Curator on it, first of all its
+            # triggers, until a hand-over of this cycle is taken.
+            curator = {"continuation": [state["continuation"]["session"]], **curator}
         used = {role: len(sessions) for role, sessions in state["sessions"].items()}
         later = dict(registered["left_for_later_tokens"])
         if self.second:
