@@ -122,6 +122,7 @@ class Cycle(Curation):
             criteria=registered["scoring"]["criteria"], host=self.host_record_now(),
             quality=self.principles() is not None, scope=bool(registered.get("scope_comparison")),
             **({"second": True, "requests": self.requests_limit()} if self.second else {}), **({"third": True} if self.third else {}), **({"fourth": True} if self.fourth else {}),
+            **({"fifth": True} if self.fifth else {}),
         )
 
     def open_cycle(self) -> dict[str, Any]:

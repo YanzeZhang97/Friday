@@ -1815,8 +1815,26 @@ number, and every charge stays. The campaign names one such step for each of
 ``video-rgbd-38-a`` and ``video-rgbd-38-b``, from 6,500,000 to 7,500,000
 (PROJECT.md D108: "Continue, 7.5M per arm").
 
+Version 0.43.0 (2026-12-05) is the fifth version of the cycle's harness
+(:mod:`friday_agent.cycle_five`, :mod:`friday_agent.cycle_five_host`; PROJECT.md
+D110), behind ``cycle_harness: 5`` with ``actor_harness: 9``: three gaps of
+the three-task pilot, each closed by the smallest change. A counterexample to
+the frozen program of a task that a run of a Curator's check shows goes to the
+Actor of that task, as a revision of the program that ran with the library it
+ran with, and is run again from the failing start and from every start that
+version had completed; one ordinary development start, drawn by the host
+before anything runs, is run beside the Proposer's cases. A Curator has one
+request to the Proposer for a task, at its first hand-over or after the runs
+of its checks, and every start of its checks is told as the original
+program's failure, the candidate's alone, or undetermined. A Proposer asks
+for a scene by a relation in words and is given no table of offsets made from
+the simulator; a paired test is set up by a protocol of the host with one
+further placement attempt across the pair; and two runs from the same scene
+are given to the Actor only at equal quality. A cycle of an earlier version
+runs as before, and every text of an earlier version is what it was.
+
 """
 
-FRAMEWORK_VERSION = "0.42.8"
+FRAMEWORK_VERSION = "0.43.0"
 
 __all__ = ["FRAMEWORK_VERSION"]

@@ -456,18 +456,34 @@ class Sequence:
         plans[name], placed[name], moved[name] = sheet["plan"], sheet["placed"], sheet["moved_thing"]
         cases[name] = {case: {"cases": sheet["cases_label"], "scene": "a development start of the benchmark, as it is"} for case in sheet["starts"]}
         version = state["library"][-1]
+        # Framework 0.43.0: a sequence may register its cycles with the fifth version of the cycle's harness (`cycle_harness: 5`):
+        # the ordinary development start of a task is drawn here, by the registered seed, before anything of the task runs.
+        harness = int(registered.get("cycle_harness", 4))
+        if harness not in (4, 5):
+            raise Refused("a sequence registers its cycles with the fourth or the fifth version of the cycle's harness (`cycle_harness`)")
+        five: dict[str, Any] = {}
+        if harness == 5:
+            from friday_agent import cycle_five
+
+            drawn = terms["pilot"].get("ordinary") or {}
+            if "seed" not in drawn or "scene_requests" not in terms:
+                raise Refused("a sequence of the fifth version registers the seed of the ordinary start of a task (`terms.pilot.ordinary.seed`) and how a scene is asked for (`terms.scene_requests`)")
+            start = cycle_five.draw_ordinary(sorted(sheet["starts"]), first=sheet["first_start"], seed=int(drawn["seed"]) + number)
+            five = {"late": {"revisions": int((terms["pilot"].get("late") or {}).get("revisions", cycle_five.LATE_REVISIONS))},
+                    "ordinary": {"start": start, "seed": int(drawn["seed"]), "task_number": number, "rule": "friday_agent.cycle_five.draw_ordinary: from the registered development starts other than the first, in the order of their names, by a digest of the registered seed and the number of the task"}}
         told = {
             "entry": "registration", "round": registered["round"], "by": self.by, "registered_at": time.strftime("%F %T %Z"), "framework_version": friday_agent.FRAMEWORK_VERSION,
-            "what": f"task {number} of the sequence {self.tag}: one cycle of the fourth version of the cycle's harness, from the first program of a task that was never prepared to the Curator's decision",
+            "what": f"task {number} of the sequence {self.tag}: one cycle of the {'fifth' if registered.get('cycle_harness') == 5 else 'fourth'} version of the cycle's harness, from the first program of a task that was never prepared to the Curator's decision",
             "instructions": list(registered["instructions"]), "sequence": {"registration": self.registration.name, "task_number": number, "of": int(registered.get("tasks", TASKS)), "chosen_by": coming["chosen_by"]},
-            "tag": tag, "cycle_dir": f"{registered['dir']}-{tag}", "library_dir": registered["library_dir"], "cycle_harness": 4, "actor_harness": 8,
+            "tag": tag, "cycle_dir": f"{registered['dir']}-{tag}", "library_dir": registered["library_dir"], "cycle_harness": harness, "actor_harness": 9 if harness == 5 else 8,
             "quality_principles": dict(registered["quality_principles"]), "quality_feedback": {"requests_at_a_hand_over": 0, "answers": "by rule, for every development run", "told_to_a_role": "the primary reading (evaluation version 8)", "kept_on_the_host": "the sensitivity reading"},
             "learning_task": {"name": name, "suite": registered["suite"], "task_id": sheet["task_id"], "plan": sheet["plan"], "language": sheet["language"], "preferences": [], "starts_with": "no part: the task was never prepared"},
             "tasks": tasks, "plans": plans, "cases": cases,
             "starts": {"development": {case: dict(start) for case, start in sheet["starts"].items()}, "rule": registered["starts"]["rule"], "cases": sheet["cases_label"]},
             "scene_operations": {"starts": sorted(sheet["starts"]), "movable": list(sheet["movable"]), "references": list(sheet["references"]), **{key: terms["scene_operations"][key] for key in ("max_offset_m", "max_operations", "max_trials_per_proposal")}},
             "limits": dict(terms["limits"]), "passes": {"at_most": int(terms["pilot"]["challenge"]["questions"]), "what": "one pass for each question of the Proposer"},
-            "pilot": {"first": {"start": sheet["first_start"], "revisions": int(terms["pilot"]["first"]["revisions"])}, "challenge": dict(terms["pilot"]["challenge"]), "curator": dict(terms["pilot"]["curator"])},
+            "pilot": {"first": {"start": sheet["first_start"], "revisions": int(terms["pilot"]["first"]["revisions"])}, "challenge": dict(terms["pilot"]["challenge"]), "curator": dict(terms["pilot"]["curator"]), **five},
+            **({"scene_requests": dict(terms["scene_requests"])} if harness == 5 else {}),
             "estimates_tokens": dict(terms["estimates_tokens"]), "allowances_tokens": dict(terms["allowances_tokens"]), "left_for_later_tokens": {"pass_proposer": 0, "pass_actor": 0, "adaptation": 0, "request": 0, "curator": 0},
             "reserve_tokens": 0, "wall_clock_s": dict(terms["wall_clock_s"]), "ledger_account": registered["ledger_account"],
             "baseline": {"cases": [sheet["first_start"]], "what": "the first program runs once from its one development start"},

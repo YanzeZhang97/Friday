@@ -165,15 +165,21 @@ EVIDENCE_DIR = "evidence"
 #      host's evaluator answers about both principles for every development run a session is given, without a request
 #      (:func:`friday_agent.quality_feedback.by_rule_text`). And `library_scope.md` says, by the host's own record,
 #      where each entry of the library has run. It names no entry apart from the others and recommends none.
-ACTOR_HARNESS_VERSIONS = (1, 2, 3, 4, 5, 6, 7, 8)
+#   9: framework 0.43.0 (the user's instruction of 2026-12-05, PROJECT.md D110), with the fifth version of the cycle's
+#      harness. Every text of version 8 as it is. One thing more, and only where the host gives it: a revision may be
+#      given runs of this task from the same start and scene that other frozen code made, side by side with its own
+#      (`comparable.md`, `comparable/`; :data:`friday_agent.cycle_five.ACTOR_COMPARABLE`), with the control steps of the
+#      two told only where both completed the task and met both requirements. The bullet names nothing to change. A
+#      revision after a counterexample that was found late is told what every revision after the first freeze is told.
+ACTOR_HARNESS_VERSIONS = (1, 2, 3, 4, 5, 6, 7, 8, 9)
 # The version of the quality principles each version of the harness tells (:data:`friday_agent.quality_principles.VERSIONS`).
-PRINCIPLES_OF_HARNESS = {4: 1, 5: 2, 6: 2, 7: 2, 8: 2}
+PRINCIPLES_OF_HARNESS = {4: 1, 5: 2, 6: 2, 7: 2, 8: 2, 9: 2}
 DIAGNOSIS_FILE = "diagnosis.json"
 LIBRARY_SCOPE_FILE = "library_scope.md"
 REUSE_FILE = "reuse.json"
 PILOT_PHASES = ("first", "challenge")
 # The version of the neutral materials each version of the harness gives (:data:`friday_agent.neutral_materials.VERSIONS`).
-NEUTRAL_OF_HARNESS = {4: 1, 5: 1, 6: 1, 7: 1, 8: 2}
+NEUTRAL_OF_HARNESS = {4: 1, 5: 1, 6: 1, 7: 1, 8: 2, 9: 2}
 # Framework 0.42.0 (the user's answer of 2026-12-04, PROJECT.md D98), before any session of version 8: the library a sequence
 # starts with holds no helper file, so the text of version 8 says nothing of one; `library_scope.md` tells every callable
 # entry with its version, what it depends on, where it came from and the evidence it has; and a part says in `reuse.json`
@@ -901,6 +907,12 @@ def actor_harness(version: int) -> dict[str, Any]:
         told["diagnosis"] = {"file": DIAGNOSIS_FILE, "text_sha256": digest(diagnosis_text())}
         told["library_scope_file"] = LIBRARY_SCOPE_FILE
         told["answers_about_quality"] = "by rule, for every development run a session is given"
+    if version >= 9:
+        from friday_agent import cycle_five, cycle_three
+
+        told["comparable"] = {"file": cycle_five.COMPARABLE_FILE, "directory": cycle_five.COMPARABLE_DIR,
+                              "bullet_sha256": digest(cycle_five.actor_comparable(evidence=EVIDENCE_DIR, previous=PREVIOUS_DIR, trajectories=cycle_three.TRAJECTORIES_DIR)),
+                              "given": "only where the host has two runs of equal quality from the same start and scene, one of them by other frozen code"}
     return told
 
 
@@ -1317,6 +1329,17 @@ def prepare(
         told.update(release=release, monitor_required=False, skill_model=False, hands_over=list(ASPIRE_OUT))
     if second is not None:
         text = as_second(text, runs_before=len(second["evidence"]))
+    comparable = None if second is None else second.get("comparable")
+    if comparable is not None:
+        # Version 9 (framework 0.43.0): runs of other frozen code from the same start and scene, side by side with the session's own.
+        from friday_agent import cycle_five, cycle_three
+
+        if actor_harness < 9 or method != "friday" or trajectory_cache is None or second.get("adaptation") is not None:
+            raise ValueError("runs of other frozen code from the same scene are given to a revision of version 9 of the Actor's harness, with their exported records")
+        (workspace / cycle_five.COMPARABLE_FILE).write_text(comparable["text"], encoding="utf-8")
+        cycle_three.give_runs(dict(comparable["records"]), trajectory_cache, workspace / cycle_five.COMPARABLE_DIR)
+        text = cycle_three._after_line(text, "- `pairs.md`:", cycle_five.actor_comparable(evidence=EVIDENCE_DIR, previous=PREVIOUS_DIR, trajectories=cycle_three.TRAJECTORIES_DIR))
+        told["comparable"] = dict(comparable["records"])
     if eighth:
         from friday_agent.common_package import COMMON_FILE
 
@@ -1411,6 +1434,8 @@ def main(arguments: list[str] | None = None) -> int:
     parser.add_argument("--library-scope", type=Path, help="with --actor-harness 8: a text file with the host's record of where each entry of the library has run")
     parser.add_argument("--reuse", action="store_true", help="with --actor-harness 8: the library holds a callable entry, and the session says in reuse.json what its part takes from it")
     parser.add_argument("--package-of-examples", help="friday: the label of the package the examples were handed over with, when --package is another version of the library")
+    parser.add_argument("--comparable", type=Path, help="with --actor-harness 9, a revision: a text file that sets runs of other frozen code from the same start and scene beside the session's own")
+    parser.add_argument("--comparable-run", action="append", default=[], help="with --comparable: NAME:RECORD, a run of other frozen code and the name it is given under (repeatable)")
     options = parser.parse_args(arguments)
     campaign = load_campaign(options.campaign)
     where = places(options.run_root, options.config_dir, options.ledger)
@@ -1512,6 +1537,8 @@ def main(arguments: list[str] | None = None) -> int:
             second["expectations"] = True
         if options.pairs is not None:
             second["pairs"] = options.pairs.read_text(encoding="utf-8")
+        if options.comparable is not None:
+            second["comparable"] = {"text": options.comparable.read_text(encoding="utf-8"), "records": dict(entry.split(":") for entry in options.comparable_run)}
     told = prepare(
         method=options.method,
         workspace=development._workspace(where, options.session),

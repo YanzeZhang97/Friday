@@ -2484,6 +2484,14 @@ STEPS = (
     # Framework 0.42.2: an idea without code that comes after the first hand-over of a round, the Curator's dated notes, and
     # what a later session does with either.
     "idea_recorded", "note_recorded", "note_nominated", "idea_implemented", "idea_entered", "hand_over_retaken",
+    # Framework 0.43.0, the fifth version of the cycle's harness: the ordinary development start the host drew and its run; a
+    # counterexample to the program of a task as it was frozen that a run of a Curator's check shows, which program a failure of
+    # such a run belongs to, and what the retest of the Actor's revision shows of both versions; the one request of a Curator to
+    # the Proposer; a paired test from its proposal to its frozen pair or to `unanswered`; and two runs from the same scene that
+    # are given to the Actor, with a revision made on them that is not kept.
+    "ordinary_start_planned", "ordinary_run", "ordinary_handled", "late_counterexample", "attribution_recorded", "late_revision_tested",
+    "request_recorded", "request_answered", "pair_recorded", "pair_attempt", "pair_looks_taken", "pair_qualified", "pair_frozen", "pair_unanswered", "pair_read",
+    "comparison_recorded", "comparison_given", "revision_not_kept",
 )
 
 
@@ -2526,9 +2534,12 @@ class CycleLog:
 # ----------------------------------------------------------------------------------- the frozen harness
 def harness_record(
     *, campaign: Mapping[str, Any], actor: Mapping[str, Any], operations: Operations, limits: Mapping[str, Any], criteria: Mapping[str, Any], host: Mapping[str, Any] | None = None,
-    quality: bool = False, scope: bool = False, second: bool = False, requests: int = 0, third: bool = False, fourth: bool = False,
+    quality: bool = False, scope: bool = False, second: bool = False, requests: int = 0, third: bool = False, fourth: bool = False, fifth: bool = False,
 ) -> dict[str, Any]:
     """What is frozen of the three roles before formal collection, with one digest over all of it.
+
+    ``fifth`` (framework 0.43.0): the cycle is registered with the fifth version of this harness, which builds on the
+    fourth; what it adds is recorded by the module that holds it (:func:`friday_agent.cycle_five.record`).
 
     ``second`` (framework 0.33.0): the cycle is registered with the second version of this harness. The texts of the
     Proposer and the Curator are rendered as such a cycle tells them (the review of a success, the visible bounds, the
@@ -2662,6 +2673,13 @@ def harness_record(
             raise ValueError("the fourth version of the cycle's harness builds on the third")
         told["cycle_harness"] = 4
         told["fourth"] = cycle_four.record()
+    if fifth:
+        from friday_agent import cycle_five
+
+        if not fourth:
+            raise ValueError("the fifth version of the cycle's harness builds on the fourth")
+        told["cycle_harness"] = 5
+        told["fifth"] = cycle_five.record()
     return {**told, "sha256": _sha(json.dumps(told, sort_keys=True, ensure_ascii=False))}
 
 
@@ -2732,8 +2750,15 @@ def prepare_proposer(
     part_note: str | None = None,
     also: Sequence[str] = (),
     fourth: Mapping[str, Any] | None = None,
+    fifth: Mapping[str, Any] | None = None,
 ) -> dict[str, Any]:
     """Write the workspace of one Proposer session and the host's record of what it was handed.
+
+    ``fifth`` (framework 0.43.0, the fifth version of the cycle's harness; :mod:`friday_agent.cycle_five`): the session
+    is told the scenes it may ask for by relations in the place of the scene operations and their table of offsets
+    (``bounds`` is then not given), a paired test, and the comparison of two runs from the same scene; with a request
+    of the Curator, that how to answer it is its choice. For a task's own question it holds what ``fourth`` holds, and
+    ``retries``.
 
     ``fourth`` (framework 0.41.0, the fourth version of the cycle's harness): which question of how many this session
     pursues and the questions of earlier proposals that are still open (:func:`friday_agent.cycle_four.proposer_text`).
@@ -2838,6 +2863,13 @@ def prepare_proposer(
             shutil.rmtree(workspace)
             raise ValueError("the fourth version of the cycle's harness builds on the third, and its questions are those of a task, not of a check")
         text = cycle_four.proposer_text(text, fourth)
+    if fifth is not None:
+        from friday_agent import cycle_five
+
+        if not third or fourth is not None or bounds is not None:
+            shutil.rmtree(workspace)
+            raise ValueError("the fifth version of the cycle's harness builds on the third, tells its own questions of a task, and gives no table of offsets")
+        text = cycle_five.request_text(text, operations=operations, retries=int(fifth.get("retries", cycle_five.PAIR_RETRIES))) if request is not None else cycle_five.proposer_text(text, fifth, operations=operations)
     (workspace / "task.md").write_text(text, encoding="utf-8")
     found = leaks(workspace, forbidden)
     if found:
@@ -2859,6 +2891,8 @@ def prepare_proposer(
         told.update(cycle_harness=3, trajectories_given=sorted(records))
     if fourth is not None:
         told.update(cycle_harness=4, fourth=dict(fourth))
+    if fifth is not None:
+        told.update(cycle_harness=5, fifth=dict(fifth), bounds=None, scene_requests="relations in words; no place, distance or bound of the host's is told")
     _private_json(session_dir / "handover.json", told)
     return told
 
@@ -2907,8 +2941,16 @@ def prepare_curator(
     restored_answers: int = 0,
     revision_awaits_approval: bool = False,
     consolidation: Mapping[str, Sequence[str]] | None = None,
+    fifth: Mapping[str, Any] | None = None,
 ) -> dict[str, Any]:
     """Write the workspace of one Curator session and the host's record of what it was handed.
+
+    ``fifth`` (framework 0.43.0, the fifth version of the cycle's harness; :mod:`friday_agent.cycle_five`):
+    ``request_left`` (whether the one request of this task to the Proposer is still to make), and, for a session that
+    is returned results, ``attribution`` and ``original_program``: the texts of ``verification/attribution.md`` (which
+    program a failure of a run of its checks belongs to, by the fixed rule) and of
+    ``verification/original_program.md`` (what became of a counterexample to the program of a task as it was frozen:
+    both versions side by side).
 
     Framework 0.39.0, for a session that is returned results (``verification``): ``question`` is what the user asks
     of it and ``host_notes`` facts of the process it is told, both from the registration; they are written as
@@ -3080,6 +3122,18 @@ def prepare_curator(
         if fourth.get("library_scope") is not None:
             (workspace / LIBRARY_SCOPE_FILE).write_text(str(fourth["library_scope"]), encoding="utf-8")
             text = cycle_four._before(text, "- `invocations.md`:", f"- `{LIBRARY_SCOPE_FILE}`: what a session that prepares a task is given of the published library: every callable entry\n  with its version, what it depends on, where it came from and its evidence.\n", what="the record of scope")
+    if fifth is not None:
+        # Framework 0.43.0 (the fifth version of the cycle's harness): the one request of a task to the Proposer, and which
+        # program a failure of a run of the checks belongs to.
+        from friday_agent import cycle_five
+
+        if fourth is None:
+            shutil.rmtree(workspace)
+            raise ValueError("the fifth version of the cycle's harness builds on the fourth")
+        text = cycle_five.curator_text(text, fifth)
+        if verification:
+            (workspace / "verification" / cycle_five.ATTRIBUTION_FILE).write_text(str(fifth.get("attribution") or cycle_five.attribution_text(())), encoding="utf-8")
+            (workspace / "verification" / cycle_five.ORIGINAL_FILE).write_text(str(fifth.get("original_program") or cycle_five.original_text(())), encoding="utf-8")
     (workspace / "task.md").write_text(text, encoding="utf-8")
     found = leaks(workspace, forbidden)
     if found:
@@ -3111,6 +3165,8 @@ def prepare_curator(
     if fourth is not None:
         told.update(cycle_harness=4, fourth={key: value for key, value in fourth.items() if key not in ("library_scope", "frontier")}, library_scope_given=fourth.get("library_scope") is not None,
                     frontier_sha256=hashlib.sha256(str(fourth["frontier"]).encode("utf-8")).hexdigest())
+    if fifth is not None:
+        told.update(cycle_harness=5, fifth={"request_left": bool(fifth.get("request_left")), **{f"{key}_sha256": hashlib.sha256(str(fifth[key]).encode("utf-8")).hexdigest() for key in ("attribution", "original_program") if fifth.get(key)}})
     _private_json(session_dir / "handover.json", told)
     return told
 

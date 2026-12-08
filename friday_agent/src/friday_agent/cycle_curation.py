@@ -53,7 +53,10 @@ class Curation(Core):
         curation = state.get("curation") or {}
         if curation.get("package") and not curation.get("retain"):
             for task in self.reg()["tasks"]:
-                sides = (self.arm_session(state, task, "published", create=False), self.arm_session(state, task, "candidate", create=False))
+                # Framework 0.43.0: a part may be revised after its copy was adapted (a counterexample found late). The copy is set
+                # beside the version it was adapted from, so that no pair mixes two versions of a program.
+                original = ((curation.get("adapters") or {}).get(task) or {}).get("original") if self.fifth else None
+                sides = (self.arm_session(state, task, "published", create=False, part=original), self.arm_session(state, task, "candidate", create=False))
                 if None not in sides:
                     found += [{**pair, "start": f"{task}/{pair['start']} (published and candidate)"} for pair in self.pairs(state, task=task, sides=((sides[0], self.published_label(state)), (sides[1], curation["package"])))]
         return found
@@ -142,6 +145,9 @@ class Curation(Core):
         returns_left = limits["returns_to_the_curator"] - curation.get("returns", 0) - (1 if returning else 0)
         sessions_after = max(0, min(returns_left, told["sessions_left"]["curator"] - 1, left_after // estimates["curator_return"]))
         requests = limits["proposer_requests_per_curator_session"] if (told["verification_trials_left"] > 0 and told["sessions_left"]["proposer"] > 0 and left_after >= estimates["proposer"] + estimates["curator_return"]) else 0
+        if self.fifth:
+            # Framework 0.43.0: "one optional Proposer request per task, usable at its first hand-over or after it sees matched results".
+            requests = min(requests, max(0, self.five_terms()["requests"] - (1 if self.five_book(state)["request"] else 0)))
         told_limits = {"runs": limits["evaluator_runs_per_curator_session"], "proposer_requests": requests, "sessions_after_this": int(sessions_after), "adaptations": told["adaptations_left"]}
         if self.second and returning and curation.get("adapted") and not curation.get("retain"):
             # Framework 0.33.1: parts were adapted to the candidate that comes back. One that is changed now awaits validation.
@@ -234,6 +240,10 @@ class Curation(Core):
                                   "repair_left": not book.get("repair"), "library_scope": self.scope_text(state),
                                   "frontier": cycle_four.frontier_text(entries, languages=languages, notes=frontier["notes"]) if self.late_ideas else cycle_four.frontier_text(entries, languages=languages),
                                   **({"late": True} if self.late_ideas else {}), **({"function_scopes": True} if self.function_scopes else {})}
+                if self.fifth:
+                    # Framework 0.43.0: whether the one request of this task is still to make; and, when results come back, which
+                    # program a failure of a run of the checks belongs to, with both versions of a program the Actor revised.
+                    more["fifth"] = {"request_left": requests > 0, **(self.late_texts(state) if returning else {})}
         if returning:
             # Framework 0.39.0 (the user, 2026-12-03 00:54 CST, PROJECT.md D94): what a session that is returned results is given
             # beside them, as the registration (an addendum to it) says: the user's question, facts of the process, what the host
@@ -486,6 +496,22 @@ class Curation(Core):
                     what="the Curator changed the candidate after the parts were adapted to the one it had handed over: no run has executed this version, and none is made in this cycle")
         if self.fourth:
             self.pilot_after_curation(state, session=session, handed=handed, label=label, previous=curation, candidate_dir=candidate_dir, awaiting=awaiting, retain=retain, trigger=opened["trigger"], returned=bool(opened["returned"]))
+        if self.fifth:
+            # Framework 0.43.0: the one request of a task to the Proposer, in the Curator's words, put on record with when it was
+            # made; and, in the hand-over that follows its answer, what the Curator concludes and what stays uncertain.
+            book = self.five_book(state)
+            for told in routed:
+                if told["route"] == "proposer":
+                    asked = next(item for item in handed["checks"] if item["id"] == told["id"])
+                    book["request"] = {"check": told["id"], "session": session, "made_at": "a hand-over that follows the runs of its checks" if opened["returned"] else "the first hand-over of the round", "status": told["status"],
+                                       "about": asked["skill"], "question": asked["question"], "would_change": asked["would_change"], "conclusion": None}
+                    log.add("request_recorded", chosen_by=f"curator:{session}", evidence=[], check=told["id"], about=asked["skill"], made_at=book["request"]["made_at"], status=told["status"], question=asked["question"],
+                            explanations=list(asked.get("explanations") or ()), would_change=asked["would_change"], requests_of_this_task=self.five_terms()["requests"])
+            request = book.get("request")
+            if request and request["check"] in opened["returned"]:
+                verdict = next((item for item in handed.get("verdicts") or () if item.get("check") == request["check"]), None)
+                if verdict is not None:
+                    request["conclusion"] = {"session": session, "decision": verdict["decision"], "why": verdict["why"], "uncertain": verdict.get("uncertain"), "state_of_the_answer": (state["curation"]["results"].get(request["check"]) or {}).get("status")}
         state["open_session"] = None
         state.pop("last_refused", None)
         self.save(state)
@@ -950,10 +976,22 @@ class Curation(Core):
         implements = dict(handed.get("implements") or {}) if late else {}
         callable_of = {**{key: entry["callable"] for key, entry in known.items()}, **implements, **{item["name"]: item.get("callable") for item in handed["candidates"]}}
         ranking = list(handed["ranking"])
+        asks = [check for check in handed.get("checks") or () if isinstance(check, Mapping) and check.get("route") == "proposer"] if self.fifth else []
+        # Framework 0.43.0: the one request of a task to the Proposer need not be about the item verified in the round.
+        verified = {**handed, "checks": [check for check in handed.get("checks") or () if check not in asks]} if asks else handed
         if first_of_round:
-            refusals += cycle_four.verification_refusals(handed, item=ranking[0] if ranking else None, callable_of=callable_of)
+            refusals += cycle_four.verification_refusals(verified, item=ranking[0] if ranking else None, callable_of=callable_of)
         elif second:
-            refusals += cycle_four.verification_refusals(handed, item=ranking[1], callable_of=callable_of)
+            refusals += cycle_four.verification_refusals(verified, item=ranking[1], callable_of=callable_of)
+        elif asks:
+            # Framework 0.43.0: a hand-over that follows the runs and carries the request states no outcome yet, changes no code and names no repair.
+            from friday_agent import cycle_five
+
+            code_changed = bool(curation.get("session")) and not curation.get("retain") and not retain and not library.same_code(self.out_dir(curation["session"]) / "package", candidate_dir)
+            if handed.get("outcome") is not None or handed.get("repair") is not None or code_changed:
+                refusals.append('a hand-over that carries the request to the Proposer states no outcome yet: `"outcome": null`, the package as it was tested, and no `repair`; the outcome is stated in the hand-over that follows the answer')
+            if any(isinstance(check, Mapping) and check.get("route") == "evaluator" for check in handed.get("checks") or ()):
+                refusals.append(cycle_five.RETURN_NEW)
         else:
             copies = sorted(curation.get("adapted") or {})
             sides = self.pilot_pairs(state, skill=self.pilot_item_entry(state))
@@ -963,6 +1001,12 @@ class Curation(Core):
                          *cycle_four.repair_refusals(handed, adapted=copies, left=not book.get("repair"))]
             if any(isinstance(check, Mapping) and check.get("route") != "existing_evidence" for check in handed.get("checks") or ()):
                 refusals.append("a return asks for no further run: the verification of the round is closed, repaired, or passed to the second item of your ranking")
+            if self.fifth:
+                # Framework 0.43.0: the verdict on the request says what its answer leaves uncertain.
+                asked = (self.five_book(state).get("request") or {}).get("check")
+                verdict = next((item for item in handed.get("verdicts") or () if isinstance(item, Mapping) and item.get("check") == asked), None)
+                if asked in opened["returned"] and (verdict is None or not isinstance(verdict.get("uncertain"), str) or not verdict["uncertain"].strip()):
+                    refusals.append(f'the verdict on `{asked}`, your request to the Proposer, also says `"uncertain"`: what the answer leaves uncertain, or "nothing"')
         if not retain:
             offered = self.offered(state)
             parent = {name: library.entry_identity(published_dir, name) for name in offered}
@@ -1190,6 +1234,8 @@ class Curation(Core):
         round_ = book["round"]
         if self.late_ideas:
             self.late_ideas_take(frontier, round_, session=session, handed=handed, published=state["published"])
+        if self.fifth and returned and not second and any(check.get("route") == "proposer" for check in handed.get("checks") or ()):
+            return      # framework 0.43.0: the hand-over carries the request to the Proposer and states no outcome yet
         if second:
             item = round_["ranking"][1]
             round_["item"] = item

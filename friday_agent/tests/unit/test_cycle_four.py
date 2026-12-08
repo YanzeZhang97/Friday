@@ -163,7 +163,7 @@ def _revision(*, adaptation: str | None = None, **pilot) -> str:
 
 
 def test_version_8_is_a_version_of_the_actors_harness_with_the_two_principles():
-    assert ACTOR_HARNESS_VERSIONS[-1] == 8 and PRINCIPLES_OF_HARNESS[8] == 2
+    assert 8 in ACTOR_HARNESS_VERSIONS and PRINCIPLES_OF_HARNESS[8] == 2      # framework 0.43.0 added version 9 (test_cycle_five.py)
     record, seventh = actor_harness(8), actor_harness(7)
     assert record["new_task_text_sha256"] != seventh["new_task_text_sha256"] and record["revision_text_sha256"] != seventh["revision_text_sha256"]
     assert record["diagnosis"]["file"] == DIAGNOSIS_FILE and record["library_scope_file"] == LIBRARY_SCOPE_FILE
