@@ -314,6 +314,10 @@ class Core(FiveCore):
         word = quality_feedback.NOT_ASSESSED if found is None else found["primary"][principle]
         if known is None:
             book["answers"].setdefault(run, {})[str(principle)] = word
+        if run in (book.get("carried") or {}) and str(principle) not in (book.setdefault("answered_here", {}).get(run) or []):
+            # Framework 0.43.3: a verdict that was carried from an earlier cycle and that this cycle's own rule now answers as well
+            # (a run on record that a check of this cycle uses again) is from here on a verdict of this cycle too.
+            book["answered_here"].setdefault(run, []).append(str(principle))
         # The second registered reading stays on the host: it is in this line of the record and in no file a role is given.
         self.log().add(
             "quality_answered", chosen_by="rule", evidence=[run], run=run, task=info["task"], principle=principle, answer=word, asked_by=asked_by, request=request,
@@ -365,15 +369,22 @@ class Core(FiveCore):
             if (of_session or of_trials) and (info["valid"] or last_attempt):
                 self.quality_answer(state, run, waiting["principle"], asked_by=f"{waiting['role']}:{waiting['session']}", request=waiting["request"])
 
-    def answers_for(self, state: Mapping[str, Any], names: Mapping[str, str], *, marked: bool = False) -> list[dict[str, Any]]:
+    def answers_for(self, state: Mapping[str, Any], names: Mapping[str, str], *, marked: bool = False, carried: bool = True) -> list[dict[str, Any]]:
         """Every answer on record about the runs a session is handed (``names``: run to the name the session knows it by).
 
         ``marked`` (framework 0.39.0, for a session of the Curator): an answer restored from the cycle that is continued
-        carries ``since``, when it was put on record (:meth:`friday_agent.cycle_host.Cycle.answers_restore`)."""
+        carries ``since``, when it was put on record (:meth:`friday_agent.cycle_host.Cycle.answers_restore`).
+        ``carried`` (framework 0.43.3): whether the verdicts carried from the cycles of earlier tasks are among them
+        (:meth:`friday_agent.cycle_five_host.FiveCore.answers_carry`). The user approved carrying them into a later
+        Curator's evidence (PROJECT.md D112); 0.43.2 kept them in one book with the verdicts of the cycle itself, so an
+        Actor that adapts a copy of an earlier task's part was given them too. A session of the Actor or of the
+        Proposer is given the verdicts this cycle recorded, as before 0.43.2."""
         book = (state.get("quality") or {}).get("answers") or {}
         since = ((state.get("quality") or {}).get("since") or {}) if marked else {}
+        here = (state.get("quality") or {}).get("answered_here") or {}
+        left_out = set() if carried else set((state.get("quality") or {}).get("carried") or ())
         return [{"run": names[run], "principle": int(principle), "answer": word, **({"since": since[run][principle]} if principle in (since.get(run) or {}) else {})}
-                for run, told in sorted(book.items()) if run in names for principle, word in sorted(told.items())]
+                for run, told in sorted(book.items()) if run in names for principle, word in sorted(told.items()) if run not in left_out or principle in (here.get(run) or ())]
 
     def answers_undelivered(self) -> list[dict[str, Any]]:
         """The answers on record to requests of the Curator that no session of the Curator has been given (framework 0.33.2).
@@ -832,6 +843,25 @@ class Core(FiveCore):
             if info["task"] == self.task and info["valid"] and info["session"] == state["part"] and info["package"] == self.published_label(state)
         ]
 
+    def curator_sessions(self, state: Mapping[str, Any]) -> dict[str, Any]:
+        """The Curator's sessions of a cycle against the number registered: the one count every decision of the host reads (framework 0.43.3).
+
+        A session that corrects the cases of a hand-over's checks and nothing else uses none of the role's sessions
+        (the user, 2026-12-05, PROJECT.md D112: "This correction should affect only the list of starts and should not
+        consume the Curator's correction allowance"). 0.43.2 took that into account where the fixed rule opens a
+        session, and not where the close of a round decides whether the second-ranked candidate may be tried, nor
+        where a correction of the cases is itself to be opened: one count, read in one place, serves all of them.
+        ``correction_of_the_cases_due``: a hand-over named a case that is not eligible and its correction is not
+        opened yet; that session may be opened also when no session of the role is left.
+        """
+        registered = int(self.reg()["limits"]["sessions"]["curator"])
+        opened = list(state["sessions"]["curator"])
+        exempt = [session for session in state.get("starts_corrections") or () if session in opened] if self.fifth else []
+        refused = state.get("last_refused") or {}
+        due = bool(self.fifth and refused.get("role") == "curator" and refused.get("starts_only") and not state.get("open_session"))
+        return {"registered": registered, "opened": len(opened), "corrections_of_the_cases_that_use_none": len(exempt), "used": len(opened) - len(exempt), "left": registered - (len(opened) - len(exempt)),
+                "correction_of_the_cases_due": due}
+
     def cycle_state(self, state: Mapping[str, Any]) -> dict[str, Any]:
         """The state the fixed rule reads, from the record of the cycle and the registration."""
         registered = self.reg()
@@ -874,9 +904,10 @@ class Core(FiveCore):
             "tokens_left": self.tokens_left(), "reserve_tokens": registered["reserve_tokens"] + self.fence(),
             "estimates": registered["estimates_tokens"], "later": later,
         }
-        if self.fifth and state.get("starts_corrections"):
+        if self.fifth:
             # Framework 0.43.2 (PROJECT.md D112): a session that corrects the cases of a hand-over's checks, and nothing else, uses none of the Curator's sessions.
-            found["sessions_left"]["curator"] += len(state["starts_corrections"])
+            # Framework 0.43.3: by the one count of the Curator's sessions (:meth:`curator_sessions`).
+            found["sessions_left"]["curator"] = self.curator_sessions(state)["left"]
         if self.third and state.get("last_refused"):
             found["correcting"] = state["last_refused"]["role"]
         if self.third:
@@ -914,7 +945,12 @@ class Core(FiveCore):
             # retest plan, and cost back for approval."): with `revision_after_checks: "the_users_approval"` the revision is not
             # rechecked either, and the cycle stops here.
             return {"step": "stop", "why": [f"the Curator revised the candidate after the adaptations of this cycle: `{state['awaiting_validation']['package']}` awaits validation, and a second pair of adaptations is the user's decision"]}
-        step = learning_cycle.next_step(self.cycle_state(state))
+        told = self.cycle_state(state)
+        if self.fifth and self.curator_sessions(state)["correction_of_the_cases_due"]:
+            # Framework 0.43.3: the correction of the cases that is due uses none of the role's sessions, so it can be opened when none is left;
+            # what it costs is charged like any session, and the rule still asks whether it is affordable.
+            told = {**told, "sessions_left": {**told["sessions_left"], "curator": max(1, told["sessions_left"]["curator"])}}
+        step = learning_cycle.next_step(told)
         refused = state.get("last_refused") or {}
         if self.fifth and step.get("role") == "curator" and refused.get("role") == "curator" and refused.get("starts_only") and not state.get("open_session"):
             # Framework 0.43.2 (PROJECT.md D112): the session the rule calls corrects the cases of the hand-over that named a case that is not eligible,
@@ -1091,6 +1127,11 @@ class Core(FiveCore):
             state["unseen"] = failing
             if after_late:
                 late["pending"] = list(failing)
+        elif self.fifth:
+            # Framework 0.43.3: no revision is left, and the counterexample stays on record against the version that produced it. It is judged:
+            # 0.43.2 left it among the runs the Actor had not been given, so the rule that reads the trials of a later question raised it
+            # again as that question's counterexample, and a trial the program completed was not recorded as handled.
+            state.setdefault("handled", []).extend(run for run in failing if run not in state.get("handled", []))
 
     def pilot_actor_arguments(self, state: dict[str, Any], *, new_task: bool, adaptation: bool, corrects: str | None) -> list[str]:
         """The arguments of an Actor's preparation that say which session of which phase it is, and count it (version 8 of the Actor's harness)."""
@@ -1167,12 +1208,19 @@ class Core(FiveCore):
             evidence: dict[str, Any] = {}
             for task, found in sorted((entry.get("evidence") or {}).items()):
                 if found.get("version") == version:
-                    evidence[of_task.get(task, task)] = {"status": found["status"], "starts": found.get("starts") or []}
+                    evidence[of_task.get(task, task)] = {"status": found["status"], "starts": found.get("starts") or [],
+                                                         # Framework 0.43.3: what a cycle of the fifth version recorded claim by claim, and what the Curator read of the caller.
+                                                         **({key: found.get(key) for key in ("claims", "relied", "confirmed")} if (self.fifth and found.get("claims")) else {})}
             for task, use in sorted((entry.get("uses") or {}).items()):
                 if use.get("version") == version and use.get("runs_reached") and of_task.get(task, task) not in evidence:
                     evidence[of_task.get(task, task)] = {"status": "used" if use.get("ok_runs") else "used_not_met", "starts": use.get("starts") or []}
             told.append({"name": name, "is": "a shared skill of the catalog" if name in shared else "a function", "file": (functions.get(name) or {}).get("file") or "skill_model.json", "version": version[:12], "since": since,
                          "depends_on": [item for item in library.reaches(package, name) if item != name], "from": language[key], "evidence": evidence})
+        if self.fifth:
+            # Framework 0.43.3 (PROJECT.md D113): each claim is told as what it is, so that a later session reads exactly what the evidence supports.
+            from friday_agent import cycle_five
+
+            return cycle_five.scope_text(told)
         return cycle_four.scope_text(told)
 
     def reuse_take(self, state: Mapping[str, Any], session: str, package_label: str) -> list[str]:
@@ -1213,12 +1261,10 @@ class Core(FiveCore):
         brief["to_run"] = [run["name"] for run in state.get("to_run") or ()]
         if self.fifth:
             # Framework 0.43.2 (PROJECT.md D112): "Count research questions separately from executed trials."
-            book = state.get("pilot") or {}
-            questions = [item for item in book.get("questions") or () if item.get("retest_of") is None]
-            open_pair = next((pair for pair in book.get("pairs") or () if pair["status"] in ("awaiting_looks", "awaiting_qualification")), None)
-            brief["questions"] = {"asked": len(questions), "at_most": self.pilot_terms()["questions"], "unanswered": sum(1 for item in questions if item.get("unanswered")),
-                                  "open_before_any_run": None if open_pair is None else {"pair": open_pair["id"], "choices_of_starts": len(open_pair.get("selections") or ()), "reselections_left": open_pair.get("reselections_left", 0)},
-                                  "trials_executed": sum(1 for info in state["runs"].values() if info["kind"] == "trial" and info["valid"])}
+            # Framework 0.43.3: by the one rule the report by activity and the boundary use as well, with the episodes attempted and not valid,
+            # and the Curator's sessions by the one count the host's decisions read.
+            brief["questions"] = self.question_counts(state)
+            brief["curator_sessions"] = self.curator_sessions(state)
         return {"next": self.next_step(state), "state": brief}
 
     # ------------------------------------------------------------------------------- the catalog, cases and scenes
@@ -1373,7 +1419,7 @@ class Core(FiveCore):
         if self.second:
             more = {
                 # Framework 0.43.0: a Proposer of the fifth version is given no table of offsets made from the host's simulator.
-                "second": True, "bounds": None if self.fifth else self.operation_bounds(), "answers": self.answers_for(state, {run: run for run in records}),
+                "second": True, "bounds": None if self.fifth else self.operation_bounds(), "answers": self.answers_for(state, {run: run for run in records}, carried=not self.fifth),
                 "asking": self.asking(runs="those of `records/`", next_runs=None if request else "the runs the host makes from the trials you propose"),
             }
         if self.third:
@@ -1702,6 +1748,8 @@ echo "$(date '+%T') {name} done"
                     "valid": valid, "attempt": run["attempt"], "slot": run.get("slot"), "handed_case": run.get("handed_case")}
             info["handed_as"] = (run.get("handed_case") or run["case"]) if run["kind"] == "trial" else f'{run.get("handed_case") or run["case"]}-{run["session"]}'
             state["runs"][name] = info
+            if self.fifth and name not in state.setdefault("run_order", []):
+                state["run_order"].append(name)      # framework 0.43.3: the order of recording, which the sorted keys of the saved state do not keep
             taken.append(name)
             if self.second:
                 # Framework 0.33.0: the requests about quality that waited for this run. A run that is not valid is not assessed.
@@ -1942,6 +1990,7 @@ echo "$(date '+%T') {name} done"
             looks = {self.pilot_terms()["start"]: looks[self.pilot_terms()["start"]]}
         first_look = looks[sorted(looks)[0]] if looks else None
         text = None
+        said: dict[str, dict[str, str]] = {}      # framework 0.43.3: what the host says of a run it hands beside its record, and the name of a run kept beside another
         if adaptation:
             label = state["curation"]["package"]
             of_the_part = [run for run, info in state["runs"].items() if info["task"] == name and info["session"] == part and info["valid"] and (not own or info["package"] == self.published_label(state))]
@@ -1951,7 +2000,7 @@ echo "$(date '+%T') {name} done"
                 # A task of an earlier cycle: the newest valid run of its part from each case, as many as the registration
                 # allows, and the look at the start of some of them (the reset of each run's own public record).
                 newest: dict[Any, str] = {}
-                for run in of_the_part:
+                for run in (sorted(of_the_part, key=self.recorded(state).index) if self.fifth else of_the_part):      # framework 0.43.3: the newest by the order of recording
                     newest[(state["runs"][run]["cases"], state["runs"][run]["case"])] = run
                 handed_runs = list(newest.values())[-int(registered["limits"].get("adaptation_evidence_runs", 6)):]
                 if not handed_runs:
@@ -1979,14 +2028,17 @@ echo "$(date '+%T') {name} done"
 
                 waiting = [entry for entry in self.five_book(state)["comparisons"] if entry.get("kept") is None and (entry.get("given") is False or state["part"] in (entry.get("revision") or ()))]
                 five = "late" if step.get("phase") == "late" else "comparison" if waiting else None
-                handed_runs = self.five_handed(state, handed_runs, every_start=five is not None)
+                # Framework 0.43.3: a run that called the session stands for its start, and is told as such; an earlier run of the same
+                # code from the same start that showed no sign is handed beside it under a name of its own.
+                handed_runs, said = self.five_handed(state, handed_runs, every_start=five is not None,
+                                                     triggers=[run for run in step.get("records") or () if run in state["runs"] and state["runs"][run]["valid"] and self.signs_of(state, run)])
                 if five is not None:
                     runs_next = len(cycle_five.retest_of(self.part_runs(state, state["part"])))
             if self.second:
                 first_start = self.pilot_terms()["start"] if self.fourth else None
-                looks.update({state["runs"][run]["handed_as"]: run for run in handed_runs if state["runs"][run]["kind"] == "trial"
-                              or (self.fifth and state["runs"][run]["kind"] in ("ordinary", "check") and state["runs"][run]["case"] != first_start)})
-        names = {run: state["runs"][run]["handed_as"] for run in handed_runs}
+                looks.update({state["runs"][run]["handed_as"]: run for run in handed_runs if "beside" not in (said.get(run) or {}) and (state["runs"][run]["kind"] == "trial"
+                              or (self.fifth and state["runs"][run]["kind"] in ("ordinary", "check") and state["runs"][run]["case"] != first_start))})
+        names = {run: (said.get(run) or {}).get("name") or state["runs"][run]["handed_as"] for run in handed_runs}
         harness = int(registered.get("actor_harness", 3))
         command = [
             "--method", "friday", "--session", session, "--plan", task["plan"], "--observation", first_look, "--runs", str(runs_next),
@@ -2007,7 +2059,9 @@ echo "$(date '+%T') {name} done"
         if self.second:
             (self.cycle / "quality").mkdir(exist_ok=True)
             answers_file = self.cycle / "quality" / f"{session}.md"
-            answers_file.write_text(quality_feedback.answers_text(self.answers_for(state, names), by_rule=self.fifth), encoding="utf-8")      # framework 0.43.2: the heading says what the file holds
+            # Framework 0.43.2: the heading says what the file holds. Framework 0.43.3: an Actor is given the verdicts this cycle recorded
+            # about the runs it is handed, as before 0.43.2; the verdicts carried from the cycles of earlier tasks are the Curator's.
+            answers_file.write_text(quality_feedback.answers_text(self.answers_for(state, names, carried=not self.fifth), by_rule=self.fifth), encoding="utf-8")
             command += ["--quality-answers", str(answers_file)]
         if harness >= 6:
             self.exports(handed_runs)
@@ -2016,6 +2070,10 @@ echo "$(date '+%T') {name} done"
             command += ["--look", f"{look}:{record}"]
         for run in handed_runs:
             command += ["--earlier-run", f"{names[run]}:{run}:{'completed' if self.completed(run) else 'not'}"]
+        for run in handed_runs:
+            if run in said:
+                # Which run called for the revision, and which is an earlier run of the same code kept beside it: `feedback.md` says each in the fifth version's words.
+                command += ["--beside", f"{names[run]}:{names[said[run]['beside']]}"] if "beside" in said[run] else ["--called", names[run]]
         comparable = self.comparable(state, session, names) if (self.fifth and not adaptation) else None
         if comparable is not None:
             # Framework 0.43.0: runs of other frozen code from the same start and scene, of equal quality, side by side with the session's own.
@@ -2043,14 +2101,18 @@ echo "$(date '+%T') {name} done"
             # has on the host, and the name of the check, say what the Curator was verifying: neither is in the workspace.
             own_words = sorted({name for run in handed_runs if state["runs"][run]["kind"] == "check" for name in (run, *[check for check, result in ((state.get("curation") or {}).get("results") or {}).items() if any(item.get("name") == run for item in result.get("runs") or ())])})
         self.stop_on_leaks(session, [*self.proposal_texts(state), *self.request_words(but="actor"), *self.sealed_words(), *(self.reg().get("words_no_actor_workspace_may_hold") or ()), *own_words], who="the Actor")
-        self.log().add("trigger", chosen_by="rule", evidence=handed_runs, role="actor", trigger=step["trigger"], session=session, corrects=corrects, package=label, actor_harness=harness, **({"task": name, "part": part, "looks": sorted(looks)} if self.second else {}))
+        self.log().add("trigger", chosen_by="rule", evidence=handed_runs, role="actor", trigger=step["trigger"], session=session, corrects=corrects, package=label, actor_harness=harness, **({"task": name, "part": part, "looks": sorted(looks)} if self.second else {}),
+                       **({"called_by": [run for run in handed_runs if run in said and "beside" not in said[run]], "handed_as": dict(names),
+                           "kept_beside_for_comparison": {run: told["beside"] for run, told in said.items() if "beside" in told}} if said else {}))
         state["sessions"]["actor"].append(session)
         state["handed_to_actor"] = sorted({*state.get("handed_to_actor", []), *handed_runs})
         if adaptation:
             state["adaptations"] = state.get("adaptations", 0) + (0 if corrects else 1)
         state["open_session"] = {"role": "actor", "session": session, "trigger": step["trigger"], "handed_runs": handed_runs, "package": label, "harness": harness, "task": name,
                                  **({"corrects": corrects, "diagnosis": "--diagnosis" in command} if self.fourth else {}),
-                                 **({"five": five, "comparable": sorted(comparable["others"].values()) if comparable is not None else []} if (self.fifth and not adaptation) else {})}
+                                 **({"five": five, "comparable": sorted(comparable["others"].values()) if comparable is not None else [], "names": dict(names),
+                                     "called_by": [run for run in handed_runs if run in said and "beside" not in said[run]],
+                                     "beside": {run: told["beside"] for run, told in said.items() if "beside" in told}} if (self.fifth and not adaptation) else {})}
         self.save(state)
         return {"session": session, "trigger": step["trigger"], "task": name, "package": label, "handed_runs": names, "prepared": done.stdout[done.stdout.find("{"):][:600]}
 
@@ -2199,7 +2261,7 @@ echo "$(date '+%T') {name} done"
         runs_changed = any(file in changed for file in CODE_FILES)
         revised: list[str] = []
         handed_expectations = None
-        known = {state["runs"][run]["handed_as"]: run for run in opened["handed_runs"]}
+        known = {(opened.get("names") or {}).get(run) or state["runs"][run]["handed_as"]: run for run in opened["handed_runs"]}      # framework 0.43.3: under the name each was handed by
         if not refusals:
             before, after = self.declared(part), self.declared(session)
             revised = sorted(skill for skill in after if before.get(skill) != after[skill])

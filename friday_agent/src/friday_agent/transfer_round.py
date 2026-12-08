@@ -1244,7 +1244,9 @@ def prepare(
         write_digests(workspace / EVIDENCE_DIR, dict(second["evidence"]))
         (workspace / "feedback.md").write_text(
             "# What you are told of the earlier runs besides their records\n\n"
-            + "".join(f"- Run {name}: at its end the task was {'completed' if done else 'not completed'}.\n" for name, done in second["feedback"].items()),
+            # Framework 0.43.3: what the host says of one run beside that (`--run-note`): which run called for this revision, and
+            # which is an earlier run of the same code from the same start. Without a note the line is what it always was.
+            + "".join(f"- Run {name}: at its end the task was {'completed' if done else 'not completed'}." + (f" {second['notes'][name]}" if name in (second.get("notes") or {}) else "") + "\n" for name, done in second["feedback"].items()),
             encoding="utf-8",
         )
     (workspace / "api.md").write_text(with_availability(api_text, unavailable_tools or {}, tool_names=tool_names), encoding="utf-8")
@@ -1340,6 +1342,11 @@ def prepare(
         cycle_three.give_runs(dict(comparable["records"]), trajectory_cache, workspace / cycle_five.COMPARABLE_DIR)
         text = cycle_three._after_line(text, "- `pairs.md`:", cycle_five.actor_comparable(evidence=EVIDENCE_DIR, previous=PREVIOUS_DIR, trajectories=cycle_three.TRAJECTORIES_DIR))
         told["comparable"] = dict(comparable["records"])
+    if second is not None and second.get("beside"):
+        # Framework 0.43.3: an earlier run of the same code from the same start is among the runs: the sentence that counts them says so.
+        from friday_agent import cycle_five
+
+        text = cycle_five.actor_runs_text(text, runs=len(second["evidence"]), twice=len(second["beside"]))
     if eighth:
         from friday_agent.common_package import COMMON_FILE
 
@@ -1374,6 +1381,7 @@ def prepare(
             earlier_runs={name: str(source) for name, source in second["evidence"].items()},
             feedback=dict(second["feedback"]),
             out_seeded=sorted(path.name for path in (workspace / "out").iterdir()),
+            **({"run_notes": dict(second["notes"]), "runs_kept_beside": dict(second.get("beside") or {})} if second.get("notes") else {}),
         )
     (workspace / "task.md").write_text(text, encoding="utf-8")
     for path in workspace.rglob("*"):
@@ -1434,6 +1442,8 @@ def main(arguments: list[str] | None = None) -> int:
     parser.add_argument("--library-scope", type=Path, help="with --actor-harness 8: a text file with the host's record of where each entry of the library has run")
     parser.add_argument("--reuse", action="store_true", help="with --actor-harness 8: the library holds a callable entry, and the session says in reuse.json what its part takes from it")
     parser.add_argument("--package-of-examples", help="friday: the label of the package the examples were handed over with, when --package is another version of the library")
+    parser.add_argument("--called", action="append", default=[], help="with --actor-harness 9, a revision: NAME, a run of --earlier-run that called for the revision; `feedback.md` says so (repeatable; framework 0.43.3)")
+    parser.add_argument("--beside", action="append", default=[], help="with --actor-harness 9, a revision: NAME:OF, a run of --earlier-run that is an earlier run of the same code from the same start as the run OF, kept beside it (repeatable; framework 0.43.3)")
     parser.add_argument("--comparable", type=Path, help="with --actor-harness 9, a revision: a text file that sets runs of other frozen code from the same start and scene beside the session's own")
     parser.add_argument("--comparable-run", action="append", default=[], help="with --comparable: NAME:RECORD, a run of other frozen code and the name it is given under (repeatable)")
     options = parser.parse_args(arguments)
@@ -1539,6 +1549,15 @@ def main(arguments: list[str] | None = None) -> int:
             second["pairs"] = options.pairs.read_text(encoding="utf-8")
         if options.comparable is not None:
             second["comparable"] = {"text": options.comparable.read_text(encoding="utf-8"), "records": dict(entry.split(":") for entry in options.comparable_run)}
+        if options.called or options.beside:
+            from friday_agent import cycle_five
+
+            beside = dict(entry.split(":", 1) for entry in options.beside)
+            given = {name for name, _, _ in earlier}
+            if options.actor_harness < 9 or not {*options.called, *beside, *beside.values()} <= given or set(options.called) & set(beside):
+                raise SystemExit("--called NAME and --beside NAME:OF name runs of --earlier-run, a run once, with --actor-harness 9")
+            second["notes"] = {**{name: cycle_five.ACTOR_CALLED for name in options.called}, **{name: cycle_five.ACTOR_BESIDE.format(of=of) for name, of in beside.items()}}
+            second["beside"] = dict(beside)
     told = prepare(
         method=options.method,
         workspace=development._workspace(where, options.session),

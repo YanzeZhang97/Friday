@@ -171,8 +171,12 @@ class Cycle(Curation):
         self.save(state)
         log = self.log()
         log.add("cycle_opened", chosen_by="host", library=start["published"], part=start.get("part"), registration=str(self.registration), harness_sha256=harness["sha256"], host_sha256=harness["host"]["sha256"])
-        if self.fifth and self.answers_carry(state):
-            self.save(state)      # framework 0.43.2: the verdicts the cycles of the earlier tasks recorded for the development runs this cycle is given
+        if self.fifth:
+            # Framework 0.43.2: the verdicts the cycles of the earlier tasks recorded for the development runs this cycle is given.
+            # Framework 0.43.3: and the order in which those runs were put on record, which the sorted keys of a saved state do not keep.
+            self.answers_carry(state)
+            state["run_order"] = self.history_order(state)
+            self.save(state)
         if continues:
             log.add("continuation", chosen_by="user", evidence=[], session=continues["session"], from_cycle=continues.get("cycle_dir"), curation_sha256=state["continuation"]["curation_sha256"],
                     package_snapshot_sha256=state["continuation"]["package_snapshot_sha256"], instruction=continues.get("instruction"),

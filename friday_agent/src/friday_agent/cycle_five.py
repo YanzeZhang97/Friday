@@ -97,6 +97,12 @@ REPLACEMENT_PENDING = "pending"   # "If no eligible start exists for a source ta
 LATER_REVIEW = "later_review"     # where a hand-over of the Curator keeps what it noticed of an entry that is not the item it verifies
 # The three activities a development run of a cycle belongs to, apart from the Actor's own development: each answers a question of its own.
 ACTIVITIES = ("curator_replacement_check", "proposer_test", "host_independent_check")
+# Framework 0.43.3 (the user's review of 2026-12-06, PROJECT.md D113): what one matched start supports, what a record shows of an
+# entry running, and what the library records of an item in a task. Each is one fixed reading that every part of the loop uses.
+READINGS = ("preserved", "lost", "undetermined", "not_tested")
+EXECUTION = ("observed", "not_executed", "undetermined")
+CLAIMS = ("replacement", "challenge")       # a start of a check put to the evaluator, and a scene of a request to the Proposer
+EVIDENCE = ("replacement_preserved", "check_failed", "replacement_undetermined", "replacement_pending", "not_checked")
 # The ladder of centre distances the host tries for a relation beside a thing, nearest first, and the fractions it tries
 # between two things, where the registration names none. Host-side: no role is told a number of it.
 NEAR_M = (0.07, 0.09, 0.11, 0.13, 0.15)
@@ -368,7 +374,13 @@ CURATOR_KINDS = """
   each, the program as it is and its adapted copy are run. Look at two things and keep them apart: whether the
   entry took over the work you meant it to (`verification/adapters.md`, and what `verification/index.md` shows of
   the entry in the copy's run), and whether the run kept the task completed with both principles met. Once the
-  evidence supports the scope you want to record, this verification can end. When a case you name is not
+  evidence supports the scope you want to record, this verification can end. The library records a replacement as
+  `preserved` in a task from such a pair alone: an eligible case, and in the two runs of the check both the
+  program as it is and the copy completing the task with both principles met. Where the program as it is does
+  not do so in its own run of the pair, or is not run beside the copy (`with_published`: false), the record says
+  `undetermined`; where the entry did not run in the copy, `not tested`. Whether the entry ran, what a copy did by
+  itself, and what the scenes of a request to the Proposer showed are recorded beside it, each as what it is:
+  none of them counts as a replacement that preserved the task. When a case you name is not
   eligible, the host names it and says what is missing, and you remove it or replace it with an eligible one: that
   correction is for the list of cases alone and uses none of your corrections. When a task has no eligible case,
   its replacement verification is put on record as pending.
@@ -442,7 +454,8 @@ and says which case it is (`verification/{attribution}`, when results come back)
 
 - `original_program`: the program of a task as it was frozen, run with the published version of the library,
   shows a sign from that start, whatever the copy did there. That is no finding about your candidate. It may be a
-  start that program had completed before: both runs stay on record, and the newer one is read here. What follows
+  start that program had completed before: both runs stay on record, the run that failed is the one read here and
+  the one the Actor is given, and the earlier run is told beside it. What follows
   depends on whose program it is, and `verification/{original}` says which for each such run.
   - The program of the task this cycle learns: the public record goes to the Actor of that task, which may revise
     the program from the version that ran, with the library it ran with; the revision is run from the failing start
@@ -493,7 +506,8 @@ CASES_NEW = (
     "- `cases.md`: the catalog of development cases the host can run again, by task, each with the scene it begins from\n"
     "  and the runs on record that began from it. Each case is marked as eligible for a replacement check or not: it is\n"
     "  eligible when the program of its task, as it is frozen, has a run on record from it that completed the task with\n"
-    "  both principles answered `met`. Where a case is not eligible, the line says which evidence is missing.\n"
+    "  both principles answered `met`, with what that program takes from the library as the library holds it now. Where\n"
+    "  a case is not eligible, the line says which evidence is missing.\n"
 )
 STARTS_FLAG = "check `{check}`: `{task}`/`{start}` is not eligible for a replacement check: {missing}. Remove it, or replace it with a case of that task that `cases.md` marks as eligible"
 REQUEST_SCOPE = (
@@ -506,6 +520,41 @@ REQUEST_NO_ITEM = (
     "An entry you want examined is ranked, and is then verified in its own right; what you noticed of it may be kept under `" + LATER_REVIEW + "`"
 )
 RETURN_NEW = "a return asks for no further run of the evaluator: beside the one request to the Proposer of this task, the verification of the round is closed, repaired, or passed to the second item of your ranking"
+
+# Framework 0.43.3 (PROJECT.md D113): what a revision is told of the run that called for it, and of an earlier run of the same code
+# from the same start that is handed beside it; and the sentence of its text that counts the runs it is given, as it then is.
+ACTOR_CALLED = "This run called for this revision."
+ACTOR_BESIDE = "An earlier run of the same code from the same start as {of}, kept beside it for comparison."
+ACTOR_RUNS_OLD = (
+    "once from each of {runs} development starts. What those runs left is below. The runs that count start\n"
+    "from other starts, and at some of them things may stand where they stood in none of those {runs}."
+)
+ACTOR_RUNS_NEW = (
+    "from {starts} development starts, with two runs from {twice} of them (`feedback.md` says which run is which). What those\n"
+    "{runs} runs left is below. The runs that count start from other starts, and at some of them things may stand where they\n"
+    "stood in none of those {starts}."
+)
+# What the fourth version's text says the host records as evidence, and what a cycle of the fifth version records.
+EVIDENCE_OLD = (
+    "4. **Evidence.** The host, not you, records for each entry what the runs show of it in each task: `verified` when a\n"
+    "   copy of that task's part adapted to it lost no run the part itself completed with both requirements met, and the\n"
+    "   entry ran in such a run; `check_failed` when a copy lost such a run; `unverified` when no run was made for it; and\n"
+    "   `execution_undetermined` when a run was made and its record cannot show whether the entry ran (a function that\n"
+    "   calls no tool leaves no trace of its own). A session that prepares a later task is given that record beside your\n"
+    "   documentation, made the same way for every entry.\n"
+)
+EVIDENCE_NEW = (
+    "4. **Evidence.** The host, not you, records for each entry what the runs show of it in each task, claim by claim, and\n"
+    "   tells the claims apart. The replacement: `preserved` when, from an eligible case, the program as it is frozen\n"
+    "   and its adapted copy both completed the task with both principles met in the two runs of one check; `lost` when\n"
+    "   that program did and the copy did not (the check failed); `undetermined` where those runs do not tell; `not\n"
+    "   tested` where the entry did not run in the copy; `pending` where the task has no eligible case. Beside it, each\n"
+    "   as what it is: whether the entry ran in the runs of a copy (`observed`, `not executed` where other evidence\n"
+    "   shows it, or `undetermined`: a function that calls no tool leaves no trace of its own); what a copy did by\n"
+    "   itself; what the scenes of your request to the Proposer showed, as a challenge; and what you read of the caller\n"
+    "   (`relied`, `confirmed`). A session that prepares a later task is given that record beside your documentation,\n"
+    "   made the same way for every entry.\n"
+)
 
 ACTOR_COMPARABLE = (
     f"- `{COMPARABLE_FILE}` and `{COMPARABLE_DIR}/`: runs of this task that began from the same start and scene as a run of\n"
@@ -545,6 +594,16 @@ def record() -> dict[str, Any]:
         "earlier_task": "a counterexample to the program of an earlier task is put on record as a repair that is pending, against the program, the version of the library and the start that produced it; no session of that task's Actor is opened in this cycle",
         "records_a_comparison_may_name": "runs of the development records of this cycle that the session was given, and no other record",
         "source_given_to_the_proposer": list(SOURCE_FILES),
+        # Framework 0.43.3 (PROJECT.md D113).
+        "readings_of_a_matched_start": list(READINGS), "execution_of_an_entry": list(EXECUTION), "evidence_of_an_item_in_a_task": list(EVIDENCE),
+        "replacement_claim": "a replacement is `preserved` in a task only from an eligible start with the program as it is frozen and its copy both completing the task with both principles answered `met` in the two runs of one check; "
+                             "a scene of a request to the Proposer is told as a challenge and is no replacement check; whether the entry ran, what a copy did by itself and what was read of the caller are told apart",
+        "eligible_start": "a run makes a start eligible when it is of the program as it is frozen, ran with what that program takes from the library as the library holds it now, completed the task and has both principles answered `met`",
+        "order_of_runs": "runs are read in the order they were put on record, which the cycle keeps apart from the names of the runs",
+        "run_that_called_a_revision": "the run that called a revision stands for its start among the records the Actor is handed and is told as such; an earlier run of the same code from the same start that showed no sign is handed beside it for comparison",
+        "verdicts_carried": "the verdicts carried from the cycles of earlier tasks are given to the Curator; an Actor and a Proposer are given the verdicts this cycle recorded",
+        "counts": "a retest of an open question is no question of the task; a trial is counted as executed when its record is valid, and every attempt is counted beside it",
+        "sessions_of_the_curator": "one count for every decision of the host: a session that corrects the cases of a hand-over alone uses none of the role's sessions",
         "texts_sha256": {
             "scenes_section": digest(SCENES_SECTION), "proposer_section": digest(PROPOSER_SECTION), "pair_section": digest(PAIR_SECTION), "comparison_section": digest(COMPARISON_SECTION),
             "means": digest(MEANS_NEW), "request_answer": digest(REQUEST_ANSWER), "request_actor": digest(REQUEST_ACTOR_NEW), "qualification": digest(QUALIFICATION_TEXT), "curator_request": digest(CURATOR_REQUEST + CURATOR_REQUEST_LEFT + CURATOR_REQUEST_USED),
@@ -553,6 +612,9 @@ def record() -> dict[str, Any]:
             # Framework 0.43.2 (PROJECT.md D112).
             "reselection": digest(RESELECTION_TEXT), "curator_kinds": digest(CURATOR_KINDS), "curator_cases": digest(CASES_NEW + STARTS_NEW + STARTS_FLAG), "request_scope": digest(REQUEST_SCOPE + REQUEST_NO_ITEM),
             "quality_file": digest(quality_feedback.answers_text((), by_rule=True)),
+            # Framework 0.43.3 (PROJECT.md D113).
+            "library_scope_head": digest("\n".join(SCOPE_HEAD)), "attribution_file": digest(attribution_text(())),
+            "actor_runs": digest(ACTOR_CALLED + ACTOR_BESIDE + ACTOR_RUNS_NEW), "curator_evidence": digest(EVIDENCE_NEW),
         },
     }
 
@@ -655,9 +717,19 @@ def curator_text(text: str, told: Mapping[str, Any]) -> str:
     text = _swap(text, CASES_OLD, CASES_NEW, what="the sentence on `cases.md`")
     if told.get("starts_only"):
         text = _swap(text, REFUSED_OLD, STARTS_NEW, what="what a session that corrects the cases of its checks is told")
+    if EVIDENCE_OLD in text:
+        # Framework 0.43.3: what the host records as evidence in a cycle of this version, claim by claim.
+        text = _swap(text, EVIDENCE_OLD, EVIDENCE_NEW, what="the item on the evidence the host records")
     block = (CURATOR_KINDS + CURATOR_REQUEST.format(left=CURATOR_REQUEST_LEFT if told.get("request_left") else CURATOR_REQUEST_USED, request=REQUEST_FILE, later=LATER_REVIEW)
              + CURATOR_ATTRIBUTION.format(attribution=ATTRIBUTION_FILE, original=ORIGINAL_FILE))
     return cycle_four._before(text, "### When the runs come back", block.lstrip("\n") + "\n", what="the request to the Proposer")
+
+
+def actor_runs_text(text: str, *, runs: int, twice: int) -> str:
+    """The text of a revision that is handed ``twice`` earlier runs beside the runs that called for it: its sentence on how often the code has run says what holds (framework 0.43.3)."""
+    if not twice:
+        return text
+    return _swap(text, ACTOR_RUNS_OLD.format(runs=runs), ACTOR_RUNS_NEW.format(runs=runs, twice=twice, starts=runs - twice), what="how often the code of a revision has run")
 
 
 def actor_comparable(*, evidence: str, previous: str, trajectories: str) -> str:
@@ -881,6 +953,9 @@ def original_text(found: Sequence[Mapping[str, Any]]) -> str:
         whose = f"session {item['program']}" if item.get("part") in (None, item["program"]) else f"session {item['part']} (its files unchanged, frozen for this run as session {item['program']})"
         lines += [f"## Task `{item['task']}`, start `{item['start']}`", "",
                   f"- The run: `{item['run']}`, by the program of {whose} with the library `{item['library']}`. Signs: {', '.join(item['signs'])}."]
+        if item.get("completed_before"):
+            # Framework 0.43.3: the same program had completed this start before. Both runs are on record, and the failure is the run told here.
+            lines.append(f"- The same program had completed the task with both principles met from this start before, in the run `{item['completed_before']}`. Both runs stay on record; the run that failed is the one read here.")
         revision = item.get("revision")
         if item.get("repair") == REPAIR_PENDING:
             # Framework 0.43.1: the program of an earlier task. The failure is on record against what produced it, and nothing is opened here.
@@ -897,6 +972,12 @@ def original_text(found: Sequence[Mapping[str, Any]]) -> str:
         if not revision.get("session"):
             lines += [f"- The Actor of the task was given the record and left the program as it is: {revision.get('why') or 'no change'}.", ""]
             continue
+        if revision.get("given"):
+            # Framework 0.43.3: the way from the failure to the revision: which records the Actor's session was handed, and under which names.
+            given = revision["given"]
+            lines.append("- What the Actor's session was handed: " + "; ".join(
+                f"`{told['run']}` as `{told['name']}`" + (" (the run that called for the revision)" if told.get("called") else " (an earlier run of the same program from the same start, kept beside it for comparison)" if told.get("beside") else "")
+                for told in given) + ".")
         lines += [f"- The Actor of the task revised it: session {revision['session']}, from the program of session {item['program']} with the library `{revision['library']}`.",
                   f"- The program that runs now: session {revision['session'] if revision.get('kept') else item['program']}." + (f" {revision['why']}" if revision.get("why") else ""), "",
                   "| start | the version before: run | completed | principle 1 | principle 2 | the revision: run | completed | principle 1 | principle 2 |", "|---|---|---|---|---|---|---|---|---|"]
@@ -904,27 +985,243 @@ def original_text(found: Sequence[Mapping[str, Any]]) -> str:
             before, after = side.get("before") or {}, side.get("after") or {}
             lines.append(f"| `{side['start']}`{' (failing)' if side.get('failed_before') else ''} | `{before.get('run', '-')}` | {word(before.get('completed'))} | {(before.get('quality') or {}).get('1', '-')} | {(before.get('quality') or {}).get('2', '-')} | "
                          f"`{after.get('run', '-')}` | {word(after.get('completed'))} | {(after.get('quality') or {}).get('1', '-')} | {(after.get('quality') or {}).get('2', '-')} |")
+        earlier = [side for side in item.get("sides") or () if side.get("completed_before")]
+        for side in earlier:
+            told = side["completed_before"]
+            lines += ["", f"From `{side['start']}` the version before has two runs on record: the run that failed, in the table, and the earlier run `{told['run']}` "
+                          f"(completed: {word(told.get('completed'))}; principle 1: {(told.get('quality') or {}).get('1', '-')}; principle 2: {(told.get('quality') or {}).get('2', '-')})."]
         lines.append("")
     return "\n".join(lines)
 
 
 def attribution_text(rows: Sequence[Mapping[str, Any]]) -> str:
-    """``verification/attribution.md``: for each start of each check that came back, which case it is by the fixed rule."""
+    """``verification/attribution.md``: for each start of each check that came back, which case it is by the fixed rule, and the two readings beside it.
+
+    Framework 0.43.3: the readings are those of :func:`matched_reading` (a row carries ``reading``). A row of 0.43.2
+    (``entry_ran_in_the_copy``, ``success_kept``) is told as it was recorded.
+    """
     lines = ["# Which program a failure belongs to", "",
              "By one rule, from the runs of each start of your checks (your task text says what each word means). `signs`: what the run shows;",
              "`-` where no valid run was made.", "",
-             # Framework 0.43.2: two readings of a start beside the case, kept apart: what the record shows of the entry, and what the episode kept.
-             "The last two columns are two further readings of the same runs, and they are kept apart. `the entry ran`: whether the public record of",
-             "the copy's run shows the entry of the check running. `kept`: whether the copy kept the task completed with both principles met where",
-             "the program as it was frozen did (`-` where that program did not in this run, or a run is missing). A run supports the claim it shows",
+             "The last two columns are two further readings of the same runs, and they are kept apart. `the entry in the copy's run`: what the",
+             "record of the copy's run shows of the entry of the check. `observed`: it ran. `not executed`: independent evidence shows that it",
+             "did not (the program that ran makes no call that leads to it, or it is an entry of the catalog and the planner's rows hold no",
+             "step of it). `undetermined`: the record cannot show it (a function that calls no tool leaves no row of its own). `replacement`,",
+             "for a check you put to the evaluator: `preserved` when the case is eligible and, in these two runs, the program as it was frozen",
+             "and the copy both completed the task with both principles met; `lost` when that program did and the copy did not;",
+             "`undetermined` where these runs do not tell; `not tested` where the entry did not run in the copy. For a scene of your request",
+             "to the Proposer the same reading is told as `in the challenge`: it says what happened in that scene and is no replacement",
+             "check. The reason of a reading that is `undetermined` or `not tested` is below the table. A run supports the claim it shows",
              "something of, and no other.", "",
-             "| check | task | start | the program as it was frozen: run | signs | the copy or the candidate: run | signs | case | the entry ran | kept |", "|---|---|---|---|---|---|---|---|---|---|"]
+             "| check | task | start | the program as it was frozen: run | signs | the copy or the candidate: run | signs | case | the entry in the copy's run | replacement |", "|---|---|---|---|---|---|---|---|---|---|"]
     said = lambda side: ("-", "-") if not side or not side.get("valid") else (f"`{side['run']}`", ", ".join(side["signs"]) or "none")  # noqa: E731
     word = lambda value: "-" if value is None else "yes" if value else "no"  # noqa: E731
+    why = []
     for row in rows:
         (first, first_signs), (second, second_signs) = said(row.get("original")), said(row.get("copy"))
-        lines.append(f"| `{row['check']}` | {row['task']} | `{row['start']}` | {first} | {first_signs} | {second} | {second_signs} | `{row['attribution']}` | {word(row.get('entry_ran_in_the_copy'))} | {word(row.get('success_kept'))} |")
+        reading = row.get("reading")
+        if reading is None:
+            ran, kept = word(row.get("entry_ran_in_the_copy")), word(row.get("success_kept"))
+        else:
+            ran = "-" if reading.get("execution") is None else str(reading["execution"]).replace("_", " ")
+            kept = str(reading["state"]).replace("_", " ") + (" (in the challenge)" if reading["claim"] == CLAIMS[1] else "")
+            if reading["state"] in READINGS[2:] or reading.get("execution") in EXECUTION[1:]:
+                why.append(f"- `{row['check']}`, {row['task']}, `{row['start']}`: " + "; ".join(
+                    [*([f"the entry in the copy's run is `{str(reading['execution']).replace('_', ' ')}`: {reading['execution_why']}"] if reading.get("execution") in EXECUTION[1:] else []),
+                     *([f"the reading is `{str(reading['state']).replace('_', ' ')}`: {reading['why']}"] if reading["state"] in READINGS[2:] else [])]) + ".")
+        lines.append(f"| `{row['check']}` | {row['task']} | `{row['start']}` | {first} | {first_signs} | {second} | {second_signs} | `{row['attribution']}` | {ran} | {kept} |")
+    if why:
+        lines += ["", "Why a reading is what it is:", "", *why]
     return "\n".join([*lines, ""])
+
+
+# ----------------------------------------------------------------------------------- what a matched start supports, and what the library records of it (framework 0.43.3)
+def matched_reading(*, route: str | None, eligible_by: str | None, original: Mapping[str, Any] | None, copy: Mapping[str, Any] | None, execution: Mapping[str, Any]) -> dict[str, Any]:
+    """One start of one check about an entry, read for the claim it can support. One fixed rule for the report of a start, for the close of a round and for what the library records.
+
+    The user (2026-12-06, PROJECT.md D113): "For the specific claim that a replacement preserved successful behavior,
+    the evidence should identify an eligible source-task start and the matched results of the frozen original and its
+    adapted copy. Both must complete the task and meet both quality principles. Keep the other findings available in
+    their own right." ``route``: ``evaluator`` for a start of a replacement check, anything else for a scene of a
+    request to the Proposer, which is read the same way and told as a challenge. ``eligible_by``: the earlier run
+    that made the start eligible. ``original`` and ``copy``: None where no run was made, else ``{"run", "valid",
+    "met"}`` (``met``: the task completed with both principles answered `met`). ``execution``: what the record of
+    the copy's run shows of the entry, ``{"state": one of EXECUTION or None, "why"}``.
+
+    ``lost``: both runs are valid, the original met and the copy did not, whatever the record shows of the entry: the
+    copy lost a run the program completed, which is the reading the fourth version's rule for a repair or for the
+    next candidate has always used. ``preserved``: both runs are valid and met, the entry is not shown not to have
+    run and, for a replacement check, the start is eligible. ``not_tested``: the entry did not run in the copy, so
+    nothing was replaced in that run. ``undetermined`` wherever the runs do not tell, with the reason.
+    """
+    seen = lambda side: side is not None and bool(side.get("valid"))  # noqa: E731
+    claim = CLAIMS[0] if route == "evaluator" else CLAIMS[1]
+    told = {"claim": claim, "eligible_by": eligible_by if claim == CLAIMS[0] else None, "original": None if original is None else original.get("run"), "copy": None if copy is None else copy.get("run"),
+            "original_met": original.get("met") if seen(original) else None, "copy_met": copy.get("met") if seen(copy) else None,
+            "execution": execution.get("state") if seen(copy) else None, "execution_why": execution.get("why") if seen(copy) else None}
+    if not seen(copy):
+        state, why = READINGS[2], "no valid run of the copy was made from it"
+    elif seen(original) and original.get("met") and not copy.get("met"):
+        state, why = READINGS[1], "the program as it is frozen completed the task with both principles met, and the copy did not" + (
+            f" (the entry did not run in the copy's run: {execution.get('why')}; the loss is the copy's, and no record shows it of the entry)" if execution.get("state") == EXECUTION[1] else "")
+    elif execution.get("state") == EXECUTION[1]:
+        state, why = READINGS[3], "the entry did not run in the copy's run, so nothing was replaced in that run"
+    elif original is None:
+        state, why = READINGS[2], "the program as it is frozen was not run beside the copy from it, so there is no matched result of that program"
+    elif not seen(original):
+        state, why = READINGS[2], "the matched run of the program as it is frozen was not valid"
+    elif not original.get("met"):
+        state, why = READINGS[2], "in the matched run the program as it is frozen did not complete the task with both principles met, so that run holds no success that could be preserved"
+    elif claim == CLAIMS[0] and not eligible_by:
+        state, why = READINGS[2], "no earlier run on record shows the program as it is frozen completing the task with both principles met from it"
+    else:
+        state, why = READINGS[0], "the program as it is frozen and the copy both completed the task with both principles met"
+    return {**told, "state": state, "why": why}
+
+
+def task_evidence(readings: Sequence[Mapping[str, Any]], *, pending: str | None = None) -> dict[str, Any]:
+    """What the readings of the starts of one task show of one item, claim by claim, with the one word the host's rule reads (:data:`EVIDENCE`).
+
+    ``readings``: :func:`matched_reading` of each start, each with ``start`` and ``check``. ``pending``: why the
+    replacement verification of the task is pending, when no case of it was eligible. ``check_failed``: a copy lost a
+    run the program completed, in a replacement check or in a scene of a challenge (the rule that calls for a repair
+    or for the next candidate is the fourth version's and is kept). ``replacement_preserved``: a start of a replacement
+    check is ``preserved`` and none is lost. A scene of a challenge never makes a replacement ``preserved``.
+    """
+    of = lambda claim, state: [dict(item) for item in readings if item["claim"] == claim and item["state"] == state]  # noqa: E731
+    replacement = {state: of(CLAIMS[0], state) for state in READINGS}
+    challenge = {state: of(CLAIMS[1], state) for state in READINGS}
+    copies = [item for item in readings if item.get("copy") and item.get("copy_met") is not None]
+    if replacement[READINGS[1]] or challenge[READINGS[1]]:
+        status = EVIDENCE[1]
+    elif replacement[READINGS[0]]:
+        status = EVIDENCE[0]
+    elif replacement[READINGS[2]]:
+        status = EVIDENCE[2]
+    elif pending:
+        status = EVIDENCE[3]
+    else:
+        status = EVIDENCE[4]
+    state = (READINGS[1] if replacement[READINGS[1]] else READINGS[0] if replacement[READINGS[0]] else READINGS[2] if replacement[READINGS[2]] else "pending" if pending
+             else READINGS[3] if replacement[READINGS[3]] else "not_checked")
+    return {
+        "status": status,
+        "claims": {
+            "replacement": {"state": state, "pending": pending, **{key: [{name: item.get(name) for name in ("start", "check", "eligible_by", "original", "copy", "why")} for item in found] for key, found in replacement.items()}},
+            "execution_in_the_runs_of_a_copy": {key: sorted({item["copy"] for item in copies if item.get("execution") == key}) for key in EXECUTION},
+            "execution_why": {item["copy"]: item.get("execution_why") for item in copies if item.get("execution") in EXECUTION[1:]},
+            "a_copy_completed_the_task": {"met": sorted({item["copy"] for item in copies if item["copy_met"]}), "of": sorted({item["copy"] for item in copies})},
+            "challenge": {key: [{name: item.get(name) for name in ("start", "check", "original", "copy", "why")} for item in found] for key, found in challenge.items()},
+        },
+    }
+
+
+def _count(found: Sequence[Any], one: str, many: str | None = None) -> str:
+    return f"{len(found)} {one if len(found) == 1 else (many or one + 's')}"
+
+
+def claims_lines(told: Mapping[str, Any], *, names: bool) -> list[str]:
+    """What the library records of one item in one task, claim by claim, as lines of a text. ``names``: whether runs and starts are named (for the role that maintains the library), or counted (for a session that prepares a task).
+
+    Each claim is told as what it is and none stands for another: the replacement, whether the entry ran in the runs
+    of a copy, what a copy did by itself, the scenes of a challenge, and what was read of the caller.
+    """
+    claims = told["claims"]
+    replacement, ran, copies, challenge = claims["replacement"], claims["execution_in_the_runs_of_a_copy"], claims["a_copy_completed_the_task"], claims["challenge"]
+    starts = lambda found: (" (" + ", ".join(f"`{item['start']}`: the program's run `{item.get('original') or '-'}`, the copy's run `{item.get('copy') or '-'}`" for item in found) + ")") if names else ""  # noqa: E731
+    # A session that prepares a task reads of "requirements" and of "that task's own program": a reason is told to it in those words.
+    worded = lambda why: str(why) if names else str(why).replace("the program as it is frozen", "that task's own program").replace("both principles met", "both requirements met")  # noqa: E731
+    reasons = lambda found: "; ".join(dict.fromkeys(worded(item.get("why")) for item in found))  # noqa: E731
+    lines = []
+    if replacement[READINGS[1]]:
+        lines.append(f"replacement: `lost` from {_count(replacement[READINGS[1]], 'start')}{starts(replacement[READINGS[1]])}: that task's own program completed the task with both requirements met, and the copy adapted to the entry did not.")
+    if replacement[READINGS[0]]:
+        lines.append(f"replacement: `preserved` from {_count(replacement[READINGS[0]], 'start')}{starts(replacement[READINGS[0]])}: from a start that task's own program had completed with both requirements met, "
+                     "that program and a copy of it that calls the entry were run side by side, and both completed the task with both requirements met.")
+    if replacement[READINGS[2]]:
+        lines.append(f"replacement: `undetermined` from {_count(replacement[READINGS[2]], 'start')}{starts(replacement[READINGS[2]])}: {reasons(replacement[READINGS[2]])}.")
+    if replacement[READINGS[3]]:
+        lines.append(f"replacement: `not tested` from {_count(replacement[READINGS[3]], 'start')}{starts(replacement[READINGS[3]])}: {reasons(replacement[READINGS[3]])}.")
+    if replacement.get("pending"):
+        lines.append(f"replacement: `pending`: {replacement['pending']}; no replacement check was made in that task." if names else
+                     "replacement: `pending`: that task has no start that its own program completed with both requirements met, so no replacement check was made in it.")
+    if not lines:
+        lines.append("replacement: not checked: no replacement check of it was made in that task.")
+    if copies["of"]:
+        seen = [f"`{key.replace('_', ' ')}` in {_count(ran[key], 'run')}" + ((" (" + ", ".join(f"`{run}`" for run in ran[key]) + ")") if names else "") for key in EXECUTION if ran[key]]
+        whys = "; ".join(dict.fromkeys(str(text) for text in (claims.get("execution_why") or {}).values() if text))
+        lines.append(f"whether the entry ran in the {_count(copies['of'], 'run')} of a copy: " + ", ".join(seen) + (f" ({whys})" if whys else "") + ".")
+        lines.append(f"the copy completed the task with both requirements met in {len(copies['met'])} of {_count(copies['of'], 'run')}" + ((": " + ", ".join(f"`{run}`" for run in copies["met"])) if names and copies["met"] else "")
+                     + "; that is what the copy did by itself, whatever that task's own program did beside it.")
+    scenes = [item for state in READINGS for item in challenge[state]]
+    if scenes:
+        said = {READINGS[0]: "both completed the task with both requirements met", READINGS[1]: "the program did and the copy did not", READINGS[2]: "the runs do not tell", READINGS[3]: "the entry did not run in the copy"}
+        parts = [f"{said[state]} in {len(challenge[state])}" + ((" (" + ", ".join(f"`{item['start']}`" for item in challenge[state]) + ")") if names else "") for state in READINGS if challenge[state]]
+        lines.append(f"a challenge chosen to test where the entry holds, {_count(scenes, 'scene')}: from each, that task's program and the copy adapted to the entry were run side by side; " + "; ".join(parts)
+                     + ". It says what happened in those scenes, and is no replacement check.")
+    read = [f"{label}: `{told[key]}`" for key, label in (("relied", "the caller acted on what the entry returned"), ("confirmed", "an effect of it was confirmed independently of the program's own check")) if told.get(key)]
+    if read:
+        lines.append("as the session that maintains the library read those records: " + "; ".join(read) + ".")
+    return lines
+
+
+SCOPE_HEAD = (
+    "# What the library holds, and the evidence for it", "",
+    "Made by the host from its own record, the same way for every entry. The evidence of an entry is told task by task, for the",
+    "version of its code that the library holds now. Several things are told of an entry in a task. They are kept apart, and none",
+    "of them stands for another:", "",
+    "- `replacement`: whether a task that worked still worked when code of its own was replaced by the entry. It is read from one",
+    "  kind of run only: from a start that task's own program had completed with both requirements met, that program and a copy",
+    "  of it that calls the entry are run side by side. `preserved`: both completed the task with both requirements met. `lost`:",
+    "  the program did and the copy did not. `undetermined`: those runs do not tell, and the line says why. `not tested`: the entry",
+    "  did not run in the copy. `pending`: that task has no such start, so no such run was made.",
+    "- whether the entry ran in the runs of a copy: `observed`, `not executed` (other evidence shows that it did not), or",
+    "  `undetermined` (the record cannot show it: a function that calls no tool leaves no row of its own).",
+    "- what the copy did by itself: a run of the copy that completed the task says so of that copy, and nothing of what the entry",
+    "  replaced.",
+    "- a challenge: runs from scenes chosen to test where the entry holds. They say what happened in those scenes.",
+    "- what was read of the caller: whether the caller acted on what the entry returned, and whether an effect of it was confirmed",
+    "  independently of the program's own check, as the session that maintains the library read the records.", "",
+)
+
+
+def scope_text(entries: Sequence[Mapping[str, Any]]) -> str:
+    """``library_scope.md`` of a cycle of the fifth version: every callable entry with its version, what it depends on, where it came from and its evidence, claim by claim (framework 0.43.3).
+
+    The same entries as :func:`friday_agent.cycle_four.scope_text` takes; the evidence of an entry in a task may carry
+    ``claims`` (:func:`task_evidence`), which is then told by :func:`claims_lines` with runs and starts counted and not
+    named. Evidence that was recorded by the rule of an earlier version of the harness is told in that version's
+    words and marked as such. Every entry is told by the same rule; none is recommended.
+    """
+    from friday_agent import cycle_four
+
+    if not entries:
+        return "\n".join([*SCOPE_HEAD[:4], "The library holds no function and no skill yet.", ""])
+    lines = list(SCOPE_HEAD)
+    old = {
+        cycle_four.EVIDENCE[0]: "verified: a copy of that task's program adapted to it completed the task with both requirements met wherever the program itself did, and the entry ran in such a run",
+        cycle_four.EVIDENCE[1]: "check failed: a copy of that task's program adapted to it lost a run that the program itself completed with both requirements met",
+        cycle_four.EVIDENCE[2]: "unverified: no run was made to verify it",
+        cycle_four.EVIDENCE[3]: "execution undetermined: a run was made, and its record cannot show whether the entry ran",
+    }
+    used = {"used": "used by that task's own program, in runs that completed the task with both requirements met", "used_not_met": "used by that task's own program, in no run that completed the task with both requirements met"}
+    for item in sorted(entries, key=lambda entry: (entry["since"], entry["name"])):
+        depends = ", ".join(f"`{name}`" for name in item.get("depends_on") or ()) or "nothing else of the library"
+        lines.append(f"- `{item['name']}` ({item['is']}, `{item['file']}`): version `{item['version']}`, in the library since {item['since']}. It depends on: {depends}. Put forward from the records of the task \"{item['from']}\".")
+        evidence = item.get("evidence") or {}
+        if not evidence:
+            lines.append("  - no run was made to check it in any task.")
+        for task, told in evidence.items():
+            if told.get("claims"):
+                lines.append(f"  - in the task \"{task}\":")
+                lines += [f"    - {line}" for line in claims_lines(told, names=False)]
+            elif told["status"] in used:
+                starts = f" ({len(told['starts'])} start(s))" if told.get("starts") else ""
+                lines.append(f"  - in the task \"{task}\": {used[told['status']]}{starts}.")
+            else:
+                starts = f" ({len(told['starts'])} start(s))" if told.get("starts") else ""
+                lines.append(f"  - in the task \"{task}\", recorded by the rule of an earlier version of the harness, which told these things as one: {old[told['status']]}{starts}.")
+    return "\n".join([*lines, "", "What is recorded for one task says nothing of another.", ""])
 
 
 # ----------------------------------------------------------------------------------- a paired test
@@ -1217,6 +1514,20 @@ def repairs_refusals(handed: Any, *, pending: Sequence[Mapping[str, Any]]) -> li
     return []
 
 
+def shows_words(item: Mapping[str, Any]) -> str:
+    """What the record of one run shows of an entry, in words: observed, not executed where other evidence shows it, or undetermined; each with its ground."""
+    state = item.get("state")
+    if state is None and "ran" in item:      # a line recorded by 0.43.2
+        return "it ran" if item.get("ran") else "it did not run" if item.get("ran") is False else "the record does not tell"
+    if state == EXECUTION[0]:
+        return f"it ran ({item.get('why')})"
+    if state == EXECUTION[1]:
+        return f"it did not run ({item.get('why')})"
+    if state == EXECUTION[2]:
+        return f"undetermined ({item.get('why')})"
+    return "no valid run is on record under that name"
+
+
 def request_trace_text(told: Mapping[str, Any]) -> str:
     """``verification/request.md``: the way from a Curator's request to each run that answers it (framework 0.43.1).
 
@@ -1244,7 +1555,9 @@ def request_trace_text(told: Mapping[str, Any]) -> str:
              *([f"- The item you verify actively in this round: `{told['item']}`." + (" The request is about that item." if told["item"] == told["about"] else f" The request is about another entry, `{told['about']}`.")] if told.get("item") else []),
              *([f"- What ties `{told['about']}` to that item, in your words: {connection.get('matters')}",
                 f"- The runs you named as pointing to that entry: {', '.join('`' + str(run) + '`' for run in connection.get('trace') or ()) or '-'}.",
-                "- What the public record of each of those runs shows of that entry: " + ("; ".join(f"`{item['run']}`: " + ("it ran" if item.get("ran") else "it did not run" if item.get("ran") is False else "the record does not tell") for item in connection.get("shows") or ()) or "-") + "."]
+                # Framework 0.43.3: three readings, each with its ground. 0.43.2 said "it did not run" wherever no tool call showed the entry,
+                # which a function that calls no tool never leaves.
+                "- What the public record of each of those runs shows of that entry: " + ("; ".join(f"`{item['run']}`: " + shows_words(item) for item in connection.get("shows") or ()) or "-") + "."]
                if connection else []),
              f"- What you asked ({told.get('made_at') or '-'}): {told['question']}",
              *[f"- An account you named: {line}" for line in told.get("explanations") or ()],

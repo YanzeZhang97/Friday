@@ -2124,8 +2124,9 @@ def cases_text(cases: Mapping[str, Mapping[str, Mapping[str, Any]]]) -> str:
     if marked:
         lines += [
             "Each case is marked as eligible for a replacement check or not, by one rule for every task: it is eligible when the program of",
-            "its task, as it is frozen, has a run on record from it that completed the task with both principles answered `met`. A check",
-            "you put to the evaluator names eligible cases. Where a case is not eligible, the line says which evidence is missing.", "",
+            "its task, as it is frozen, has a run on record from it that completed the task with both principles answered `met`, with what",
+            "that program takes from the library as the library holds it now. A check you put to the evaluator names eligible cases. Where a",
+            "case is not eligible, the line says which evidence is missing.", "",
         ]
     for task, listed in cases.items():
         lines += [f"## {task}", ""]
@@ -2523,6 +2524,9 @@ STEPS = (
     # is left.
     "starts_flagged", "starts_corrected", "replacement_pending", "replacement_read", "observation_kept", "pair_reselection_open", "pair_reselected", "answers_carried",
     "ordinary_rerun_planned", "ordinary_rerun_not_made", "ordinary_rerun_read", "ordinary_still_fails",
+    # Framework 0.43.3 (PROJECT.md D113): what the scenes of a request to the Proposer show, read by the rule of a replacement check and
+    # told as a challenge; and a later version of a program that completes the ordinary start an earlier version still failed from.
+    "challenge_read", "ordinary_later_version_passes",
 )
 
 

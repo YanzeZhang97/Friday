@@ -576,10 +576,12 @@ class Sequence:
                       # Framework 0.43.2 (PROJECT.md D112): the tasks whose replacement verification is pending for want of an eligible case, the
                       # host's own check from the ordinary start for each version it ran, and how many questions were asked and trials executed.
                       **({"replacement_pending": list(book["replacement_pending"])} if book.get("replacement_pending") else {}),
-                      **({"ordinary_start": {key: (book["ordinary"] or {}).get(key) for key in ("start", "program", "run", "signs", "reruns", "still_fails")}} if book.get("ordinary") else {}),
-                      "questions_asked": sum(1 for question in book.get("questions") or () if question.get("retest_of") is None),
-                      "questions_unanswered": sum(1 for question in book.get("questions") or () if question.get("unanswered")),
-                      "trials_executed": sum(1 for info in (told.get("runs") or {}).values() if info.get("kind") == "trial" and info.get("valid"))},
+                      # Framework 0.43.3 (PROJECT.md D113): the host's check version by version, with the result of the version that runs now and
+                      # the failures of versions that had no revision left (0.43.2 carried `still_fails` of an earlier version with nothing that
+                      # said what the final version did); and the counts by the one rule the driver's status and the report by activity use:
+                      # a retest of an open question is no question of the task, and an attempt whose record is not valid is told as such.
+                      **({"ordinary_start": {**{key: (book["ordinary"] or {}).get(key) for key in ("start", "program", "run", "signs", "reruns", "still_fails")}, **(cycle.ordinary_report(told) or {})}} if book.get("ordinary") else {}),
+                      **self._counts(cycle, told, book)},
         )
         if after not in state["library"]:
             state["library"].append(after)
@@ -592,6 +594,16 @@ class Sequence:
                  **({"pending_repairs": pending, "what_is_pending": "a counterexample to the program of an earlier task, found by a check of this cycle; no session of that task's Actor was opened, and whether one is opened is decided apart"} if pending else {}))
         return {"task": entry["name"], "library_before": entry["library_before"], "library_after": after, "first_frozen": bool(first.get("frozen")), "stopped_at": first.get("stopped"),
                 "frontier": sorted(frontier["entries"]), "uptake": {"incorporated": (uptake["read"] or {}).get("incorporated"), "executed": uptake["executed"]}}
+
+    @staticmethod
+    def _counts(cycle: Any, told: Mapping[str, Any], book: Mapping[str, Any]) -> dict[str, Any]:
+        """The counts a boundary keeps of the questions and the trials of a task. In a cycle of the fifth version, by the rule of the cycle itself (framework 0.43.3)."""
+        if not cycle.fifth:
+            return {"questions_asked": sum(1 for question in book.get("questions") or () if question.get("retest_of") is None), "questions_unanswered": sum(1 for question in book.get("questions") or () if question.get("unanswered")),
+                    "trials_executed": sum(1 for info in (told.get("runs") or {}).values() if info.get("kind") == "trial" and info.get("valid"))}
+        counted = cycle.question_counts(told)
+        return {"questions_asked": counted["asked"], "questions_unanswered": counted["unanswered"], "questions_answered_by_a_run": counted["answered_by_a_run"], "retests_of_an_open_question": counted["retests_of_an_open_question"],
+                "retests_unanswered": counted["retests_unanswered"], "trials_executed": counted["trials_executed"], "episodes_attempted": counted["episodes_attempted"], "episodes_not_valid": counted["episodes_not_valid"]}
 
     # ------------------------------------------------------------------------------- the choice of the next task
     def left(self, state: Mapping[str, Any]) -> list[dict[str, Any]]:

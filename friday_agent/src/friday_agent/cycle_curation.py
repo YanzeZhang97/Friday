@@ -111,6 +111,9 @@ class Curation(Core):
         told = development_history.collect(
             cycles, facts={run: {"completed": traces[run]["completed"], "contradicted": traces[run]["contradicted"]} for run in valid},
             answers=(state.get("quality") or {}).get("answers") or {}, versions=versions, parts=parts,
+            # Framework 0.43.3: for a Curator of a cycle of the fifth version, a paired test is told with every choice of its starts and with
+            # the starts that were frozen. The session that chooses the next task is given the history as it was.
+            **({"selections": True} if (self.fifth and summaries) else {}),
         )
         proposals = {f"{cycle['tag']}-{session}": proposal for cycle in cycles for session, proposal in cycle["proposals"].items()}
         for item in told["questions"]:
@@ -612,7 +615,7 @@ class Curation(Core):
         if not undelivered:
             raise Refused("no answer to a request of the Curator awaits delivery")
         returns_left = int(registered["limits"]["returns_to_the_curator"]) - int(curation.get("returns", 0))
-        if returns_left <= 0 or int(registered["limits"]["sessions"]["curator"]) - len(state["sessions"]["curator"]) <= 0:
+        if returns_left <= 0 or self.curator_sessions(state)["left"] <= 0:      # framework 0.43.3: the one count of the Curator's sessions
             raise Refused("no return to the Curator is left in this cycle")
         checks = [name for name, told in (curation.get("results") or {}).items() if told.get("asked_in") == curation.get("session")]
         state["verification"] = {"adaptations": [], "to_run": [], "to_design": [], "unreturned": checks, "answers": len(undelivered)}
@@ -732,6 +735,8 @@ class Curation(Core):
 
     def valid_run(self, state: Mapping[str, Any], *, session: str, cases: str, case: str, slot: str | None = None) -> str | None:
         found = [run for run, info in state["runs"].items() if info["valid"] and (info["session"], info["cases"], info["case"]) == (session, cases, case) and (slot is None or info.get("slot") in (None, slot))]
+        if self.fifth:
+            return self.newest(state, found)      # framework 0.43.3: the newest by the order of recording, not by the order of the names
         return found[-1] if found else None
 
     # ------------------------------------------------------------------------------- the evaluator's runs of a check
@@ -1085,8 +1090,17 @@ class Curation(Core):
             refusals += cycle_five.request_scope_refusals(asks, item=(book.get("round") or {}).get("item"), entry=self.pilot_item_entry(state), records=opened["records"])
         else:
             copies = sorted(curation.get("adapted") or {})
-            sides = self.pilot_pairs(state, skill=self.pilot_item_entry(state))
-            lost = any(side.get("published") and side.get("candidate") and self.primary(side["published"], task)["ok"] and self.primary(side["candidate"], task)["ok"] is False for (task, _case), side in sides.items())
+            if self.fifth:
+                # Framework 0.43.3: the same reading as the close of the round uses, check by check (a scene of a request and a case of a
+                # replacement check are no longer one table). A copy that lost a run the program completed is a loss wherever it happened.
+                from friday_agent import cycle_five
+
+                entry_now = self.pilot_item_entry(state)
+                lost = entry_now is not None and any(self.start_reading(state, route=row["route"], entry=entry_now, original=row["published"], copy=row["candidate"], eligible_by=row["eligible_by"])["state"] == cycle_five.READINGS[1]
+                                                     for row in self.five_pairs(state, skill=entry_now))
+            else:
+                sides = self.pilot_pairs(state, skill=self.pilot_item_entry(state))
+                lost = any(side.get("published") and side.get("candidate") and self.primary(side["published"], task)["ok"] and self.primary(side["candidate"], task)["ok"] is False for (task, _case), side in sides.items())
             code_changed = bool(curation.get("session")) and not curation.get("retain") and not retain and not library.same_code(self.out_dir(curation["session"]) / "package", candidate_dir)
             refusals += [*cycle_four.reading_refusals(handed, copies), *cycle_four.outcome_refusals(handed, lost=lost, code_changed=code_changed, repair_left=not book.get("repair")),
                          *cycle_four.repair_refusals(handed, adapted=copies, left=not book.get("repair"))]
@@ -1447,7 +1461,7 @@ class Curation(Core):
         """
         from friday_agent import cycle_four
 
-        state, registered = self.load(), self.reg()
+        state = self.load()
         if state.get("to_run"):
             raise Refused("runs are due: the round is closed when they are on record")
         step = self.next_step(state)
@@ -1469,43 +1483,66 @@ class Curation(Core):
             name = entries[item]["callable"]
             shared = skill_package.shared_entries(package_dir)
             identity = library.entry_identity(package_dir, name)
-            sides = self.pilot_pairs(state, skill=name)
-            ran = []
-            for (task, case), side in sorted(sides.items()):
-                parent, candidate = side.get("published"), side.get("candidate")
-                pair = {"task": task, "start": case, "parent_ok": None if parent is None else self.primary(parent, task)["ok"], "candidate_ok": None if candidate is None else self.primary(candidate, task)["ok"],
-                        "parent_missing": parent is None, "runs": {"published": parent, "candidate": candidate, **({"candidate_before_the_repair": side["candidate_before_the_repair"]} if "candidate_before_the_repair" in side else {})}}
-                pairs.append(pair)
-                if candidate is None:
-                    continue
-                info = state["runs"][candidate]
-                if name in shared:
-                    traces = self.traces(state, [candidate])[candidate]
-                    executed = (traces["skills"].get(name) or {}).get("executed", 0) > 0 and traces["implementations"].get(name) == identity
-                else:
-                    use = self.function_use(candidate, info, name)
-                    executed = use.get("tool_calls", 0) > 0 and use.get("implementation_sha256") == identity
-                if executed:
-                    ran.append({"run": candidate, "task": task, "start": case, "ok": bool(pair["candidate_ok"])})
-            called = {}
-            for task, copy in (curation.get("adapted") or {}).items():
-                out = self.out_dir(copy)
-                read = cycle_four.uptake_of((out / "program.py").read_text(encoding="utf-8"), json.loads((out / "skill_model.json").read_text(encoding="utf-8")), package_dir)
-                called[task] = name in read["functions_called"] or name in read["registered_from_the_catalog"]
-            evidence = cycle_four.evidence_of(pairs, ran, called_by_the_copy=called)
             readings = {reading["task"]: reading for reading in (round_["returns"][-1]["readings"] if round_.get("returns") else ())}
-            for task, told in evidence.items():
-                entries[item].setdefault("evidence", {})[task] = {
-                    **told, "version": identity, "library": None, "outcome": outcome, "relied": (readings.get(task) or {}).get("relied"), "confirmed": (readings.get(task) or {}).get("confirmed"),
-                    "by": f"a copy of the task's part adapted to it, in the verification of the round of {self.task}" + (f"; one repair ({book['repair']['kind']})" if (book.get("repair") or {}).get("item") == item else ""),
-                }
-            round_["evidence"][item] = evidence
-            entries[item]["rounds"][-1]["outcome"] = outcome
-            log.add("evidence_recorded", chosen_by="host", evidence=sorted({run for pair in pairs for run in pair["runs"].values() if run}), item=item, entry=name, version=identity, outcome_said=outcome,
-                    by_task={task: {key: told[key] for key in ("status", "starts", "runs_it_ran_in_with_the_outcome_met", "copy_runs_made")} for task, told in evidence.items()},
-                    pairs=[{key: pair[key] for key in ("task", "start", "parent_ok", "candidate_ok")} for pair in pairs], repair=book.get("repair"), rule="friday_agent.cycle_four.evidence_of")
+            by = f"a copy of the task's part adapted to it, in the verification of the round of {self.task}" + (f"; one repair ({book['repair']['kind']})" if (book.get("repair") or {}).get("item") == item else "")
+            if self.fifth:
+                # Framework 0.43.3 (the user, 2026-12-06, PROJECT.md D113): what the runs show of the item is recorded claim by claim. A replacement
+                # is `preserved` in a task only from an eligible start with the program as it is frozen and its copy both completing the task
+                # with both principles met in the two runs of one check; a scene of a request to the Proposer is told as a challenge; whether
+                # the entry ran, and what a copy did by itself, are told beside it. 0.43.2 and the fourth version recorded `verified` whenever
+                # a copy completed the task with the entry running, whatever the program itself had done, in a check or in a scene of a request.
+                evidence, pairs = self.five_evidence(state, item=item, name=name, identity=identity)
+                for task, told in evidence.items():
+                    entries[item].setdefault("evidence", {})[task] = {**told, "version": identity, "library": None, "outcome": outcome, "relied": (readings.get(task) or {}).get("relied"), "confirmed": (readings.get(task) or {}).get("confirmed"), "by": by}
+                round_["evidence"][item] = evidence
+                entries[item]["rounds"][-1]["outcome"] = outcome
+                log.add("evidence_recorded", chosen_by="host", evidence=sorted({run for pair in pairs for run in pair["runs"].values() if run}), item=item, entry=name, version=identity, outcome_said=outcome,
+                        by_task={task: {"status": told["status"], "replacement": told["claims"]["replacement"]["state"], "starts": told["starts"], "copy_runs_made": told["copy_runs_made"],
+                                        "execution_in_the_runs_of_a_copy": {key: len(runs) for key, runs in told["claims"]["execution_in_the_runs_of_a_copy"].items()},
+                                        "a_copy_completed_the_task": len(told["claims"]["a_copy_completed_the_task"]["met"]),
+                                        "challenge": {key: len(found) for key, found in told["claims"]["challenge"].items() if found}} for task, told in evidence.items()},
+                        pairs=[{key: pair[key] for key in ("task", "start", "check", "route", "claim", "reading", "why", "parent_ok", "candidate_ok", "eligible_by", "execution")} for pair in pairs], repair=book.get("repair"),
+                        rule="friday_agent.cycle_five.matched_reading")
+            else:
+                sides = self.pilot_pairs(state, skill=name)
+                ran = []
+                for (task, case), side in sorted(sides.items()):
+                    parent, candidate = side.get("published"), side.get("candidate")
+                    pair = {"task": task, "start": case, "parent_ok": None if parent is None else self.primary(parent, task)["ok"], "candidate_ok": None if candidate is None else self.primary(candidate, task)["ok"],
+                            "parent_missing": parent is None, "runs": {"published": parent, "candidate": candidate, **({"candidate_before_the_repair": side["candidate_before_the_repair"]} if "candidate_before_the_repair" in side else {})}}
+                    pairs.append(pair)
+                    if candidate is None:
+                        continue
+                    info = state["runs"][candidate]
+                    if name in shared:
+                        traces = self.traces(state, [candidate])[candidate]
+                        executed = (traces["skills"].get(name) or {}).get("executed", 0) > 0 and traces["implementations"].get(name) == identity
+                    else:
+                        use = self.function_use(candidate, info, name)
+                        executed = use.get("tool_calls", 0) > 0 and use.get("implementation_sha256") == identity
+                    if executed:
+                        ran.append({"run": candidate, "task": task, "start": case, "ok": bool(pair["candidate_ok"])})
+                called = {}
+                for task, copy in (curation.get("adapted") or {}).items():
+                    out = self.out_dir(copy)
+                    read = cycle_four.uptake_of((out / "program.py").read_text(encoding="utf-8"), json.loads((out / "skill_model.json").read_text(encoding="utf-8")), package_dir)
+                    called[task] = name in read["functions_called"] or name in read["registered_from_the_catalog"]
+                evidence = cycle_four.evidence_of(pairs, ran, called_by_the_copy=called)
+                readings = {reading["task"]: reading for reading in (round_["returns"][-1]["readings"] if round_.get("returns") else ())}
+                for task, told in evidence.items():
+                    entries[item].setdefault("evidence", {})[task] = {
+                        **told, "version": identity, "library": None, "outcome": outcome, "relied": (readings.get(task) or {}).get("relied"), "confirmed": (readings.get(task) or {}).get("confirmed"),
+                        "by": f"a copy of the task's part adapted to it, in the verification of the round of {self.task}" + (f"; one repair ({book['repair']['kind']})" if (book.get("repair") or {}).get("item") == item else ""),
+                    }
+                round_["evidence"][item] = evidence
+                entries[item]["rounds"][-1]["outcome"] = outcome
+                log.add("evidence_recorded", chosen_by="host", evidence=sorted({run for pair in pairs for run in pair["runs"].values() if run}), item=item, entry=name, version=identity, outcome_said=outcome,
+                        by_task={task: {key: told[key] for key in ("status", "starts", "runs_it_ran_in_with_the_outcome_met", "copy_runs_made")} for task, told in evidence.items()},
+                        pairs=[{key: pair[key] for key in ("task", "start", "parent_ok", "candidate_ok")} for pair in pairs], repair=book.get("repair"), rule="friday_agent.cycle_four.evidence_of")
         failed = any(told["status"] == cycle_four.EVIDENCE[1] for told in evidence.values()) or outcome == cycle_four.OUTCOMES[3]
-        left = int(registered["limits"]["sessions"]["curator"]) - len(state["sessions"]["curator"])
+        # Framework 0.43.3: the one count of the Curator's sessions, in which a session that corrected the cases of a hand-over alone uses none
+        # (0.43.2 counted it here, so the second-ranked candidate could be left untried while the driver's status showed a session left).
+        left = self.curator_sessions(state)["left"]
         state["candidate_awaiting_checks"], state["verification"] = False, None
         if state.get("awaiting_validation"):
             state.setdefault("validations", []).append(state["awaiting_validation"])

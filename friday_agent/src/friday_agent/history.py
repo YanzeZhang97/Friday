@@ -60,6 +60,7 @@ def collect(
     answers: Mapping[str, Mapping[str, str]] | None = None,
     versions: Mapping[str, str] | None = None,
     parts: Mapping[str, Sequence[str]] | None = None,
+    selections: bool = False,
 ) -> dict[str, Any]:
     """The history as one structure, from the records of the cycles, oldest first.
 
@@ -69,6 +70,14 @@ def collect(
     (absent for a run that is not valid). ``answers``: by run, a principle to the answer on record. ``versions``:
     the label of a registered package to the name of the version of the library it is. ``parts``: by task, the
     sessions whose hand-over was its part, oldest first, as far as the registration names them.
+
+    ``selections`` (framework 0.43.3, for the Curator of a cycle of the fifth version; the user, 2026-12-06, PROJECT.md
+    D113: "It should be able to tell what was first selected, why it changed, which start was frozen, and which run
+    answered the question."): a question that was put as a paired test is told with every choice of its starts in
+    order, what its session said of each look, the starts that were frozen, and the development start each of its
+    trials ran from; a trial designed for a check of the Curator is told with the runs of that check; and a session
+    that only chose the starts of a pair again is told with the pair and not as a proposal of its own. Without it
+    the history is what it always was: a question named the first choice of its starts, and no later one.
     """
     answers, versions = answers or {}, versions or {}
     runs: dict[str, dict[str, Any]] = {}
@@ -86,8 +95,12 @@ def collect(
             if known is not None and (kind == "history" or known["kind"] != "history"):
                 continue  # the cycle that made the run says what it was; a later cycle carries it as history
             fact = facts.get(name) or {}
+            scene = info.get("scene")
+            trial = (cycle.get("trials") or {}).get(info.get("handed_case") or info.get("case")) or {}
+            if selections and trial.get("start") and not trial.get("operations") and trial.get("scene") is None:
+                scene = f"the development start `{trial['start']}` of the benchmark, as it is"      # which registered start a trial that moves nothing ran from
             runs[name] = {
-                "name": name, "task": info.get("task"), "case": info.get("handed_case") or info.get("case"), "scene": info.get("scene"), "kind": kind, "cycle": cycle["tag"],
+                "name": name, "task": info.get("task"), "case": info.get("handed_case") or info.get("case"), "scene": scene, "kind": kind, "cycle": cycle["tag"],
                 "part": info.get("session"), "library": versions.get(info.get("package"), info.get("package")), "valid": bool(info.get("valid")),
                 "completed": fact.get("completed"), "contradicted": fact.get("contradicted"), "answers": dict(answers.get(name) or {}),
             }
@@ -104,9 +117,37 @@ def collect(
         proposals, curations = cycle.get("proposals") or {}, cycle.get("curations") or {}
         triggers = {entry.get("session"): entry.get("trigger") for entry in log if entry.get("step") == "trigger"}
         by_proposer: dict[str, dict[str, Any]] = {}
+        pairs: dict[str, dict[str, Any]] = {}
+        trials_of = cycle.get("trials") or {}
         for entry in log:
             step = entry.get("step")
             role, session = _role(entry)
+            if selections and step in ("pair_recorded", "pair_reselected", "pair_frozen", "pair_unanswered", "pair_attempt") or (selections and step == "proposal_refused" and entry.get("pair")):
+                # Framework 0.43.3: the choices of the starts of a paired test, in order, with what its session said of each look.
+                pair = pairs.setdefault(str(entry.get("pair")), {"id": entry.get("pair"), "choices": [], "refused": [], "attempts": 0, "frozen": None, "unanswered": None})
+                if step == "pair_recorded":
+                    proposal = proposals.get(session) or {}
+                    pair.update(proposer=session, for_check=entry.get("for_check"), native=list(entry.get("native") or ()), constructed=entry.get("constructed"), kinds=dict(entry.get("kinds") or {}), condition=dict(entry.get("condition") or {}))
+                    pair["choices"].append({"n": 1, "session": session, "starts": dict(entry.get("starts") or {}), "observed": dict(entry.get("observed") or {})})
+                    item = by_proposer.setdefault(session, {
+                        "by": "proposer", "session": session, "cycle": tag, "task": task, "trigger": triggers.get(session), "for_check": entry.get("for_check"), "trials": [],
+                        "unexpressed": list(proposal.get("unexpressed") or ()), "outcome": None, "file": session if proposal else None, "decision": "trial", "question": entry.get("question"),
+                    })
+                    item["pair"] = pair
+                elif step == "pair_reselected":
+                    before = pair["choices"][-1]["starts"] if pair["choices"] else {}
+                    pair["choices"].append({"n": len(pair["choices"]) + 1, "session": session, "starts": dict(entry.get("starts") or before), "observed": dict(entry.get("observed") or {}), "kept": list(entry.get("kept") or ()),
+                                            "replaced": list(entry.get("replaced") or ()), "none": entry.get("none"), "file": session if session in proposals else None})
+                elif step == "pair_attempt":
+                    pair["attempts"] += 1
+                elif step == "pair_frozen":
+                    pair["frozen"] = {name: {"kind": scene.get("kind"), "start": scene.get("start"), "native": scene.get("native"), "handed_as": scene.get("handed_as")} for name, scene in (entry.get("scenes") or {}).items()}
+                elif step == "pair_unanswered":
+                    pair["unanswered"] = entry.get("why")
+                else:
+                    pair["refused"].append({"session": str(entry.get("session")), "why": list(entry.get("refusals") or ())})
+                    left.append({"what": f"what the Proposer's session {entry.get('session')} handed over for the scenes of its paired test ({entry.get('pair')}) was refused by the host: " + "; ".join(entry.get("refusals") or ()), "cycle": tag})
+                continue
             if step in ("proposal_accepted", "proposal_refused"):
                 session = session if step == "proposal_accepted" else str(entry.get("session"))
                 proposal = proposals.get(session) or {}
@@ -120,7 +161,11 @@ def collect(
                 item.update(decision=entry.get("decision"), question=entry.get("question"), reason=entry.get("reason") or proposal.get("reason"))
                 kinds = entry.get("kinds") or {}
                 for name, neutral in sorted((entry.get("trials") or {}).items(), key=lambda pair: pair[1]):
-                    item["trials"].append({"name": neutral, "kind": kinds.get(neutral), "status": "not run", "runs": [], "scene": ((cycle.get("trials") or {}).get(neutral) or {}).get("words")})
+                    told_trial = trials_of.get(neutral) or {}
+                    words = told_trial.get("words")
+                    if selections and told_trial.get("start") and not told_trial.get("operations") and told_trial.get("scene") is None:
+                        words = f"the development start `{told_trial['start']}` of the benchmark, as it is"
+                    item["trials"].append({"name": neutral, "kind": kinds.get(neutral), "status": "not run", "runs": [], "scene": words, **({"asked_as": name} if selections else {})})
             elif step == "trial_refused":
                 item = by_proposer.get(str(entry.get("session")))
                 if item is not None:
@@ -181,6 +226,13 @@ def collect(
                     elif step == "check_run":
                         check["runs"].append(entry.get("run"))
                         check["status"] = "run"
+                        if selections:
+                            # Framework 0.43.3: a trial the Proposer designed for this check ran as runs of the check; 0.43.2 told such a trial as `not run`.
+                            for item in by_proposer.values():
+                                if item.get("for_check") == entry.get("check"):
+                                    for trial in item["trials"]:
+                                        if trial["name"] == entry.get("case"):
+                                            trial["status"], trial["runs"] = "run", [*trial["runs"], entry["run"]]
                     elif step == "check_unresolved":
                         check["status"] = "not run: " + str(entry.get("why"))
                     else:
@@ -219,6 +271,38 @@ def _yes(value: Any) -> str:
     return "-" if value is None else "yes" if value else "no"
 
 
+def pair_lines(pair: Mapping[str, Any], *, cycle: str) -> list[str]:
+    """What the history tells of a paired test beside its trials: every choice of its starts in order, what its session said of each look, what was frozen, or why it ended unanswered (framework 0.43.3)."""
+    kinds, native = pair.get("kinds") or {}, len(pair.get("native") or ()) == 2
+    lines = ["- A paired test of two development starts as they are; nothing was placed." if native else
+             f"- A paired test: one scene is a development start as it is, the other is made from it by one placement ({pair.get('attempts', 0)} placement attempt(s))."]
+    if native:
+        lines.append("- The starts it chose, in order. Its question and the condition of each scene stayed as it first stated them:")
+        for choice in pair.get("choices") or ():
+            if choice.get("none"):
+                lines.append(f"  - choice {choice['n']} (session {choice['session']}, the one reselection): it named no other start. Its reason: {choice['none']}")
+                continue
+            told = []
+            for name, start in sorted((choice.get("starts") or {}).items()):
+                said = (choice.get("observed") or {}).get(name)
+                if said is None and choice["n"] > 1:
+                    told.append(f"`{name}` ({kinds.get(name)}) kept at `{start}`")
+                    continue
+                said = said or {}
+                told.append(f"`{name}` ({kinds.get(name)}) from `{start}`: it said the look establishes its condition: `{said.get('establishes')}`"
+                            + (f"; what it said is missing: {said['missing']}" if said.get("missing") else ""))
+            lines.append(f"  - choice {choice['n']} (session {choice['session']}" + (", the one reselection" if choice["n"] > 1 else "") + "): " + "; ".join(told) + "."
+                         + (f" Its hand-over in full: `history/proposals/{cycle}-{choice['file']}.json`." if choice.get("file") else ""))
+    if pair.get("frozen"):
+        lines.append("- Frozen with its labels before any run: " + "; ".join(
+            f"`{name}` ({scene.get('kind')}) runs from `{scene.get('start')}`" + (" as it is" if scene.get("native") else ", with one thing placed") + f", as trial `{scene.get('handed_as')}`" for name, scene in sorted(pair["frozen"].items())) + ".")
+    if pair.get("unanswered"):
+        lines.append(f"- Not frozen: the comparison is `unanswered`, and no run was made. {pair['unanswered']}")
+    for refused in pair.get("refused") or ():
+        lines.append(f"- What session {refused['session']} handed over for the scenes of this pair was refused by the host and corrected or dropped.")
+    return lines
+
+
 def text(history: Mapping[str, Any], *, tasks: Mapping[str, str], pairs: bool = True, summaries: bool = True) -> str:
     """``history.md``: the structure of :func:`collect` as a text. ``tasks``: name to the instruction of each registered task."""
     lines = [
@@ -253,14 +337,15 @@ def text(history: Mapping[str, Any], *, tasks: Mapping[str, str], pairs: bool = 
             of = f"for check `{item['for_check']}` of the Curator" if item.get("for_check") else f"called on `{item.get('trigger')}`"
             lines.append(f"### The Proposer, session {item['session']} (cycle {item['cycle']}, task `{item['task']}`, {of})")
             lines += ["", f"- Proposed by the session, its question: {item.get('question')}", f"- Its decision: {item.get('decision')}" + (f". {item['reason']}" if item.get("reason") and item.get("decision") == "stop" else "")]
+            lines += pair_lines(item["pair"], cycle=item["cycle"]) if item.get("pair") else []
             for trial in item["trials"]:
                 became = f"run as {', '.join('`' + run + '`' for run in trial['runs'])}" if trial["status"] == "run" else trial["status"] + (": " + "; ".join(trial.get("why") or ()) if trial.get("why") else "")
-                lines.append(f"- Trial `{trial['name']}`" + (f" ({trial['kind']})" if trial.get("kind") else "") + (f", {trial['scene']}" if trial.get("scene") else "") + f": {became}.")
+                lines.append(f"- Trial `{trial['name']}`" + (f" ({trial['kind']})" if trial.get("kind") else "") + (f", the proposal's `{trial['asked_as']}`" if trial.get("asked_as") else "") + (f", {trial['scene']}" if trial.get("scene") else "") + f": {became}.")
             lines += [f"- A question it could not express: {extra.get('question')} What stops it: {extra.get('limitation')}" for extra in item["unexpressed"]]
             if item.get("outcome"):
                 lines.append(f"- What the runs established (the host's rule): {item['outcome']}.")
             if item.get("file"):
-                lines.append(f"- Its proposal in full: `history/proposals/{item['file']}.json`.")
+                lines.append(f"- Its proposal in full: `history/proposals/{item['file']}.json`." + (" It names the starts of its first choice; the starts that ran are the ones frozen, above." if len((item.get("pair") or {}).get("choices") or ()) > 1 else ""))
         else:
             lines.append(f"### The Actor, session {item['session']} (cycle {item['cycle']}, task `{item['task']}`), left a question")
             lines += ["", f"- {item.get('question')} It would change: {item.get('would_change')}"]

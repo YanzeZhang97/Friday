@@ -904,6 +904,13 @@ def frontier_text(entries: Mapping[str, Mapping[str, Any]], *, languages: Mappin
             depends = ", ".join(f"`{item}`" for item in version["depends_on"]) or "nothing else of the library"
             lines.append(f"- code: `{version['name']}` ({version['is']}, `{version['file']}`), version `{version['implementation_sha256'][:12]}`, in the library since {version['library']}; it depends on: {depends}")
         for task, told in sorted((entry.get("evidence") or {}).items()):
+            if told.get("claims"):
+                # Framework 0.43.3: what a cycle of the fifth version recorded of the item, claim by claim (:func:`friday_agent.cycle_five.claims_lines`).
+                from friday_agent import cycle_five
+
+                lines.append(f"- evidence in `{task}` (version `{str(told.get('version'))[:12]}`), by {told.get('by')}" + (f"; the outcome its session stated: {told['outcome']}" if told.get("outcome") else "") + ":")
+                lines += [f"  - {line}" for line in cycle_five.claims_lines(told, names=True)]
+                continue
             more = "".join(f"; {key}: {told[key]}" for key in ("outcome", "relied", "confirmed") if told.get(key))
             lines.append(f"- evidence in `{task}` (version `{str(told.get('version'))[:12]}`): `{told['status']}`, from {len(told.get('starts') or ())} start(s), by {told.get('by')}{more}")
         for task, told in sorted((entry.get("uses") or {}).items()):

@@ -1,4 +1,4 @@
-"""The fifth version of the cycle's harness (framework 0.43.0, amended by 0.43.1 and 0.43.2): its texts, its static checks and its fixed rules."""
+"""The fifth version of the cycle's harness (framework 0.43.0, amended by 0.43.1, 0.43.2 and 0.43.3): its texts, its static checks and its fixed rules."""
 from __future__ import annotations
 
 import json
@@ -435,7 +435,8 @@ def test_the_curator_is_told_that_its_one_request_belongs_to_the_item_it_verifie
     assert "Take it into account when you judge\n    what an entry holds for in that task, and say how in `pending_repairs` (below)." in text
     assert 'also carries `pending_repairs`' in text and '`{"task": the task, "start": the start, "account": one sentence on\nhow that failure bears on what you claim of an entry of the library}`' in text
     assert "That it does not bear on this claim, or\nthat the records do not tell, is an answer too, with its reason." in text
-    assert "It may be a\n  start that program had completed before: both runs stay on record, and the newer one is read here." in text
+    # Framework 0.43.3: the run that failed is the one that is read and the one the Actor is given; the earlier run is told beside it.
+    assert "It may be a\n  start that program had completed before: both runs stay on record, the run that failed is the one read here and\n  the one the Actor is given, and the earlier run is told beside it." in text
     assert "Which case a start is says which version of a program ran into a problem. It does not say which function caused\nit" in text and "Keep each observation with the claim\nit supports" in text
     mapped = "check `x`: every check of this hand-over is about the one item verified in this round, `i` (the entry `e`)".replace(cycle_five.CHECK_ITEM_OLD, cycle_five.CHECK_ITEM_NEW)
     assert "that is put to the evaluator is about the one item verified in this round" in mapped
@@ -572,7 +573,9 @@ def test_a_case_that_is_not_eligible_is_named_with_the_evidence_that_is_missing(
     assert "- `d51`: a start Runs on record: `r1`. **Eligible**: the frozen program completed the task with both principles met from it (`r1`, the Actor's development)." in text
     assert "- `d54`: a start No run on record. **Not eligible**: no run of the program of `t1` as it is frozen is on record from it." in text
     assert "principle 2 was answered `violated`." in text and "- No case of this task is eligible: its replacement verification is on record as pending." in text      # the words of what is missing are the host's (cycle_five_host.missing_evidence)
-    assert "A check\nyou put to the evaluator names eligible cases." in text
+    assert "A check you put to the evaluator names eligible cases." in text
+    # Framework 0.43.3: the rule names the library behind the run as well.
+    assert "has a run on record from it that completed the task with both principles answered `met`, with what\nthat program takes from the library as the library holds it now." in text
 
 
 def test_a_correction_of_the_cases_changes_the_list_of_cases_and_nothing_else():
@@ -666,3 +669,169 @@ def test_the_way_from_a_request_tells_the_item_what_ties_another_entry_to_it_and
     none = cycle_five.request_trace_text({**told, "pair": {**told["pair"], "status": "unanswered", "frozen": None, "why_not": "no other start", "selections": [selections[0], {"n": 2, "session": "0106", "none": "no start shows it", "scenes": {}}],
                                                            "no_alternative": "no start shows it"}})
     assert "At the reselection the Proposer named no other start. Its reason: no start shows it" in none and "No run was made for this request." in none
+
+
+# ----------------------------------------------------------------------------------- framework 0.43.3 (PROJECT.md D113)
+def _reading(**more):
+    told = {"route": "evaluator", "eligible_by": "r-before", "original": {"run": "r-p", "valid": True, "met": True}, "copy": {"run": "r-c", "valid": True, "met": True},
+            "execution": {"state": "observed", "why": "1 tool call(s) of the run were made with it on the call stack"}}
+    return cycle_five.matched_reading(**{**told, **more})
+
+
+def test_a_replacement_is_preserved_only_from_an_eligible_start_with_both_matched_runs_met():
+    assert cycle_five.READINGS == ("preserved", "lost", "undetermined", "not_tested") and cycle_five.EXECUTION == ("observed", "not_executed", "undetermined")
+    told = _reading()
+    assert (told["claim"], told["state"], told["eligible_by"], told["original"], told["copy"], told["original_met"], told["copy_met"], told["execution"]) == ("replacement", "preserved", "r-before", "r-p", "r-c", True, True, "observed")
+    # The passing copy and what its record shows of the entry held fixed; the program as it is frozen failed, was not run beside it, or left no valid record.
+    failed = _reading(original={"run": "r-p", "valid": True, "met": False})
+    assert failed["state"] == "undetermined" and failed["copy_met"] is True and "holds no success that could be preserved" in failed["why"]
+    absent = _reading(original=None)
+    assert absent["state"] == "undetermined" and absent["original"] is None and "was not run beside the copy" in absent["why"]
+    assert _reading(original={"run": "r-p", "valid": False, "met": None})["why"] == "the matched run of the program as it is frozen was not valid"
+    assert _reading(eligible_by=None)["state"] == "undetermined" and "no earlier run on record" in _reading(eligible_by=None)["why"]
+    assert _reading(copy=None)["state"] == "undetermined" and _reading(copy={"run": "r-c", "valid": False, "met": None})["execution"] is None
+    # A copy that lost a run the program completed is a loss, whatever the record shows of the entry: the rule that calls for a repair reads it as it always did.
+    lost = _reading(copy={"run": "r-c", "valid": True, "met": False})
+    assert lost["state"] == "lost" and _reading(copy={"run": "r-c", "valid": True, "met": False}, execution={"state": "not_executed", "why": "the program that ran makes no call that leads to it"})["state"] == "lost"
+    # The entry did not run in a copy that completed the task: nothing was replaced in that run. Where the record cannot show it, the replacement is read and the execution is told as undetermined beside it.
+    silent = _reading(execution={"state": "not_executed", "why": "the program that ran makes no call that leads to it"})
+    assert silent["state"] == "not_tested" and "nothing was replaced in that run" in silent["why"]
+    pure = _reading(execution={"state": "undetermined", "why": "a function that calls no tool leaves no row of its own"})
+    assert (pure["state"], pure["execution"], pure["execution_why"]) == ("preserved", "undetermined", "a function that calls no tool leaves no row of its own")
+    # A scene of a request to the Proposer is read the same way and told as a challenge: it needs no eligible start, and it is no replacement.
+    scene = _reading(route="proposer", eligible_by=None)
+    assert (scene["claim"], scene["state"], scene["eligible_by"]) == ("challenge", "preserved", None)
+
+
+def test_what_the_library_records_of_an_item_is_told_claim_by_claim_and_a_challenge_never_makes_a_replacement():
+    start = lambda name, **more: {**_reading(**more), "start": name, "check": "hold-1"}  # noqa: E731
+    assert cycle_five.EVIDENCE == ("replacement_preserved", "check_failed", "replacement_undetermined", "replacement_pending", "not_checked")
+    passed = cycle_five.task_evidence([start("d51")])
+    assert passed["status"] == "replacement_preserved" and passed["claims"]["replacement"]["state"] == "preserved" and passed["claims"]["a_copy_completed_the_task"] == {"met": ["r-c"], "of": ["r-c"]}
+    failed = cycle_five.task_evidence([start("d51", original={"run": "r-p", "valid": True, "met": False})])
+    absent = cycle_five.task_evidence([start("d51", original=None)])
+    assert failed["status"] == absent["status"] == "replacement_undetermined" and failed["claims"]["execution_in_the_runs_of_a_copy"]["observed"] == ["r-c"]      # the copy and what its record shows are what they were
+    scope = cycle_five.task_evidence([{**start("v01", route="proposer", eligible_by=None), "check": "ask-1"}], pending="no case of `t1` has a run on record of its program as it is frozen that completed the task with both principles met")
+    assert scope["status"] == "replacement_pending" and scope["claims"]["replacement"]["preserved"] == [] and [item["start"] for item in scope["claims"]["challenge"]["preserved"]] == ["v01"]
+    assert cycle_five.task_evidence([{**start("v01", route="proposer", eligible_by=None)}])["status"] == "not_checked"
+    assert cycle_five.task_evidence([start("d51"), start("d53", copy={"run": "r-c2", "valid": True, "met": False})])["status"] == "check_failed"
+    assert cycle_five.task_evidence([{**start("v01", route="proposer", eligible_by=None, copy={"run": "r-c", "valid": True, "met": False})}])["status"] == "check_failed"      # a loss in a scene of a challenge calls for the same answer as before
+    # What a session that prepares a later task reads: each claim as what it is, with runs and starts counted and not named.
+    entry = lambda evidence: {"name": "steady", "is": "a function", "file": "steady.py", "version": "abc", "since": "L1", "depends_on": [], "from": "close the drawer", "evidence": evidence}  # noqa: E731
+    text = cycle_five.scope_text([entry({"close the drawer": {**passed, "relied": "yes", "confirmed": "undetermined"}})])
+    assert text.startswith("# What the library holds, and the evidence for it\n") and "They are kept apart, and none\nof them stands for another:" in text
+    assert '  - in the task "close the drawer":\n    - replacement: `preserved` from 1 start: from a start that task\'s own program had completed with both requirements met, that program and a copy of it that calls the entry were run side by side, and both completed the task with both requirements met.' in text
+    assert "    - whether the entry ran in the 1 run of a copy: `observed` in 1 run (1 tool call(s) of the run were made with it on the call stack)." not in text      # a ground is told for what is not observed
+    assert "    - whether the entry ran in the 1 run of a copy: `observed` in 1 run." in text
+    assert "    - the copy completed the task with both requirements met in 1 of 1 run; that is what the copy did by itself, whatever that task's own program did beside it." in text
+    assert "    - as the session that maintains the library read those records: the caller acted on what the entry returned: `yes`; an effect of it was confirmed independently of the program's own check: `undetermined`." in text
+    assert "r-c" not in text and "r-p" not in text and "d51" not in text and "verified" not in text
+    told = cycle_five.scope_text([entry({"close the drawer": failed})])
+    assert "    - replacement: `undetermined` from 1 start: in the matched run that task's own program did not complete the task with both requirements met, so that run holds no success that could be preserved." in told      # in the words of the file a session that prepares a task reads
+    assert "`preserved`" not in told.split("- `steady`")[1]
+    told = cycle_five.scope_text([entry({"close the drawer": scope})])
+    assert "    - replacement: `pending`: that task has no start that its own program completed with both requirements met, so no replacement check was made in it." in told and "t1" not in told and "principles" not in told.split("- `steady`")[1]
+    assert ("    - a challenge chosen to test where the entry holds, 1 scene: from each, that task's program and the copy adapted to the entry were run side by side; both completed the task with both requirements met in 1. "
+            "It says what happened in those scenes, and is no replacement check.") in told
+    assert "replacement: `pending`: no case of `t1` has a run on record of its program as it is frozen that completed the task with both principles met; no replacement check was made in that task." in cycle_five.claims_lines(scope, names=True)      # the role that maintains the library reads the host's own words
+    # The role that maintains the library is told the same claims with the runs and the starts named.
+    lines = cycle_five.claims_lines({**passed, "relied": "yes"}, names=True)
+    assert lines[0].startswith("replacement: `preserved` from 1 start (`d51`: the program's run `r-p`, the copy's run `r-c`):") and "(`r-c`)" in lines[1]
+    frontier = cycle_four.frontier_text({"t1-c1": {"name": "steady-hold", "kind": "operation", "task": "t1", "session": "0104", "proposed_with_library": "L0", "callable": "steady",
+                                                   "prediction": {"when_needed": "w", "responsibility": "r", "caller_decides": "c", "records": []}, "evidence": {"t1": {**passed, "version": "abcdef", "by": "a copy", "outcome": "supported"}}}}, languages={"t1": "close the drawer"})
+    assert "- evidence in `t1` (version `abcdef`), by a copy; the outcome its session stated: supported:\n  - replacement: `preserved` from 1 start (`d51`:" in frontier
+    # Evidence recorded by the rule of an earlier version is told in that version's words, and as such; an empty library and an entry no run checked say so.
+    old = cycle_five.scope_text([entry({"close the drawer": {"status": "verified", "starts": ["d51"]}}), {**entry({}), "name": "other"}])
+    assert "recorded by the rule of an earlier version of the harness, which told these things as one: verified: a copy of that task's program adapted to it completed the task" in old and "  - no run was made to check it in any task." in old
+    assert "The library holds no function and no skill yet." in cycle_five.scope_text([]) and cycle_four.scope_text([]) != cycle_five.scope_text([])
+    record = cycle_five.record()
+    assert record["readings_of_a_matched_start"] == list(cycle_five.READINGS) and {"library_scope_head", "attribution_file"} <= set(record["texts_sha256"]) and "only from an eligible start" in record["replacement_claim"]
+
+
+def test_the_attribution_file_tells_what_the_record_shows_of_the_entry_in_three_values_and_why():
+    side = lambda run: {"run": run, "valid": True, "signs": []}  # noqa: E731
+    row = lambda start, reading, check="pure-1": {"check": check, "task": "t1", "start": start, "original": side("r-p"), "copy": side("r-c"), "attribution": "none", "reading": reading}  # noqa: E731
+    pure = _reading(execution={"state": "undetermined", "why": "the program that ran calls it, and no tool call of the run was made with it on the call stack: a function that calls no tool leaves no row of its own"})
+    silent = _reading(execution={"state": "not_executed", "why": "the program that ran makes no call that leads to it"})
+    text = cycle_five.attribution_text([row("d51", _reading()), row("d52", pure), row("d53", silent), row("v01", _reading(route="proposer", eligible_by=None), "ask-1")])
+    assert "| the entry in the copy's run | replacement |" in text and "the entry ran" not in text
+    assert "| `pure-1` | t1 | `d51` | `r-p` | none | `r-c` | none | `none` | observed | preserved |" in text
+    assert "| `pure-1` | t1 | `d52` | `r-p` | none | `r-c` | none | `none` | undetermined | preserved |" in text      # no tool call shows it: undetermined, and not `no`
+    assert "| `pure-1` | t1 | `d53` | `r-p` | none | `r-c` | none | `none` | not executed | not tested |" in text
+    assert "| `ask-1` | t1 | `v01` | `r-p` | none | `r-c` | none | `none` | observed | preserved (in the challenge) |" in text
+    assert "- `pure-1`, t1, `d52`: the entry in the copy's run is `undetermined`: the program that ran calls it, and no tool call of the run was made with it on the call stack: a function that calls no tool leaves no row of its own." in text
+    assert "- `pure-1`, t1, `d53`: the entry in the copy's run is `not executed`: the program that ran makes no call that leads to it; the reading is `not tested`:" in text
+    assert "`undetermined`: the record cannot show it (a function that calls no tool leaves no row of its own)" in text and "it says what happened in that scene and is no replacement\ncheck" in text
+    # A row that 0.43.2 recorded is told as it was recorded.
+    legacy = cycle_five.attribution_text([{"check": "hold-1", "task": "t1", "start": "d51", "original": side("r-p"), "copy": side("r-c"), "attribution": "none", "entry_ran_in_the_copy": True, "success_kept": None}])
+    assert "| `hold-1` | t1 | `d51` | `r-p` | none | `r-c` | none | `none` | yes | - |" in legacy and "Why a reading is what it is" not in legacy
+    # What a named record shows of an entry, in the trace of a request.
+    assert cycle_five.shows_words({"run": "r2", "state": "undetermined", "why": "a function that calls no tool leaves no row of its own"}) == "undetermined (a function that calls no tool leaves no row of its own)"
+    assert cycle_five.shows_words({"run": "r2", "state": "not_executed", "why": "the program that ran makes no call that leads to it"}) == "it did not run (the program that ran makes no call that leads to it)"
+    assert cycle_five.shows_words({"run": "r2", "state": "observed", "why": "2 tool call(s) of the run were made with it on the call stack"}).startswith("it ran (2 tool call(s)")
+    assert cycle_five.shows_words({"run": "r9", "state": None, "why": "no valid run"}) == "no valid run is on record under that name"
+
+
+def test_the_curators_text_says_what_the_library_records_as_a_replacement_and_the_original_file_traces_a_failure_to_its_retest():
+    text = cycle_five.curator_text(_curator(), {"request_left": True})
+    assert "4. **Evidence.** The host, not you, records for each entry what the runs show of it in each task, claim by claim, and\n   tells the claims apart." in text and "`verified` when a\n   copy of that task's part" not in text
+    assert "`pending` where the task has no eligible case." in text and "what the scenes of your request to the Proposer showed, as a challenge" in text
+    assert cycle_five.actor_runs_text("it was frozen, and has since run\n" + cycle_five.ACTOR_RUNS_OLD.format(runs=3), runs=3, twice=1).endswith(
+        "from 2 development starts, with two runs from 1 of them (`feedback.md` says which run is which). What those\n3 runs left is below. The runs that count start from other starts, and at some of them things may stand where they\nstood in none of those 2.")
+    assert cycle_five.actor_runs_text("unchanged", runs=3, twice=0) == "unchanged" and cycle_five.ACTOR_BESIDE.format(of="d53-0078") == "An earlier run of the same code from the same start as d53-0078, kept beside it for comparison."
+    assert "The library records a replacement as\n  `preserved` in a task from such a pair alone: an eligible case, and in the two runs of the check both the\n  program as it is and the copy completing the task with both principles met." in text
+    assert "or is not run beside the copy (`with_published`: false), the record says\n  `undetermined`; where the entry did not run in the copy, `not tested`." in text
+    assert "none of them counts as a replacement that preserved the task." in text
+    assert "with what that program takes from the library as the library holds it now" in cycle_five.CASES_NEW.replace("\n  ", " ")
+    told = lambda run, ok: {"run": run, "completed": ok, "quality": {"1": "met" if ok else "violated", "2": "met"}, "signs": [] if ok else ["task_not_completed"]}  # noqa: E731
+    found = [{"task": "t1", "start": "d53", "run": "p-a-hold-t1-d53-p", "program": "0078", "library": "p-L0", "signs": ["task_not_completed"], "completed_before": "p-d53-0078",
+              "revision": {"session": "0080", "library": "p-L0", "kept": True, "why": "The revision shows no sign from any of these starts.",
+                           "given": [{"run": "p-a-hold-t1-d53-p", "name": "d53-0078", "called": True}, {"run": "p-d53-0078", "name": "d53-0078-before", "beside": True}]},
+              "sides": [{"start": "d53", "failed_before": True, "called_the_revision": True, "before": told("p-a-hold-t1-d53-p", False), "after": told("p-d53-0080", True), "completed_before": told("p-d53-0078", True)},
+                        {"start": "d51", "failed_before": False, "before": told("p-d51-0078", True), "after": told("p-d51-0080", True)}]}]
+    text = cycle_five.original_text(found)
+    assert "- The same program had completed the task with both principles met from this start before, in the run `p-d53-0078`. Both runs stay on record; the run that failed is the one read here." in text
+    assert ("- What the Actor's session was handed: `p-a-hold-t1-d53-p` as `d53-0078` (the run that called for the revision); "
+            "`p-d53-0078` as `d53-0078-before` (an earlier run of the same program from the same start, kept beside it for comparison).") in text
+    assert "| `d53` (failing) | `p-a-hold-t1-d53-p` | no | violated | met | `p-d53-0080` | yes | met | met |" in text
+    assert "From `d53` the version before has two runs on record: the run that failed, in the table, and the earlier run `p-d53-0078` (completed: yes; principle 1: met; principle 2: met)." in text
+
+
+def test_the_history_tells_a_paired_test_with_every_choice_of_its_starts_and_the_starts_that_ran():
+    said = {"far": {"saw": "a hand's width between them", "establishes": "yes"}, "near": {"saw": "one hides the other", "establishes": "inconclusive", "missing": "how near they stand"}}
+    log = [
+        {"step": "trigger", "session": "0101", "trigger": "review_after_success"},
+        {"step": "pair_recorded", "chosen_by": "proposer:0101", "pair": "pair-0101", "for_check": None, "question": "does it hold close by?", "native": ["far", "near"], "constructed": None, "kinds": {"far": "control", "near": "case"},
+         "starts": {"far": "d52", "near": "d53"}, "condition": {"far": "apart", "near": "close"}, "observed": said},
+        {"step": "proposal_refused", "session": "0102", "pair": "pair-0101", "refusals": ["`starts` keeps `d53`"]},
+        {"step": "pair_reselected", "chosen_by": "proposer:0103", "pair": "pair-0101", "starts_before": {"far": "d52", "near": "d53"}, "starts": {"far": "d52", "near": "d54"}, "kept": ["far"], "replaced": ["near"],
+         "observed": {"near": {"saw": "they touch", "establishes": "yes"}}},
+        {"step": "proposal_accepted", "chosen_by": "proposer:0101", "decision": "trial", "question": "does it hold close by?", "for_check": None, "trials": {"far": "d01", "near": "d02"}, "kinds": {"d01": "control", "d02": "case"}},
+        {"step": "pair_frozen", "pair": "pair-0101", "scenes": {"far": {"kind": "control", "native": True, "start": "d52", "handed_as": "d01"}, "near": {"kind": "case", "native": True, "start": "d54", "handed_as": "d02"}}},
+        {"step": "trial_run", "chosen_by": "proposer:0101", "run": "p-d02-0078", "handed_on_as": "d02", "kind": "case"},
+    ]
+    trials = {"d01": {"start": "d52", "operations": [], "scene": None, "words": "a development start of the benchmark, as it is"}, "d02": {"start": "d54", "operations": [], "scene": None, "words": "a development start of the benchmark, as it is"}}
+    runs = {"p-d02-0078": {"task": "t1", "session": "0078", "package": "p-L0", "case": "d02", "handed_case": "d02", "kind": "trial", "valid": True, "scene": "a development start of the benchmark, as it is"}}
+    cycle = {"tag": "p", "task": "t1", "log": log, "runs": runs, "trials": trials, "proposals": {"0101": {"question": "does it hold close by?"}, "0103": {"starts": {}}}, "curations": {}, "questions": {}}
+    facts = {"p-d02-0078": {"completed": True, "contradicted": False}}
+    told = history.text(history.collect([cycle], facts=facts, selections=True), tasks={"t1": "close the drawer"})
+    assert "| `p-d02-0078` | a trial of the Proposer (case) | `d02`: the development start `d54` of the benchmark, as it is |" in told      # which registered start the run began from
+    assert "- A paired test of two development starts as they are; nothing was placed." in told
+    assert ("  - choice 1 (session 0101): `far` (control) from `d52`: it said the look establishes its condition: `yes`; `near` (case) from `d53`: it said the look establishes its condition: `inconclusive`; "
+            "what it said is missing: how near they stand.") in told
+    assert "  - choice 2 (session 0103, the one reselection): `far` (control) kept at `d52`; `near` (case) from `d54`: it said the look establishes its condition: `yes`. Its hand-over in full: `history/proposals/p-0103.json`." in told
+    assert "- Frozen with its labels before any run: `far` (control) runs from `d52` as it is, as trial `d01`; `near` (case) runs from `d54` as it is, as trial `d02`." in told
+    assert "- Trial `d02` (case), the proposal's `near`, the development start `d54` of the benchmark, as it is: run as `p-d02-0078`." in told
+    assert "- Its proposal in full: `history/proposals/0101.json`. It names the starts of its first choice; the starts that ran are the ones frozen, above." in told
+    assert "session 0102" in told and "### The Proposer, session 0102" not in told      # the refused hand-over of the reselection is told with its pair, and is no proposal of its own
+    # Without it, for a cycle of an earlier version and for the session that chooses the next task, the history is what it was.
+    plain = history.text(history.collect([cycle], facts=facts), tasks={"t1": "close the drawer"})
+    assert "| `p-d02-0078` | a trial of the Proposer (case) | `d02`: a development start of the benchmark, as it is |" in plain and "choice 1" not in plain and "Frozen with its labels" not in plain
+    assert "- Trial `d02` (case), a development start of the benchmark, as it is: run as `p-d02-0078`." in plain and "### The Proposer, session 0102" in plain
+    # A trial the Proposer designed for a check of the Curator ran as runs of that check, and is told so.
+    asked = [{"step": "candidate", "chosen_by": "curator:0104", "decision": "template", "summary": "s", "package": "p-c1", "entries": [], "adaptations": [], "checks": ["ask-1"]},
+             {"step": "proposal_accepted", "chosen_by": "proposer:0105", "decision": "trial", "question": "q", "for_check": "ask-1", "trials": {"near": "v01"}, "kinds": {"v01": "case"}},
+             {"step": "check_run", "check": "ask-1", "run": "p-ask-1-t1-v01-p", "case": "v01"}, {"step": "check_run", "check": "ask-1", "run": "p-ask-1-t1-v01-c", "case": "v01"}]
+    other = {"tag": "p", "task": "t1", "log": asked, "runs": {}, "trials": {"v01": {"start": "d54", "operations": [], "scene": None, "words": "w"}}, "proposals": {}, "curations": {"0104": {"checks": [{"id": "ask-1", "skill": "steady", "route": "proposer"}]}}, "questions": {}}
+    assert "- Trial `v01` (case), the proposal's `near`, the development start `d54` of the benchmark, as it is: run as `p-ask-1-t1-v01-p`, `p-ask-1-t1-v01-c`." in history.text(history.collect([other], facts={}, selections=True), tasks={"t1": "x"})
+    assert "- Trial `v01` (case), w: not run." in history.text(history.collect([other], facts={}), tasks={"t1": "x"})

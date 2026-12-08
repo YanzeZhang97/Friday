@@ -1884,8 +1884,42 @@ evaluator's verdict for each run and principle, by rule. No scoring and no
 evaluator changed; a cycle of an earlier version runs as before, and every
 text of an earlier version is what it was.
 
+Version 0.43.3 (2026-12-06) amends the fifth version once more, still before
+any cycle was registered with it (PROJECT.md D113: the user's review of
+0.43.2 against seven findings, each taken as a hypothesis and checked on the
+frozen copy through the normal driver before anything was changed). Runs are
+read in the order they were put on record: the state is saved with its keys
+sorted, so "the newest run" of 0.43.0 to 0.43.2 was the last by name, and an
+earlier success could reach the Actor in the place of the failure that called
+its revision. The run that called a revision is now the run its start is told
+by, the Actor is told which run that is, and an earlier run of the same code
+from the same start that showed no sign is handed beside it under a name of
+its own; the Curator is given the way from the failure through the revision
+to the retest. One reading of a matched start (``cycle_five.matched_reading``)
+serves the report of a start, the close of a round and what the library
+records: a replacement is ``preserved`` in a task only from an eligible start
+with the program as it is frozen and its copy both completing the task with
+both principles met in the two runs of one check; a scene of a request to the
+Proposer is told as a challenge; whether the entry ran (observed, not
+executed where other evidence shows it, or undetermined), what a copy did by
+itself and what was read of the caller are told beside it, each as what it
+is, to the Curator and to the Actor of a later task. A start is eligible by a
+run that ran with what the program takes from the library as the library
+holds it now. A retest of an open question that ends before any run is a
+retest and uses no question of the task; the questions, the trials executed
+and the episodes attempted are counted by one rule. The Curator's sessions
+are counted in one place, so that a correction of the cases of a hand-over
+uses none of them wherever the host decides. The verdicts carried from the
+cycles of earlier tasks are the Curator's; an Actor and a Proposer are given
+the verdicts of the cycle itself, as before 0.43.2. A paired test is told in
+the Curator's history with every choice of its starts and the starts that
+were frozen. The host's check from the ordinary start is told version by
+version, with the result of the version that runs now. No scoring, no
+evaluator and no verdict changed; a cycle of an earlier version runs as
+before, and every text of an earlier version is what it was.
+
 """
 
-FRAMEWORK_VERSION = "0.43.2"
+FRAMEWORK_VERSION = "0.43.3"
 
 __all__ = ["FRAMEWORK_VERSION"]

@@ -71,6 +71,39 @@ class FiveCore:
             "ladder": {key: list(asked[key]) for key in ("near_m", "apart_m", "between") if key in asked},
         }
 
+    # ------------------------------------------------------------------------------- the order in which runs were put on record (framework 0.43.3)
+    def recorded(self, state: Mapping[str, Any]) -> list[str]:
+        """The runs of the cycle's record in the order they were entered into it, oldest first (framework 0.43.3).
+
+        The state is saved with its keys sorted, so the runs of a state that was read again stand in the order of
+        their names, which says nothing of when a run was made: a run of a check sorts before the development run
+        it follows whenever the Curator names its check by an early letter. 0.43.0 to 0.43.2 read "the newest run"
+        from that order. The order of recording is kept apart (``run_order``, a list, which no sorting touches); a
+        run the list does not name was on record before the list began (the runs of earlier cycles), and comes first.
+        """
+        listed = [run for run in state.get("run_order") or () if run in state["runs"]]
+        known = set(listed)
+        return [*[run for run in state["runs"] if run not in known], *listed]
+
+    def newest(self, state: Mapping[str, Any], runs: Sequence[str]) -> str | None:
+        """Of the runs named, the one that was put on record last; None when none is named."""
+        named = set(runs)
+        found = [run for run in self.recorded(state) if run in named]
+        return found[-1] if found else None
+
+    def history_order(self, state: Mapping[str, Any]) -> list[str]:
+        """The order in which the runs a cycle begins with were put on record, from the records of the cycles of the earlier tasks (framework 0.43.3)."""
+        seen: set[str] = set()
+        order: list[str] = []
+        for cycle in self.earlier_cycles():
+            told = cycle["state"]
+            listed = [run for run in told.get("run_order") or () if run in (told.get("runs") or {})]
+            for run in [*[run for run in told.get("runs") or {} if run not in set(listed)], *listed]:
+                if run in state["runs"] and run not in seen:
+                    seen.add(run)
+                    order.append(run)
+        return [*[run for run in state["runs"] if run not in seen], *order]
+
     def signs_of(self, state: Mapping[str, Any], run: str) -> list[str]:
         """The signs of a counterexample one valid run on record shows, by the rule every development run is read by."""
         told = self.traces(state, [run])[run]
@@ -120,7 +153,7 @@ class FiveCore:
             ordinary["not_valid"] = True
             self.log().add("ordinary_handled", chosen_by="rule", evidence=runs, start=ordinary["start"], valid=False, what="the run from the ordinary start was not valid after its repeat: nothing of it is read")
             return
-        run = valid[-1]
+        run = self.newest(state, valid)
         signs = self.signs_of(state, run)
         ordinary.update(run=run, signs=signs)
         if signs:
@@ -206,7 +239,7 @@ class FiveCore:
                 rerun["not_valid"] = True
                 self.log().add("ordinary_rerun_read", chosen_by="rule", evidence=runs, start=ordinary["start"], program=rerun["program"], valid=False, what="the further run from the ordinary start was not valid after its repeat: nothing of it is read")
                 continue
-            run = valid[-1]
+            run = self.newest(state, valid)
             signs = self.signs_of(state, run)
             rerun.update(run=run, signs=signs)
             late = book["late"]
@@ -219,8 +252,20 @@ class FiveCore:
             if signs and left <= 0:
                 fails = self.failing_requirements(state, run)
                 ordinary["still_fails"] = {"start": ordinary["start"], "program": rerun["program"], "run": run, "fails": fails}
+                # Framework 0.43.3: kept by version. A later version's result is told beside it and replaces nothing of it.
+                ordinary.setdefault("exhausted", []).append(dict(ordinary["still_fails"]))
                 self.log().add("ordinary_still_fails", chosen_by="rule", evidence=[run], start=ordinary["start"], program=rerun["program"], library=state["published"], fails=fails,
                                what="no revision is left: which requirement the program that runs still does not meet from the ordinary start is on record, and revising stops")
+            elif not signs and any(told["program"] != rerun["program"] for told in ordinary.get("exhausted") or ()):
+                # Framework 0.43.3 (PROJECT.md D113): an earlier version failed from this start with no revision left, and a later authorized version
+                # now completes it. Both are on record, each for its version.
+                earlier = [told for told in ordinary["exhausted"] if told["program"] != rerun["program"]]
+                ordinary["still_fails"] = None
+                ordinary["resolved_by"] = {"program": rerun["program"], "run": run, "after": [told["program"] for told in earlier]}
+                self.log().add("ordinary_later_version_passes", chosen_by="rule", evidence=[run, *[told["run"] for told in earlier]], start=ordinary["start"], program=rerun["program"], library=state["published"],
+                               earlier_failures=[{key: told[key] for key in ("program", "run", "fails")} for told in earlier],
+                               what="a later version of the program completes the ordinary start that an earlier version still failed from when no revision was left for it: "
+                                    "the earlier failure stays on record for its version, and this run is the result of the version that runs now")
 
     # ------------------------------------------------------------------------------- the verdicts on record, and the cases a replacement check may name (framework 0.43.2)
     def earlier_cycles(self) -> list[dict[str, Any]]:
@@ -278,6 +323,56 @@ class FiveCore:
             return "a challenge of the Proposer that the program passed after a revision" if of_a_trial else "the retest of a revision of the program"
         return {"baseline": "the Actor's development", "check": "a run of a check", "retest": "a run of a check", "recheck": "a run of a check"}.get(kind, "a development run on record")
 
+    def library_use(self, part: str, label: str) -> dict[str, str | None]:
+        """What the program of one session takes from one registered package of the library, by name, each with the identity of its code in that package (framework 0.43.3). Static.
+
+        The functions of the package the program's code calls and the entries of the catalog its declaration
+        registers (:func:`friday_agent.cycle_four.uptake_of`), each with the identity that covers the code it reaches
+        (:func:`friday_agent.library.entry_identity`). Two packages in which these are the same run the same code
+        behind the program, whatever else one of them holds: an addition the program does not reach changes nothing.
+        """
+        from friday_agent import cycle_four, skill_package
+
+        key = (part, label)
+        cache = self.__dict__.setdefault("_library_use", {})
+        if key not in cache:
+            out, package = self.out_dir(part), self.package_dir(label)
+            read = cycle_four.uptake_of((out / "program.py").read_text(encoding="utf-8"), json.loads((out / "skill_model.json").read_text(encoding="utf-8")), package)
+            shared = skill_package.shared_entries(package)
+            cache[key] = {**{name: told["implementation_sha256"] for name, told in read["functions_called"].items()},
+                          **{name: (library.implementation_sha256(package, name) if name in shared else None) for name in read["registered_from_the_catalog"]}}
+        return dict(cache[key])
+
+    def case_runs(self, state: Mapping[str, Any], task: str, case: str) -> dict[str, Any]:
+        """The runs on record from one case of the catalog, in the order of recording, told apart for the rule of a replacement check (framework 0.43.3).
+
+        ``own``: the runs of the program of the task as it is frozen (under its own session, or under a session that
+        holds its files unchanged beside another version of the library). ``applies``: those of them that ran with
+        what the program takes from the library as the published version holds it now, so that they show the program
+        as it runs now. ``differs``: for the others, which of what the program takes was of another identity, or was
+        not held. The user (2026-12-06, PROJECT.md D113): "The task file can stay identical while a shared function it
+        depends on changes. Verify that the recorded success supports the version being claimed. An unrelated
+        addition to the library need not invalidate applicable evidence."
+        """
+        listed = self.catalog(state).get(task) or {}
+        part, order = self.part_of(state, task), self.recorded(state)
+        runs = sorted((run for run in (listed.get(case) or {}).get("runs") or () if state["runs"][run]["kind"] != "publication"), key=order.index)
+        own = [run for run in runs if self.program_of(state["runs"][run]["session"]) == part]
+        now = self.library_use(part, self.published_label(state))
+        applies, differs = [], {}
+        for run in own:
+            then = self.library_use(part, state["runs"][run]["package"])
+            if then == now:
+                applies.append(run)
+            else:
+                differs[run] = sorted(name for name in {*then, *now} if then.get(name) != now.get(name))
+        return {"runs": runs, "own": own, "applies": applies, "differs": differs, "part": part}
+
+    def met(self, state: Mapping[str, Any], run: str) -> bool:
+        """Whether one run on record completed its task with both principles answered `met`: the one reading of success the fifth version uses of a development run (framework 0.43.3)."""
+        answers = ((state.get("quality") or {}).get("answers") or {}).get(run) or {}
+        return bool(state["runs"][run]["valid"]) and self.completed(run) and all(answers.get(str(principle)) == _MET for principle in quality_feedback.PRINCIPLE_NUMBERS)
+
     def eligible_starts(self, state: Mapping[str, Any]) -> dict[str, dict[str, dict[str, Any]]]:
         """By task, the cases of the catalog that are eligible for a replacement check, each with the run that makes it so (framework 0.43.2; CPU).
 
@@ -288,19 +383,20 @@ class FiveCore:
         nothing is evaluated here. The run that is named is the first such run, which says where the success comes
         from (the Actor's development, a challenge the program passed, the host's ordinary start). Where the newest
         run of the same program from the same case did not do so, the mark says that as well: both runs are on record.
+
+        Framework 0.43.3: first and newest are by the order of recording (:meth:`recorded`), and a run counts only when
+        it ran with what the program takes from the library as the published version holds it now (:meth:`case_runs`).
+        0.43.2 asked for the same files of the program and nothing of the library behind them.
         """
-        answers = (state.get("quality") or {}).get("answers") or {}
-        order = list(state["runs"])
-        met = lambda run: self.completed(run) and all((answers.get(run) or {}).get(str(principle)) == _MET for principle in quality_feedback.PRINCIPLE_NUMBERS)  # noqa: E731
         found: dict[str, dict[str, dict[str, Any]]] = {}
         for task, listed in self.catalog(state).items():
-            part = self.part_of(state, task)
             found[task] = {}
-            for case, told in listed.items():
-                own = sorted((run for run in told["runs"] if state["runs"][run]["kind"] != "publication" and self.program_of(state["runs"][run]["session"]) == part), key=order.index)
-                ok = [run for run in own if met(run)]
+            for case in listed:
+                told = self.case_runs(state, task, case)
+                ok = [run for run in told["applies"] if self.met(state, run)]
                 if ok:
-                    found[task][case] = {"run": ok[0], "source": self.source_words(state, ok[0]) + ("" if own[-1] in ok else f"; the newest run of the same program from it, `{own[-1]}`, did not")}
+                    newest = told["applies"][-1]
+                    found[task][case] = {"run": ok[0], "source": self.source_words(state, ok[0]) + ("" if newest in ok else f"; the newest run of the same program from it, `{newest}`, did not")}
         return found
 
     def missing_evidence(self, state: Mapping[str, Any], task: Any, case: Any) -> str:
@@ -308,23 +404,34 @@ class FiveCore:
         listed = self.catalog(state).get(task) or {}
         if case not in listed:
             return "it is no case of that task the host can run again"
-        part, order = self.part_of(state, task), list(state["runs"])
-        runs = sorted((run for run in listed[case]["runs"] if state["runs"][run]["kind"] != "publication"), key=order.index)
-        own = [run for run in runs if self.program_of(state["runs"][run]["session"]) == part]
-        if not own:
-            return f"no run of the program of `{task}` as it is frozen is on record from it" + ("; the runs on record from it are of another version of that program or of a copy adapted to a candidate" if runs else "")
-        answers = ((state.get("quality") or {}).get("answers") or {}).get(own[-1]) or {}
-        lacks = [] if self.completed(own[-1]) else ["the task was not completed at the end"]
+        told = self.case_runs(state, task, case)
+        if not told["own"]:
+            return f"no run of the program of `{task}` as it is frozen is on record from it" + ("; the runs on record from it are of another version of that program or of a copy adapted to a candidate" if told["runs"] else "")
+        if not told["applies"]:
+            # Framework 0.43.3: the files of the program are the same, and what it takes from the library is not.
+            names = sorted({name for differs in told["differs"].values() for name in differs})
+            return (f"the runs of the program of `{task}` as it is frozen that are on record from it ran with another version of what that program takes from the library ("
+                    + ", ".join(f"`{name}`" for name in names) + "): they do not show the program as it runs with the library now")
+        newest = told["applies"][-1]
+        answers = ((state.get("quality") or {}).get("answers") or {}).get(newest) or {}
+        lacks = [] if self.completed(newest) else ["the task was not completed at the end"]
         for principle in quality_feedback.PRINCIPLE_NUMBERS:
             word = answers.get(str(principle))
             if word != _MET:
                 lacks.append(f"principle {principle} was answered `{word}`" if word else f"no verdict about principle {principle} is on record")
-        return f"in the newest run of the program of `{task}` as it is frozen from it (`{own[-1]}`), " + "; ".join(lacks)
+        return f"in the newest run of the program of `{task}` as it is frozen from it (`{newest}`), " + "; ".join(lacks)
 
     def cases_marked(self, state: Mapping[str, Any]) -> dict[str, dict[str, dict[str, Any]]]:
         """The catalog as a Curator of the fifth version is given it: every case marked as eligible for a replacement check, or with the evidence that is missing."""
         eligible = self.eligible_starts(state)
-        return {task: {case: {"scene": entry["scene"], "runs": entry["runs"], "eligible": eligible[task].get(case), **({} if case in eligible[task] else {"missing": self.missing_evidence(state, task, case)})}
+
+        def scene(task: str, case: str, words: str) -> str:
+            # Framework 0.43.3: a trial that runs from a development start as it is names that start, so that a case can be told from the start behind it.
+            trial = state["trials"].get(case) or {}
+            native = task == self.task and trial.get("start") and not trial.get("operations") and trial.get("scene") is None
+            return f"{words} (the development start `{trial['start']}`)" if native else words
+
+        return {task: {case: {"scene": scene(task, case, entry["scene"]), "runs": entry["runs"], "eligible": eligible[task].get(case), **({} if case in eligible[task] else {"missing": self.missing_evidence(state, task, case)})}
                        for case, entry in listed.items()} for task, listed in self.catalog(state).items()}
 
     def starts_flags(self, state: Mapping[str, Any], handed: Any) -> list[dict[str, str]]:
@@ -375,20 +482,137 @@ class FiveCore:
             self.frontier_save(frontier)
         return made
 
+    def reached_by(self, session: str, label: str) -> set[str]:
+        """Every function and entry of one registered package that the program of one session can reach by a call, read from the source (framework 0.43.3). Static.
+
+        What the program's code calls and what its declaration registers (:func:`friday_agent.cycle_four.uptake_of`),
+        and whatever those reach inside the package (:func:`friday_agent.library.reaches`). A name that is not here
+        is behind no call of the program that ran.
+        """
+        from friday_agent import cycle_four, skill_package
+
+        cache = self.__dict__.setdefault("_reached_by", {})
+        if (session, label) not in cache:
+            out, package = self.out_dir(session), self.package_dir(label)
+            read = cycle_four.uptake_of((out / "program.py").read_text(encoding="utf-8"), json.loads((out / "skill_model.json").read_text(encoding="utf-8")), package)
+            shared = skill_package.shared_entries(package)
+            direct = {*read["functions_called"], *[name for name in read["registered_from_the_catalog"] if name in shared]}
+            cache[(session, label)] = {*direct, *[reached for name in direct for reached in library.reaches(package, name)]}
+        return set(cache[(session, label)])
+
+    def entry_execution(self, state: Mapping[str, Any], entry: str, run: str | None) -> dict[str, Any]:
+        """What the record of one run shows of one entry of the library running: observed, not executed, or undetermined, each with its ground (framework 0.43.3; CPU).
+
+        The user (2026-12-06, PROJECT.md D113): "A function can return a useful judgment without calling a tool. ...
+        distinguish observed execution, confirmed non-execution where independent evidence exists, and `undetermined`."
+        An entry of the catalog is executed by the planner, whose rows hold every step it closed: a step of it is
+        ``observed``, and none is ``not_executed``. A function is ``observed`` by a tool call made with it on the call
+        stack. Without one it is ``not_executed`` only where the source shows it: the package that ran defines no such
+        function, or the program that ran makes no call that leads to it. Otherwise it is ``undetermined``: a function
+        that calls no tool leaves no row of its own. Whether a caller acted on what it returned is no part of this.
+        ``implementation``: the identity of the code of the entry in the package that ran.
+        """
+        from friday_agent import skill_package
+
+        info = state["runs"].get(run) if run else None
+        if info is None or not info.get("valid"):
+            return {"state": None, "why": "no valid run", "implementation": None}
+        package = self.package_dir(info["package"])
+        if entry in skill_package.shared_entries(package):
+            traces = self.traces(state, [run])[run]
+            steps = int((traces["skills"].get(entry) or {}).get("executed", 0))
+            if steps:
+                return {"state": cycle_five.EXECUTION[0], "why": f"the planner's rows show {steps} step(s) of it", "implementation": traces["implementations"].get(entry), "steps": steps}
+            return {"state": cycle_five.EXECUTION[1], "why": "it is an entry of the catalog, and the planner's rows, which hold every step the planner closed, hold none of it", "implementation": traces["implementations"].get(entry)}
+        use = self.function_use(run, info, entry)
+        if not use.get("defined_in_the_package"):
+            return {"state": cycle_five.EXECUTION[1], "why": "the package that ran defines no function of that name", "implementation": None}
+        identity = use.get("implementation_sha256")
+        if use.get("tool_calls"):
+            return {"state": cycle_five.EXECUTION[0], "why": f"{use['tool_calls']} tool call(s) of the run were made with it on the call stack", "implementation": identity, "tool_calls": use["tool_calls"]}
+        if entry not in self.reached_by(info["session"], info["package"]):
+            return {"state": cycle_five.EXECUTION[1], "why": "the program that ran makes no call that leads to it", "implementation": identity}
+        if not use.get("calls_with_an_origin"):
+            return {"state": cycle_five.EXECUTION[2], "why": "the record names no call stack, so it cannot show whether the function ran", "implementation": identity}
+        return {"state": cycle_five.EXECUTION[2], "why": "the program that ran calls it, and no tool call of the run was made with it on the call stack: a function that calls no tool leaves no row of its own", "implementation": identity}
+
+    def start_reading(self, state: Mapping[str, Any], *, route: str | None, entry: str, original: str | None, copy: str | None, eligible_by: str | None, identity: str | None = None) -> dict[str, Any]:
+        """One start of a check about an entry, read by the one rule (:func:`friday_agent.cycle_five.matched_reading`) from the runs on record (framework 0.43.3; CPU).
+
+        ``original`` and ``copy``: the run of the program as it is frozen and of the copy (or of the program with the
+        candidate), or None. ``identity``: the identity of the code of the entry the reading is to speak for; a run
+        of the copy in which the entry was of other code shows nothing of this code.
+        """
+        side = lambda run: None if run is None else {"run": run, "valid": bool((state["runs"].get(run) or {}).get("valid")), "met": self.met(state, run) if (state["runs"].get(run) or {}).get("valid") else None}  # noqa: E731
+        execution = self.entry_execution(state, entry, copy)
+        if identity is not None and execution.get("state") == cycle_five.EXECUTION[0] and execution.get("implementation") != identity:
+            execution = {"state": cycle_five.EXECUTION[2], "why": "the entry that ran in that run was of other code than the version this record is about", "implementation": execution.get("implementation")}
+        return cycle_five.matched_reading(route=route, eligible_by=eligible_by, original=side(original), copy=side(copy), execution=execution)
+
+    def five_pairs(self, state: Mapping[str, Any], *, skill: str) -> list[dict[str, Any]]:
+        """The matched runs of every check of the cycle about one entry, check by check and start by start, with the copy's run as it stands after a repair (framework 0.43.3).
+
+        The fourth version read them as one table by task and case, so a scene of a request to the Proposer and a
+        start of a replacement check stood in one calculation. Each row keeps the check it is of and that check's
+        route, and the earlier run that made a start of a replacement check eligible.
+        """
+        from friday_agent import cycle_four
+
+        curation, book = state["curation"], state.get("pilot") or {}
+        waiting, repair = state.get("awaiting_validation") or {}, book.get("repair") or {}
+        replaced: dict[str, str] | None = None
+        repaired_task = None
+        if waiting.get("rechecked"):
+            replaced = {run["of"]: run["name"] for run in (waiting.get("recheck") or {}).get("runs") or ()}
+        elif repair.get("kind") == cycle_four.REPAIR_KINDS[1] and repair.get("retested"):
+            replaced, repaired_task = {run["of"]: run["name"] for run in repair.get("runs") or ()}, repair["task"]
+        found = []
+        for check, result in sorted((curation.get("results") or {}).items()):
+            if result.get("skill") != skill:
+                continue
+            sides: dict[tuple[str, str], dict[str, str]] = {}
+            for run in result.get("runs") or ():
+                if run.get("name") and run.get("valid") is not False and run.get("version") in ("candidate", "published"):
+                    sides.setdefault((run["task"], run["case"]), {})[run["version"]] = run["name"]
+            for (task, case), side in sorted(sides.items()):
+                candidate, before = side.get("candidate"), None
+                if candidate is not None and replaced is not None and (repaired_task is None or task == repaired_task):
+                    before, candidate = candidate, replaced.get(candidate)
+                found.append({"check": check, "route": result.get("route"), "task": task, "start": case, "published": side.get("published"), "candidate": candidate,
+                              **({"candidate_before_the_repair": before} if before is not None else {}), "eligible_by": ((result.get("eligible") or {}).get(f"{task}|{case}") or {}).get("run")})
+        return found
+
+    def five_evidence(self, state: Mapping[str, Any], *, item: str, name: str, identity: str) -> tuple[dict[str, dict[str, Any]], list[dict[str, Any]]]:
+        """What the matched runs of a round show of its item, task by task and claim by claim, with the matched runs behind it (framework 0.43.3; CPU).
+
+        Every start of every check about the entry is read by the one rule (:meth:`start_reading`); the readings of
+        a task are told claim by claim (:func:`friday_agent.cycle_five.task_evidence`). A task whose replacement
+        verification is pending for want of an eligible case is told as such, also when a scene of a challenge was
+        run in it: a challenge is no replacement check.
+        """
+        book = state.get("pilot") or {}
+        by_task: dict[str, list[dict[str, Any]]] = {}
+        pairs: list[dict[str, Any]] = []
+        for row in self.five_pairs(state, skill=name):
+            reading = {**self.start_reading(state, route=row["route"], entry=name, original=row["published"], copy=row["candidate"], eligible_by=row["eligible_by"], identity=identity), "start": row["start"], "check": row["check"]}
+            by_task.setdefault(row["task"], []).append(reading)
+            pairs.append({"task": row["task"], "start": row["start"], "check": row["check"], "route": row["route"], "claim": reading["claim"], "reading": reading["state"], "why": reading["why"],
+                          "parent_ok": reading["original_met"], "candidate_ok": reading["copy_met"], "parent_missing": row["published"] is None, "eligible_by": row["eligible_by"], "execution": reading["execution"],
+                          "runs": {"published": row["published"], "candidate": row["candidate"], **({"candidate_before_the_repair": row["candidate_before_the_repair"]} if "candidate_before_the_repair" in row else {})}})
+        pending = {told["task"]: told["why"] for told in book.get("replacement_pending") or () if told.get("item") == item}
+        evidence = {}
+        for task in sorted({*by_task, *pending}):
+            readings = by_task.get(task, [])
+            evidence[task] = {**cycle_five.task_evidence(readings, pending=pending.get(task)), "starts": sorted({told["start"] for told in readings if told["claim"] == cycle_five.CLAIMS[0] and told.get("copy")}),
+                              "copy_runs_made": len({told["copy"] for told in readings if told.get("copy")}), "rule": "friday_agent.cycle_five.matched_reading"}
+        return evidence, pairs
+
     def trace_shows(self, state: Mapping[str, Any], entry: str, runs: Sequence[str]) -> list[dict[str, Any]]:
-        """What the public record of each named run shows of one entry of the library: whether it ran (a shared skill by the planner's rows, a function by the tool calls made with it on the call stack)."""
+        """What the public record of each named run shows of one entry of the library (:meth:`entry_execution`): observed, not executed where other evidence shows it, or undetermined."""
         found = []
         for run in runs:
-            info = state["runs"].get(run)
-            if info is None or not info.get("valid"):
-                found.append({"run": run, "ran": None})
-                continue
-            skills = self.traces(state, [run])[run]["skills"]
-            if entry in skills:
-                found.append({"run": run, "ran": bool(skills[entry].get("executed"))})
-            else:
-                use = self.function_use(run, info, entry)
-                found.append({"run": run, "ran": bool(use.get("tool_calls")) if use.get("defined_in_the_package") else None})
+            told = self.entry_execution(state, entry, run if run in state["runs"] else None)
+            found.append({"run": run, "state": told["state"], "why": told["why"]})
         return found
 
     # ------------------------------------------------------------------------------- a counterexample found late
@@ -435,11 +659,12 @@ class FiveCore:
                 # Framework 0.43.2 (PROJECT.md D112): "Check both that the function actually took over the intended responsibility and that
                 # the episode preserved its success and quality." Two readings of one start, kept apart: what the record of the copy's
                 # run shows of the entry, and whether the copy kept the task completed with both principles met where the program did.
-                kept = lambda told: bool(told.get("completed")) and all((told.get("quality") or {}).get(str(principle)) == _MET for principle in quality_feedback.PRINCIPLE_NUMBERS)  # noqa: E731
-                of_copy, of_original = side.get("candidate") or {}, side.get("published") or {}
-                row["entry_ran_in_the_copy"] = None if not (copy and copy["valid"]) else bool((of_copy.get("skill") or {}).get("executed") or (of_copy.get("function") or {}).get("tool_calls"))
-                row["success_kept"] = None if not (original and original["valid"] and copy and copy["valid"] and kept(of_original)) else kept(of_copy)
+                # Framework 0.43.3 (PROJECT.md D113): both readings by the one rule every part of the loop uses (:meth:`start_reading`). What the
+                # record shows of the entry is observed, not executed, or undetermined; the replacement is preserved only from an eligible
+                # start with both runs of this check completing the task with both principles met, and a scene of a request is told as a challenge.
                 row["eligible_by"] = ((result.get("eligible") or {}).get(f"{task}|{case}") or {}).get("run")
+                named = lambda told: told.get("name") if (told and told.get("name") in state["runs"]) else None  # noqa: E731
+                row["reading"] = self.start_reading(state, route=result.get("route"), entry=result.get("skill"), original=named(side.get("published")), copy=named(side.get("candidate")), eligible_by=row["eligible_by"])
                 book["attribution"].append(row)
                 rows.append(row)
                 if what != cycle_five.ATTRIBUTIONS[0]:
@@ -485,10 +710,17 @@ class FiveCore:
                                starts=[{key: row[key] for key in ("task", "start", "attribution")} for row in rows], rule="friday_agent.cycle_five.attribution")
                 if result.get("route") == "evaluator":
                     self.log().add("replacement_read", chosen_by="rule", evidence=sorted({side["run"] for row in rows for side in (row["original"], row["copy"]) if side and side.get("run")}), check=check, about=result.get("skill"),
-                                   activity=cycle_five.ACTIVITIES[0], selected_by=f"curator:{result.get('asked_in')}",
-                                   starts=[{**{key: row[key] for key in ("task", "start", "eligible_by", "entry_ran_in_the_copy", "success_kept", "attribution")}, "original": (row["original"] or {}).get("run"), "copy": (row["copy"] or {}).get("run")} for row in rows],
-                                   what="two readings of each start, kept apart: whether the public record of the copy's run shows the entry running, and whether the copy kept the task completed with both principles met "
-                                        "where the program as it is frozen did; a run supports the claim it shows something of, and no other")
+                                   activity=cycle_five.ACTIVITIES[0], selected_by=f"curator:{result.get('asked_in')}", rule="friday_agent.cycle_five.matched_reading",
+                                   starts=[{**{key: row[key] for key in ("task", "start", "eligible_by", "attribution")}, "original": (row["original"] or {}).get("run"), "copy": (row["copy"] or {}).get("run"),
+                                            "the_entry_in_the_copys_run": row["reading"]["execution"], "why_of_that": row["reading"]["execution_why"], "replacement": row["reading"]["state"], "why": row["reading"]["why"]} for row in rows],
+                                   what="two readings of each start, kept apart: what the record of the copy's run shows of the entry (observed, not executed, or undetermined), and whether the replacement preserved the task "
+                                        "(an eligible start, and the program as it is frozen and the copy both completing the task with both principles met in these two runs); a run supports the claim it shows something of, and no other")
+                elif result.get("route") == "proposer":
+                    self.log().add("challenge_read", chosen_by="rule", evidence=sorted({side["run"] for row in rows for side in (row["original"], row["copy"]) if side and side.get("run")}), check=check, about=result.get("skill"),
+                                   activity=cycle_five.ACTIVITIES[1], selected_by=f"proposer:{result.get('answered_by')}", rule="friday_agent.cycle_five.matched_reading",
+                                   starts=[{**{key: row[key] for key in ("task", "start", "attribution")}, "original": (row["original"] or {}).get("run"), "copy": (row["copy"] or {}).get("run"),
+                                            "the_entry_in_the_copys_run": row["reading"]["execution"], "why_of_that": row["reading"]["execution_why"], "in_the_challenge": row["reading"]["state"], "why": row["reading"]["why"]} for row in rows],
+                                   what="the scenes of the Curator's request, read by the same rule and told as a challenge: what happened in each scene; none of them is a replacement check")
         if pending:
             late["pending"] = sorted({*late["pending"], *pending})
             state["unseen"] = sorted({*(state.get("unseen") or ()), *pending})
@@ -497,23 +729,68 @@ class FiveCore:
         """The valid runs on record of one version of the program of the learning task with the published library, oldest first, each with its start and its signs."""
         label = self.published_label(state)
         found = []
-        for run, info in state["runs"].items():
+        for run in self.recorded(state):       # framework 0.43.3: the order of recording, not the order of the names
+            info = state["runs"][run]
             if info["task"] == self.task and info["valid"] and info["session"] == part and info["package"] == label:
                 found.append({"run": run, "handed": info.get("handed_case") or info["case"], "cases": info["cases"], "case": info["case"], "signs": self.signs_of(state, run)})
         return found
 
-    def five_handed(self, state: Mapping[str, Any], handed_runs: Sequence[str], *, every_start: bool) -> list[str]:
-        """The runs a revision of the fifth version is handed: one for each start, the newest; with ``every_start`` every start the program that runs has a valid run from.
+    def scene_key(self, state: Mapping[str, Any], run: str) -> tuple[str, str, str]:
+        """The scene a run began from, as one key: a registered development start as it is (whether the run is of that case or of a trial that runs from it unchanged), or the case of a scene of its own (framework 0.43.3)."""
+        info = state["runs"][run]
+        trial = state["trials"].get(info.get("handed_case") or "") or {}
+        if trial.get("start") and not trial.get("operations") and trial.get("scene") is None:
+            return (info["task"], "start", str(trial["start"]))
+        listed = self.reg()["cases"].get(info["task"]) or {}
+        if info["case"] in listed and listed[info["case"]]["cases"] == info["cases"] and info["case"] not in state["trials"]:
+            return (info["task"], "start", str(info["case"]))
+        return (info["task"], str(info["cases"]), str(info["case"]))
 
-        Two runs of one program from one start would be handed under one name; the newest stands for the start.
+    def five_handed(self, state: Mapping[str, Any], handed_runs: Sequence[str], *, every_start: bool, triggers: Sequence[str] = ()) -> tuple[list[str], dict[str, dict[str, str]]]:
+        """The runs a revision of the fifth version is handed, and what is said of them beside their records.
+
+        One run stands for each start of each program. Framework 0.43.3 (the user, 2026-12-06, PROJECT.md D113: "bind
+        the repair request to the actual triggering run, its frozen program, and the library it used. Keep the
+        earlier success as comparison evidence."): where a run that called the session (``triggers``, what the fixed
+        rule names as the records of its step) is among the runs from a start, that run stands for the start,
+        whatever else is on record from it; otherwise the run that was put on record last, by the order of recording.
+        0.43.0 to 0.43.2 took "the newest" from the order of the names in the saved state, so an earlier success
+        could stand for the start in the place of the failure that called the session.
+
+        Beside a run that called the session and shows a sign, the newest earlier valid run of the same program
+        from the same scene that shows none is handed as well, under a name of its own, as comparison evidence.
+        Returned: the runs in the order of recording, and for the runs something is said of: ``{run: {"name": the
+        name it is given under}}`` for a run that called the session, with ``"beside"`` (the run it is kept beside)
+        for an earlier run. With ``every_start`` every start the program that runs has a valid run from is among them.
         """
         wanted = list(handed_runs) + ([item["run"] for item in self.part_runs(state, state["part"])] if every_start else [])
-        order = list(state["runs"])
-        newest: dict[tuple[str, str, str], str] = {}
-        for run in sorted(set(wanted), key=order.index):
+        order = self.recorded(state)
+        calling = [run for run in triggers if run in state["runs"]]
+        by_start: dict[tuple[str, str, str], list[str]] = {}
+        for run in sorted(set([*wanted, *calling]), key=order.index):
             info = state["runs"][run]
-            newest[(info["session"], info["cases"], info["case"])] = run
-        return sorted(newest.values(), key=order.index)
+            by_start.setdefault((info["session"], info["cases"], info["case"]), []).append(run)
+        chosen: list[str] = []
+        said: dict[str, dict[str, str]] = {}
+        for runs in by_start.values():
+            called = [run for run in runs if run in calling]
+            chosen.append(called[-1] if called else runs[-1])
+        for run in [run for run in chosen if run in calling]:
+            info = state["runs"][run]
+            name = info["handed_as"]
+            said[run] = {"name": name}
+            if not info["valid"] or not self.signs_of(state, run):
+                continue
+            key = self.scene_key(state, run)
+            before = [other for other in order[:order.index(run)] if other not in chosen and state["runs"][other]["valid"] and state["runs"][other]["session"] == info["session"] and state["runs"][other]["package"] == info["package"]
+                      and state["runs"][other]["kind"] != "publication" and self.scene_key(state, other) == key and not self.signs_of(state, other)]
+            if before:
+                earlier = before[-1]
+                taken = {state["runs"][other]["handed_as"] for other in chosen} | {told["name"] for told in said.values()}
+                alias = state["runs"][earlier]["handed_as"] if state["runs"][earlier]["handed_as"] not in taken else f"{state['runs'][earlier]['handed_as']}-before"
+                chosen.append(earlier)
+                said[earlier] = {"name": alias, "beside": run}
+        return sorted(chosen, key=order.index), said
 
     def five_tests(self, state: Mapping[str, Any], opened: Mapping[str, Any], tests: Sequence[tuple[str, str, str]], *, parent: str) -> list[tuple[str, str, str]]:
         """The starts a revision is run from in a cycle of the fifth version: what the fourth names, and every start of a run the session was handed; for a revision after a late counterexample or on a comparison, every start the version it revises has a valid run from.
@@ -532,9 +809,15 @@ class FiveCore:
     def late_revised(self, state: dict[str, Any], *, session: str | None, why: str | None, label: str | None = None, parent: str | None = None, tests: Sequence[tuple[str, str, str]] = ()) -> None:
         """Put on record what the Actor did with the late counterexamples it was handed: a revision (with the starts it is run from), or the program left as it is."""
         late = self.five_book(state)["late"]
+        # Framework 0.43.3: which records the Actor's session was handed for each counterexample, and under which names: the way from the
+        # failure to the revision, for the Curator (`verification/original_program.md`) and for the record.
+        opened = state.get("open_session") or {}
+        names, beside = dict(opened.get("names") or {}), dict(opened.get("beside") or {})
         for entry in late["found"]:
             if entry["run"] in late["pending"]:
-                entry["revision"] = {"session": session, "library": label, "kept": session is not None, "why": why}
+                given = ([{"run": entry["run"], "name": names[entry["run"]], "called": True}, *[{"run": run, "name": names.get(run), "beside": True} for run, of in beside.items() if of == entry["run"]]]
+                         if entry["run"] in names else [])
+                entry["revision"] = {"session": session, "library": label, "kept": session is not None, "why": why, **({"given": given, "given_in": opened.get("session")} if given else {})}
         late["pending"] = []
         late["retest"] = None if session is None else {"session": session, "parent": parent, "tests": [list(test) for test in tests], "read": False}
 
@@ -568,15 +851,19 @@ class FiveCore:
             return None if run is None else {"run": run, "completed": self.completed(run), "quality": {str(key): value for key, value in (answers.get(run) or {}).items()}, "signs": self.signs_of(state, run)}
 
         def newest(session: str, cases: str, case: str) -> str | None:
-            found = [run for run, info in state["runs"].items() if info["valid"] and (info["session"], info["cases"], info["case"]) == (session, cases, case)]
-            return found[-1] if found else None
+            return self.newest(state, [run for run, info in state["runs"].items() if info["valid"] and (info["session"], info["cases"], info["case"]) == (session, cases, case)])
 
+        # Framework 0.43.3: the run that called the revision is the run of the version before that its start is told by, whatever else
+        # that version has on record from the start; an earlier run of it from the same start that showed no sign is told beside it.
+        calling = {(state["runs"][entry["run"]]["cases"], state["runs"][entry["run"]]["case"]): entry for entry in late["found"] if (entry.get("revision") or {}).get("session") == retest["session"] and entry["run"] in state["runs"]}
         sides = []
         for handed, cases, case in retest["tests"]:
-            before, after = told(newest(retest["parent"], cases, case)), told(newest(retest["session"], cases, case))
+            called = calling.get((cases, case))
+            before, after = told(called["run"] if called else newest(retest["parent"], cases, case)), told(newest(retest["session"], cases, case))
             if after is None:
                 return      # a run of the revision is still to come
-            sides.append({"start": handed, "failed_before": bool(before and before["signs"]), "before": before, "after": after})
+            sides.append({"start": handed, "failed_before": bool(before and before["signs"]), "before": before, "after": after,
+                          **({"called_the_revision": True, "completed_before": told(called["completed_before"])} if called and called.get("completed_before") in state["runs"] else {"called_the_revision": True} if called else {})})
         sides.sort(key=lambda side: (not side["failed_before"], side["start"]))      # the failing start first, then the starts the version before had completed
         retest["read"] = True
         still = [side["start"] for side in sides if side["after"]["signs"]]
@@ -1016,20 +1303,29 @@ class FiveCore:
             self.log().add("check_unresolved", chosen_by="rule", check=for_check, why=why)
         else:
             # The question was asked and stays unanswered: it is one of the task's questions, and none of its trials was used.
-            state["passes"] += 1
             proposal = json.loads((self.cycle / "proposals" / f"{pair['proposer']}.json").read_text(encoding="utf-8"))
+            # Framework 0.43.3 (the user, 2026-12-06, PROJECT.md D113: "The record should retain this as an unanswered retest of `q1`, with
+            # the second independent question still available."): a proposal that tests an open question again uses no question of the
+            # task when its trials run, and none when it ends before any run. 0.43.2 recorded such a pair as a new question.
+            retests = proposal.get("retests")
+            if retests is None:
+                state["passes"] += 1
+            else:
+                next(item for item in book["questions"] if item["name"] == retests)["retested"] = pair["proposer"]
             book["questions"].append({"name": f"q{len(book['questions']) + 1}", "session": pair["proposer"], "question": proposal["question"], "assumption": proposal.get("assumption"), "exercises": list(proposal.get("exercises") or ()),
-                                      "predicts": [dict(item) for item in proposal.get("predicts") or ()], "trials": {}, "retest_of": None, "readings": [], "open": False, "pair": pair["id"], "unanswered": why,
+                                      "predicts": [dict(item) for item in proposal.get("predicts") or ()], "trials": {}, "retest_of": retests, "readings": [], "open": False, "pair": pair["id"], "unanswered": why,
                                       "selections": len(pair.get("selections") or ())})
             state["judged_pass"] = state["passes"]
             # The proposal was taken, and the development history the Curator is given tells it as such, with why none of its trials ran.
             self.log().add("proposal_accepted", chosen_by=f"proposer:{pair['proposer']}", evidence=list(proposal.get("evidence") or ()), decision="trial", question=proposal["question"], for_check=None,
                            trials={}, kinds={}, from_the_catalog={}, reason="a paired test whose comparison is `unanswered`: " + why)
             self.log().add("trial_refused", chosen_by="host", session=pair["proposer"], trial="-", refusals=["the comparison of this pair is `unanswered`, and neither of its trials was run: " + why])
+        retest_of = None if for_check else book["questions"][-1].get("retest_of")
         self.log().add("pair_unanswered", chosen_by="rule", evidence=[], pair=pair["id"], for_check=for_check, why=why, attempts=pair["attempts"], trials_used=0,
                        # Framework 0.43.2 (PROJECT.md D112): "record one question asked and zero trials executed. Preserve the selection history".
-                       questions_asked=1, counts_as_a_question_of_the_task=not for_check, trials_executed=0, selections=[dict(choice) for choice in pair.get("selections") or ()],
-                       what="the comparison is `unanswered`: one question asked, no run made, and no trial used")
+                       # Framework 0.43.3: a retest of an open question is told as that, and counts as no question of the task.
+                       questions_asked=1, counts_as_a_question_of_the_task=not for_check and retest_of is None, retest_of=retest_of, trials_executed=0, selections=[dict(choice) for choice in pair.get("selections") or ()],
+                       what="the comparison is `unanswered`: " + ("a retest of an open question, which uses no question of the task; " if retest_of else "one question asked, ") + "no run made, and no trial used")
 
     def pair_freeze(self, state: dict[str, Any], pair: dict[str, Any]) -> None:
         """Freeze a pair whose two scenes qualify, with its labels, and make the runs of the frozen program due (CPU): "Once both scenes qualify, freeze the pair and its labels, then run the same frozen Actor program on each"."""
@@ -1063,7 +1359,7 @@ class FiveCore:
             for name, handed in pair["frozen"]["trials"].items():
                 found = [run for run, info in state["runs"].items() if info["valid"] and info.get("handed_case") == handed and info["kind"] == "trial" and info["session"] == pair["frozen"]["program"]]
                 if found:
-                    runs[name] = {**self.run_told(state, found[-1]), "kind": pair["scenes"][name]["kind"]}
+                    runs[name] = {**self.run_told(state, self.newest(state, found)), "kind": pair["scenes"][name]["kind"]}
             if len(runs) != 2:
                 continue
             pair["reading"] = cycle_five.pair_reading(runs)
@@ -1134,6 +1430,64 @@ class FiveCore:
         state["unseen"], state["tests_unseen"] = [], []
         return True
 
+    # ------------------------------------------------------------------------------- the counts of a cycle, by one rule (framework 0.43.3)
+    def question_counts(self, state: Mapping[str, Any]) -> dict[str, Any]:
+        """The questions of the Proposer and the episodes of their trials, counted by one rule for the driver's status, the report by activity and the boundary (framework 0.43.3; CPU).
+
+        The user (2026-12-06, PROJECT.md D113): "check how it reports a question abandoned before execution, an
+        attempted episode with an invalid record, and a valid executed trial. These outcomes have different
+        implications for evidence and cost." A question counts once, whether it was answered or not; a retest of an
+        open question counts as none and is told apart. An episode of a trial is counted as attempted when its run is
+        on record, as executed when that record is valid (which is what a trial is evidence by), and as not valid
+        otherwise (which cost a run and shows nothing). 0.43.2 counted in three places, and told no attempt.
+        ``the_driver_counts``: the number the fixed rule itself reads when it decides whether a question is left.
+        """
+        book = state.get("pilot") or {}
+        questions = list(book.get("questions") or ())
+        own = [item for item in questions if item.get("retest_of") is None]
+        retests = [item for item in questions if item.get("retest_of") is not None]
+        open_pair = next((pair for pair in book.get("pairs") or () if pair["status"] in cycle_five.PAIR_STATES[:2] and not pair.get("for_check")), None)
+        trials = [info for info in state["runs"].values() if info["kind"] == "trial"]
+        return {
+            "asked": len(own), "at_most": self.pilot_terms()["questions"], "left": self.pilot_terms()["questions"] - int(state["passes"]), "the_driver_counts": int(state["passes"]),
+            "answered_by_a_run": sum(1 for item in own if item.get("trials")), "unanswered": sum(1 for item in own if item.get("unanswered")),
+            "retests_of_an_open_question": len(retests), "retests_unanswered": sum(1 for item in retests if item.get("unanswered")),
+            "open_before_any_run": None if open_pair is None else {"pair": open_pair["id"], "choices_of_starts": len(open_pair.get("selections") or ()), "reselections_left": open_pair.get("reselections_left", 0)},
+            "trials_executed": sum(1 for info in trials if info["valid"]), "episodes_attempted": len(trials), "episodes_not_valid": sum(1 for info in trials if not info["valid"]),
+        }
+
+    def ordinary_report(self, state: Mapping[str, Any]) -> dict[str, Any] | None:
+        """The host's own check from the ordinary start, version by version, with the result for the version that runs now and what is unresolved (framework 0.43.3; CPU).
+
+        The user (2026-12-06, PROJECT.md D113): "Exercise a case where one program version exhausts its revisions with
+        an ordinary-start failure and a later authorized version passes the same check. The final report should
+        preserve the earlier failure and identify the final version's result." Each version the start was run by is
+        told with its run and what it showed. ``exhausted``: the versions that still failed when no revision was left
+        for them, each with what it did not meet; that record stays whatever came after. ``the_version_that_runs_now``:
+        its own result from the start, or that it was not run from it. ``unresolved``: whether the version that runs
+        now is on record as failing from the start (None where it was not run from it).
+        """
+        ordinary = (state.get("pilot") or {}).get("ordinary")
+        if not ordinary:
+            return None
+
+        def told(program: str, run: str | None, **more: Any) -> dict[str, Any]:
+            info = state["runs"].get(run) if run else None
+            if info is None:
+                return {"program": program, "run": run, "on_record": False, **more}
+            if not info["valid"]:
+                return {"program": program, "run": run, "valid": False, **more}
+            signs = self.signs_of(state, run)
+            return {"program": program, "run": run, "valid": True, "library": info["package"], "signs": signs, "fails": self.failing_requirements(state, run) if signs else [], **more}
+
+        versions = [told(ordinary["program"], ordinary.get("run") or ordinary.get("planned"), the_first_frozen_version=True)]
+        versions += [told(rerun["program"], rerun.get("run") or rerun.get("planned"), revises=rerun.get("parent"), counts_as_a_further_run=not rerun.get("late")) for rerun in ordinary.get("reruns") or ()]
+        now = next((item for item in reversed(versions) if item["program"] == state.get("part")), None)
+        final = {"program": state.get("part"), "run_from_the_ordinary_start": None, "why_not": "this version was not run from the ordinary start"} if now is None else now
+        return {"start": ordinary["start"], "selected_by": "the host, by the registered rule", "chosen_for_a_question_of_a_role": False, "by_version": versions,
+                "exhausted": list(ordinary.get("exhausted") or ([ordinary["still_fails"]] if ordinary.get("still_fails") else [])), "the_version_that_runs_now": final,
+                "unresolved": None if now is None or not now.get("valid") else bool(now.get("signs")), "further_runs_at_most": self.five_terms()["ordinary_reruns"]}
+
     # ------------------------------------------------------------------------------- the runs of a cycle by the activity each belongs to (framework 0.43.2)
     def activities(self) -> dict[str, Any]:
         """Host-only: the development runs of this cycle by the activity each belongs to, with who selected its start, what was checked and what it showed (CPU; nothing is written).
@@ -1167,7 +1521,9 @@ class FiveCore:
                     "what_was_checked": "the program of the task as it was frozen, run once from that start; and each revision made while the Proposer's questions were put, run from it again",
                     "first_frozen_version": {"program": ordinary["program"], **told(ordinary.get("run") or ordinary.get("planned"))},
                     "after_a_revision": [{"program": rerun["program"], "revises": rerun.get("parent"), **told(rerun.get("run") or rerun.get("planned"))} for rerun in ordinary.get("reruns") or ()],
-                    "further_runs_at_most": self.five_terms()["ordinary_reruns"], "still_fails": ordinary.get("still_fails")}
+                    "further_runs_at_most": self.five_terms()["ordinary_reruns"], "still_fails": ordinary.get("still_fails"),
+                    # Framework 0.43.3: version by version, with the result of the version that runs now and the failures of versions that had no revision left.
+                    **{key: value for key, value in (self.ordinary_report(state) or {}).items() if key in ("by_version", "exhausted", "the_version_that_runs_now", "unresolved")}}
         questions = []
         for question in book.get("questions") or ():
             runs = {}
@@ -1176,15 +1532,19 @@ class FiveCore:
                 runs[name] = {"handed_on_as": neutral, "kind": (state["trials"].get(neutral) or {}).get("kind"), "scene": (state["trials"].get(neutral) or {}).get("words"), "runs": [told(run) for run in made]}
             questions.append({"question": question["name"], "selected_by": f"proposer:{question['session']}", "asked": question["question"], "retest_of": question.get("retest_of"), "counts_as_a_question": question.get("retest_of") is None,
                               "trials": runs, "trials_executed": sum(1 for trial in runs.values() for run in trial["runs"] if run.get("valid")), "unanswered": question.get("unanswered"),
+                              "episodes_attempted": sum(len(trial["runs"]) for trial in runs.values()), "episodes_not_valid": sum(1 for trial in runs.values() for run in trial["runs"] if run.get("valid") is False),
                               "choices_of_starts": question.get("selections"), "still_open": bool(question.get("open"))})
         rows = list(book.get("attribution") or ())
         replacement, requested = [], []
         for check, result in sorted((curation.get("results") or {}).items()):
             starts = [{"task": row["task"], "start": row["start"], "eligible_by": row.get("eligible_by"), "original": told((row.get("original") or {}).get("run")), "copy": told((row.get("copy") or {}).get("run")),
-                       "entry_ran_in_the_copy": row.get("entry_ran_in_the_copy"), "success_kept": row.get("success_kept"), "which_program_a_failure_belongs_to": row["attribution"]} for row in rows if row["check"] == check]
+                       "the_entry_in_the_copys_run": (row.get("reading") or {}).get("execution"), "why_of_that": (row.get("reading") or {}).get("execution_why"),
+                       ("replacement" if result.get("route") == "evaluator" else "in_the_challenge"): (row.get("reading") or {}).get("state"), "why": (row.get("reading") or {}).get("why"),
+                       "which_program_a_failure_belongs_to": row["attribution"]} for row in rows if row["check"] == check]
             if result.get("route") == "evaluator":
                 replacement.append({"check": check, "about": result.get("skill"), "selected_by": f"curator:{result.get('asked_in')}", "state": result.get("status"),
-                                    "what_was_checked": "from each start, the program of the task as it is frozen and the copy adapted to the candidate: whether the entry ran in the copy's run, and whether the copy kept the task completed with both principles met",
+                                    "what_was_checked": "from each start, the program of the task as it is frozen and the copy adapted to the candidate: what the record of the copy's run shows of the entry, and whether the replacement preserved the task "
+                                                        "(an eligible start, and both runs of the check completing the task with both principles met)",
                                     "starts": starts})
             elif result.get("route") == "proposer":
                 pair = next((item for item in reversed(book.get("pairs") or ()) if item.get("for_check") == check), None)
@@ -1193,14 +1553,16 @@ class FiveCore:
                                   "item": request.get("item"), "connection": request.get("connection"), "state": result.get("status"), "why_not": result.get("why_not"),
                                   "pair": None if pair is None else {"status": pair["status"], "choices_of_starts": pair.get("selections"), "unanswered": pair.get("unanswered")}, "starts": starts,
                                   "conclusion": request.get("conclusion") if request.get("check") == check else None})
-        asked = sum(1 for question in book.get("questions") or () if question.get("retest_of") is None)
+        counted = self.question_counts(state)
         return {
             "cycle": self.tag, "task": self.task,
             cycle_five.ACTIVITIES[0]: replacement,
             cycle_five.ACTIVITIES[1]: {"questions_of_the_task": questions, "at_the_curators_request": requested},
             cycle_five.ACTIVITIES[2]: host,
-            "counts": {"questions_asked": asked, "questions_at_most": self.pilot_terms()["questions"], "questions_unanswered": sum(1 for question in book.get("questions") or () if question.get("unanswered")),
-                       "trials_executed": sum(item["trials_executed"] for item in questions), "requests_of_the_curator": 1 if book.get("request") else 0, "requests_at_most": self.five_terms()["requests"]},
+            "counts": {"questions_asked": counted["asked"], "questions_at_most": counted["at_most"], "questions_unanswered": counted["unanswered"], "questions_answered_by_a_run": counted["answered_by_a_run"],
+                       "retests_of_an_open_question": counted["retests_of_an_open_question"], "retests_unanswered": counted["retests_unanswered"],
+                       "trials_executed": counted["trials_executed"], "episodes_attempted": counted["episodes_attempted"], "episodes_not_valid": counted["episodes_not_valid"],
+                       "requests_of_the_curator": 1 if book.get("request") else 0, "requests_at_most": self.five_terms()["requests"]},
             "pending": {"repairs": [{key: entry.get(key) for key in ("task", "start", "part", "library", "run", "signs", "accounted")} for entry in self.pending_repairs(state)],
                         "replacement_verification": list(book.get("replacement_pending") or ()),
                         "kept_for_a_later_review": [item for item in self.frontier().get("observations") or () if item.get("cycle") == self.tag]},
