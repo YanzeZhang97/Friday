@@ -98,8 +98,8 @@ which task is learned next.
 - `history.md`: the development history of the task(s) learned so far: the versions of each part, every development
   run on record with the scene it began from, every question put to a trial and what became of it, and every candidate
   of the library with what became of it.
-- `tasks.md`: the task(s) learned so far, and every task of the benchmark's pool whose instruction has not been
-  learned, each with the instruction the robot is told and the scene the benchmark sets it in.
+- `tasks.md`: the task(s) learned so far, and every instruction of the benchmark's pool that has not been learned,
+  each once, with the task that stands for it and the scene that task is set in.
 
 ## How tasks are compared
 
@@ -119,7 +119,9 @@ all the same.
 
 Write `/work/out/{file}`, one JSON object:
 
-- `task`: the name of one task of `tasks.md` whose instruction has not been learned.
+- `task`: the name of one task of `tasks.md` whose instruction has not been learned. You choose the instruction;
+  where the benchmark sets an instruction in several scenes, the scene is not yours to choose (`tasks.md` says how it
+  was settled).
 - `alternatives`: the other tasks you weighed, at least one, each `{{"task": name, "preserves": what it would keep of
   the work so far, "changes": what it would change, "why_not": why you did not choose it}}`.
 - `preserves`: what the task you chose keeps of the work so far.
@@ -222,7 +224,13 @@ def first_task(tasks: Listed[Mapping[str, Any]], *, seed: int, instance_seed: in
     instructions = list(listed)
     instruction = instructions[draw(range(len(instructions)), seed)]
     ids = listed[instruction]
-    return {"instruction": instruction, "instructions": len(instructions), "tasks_with_it": list(ids), "task_id": ids[0] if len(ids) == 1 else draw(ids, instance_seed), "instance_drawn": len(ids) > 1}
+    return {"instruction": instruction, "instructions": len(instructions), "tasks_with_it": list(ids), "task_id": instance_of(ids, instance_seed), "instance_drawn": len(ids) > 1}
+
+
+def instance_of(ids: Listed[int], instance_seed: int) -> int:
+    """The task that stands for an instruction: the only task with it, or the one a registered seed draws from the tasks that share it."""
+    ordered = sorted(set(ids))
+    return ordered[0] if len(ordered) == 1 else draw(ordered, instance_seed)
 
 
 def task_name(task_id: int) -> str:
@@ -236,11 +244,12 @@ def choice_text(*, version: str, allowance_tokens: int) -> str:
 
 
 def tasks_text(left: Listed[Mapping[str, Any]], learned: Listed[Mapping[str, Any]] = ()) -> str:
-    """``tasks.md``: the tasks learned so far and every task whose instruction has not been learned, each with its instruction and its scene."""
+    """``tasks.md``: the tasks learned so far and the tasks that are left (in a sequence: one for each instruction that has not been learned), each with its instruction and its scene."""
     lines = ["# The tasks", "", "## Learned so far, in order", ""]
     lines += [f'- `{task_name(task["id"])}`: "{task["language"]}" (scene `{task["scene"]}`)' for task in learned] or ["- (none)"]
-    lines += ["", "## Not learned", "", "Every task of the pool whose instruction has not been learned, by instruction; an instruction that the benchmark sets in several scenes is one task in each.",
-              "The order is the order of the instructions' text and says nothing else.", ""]
+    lines += ["", "## Not learned", "", "Every instruction of the pool that has not been learned, with the task that stands for it and the scene of that task. Where the benchmark",
+              "sets one instruction in several scenes, which of them stands for the instruction was settled by a draw whose seed was registered before the",
+              "sequence began, and the others are not listed. The order is the order of the instructions' text and says nothing else.", ""]
     by: dict[str, list[Mapping[str, Any]]] = {}
     for task in sorted(left, key=lambda item: item["id"]):
         by.setdefault(task["language"], []).append(task)
@@ -537,12 +546,13 @@ class Sequence:
 
     # ------------------------------------------------------------------------------- the choice of the next task
     def left(self, state: Mapping[str, Any]) -> list[dict[str, Any]]:
-        """Every task of the pool whose instruction differs from every learned one."""
+        """One task for each instruction of the pool that differs from every learned one: the only task with it, or the one the registered seed of the scene draws."""
         registered = self.reg()
         tasks = pool(registered["suite"])
         by_id = {task["id"]: task for task in tasks}
         said = {by_id[item["task_id"]]["language"] for item in state["tasks"]}
-        return [task for task in tasks if task["language"] not in said]
+        seed = int(registered["draw"]["instance_seed"])
+        return [by_id[instance_of(ids, seed)] for language, ids in distinct_instructions(tasks).items() if language not in said]
 
     def learned(self, state: Mapping[str, Any]) -> list[dict[str, Any]]:
         registered = self.reg()
@@ -636,13 +646,14 @@ class Sequence:
             return {"session": session, "refusals": refusals}
         (self.dir / "choices" / f"{session}.host.json").write_text(json.dumps(handed, indent=1), encoding="utf-8")
         task_id = int(handed["task"][1:])
-        state["choices"].append({"session": session, "after": opened["after"], "task": handed["task"], "left": len(opened["left"]), "alternatives": [dict(item) for item in handed["alternatives"]], "preserves": handed["preserves"],
+        shared = next(ids for ids in distinct_instructions(pool(self.reg()["suite"])).values() if task_id in ids)
+        state["choices"].append({"session": session, "after": opened["after"], "task": handed["task"], "tasks_with_the_instruction": list(shared), "instance_drawn": len(shared) > 1, "left": len(opened["left"]), "alternatives": [dict(item) for item in handed["alternatives"]], "preserves": handed["preserves"],
                                  "changes": handed["changes"], "reason": handed["reason"], "limitation": handed.get("limitation"), "time": time.time()})
         state["next"] = {"task_id": task_id, "chosen_by": f"curator:{session}", "words": reason_words(handed)}
         state["open_choice"] = None
         state.pop("last_refused_choice", None)
         self.save(state)
-        self.log("next_task_chosen", chosen_by=f"curator:{session}", session=session, after=opened["after"], task=handed["task"], left=len(opened["left"]), alternatives=[dict(item) for item in handed["alternatives"]],
+        self.log("next_task_chosen", chosen_by=f"curator:{session}", session=session, after=opened["after"], task=handed["task"], tasks_with_the_instruction=list(shared), instance_drawn=len(shared) > 1, left=len(opened["left"]), alternatives=[dict(item) for item in handed["alternatives"]],
                  preserves=handed["preserves"], changes=handed["changes"], reason=handed["reason"], limitation=handed.get("limitation"),
                  what="recorded before the next Actor session; kept on the host, and scanned for in the workspace of every later Actor session of the task")
         return {"session": session, "task": handed["task"], "refusals": []}

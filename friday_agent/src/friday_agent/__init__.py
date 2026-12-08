@@ -1733,8 +1733,16 @@ version 0.41.0 was told to no session:
   round, with four outcomes, one repair and a conditional fallback; and an
   entry that is never changed in place.
 
+Version 0.42.1 (2026-12-04) changes one thing, in
+:mod:`friday_agent.sequence`: the session that chooses the next task chooses
+an instruction, and where the benchmark sets that instruction in several
+scenes the task that stands for it is the one the registered seed of the
+scene draws (:func:`friday_agent.sequence.instance_of`), as for the first
+task. Version 0.42.0 let the session name any task with the instruction.
+Nothing a cycle of a task is told or runs changed.
+
 """
 
-FRAMEWORK_VERSION = "0.42.0"
+FRAMEWORK_VERSION = "0.42.1"
 
 __all__ = ["FRAMEWORK_VERSION"]

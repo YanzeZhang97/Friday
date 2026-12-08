@@ -1,4 +1,4 @@
-"""A sequence of learning tasks on one library (framework 0.41.0): the pool, the families, the draw, the choice, the uptake."""
+"""A sequence of learning tasks on one library (framework 0.41.0 on): the pool, the draw, the choice, the uptake."""
 
 from __future__ import annotations
 
@@ -76,11 +76,20 @@ def test_the_first_task_is_drawn_from_the_distinct_instructions_and_its_scene_ap
     assert {sequence.first_task(tasks, seed=seed, instance_seed=other)["task_id"] for other in range(60)} == set(listed["take the first"])
 
 
+def test_the_task_that_stands_for_an_instruction_is_the_only_one_or_the_one_the_registered_seed_draws():
+    assert sequence.instance_of([7], 123) == 7
+    assert sequence.instance_of([9, 4, 6], 5) == sequence.instance_of([4, 6, 9, 9], 5) == sequence.draw([4, 6, 9], 5)
+    assert {sequence.instance_of([4, 6, 9], seed) for seed in range(60)} == {4, 6, 9}
+    # The first task's scene and the scene of a later instruction are settled by the same rule.
+    tasks = [{"id": 1, "language": "a"}, {"id": 2, "language": "b"}, {"id": 3, "language": "b"}]
+    assert all(sequence.first_task(tasks, seed=seed, instance_seed=8)["task_id"] in (1, sequence.instance_of([2, 3], 8)) for seed in range(20))
+
+
 def test_the_dimensions_of_a_comparison_are_the_users_and_the_choice_is_told_them():
     assert sequence.DIMENSIONS == ("the requested goal relation or final state", "the object being manipulated", "the functional role of the target or fixture", "any additional outcome explicitly required", "the scene")
     text = sequence.choice_text(version="L1", allowance_tokens=400_000)
     assert all(line in text for line in sequence.DIMENSIONS) and sequence.PREFERENCE in text and "`L1`" in text and "nothing of your comparison or your reasons" in text and "400,000" in text
-    assert "family" not in text
+    assert "family" not in text and "the scene is not yours to choose" in text
 
 
 def test_a_choice_names_a_task_that_is_left_what_it_preserves_and_changes_and_the_alternatives_it_weighed():
