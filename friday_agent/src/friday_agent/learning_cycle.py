@@ -2437,6 +2437,9 @@ STEPS = (
     # before anything is verified, its reviews of earlier entries, the outcome it states of a round's verification, what the
     # host records of an entry from the runs, the version that is offered next, and what a part says it takes from the library.
     "ranking_frozen", "reviews_recorded", "outcome_recorded", "evidence_recorded", "library_offered", "reuse_recorded", "uses_read",
+    # Framework 0.42.2: an idea without code that comes after the first hand-over of a round, the Curator's dated notes, and
+    # what a later session does with either.
+    "idea_recorded", "note_recorded", "note_nominated", "idea_implemented", "idea_entered", "hand_over_retaken",
 )
 
 

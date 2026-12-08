@@ -135,6 +135,11 @@ scene and the library, and nothing of your comparison or your reasons.
 This session may use {allowance:,} tokens; a session that reaches that is stopped, and what `/work/out` holds then is
 what is taken.
 """
+# Framework 0.42.2 (the user, 2026-12-04, PROJECT.md D99: "Keep them out of Actor workspaces and task-selection sessions"): with
+# the term `late_ideas` the session that chooses is given the candidates that have code, and no idea without code or note.
+CHOICE_FRONTIER_OLD = "- `frontier.md`: every candidate put forward for the library so far, with what was predicted of it, its code and\n  versions, what each task did with it, and the evidence for it.\n"
+CHOICE_FRONTIER_NEW = "- `frontier.md`: every candidate put forward for the library so far that has code, with what was predicted of it, its\n  code and versions, what each task did with it, and the evidence for it.\n"
+SEQUENCE_ADDENDUM_TERMS = ("identity_rule", "late_ideas")
 CHOICE_SYSTEM = (
     "You maintain the skill library that Friday, a robot manipulation agent, shares between its tasks. You work offline: you read "
     "what is in /work and write what you decide. You have file tools only and cannot run code. Everything you may use is in /work; "
@@ -239,8 +244,13 @@ def task_name(task_id: int) -> str:
 
 
 # ----------------------------------------------------------------------------------- the choice of the next task
-def choice_text(*, version: str, allowance_tokens: int) -> str:
-    return CHOICE_TEXT.format(version=version, file=CHOICE_FILE, allowance=int(allowance_tokens), dimensions="\n".join(f"- {line};" for line in DIMENSIONS).rstrip(";") + ".", preference=PREFERENCE)
+def choice_text(*, version: str, allowance_tokens: int, with_code_only: bool = False) -> str:
+    text = CHOICE_TEXT.format(version=version, file=CHOICE_FILE, allowance=int(allowance_tokens), dimensions="\n".join(f"- {line};" for line in DIMENSIONS).rstrip(";") + ".", preference=PREFERENCE)
+    if with_code_only:
+        if text.count(CHOICE_FRONTIER_OLD) != 1:
+            raise ValueError("the text of a choice does not hold the sentence on `frontier.md` once")
+        text = text.replace(CHOICE_FRONTIER_OLD, CHOICE_FRONTIER_NEW)
+    return text
 
 
 def tasks_text(left: Listed[Mapping[str, Any]], learned: Listed[Mapping[str, Any]] = ()) -> str:
@@ -309,7 +319,14 @@ class Sequence:
 
     # ------------------------------------------------------------------------------- places and records
     def reg(self) -> dict[str, Any]:
-        return json.loads(self.registration.read_text(encoding="utf-8"))
+        """The registration, with the terms an addendum beside it adds (framework 0.42.2: :data:`SEQUENCE_ADDENDUM_TERMS`; an addendum replaces none)."""
+        registered = json.loads(self.registration.read_text(encoding="utf-8"))
+        for path in sorted(self.registration.parent.glob(self.registration.stem + ".addendum-*.json")):
+            for key, value in (json.loads(path.read_text(encoding="utf-8")).get("terms") or {}).items():
+                if key not in SEQUENCE_ADDENDUM_TERMS or key in registered:
+                    raise Refused(f"{path.name} adds the term `{key}`: an addendum adds one of {list(SEQUENCE_ADDENDUM_TERMS)} that the registration does not hold, and replaces none")
+                registered[key] = value
+        return registered
 
     def where(self) -> Any:
         from friday_agent.rehearsal import places
@@ -468,6 +485,8 @@ class Sequence:
         }
         record = cycle_host.host_record(scripts=told["host_scripts"], world=self.world_file)
         told["host"] = {key: record[key] for key in ("sha256", "framework_version", "framework_sources_sha256", "driver", "scripts", "simulator_adapter", "host_plans") if key in record}
+        # Framework 0.42.2: the terms an addendum added to the sequence hold for every cycle that is registered after it.
+        told.update({key: registered[key] for key in SEQUENCE_ADDENDUM_TERMS if key in registered})
         path = self.host / f"registration-{tag}.json"
         if path.exists():
             raise Refused(f"{path.name} exists: the registration of a cycle is written once")
@@ -587,11 +606,13 @@ class Sequence:
         from friday_agent import cycle_four
 
         (workspace / LIBRARY_SCOPE_FILE).write_text(cycle.scope_text({**told, "published": version}), encoding="utf-8")
-        (workspace / cycle_four.FRONTIER_FILE).write_text(cycle_four.frontier_text(cycle.frontier()["entries"], languages={item["name"]: item["language"] for item in state["tasks"]}), encoding="utf-8")
-        (workspace / "history.md").write_text(cycle.history(told)["text"], encoding="utf-8")
+        code_only = registered.get("late_ideas") is True
+        frontier = cycle.frontier()
+        (workspace / cycle_four.FRONTIER_FILE).write_text(cycle_four.frontier_text(frontier["entries"], languages={item["name"]: item["language"] for item in state["tasks"]}, for_choice=code_only), encoding="utf-8")
+        (workspace / "history.md").write_text(cycle.history(told, summaries=not code_only)["text"], encoding="utf-8")
         (workspace / "tasks.md").write_text(tasks_text(left, self.learned(state)), encoding="utf-8")
         allowance = int(registered["terms"]["allowances_tokens"]["choice"])
-        text = choice_text(version=version, allowance_tokens=allowance)
+        text = choice_text(version=version, allowance_tokens=allowance, with_code_only=code_only)
         if corrects:
             refusals = json.loads((self.dir / "choices" / f"{corrects}.refusals.json").read_text(encoding="utf-8"))
             text = text.rstrip("\n") + "\n\n## What the host refused\n\nYour last choice was refused. The refusals, as texts about your file:\n\n" + "".join(f"- {line}\n" for line in refusals)
@@ -600,10 +621,16 @@ class Sequence:
         if found:
             shutil.rmtree(workspace)
             raise Refused("the workspace of the choice would hold what it may not: " + "; ".join(found[:6]))
+        # Framework 0.42.2: what the host's own records hold of the ideas without code and of the notes is not given (above).
+        # What a role wrote elsewhere in its own words is not rewritten: where a file of the workspace holds the name of
+        # such an idea, the host says so in its record of the session.
+        kept_out = sorted({entry["name"] for entry in frontier["entries"].values() if cycle_four.idea_only(entry)} | {str(note["words"].get("name")) for note in frontier.get("notes") or ()}) if code_only else []
+        named = sorted({f"{name}: {path.relative_to(workspace)}" for name in kept_out for path in workspace.rglob("*") if path.is_file() and path.suffix in (".md", ".py", ".json") and name in path.read_text(encoding="utf-8", errors="ignore")})
         handed = {
             "session": session, "role": "curator", "scope": "choice_of_the_next_task_of_a_sequence", "trigger": "next_task", "version": version, "left": [task_name(task["id"]) for task in left],
             "allowance_tokens": allowance, "session_prompts": {"system": CHOICE_SYSTEM, "prompt": learning_cycle.PROMPT}, "framework_version": friday_agent.FRAMEWORK_VERSION,
             "workspace": str(workspace), "time": time.time(), "files": learning_cycle._close(workspace), "corrects": corrects,
+            **({"ideas_and_notes_kept_out": kept_out, "names_of_them_in_a_file_a_role_wrote": named} if code_only else {}),
         }
         development._private_json(session_dir / "handover.json", handed)
         state["open_choice"] = {"session": session, "after": last["name"], "left": handed["left"], "corrects": corrects}
@@ -691,7 +718,8 @@ def main(arguments: Listed[str] | None = None) -> int:
     if step is None or options.step.startswith("_") or options.step in ("reg", "where", "load", "save", "log", "entries", "cycle_of", "sheet", "left", "learned", "choice_due"):
         parser.error(f"{options.step} is no step of a sequence")
     try:
-        told = step(*options.arguments)
+        with library.identity_rule(made.reg().get("identity_rule", library.IDENTITY_RULES[0])):
+            told = step(*options.arguments)
     except Refused as refused:
         print(json.dumps({"refused": str(refused)}, indent=1))
         return 2

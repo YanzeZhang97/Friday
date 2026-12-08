@@ -44,7 +44,9 @@ REGISTRATION_FILE = "registration.json"  # the host's record beside a registered
 
 # Framework 0.39.0: the terms an addendum beside a registration may add to it. An addendum replaces no term: the registration
 # stays as it was registered, and what it does not hold is read from the addendum that adds it.
-ADDENDUM_TERMS = ("revision_after_checks", "return_to_the_curator", "recovered_hand_overs", "stop_safety_tokens")
+# Framework 0.42.2 adds two (the user, 2026-12-04, PROJECT.md D99): `identity_rule` (:data:`friday_agent.library.IDENTITY_RULES`) and
+# `late_ideas` (a return may add ideas without code; dated notes; the nomination of a note).
+ADDENDUM_TERMS = ("revision_after_checks", "return_to_the_curator", "recovered_hand_overs", "stop_safety_tokens", "identity_rule", "late_ideas")
 
 
 class Refused(Exception):
@@ -196,6 +198,19 @@ class Core:
         enters the library. It builds on the third.
         """
         return int(self.reg().get("cycle_harness", 1)) >= 4
+
+    @property
+    def identity_rule(self) -> str:
+        """The rule by which the identity of code is told in this cycle (framework 0.42.2; :func:`friday_agent.library.identity_rule`): what the registration, or an addendum of it, says, and the rule of 0.39.0 when it says nothing."""
+        rule = self.reg().get("identity_rule", library.IDENTITY_RULES[0])
+        if rule not in library.IDENTITY_RULES:
+            raise Refused(f"`identity_rule` of the registration is one of {list(library.IDENTITY_RULES)}, not {rule!r}")
+        return rule
+
+    @property
+    def late_ideas(self) -> bool:
+        """Whether a return of the Curator may add ideas without code, and the frontier keeps dated notes (framework 0.42.2; the user, 2026-12-04, PROJECT.md D99)."""
+        return self.fourth and self.reg().get("late_ideas") is True
 
     def pilot_terms(self) -> dict[str, Any]:
         """The limits of the fourth version as registered (``pilot``), with the user's numbers where the registration names none."""
@@ -1074,7 +1089,9 @@ class Core:
         for each version in each task." One entry for each candidate, under an ID that stays with it.
         """
         path = self.library / "frontier.json"
-        return json.loads(path.read_text(encoding="utf-8")) if path.is_file() else {"entries": {}}
+        told = json.loads(path.read_text(encoding="utf-8")) if path.is_file() else {"entries": {}}
+        told.setdefault("notes", [])      # framework 0.42.2: the Curator's dated notes, ideas kept beside the entries
+        return told
 
     def frontier_save(self, told: Mapping[str, Any]) -> None:
         path = self.library / "frontier.json"

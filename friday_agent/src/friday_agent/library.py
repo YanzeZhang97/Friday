@@ -34,13 +34,14 @@ every predicted effect confirmed).
 from __future__ import annotations
 
 import ast
+import contextlib
 import hashlib
 import json
 import os
 import re
 import shutil
 import time
-from collections.abc import Mapping, Sequence
+from collections.abc import Iterator, Mapping, Sequence
 from pathlib import Path
 from typing import Any
 
@@ -93,6 +94,33 @@ def _names(node: ast.AST) -> set[str]:
     return {item.id for item in ast.walk(node) if isinstance(item, ast.Name)}
 
 
+# Framework 0.42.2 (the user, 2026-12-04, PROJECT.md D99): which assignments of a literal count for the identity of code in the
+# file that holds it. `all` is the rule of 0.39.0 and the default: every one of them. `named`: one counts only when the code
+# reached, or a statement that counts, names what it binds, which is the rule 0.39.0 already has for the other files of a
+# package. With `all`, a constant added to a file for a new function changed the identity of every function of that file,
+# although nothing those functions read had changed. A cycle says in its registration which rule it runs with, and the host
+# enters it for the length of a step (:func:`identity_rule`); nothing else changes the rule.
+IDENTITY_RULES = ("all", "named")
+_OWN_LITERALS = IDENTITY_RULES[0]
+
+
+@contextlib.contextmanager
+def identity_rule(own_literals: str) -> Iterator[None]:
+    """For the length of the block, the identity of code counts the assignments of a literal in a function's own file by this rule."""
+    global _OWN_LITERALS
+    if own_literals not in IDENTITY_RULES:
+        raise ValueError(f"the rule of an identity is one of {list(IDENTITY_RULES)}, not {own_literals!r}")
+    before, _OWN_LITERALS = _OWN_LITERALS, own_literals
+    try:
+        yield
+    finally:
+        _OWN_LITERALS = before
+
+
+def identity_rule_now() -> str:
+    return _OWN_LITERALS
+
+
 def _identity(package_dir: Path | str, roots: Sequence[str]) -> tuple[dict[str, str], list[str], dict[str, Any]]:
     """What the identity of code of a package covers, from the functions it starts at (``roots``). Static.
 
@@ -128,14 +156,17 @@ def _identity(package_dir: Path | str, roots: Sequence[str]) -> tuple[dict[str, 
         reached[name] = ast.dump(functions[name])
         waiting += [node.id for node in ast.walk(functions[name]) if isinstance(node, ast.Name) and node.id in functions and node.id not in reached]
     home = {where[name] for name in reached}
-    counted: list[tuple[str, ast.stmt]] = [(path, node) for path, nodes in statements.items() if path in home for node in nodes]
+    # With the rule `named` (framework 0.42.2) an assignment of a literal to names in a file that holds a function reached is
+    # weighed like one of any other file: it counts when what it binds is named. Every other statement of such a file counts.
+    weighed = (lambda node: bool(_plain(node))) if _OWN_LITERALS == "named" else (lambda node: False)
+    counted: list[tuple[str, ast.stmt]] = [(path, node) for path, nodes in statements.items() if path in home for node in nodes if not weighed(node)]
     needed: set[str] = set()
     for name in reached:
         needed |= _names(functions[name])
     for _path, node in counted:
         needed |= _names(node)
     review: list[dict[str, Any]] = []
-    left = [(path, node) for path, nodes in statements.items() if path not in home for node in nodes]
+    left = [(path, node) for path, nodes in statements.items() for node in nodes if path not in home or weighed(node)]
     changed = True
     while changed:
         changed = False
@@ -144,9 +175,10 @@ def _identity(package_dir: Path | str, roots: Sequence[str]) -> tuple[dict[str, 
             bound = _plain(node)
             if bound is not None and not (bound & needed):
                 continue
-            review.append({"file": path, "line": node.lineno, "kind": "uncertain" if bound is None else "depends_on",
-                           "why": "a statement that is not an assignment of a literal to names: what it does to the rest of the package is not read" if bound is None
-                           else f"it binds {', '.join(sorted(bound & needed))}, which the code reached names"})
+            if path not in home:
+                review.append({"file": path, "line": node.lineno, "kind": "uncertain" if bound is None else "depends_on",
+                               "why": "a statement that is not an assignment of a literal to names: what it does to the rest of the package is not read" if bound is None
+                               else f"it binds {', '.join(sorted(bound & needed))}, which the code reached names"})
             left.remove(item)
             counted.append(item)
             needed |= _names(node)
@@ -154,6 +186,7 @@ def _identity(package_dir: Path | str, roots: Sequence[str]) -> tuple[dict[str, 
     told = {
         "files_with_a_function_reached": sorted(home), "files_with_none": sorted(set(statements) - home),
         "statements_counted": len(counted), "statements_left_out": len(left), "left_out_by_file": {path: sum(1 for other, _node in left if other == path) for path in sorted(set(statements) - home)},
+        **({"rule_for_literals_of_a_function_s_own_file": "named", "left_out_of_files_with_a_function_reached": {path: sum(1 for other, _node in left if other == path) for path in sorted(home) if any(other == path for other, _node in left)}} if _OWN_LITERALS == "named" else {}),
         "counted_from_files_with_no_function_reached": sorted(review, key=lambda item: (item["file"], item["line"])),
         # A function a counted statement names and no function reached reads (a table of functions, say) is not followed: its
         # source is no part of the identity. The rule has been so since framework 0.30.0; it is told here for a reader.

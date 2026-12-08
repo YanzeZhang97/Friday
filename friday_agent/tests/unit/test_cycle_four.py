@@ -412,3 +412,96 @@ def test_the_record_of_the_fourth_version_holds_the_users_numbers():
     assert record["limits"] == {"first_revisions": 3, "questions": 2, "challenge_revisions": 2, "candidates": 3, "repairs": 1, "retests_of_an_open_question": 1, "corrections_of_a_refused_hand_over": 1}
     assert record["outcomes"] == ["supported", "attribution_unresolved", "defect", "no_supported_repair"] and record["evidence"] == ["verified", "check_failed", "unverified", "execution_undetermined"]
     assert set(cycle_four.TRIGGER_WORDS) <= set(learning_cycle.CURATOR_TRIGGERS)
+
+
+# ----------------------------------------------------------------------------------- framework 0.42.2: late ideas, dated notes, the identity of code
+def test_an_idea_without_code_may_follow_the_frozen_candidates_only_where_a_late_idea_may():
+    frozen = {"names": ["steady-hold", "rest-check"], "ranking": ["steady-hold"]}
+    check = lambda handed, **more: cycle_four.candidates_refusals(handed, records=["r1"], callable_names=["hold_steady"], known={}, frozen=frozen, **more)  # noqa: E731
+    later = _handed(candidates=[*_handed()["candidates"], _candidate("seen-in-the-runs", kind="check", callable=None)])
+    assert any("stay as your first hand-over" in line for line in check(later))                       # as before, where the registration does not say so
+    assert check(later, late=True) == []
+    # More than the task may put forward is no refusal: what is beyond it is kept as a note.
+    assert check(_handed(candidates=[*_handed()["candidates"], *[_candidate(f"idea-{n}", callable=None) for n in range(3)]]), late=True) == []
+    assert any("an idea without code" in line for line in check(_handed(candidates=[*_handed()["candidates"], _candidate("with-code")]), late=True))
+    assert any("stay as your first hand-over" in line and "may be added after them" in line for line in check(_handed(candidates=[_candidate("seen-in-the-runs", callable=None), *_handed()["candidates"]]), late=True))
+    assert any("stay as your first hand-over" in line for line in check({**later, "ranking": ["seen-in-the-runs"]}, late=True))
+
+
+def test_a_dated_note_is_put_forward_in_a_first_hand_over_and_an_earlier_idea_is_given_code_under_its_id():
+    known = {"t01-c2": {"open": True, "callable": None}}
+    review = {"id": "t01-c2", "need_arose": "yes", "implementation_ran": "no", "caller_relied": "no", "independently_confirmed": "undetermined", "why": "w", "non_use": "open"}
+    check = lambda handed, **more: cycle_four.candidates_refusals(handed, records=["r1"], callable_names=["hold_steady", "rest"], known=known, late=True, notes=["t01-n1"], **more)  # noqa: E731
+    handed = _handed(candidates=[_candidate("from-a-note", **{"from_note": "t01-n1"})], ranking=["from-a-note", "t01-c2"], reviews=[review], implements={"t01-c2": "rest"})
+    assert check(handed) == []
+    assert any("`from_note`" in line for line in check({**handed, "candidates": [_candidate("from-a-note", **{"from_note": "t01-n9"})]}))
+    assert any("`from_note`" in line for line in check({**handed, "candidates": [_candidate("a", **{"from_note": "t01-n1"}), _candidate("b", **{"from_note": "t01-n1"})], "ranking": []}))
+    assert any("`implements`" in line for line in check({**handed, "implements": {"t01-c2": "not_in_the_package"}}))
+    assert any("`implements`" in line for line in check({**handed, "implements": {"t01-c9": "rest"}}))
+    # Neither is open to a hand-over after the first of a round, nor where the registration does not say `late_ideas`.
+    frozen = {"names": ["from-a-note"], "ranking": ["from-a-note", "t01-c2"]}
+    assert any("`from_note`" in line for line in check(handed, frozen=frozen)) and any("`implements`" in line for line in check(handed, frozen=frozen))
+    assert any("`from_note`" in line for line in cycle_four.candidates_refusals(handed, records=["r1"], callable_names=["hold_steady", "rest"], known=known))
+    # The item that is verified takes its code from `implements` (the driver gives it with the entries' own).
+    assert cycle_four.verification_refusals({"checks": [{"id": "a", "skill": "rest", "route": "evaluator"}], "adaptations": [{"task": "t02"}]}, item="t01-c2", callable_of={"t01-c2": "rest"}) == []
+
+
+def test_the_curator_is_told_of_late_ideas_and_notes_only_where_the_registration_says_so():
+    told = {"candidates": 3, "earlier": True, "second": None, "repair_left": True}
+    plain, late = cycle_four.curator_text(_curator(), told), cycle_four.curator_text(_curator(), {**told, "late": True})
+    assert "An idea that comes late" not in plain and plain == cycle_four.curator_text(_curator(), {**told, "late": False})
+    assert "### An idea that comes late, and your dated notes" in late and '`"from_note": the note\'s ID`' in late and "`implements`" in late and "unverified idea without code" in late
+    assert late.index("### An idea that comes late") < late.index("### When the runs come back") and late.replace(cycle_four.CURATOR_LATE.format(candidates=3, frontier=cycle_four.FRONTIER_FILE), "") == plain
+
+
+def test_the_frontier_tells_a_late_idea_and_the_notes_to_the_curator_and_neither_to_the_choice_of_a_task():
+    idea = {"id": "t01-c2", "name": "seen-late", "kind": "check", "task": "t01", "session": "0105", "proposed_with_library": "L0", "prediction": {"when_needed": "when it is needed", "responsibility": "r", "caller_decides": "c", "records": ["r1"]},
+            "callable": None, "versions": [], "evidence": {}, "uses": {}, "reviews": [], "rounds": [], "withdrawn": None, "proposed_at": 1_796_000_000.0, "entered_at": 1_796_003_600.0, "late": {"session": "0105", "after": "0101"}}
+    code = {**idea, "id": "t01-c1", "name": "steady-hold", "kind": "operation", "callable": "hold", "versions": [{"library": "L1", "name": "hold", "file": "steady.py", "is": "a function", "implementation_sha256": "a" * 64, "depends_on": []}],
+            "prediction": {**idea["prediction"], "when_needed": "when a thing is set down"}}
+    code.pop("late")
+    note = {"id": "t01-n1", "task": "t01", "session": "0105", "proposed_at": 1_796_000_000.0, "entered_at": 1_796_000_000.0, "nominated_as": None,
+            "words": {"name": "kept-as-a-note", "kind": "precondition", "when_needed": "before a release", "responsibility": "r", "caller_decides": "c", "records": ["r1"]}}
+    entries = {"t01-c1": code, "t01-c2": idea}
+    assert cycle_four.idea_only(idea) and not cycle_four.idea_only(code)
+    for_curator = cycle_four.frontier_text(entries, languages={"t01": "Put the thing there"}, notes=[note])
+    assert "an unverified idea without code that came late: proposed in session 0105 on " in for_curator and "entered on the frontier on " in for_curator and "It is in no ranking of that round" in for_curator
+    assert "# Your dated notes" in for_curator and "## `t01-n1`: kept-as-a-note (precondition)" in for_curator and "before a release" in for_curator
+    for_choice = cycle_four.frontier_text(entries, languages={"t01": "Put the thing there"}, notes=[note], for_choice=True)
+    assert "## `t01-c1`: steady-hold (operation)" in for_choice and "seen-late" not in for_choice and "kept-as-a-note" not in for_choice and "when it is needed" not in for_choice and "dated notes" not in for_choice
+    assert "No candidate with code has been put forward yet." in cycle_four.frontier_text({"t01-c2": idea}, languages={}, notes=[note], for_choice=True)
+    # Without notes and without a late idea the text is what it was.
+    assert "dated notes" not in cycle_four.frontier_text({"t01-c1": code}, languages={"t01": "x"}) and "came late" not in cycle_four.frontier_text({"t01-c1": code}, languages={"t01": "x"})
+
+
+def _package(tmp_path: Path, name: str, source: str) -> Path:
+    package = tmp_path / name
+    package.mkdir()
+    (package / "library.py").write_text(source, encoding="utf-8")
+    (package / "skill_model.json").write_text(json.dumps({"schema": 1, "skills": []}), encoding="utf-8")
+    (package / "README.md").write_text("# A library\n", encoding="utf-8")
+    (package / "package.json").write_text(json.dumps({"schema": 1, "name": name, "files": ["library.py"]}), encoding="utf-8")
+    return package
+
+
+def test_a_constant_a_function_does_not_name_leaves_its_identity_by_the_rule_named_and_changes_it_by_the_rule_of_before(tmp_path):
+    from friday_agent import library
+
+    first = "import math\nLIB_A = 0.5\n\n\ndef lib_one(x):\n    return math.floor(x) + LIB_A\n"
+    added = first + "LIB_B = 0.25\n\n\ndef lib_two(x):\n    return lib_one(x) + LIB_B\n"
+    changed = added.replace("LIB_A = 0.5", "LIB_A = 0.75")
+    one, two, three = _package(tmp_path, "one", first), _package(tmp_path, "two", added), _package(tmp_path, "three", changed)
+    assert library.identity_rule_now() == "all" and library.function_sha256(one, "lib_one") != library.function_sha256(two, "lib_one")      # the rule of 0.39.0, and the default
+    with library.identity_rule("named"):
+        assert library.identity_rule_now() == "named"
+        assert library.function_sha256(one, "lib_one") == library.function_sha256(two, "lib_one")          # a constant of another function, added beside it
+        assert library.function_sha256(two, "lib_one") != library.function_sha256(three, "lib_one")        # a constant it names, changed
+        assert library.function_sha256(two, "lib_two") != library.function_sha256(three, "lib_two")        # and what reaches it changes with it
+        assert library.entry_identity(one, "lib_one") == library.function_sha256(one, "lib_one")
+        named = library.function_sha256(one, "lib_one")
+    # Where every constant of the file is named, the two rules tell the same identity: what is on record stays what it was.
+    assert library.identity_rule_now() == "all" and library.function_sha256(one, "lib_one") == named
+    with pytest.raises(ValueError):
+        with library.identity_rule("some other rule"):
+            pass
+    assert library.identity_rule_now() == "all"

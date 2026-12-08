@@ -152,7 +152,7 @@ same development starts (`checks`, route `evaluator`, with the published version
 of this hand-over is about that item). When two tasks hold corresponding code of their own, name both: each gets a
 copy, and both copies call the one frozen implementation. Reading the records you were given, and recording what a
 task did with an entry, verify nothing actively and use no check.
-{second}
+{second}{late}
 ### When the runs come back
 
 Say `"outcome"`, one of {outcomes}, and for each task whose copy ran, in its item of `consolidation`: `"relied"`,
@@ -183,6 +183,23 @@ CURATOR_REVIEWS = (
     "  work, say in `why` what that code does differently: it may show where the interface of the entry has to change. The\n"
     "  host's own reading of what the task's program calls, what it made from an entry and which runs reached one is in\n"
     "  `{frontier}`. A review verifies nothing actively and uses no check.\n"
+)
+# Framework 0.42.2 (the user, 2026-12-04, PROJECT.md D99): an idea that comes after the first hand-over of a round, the dated
+# notes, and what a later session may do with either. Told to a session only when the registration says `late_ideas`.
+CURATOR_LATE = (
+    "\n### An idea that comes late, and your dated notes\n\n"
+    "What the runs of a round show may give you an idea you did not have at its first hand-over. In a hand-over after the\n"
+    "first of a round you may add to `candidates`, after the candidates of your first hand-over as they were, ideas without\n"
+    "code (`\"callable\": null`), each backed by records you were given. While this task has put forward fewer than\n"
+    "{candidates} candidates, an added idea is put on the frontier under an ID of this task and counts as one of them; beyond\n"
+    "that it is kept as a dated note of yours. Either way it is recorded in your words, with when you proposed it, as an\n"
+    "unverified idea without code. The ranking, the item that was verified and what its runs showed stay as they are.\n\n"
+    "`{frontier}` also holds your dated notes. When records of this task support an idea that was kept as a note, you may\n"
+    "put it forward formally in the first hand-over of a round: give the candidate `\"from_note\": the note's ID` beside\n"
+    "the records that support it now; it counts as one of this task's {candidates} new candidates. An earlier idea that has\n"
+    "an ID keeps it and uses none of them: rank it by its ID, and when it is to be verified, name its code in\n"
+    "`implements`, a mapping from the ID to the function or the skill of `/work/out/package/` that implements it. No\n"
+    "session that prepares a task and no session that chooses the next task is given an idea without code or a note.\n"
 )
 CURATOR_SECOND = (
     "\nThe first item of your ranking was verified and its claim did not hold: {why}. This session is opened for the second\n"
@@ -244,6 +261,7 @@ def record() -> dict[str, Any]:
             "proposer_section": digest(PROPOSER_SECTION), "proposer_open": digest(PROPOSER_OPEN), "curator_section": digest(CURATOR_SECTION), "curator_reviews": digest(CURATOR_REVIEWS), "curator_second": digest(CURATOR_SECOND),
             "curator_repair": digest(CURATOR_REPAIR), "curator_no_repair": digest(CURATOR_NO_REPAIR), "curator_decision": digest(CURATOR_DECISION), "by_rule": digest(quality_feedback.by_rule_text()),
             "triggers": digest("\n".join(f"{name}: {text}" for name, text in sorted(TRIGGER_WORDS.items()))), "scope_of_nothing": digest(scope_text(())),
+            "curator_late": digest(CURATOR_LATE),     # framework 0.42.2; told only with the term `late_ideas`
         },
     }
 
@@ -279,7 +297,9 @@ def curator_text(text: str, told: Mapping[str, Any]) -> str:
 
     ``told``: ``candidates`` (how many new ones a task may put forward), ``earlier`` (whether the frontier holds
     entries of earlier tasks, which the session reviews), ``second`` (None, or ``{"why", "item"}`` for a session
-    opened on :data:`SECOND_TRIGGER`), ``repair_left`` (whether the one repair of the round is still to make).
+    opened on :data:`SECOND_TRIGGER`), ``repair_left`` (whether the one repair of the round is still to make),
+    ``late`` (framework 0.42.2: whether a hand-over after the first of a round may add ideas without code, and the
+    frontier keeps dated notes).
     """
     from friday_agent import cycle_three
 
@@ -291,7 +311,8 @@ def curator_text(text: str, told: Mapping[str, Any]) -> str:
     text = _DECISION_OLD.sub(lambda _match: CURATOR_DECISION, text)
     reviews = CURATOR_REVIEWS.format(frontier=FRONTIER_FILE, readings=list(READINGS)) if told.get("earlier") else ""
     second = CURATOR_SECOND.format(why=told["second"]["why"], item=f"`{told['second']['item']}`") if told.get("second") else ""
-    section = CURATOR_SECTION.format(candidates=int(told["candidates"]), kinds=list(CANDIDATE_KINDS), readings=list(READINGS), outcomes=list(OUTCOMES), frontier=FRONTIER_FILE, reviews=reviews, second=second)
+    late = CURATOR_LATE.format(candidates=int(told["candidates"]), frontier=FRONTIER_FILE) if told.get("late") else ""
+    section = CURATOR_SECTION.format(candidates=int(told["candidates"]), kinds=list(CANDIDATE_KINDS), readings=list(READINGS), outcomes=list(OUTCOMES), frontier=FRONTIER_FILE, reviews=reviews, second=second, late=late)
     text = _before(text, "- `invocations.md`:", f"- `{FRONTIER_FILE}`: the frontier of the library, as the host keeps it: every candidate put forward so far with what was\n  predicted of it, its code and versions, what each task did with it, and the evidence for it by task.\n", what="the frontier")
     return _before(text, "## How your proposal is used", section, what="the candidates of a task")
 
@@ -359,13 +380,18 @@ def proposal_refusals(handed: Any, *, skills: Sequence[str], open_questions: Seq
     return found
 
 
-def candidates_refusals(handed: Any, *, records: Sequence[str], callable_names: Sequence[str], known: Mapping[str, Mapping[str, Any]], limit: int = CANDIDATES, frozen: Mapping[str, Any] | None = None) -> list[str]:
+def candidates_refusals(handed: Any, *, records: Sequence[str], callable_names: Sequence[str], known: Mapping[str, Mapping[str, Any]], limit: int = CANDIDATES, frozen: Mapping[str, Any] | None = None,
+                        late: bool = False, notes: Sequence[str] = ()) -> list[str]:
     """Why the candidates, the reviews and the ranking of a Curator's hand-over cannot be taken; empty when they can.
 
     ``callable_names``: the functions and the shared skills of the package that is handed over; ``known``: the entries
     of the frontier of earlier tasks, by ID, each with ``open`` (whether a claim of it is still open) and
     ``callable``; ``frozen``: for a hand-over after the first of a round, the candidates and the ranking as the first
     froze them, which a later hand-over repeats as they are.
+
+    ``late`` (framework 0.42.2): a hand-over after the first of a round may add, after the candidates the first froze,
+    ideas without code; the first hand-over of a round may put forward one of ``notes`` (the IDs of the dated notes
+    that are not yet put forward) with ``from_note``, and may name the code of an earlier idea in ``implements``.
     """
     if not isinstance(handed, Mapping):
         return []
@@ -373,7 +399,8 @@ def candidates_refusals(handed: Any, *, records: Sequence[str], callable_names: 
     if not isinstance(listed, list) or not all(isinstance(item, Mapping) for item in listed):
         return [f"`candidates` is a list of at most {limit} mappings, empty when you put forward none"]
     found = []
-    if len(listed) > limit:
+    added = listed[len(frozen["names"]):] if (late and frozen is not None) else []
+    if len(listed) - len(added) > limit:
         found.append(f"`candidates` lists {len(listed)}: a task puts forward at most {limit} new ones")
     names = [item.get("name") for item in listed]
     for index, item in enumerate(listed):
@@ -390,6 +417,14 @@ def candidates_refusals(handed: Any, *, records: Sequence[str], callable_names: 
             found += [f"{name}: `records` names `{run}`, which is no run you were given" for run in named if run not in records]
         if "callable" not in item or not (item["callable"] is None or item["callable"] in callable_names):
             found.append(f"{name}: `callable` is the name of a function or of a skill of `/work/out/package/`, or null for an idea without code")
+        if "from_note" in item and (not late or frozen is not None or item["from_note"] not in notes or [other.get("from_note") for other in listed].count(item["from_note"]) != 1):
+            found.append(f"{name}: `from_note` is the ID of a dated note of `{FRONTIER_FILE}` that has not been put forward, named once, in the first hand-over of a round: {sorted(notes)}")
+    found += [f"candidate {len(listed) - len(added) + index + 1}: a candidate added after the first hand-over of a round is an idea without code (`\"callable\": null`)" for index, item in enumerate(added) if item.get("callable") is not None]
+    given = handed.get("implements")
+    if given is not None:
+        ideas = sorted(name for name, entry in known.items() if entry.get("callable") is None and entry.get("open"))
+        if not late or frozen is not None or not isinstance(given, Mapping) or not all(key in ideas and value in callable_names for key, value in given.items()):
+            found.append(f"`implements`, in the first hand-over of a round, maps the ID of an earlier idea without code ({ideas}) to the function or the skill of `/work/out/package/` that implements it")
     if known:
         reviews = handed.get("reviews")
         if not isinstance(reviews, list) or not all(isinstance(item, Mapping) for item in reviews):
@@ -411,8 +446,9 @@ def candidates_refusals(handed: Any, *, records: Sequence[str], callable_names: 
     if not isinstance(ranking, list) or not all(isinstance(name, str) for name in ranking) or len(set(ranking)) != len(ranking) or not set(ranking) <= rankable:
         found.append(f"`ranking` is a list, best first and each once, of your new candidates by name and of the earlier entries whose claims are open by ID: {sorted(rankable)}")
         return found
-    if frozen is not None and (ranking != list(frozen["ranking"]) or names != list(frozen["names"])):
-        found.append("`candidates` and `ranking` stay as your first hand-over of this round froze them: " + json_list(frozen["names"]) + " and " + json_list(frozen["ranking"]))
+    if frozen is not None and (ranking != list(frozen["ranking"]) or names[:len(names) - len(added)] != list(frozen["names"])):
+        found.append("`candidates` and `ranking` stay as your first hand-over of this round froze them: " + json_list(frozen["names"]) + " and " + json_list(frozen["ranking"])
+                     + ("; an idea without code may be added after them" if late else ""))
     if ranking:
         found += [f"`{key}` is a text that says something: it is put on record before anything is run" for key in ("why_first", "would_change") if not _text(handed.get(key))]
     return found
@@ -788,16 +824,38 @@ def uptake_of(program: str, declaration: Mapping[str, Any], package_dir: Any, *,
             "incorporated": sorted([*registered, *[name for name, told in functions.items() if told["reached_from_the_declaration"]]]), "derived": derived(program, sources)}
 
 
-def frontier_text(entries: Mapping[str, Mapping[str, Any]], *, languages: Mapping[str, str]) -> str:
+def _when(moment: Any) -> str:
+    import time
+
+    return time.strftime("%Y-%m-%d %H:%M:%S %Z", time.localtime(float(moment)))
+
+
+def idea_only(entry: Mapping[str, Any]) -> bool:
+    """Whether an entry of the frontier is an idea without code: it names none and no version of the library ever held any."""
+    return entry.get("callable") is None and not entry.get("versions")
+
+
+def frontier_text(entries: Mapping[str, Mapping[str, Any]], *, languages: Mapping[str, str], notes: Sequence[Mapping[str, Any]] = (), for_choice: bool = False) -> str:
     """``frontier.md`` for a session of the Curator: every candidate put forward so far, as the host's record holds it.
 
     What was predicted of it, its code and versions when it has any, what each task's own program did with it (the
     host's reading of the source, what the session said, which runs reached it), the evidence for each version in
     each task, and what earlier sessions of the Curator said of it. It adds no judgement of its own.
+
+    Framework 0.42.2 (the user, 2026-12-04, PROJECT.md D99): ``notes``, the Curator's dated notes, are told after the
+    entries; with ``for_choice``, for the session that chooses the next task, the ideas without code and the notes
+    are left out ("Keep them out of Actor workspaces and task-selection sessions").
     """
-    lines = ["# The frontier of the library", "", "Every candidate a session of the role that maintains the library has put forward, by its ID, as the host's record holds it.",
-             "Made from the hand-overs, the sources and the public records; it adds no judgement.", ""]
-    if not entries:
+    if for_choice:
+        entries = {name: entry for name, entry in entries.items() if not idea_only(entry)}
+        lines = ["# The frontier of the library", "", "Every candidate that has code, by its ID, as the host's record holds it: what a session of the role that maintains the library",
+                 "put forward with an entry of the library. Made from the hand-overs, the sources and the public records; it adds no judgement.", ""]
+        if not entries:
+            return "\n".join([*lines, "No candidate with code has been put forward yet.", ""])
+    else:
+        lines = ["# The frontier of the library", "", "Every candidate a session of the role that maintains the library has put forward, by its ID, as the host's record holds it.",
+                 "Made from the hand-overs, the sources and the public records; it adds no judgement.", ""]
+    if not entries and not (notes and not for_choice):
         return "\n".join([*lines, "No candidate has been put forward yet.", ""])
     for name, entry in sorted(entries.items()):
         lines += [f"## `{name}`: {entry['name']} ({entry['kind']})", "",
@@ -809,6 +867,13 @@ def frontier_text(entries: Mapping[str, Mapping[str, Any]], *, languages: Mappin
             lines.append(f"- its code was withdrawn from the library with version {entry['withdrawn']['library']} (session {entry['withdrawn']['session']}); the record stays.")
         if entry.get("callable") is None:
             lines.append("- code: none. It was put forward as an idea, and no session that prepares a task is given it.")
+        if entry.get("late"):
+            lines.append(f"- an unverified idea without code that came late: proposed in session {entry['late']['session']} on {_when(entry['proposed_at'])}, in a hand-over after the first of its round; "
+                         f"entered on the frontier on {_when(entry['entered_at'])}. It is in no ranking of that round, whose verification and results are as they were.")
+        if entry.get("from_note"):
+            lines.append(f"- put forward from the dated note `{entry['from_note']}`.")
+        if entry.get("implemented"):
+            lines.append(f"- it was given code in session {entry['implemented']['session']} (`{entry['implemented']['callable']}`), with the library at {entry['implemented']['library']}; it keeps its ID.")
         for version in entry.get("versions") or ():
             depends = ", ".join(f"`{item}`" for item in version["depends_on"]) or "nothing else of the library"
             lines.append(f"- code: `{version['name']}` ({version['is']}, `{version['file']}`), version `{version['implementation_sha256'][:12]}`, in the library since {version['library']}; it depends on: {depends}")
@@ -828,4 +893,16 @@ def frontier_text(entries: Mapping[str, Mapping[str, Any]], *, languages: Mappin
         for told in entry.get("rounds") or ():
             lines.append(f"- in the ranking of `{told['task']}` (session {told['session']}): place {told['place']}" + ("; verified actively" if told.get("verified_actively") else "") + (f"; outcome: {told['outcome']}" if told.get("outcome") else ""))
         lines.append("")
+    if notes and not for_choice:
+        lines += ["# Your dated notes", "", "Ideas without code that a session of yours proposed when its task had put forward its candidates already. They are unverified,",
+                  "they are in no ranking, and no session that prepares a task or chooses the next one is given them.", ""]
+        for note in notes:
+            words = note["words"]
+            lines += [f"## `{note['id']}`: {words.get('name')} ({words.get('kind')})", "",
+                      f"Proposed from the records of the task `{note['task']}` (\"{languages.get(note['task'], note['task'])}\"), in session {note['session']}, on {_when(note['proposed_at'])}; entered as a note on {_when(note['entered_at'])}.", "",
+                      f"- when a later caller might need it: {words.get('when_needed')}", f"- what it could take over: {words.get('responsibility')}", f"- what the caller would still decide: {words.get('caller_decides')}",
+                      f"- the records it rests on: {', '.join(f'`{run}`' for run in words.get('records') or ()) or 'none'}"]
+            if note.get("nominated_as"):
+                lines.append(f"- put forward formally as `{note['nominated_as']}` in session {note['nominated_in']}.")
+            lines.append("")
     return "\n".join(lines)

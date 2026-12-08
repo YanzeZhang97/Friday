@@ -128,3 +128,11 @@ def test_what_a_program_takes_from_its_library_is_read_from_its_source(tmp_path)
     # A program that defines the name itself does not take the library's function.
     own = cycle_four.uptake_of("def hold(steps):\n    return 1\n\n\ndef place_execute(binding):\n    return hold(5)\n", declaration, package, apart=("common.py",))
     assert own["functions_called"] == {} and own["incorporated"] == []
+
+
+def test_the_choice_of_a_task_is_told_that_its_frontier_holds_the_candidates_with_code_where_ideas_are_kept_out():
+    plain = sequence.choice_text(version="L1", allowance_tokens=400_000)
+    code_only = sequence.choice_text(version="L1", allowance_tokens=400_000, with_code_only=True)
+    assert sequence.CHOICE_FRONTIER_OLD in plain and sequence.CHOICE_FRONTIER_NEW not in plain
+    assert sequence.CHOICE_FRONTIER_NEW in code_only and code_only.replace(sequence.CHOICE_FRONTIER_NEW, sequence.CHOICE_FRONTIER_OLD) == plain
+    assert sequence.SEQUENCE_ADDENDUM_TERMS == ("identity_rule", "late_ideas")

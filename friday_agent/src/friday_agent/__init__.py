@@ -1741,8 +1741,29 @@ scene draws (:func:`friday_agent.sequence.instance_of`), as for the first
 task. Version 0.42.0 let the session name any task with the instruction.
 Nothing a cycle of a task is told or runs changed.
 
+Version 0.42.2 (2026-12-04) is what the user decided on two things the first
+two tasks of the sequence showed (PROJECT.md D99); a cycle runs with either
+only where its registration, or an addendum of it, says so:
+
+- **The identity of code** (``identity_rule: named``;
+  :func:`friday_agent.library.identity_rule`): in the file that holds a
+  function, an assignment of a literal counts for the function's identity
+  only when its code names what is bound. With the rule of 0.39.0, a
+  constant added beside a new function changed the identity of every
+  function of the file, and the host refused a hand-over for changing an
+  entry it had not changed. A hand-over refused so is taken again at the
+  user's word (:meth:`friday_agent.cycle_curation.Curation.curation_retake`).
+- **Ideas that come late, and dated notes** (``late_ideas``): a hand-over
+  after the first of a round may add ideas without code. One is entered on
+  the frontier while its task has put forward fewer candidates than it may,
+  and kept as a dated note of the Curator beyond that; a later session may
+  put a note forward formally or give an earlier idea code under its ID.
+  The frozen ranking, the item verified and its results stay as they were.
+  The session that chooses the next task is given neither, and no summary
+  of a hand-over.
+
 """
 
-FRAMEWORK_VERSION = "0.42.1"
+FRAMEWORK_VERSION = "0.42.2"
 
 __all__ = ["FRAMEWORK_VERSION"]

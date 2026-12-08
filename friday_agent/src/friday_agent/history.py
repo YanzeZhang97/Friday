@@ -216,7 +216,7 @@ def _yes(value: Any) -> str:
     return "-" if value is None else "yes" if value else "no"
 
 
-def text(history: Mapping[str, Any], *, tasks: Mapping[str, str], pairs: bool = True) -> str:
+def text(history: Mapping[str, Any], *, tasks: Mapping[str, str], pairs: bool = True, summaries: bool = True) -> str:
     """``history.md``: the structure of :func:`collect` as a text. ``tasks``: name to the instruction of each registered task."""
     lines = [
         "# The development history", "",
@@ -274,7 +274,9 @@ def text(history: Mapping[str, Any], *, tasks: Mapping[str, str], pairs: bool = 
     lines += ["", "## The candidates of the library", ""]
     for candidate in history["candidates"]:
         lines.append(f"### Candidate `{candidate['package']}` (the Curator's session {candidate['session']}, cycle {candidate['cycle']}): `{candidate['decision']}`")
-        lines += ["", f"- {candidate.get('summary')}"]
+        # Framework 0.42.2: a session that chooses the next task is given no summary of a hand-over, which may speak of ideas
+        # that have no code ("Keep them out of Actor workspaces and task-selection sessions").
+        lines += ["", f"- {candidate.get('summary')}"] if summaries else [""]
         for entry in candidate["entries"]:
             status = candidate["statuses"].get(entry["skill"]) or entry.get("status")
             lines.append(f"- Entry `{entry['skill']}` ({entry['change']}" + (f", {status}" if status else "") + ")" + (f": expected effect: {entry['expected_effect']} Scope: {entry.get('scope')}" if entry.get("expected_effect") else "."))

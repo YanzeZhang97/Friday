@@ -80,7 +80,7 @@ class Curation(Core):
                 "proposals": proposals, "curations": curations, "questions": questions, "packages": state.get("packages") or {},
                 "parts": [part for part in [(state.get("snapshots") or {}).get("start", {}).get("part"), *(state.get("parts_before") or ()), state.get("part")] if part]}
 
-    def history(self, state: Mapping[str, Any]) -> dict[str, Any]:
+    def history(self, state: Mapping[str, Any], *, summaries: bool = True) -> dict[str, Any]:
         """The development history a Curator is given (framework 0.33.0): this cycle and the cycles the registration names, oldest first.
 
         ``history_cycles`` of the registration lists the earlier cycles whose records are authorized (``dir`` below
@@ -113,7 +113,7 @@ class Curation(Core):
         for item in told["questions"]:
             if item["by"] == "proposer" and item.get("file"):
                 item["file"] = f"{item['cycle']}-{item['file']}"
-        text = development_history.text(told, tasks={name: task["language"] for name, task in registered["tasks"].items()})
+        text = development_history.text(told, tasks={name: task["language"] for name, task in registered["tasks"].items()}, summaries=summaries)
         return {"text": text, "proposals": proposals, "told": told}
 
     def proposal_words_given(self, state: Mapping[str, Any]) -> list[str]:
@@ -225,12 +225,15 @@ class Curation(Core):
                 book = self.pilot_book(state)
                 if not returning and step["trigger"] != cycle_four.SECOND_TRIGGER and not corrects:
                     self.frontier_uses(state)       # what the program of this task took from the library, read before the Curator reviews it
-                entries = self.frontier()["entries"]
+                frontier = self.frontier()
+                entries = frontier["entries"]
                 due = book.get("second_due") or {}
+                languages = {name: task["language"] for name, task in registered["tasks"].items()}
                 more["fourth"] = {"candidates": self.pilot_terms()["candidates"], "earlier": any(entry["task"] != self.task for entry in entries.values()),
                                   "second": {"why": due.get("why"), "item": due.get("item")} if step["trigger"] == cycle_four.SECOND_TRIGGER else None,
                                   "repair_left": not book.get("repair"), "library_scope": self.scope_text(state),
-                                  "frontier": cycle_four.frontier_text(entries, languages={name: task["language"] for name, task in registered["tasks"].items()})}
+                                  "frontier": cycle_four.frontier_text(entries, languages=languages, notes=frontier["notes"]) if self.late_ideas else cycle_four.frontier_text(entries, languages=languages),
+                                  **({"late": True} if self.late_ideas else {})}
         if returning:
             # Framework 0.39.0 (the user, 2026-12-03 00:54 CST, PROJECT.md D94): what a session that is returned results is given
             # beside them, as the registration (an addendum to it) says: the user's question, facts of the process, what the host
@@ -924,17 +927,21 @@ class Curation(Core):
         from friday_agent import cycle_four
 
         book = self.pilot_book(state)
-        entries = self.frontier()["entries"]
+        frontier = self.frontier()
+        entries = frontier["entries"]
+        late = self.late_ideas
         returned, second = bool(opened["returned"]), opened["trigger"] == cycle_four.SECOND_TRIGGER
         first_of_round = not returned and not second
         known = {key: {"open": not entry.get("withdrawn"), "callable": entry.get("callable")} for key, entry in entries.items() if entry["task"] != self.task}
         names_now = sorted({*skill_package.shared_entries(candidate_dir), *library.package_functions(candidate_dir)})
         round_ = book.get("round")
         frozen = None if (first_of_round or round_ is None) else {"names": round_["names"], "ranking": round_["ranking_as_handed"]}
-        refusals = cycle_four.candidates_refusals(handed, records=opened["records"], callable_names=names_now, known=known, limit=self.pilot_terms()["candidates"], frozen=frozen)
+        refusals = cycle_four.candidates_refusals(handed, records=opened["records"], callable_names=names_now, known=known, limit=self.pilot_terms()["candidates"], frozen=frozen,
+                                                  **({"late": True, "notes": [note["id"] for note in frontier["notes"] if not note.get("nominated_as")]} if late else {}))
         if refusals:
             return refusals
-        callable_of = {**{key: entry["callable"] for key, entry in known.items()}, **{item["name"]: item.get("callable") for item in handed["candidates"]}}
+        implements = dict(handed.get("implements") or {}) if late else {}
+        callable_of = {**{key: entry["callable"] for key, entry in known.items()}, **implements, **{item["name"]: item.get("callable") for item in handed["candidates"]}}
         ranking = list(handed["ranking"])
         if first_of_round:
             refusals += cycle_four.verification_refusals(handed, item=ranking[0] if ranking else None, callable_of=callable_of)
@@ -953,10 +960,153 @@ class Curation(Core):
             offered = self.offered(state)
             parent = {name: library.entry_identity(published_dir, name) for name in offered}
             candidate = {name: library.entry_identity(candidate_dir, name) for name in offered if name in names_now}
-            offers = sorted({*[name for name in offered if name in names_now], *[item["callable"] for item in handed["candidates"] if item.get("callable")]})
+            offers = sorted({*[name for name in offered if name in names_now], *[item["callable"] for item in handed["candidates"] if item.get("callable")], *implements.values()})
             reached = sorted({function for name in offers for function in library.reaches(candidate_dir, name)})
             refusals += cycle_four.package_refusals(parent=parent, candidate=candidate, reached=reached, defined=sorted(library.package_functions(candidate_dir)), entries=offers)
         return refusals
+
+    def curation_retake(self, session: str, word: str) -> dict[str, Any]:
+        """Take again, at the user's word, the hand-over of a session of the Curator that the host refused, as it was handed over (CPU; framework 0.42.2).
+
+        For a refusal that a rule of the host made and the hand-over did not deserve, once the rule is what the user
+        decided (2026-12-04, PROJECT.md D99: "Fix rule, re-take"). The session is the one the host refused last, no
+        session was opened since, and nothing else of the cycle's state has changed; the files are the ones the
+        session's own record lists, byte for byte. The refusals that were told stay on record; the hand-over is then
+        put to every check of :meth:`curation_take` as any hand-over is, and may be refused by them.
+        """
+        state = self.load()
+        if state.get("last_refused") != {"role": "curator", "session": session} or state.get("open_session") is not None:
+            raise Refused(f"{session} is not the session of the Curator the host refused last, or a session was opened since")
+        before = None
+        for path in sorted((self.cycle / "states").glob("state.*.json")):
+            told = json.loads(path.read_text(encoding="utf-8"))
+            if (told.get("open_session") or {}).get("session") == session and (told.get("open_session") or {}).get("role") == "curator":
+                before = told
+        if before is None:
+            raise Refused(f"no state of the cycle on record holds the open session {session}")
+        apart = ("open_session", "last_refused")
+        if {key: value for key, value in state.items() if key not in apart} != {key: value for key, value in before.items() if key not in apart}:
+            raise Refused(f"the state of the cycle changed since the hand-over of {session} was refused: it is not taken again")
+        listed = {item["path"]: item["sha256"] for item in json.loads((self.dev / session / "session.json").read_text(encoding="utf-8")).get("handed_over") or ()}
+        out = self.out_dir(session)
+        now = {str(path.relative_to(out)): hashlib.sha256(path.read_bytes()).hexdigest() for path in sorted(out.rglob("*")) if path.is_file()}
+        if not listed or any(now.get(name) != digest for name, digest in listed.items()):
+            raise Refused(f"the files of the hand-over of {session} are not the ones its session's record lists")
+        refusals = json.loads((self.cycle / "curation" / f"{session}.refusals.json").read_text(encoding="utf-8"))
+        state["open_session"] = before["open_session"]
+        if before.get("last_refused") is None:
+            state.pop("last_refused", None)
+        else:
+            state["last_refused"] = before["last_refused"]
+        self.save(state)
+        self.log().add("hand_over_retaken", chosen_by="user", session=session, refusals_told_before=refusals, files=len(listed), word=word, identity_rule=self.identity_rule,
+                       what="a hand-over the host refused is taken again as it was handed over, at the user's word; the refusals that were told stay on record, and every check of a hand-over is made again")
+        return {"retaken": session, "refusals_told_before": refusals, **self.curation_take(session)}
+
+    def late_ideas_take(self, frontier: dict[str, Any], round_: Mapping[str, Any], *, session: str, handed: Mapping[str, Any], published: str) -> list[dict[str, Any]]:
+        """Enter what a hand-over after the first of a round adds (framework 0.42.2; the user, 2026-12-04, PROJECT.md D99).
+
+        "If task 1 has room within its limit of three new candidates, give it a frontier ID and count it toward that
+        limit. If all three slots are filled, keep it in the dated Curator notes only. In either case, leave task 1's
+        frozen ranking, verification choice, and results unchanged." An idea without code that follows the candidates
+        the first hand-over froze is entered once, in the session's words: on the frontier under an ID of this task
+        while the task has put forward fewer candidates than it may, as a dated note beyond that. The reviews of
+        earlier entries that this task had not reviewed yet (an entry that was entered since) are entered with them.
+        """
+        import time
+
+        entries, log, limit = frontier["entries"], self.log(), self.pilot_terms()["candidates"]
+        recorded = {entry["name"] for entry in entries.values() if entry["task"] == self.task} | {note["words"].get("name") for note in frontier["notes"] if note["task"] == self.task}
+        made = []
+        for item in list(handed.get("candidates") or ())[len(round_["names"]):]:
+            if item.get("callable") is not None or item["name"] in recorded:
+                continue
+            words = {name: item.get(name) for name in ("name", "kind", "when_needed", "responsibility", "caller_decides", "records")}
+            mine = [key for key, entry in entries.items() if entry["task"] == self.task]
+            now = time.time()
+            if len(mine) < limit:
+                key = next(f"{self.task}-c{number}" for number in range(len(mine) + 1, len(mine) + limit + 2) if f"{self.task}-c{number}" not in entries)
+                entries[key] = {"id": key, "name": item["name"], "kind": item["kind"], "task": self.task, "language": self.reg()["learning_task"]["language"], "session": session, "proposed_at": now, "entered_at": now,
+                                "proposed_with_library": published, "prediction": {name: item[name] for name in ("when_needed", "responsibility", "caller_decides", "records")},
+                                "callable": None, "versions": [], "evidence": {}, "uses": {}, "reviews": [], "rounds": [], "withdrawn": None,
+                                "late": {"session": session, "after": round_["session"], "status": "an unverified idea without code"}}
+                made.append({"id": key, "kept_as": "an entry of the frontier", **words})
+                log.add("idea_recorded", chosen_by=f"curator:{session}", evidence=sorted(item.get("records") or ()), session=session, candidate=key, name=item["name"], kind=item["kind"],
+                        what="an idea without code added after the first hand-over of the round: an unverified entry of the frontier that counts as one of this task's new candidates; the ranking, the item verified and its results are as they were")
+            else:
+                key = f"{self.task}-n{sum(1 for note in frontier['notes'] if note['task'] == self.task) + 1}"
+                frontier["notes"].append({"id": key, "task": self.task, "language": self.reg()["learning_task"]["language"], "session": session, "proposed_at": now, "entered_at": now, "words": words,
+                                          "why_a_note": f"the task had put forward its {limit} candidates", "status": "an unverified idea without code", "nominated_as": None})
+                made.append({"id": key, "kept_as": "a dated note", **words})
+                log.add("note_recorded", chosen_by=f"curator:{session}", evidence=sorted(item.get("records") or ()), session=session, note=key, name=item["name"], kind=item["kind"],
+                        what=f"an idea without code added after the task had put forward its {limit} candidates: kept as a dated note of the Curator")
+            recorded.add(item["name"])
+        reviewed = []
+        for review in handed.get("reviews") or ():
+            entry = entries.get(review.get("id")) if isinstance(review, Mapping) else None
+            if entry is not None and entry["task"] != self.task and not any(told["task"] == self.task for told in entry.get("reviews") or ()):
+                entry.setdefault("reviews", []).append({"task": self.task, "session": session, **{name: review.get(name) for name in ("need_arose", "implementation_ran", "caller_relied", "independently_confirmed", "why", "non_use")}})
+                reviewed.append(review["id"])
+        if reviewed:
+            log.add("reviews_recorded", chosen_by=f"curator:{session}", session=session, reviews=[{name: review.get(name) for name in ("id", "need_arose", "implementation_ran", "caller_relied", "independently_confirmed", "non_use")}
+                                                                                               for review in handed["reviews"] if review.get("id") in reviewed], what="of entries this task had not reviewed yet")
+        if made or reviewed:
+            self.frontier_save(frontier)
+        return made
+
+    def frontier_enter_late(self, session: str, name: str, word: str) -> dict[str, Any]:
+        """Enter on the frontier an idea of a hand-over the host refused, at the user's word (CPU; framework 0.42.2).
+
+        The user, 2026-12-04 (PROJECT.md D99): "Please preserve the late task 1 idea in the Curator's original words.
+        Record when it was proposed and when it was entered, and label it as an unverified idea without code. If task 1
+        has room within its limit of three new candidates, give it a frontier ID and count it toward that limit. If all
+        three slots are filled, keep it in the dated Curator notes only. In either case, leave task 1's frozen
+        ranking, verification choice, and results unchanged."
+
+        ``session``: a session of the Curator of this cycle whose hand-over is on record; ``name``: the candidate of it
+        that has no code and is no entry of the frontier; ``word``: whose word this is, for the record. The words are
+        read from the session's hand-over as it was put on record, and the time it was proposed is the time of that
+        file. Nothing of the cycle's state, of a ranking or of a result is changed.
+        """
+        import time
+
+        if not self.late_ideas:
+            raise Refused("the registration of this cycle does not say `late_ideas`: an idea of a refused hand-over is entered only where a late idea may be")
+        state = self.load()
+        if session not in state["sessions"]["curator"]:
+            raise Refused(f"{session} is no session of the Curator of this cycle")
+        path = self.out_dir(session) / learning_cycle.CURATION_FILE
+        handed, unread = learning_cycle.read_hand_over(self.out_dir(session), learning_cycle.CURATION_FILE)
+        found = [item for item in (handed.get("candidates") or () if isinstance(handed, Mapping) else ()) if isinstance(item, Mapping) and item.get("name") == name]
+        if unread or len(found) != 1 or found[0].get("callable") is not None:
+            raise Refused(f"the hand-over of session {session} holds no candidate `{name}` without code")
+        item = found[0]
+        frontier = self.frontier()
+        entries, limit = frontier["entries"], self.pilot_terms()["candidates"]
+        if any(entry["task"] == self.task and entry["name"] == name for entry in entries.values()) or any(note["task"] == self.task and note["words"].get("name") == name for note in frontier["notes"]):
+            raise Refused(f"`{name}` of the task {self.task} is on record already")
+        words = {key: item.get(key) for key in ("name", "kind", "when_needed", "responsibility", "caller_decides", "records")}
+        mine = [key for key, entry in entries.items() if entry["task"] == self.task]
+        proposed, now = path.stat().st_mtime, time.time()
+        source = {"refused_hand_over": session, "file_sha256": hashlib.sha256(path.read_bytes()).hexdigest(), "word": word, "by": self.by}
+        if len(mine) < limit:
+            key = next(f"{self.task}-c{number}" for number in range(len(mine) + 1, len(mine) + limit + 2) if f"{self.task}-c{number}" not in entries)
+            entries[key] = {"id": key, "name": item["name"], "kind": item["kind"], "task": self.task, "language": self.reg()["learning_task"]["language"], "session": session, "proposed_at": proposed, "entered_at": now,
+                            "proposed_with_library": next((entries[other]["proposed_with_library"] for other in mine), state["published"]),
+                            "prediction": {key_: item[key_] for key_ in ("when_needed", "responsibility", "caller_decides", "records")},
+                            "callable": None, "versions": [], "evidence": {}, "uses": {}, "reviews": [], "rounds": [], "withdrawn": None,
+                            "late": {"session": session, "after": (state["pilot"].get("round") or {}).get("session"), "status": "an unverified idea without code", **source}}
+            kept = "an entry of the frontier"
+        else:
+            key = f"{self.task}-n{sum(1 for note in frontier['notes'] if note['task'] == self.task) + 1}"
+            frontier["notes"].append({"id": key, "task": self.task, "language": self.reg()["learning_task"]["language"], "session": session, "proposed_at": proposed, "entered_at": now, "words": words,
+                                      "why_a_note": f"the task had put forward its {limit} candidates", "status": "an unverified idea without code", "nominated_as": None, **source})
+            kept = "a dated note"
+        self.frontier_save(frontier)
+        self.log().add("idea_entered", chosen_by="user", evidence=sorted(item.get("records") or ()), session=session, candidate=key, name=name, kind=item.get("kind"), kept_as=kept, proposed_at=proposed, entered_at=now, word=word,
+                       what="an idea without code of a hand-over the host refused, entered in the session's words at the user's word; the ranking of the round, the item it verified and its results are as they were")
+        return {"id": key, "kept_as": kept, "name": name, "task": self.task, "proposed_at": time.strftime("%F %T %Z", time.localtime(proposed)), "entered_at": time.strftime("%F %T %Z", time.localtime(now)),
+                "candidates_of_the_task": len([entry for entry in entries.values() if entry["task"] == self.task]), "limit": limit}
 
     def pilot_item_entry(self, state: Mapping[str, Any]) -> str | None:
         """The entry of the package that implements the item verified now: a function or a shared skill; None when no item is verified."""
@@ -992,6 +1142,17 @@ class Curation(Core):
                 entries[key] = {"id": key, "name": item["name"], "kind": item["kind"], "task": self.task, "language": self.reg()["learning_task"]["language"], "session": session, "proposed_at": time.time(),
                                 "proposed_with_library": state["published"], "prediction": {name: item[name] for name in ("when_needed", "responsibility", "caller_decides", "records")},
                                 "callable": item.get("callable"), "versions": [], "evidence": {}, "uses": {}, "reviews": [], "rounds": [], "withdrawn": None}
+                if self.late_ideas and item.get("from_note"):
+                    # Framework 0.42.2: a dated note put forward formally. It counts as one of this task's new candidates.
+                    note = next(note for note in frontier["notes"] if note["id"] == item["from_note"])
+                    note["nominated_as"], note["nominated_in"], note["nominated_at"] = key, session, time.time()
+                    entries[key]["from_note"] = note["id"]
+                    log.add("note_nominated", chosen_by=f"curator:{session}", evidence=sorted(item.get("records") or ()), session=session, note=note["id"], candidate=key, what="a dated note put forward formally: it counts as one of this task's new candidates")
+            for key, name in sorted((dict(handed.get("implements") or {}) if self.late_ideas else {}).items()):
+                # Framework 0.42.2: an earlier idea is given code. It keeps its ID and uses none of this task's new candidates.
+                entries[key]["callable"] = name
+                entries[key]["implemented"] = {"session": session, "task": self.task, "callable": name, "library": state["published"], "at": time.time()}
+                log.add("idea_implemented", chosen_by=f"curator:{session}", session=session, candidate=key, callable=name, what="an earlier idea without code is given code; it keeps its ID")
             for review in handed.get("reviews") or ():
                 entries[review["id"]].setdefault("reviews", []).append({"task": self.task, "session": session, **{name: review.get(name) for name in ("need_arose", "implementation_ran", "caller_relied", "independently_confirmed", "why", "non_use")}})
             ranking = [ids.get(name, name) for name in handed.get("ranking") or ()]
@@ -1009,6 +1170,8 @@ class Curation(Core):
                     before_any_run_of_it=True, what="one combined ranking of this task's new candidates and the earlier ones whose claims are open; the first item is the one verified actively in this round")
             return
         round_ = book["round"]
+        if self.late_ideas:
+            self.late_ideas_take(frontier, round_, session=session, handed=handed, published=state["published"])
         if second:
             item = round_["ranking"][1]
             round_["item"] = item
