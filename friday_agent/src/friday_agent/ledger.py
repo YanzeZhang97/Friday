@@ -322,6 +322,8 @@ class UsageLedger:
         for entry in self._entries:
             if entry["entry"] == "scope_registered":
                 found[entry["scope"]] = {"ceiling_tokens": entry["ceiling_tokens"], "bounded_by": entry["bounded_by"], "spent_tokens": 0, "sessions": 0, "sessions_not_counted": 0}
+            elif entry["entry"] == "scope_ceiling_amendment":
+                found[entry["scope"]]["ceiling_tokens"] = entry["to_tokens"]
             elif entry["entry"] == "session_end" and entry["session"] in of:
                 found[of[entry["session"]]]["sessions"] += 1
                 if entry["budget_tokens"] is None:
@@ -348,6 +350,28 @@ class UsageLedger:
         if not all(type(text) is str and text.strip() for text in (by, note)):
             raise ValueError("a scoped account is registered with who entered it and where it is recorded")
         return self._append({"entry": "scope_registered", "scope": name, "ceiling_tokens": named.get("ceiling_tokens"), "bounded_by": named["bounded_by"], "by": by, "note": note})
+
+    def amend_scope_ceiling(self, name: str, tokens: int, *, by: str, note: str) -> dict[str, Any]:
+        """The operator's entry of a ruling of the user that raises the ceiling of a scoped account (framework 0.42.8).
+
+        Nothing is rewritten or refunded: the entry that registered the account keeps its number and every charge
+        stays. The step has to be one the campaign names for this account, from the ceiling the ledger holds now:
+        each amendment the user gave is an entry of its own, and a ceiling is only ever raised. An account the user
+        gave no ceiling has none to raise.
+        """
+        account = self.scopes.get(name)
+        if account is None:
+            raise ValueError(f"{name} is not a registered scoped account")
+        now = account["ceiling_tokens"]
+        if now is None or type(tokens) is not int or tokens <= now:
+            raise ValueError("an amendment raises the ceiling of an account that has one")
+        steps = tuple((step["from_tokens"], step["to_tokens"]) for step in self._scopes_of_campaign.get(name, {}).get("amendments", ()))
+        if (now, tokens) not in steps:
+            raise ValueError("the campaign configuration does not name this amendment of the account")
+        if not all(type(text) is str and text.strip() for text in (by, note)):
+            raise ValueError("an amendment says who gave it and where it is recorded")
+        return self._append({"entry": "scope_ceiling_amendment", "scope": name, "from_tokens": now, "to_tokens": tokens, "charged_before": account["spent_tokens"],
+                             "by": by, "note": note, "kept": ["registration", "token_charges", "sessions"]})
 
     @property
     def remaining_tokens(self) -> int:

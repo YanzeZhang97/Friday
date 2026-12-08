@@ -199,8 +199,12 @@ APPROVED_W0: Mapping[str, Any] = MappingProxyType(
                 # fresh RGB-D reviewer."; the ceiling and one session an episode are the user's choice, D107): the sessions of
                 # the two reviewers, each reviewer on an account of its own with the same ceiling.
                 {"name": "video-rgbd-38-a", "date": "2026-12-05", "ceiling_tokens": 6500000,
+                 # Framework 0.42.8 (the user's word of 2026-12-05, PROJECT.md D108: "Continue, 7.5M per arm"): an amendment of its own; the registered number stays.
+                 "amendments": [{"date": "2026-12-05", "from_tokens": 6500000, "to_tokens": 7500000}],
                  "bounded_by": "eight sessions of one reviewer, one for each of the same eight existing episodes, with every frame the two cameras recorded in colour; no episode is run and nothing is fed back"},
                 {"name": "video-rgbd-38-b", "date": "2026-12-05", "ceiling_tokens": 6500000,
+                 # Framework 0.42.8 (the user's word of 2026-12-05, PROJECT.md D108: "Continue, 7.5M per arm"): an amendment of its own; the registered number stays.
+                 "amendments": [{"date": "2026-12-05", "from_tokens": 6500000, "to_tokens": 7500000}],
                  "bounded_by": "eight sessions of one reviewer, one for each of the same eight existing episodes, with every frame the two cameras recorded in colour and the depth frame recorded with each; no episode is run and nothing is fed back"},
             ],
             "counting": "cache_reads_excluded",

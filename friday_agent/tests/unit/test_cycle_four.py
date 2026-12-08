@@ -125,6 +125,29 @@ def test_the_two_reviewers_of_the_third_review_have_an_account_each_that_eight_s
         ledger.start_session(role="video_reviewer", phase="rehearsal", model=MODEL, effort="xhigh", estimate_tokens=900_001, claude_code_version="x", diagnostic=second["name"])
 
 
+def test_the_ceiling_of_a_reviewers_account_is_raised_by_an_amendment_the_campaign_names(tmp_path):
+    """Framework 0.42.8 (PROJECT.md D108): the ceiling of each of the two accounts is raised once, by an entry of its own; every charge stays."""
+    ledger = UsageLedger.open(tmp_path / "ledger.jsonl", campaign=CAMPAIGN, clock=Clock())
+    for name in ("video-rgbd-38-a", "video-rgbd-38-b", "video-feedback-37-a"):
+        ledger.register_scope(name, by="the test", note="a note")
+    session = ledger.start_session(role="video_reviewer", phase="rehearsal", model=MODEL, effort="xhigh", estimate_tokens=400_000, claude_code_version="x", diagnostic="video-rgbd-38-b")
+    ledger.end_session(session, status="ok", usage=_usage(400_000), reconciled=True, raw={})
+    before = ledger.spent_tokens
+    with pytest.raises(ValueError):
+        ledger.amend_scope_ceiling("video-rgbd-38-b", 8_000_000, by="the test", note="a note")  # not a step the campaign names
+    with pytest.raises(ValueError):
+        ledger.amend_scope_ceiling("video-feedback-37-a", 7_500_000, by="the test", note="a note")  # the campaign names none for it
+    with pytest.raises(ValueError):
+        ledger.amend_scope_ceiling("pilot-35", 7_500_000, by="the test", note="a note")  # not registered here
+    entry = ledger.amend_scope_ceiling("video-rgbd-38-b", 7_500_000, by="the test", note="a note")
+    assert (entry["from_tokens"], entry["to_tokens"], entry["charged_before"]) == (6_500_000, 7_500_000, 400_000)
+    assert ledger.room_tokens("video-rgbd-38-b") == 7_100_000 and ledger.room_tokens("video-rgbd-38-a") == 6_500_000 and ledger.spent_tokens == before
+    with pytest.raises(ValueError):
+        ledger.amend_scope_ceiling("video-rgbd-38-b", 7_500_000, by="the test", note="a note")  # once
+    again = UsageLedger.open(tmp_path / "ledger.jsonl", campaign=CAMPAIGN, clock=Clock())
+    assert again.scopes["video-rgbd-38-b"]["ceiling_tokens"] == 7_500_000 and again.scopes["video-rgbd-38-b"]["spent_tokens"] == 400_000
+
+
 # ----------------------------------------------------------------------------------- the Actor's texts of version 8
 def _new_task(**pilot) -> str:
     common = common_text(language="<instruction>", limits=LIMITS, observation=("agentview.png",), runs=1, allowance_tokens=1_500_000, repair_sessions=1, native_starts=False, guarantee=True, principles=2, asking=quality_feedback.by_rule_text())

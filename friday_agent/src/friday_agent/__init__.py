@@ -1807,8 +1807,16 @@ campaign's allowance. A reviewer is one session an episode (the user's choice,
 D107), and the eight sessions of a reviewer draw on its account. The launcher,
 the tools of a role and its sandbox are what they were.
 
+Version 0.42.8 (2026-12-05) lets the ceiling of a scoped account be raised by
+an amendment of its own (:meth:`friday_agent.ledger.UsageLedger.amend_scope_ceiling`),
+as the cumulative allowance of the campaign is: the step is one the campaign
+names for the account, the entry that registered the account keeps its
+number, and every charge stays. The campaign names one such step for each of
+``video-rgbd-38-a`` and ``video-rgbd-38-b``, from 6,500,000 to 7,500,000
+(PROJECT.md D108: "Continue, 7.5M per arm").
+
 """
 
-FRAMEWORK_VERSION = "0.42.7"
+FRAMEWORK_VERSION = "0.42.8"
 
 __all__ = ["FRAMEWORK_VERSION"]
