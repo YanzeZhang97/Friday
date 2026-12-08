@@ -1999,8 +1999,27 @@ handed none. No scoring, no evaluator, no verdict and no rule by which a
 candidate is verified changed; a cycle of an earlier version runs as before,
 and every text of an earlier version is what it was.
 
+Version 0.45.1 (2026-12-07) corrects one fault of the host that the first
+cycle registered with the fifth version met with the real launcher. A scene
+the host makes for a pair is registered, before its look, under the name its
+session gave it, and the catalog names it as the trial it was run as. A run of
+a Curator's check from such a scene was planned under the catalog's name,
+which the host's registry of cases does not hold, and the launcher refused it
+before any reset; the runs of the trial itself and the retests of a revision
+from its scene were always planned under the registered name. A run from a
+case of the catalog is now planned, launched and kept on record under the
+registered name (``Core.registered_case``), with the catalog's name beside it,
+in the plan of a check, of its recheck, of the retest of a repaired copy, and
+for a trial that names a case of the catalog; the Curator is told the case by
+the name it asked with. ``checks_replan`` plans again a run of a check that is
+due, was planned under a name the registry does not hold and has left no
+record. Nothing changes for a case that is registered under the catalog's
+name, which is every case of a cycle of an earlier version. No text of any
+role, no scoring, no evaluator, no verdict and no rule by which a candidate is
+verified changed.
+
 """
 
-FRAMEWORK_VERSION = "0.45.0"
+FRAMEWORK_VERSION = "0.45.1"
 
 __all__ = ["FRAMEWORK_VERSION"]

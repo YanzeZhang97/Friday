@@ -1327,6 +1327,22 @@ class Core(FiveCore):
     def case_label(self, state: Mapping[str, Any], task: str, case: str) -> str:
         return self.catalog(state)[task][case]["cases"]
 
+    def registered_case(self, state: Mapping[str, Any], task: str, case: str) -> str:
+        """The name a case of the catalog is registered under with the host (framework 0.45.1; CPU).
+
+        The catalog names a trial of this cycle by the neutral name it was run as. A scene the host made for a pair
+        of the fifth version is registered when it is set up, before its look is taken, under the name its session
+        gave it (:meth:`trials_schedule`), so the two names differ; every other case is registered under the name
+        the catalog gives it. An episode is launched from the registered name. 0.43.0 to 0.45.0 launched a run of a
+        Curator's check from the catalog's name, which the host's registry of cases does not hold for such a scene:
+        the launcher refused the run before any reset (found in the first cycle that reached this step with the
+        real launcher, 2026-12-07). A run from such a case is now planned, launched and kept on record under the
+        registered name, with the catalog's name beside it (``handed_case``), as the runs of the trial itself and
+        the retests of a revision from its scene always were.
+        """
+        trial = state["trials"].get(case) if task == self.task else None
+        return str(trial["case"]) if trial and trial.get("scene_of_the_trial") else case
+
     def scene_of(self, state: Mapping[str, Any], task: str, case: str) -> str:
         listed = self.catalog(state).get(task, {})
         return listed[case]["scene"] if case in listed else f"the registered start {case} of the task (kept on the host)"
@@ -1651,7 +1667,8 @@ class Core(FiveCore):
             already = realised[trial["name"]].get("registered")
             if "case" in trial:
                 listed = catalog[trial["case"]["task"]][trial["case"]["case"]]
-                entry.update(task=trial["case"]["task"], cases=listed["cases"], case=trial["case"]["case"], words=listed["scene"], scene=None, scene_of_the_trial=False, start=None, operations=[])
+                # Framework 0.45.1: a case of the catalog is run from the name the host registered it under (:meth:`registered_case`).
+                entry.update(task=trial["case"]["task"], cases=listed["cases"], case=self.registered_case(state, trial["case"]["task"], trial["case"]["case"]), words=listed["scene"], scene=None, scene_of_the_trial=False, start=None, operations=[])
             elif already:
                 # A scene of a pair that the host made by a placement: registered when it was set up, before its look was taken.
                 entry.update(task=self.task, cases=already["cases"], case=already["case"], words=words(trial), scene=scene, scene_of_the_trial=True, start=trial["start"], operations=trial.get("placements") or [])
@@ -1820,9 +1837,9 @@ echo "$(date '+%T') {name} done"
                 retried = bool(summary["invalid_reasons"]) and run["attempt"] <= again
                 if run["kind"] == "check":
                     why = "the run was not valid and is made once more; nothing of it is read" if retried else "the run made again was not valid either; nothing of it is read" if run["attempt"] > 1 else "the run was not valid; nothing of it is read"
-                    state["curation"]["results"][run["check"]].setdefault("runs", []).append({"name": name, "task": task, "case": run["case"], "scene": info["scene"], "version": run["version"], "valid": False, "why_not_valid": why})
+                    state["curation"]["results"][run["check"]].setdefault("runs", []).append({"name": name, "task": task, "case": run.get("handed_case") or run["case"], "scene": info["scene"], "version": run["version"], "valid": False, "why_not_valid": why})
                 if run["kind"] == "recheck" and not retried:
-                    state["awaiting_validation"]["recheck"]["not_run"].append({"task": task, "case": run["case"], "of": run["of"], "why": "the run of the revised candidate was not valid; nothing of it is read", "run": name})
+                    state["awaiting_validation"]["recheck"]["not_run"].append({"task": task, "case": run.get("handed_case") or run["case"], "of": run["of"], "why": "the run of the revised candidate was not valid; nothing of it is read", "run": name})
                 if retried:
                     retry = {**run, "name": f"{name}-r{run['attempt'] + 1}", "attempt": run["attempt"] + 1, "retry_of": name}
                     left.append(retry)
@@ -1871,7 +1888,9 @@ echo "$(date '+%T') {name} done"
         info = state["runs"][name]
         told = self.traces(state, [name])[name]
         skill = told["skills"].get(state["curation"]["results"][check]["skill"]) or {}
-        found = {"name": name, "task": info["task"], "case": info["case"], "scene": info["scene"], "version": version, "valid": True, "completed": told["completed"],
+        # Framework 0.45.1: the case is told by the name the catalog gives it, which is the name the Curator asked with. It is the
+        # registered name for every run but one from a scene the host made for a pair of the fifth version (:meth:`registered_case`).
+        found = {"name": name, "task": info["task"], "case": info.get("handed_case") or info["case"], "scene": info["scene"], "version": version, "valid": True, "completed": told["completed"],
                  "contradicted": told["contradicted"], "skill": {key: skill.get(key, 0) for key in ("selected", "executed", "verified")}}
         named = state["curation"]["results"][check]["skill"]
         if named not in told["skills"] and named not in told["implementations"] and named in library.package_functions(self.package_dir(state["curation"]["package"])):

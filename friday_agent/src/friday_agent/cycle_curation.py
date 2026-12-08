@@ -773,19 +773,53 @@ class Curation(Core):
                 # eight episodes: two matched development starts per task, each run with the original and adapted program.").
                 # Without it a valid run of that side from that case already on record answers, as before.
                 anew = self.reg().get("matched_runs") == "made_anew"
-                on_record = None if anew else self.valid_run(state, session=arm["session"], cases=cases, case=asked["case"])
+                # Framework 0.45.1: the run is planned under the name the host registered the case under (:meth:`registered_case`), with
+                # the catalog's name beside it where the two differ: a scene the host made for a pair of the fifth version.
+                registered_as = self.registered_case(state, asked["task"], asked["case"])
+                beside = {"handed_case": asked["case"]} if registered_as != asked["case"] else {}
+                on_record = None if anew else self.valid_run(state, session=arm["session"], cases=cases, case=registered_as)
                 if on_record:
                     result["runs"].append(self.check_run_told({**state, "curation": curation}, on_record, name, version=asked["version"]))
                     log.add("check_run", chosen_by=chosen_by, evidence=[on_record], check=name, run=on_record, version=asked["version"], case=asked["case"], task=asked["task"], reused=True)
                     reused.append(on_record)
                     continue
                 short = {"candidate": "c", "published": "p"}[asked["version"]]
-                to_run.append(self.arm_run(state, f"{self.tag}-{name}-{asked['task']}-{asked['case']}-{short}", arm, cases=cases, case=asked["case"], kind="check", check=name, chosen_by=chosen_by))
+                to_run.append(self.arm_run(state, f"{self.tag}-{name}-{asked['task']}-{asked['case']}-{short}", arm, cases=cases, case=registered_as, kind="check", check=name, chosen_by=chosen_by, **beside))
         state["to_run"] = to_run
         if not to_run:
             self.after_runs(state)
         self.save(state)
         return {"to_run": [run["name"] for run in to_run], "reused": reused}
+
+    def checks_replan(self) -> dict[str, Any]:
+        """Plan again, by the rule of this version, the runs of checks that are due and could not be launched (framework 0.45.1; CPU, no session, no run).
+
+        A run of a check that 0.43.0 to 0.45.0 planned from a scene the host made for a pair of the fifth version was
+        planned under the catalog's name of that scene, which the host's registry of cases does not hold
+        (:meth:`registered_case`): the launcher refuses it before any reset, so nothing of it is on record. Each such
+        run that is still due and has left no record is planned again under the registered name, with the catalog's
+        name beside it. Its own name, its arm, its check and its frozen bundle stay what they were. A run that is on
+        record, a run of another kind and a run whose case is registered under the catalog's name are left as they
+        are, so that the step changes nothing when there is nothing of this kind. The record of the cycle says what
+        was changed.
+        """
+        state = self.load()
+        changed: list[dict[str, Any]] = []
+        for run in state.get("to_run") or ():
+            if run.get("kind") != "check" or run.get("handed_case") or (self.host / run["name"] / "summary.json").is_file():
+                continue
+            registered_as = self.registered_case(state, run["task"], run["case"])
+            if registered_as == run["case"]:
+                continue
+            changed.append({"run": run["name"], "check": run.get("check"), "cases": run["cases"], "planned_from": run["case"], "registered_as": registered_as})
+            run.update(case=registered_as, handed_case=changed[-1]["planned_from"])
+        if changed:
+            self.log().add("check_runs_replanned", chosen_by="host", evidence=[item["run"] for item in changed], runs=changed,
+                           what="a run of a check from a scene the host made for a pair was planned under the catalog's name of the scene, which the host's registry of cases does not hold: "
+                                "the launcher refused it before any reset and nothing of it is on record; it is planned again under the registered name, with the catalog's name beside it; "
+                                "its name, its arm, its check and its frozen bundle are what they were")
+            self.save(state)
+        return {"replanned": changed, "left_as_they_are": [run["name"] for run in state.get("to_run") or () if run["name"] not in {item["run"] for item in changed}]}
 
     # ------------------------------------------------------------------------------- the recheck of a revised candidate
     def recheck_plan(self) -> dict[str, Any]:
@@ -828,7 +862,10 @@ class Curation(Core):
                     arms[parent] = {"task": task, "version": "candidate", "session": name, "package": label, "label": frozen_label, "bundle_hash": (record.get("bundle_hash_by_ordering") or {}).get("guided") or record["bundle_hash"]}
             arm = arms[parent]
             if arm is not None:
-                to_run.append(self.arm_run(state, f"{self.tag}-rc{state['curation']['n']}-{task}-{item['case']}", arm, cases=item["cases"], case=item["case"], how="check", kind="recheck", check=item["check"], of=item["name"], parent=parent, signs_before=item["signs"]))
+                # Framework 0.45.1: from the case the run that is rechecked began from, under the name the host registered it under.
+                before = state["runs"].get(item["name"]) or {}
+                beside = {"handed_case": before["handed_case"]} if before.get("handed_case") and before.get("handed_case") != before.get("case") else {}
+                to_run.append(self.arm_run(state, f"{self.tag}-rc{state['curation']['n']}-{task}-{item['case']}", arm, cases=item["cases"], case=before.get("case") or item["case"], how="check", kind="recheck", check=item["check"], of=item["name"], parent=parent, signs_before=item["signs"], **beside))
         waiting["recheck"] = {"not_run": not_run, "runs": [], "planned": [run["name"] for run in to_run]}
         state["to_run"] = to_run
         log.add("recheck_planned", chosen_by="rule", evidence=[item["name"] for item in waiting["tested"]["runs"]], package=label, revises=waiting["revises"], runs=[run["name"] for run in to_run], not_run=[item["task"] for item in not_run])
@@ -1468,7 +1505,12 @@ class Curation(Core):
         arm = self.arm(state, task, "candidate")
         tested = [(check, run) for check, result in (curation.get("results") or {}).items() if result.get("skill") == entry for run in result.get("runs") or ()
                   if run.get("name") and run.get("valid") is not False and run.get("version") == "candidate" and run.get("task") == task]
-        to_run = [self.arm_run(state, f"{self.tag}-rt{curation['n']}-{task}-{run['case']}", arm, cases=state["runs"][run["name"]]["cases"], case=run["case"], kind="retest", check=check, of=run["name"]) for check, run in tested]
+        # Framework 0.45.1: from the case the run that is retested began from, under the name the host registered it under (the name a
+        # run is told to the Curator by is the catalog's, which is not the registered one for a scene the host made for a pair).
+        beside = {run["name"]: ({"handed_case": state["runs"][run["name"]]["handed_case"]} if state["runs"][run["name"]].get("handed_case") and state["runs"][run["name"]]["handed_case"] != state["runs"][run["name"]]["case"] else {})
+                  for _check, run in tested}
+        to_run = [self.arm_run(state, f"{self.tag}-rt{curation['n']}-{task}-{run['case']}", arm, cases=state["runs"][run["name"]]["cases"], case=state["runs"][run["name"]]["case"], kind="retest", check=check, of=run["name"], **beside[run["name"]])
+                  for check, run in tested]
         repair["planned"] = [item["name"] for item in to_run]
         state["to_run"] = to_run
         self.log().add("retest_planned", chosen_by="rule", evidence=[run["name"] for _check, run in tested], task=task, session=arm["session"], package=arm["package"], runs=repair["planned"])

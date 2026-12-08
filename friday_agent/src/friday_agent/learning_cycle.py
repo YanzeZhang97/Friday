@@ -2557,6 +2557,9 @@ STEPS = (
     "quality_given_to_an_adaptation",
     # Framework 0.45.0: a session of the Actor that repairs a program or adapts a copy is handed the host's record of the calls of its runs into the library.
     "calls_given_to_an_actor",
+    # Framework 0.45.1: a run of a check that was planned under a name the host's registry of cases does not hold and left no record, planned
+    # again under the name the case is registered under.
+    "check_runs_replanned",
 )
 
 
