@@ -109,7 +109,7 @@ def test_the_implementation_model_and_the_experimental_model_are_recorded_apart(
     experiment = campaign["experiment"]
     assert (experiment["model"], experiment["effort"]) == ("claude-opus-5-5", "xhigh")
     # The last role is the lightweight review and curation of a skill model (the user's instruction of 2026-11-15, about 19:28 CST, item 3).
-    assert experiment["roles"] == ["actor", "coordinator", "verifier", "final_report", "skill_reviewer", "proposer", "curator"]
+    assert experiment["roles"] == ["actor", "coordinator", "verifier", "final_report", "skill_reviewer", "proposer", "curator", "video_reviewer"]
     assert experiment["llm_calls_during_episodes"] == 0
     assert experiment["silent_model_switch"] is False
     assert experiment["record_per_session"] == ["model", "effort", "claude_code_version", "usage"]
@@ -609,9 +609,9 @@ def test_a_value_of_another_type_is_not_the_approved_value(path, value):
     ("path", "value"),
     [
         ("experiment.roles", ["actor", "coordinator", "verifier", "final_report"]),
-        ("experiment.roles", ["actor", "coordinator", "verifier", "final_report", "skill_reviewer", "proposer", "curator", "planner"]),
-        ("experiment.roles", ["coordinator", "actor", "verifier", "final_report", "skill_reviewer", "proposer", "curator"]),
-        ("experiment.roles", ("actor", "coordinator", "verifier", "final_report", "skill_reviewer", "proposer", "curator")),
+        ("experiment.roles", ["actor", "coordinator", "verifier", "final_report", "skill_reviewer", "proposer", "curator", "video_reviewer", "planner"]),
+        ("experiment.roles", ["coordinator", "actor", "verifier", "final_report", "skill_reviewer", "proposer", "curator", "video_reviewer"]),
+        ("experiment.roles", ("actor", "coordinator", "verifier", "final_report", "skill_reviewer", "proposer", "curator", "video_reviewer")),
         ("experiment.roles", "actor"),
         ("experiment.record_per_session", ["model", "effort", "claude_code_version"]),
         ("budget.covers", ["rehearsal"]),

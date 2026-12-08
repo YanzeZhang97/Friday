@@ -33,7 +33,7 @@ def _usage(tokens: int) -> dict:
 # ----------------------------------------------------------------------------------- the account without a ceiling
 def test_the_campaign_names_one_scoped_account_without_a_ceiling_and_a_round_for_it():
     accounts = CAMPAIGN["budget"]["scoped_accounts"]
-    assert [account["name"] for account in accounts] == ["pilot-35"]
+    assert [account["name"] for account in accounts] == ["pilot-35", "video-review-36"]
     assert accounts[0]["ceiling_tokens"] is None
     assert CAMPAIGN["development_clock"]["rounds"][-1]["round"] == 35
 
@@ -66,6 +66,24 @@ def test_a_session_of_the_allowance_is_held_to_it_as_before_beside_a_scoped_acco
         ledger.start_session(role="actor", phase="rehearsal", model=MODEL, effort="xhigh", estimate_tokens=CAMPAIGN["budget"]["shared_tokens"] + 1, claude_code_version="x")
     with pytest.raises(LedgerRefusal):
         ledger.start_session(role="actor", phase="rehearsal", model=MODEL, effort="xhigh", estimate_tokens=1000, claude_code_version="x", diagnostic="not-registered")
+
+
+def test_the_account_of_the_blinded_review_has_a_ceiling_and_leaves_the_campaigns_allowance_alone(tmp_path):
+    """Framework 0.42.5 (PROJECT.md D102): one session of a reviewer, charged to an account of its own that has a ceiling."""
+    assert CAMPAIGN["experiment"]["roles"][-1] == "video_reviewer"
+    named = CAMPAIGN["budget"]["scoped_accounts"][1]
+    assert named["name"] == "video-review-36" and named["ceiling_tokens"] == 3_000_000
+    ledger = UsageLedger.open(tmp_path / "ledger.jsonl", campaign=CAMPAIGN, clock=Clock())
+    ledger.register_scope("video-review-36", by="the test", note="a note")
+    before = ledger.spent_tokens
+    assert ledger.room_tokens("video-review-36") == 3_000_000
+    with pytest.raises(LedgerRefusal) as refused:
+        ledger.start_session(role="video_reviewer", phase="rehearsal", model=MODEL, effort="xhigh", estimate_tokens=3_000_001, claude_code_version="x", diagnostic="video-review-36")
+    assert refused.value.reasons == ("estimate_beyond_the_scoped_account",)
+    session = ledger.start_session(role="video_reviewer", phase="rehearsal", model=MODEL, effort="xhigh", estimate_tokens=3_000_000, claude_code_version="x", diagnostic="video-review-36")
+    ledger.end_session(session, status="ok", usage=_usage(1_200_000), reconciled=True, raw={})
+    assert ledger.scopes["video-review-36"]["spent_tokens"] == 1_200_000 and ledger.room_tokens("video-review-36") == 1_800_000
+    assert ledger.spent_tokens == before and "pilot-35" not in ledger.scopes
 
 
 # ----------------------------------------------------------------------------------- the Actor's texts of version 8

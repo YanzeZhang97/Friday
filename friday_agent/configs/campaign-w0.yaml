@@ -46,7 +46,9 @@ experiment:
   # offline skill-review and curation responsibility, invoked when useful).
   # The last two roles: the user's instruction of 2026-11-25, about 18:40 CST (PROJECT.md D70): a Proposer that
   # selects development trials and a Curator that maintains the shared skill library, both offline.
-  roles: [actor, coordinator, verifier, final_report, skill_reviewer, proposer, curator]
+  # The last role: the user's instruction of 2026-12-04, 23:07 CST (PROJECT.md D102): one fresh session that reviews
+  # the recordings of existing episodes blind, from the video alone.
+  roles: [actor, coordinator, verifier, final_report, skill_reviewer, proposer, curator, video_reviewer]
   record_per_session: [model, effort, claude_code_version, usage]
   silent_model_switch: false
   # Generated control, monitoring and recovery programs run without any LLM call between
@@ -178,6 +180,12 @@ budget:
       date: "2026-12-03"
       ceiling_tokens: null
       bounded_by: "three tasks; one initial program and up to three revisions; up to two questions of the Proposer and two revisions after them; zero to three candidates of the Curator with one repair"
+    # Framework 0.42.5 (the user's instruction of 2026-12-04, PROJECT.md D102): the one session of the blind test of a
+    # video-only evaluator, on an account of its own with a ceiling.
+    - name: video-review-36
+      date: "2026-12-04"
+      ceiling_tokens: 3000000
+      bounded_by: "one session of one blinded reviewer over the recordings of eight existing episodes; no episode is run and nothing is fed back"
   counting: cache_reads_excluded   # the convention of plan v0.8.1
   keep_full_usage: true            # complete usage records are kept beside the counted number
   covers: [rehearsal, offline_analysis, revisions, all_experimental_roles, subcalls, retries, final_report]

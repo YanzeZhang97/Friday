@@ -1777,8 +1777,18 @@ was, a candidate the first hand-over had put forward from a dated note. The
 note it came from is frozen with the candidate
 (:func:`friday_agent.cycle_four.candidates_refusals`, ``frozen["from_notes"]``).
 
+Version 0.42.5 (2026-12-04) adds what one blinded review of recordings needs
+on the ledger, and nothing else (PROJECT.md D102: "Give one fresh session a
+blinded video review."): the role ``video_reviewer`` among the roles of the
+campaign, and the scoped account ``video-review-36`` with a ceiling of
+3,000,000 tokens, charged apart from the campaign's allowance like the
+account of the pilot. No text of the Proposer, the Actor or the Curator, no
+tool, no scoring and nothing an episode runs changed; the reviewer's
+instructions, its recordings and the host's judgments are the operator's,
+on the host side.
+
 """
 
-FRAMEWORK_VERSION = "0.42.4"
+FRAMEWORK_VERSION = "0.42.5"
 
 __all__ = ["FRAMEWORK_VERSION"]

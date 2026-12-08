@@ -89,7 +89,7 @@ APPROVED_W0: Mapping[str, Any] = MappingProxyType(
         "experiment": {
             "model": "claude-opus-5-5",
             "effort": "xhigh",
-            "roles": ["actor", "coordinator", "verifier", "final_report", "skill_reviewer", "proposer", "curator"],
+            "roles": ["actor", "coordinator", "verifier", "final_report", "skill_reviewer", "proposer", "curator", "video_reviewer"],
             "record_per_session": ["model", "effort", "claude_code_version", "usage"],
             "silent_model_switch": False,
             "llm_calls_during_episodes": 0,
@@ -184,6 +184,10 @@ APPROVED_W0: Mapping[str, Any] = MappingProxyType(
             "scoped_accounts": [
                 {"name": "pilot-35", "date": "2026-12-03", "ceiling_tokens": None,
                  "bounded_by": "three tasks; one initial program and up to three revisions; up to two questions of the Proposer and two revisions after them; zero to three candidates of the Curator with one repair"},
+                # Framework 0.42.5 (the user's instruction of 2026-12-04, PROJECT.md D102: "Give one fresh session a blinded video
+                # review."): the one session of the blind test of a video-only evaluator, on an account of its own with a ceiling.
+                {"name": "video-review-36", "date": "2026-12-04", "ceiling_tokens": 3000000,
+                 "bounded_by": "one session of one blinded reviewer over the recordings of eight existing episodes; no episode is run and nothing is fed back"},
             ],
             "counting": "cache_reads_excluded",
             "keep_full_usage": True,
