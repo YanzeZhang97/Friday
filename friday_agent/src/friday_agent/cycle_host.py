@@ -1037,7 +1037,8 @@ def main(arguments: Sequence[str] | None = None) -> int:
         if options.step not in READ_ONLY:
             cycle.guard()
         # Framework 0.42.2: every identity of code a step tells is told by the rule the registration names.
-        with library.identity_rule(cycle.identity_rule):
+        # Framework 0.45.0: in a cycle of the fifth version a function is followed through a name a counted statement binds as well.
+        with library.identity_rule(cycle.identity_rule, bound_names=cycle.fifth):
             told = step(*options.arguments)
     except Refused as refused:
         print(json.dumps({"refused": str(refused)}, indent=1))

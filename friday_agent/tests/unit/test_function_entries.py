@@ -484,3 +484,27 @@ def test_a_candidate_revised_after_its_checks_is_not_rechecked_when_the_registra
     assert stop["step"] == "stop" and "`t-c2` awaits validation" in stop["why"][0]
     recheck = cycle_on(tmp_path / "third", state=state).next_step()
     assert recheck["step"] == "recheck" and recheck["package"] == "t-c2"
+
+
+def test_what_is_read_of_one_run_and_one_function_is_read_once_in_a_step_and_handed_out_as_a_copy():
+    # Framework 0.45.0: the records of a run do not change within a step of the host, so the reading of one run and one function is made once.
+    from friday_agent.cycle_core import Core
+
+    made: list = []
+
+    class Host(Core):
+        def __init__(self) -> None:      # no registration is read: the reading itself is stood in for
+            pass
+
+        def _function_use(self, run, info, function):
+            made.append((run, function))
+            return {"function": function, "package": info["package"], "tool_calls": 1, "under": [{"skill": "act"}]}
+
+    host = Host()
+    first = host.function_use("r1", {"package": "p-c1"}, "lib_check")
+    first["under"].append("changed by the caller")
+    again = host.function_use("r1", {"package": "p-c1"}, "lib_check")
+    assert made == [("r1", "lib_check")] and again == {"function": "lib_check", "package": "p-c1", "tool_calls": 1, "under": [{"skill": "act"}]}
+    host.function_use("r1", {"package": "p-c1"}, "lib_other")
+    host.function_use("r2", {"package": "p-c1"}, "lib_check")
+    assert made == [("r1", "lib_check"), ("r1", "lib_other"), ("r2", "lib_check")] and callable(host._function_use)

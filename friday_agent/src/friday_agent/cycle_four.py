@@ -879,14 +879,36 @@ def frontier_text(entries: Mapping[str, Mapping[str, Any]], *, languages: Mappin
     else:
         lines = ["# The frontier of the library", "", "Every candidate a session of the role that maintains the library has put forward, by its ID, as the host's record holds it.",
                  "Made from the hand-overs, the sources and the public records; it adds no judgement.", ""]
+    told_origins = any((entry.get("prediction") or {}).get("records_told") is not None or any("runs" in told for told in (entry.get("evidence") or {}).values()) or any("runs" in told for told in (entry.get("uses") or {}).values())
+                       for entry in entries.values())
+    if told_origins and not for_choice:
+        # Framework 0.45.0 (the user, 2026-12-06, PROJECT.md D115: "Preserve enough provenance to distinguish a successful local routine that
+        # motivated extraction, a source-task copy that used the function for verification, and a later Actor that independently chose and
+        # executed it. Keep the original run ID, program and library versions, and purpose. One episode can support several later readings
+        # while its execution and cost are counted once."). A cycle of the fifth version records each run with where it comes from.
+        lines += ["Three kinds of run stand behind an entry, and they are told apart. **The records it was put forward from**: runs that were",
+                  "made before the library held the entry, so none of them ran it. **The runs of its verification**: a task's own program as",
+                  "it was frozen, and beside it a copy of that program that a session was asked to adapt to the entry. **The runs of a later",
+                  "task's own program that reached it**: the session that wrote that program was offered the library and decided by itself",
+                  "what to take. Each run is told with the program and the version of the library that ran, the start it began from, and what",
+                  "the run was made for. A run has one ID and was made once: where several lines cite it, they read the same episode, and no",
+                  "run was made again for any of them.", ""]
     if not entries and not ((notes or observations) and not for_choice):
         return "\n".join([*lines, "No candidate has been put forward yet.", ""])
     for name, entry in sorted(entries.items()):
         lines += [f"## `{name}`: {entry['name']} ({entry['kind']})", "",
                   f"Put forward from the records of the task `{entry['task']}` (\"{languages.get(entry['task'], entry['task'])}\"), in session {entry['session']}, with the library at {entry['proposed_with_library']}.", ""]
         prediction = entry["prediction"]
-        lines += [f"- when a later caller might need it: {prediction['when_needed']}", f"- what it could take over: {prediction['responsibility']}", f"- what the caller would still decide: {prediction['caller_decides']}",
-                  f"- the records the prediction rests on: {', '.join(f'`{run}`' for run in prediction['records']) or 'none'}"]
+        lines += [f"- when a later caller might need it: {prediction['when_needed']}", f"- what it could take over: {prediction['responsibility']}", f"- what the caller would still decide: {prediction['caller_decides']}"]
+        if prediction.get("records_told") is not None:
+            # Framework 0.45.0: each record the candidate was put forward from, with the program, the version of the library, the start and what the run was made for.
+            from friday_agent import cycle_five
+
+            known = {origin["run"]: origin for origin in prediction["records_told"]}
+            lines.append("- the records it was put forward from (runs made before the library held it, so none of them ran it): "
+                         + ("; ".join(cycle_five.origin_words(known[run]) if run in known else f"`{run}`" for run in prediction["records"]) or "none"))
+        else:
+            lines.append(f"- the records the prediction rests on: {', '.join(f'`{run}`' for run in prediction['records']) or 'none'}")
         if entry.get("withdrawn"):
             lines.append(f"- its code was withdrawn from the library with version {entry['withdrawn']['library']} (session {entry['withdrawn']['session']}); the record stays.")
         if entry.get("callable") is None:
@@ -908,8 +930,14 @@ def frontier_text(entries: Mapping[str, Mapping[str, Any]], *, languages: Mappin
                 # Framework 0.43.3: what a cycle of the fifth version recorded of the item, claim by claim (:func:`friday_agent.cycle_five.claims_lines`).
                 from friday_agent import cycle_five
 
-                lines.append(f"- evidence in `{task}` (version `{str(told.get('version'))[:12]}`), by {told.get('by')}" + (f"; the outcome its session stated: {told['outcome']}" if told.get("outcome") else "") + ":")
+                # Framework 0.45.0: an outcome that was stated before the one repair of the round is told as that. It was said of what had run until
+                # then; of the code, or the copy, that ran after the repair no session stated one.
+                stated = ("" if not told.get("outcome") else f"; the outcome its session stated before that repair, of what had run until then: {told['outcome']} (no session stated an outcome of what ran after it)"
+                          if told.get("outcome_stated_before_the_repair") else f"; the outcome its session stated: {told['outcome']}")
+                lines.append(f"- evidence in `{task}` (version `{str(told.get('version'))[:12]}`), by {told.get('by')}{stated}:")
                 lines += [f"  - {line}" for line in cycle_five.claims_lines(told, names=True)]
+                if told.get("runs"):
+                    lines.append("  - the runs of this verification, each once: " + "; ".join(cycle_five.origin_words(origin) for origin in told["runs"]) + ".")
                 continue
             more = "".join(f"; {key}: {told[key]}" for key in ("outcome", "relied", "confirmed") if told.get(key))
             lines.append(f"- evidence in `{task}` (version `{str(told.get('version'))[:12]}`): `{told['status']}`, from {len(told.get('starts') or ())} start(s), by {told.get('by')}{more}")
@@ -922,12 +950,25 @@ def frontier_text(entries: Mapping[str, Mapping[str, Any]], *, languages: Mappin
                             else "no call by its name; the source names it, so a call may reach it through another name, which a reading of the source does not follow" if read.get("named")
                             else "no call by its name, and the source does not name it" if "named" in read else "not called")
                          + ("; code made from it: " + ", ".join(f"`{item['function_of_the_part']}` ({item['consecutive_statements_alike']} statements alike)" for item in read["derived"]) if read.get("derived") else "")
-                         + f". Runs of that program that reached it: {', '.join(f'`{run}`' for run in told.get('runs_reached') or ()) or 'none'}.")
+                         + (f". Runs of that program that reached it: {', '.join(f'`{run}`' for run in told.get('runs_reached') or ()) or 'none'}." if "runs" not in told else "."))
+            if "runs" in told:
+                # Framework 0.45.0: every run of that task's own program with this version of the library, whatever it was made for, with what the
+                # host's record shows of the entry in it. That program was written by a session that was offered the library and asked for nothing.
+                from friday_agent import cycle_five
+
+                reached = [origin for origin in told["runs"] if origin.get("execution") == "observed"]
+                other = [origin for origin in told["runs"] if origin.get("execution") != "observed"]
+                lines.append(f"  - runs of `{task}`'s own program that reached it ({len(reached)} of {len(told['runs'])} run(s) of that program with this version of the library), each with what it was made for: "
+                             + ("; ".join(cycle_five.origin_words(origin) + ("" if origin.get("met") else ", in which the task was not completed with both requirements met") for origin in reached) or "none") + ".")
+                if other:
+                    lines.append("  - runs of that program in which the host's record does not show it running: "
+                                 + "; ".join(cycle_five.origin_words(origin) + f": `{str(origin.get('execution')).replace('_', ' ')}`" for origin in other) + ".")
         for review in entry.get("reviews") or ():
             lines.append(f"- review after `{review['task']}` (session {review['session']}): need arose: {review['need_arose']}; implementation ran: {review['implementation_ran']}; caller relied: {review['caller_relied']}; "
                          f"independently confirmed: {review['independently_confirmed']}; {review['why']}" + (f" Not used: {review['non_use']}." if review.get("non_use") else ""))
         for told in entry.get("rounds") or ():
-            lines.append(f"- in the ranking of `{told['task']}` (session {told['session']}): place {told['place']}" + ("; verified actively" if told.get("verified_actively") else "") + (f"; outcome: {told['outcome']}" if told.get("outcome") else ""))
+            lines.append(f"- in the ranking of `{told['task']}` (session {told['session']}): place {told['place']}" + ("; verified actively" if told.get("verified_actively") else "") + (f"; outcome: {told['outcome']}" if told.get("outcome") else "")
+                         + (", stated before the one repair of the round" if told.get("outcome_stated_before_the_repair") else ""))
         lines.append("")
     if notes and not for_choice:
         lines += ["# Your dated notes", "", "Ideas without code that a session of yours proposed when its task had put forward its candidates already. They are unverified,",

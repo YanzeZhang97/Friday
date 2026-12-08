@@ -39,7 +39,7 @@ import select
 import subprocess
 import time
 from collections import deque
-from collections.abc import Callable, Iterable, Iterator, Mapping, Sequence
+from collections.abc import Callable, Collection, Iterable, Iterator, Mapping, Sequence
 from pathlib import Path
 from typing import IO, Any
 
@@ -376,12 +376,17 @@ SHARED_KINDS = ("watching", "unavailable", "entered", "returned", "raised", "end
 MAX_SHARED_VALUE = 8000  # characters of a returned value as the host keeps it
 
 
-def _shared_row(told: Mapping[str, Any]) -> dict[str, Any] | None:
+def _shared_row(told: Mapping[str, Any], asked: Collection[tuple[str, int]] = ()) -> dict[str, Any] | None:
     """A row of the worker's watch of the skill library, taken only in the form the watch gives it; None for anything else.
 
     The host keeps the row as evidence of what ran, so it takes nothing it cannot name: a kind of
     :data:`SHARED_KINDS`, a number of the entry, a name of at most :data:`MAX_ORIGIN_NAME` characters, a line, the
     frames an origin is taken with (:func:`_origin`), and a returned value as the watch encoded it.
+
+    ``asked`` (framework 0.45.0): the functions the host itself asked the worker to watch, each as its name and
+    its line. An entry into one of them is taken whatever the length of its name: the host named it first. Without
+    this the row of an entry into a function with a long name was dropped while the count at the end of the run
+    held the entry.
     """
     kind = told.get("kind")
     if kind not in SHARED_KINDS:
@@ -399,7 +404,9 @@ def _shared_row(told: Mapping[str, Any]) -> dict[str, Any] | None:
     if type(told.get("n")) is not int or told["n"] < 1:
         return None
     if kind == "entered":
-        if type(told.get("function")) is not str or len(told["function"]) > MAX_ORIGIN_NAME or type(told.get("line")) is not int or told["line"] < 1:
+        if type(told.get("function")) is not str or type(told.get("line")) is not int or told["line"] < 1:
+            return None
+        if len(told["function"]) > MAX_ORIGIN_NAME and (told["function"], told["line"]) not in asked:
             return None
         return {"kind": kind, "n": told["n"], "function": told["function"], "line": told["line"], "by": [list(frame) for frame in _origin(told.get("by"))]}
     if kind == "raised":
@@ -458,6 +465,7 @@ def serve_program(
     """
     served: list[str] = []
     unsendable: list[str] = []
+    watched = frozenset((str(name), int(line)) for name, line in shared or ())
 
     def outcome(result: ProgramExecutionResult, ending: str) -> ProgramOutcome:
         worker.kill(ending)
@@ -487,7 +495,7 @@ def serve_program(
                     on_note(message["row"])
                 continue
             if operation == "shared" and shared is not None and type(message.get("row")) is dict:
-                told = _shared_row(message["row"])
+                told = _shared_row(message["row"], watched)
                 if told is not None and on_shared is not None:
                     on_shared({**told, "calls_served_before": len(served)})
                 continue

@@ -574,13 +574,102 @@ def test_what_a_revision_did_in_the_scenes_of_a_pair_is_told_for_its_own_version
     assert [item["program"] for item in pair["revised"]] == ["0102", "0103"] and state["to_run"] == []      # once for a revision
     later = pair["revised"][1]
     assert (later["comparison"], later["lacking"], later["runs_of_the_revision"]) == ("unanswered", ["far"], {"far": None, "near": "p-d02-0103"})
-    assert later["why"] == "no valid run of this revision is on record from the scene of `far` (control): the run of the pair from it is of the version before, and no run is added to complete the pair"
+    assert later["why"] == ("no valid run of this revision is on record from the scene of `far` (control), under the pair's name for it or under another: "
+                            "the run of the pair from it is of the version before, and no run is added to complete the pair")
+    assert later["cited"] == {} and told["cited"] == {}
     assert [entry["comparison"] for entry in host.logged if entry["step"] == "pair_revised_read"] == ["read", "unanswered"]
     # A retest of a revision from the scene of a trial is counted as that, and as no trial of the Proposer.
     host.pilot_book(state)["questions"].append({"name": "q1", "session": "0101", "retest_of": None, "open": False, "trials": {"far": "d01", "near": "d02"}, "pair": "pair-0101"})
     state["passes"] = 1
     counted = host.question_counts(state)
     assert (counted["trials_executed"], counted["episodes_attempted"], counted["repair_retests_from_a_scene_of_a_trial"]) == (2, 2, {"valid": 3, "attempted": 4})
+
+
+def test_a_retest_of_the_same_revision_from_the_same_scene_is_read_in_the_place_of_a_run_under_the_pairs_name(monkeypatch):
+    # Framework 0.45.0 (PROJECT.md D115). The control of the pair is the development start d53 as it is, which the pair calls d01; its challenge is a
+    # scene the host made from d51 by a placement, which the pair calls d02.
+    def run(session: str, kind: str, *, cases: str, case: str, handed: str | None, valid: bool = True, package: str = "p-L0") -> dict[str, Any]:
+        return {"session": session, "package": package, "cases": cases, "case": case, "task": "t1", "valid": valid, "kind": kind, "handed_case": handed, "handed_as": handed or case}
+
+    def told_of(self: Any, state: Any, name: str) -> dict[str, Any]:
+        return {"run": name, "completed": True, "quality": {"1": "met", "2": "met"}, "executed": ["act"], "control_steps": 10, "program": state["runs"][name]["session"]}
+
+    monkeypatch.setattr(Host, "run_told", told_of, raising=False)
+    trials = {"d01": {"task": "t1", "start": "d53", "operations": [], "scene": None, "cases": "p-0101", "case": "d01", "kind": "control"},
+              "d02": {"task": "t1", "start": "d51", "operations": [{"place": "bowl"}], "scene": {"sha256": "ab"}, "cases": "p-0101-a1", "case": "moved", "kind": "case"}}
+    pair = {"id": "pair-0101", "proposer": "0101", "for_check": None, "status": cycle_five.PAIR_STATES[2], "scenes": {"far": {"kind": "control"}, "near": {"kind": "case"}},
+            "frozen": {"program": "0078", "library": "L0", "trials": {"far": "d01", "near": "d02"}}}
+    native, made = {"cases": "p-0101", "case": "d01", "handed": "d01"}, {"cases": "p-0101-a1", "case": "moved", "handed": "d02"}
+    state = {"part": "0102", "published": "L0", "trials": trials, "to_run": [],
+             "runs": {"p-d01-0078": run("0078", "trial", **native), "p-d02-0078": run("0078", "trial", **made),
+                      # The revision 0102: its run under the pair's name for the control left no valid record; its retest from d53, made under that start's own name, is valid.
+                      "p-d02-0102": run("0102", "test", **made), "p-d01-0102": run("0102", "test", **native, valid=False), "p-d53-0102": run("0102", "test", cases="dev", case="d53", handed="d53"),
+                      "p-d51-0102": run("0102", "test", cases="dev", case="d51", handed="d51")}}
+    state["run_order"] = list(state["runs"])
+    host = Host()
+    assert host.trial_scene_key(state, "d01") == ("t1", "start", "d53") == host.scene_key(state, "p-d53-0102") and host.trial_scene_key(state, "d02") == ("t1", "p-0101-a1", "moved") and host.trial_scene_key(state, "d09") is None
+    host.five_book(state)["pairs"].append(pair)
+    host.pairs_revised_read(state)
+    told = pair["revised"][0]
+    assert (told["comparison"], told["runs_of_the_revision"], told["runs_added_to_complete_the_pair"]) == ("read", {"far": "p-d53-0102", "near": "p-d02-0102"}, 0)      # 0.44.0: `unanswered`, lacking the control
+    assert told["cited"] == {"far": {"run": "p-d53-0102", "its_name": "d53", "it_is": "a retest of a revision by the Actor (a regression from a start the version before had run from)",
+                                     "matches": {"program": "0102", "library": "p-L0", "scene": ["t1", "start", "d53"]}, "as": "the revised control", "counted": "once, as the Actor's retest it is", "proposer_allowance_used_or_restored": 0}}
+    assert told["runs_of_the_pair"] == {"far": "p-d01-0078", "near": "p-d02-0078"} and told["scenes"] == {"far": ["t1", "start", "d53"], "near": ["t1", "p-0101-a1", "moved"]}
+    logged = [entry for entry in host.logged if entry["step"] == "pair_revised_read"][-1]
+    assert logged["cited"]["far"]["run"] == "p-d53-0102" and "uses or restores no question, retest or trial of the Proposer" in logged["what"] and state["to_run"] == []
+    # The retest from the start the challenge scene was made from has the same seed and not the same scene: with a thing placed, the placement is part of the scene.
+    state["runs"].update({"p-d01-0103": run("0103", "test", **native), "p-d02-0103": run("0103", "test", **made, valid=False), "p-d51-0103": run("0103", "test", cases="dev", case="d51", handed="d51")})
+    state["run_order"] = list(state["runs"])
+    host.pairs_revised_read(state)
+    later = pair["revised"][1]
+    assert (later["program"], later["comparison"], later["lacking"], later["cited"]) == ("0103", "unanswered", ["near"], {}) and later["runs_of_the_revision"] == {"far": "p-d01-0103", "near": None}
+    # A retest that ran with another library than the revision's run from the other scene is no run of the same frozen program and library.
+    state["runs"].update({"p-d02-0104": run("0104", "test", **made), "p-d01-0104": run("0104", "test", **native, valid=False), "p-d53-0104": run("0104", "test", cases="dev", case="d53", handed="d53", package="p-c9")})
+    state["run_order"] = list(state["runs"])
+    host.pairs_revised_read(state)
+    assert (pair["revised"][2]["program"], pair["revised"][2]["comparison"], pair["revised"][2]["cited"]) == ("0104", "unanswered", {})
+    # Where the run under the pair's name is valid, it is the one that is read, and the retest from the same start is named beside it.
+    state["runs"].update({"p-d02-0105": run("0105", "test", **made), "p-d01-0105": run("0105", "test", **native), "p-d53-0105": run("0105", "test", cases="dev", case="d53", handed="d53")})
+    state["run_order"] = list(state["runs"])
+    host.pairs_revised_read(state)
+    last = pair["revised"][3]
+    assert (last["runs_of_the_revision"], last["cited"], last["other_runs_of_the_revision_from_these_scenes"]) == ({"far": "p-d01-0105", "near": "p-d02-0105"}, {}, {"far": ["p-d53-0105"]})
+
+
+def test_a_run_is_told_with_the_program_and_the_library_that_ran_from_the_record_of_its_own_session(tmp_path):
+    # Framework 0.45.0 (PROJECT.md D115): what ran in a run is read from the record of the session that wrote it, the same in every cycle.
+    host = Host()
+    host.dev, host.host = tmp_path / "dev", tmp_path
+    for session, told in (("0081", {"scope": "independent_preparation_without_target_task_feedback", "package": {"label": "p-L0"}}),
+                          ("0084", {"scope": "adaptation_of_a_task_part_to_a_candidate_of_the_library", "package": {"label": "p-c1"}, "previous": str(tmp_path / "dev" / "0081" / "actor_out")}),
+                          ("0084xab", {"scope": "task_part_with_a_version_of_the_library", "parent_session": "0084", "package": {"label": "p-c2"}})):
+        (host.dev / session).mkdir(parents=True)
+        (host.dev / session / "handover.json").write_text(json.dumps(told))
+    host.earlier_cycles = lambda: []      # type: ignore[method-assign]
+    assert host.program_origin("0081") == {"session": "0081", "is": "program", "adapted_to": None, "copied_from": None}
+    assert host.program_origin("0084xab") == {"session": "0084", "is": "copy", "adapted_to": "p-c1", "copied_from": "0081"}      # the files that ran are those of the session it holds unchanged
+    state = {"packages": {"L0": "p-L0", "L1": "p-c2"}, "trials": {"d01": {"start": "d53", "operations": [], "scene": None, "kind": "control"}},
+             "pilot": {"ordinary": {"start": "d53"}},
+             "curation": {"results": {"hold-1": {"skill": "steady", "runs": [{"name": "p-hold-1-t1-d51-c", "version": "candidate"}, {"name": "p-hold-1-t1-d51-p", "version": "published"}]}}},
+             "runs": {"p-d51-0081": {"kind": "baseline", "task": "t1", "session": "0081", "case": "d51", "handed_case": "d51", "package": "p-L0", "valid": True},
+                      "p-d53-0081": {"kind": "ordinary", "task": "t1", "session": "0081", "case": "d53", "handed_case": None, "package": "p-L0", "valid": True},
+                      "p-d01-0081": {"kind": "trial", "task": "t1", "session": "0081", "case": "d01", "handed_case": "d01", "package": "p-L0", "valid": True},
+                      "p-d53-0082": {"kind": "test", "task": "t1", "session": "0081", "case": "d53", "handed_case": "d53", "package": "p-L0", "valid": True},
+                      "p-hold-1-t1-d51-c": {"kind": "check", "task": "t1", "session": "0084", "case": "d51", "handed_case": None, "package": "p-c1", "valid": True},
+                      "p-hold-1-t1-d51-p": {"kind": "check", "task": "t1", "session": "0081", "case": "d51", "handed_case": None, "package": "p-L0", "valid": True},
+                      "p-rc2-t1-d51": {"kind": "recheck", "task": "t1", "session": "0084xab", "case": "d51", "handed_case": None, "package": "p-c2", "valid": True}}}
+    assert host.version_name(state, "p-c2") == "L1" and host.version_name(state, "p-c1") is None
+    told = {run: host.run_origin(state, run) for run in state["runs"]}
+    assert {run: origin["made_for"] for run, origin in told.items()} == {
+        "p-d51-0081": "the Actor's development, from the start its first program was written for", "p-d53-0081": "the ordinary start the host drew (no role chose it)",
+        "p-d01-0081": "a trial of the Proposer (control)", "p-d53-0082": "the retest of a revision, from the ordinary start the host drew",
+        "p-hold-1-t1-d51-c": "the check `hold-1` of the Curator about `steady`", "p-hold-1-t1-d51-p": "the check `hold-1` of the Curator about `steady`",
+        "p-rc2-t1-d51": "the recheck of a candidate whose code was revised (the one repair of a round)"}
+    assert told["p-d01-0081"]["start"] == "d53" and told["p-d01-0081"]["case"] == "d01"      # a trial that runs from a development start as it is names that start
+    copy, original, rechecked = told["p-hold-1-t1-d51-c"], told["p-hold-1-t1-d51-p"], told["p-rc2-t1-d51"]
+    assert (copy["program"], copy["program_is"], copy["adapted_to"], copy["copied_from"], copy["library"], copy["library_version"]) == ("0084", "copy", "p-c1", "0081", "p-c1", None)
+    assert (original["program"], original["program_is"], original["library_version"]) == ("0081", "program", "L0") and (rechecked["program"], rechecked["program_is"], rechecked["library_version"]) == ("0084", "copy", "L1")
+    assert cycle_five.program_words(copy) == "a copy of the program of `t1` that a session adapted to the candidate `p-c1` (session 0084, copied from the program of session 0081)"
 
 
 def test_a_retest_belongs_to_its_question_and_says_whether_the_question_is_still_open():

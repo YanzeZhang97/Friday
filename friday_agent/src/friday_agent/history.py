@@ -146,7 +146,8 @@ def collect(
                     pair["unanswered"] = entry.get("why")
                 elif step == "pair_revised_read":
                     # Framework 0.44.0: what a revision of the program did from the scenes of this pair, told for its own version.
-                    pair["revised"].append({key: entry.get(key) for key in ("program", "the_pair_was_frozen_with", "runs_of_the_revision", "kinds", "runs_of_the_pair", "comparison", "lacking")})
+                    pair["revised"].append({key: entry.get(key) for key in ("program", "the_pair_was_frozen_with", "runs_of_the_revision", "kinds", "runs_of_the_pair", "comparison", "lacking", "cited", "library",
+                                                                             "other_runs_of_the_revision_from_these_scenes")})
                 else:
                     pair["refused"].append({"session": str(entry.get("session")), "why": list(entry.get("refusals") or ())})
                     left.append({"what": f"what the Proposer's session {entry.get('session')} handed over for the scenes of its paired test ({entry.get('pair')}) was refused by the host: " + "; ".join(entry.get("refusals") or ()), "cycle": tag})
@@ -305,15 +306,22 @@ def pair_lines(pair: Mapping[str, Any], *, cycle: str) -> list[str]:
         # Framework 0.44.0 (PROJECT.md D114): the two runs of the pair are of the version it was frozen with. What a revision did from its scenes is
         # told for that revision: each such run is a retest of a revision, and none was made to complete the pair.
         kinds, of_pair, runs = told.get("kinds") or {}, told.get("runs_of_the_pair") or {}, told.get("runs_of_the_revision") or {}
+        cited = told.get("cited") or {}
         lines.append(f"- The two runs of this pair are of the program of session {told.get('the_pair_was_frozen_with')}: " + "; ".join(f"`{name}` ({kinds.get(name)}): `{run}`" for name, run in sorted(of_pair.items()) if run) + ".")
         ran = [f"from the scene of `{name}` ({kinds.get(name)}) as `{run}`" for name, run in sorted(runs.items()) if run]
         lines.append(f"- After that program was revised (session {told.get('program')}), the revision was run " + " and ".join(ran) + ". "
                      + ("Each of these is a retest of that revision: it shows what the revision did in that scene, and stays what it is." if len(ran) > 1 else "It is a retest of that revision: it shows what the revision did in that scene, and stays what it is."))
+        for name, found in sorted(cited.items()):
+            # Framework 0.45.0 (PROJECT.md D115): a retest of the same revision from the same scene, made under that scene's own name, read in the place of a run under the pair's name.
+            lines.append(f"  No valid run of the revision is on record under the pair's name for the scene of `{name}` ({kinds.get(name)}). The revision's retest `{found.get('run')}`, made under the name `{found.get('its_name')}`, "
+                         f"began from that same scene with the same frozen program (session {told.get('program')}) and the same library: it is read as {found.get('as')} under its own ID. It stays the Actor's retest of its revision, "
+                         "was made once, and uses or restores no question, retest or trial of the Proposer.")
         if told.get("comparison") == "read":
             lines.append("  Both scenes are the ones the pair was frozen with, so for the revision the two retests may be read side by side as its challenge and its control. No run was made for that.")
         else:
             lacking = ", ".join(f"`{name}` ({kinds.get(name)})" for name in told.get("lacking") or ())
-            lines.append(f"  No valid run of the revision is on record from the scene of {lacking}: the run of the pair from it is of the version before, so for the revision the comparison is `unanswered`. No run was made to complete it.")
+            lines.append(f"  No valid run of the revision is on record from the scene of {lacking}, under the pair's name for it or under another: the run of the pair from it is of the version before, so for the revision the comparison is "
+                         "`unanswered`. What the revision did in the other scene is told above, on its own. No run was made to complete the pair.")
     for refused in pair.get("refused") or ():
         lines.append(f"- What session {refused['session']} handed over for the scenes of this pair was refused by the host and corrected or dropped.")
     return lines

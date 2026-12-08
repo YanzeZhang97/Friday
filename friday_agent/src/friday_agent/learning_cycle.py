@@ -1873,23 +1873,39 @@ def function_evidence_of(function: str, records: Sequence[str], shows: str, *, i
     ``executed_not_verified`` when the function ran in it, and with ``not_selected`` when it did not; what a function
     returned is not read, and ``verified`` is taken as said of a function that ran.
     """
-    same, other, consistent, contradicting = [], [], [], []
+    same, other, consistent, contradicting, undetermined = [], [], [], [], []
+    by_record = False
     for run in records:
         if (traces[run].get("function_implementations") or {}).get(function) != identity or identity is None:
             other.append(run)
             continue
         same.append(run)
-        ran = int((traces[run].get("function_calls") or {}).get(function, 0)) > 0
+        told = (traces[run].get("function_execution") or {}).get(function)
+        if told is not None:
+            # Framework 0.45.0 (the user, 2026-12-06, PROJECT.md D115): "An observed entry into the exact implementation, including a positive
+            # identification on an older tool-call stack, establishes execution. Complete monitoring of that implementation with zero entries
+            # establishes non-execution. Missing or incomplete coverage without positive evidence leaves execution `undetermined`."
+            by_record = True
+            if told.get("state") not in ("observed", "not_executed"):
+                undetermined.append({"run": run, "why": told.get("why") or "the record does not show whether it ran"})
+                continue
+            ran = told["state"] == "observed"
+        else:
+            ran = int((traces[run].get("function_calls") or {}).get(function, 0)) > 0
         ending = ENDINGS[1] if ran else ENDINGS[3]
         if (ran and shows in ENDINGS[:2]) or (not ran and shows == ENDINGS[3]):
             consistent.append(run)
         else:
             contradicting.append({"run": run, "shows": ending})
-    status = "not_supported_by_the_records_named" if not same else "contradicted_by_a_record_named" if contradicting else "consistent_with_the_records_named"
+    status = "not_supported_by_the_records_named" if (not same or (undetermined and not contradicting)) else "contradicted_by_a_record_named" if contradicting else "consistent_with_the_records_named"
     return {
         "status": status, "shows": shows, "same_implementation": same, "another_implementation": other, "consistent": consistent, "contradicting": contradicting,
         "verified_in": [], "skill_not_executed": [run for run in same if not int((traces[run].get("function_calls") or {}).get(function, 0))],
-        "of_a_function": True, "the_host_establishes": "that the same code ran in each record named, by a tool call with it on the call stack; what it returned is not read",
+        "of_a_function": True,
+        **({"undetermined": undetermined,
+            "the_host_establishes": "whether the same code ran in each record named: by the host's record of the run's calls into the library where it kept one, and by a tool call made with the function on the call "
+                                    "stack; a record that shows neither that it ran nor, by a watch of the whole run, that it did not, supports no claim; what it returned is not read"} if by_record else
+           {"the_host_establishes": "that the same code ran in each record named, by a tool call with it on the call stack; what it returned is not read"}),
     }
 
 
@@ -2539,6 +2555,8 @@ STEPS = (
     "pair_revised_read",
     # The recorded quality feedback a session that adapts a copy is given for the runs it is handed.
     "quality_given_to_an_adaptation",
+    # Framework 0.45.0: a session of the Actor that repairs a program or adapts a copy is handed the host's record of the calls of its runs into the library.
+    "calls_given_to_an_actor",
 )
 
 

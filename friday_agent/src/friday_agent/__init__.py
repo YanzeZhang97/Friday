@@ -1965,8 +1965,42 @@ candidate is verified changed; a cycle of an earlier version runs as before
 and asks for no record of calls, and every text of an earlier version is what
 it was.
 
+Version 0.45.0 (2026-12-06) amends the fifth version again, still before any
+cycle was registered with it (PROJECT.md D115: four findings about 0.44.0,
+each checked on the frozen copy through the normal driver before anything was
+changed, and one change the user decided for this version). A reading of a
+caller is kept with the caller, the code of the entry that ran in the run it
+names, and that run: 0.44.0 kept it with the copy alone, so a reading made
+before the code of the candidate was revised was told beside the runs of the
+revised code as if it were of them. The identity of code follows a function
+through a name a counted statement binds (``library.identity_rule(...,
+bound_names=True)``, entered by a cycle of the fifth version): a helper that an
+entry reaches through a name its file binds at the top level was no part of
+the entry's identity, so a change of the helper alone left the identity as it
+was. The frontier lists every run of a task's own program that reached an
+entry, whatever the run was made for: 0.44.0 left out the run from the
+ordinary start the host drew and the program's side of a check. Every run is
+told with where it comes from, read from the record of the session that wrote
+what ran: the records a candidate was put forward from, the runs of its
+verification, and the runs of a later task's own program; a copy adapted to a
+candidate is told as that in every later hand-over. What a revision did from
+the scenes of a pair counts a retest of the same revision from the same scene
+under whatever name it was made, by the frozen program, the library and the
+scene itself, and the record of a retest's pair says that it used no question
+of the task. An entry that the count at the end of a run holds is ``observed``
+also when the row of the entry is missing; a claim of scope about a function,
+where a registration lets one be made, is read by the three states of the
+host's record; an entry of the catalog is ``not_executed`` only where the
+whole run was watched. A session of the Actor that repairs a program or
+adapts a copy is handed the host's record of the calls into the library for
+the runs it is handed, under the names those runs have in its workspace
+(``shared_calls.md``); a session that prepares a task that has not run is
+handed none. No scoring, no evaluator, no verdict and no rule by which a
+candidate is verified changed; a cycle of an earlier version runs as before,
+and every text of an earlier version is what it was.
+
 """
 
-FRAMEWORK_VERSION = "0.44.0"
+FRAMEWORK_VERSION = "0.45.0"
 
 __all__ = ["FRAMEWORK_VERSION"]

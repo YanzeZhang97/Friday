@@ -21,6 +21,7 @@ operator's batch scripts, :meth:`Core.runs_script`).
 
 from __future__ import annotations
 
+import copy
 import dataclasses
 import hashlib
 import json
@@ -608,6 +609,15 @@ class Core(FiveCore):
         (:func:`friday_agent.skill_package.function_record`). Only frames in the package's file count: a function of
         that name the part of the task defines again is told as such and is not the package's.
         """
+        # Framework 0.45.0: what is read of one run and one function is read once for the length of a step (the records of a run do not change in it).
+        memo = self.__dict__.setdefault("_function_use_read", {})
+        key = (run, info["package"], function, library.identity_rule_now(), library.bound_names_now())
+        if key in memo:
+            return copy.deepcopy(memo[key])
+        memo[key] = self._function_use(run, info, function)
+        return copy.deepcopy(memo[key])
+
+    def _function_use(self, run: str, info: Mapping[str, Any], function: str) -> dict[str, Any]:
         package = self.package_dir(info["package"])
         defined = library.package_functions(package).get(function)
         # The digest of the package is the one that is the same for the package as it was handed over and as it is registered
@@ -648,6 +658,7 @@ class Core(FiveCore):
                 package = self.package_dir(label)
                 defined[label] = {name: library.function_sha256(package, name) for name in functions if name in library.package_functions(package)}
             calls = {}
+            states: dict[str, dict[str, Any]] = {}
             for name in defined[label]:
                 path = cache / f"{run}.{name}.json"
                 if not path.exists():
@@ -661,7 +672,13 @@ class Core(FiveCore):
 
                     record = self.calls_record(run)
                     calls[name] = max(calls[name], int(shared_calls.of_function(record["rows"], name, file=used.get("file"), source=record["source"])["entries"]))
-            found[run] = {**told, "function_implementations": dict(defined[label]), "function_calls": calls}
+                    # Framework 0.45.0 (PROJECT.md D115): what the record shows of the function running, as one of three: `observed`,
+                    # `not_executed` (the host watched the whole run and recorded no entry) or `undetermined`. A claim of scope about a
+                    # function is read from this, so that a record that cannot show either way supports no claim (0.44.0 read "no tool
+                    # call with it on the call stack" as "it did not run").
+                    execution = self.entry_execution(state, name, run)
+                    states[name] = {"state": execution.get("state"), "why": execution.get("why")}
+            found[run] = {**told, "function_implementations": dict(defined[label]), "function_calls": calls, **({"function_execution": states} if self.fifth else {})}
         return found
 
     def function_entries(self, handed: Mapping[str, Any], candidate_dir: Path, published_dir: Path) -> list[str]:
@@ -1231,7 +1248,8 @@ class Core(FiveCore):
                     evidence[of_task.get(task, task)] = {"status": found["status"], "starts": found.get("starts") or [],
                                                          # Framework 0.43.3: what a cycle of the fifth version recorded claim by claim, and what the Curator read of the caller.
                                                          # Framework 0.44.0: each reading of a caller with the copy it was made of (`use`).
-                                                         **({key: found.get(key) for key in ("claims", "relied", "confirmed", "use", "copy") if key in found} if (self.fifth and found.get("claims")) else {})}
+                                                         # Framework 0.45.0: and with the code of the entry it was made with (`version`, `callers`).
+                                                         **({key: found.get(key) for key in ("claims", "relied", "confirmed", "use", "copy", "callers", "version") if key in found} if (self.fifth and found.get("claims")) else {})}
             for task, use in sorted((entry.get("uses") or {}).items()):
                 if use.get("version") == version and use.get("runs_reached") and of_task.get(task, task) not in evidence:
                     evidence[of_task.get(task, task)] = {"status": "used" if use.get("ok_runs") else "used_not_met", "starts": use.get("starts") or []}
@@ -2138,6 +2156,19 @@ echo "$(date '+%T') {name} done"
                 # Which run called for the revision, and which is an earlier run of the same code kept beside it: `feedback.md` says each in the fifth version's words.
                 # Framework 0.44.0: and which is a further failure from the same start that called for it as well.
                 command += (["--beside", f"{names[run]}:{names[said[run]['beside']]}"] if "beside" in said[run] else ["--again", f"{names[run]}:{names[said[run]['again']]}"] if "again" in said[run] else ["--called", names[run]])
+        if self.fifth:
+            # Framework 0.45.0 (the user's decision of 2026-12-06, PROJECT.md D115): a session that repairs a program or adapts a copy is handed
+            # the host's record of the calls into the functions of the library for the runs it is handed anyway, each under the name it has in
+            # the workspace, with the frozen program and the version of the library that ran. The record was made beside the program while it
+            # ran and gave it nothing; the session reads it afterwards. A session that prepares a task that has not run is handed no run.
+            (self.cycle / "calls").mkdir(exist_ok=True)
+            calls_file = self.cycle / "calls" / f"{session}.md"
+            calls_text, calls_told = self.actor_calls_text(state, handed_runs, names, part=part, package=label, adaptation=adaptation)
+            calls_file.write_text(calls_text, encoding="utf-8")
+            command += ["--shared-calls", str(calls_file)]
+            self.log().add("calls_given_to_an_actor", chosen_by="rule", evidence=list(handed_runs), session=session, task=name, part=part, adaptation=adaptation, runs=calls_told,
+                           what="the session is handed the host's record of the calls into the functions of the library for the runs it is handed, under the names those runs have in its workspace; "
+                                "the record was made beside the program and gave the running program nothing; no run the session is not handed is in it")
         comparable = self.comparable(state, session, names) if (self.fifth and not adaptation) else None
         if comparable is not None:
             # Framework 0.43.0: runs of other frozen code from the same start and scene, of equal quality, side by side with the session's own.

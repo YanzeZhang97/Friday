@@ -404,6 +404,8 @@ class Curation(Core):
                     refusals = [*refusals, f"claim of scope {index + 1} (`{item['skill']}`): you said its records show the skill as `{item['shows']}`; "
                                 + (("these show otherwise: " + ", ".join(f"`{found['run']}` (`{found['shows']}`)" for found in item["contradicting"]) + ". ") if item["contradicting"] else "")
                                 + (("these are records of another implementation of the skill: " + ", ".join(f"`{run}`" for run in item["another_implementation"]) + ". ") if item["another_implementation"] else "")
+                                # Framework 0.45.0: a record that cannot show whether a function ran is told as that, and supports no claim either way.
+                                + (("these do not show whether it ran: " + "; ".join(f"`{found['run']}` ({found['why']})" for found in item["undetermined"]) + ". ") if item.get("undetermined") else "")
                                 + "A claim of scope cites records of the same frozen implementation that all show what it says"]
         (self.cycle / "curation").mkdir(exist_ok=True)
         if self.fifth and isinstance(handed, Mapping) and not unread:
@@ -1006,20 +1008,34 @@ class Curation(Core):
             said, _unread = learning_cycle.read_hand_over(out, "reuse.json") if (out / "reuse.json").is_file() else ([], [])
             read[part] = {"read": told, "said": said if isinstance(said, list) else []}
         named_by = {part: library.named_in((self.out_dir(part) / "program.py").read_text(encoding="utf-8"), json.loads((self.out_dir(part) / "skill_model.json").read_text(encoding="utf-8"))) for part in read} if self.fifth else {}
-        own_runs = [run for run, info in state["runs"].items() if info["valid"] and info["task"] == self.task and info["session"] in parts and info["kind"] in ("baseline", "test", "trial") and info["package"] == self.published_label(state)]
+        # Framework 0.45.0 (the user, 2026-12-06, PROJECT.md D115: "If the frontier handed to a later Curator omits an eligible run, fix it
+        # before the pilot"). In a cycle of the fifth version a run counts whatever it was made for: the Actor's development start, the
+        # ordinary start the host drew, a trial of the Proposer, the retest of a revision, and the program's own side of a check of the
+        # Curator. 0.44.0 took the kinds of the fourth version, which has no ordinary start: the run of a task's own program from the start
+        # the host drew was left out of the frontier although the host's record showed the entry running in it, and so was the program's
+        # side of a check. Every run is of a frozen version of the task's own program with the library that is published.
+        kinds = ("baseline", "test", "trial", "ordinary", "check") if self.fifth else ("baseline", "test", "trial")
+        own_runs = [run for run, info in state["runs"].items() if info["valid"] and info["task"] == self.task and info["session"] in parts and info["kind"] in kinds and info["package"] == self.published_label(state)]
+        if self.fifth:
+            own_runs = sorted(own_runs, key=self.recorded(state).index)
         traces = self.traces(state, own_runs) if own_runs else {}
         found = {}
         for name, key in offered.items():
-            reached, ok, starts = [], [], []
+            reached, ok, starts, told_runs = [], [], [], []
             for run in own_runs:
                 info = state["runs"][run]
                 ran = (traces[run]["skills"].get(name) or {}).get("executed", 0) > 0 if name in shared else self.function_use(run, info, name).get("tool_calls", 0) > 0
-                if self.fifth and not ran:
+                execution = None
+                if self.fifth:
                     # Framework 0.44.0: the host's record of the run's calls shows an entry into the code of a function also where no tool call does.
-                    ran = self.entry_execution(state, name, run)["state"] == "observed"
+                    execution = self.entry_execution(state, name, run)
+                    ran = ran or execution["state"] == "observed"
+                    # Framework 0.45.0: every run of the task's own program with this version of the library, with where it comes from and what
+                    # the host's record shows of the entry in it; a run is told once, by its ID, whichever readings cite it.
+                    told_runs.append({**self.run_origin(state, run), "execution": "observed" if ran else execution["state"], "entries": execution.get("entries"), "met": self.met(state, run)})
                 if ran:
                     reached.append(run)
-                    starts.append(info["case"])
+                    starts.append(told_runs[-1]["start"] if self.fifth else info["case"])
                     if self.primary(run, self.task)["ok"]:
                         ok.append(run)
             of = read[now]["read"]
@@ -1035,6 +1051,7 @@ class Curation(Core):
                 "read_of_the_first_program": {"called_by": (read[first]["read"]["functions_called"].get(name) or {}).get("called_by") or [], "registered": name in read[first]["read"]["registered_from_the_catalog"],
                                               "derived": [item for item in read[first]["read"]["derived"] if item["function_of_the_library"] in library.reaches(package, name)]},
                 "runs_reached": reached, "ok_runs": ok, "starts": sorted(set(starts)),
+                **({"runs": told_runs} if self.fifth else {}),
             }
             entries[key].setdefault("uses", {})[self.task] = use
             found[key] = {"called_by": use["read"]["called_by"], "registered": use["read"]["registered"], "derived": len(use["read"]["derived"]), "runs_reached": len(reached), "ok_runs": len(ok)}
@@ -1331,6 +1348,11 @@ class Curation(Core):
                 entries[key] = {"id": key, "name": item["name"], "kind": item["kind"], "task": self.task, "language": self.reg()["learning_task"]["language"], "session": session, "proposed_at": time.time(),
                                 "proposed_with_library": state["published"], "prediction": {name: item[name] for name in ("when_needed", "responsibility", "caller_decides", "records")},
                                 "callable": item.get("callable"), "versions": [], "evidence": {}, "uses": {}, "reviews": [], "rounds": [], "withdrawn": None}
+                if self.fifth:
+                    # Framework 0.45.0 (PROJECT.md D115): the records a candidate is put forward from are kept with where each comes from: the frozen
+                    # program and the version of the library that ran, the start, and what the run was made for. They are runs that were made
+                    # before the library held the entry: what ran in them was code of the task's own.
+                    entries[key]["prediction"]["records_told"] = [self.run_origin(state, run) for run in item.get("records") or () if run in state["runs"]]
                 if self.late_ideas and item.get("from_note"):
                     # Framework 0.42.2: a dated note put forward formally. It counts as one of this task's new candidates.
                     note = next(note for note in frontier["notes"] if note["id"] == item["from_note"])
@@ -1388,10 +1410,27 @@ class Curation(Core):
             # Framework 0.44.0 (the user, 2026-12-06, PROJECT.md D114: "Keep the old judgment with its caller version and cited run."): a
             # reading of a caller is kept with the copy that was read, the run it was read in and the session that read it. 0.43.3 kept the
             # reading by task alone, so after a copy was adapted anew it was told beside the runs of the new copy as if it were of that one.
-            adapted = dict(state["curation"].get("adapted") or {})
+            # Framework 0.45.0 (the user, 2026-12-06, PROJECT.md D115: "A later Actor should be able to tell which caller, shared implementation,
+            # and run a conclusion describes."): a reading is kept with the code of the entry that ran in the run it names as well, and the
+            # copy is read from that run. 0.44.0 took the copy from the copies of the hand-over it had just taken, which names none once
+            # the package is revised, and kept no version of the entry's code: after the one repair of a round by a change of the shared
+            # code, the reading of the code before the change was told beside the runs of the revised code as if it were of them.
+            adapted = dict(previous.get("adapted") or {})
             given = {entry.get("task"): entry for entry in handed.get("consolidation") or () if isinstance(entry, Mapping)}
-            readings = [{**reading, "copy": adapted.get(reading["task"]), "run": (given.get(reading["task"]) or {}).get("run"), "records": list((given.get(reading["task"]) or {}).get("records") or ()), "session": session}
-                        for reading in readings]
+            entry_name = (entries.get(round_.get("item")) or {}).get("callable")
+
+            def bound(reading: Mapping[str, Any]) -> dict[str, Any]:
+                said_of = given.get(reading["task"]) or {}
+                run = said_of.get("run") if isinstance(said_of.get("run"), str) else None
+                info = state["runs"].get(run) if run else None
+                package = (info or {}).get("package") or previous.get("package")
+                implementation = None
+                if entry_name and package and (entry_name in library.package_functions(self.package_dir(package)) or entry_name in skill_package.shared_entries(self.package_dir(package))):
+                    implementation = library.entry_identity(self.package_dir(package), entry_name)
+                return {**reading, "copy": self.program_of(info["session"]) if info else adapted.get(reading["task"]), "run": run, "records": list(said_of.get("records") or ()), "session": session,
+                        "implementation": implementation, "library": package, "start": None if info is None else (info.get("handed_case") or info.get("case"))}
+
+            readings = [bound(reading) for reading in readings]
         round_["returns"].append({"session": session, "item": round_["item"], "outcome": handed.get("outcome"), "readings": readings, "repair": handed.get("repair")})
         log.add("outcome_recorded", chosen_by=f"curator:{session}", session=session, item=round_["item"], outcome=handed.get("outcome"), readings=readings)
         waiting = state.get("awaiting_validation")
@@ -1516,6 +1555,10 @@ class Curation(Core):
                 # Framework 0.44.0 (PROJECT.md D114): what the Curator read of a caller is told with the copy it read. The runs the evidence of
                 # a task is made of are those of the copy that ran last; a reading of a copy that was adapted anew afterwards (the one repair
                 # of the round) stays a reading of that earlier copy, and for the later copy `relied` and `confirmed` are not said.
+                # Framework 0.45.0 (PROJECT.md D115): a reading is of the runs that are told when both its caller and the code of the entry it
+                # was made with are the ones those runs are of. The caller of the runs told is read from the runs themselves (the session whose
+                # files ran), and the code is the identity the evidence is recorded for. A reading made before the code was revised (the one
+                # repair of a round by a change of the shared code) or before the copy was adapted anew stays a reading of what ran then.
                 adapted_now = dict(curation.get("adapted") or {})
                 said: dict[str, list[dict[str, Any]]] = {}
                 for back in round_.get("returns") or ():
@@ -1523,16 +1566,30 @@ class Curation(Core):
                         continue
                     for reading in back.get("readings") or ():
                         of_task = said.setdefault(reading["task"], [])
-                        of_task[:] = [other for other in of_task if other.get("copy") != reading.get("copy")] + [dict(reading)]      # the newest reading of each copy
+                        same = lambda other, reading=reading: (other.get("copy"), other.get("implementation")) == (reading.get("copy"), reading.get("implementation"))  # noqa: E731
+                        of_task[:] = [other for other in of_task if not same(other)] + [dict(reading)]      # the newest reading of each caller with each version of the code
+                repaired = (book.get("repair") or {}).get("item") == item
                 for task, told in evidence.items():
-                    copy_now = adapted_now.get(task)
-                    use = [{**{key: reading.get(key) for key in ("relied", "relied_why", "confirmed", "confirmed_why", "copy", "run", "records", "session")}, "of_the_copy_whose_runs_are_told": reading.get("copy") == copy_now}
-                           for reading in said.get(task, [])]
+                    callers = sorted({self.program_of(ran) for ran in (told["claims"].get("copies") or {}).values() if ran})
+                    copy_now = callers[0] if len(callers) == 1 else adapted_now.get(task)
+                    use = []
+                    for reading in said.get(task, []):
+                        same_caller = reading.get("copy") is not None and reading.get("copy") in callers
+                        same_code = reading.get("implementation") == identity
+                        use.append({**{key: reading.get(key) for key in ("relied", "relied_why", "confirmed", "confirmed_why", "copy", "run", "records", "session", "implementation", "library", "start")},
+                                    "of_the_caller_whose_runs_are_told": same_caller, "of_the_code_whose_runs_are_told": same_code, "of_the_copy_whose_runs_are_told": same_caller and same_code})
                     current = next((reading for reading in use if reading["of_the_copy_whose_runs_are_told"]), None)
-                    entries[item].setdefault("evidence", {})[task] = {**told, "version": identity, "library": None, "outcome": outcome, "copy": copy_now, "use": use,
-                                                                      "relied": (current or {}).get("relied"), "confirmed": (current or {}).get("confirmed"), "by": by}
+                    # Each run behind the record, once, with where it comes from: the program's side and the copy's side of each check, and a copy's run before the one repair.
+                    behind = sorted({run for pair in pairs if pair["task"] == task for run in pair["runs"].values() if run and run in state["runs"]}, key=self.recorded(state).index)
+                    entries[item].setdefault("evidence", {})[task] = {**told, "version": identity, "library": None, "outcome": outcome, "copy": copy_now, "callers": callers, "use": use,
+                                                                      "relied": (current or {}).get("relied"), "confirmed": (current or {}).get("confirmed"), "by": by,
+                                                                      # The outcome is the word of the last return. Where the one repair of the round followed it, it was said of what had run until then.
+                                                                      "outcome_stated_before_the_repair": bool(repaired and outcome is not None),
+                                                                      "runs": [self.run_origin(state, run) for run in behind]}
                 round_["evidence"][item] = evidence
                 entries[item]["rounds"][-1]["outcome"] = outcome
+                if repaired and outcome is not None:
+                    entries[item]["rounds"][-1]["outcome_stated_before_the_repair"] = True
                 log.add("evidence_recorded", chosen_by="host", evidence=sorted({run for pair in pairs for run in pair["runs"].values() if run}), item=item, entry=name, version=identity, outcome_said=outcome,
                         by_task={task: {"status": told["status"], "replacement": told["claims"]["replacement"]["state"], "starts": told["starts"], "copy_runs_made": told["copy_runs_made"],
                                         "execution_in_the_runs_of_a_copy": {key: len(runs) for key, runs in told["claims"]["execution_in_the_runs_of_a_copy"].items()},
@@ -1622,6 +1679,13 @@ class Curation(Core):
                                     record={"entries": told_entries, "round": {key: round_.get(key) for key in ("ranking", "tried", "why_first", "would_change")}, "task": self.task})
             state["published"] = version
             state["packages"][version] = label
+            if self.fifth:
+                # Framework 0.45.0: the runs of this round that ran with the package as it is released are told with the version it now is.
+                for entry in entries.values():
+                    for told in (entry.get("evidence") or {}).values():
+                        for origin in told.get("runs") or ():
+                            if origin.get("library") == label and origin.get("library_version") is None:
+                                origin["library_version"] = version
         self.frontier_save(frontier)
         log.add("library_offered" if changed else "candidate_settled", chosen_by="host", evidence=sorted({run for pair in pairs for run in pair["runs"].values() if run}), version=version, parent=None if not changed else curation.get("parent") or None,
                 decision="offered_with_its_evidence" if changed else "retain", entries=told_entries, ideas_without_code=sorted(key for key, entry in entries.items() if entry.get("callable") is None),

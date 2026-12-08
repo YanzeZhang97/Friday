@@ -22,7 +22,9 @@ and runs nothing:
     program called it by, and whether or not it returned), ``not_executed`` when the watch was on from before the
     source was loaded until the program ended and the function was never entered, and ``no_record`` otherwise. A
     record that stops before the program ended (a run that was stopped) shows the entries it holds and cannot show
-    that a function did not run.
+    that a function did not run. An entry that the count at the end of the run holds is ``observed`` also when the
+    row of the entry itself is missing: what is then not on record is from where it was called and what it returned
+    (framework 0.45.0).
 :func:`text`
     the calls of the runs a session of the Curator is given, for it to read beside the code of the caller.
 
@@ -113,7 +115,7 @@ def calls(rows: Sequence[Mapping[str, Any]] | None, source: str | None = None) -
     """The entries a record holds, in order, each as one call.
 
     ``{"n", "function", "line", "part", "by" (the functions of the program on the stack, the outermost first, each
-    ``{"function", "line", "part"}``), "caller" (the last of them, or None for a call from the top level or from
+    ``{"function", "line", "part", "line_in_part"}``), "caller" (the last of them, or None for a call from the top level or from
     the planner), "calls_served_before", "under" (the step of the planner that was open), "ended": "returned" |
     "raised" | None, "value" / "not_recorded" / "type" / "exception"}``. ``source``: the source that ran, to name
     the part of each line; without it the parts of the callers are left out.
@@ -122,11 +124,20 @@ def calls(rows: Sequence[Mapping[str, Any]] | None, source: str | None = None) -
         return []
     told = state(rows)
     parts = skill_package.parts_of(source) if source is not None else None
+
+    def place(line: int) -> dict[str, Any]:
+        # Framework 0.45.0: the line a frame was at is told as a line of the file that holds it, which is the file a role can open; `line` stays
+        # the line of the source that ran. 0.44.0 told the line of the assembled source beside the name of the file.
+        if parts is None:
+            return {}
+        first = max((start for start, _name in parts if start <= line), default=1)
+        return {"part": skill_package.part_of_line(parts, line), "line_in_part": line - first + 1}
+
     found: dict[int, dict[str, Any]] = {}
     for row in rows:
         kind = row.get("kind")
         if kind == "entered":
-            by = [{"function": name, "line": line, **({"part": skill_package.part_of_line(parts, line)} if parts is not None else {})} for name, line in row.get("by") or ()]
+            by = [{"function": name, "line": line, **place(line)} for name, line in row.get("by") or ()]
             found[row["n"]] = {"n": row["n"], "function": row["function"], "line": row["line"], "part": told["watched"].get((row["function"], row["line"])), "by": by, "caller": by[-1] if by else None,
                                "calls_served_before": row.get("calls_served_before"), "under": row.get("under"), "ended": None}
         elif kind in ("returned", "raised") and row.get("n") in found:
@@ -152,6 +163,14 @@ def of_function(rows: Sequence[Mapping[str, Any]] | None, function: str, *, file
     counted = sum(count for key, count in told["entries"].items() if any(key == f"{name}:{line}" for name, line in watched))
     if mine:
         return {"state": EXECUTION[0], "why": f"the host recorded {max(len(mine), counted)} entr{'y' if max(len(mine), counted) == 1 else 'ies'} into its code in the package", "entries": max(len(mine), counted), "calls": mine}
+    if counted:
+        # Framework 0.45.0 (the user, 2026-12-06, PROJECT.md D115: "If an end-of-run count establishes one invocation but its individual row is
+        # missing, preserve the execution finding and mark the unavailable return accordingly."). The worker counts every entry and tells the
+        # count when the program has ended; a row of an entry that did not reach the record takes nothing from that count. 0.44.0 read such a
+        # record as one that holds no entry, and said `not_executed`.
+        return {"state": EXECUTION[0], "entries": counted, "calls": [], "rows_missing": counted,
+                "why": f"the count the worker told at the end of the run holds {counted} entr{'y' if counted == 1 else 'ies'} into its code in the package; no row of an entry reached the record, "
+                       "so from where it was called and what it returned are not on record"}
     if not watched:
         return {"state": EXECUTION[2], "why": "the function was not among those the host watched in that run", "entries": 0, "calls": []}
     if not told["on"]:
@@ -175,23 +194,57 @@ def summary(rows: Sequence[Mapping[str, Any]] | None) -> dict[str, Any]:
             "rows_of_one_function_at_most": told.get("rows_at_most") or watch.MAX_ROWS}
 
 
-def _value(call: Mapping[str, Any]) -> str:
+def _value(call: Mapping[str, Any], *, complete: bool | None = None) -> str:
+    """How one entry ended, as far as the record tells. ``complete``: whether the record runs to the end of the program (None: not said)."""
     if call.get("ended") == "raised":
         return f"left by an exception (`{call.get('exception')}`)"
     if call.get("ended") != "returned":
-        return "no return on record (the entry is)"
+        # Framework 0.45.0: an entry whose end is not on record is told as that, with the reason where the record gives one.
+        if complete is False:
+            return "only the entry is on record: the record stops before the program ended, so whether it returned, and what, is not known"
+        if complete is True:
+            return "only the entry is on record: no row of how it ended reached the record, so what it returned is not known"
+        return "only the entry is on record: no return of it is"
     if "value" in call:
         return f"returned `{json.dumps(call['value'], ensure_ascii=False)}`"
-    return f"returned a value that was not recorded ({call.get('not_recorded')}; its type: `{call.get('type')}`)"
+    return f"returned; the value is not on record ({call.get('not_recorded')}; its type: `{call.get('type')}`)"
 
 
-def call_line(call: Mapping[str, Any]) -> str:
+def call_line(call: Mapping[str, Any], *, complete: bool | None = None) -> str:
     """One call in words a role may read: what was entered, from where, where in the run, and what came back."""
     caller = call.get("caller")
-    whence = "from the top level of the source or from the planner" if caller is None else f"from `{caller['function']}` ({caller.get('part') or 'the source'}, line {caller['line']})"
+    whence = "from the top level of the source or from the planner" if caller is None else f"from `{caller['function']}` ({caller.get('part') or 'the source'}, line {caller.get('line_in_part', caller['line'])})"
     under = call.get("under") or {}
     where = (f"while the planner executed `{under.get('skill')}` (step {under.get('index')}), " if under.get("skill") is not None else "") + f"after {call.get('calls_served_before')} tool call(s) of the run"
-    return f"`{call['function']}` ({call.get('part') or 'the package'}) was entered {whence}, {where}: {_value(call)}"
+    return f"`{call['function']}` ({call.get('part') or 'the package'}) was entered {whence}, {where}: {_value(call, complete=complete)}"
+
+
+def run_lines(item: Mapping[str, Any]) -> list[str]:
+    """What the record of one run holds, as the lines of a text: every entry it lists, the entries that are counted and not listed, and the functions that were never entered (framework 0.45.0: one rule for the text of every role)."""
+    told = state(item.get("rows"))
+    if not told["record"]:
+        return ["- This run has no record of this kind: it was made before the host kept one. It shows nothing either way of a function that calls no tool."]
+    if not told["on"]:
+        return [f"- The calls of this run were not recorded: {told['why_not']}. It shows nothing either way."]
+    found = calls(item["rows"], item.get("source"))
+    lines = [f"- The host watched {len(told['watched'])} function(s) of the library" + (" until the program ended." if told["complete"] else "; the record stops before the program ended, so a function with no entry below may still have run.")]
+    lines += [f"- {call_line(call, complete=told['complete'])}." for call in found]
+    counted_only: set[str] = set()
+    for key, count in sorted((told.get("entries") or {}).items()):
+        name = key.rsplit(":", 1)[0]
+        listed = sum(1 for call in found if call["function"] == name)
+        if count > listed and listed == 0:
+            # The count at the end of the run establishes the entries; their own rows are not on the record.
+            counted_only.add(name)
+            lines.append(f"- `{name}` was entered {count} time{'' if count == 1 else 's'}, by the count the worker told when the program had ended. Only that is known of {'it' if count == 1 else 'them'}: no row of an entry reached the "
+                         "record, so from where it was called and what it returned are not on record.")
+        elif count > listed:
+            lines.append(f"- `{name}` was entered {count} times in all; the first {listed} are listed above, and of the others only the count is known.")
+    entered = {call["function"] for call in found} | counted_only
+    never = sorted({name for name, _line in told["watched"]} - entered)
+    if never and told["complete"]:
+        lines.append("- No entry was recorded into: " + ", ".join(f"`{name}`" for name in never) + ".")
+    return lines
 
 
 HEAD = (
@@ -205,7 +258,10 @@ HEAD = (
     "What this record shows is that the code ran, and what it returned. What the caller then did with that value is not in",
     "it: that is read from the code of the caller and from the path the run took, in the public record of that run. A run of",
     f"a library that holds no function is not listed. Of one function the first {watch.MAX_ROWS} entries of a run are listed, and later",
-    "ones are counted.",
+    "ones are counted. Where only an entry is known, and not how it ended, the line says so.",
+    "",
+    "Each run is told with what ran in it: a task's own program, or a copy of one that a session adapted to a candidate of the",
+    "library, and what the run was made for.",
     "",
 )
 
@@ -220,26 +276,45 @@ def text(runs: Sequence[Mapping[str, Any]]) -> str:
     if not runs:
         return "\n".join([*lines, "No run you are given has such a record.", ""])
     for item in runs:
-        lines += [f"## Run `{item['run']}`", "", f"- What ran: {item['program']}, with the library `{item['library']}`."]
-        told = state(item.get("rows"))
-        if not told["record"]:
-            lines += ["- This run has no record of this kind: it was made before the host kept one. It shows nothing either way of a function that calls no tool.", ""]
-            continue
-        if not told["on"]:
-            lines += [f"- The calls of this run were not recorded: {told['why_not']}. It shows nothing either way.", ""]
-            continue
-        found = calls(item["rows"], item.get("source"))
-        entered = {call["function"] for call in found}
-        never = sorted({name for name, _line in told["watched"]} - entered)
-        lines.append(f"- The host watched {len(told['watched'])} function(s) of the library" + (" until the program ended." if told["complete"] else "; the record stops before the program ended, so a function with no entry below may still have run."))
-        for call in found:
-            lines.append(f"- {call_line(call)}.")
-        for key, count in sorted((told.get("entries") or {}).items()):
-            name = key.rsplit(":", 1)[0]
-            listed = sum(1 for call in found if call["function"] == name)
-            if count > listed:
-                lines.append(f"- `{name}` was entered {count} times in all; the first {listed} are listed above.")
-        if never and told["complete"]:
-            lines.append("- No entry was recorded into: " + ", ".join(f"`{name}`" for name in never) + ".")
-        lines.append("")
+        lines += [f"## Run `{item['run']}`", "", f"- What ran: {item['program']}, with the library `{item['library']}`{item.get('library_note') or ''}.", *run_lines(item), ""]
+    return "\n".join(lines)
+
+
+ACTOR_HEAD = (
+    "# Calls into the functions of the library in the runs you are given, as the host recorded them",
+    "",
+    "While each of these runs was made, the host watched the code of every function the files of the library define, from before",
+    "the program was loaded until it ended, and recorded each entry into that code: the function of the program that made the",
+    "call, where in the run it happened, and what came back. The program that ran took no part in this and was told nothing of",
+    "it: what a program observes while it runs is what it was. The record is given to you afterwards, for the runs you are handed",
+    "and no other, each under the name it has in this workspace, with the frozen program and the version of the library that ran.",
+    "",
+    "A function is known by its code: a function of the same name that a program defines itself is other code and is not listed.",
+    "The record shows that the code of a function ran and, where it is on record, what it returned. Where only the entry is",
+    "known, the line says so. What the caller then did with a returned value is not in the record: that is in the code of the",
+    f"caller and in the path the run took (`evidence/`). Of one function the first {watch.MAX_ROWS} entries of a run are listed, and",
+    "later ones are counted.",
+    "",
+)
+
+
+def actor_text(runs: Sequence[Mapping[str, Any]], *, adaptation: bool = False) -> str:
+    """``shared_calls.md`` for a session of the Actor that repairs a program or adapts a copy (framework 0.45.0): the calls of each run it is handed, by the name the run has in its workspace.
+
+    ``runs``: ``{"run" (the name in the workspace), "program" (what ran, in words, with the version of the
+    library), "rows", "source", "valid", "library_defines_functions"}``. Only what the record holds is told.
+    """
+    lines = list(ACTOR_HEAD)
+    if adaptation:
+        lines += ["The runs you are given are runs of the program in `previous/` with the version of the library that was released then. The", "candidate in `package/` had not run when they were made: a function it adds is in none of these records.", ""]
+    if not runs:
+        return "\n".join([*lines, "You are given no run.", ""])
+    for item in runs:
+        lines += [f"## Run `{item['run']}`", "", f"- What ran: {item['program']}."]
+        if not item.get("valid", True):
+            lines += ["- This run was not valid: nothing of it is read.", ""]
+        elif not item.get("library_defines_functions", True) and not state(item.get("rows"))["watched"]:
+            lines += ["- The library that ran with it defined no function, so there was nothing to record.", ""]
+        else:
+            lines += [*run_lines(item), ""]
     return "\n".join(lines)

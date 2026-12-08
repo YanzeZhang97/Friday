@@ -102,23 +102,38 @@ def _names(node: ast.AST) -> set[str]:
 # enters it for the length of a step (:func:`identity_rule`); nothing else changes the rule.
 IDENTITY_RULES = ("all", "named")
 _OWN_LITERALS = IDENTITY_RULES[0]
+# Framework 0.45.0 (the user, 2026-12-06, PROJECT.md D115: "check whether changing a helper reached through an alias can change a shared
+# function's behavior while the host still treats it as the same implementation"). It could: a function was reached only when a function
+# already reached read its name, so a helper that an entry reaches through a name the file binds at its top level (`counting = helper`, a
+# table of functions) was no part of the entry's identity, and a change of that helper alone left the identity as it was. With
+# `bound_names` a function that a counted statement names is reached as well, and so is what it reaches. The language a program is written
+# in has no other way to a function than a name: it has no `getattr`, `globals`, `eval` or `exec`, no class, and no name or attribute that
+# begins with an underscore (the upstream executor's own validation; :func:`friday_agent.isolation.loading.executor_names`). A cycle of the
+# fifth version of the harness enters the rule with it; every earlier version tells an identity as it always did.
+_BOUND_NAMES = False
 
 
 @contextlib.contextmanager
-def identity_rule(own_literals: str) -> Iterator[None]:
-    """For the length of the block, the identity of code counts the assignments of a literal in a function's own file by this rule."""
-    global _OWN_LITERALS
+def identity_rule(own_literals: str, *, bound_names: bool = False) -> Iterator[None]:
+    """For the length of the block, the identity of code counts the assignments of a literal in a function's own file by this rule; with ``bound_names`` it also follows a function through a name a counted statement binds (framework 0.45.0)."""
+    global _OWN_LITERALS, _BOUND_NAMES
     if own_literals not in IDENTITY_RULES:
         raise ValueError(f"the rule of an identity is one of {list(IDENTITY_RULES)}, not {own_literals!r}")
     before, _OWN_LITERALS = _OWN_LITERALS, own_literals
+    before_names, _BOUND_NAMES = _BOUND_NAMES, bool(bound_names)
     try:
         yield
     finally:
         _OWN_LITERALS = before
+        _BOUND_NAMES = before_names
 
 
 def identity_rule_now() -> str:
     return _OWN_LITERALS
+
+
+def bound_names_now() -> bool:
+    return _BOUND_NAMES
 
 
 def _identity(package_dir: Path | str, roots: Sequence[str]) -> tuple[dict[str, str], list[str], dict[str, Any]]:
@@ -148,41 +163,54 @@ def _identity(package_dir: Path | str, roots: Sequence[str]) -> tuple[dict[str, 
             else:
                 statements[file.path].append(node)
     reached: dict[str, str] = {}
-    waiting = [name for name in roots if name in functions]
-    while waiting:
-        name = waiting.pop()
-        if name in reached:
-            continue
-        reached[name] = ast.dump(functions[name])
-        waiting += [node.id for node in ast.walk(functions[name]) if isinstance(node, ast.Name) and node.id in functions and node.id not in reached]
-    home = {where[name] for name in reached}
+
+    def reach(names: Sequence[str]) -> None:
+        waiting = [name for name in names if name in functions]
+        while waiting:
+            name = waiting.pop()
+            if name in reached:
+                continue
+            reached[name] = ast.dump(functions[name])
+            waiting += [node.id for node in ast.walk(functions[name]) if isinstance(node, ast.Name) and node.id in functions and node.id not in reached]
+
+    reach(roots)
     # With the rule `named` (framework 0.42.2) an assignment of a literal to names in a file that holds a function reached is
     # weighed like one of any other file: it counts when what it binds is named. Every other statement of such a file counts.
     weighed = (lambda node: bool(_plain(node))) if _OWN_LITERALS == "named" else (lambda node: False)
-    counted: list[tuple[str, ast.stmt]] = [(path, node) for path, nodes in statements.items() if path in home for node in nodes if not weighed(node)]
-    needed: set[str] = set()
-    for name in reached:
-        needed |= _names(functions[name])
-    for _path, node in counted:
-        needed |= _names(node)
-    review: list[dict[str, Any]] = []
-    left = [(path, node) for path, nodes in statements.items() for node in nodes if path not in home or weighed(node)]
-    changed = True
-    while changed:
-        changed = False
-        for item in list(left):
-            path, node = item
-            bound = _plain(node)
-            if bound is not None and not (bound & needed):
-                continue
-            if path not in home:
-                review.append({"file": path, "line": node.lineno, "kind": "uncertain" if bound is None else "depends_on",
-                               "why": "a statement that is not an assignment of a literal to names: what it does to the rest of the package is not read" if bound is None
-                               else f"it binds {', '.join(sorted(bound & needed))}, which the code reached names"})
-            left.remove(item)
-            counted.append(item)
+    through: set[str] = set()
+    while True:
+        home = {where[name] for name in reached}
+        counted: list[tuple[str, ast.stmt]] = [(path, node) for path, nodes in statements.items() if path in home for node in nodes if not weighed(node)]
+        needed: set[str] = set()
+        for name in reached:
+            needed |= _names(functions[name])
+        for _path, node in counted:
             needed |= _names(node)
-            changed = True
+        review: list[dict[str, Any]] = []
+        left = [(path, node) for path, nodes in statements.items() for node in nodes if path not in home or weighed(node)]
+        changed = True
+        while changed:
+            changed = False
+            for item in list(left):
+                path, node = item
+                bound = _plain(node)
+                if bound is not None and not (bound & needed):
+                    continue
+                if path not in home:
+                    review.append({"file": path, "line": node.lineno, "kind": "uncertain" if bound is None else "depends_on",
+                                   "why": "a statement that is not an assignment of a literal to names: what it does to the rest of the package is not read" if bound is None
+                                   else f"it binds {', '.join(sorted(bound & needed))}, which the code reached names"})
+                left.remove(item)
+                counted.append(item)
+                needed |= _names(node)
+                changed = True
+        # Framework 0.45.0: a function that a counted statement names is reached through the name that statement binds (`counting = helper`,
+        # a table of functions), and what it reaches with it. The statements are then counted anew, until nothing more is reached.
+        more = sorted({name for _path, node in counted for name in _names(node) if name in functions and name not in reached}) if _BOUND_NAMES else []
+        if not more:
+            break
+        through |= set(more)
+        reach(more)
     told = {
         "files_with_a_function_reached": sorted(home), "files_with_none": sorted(set(statements) - home),
         "statements_counted": len(counted), "statements_left_out": len(left), "left_out_by_file": {path: sum(1 for other, _node in left if other == path) for path in sorted(set(statements) - home)},
@@ -191,6 +219,8 @@ def _identity(package_dir: Path | str, roots: Sequence[str]) -> tuple[dict[str, 
         # A function a counted statement names and no function reached reads (a table of functions, say) is not followed: its
         # source is no part of the identity. The rule has been so since framework 0.30.0; it is told here for a reader.
         "functions_named_by_a_counted_statement_and_not_reached": sorted({name for _path, node in counted for name in _names(node) if name in functions and name not in reached}),
+        # Framework 0.45.0, with `bound_names`: the functions that were reached through a name a counted statement binds, and so are part of the identity.
+        **({"functions_reached_through_a_counted_statement": sorted(through)} if _BOUND_NAMES else {}),
     }
     return dict(sorted(reached.items())), sorted(ast.dump(node) for _path, node in counted), told
 

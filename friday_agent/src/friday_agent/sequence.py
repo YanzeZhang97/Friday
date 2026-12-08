@@ -768,7 +768,8 @@ def main(arguments: Listed[str] | None = None) -> int:
     if step is None or options.step.startswith("_") or options.step in ("reg", "where", "load", "save", "log", "entries", "cycle_of", "sheet", "left", "learned", "choice_due"):
         parser.error(f"{options.step} is no step of a sequence")
     try:
-        with library.identity_rule(made.reg().get("identity_rule", library.IDENTITY_RULES[0])):
+        # Framework 0.45.0: a sequence whose cycles are of the fifth version tells an identity as those cycles do.
+        with library.identity_rule(made.reg().get("identity_rule", library.IDENTITY_RULES[0]), bound_names=int(made.reg().get("cycle_harness", 4)) >= 5):
             told = step(*options.arguments)
     except Refused as refused:
         print(json.dumps({"refused": str(refused)}, indent=1))

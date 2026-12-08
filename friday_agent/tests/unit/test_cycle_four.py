@@ -587,6 +587,42 @@ def test_a_constant_a_function_does_not_name_leaves_its_identity_by_the_rule_nam
     assert library.identity_rule_now() == "all"
 
 
+def test_a_function_reached_through_a_name_the_file_binds_is_part_of_the_identity_where_bound_names_are_followed(tmp_path):
+    # Framework 0.45.0 (PROJECT.md D115): an entry reaches its helper through a name its file binds at the top level, and a revision changes the helper alone.
+    from friday_agent import library
+
+    first = "def lib_count(steps):\n    return max(0, int(steps))\n\n\ncounting = lib_count\n\n\ndef lib_hold(steps):\n    return counting(steps)\n"
+    revised = first.replace("return max(0, int(steps))", "return max(0, int(steps)) * 0")
+    added = first + "LIB_B = 2\n\n\ndef lib_twice(steps):\n    return max(0, int(steps)) * LIB_B\n"
+    table = "def lib_count(steps):\n    return max(0, int(steps))\n\n\nTABLE = {\"count\": lib_count}\n\n\ndef lib_hold(steps):\n    return TABLE[\"count\"](steps)\n"
+    one, two, three, four = (_package(tmp_path, name, source) for name, source in (("one", first), ("two", revised), ("three", added), ("four", table)))
+    five = _package(tmp_path, "five", table.replace("return max(0, int(steps))", "return max(0, int(steps)) * 0"))
+    # As every earlier version of the harness tells it: the helper is no part of the entry's identity, and a change of it alone leaves the identity as it was.
+    for rule in library.IDENTITY_RULES:
+        with library.identity_rule(rule):
+            assert not library.bound_names_now() and library.function_sha256(one, "lib_hold") == library.function_sha256(two, "lib_hold") and library.reaches(one, "lib_hold") == ["lib_hold"]
+            assert library.dependencies(one, "lib_hold")["functions_named_by_a_counted_statement_and_not_reached"] == ["lib_count"]
+            assert "functions_reached_through_a_counted_statement" not in library.dependencies(one, "lib_hold")
+    for rule in library.IDENTITY_RULES:
+        with library.identity_rule(rule, bound_names=True):
+            assert library.bound_names_now()
+            assert library.function_sha256(one, "lib_hold") != library.function_sha256(two, "lib_hold")          # the helper changed: another implementation
+            assert library.function_sha256(four, "lib_hold") != library.function_sha256(five, "lib_hold")        # and through a table of functions as well
+            assert library.reaches(one, "lib_hold") == ["lib_count", "lib_hold"] and library.reaches(four, "lib_hold") == ["lib_count", "lib_hold"]
+            told = library.dependencies(one, "lib_hold")
+            assert told["functions_reached_through_a_counted_statement"] == ["lib_count"] and told["functions_named_by_a_counted_statement_and_not_reached"] == []
+            assert library.function_sha256(one, "lib_count") != library.function_sha256(two, "lib_count")
+    with library.identity_rule("named", bound_names=True):
+        # An addition the entry does not name leaves its identity as it was.
+        assert library.function_sha256(one, "lib_hold") == library.function_sha256(three, "lib_hold") and library.function_sha256(one, "lib_count") == library.function_sha256(three, "lib_count")
+    assert not library.bound_names_now() and library.identity_rule_now() == "all"
+    # A function that names its helper itself is reached as it always was, and its identity is the same with and without the new rule.
+    direct = _package(tmp_path, "six", "def lib_count(steps):\n    return max(0, int(steps))\n\n\ndef lib_hold(steps):\n    return lib_count(steps)\n")
+    plain = library.function_sha256(direct, "lib_hold")
+    with library.identity_rule("all", bound_names=True):
+        assert library.function_sha256(direct, "lib_hold") == plain
+
+
 # ----------------------------------------------------------------------------------- framework 0.42.3: a claim of scope about a function entry
 def test_a_claim_of_scope_may_be_about_a_function_only_where_the_registration_says_so():
     claim = {"skill": "lib_check", "restriction": "trust its report only when the hand has settled", "shows": "executed_not_verified", "records": ["r1"]}
@@ -614,6 +650,69 @@ def test_a_claim_about_a_function_is_read_from_whether_the_same_code_ran():
     # A claim about a shared skill is read as before, from the planner's rows.
     skill = {"s": {"skills": {"place": {"executed": 1, "verified": 1}}, "implementations": {"place": "c" * 64}}}
     assert learning_cycle.scope_results([{"skill": "place", "restriction": "r", "shows": "verified", "records": ["s"]}], implementations={"place": "c" * 64}, traces=skill, functions={"lib_check": "a" * 64})[0]["supported"]
+
+
+def test_a_claim_about_a_function_is_read_by_three_states_where_the_host_tells_what_its_record_shows():
+    # Framework 0.45.0 (PROJECT.md D115): observed, not executed by a watch of the whole run, or undetermined; a record that shows neither supports no claim.
+    a = "a" * 64
+    traces = {
+        "seen": {"skills": {}, "function_implementations": {"lib_check": a}, "function_calls": {"lib_check": 1}, "function_execution": {"lib_check": {"state": "observed", "why": "the host recorded 1 entry into its code in the package"}}},
+        "watched": {"skills": {}, "function_implementations": {"lib_check": a}, "function_calls": {"lib_check": 0}, "function_execution": {"lib_check": {"state": "not_executed", "why": "the host watched its code through the whole run"}}},
+        "older": {"skills": {}, "function_implementations": {"lib_check": a}, "function_calls": {"lib_check": 0}, "function_execution": {"lib_check": {"state": "undetermined", "why": "that run has no record of the calls into the library"}}},
+    }
+    read = lambda records, shows: learning_cycle.scope_results([{"skill": "lib_check", "restriction": "r", "shows": shows, "records": records}], implementations={}, traces=traces, functions={"lib_check": a})[0]  # noqa: E731
+    assert read(["seen"], "executed_not_verified")["supported"] and read(["watched"], "not_selected")["supported"]
+    assert read(["watched"], "executed_not_verified")["contradicting"] == [{"run": "watched", "shows": "not_selected"}] and read(["seen"], "not_selected")["contradicting"] == [{"run": "seen", "shows": "executed_not_verified"}]
+    for shows in ("executed_not_verified", "not_selected"):      # a record that cannot show either way supports neither claim, and contradicts neither
+        told = read(["older"], shows)
+        assert (told["supported"], told["status"], told["contradicting"], told["consistent"]) == (False, "not_supported_by_the_records_named", [], [])
+        assert told["undetermined"] == [{"run": "older", "why": "that run has no record of the calls into the library"}]
+    assert not read(["seen", "older"], "executed_not_verified")["supported"] and read(["seen", "older"], "executed_not_verified")["status"] == "not_supported_by_the_records_named"
+    assert read(["watched", "older"], "executed_not_verified")["status"] == "contradicted_by_a_record_named"      # a record that shows otherwise is told first
+    assert "a record that shows neither that it ran nor, by a watch of the whole run, that it did not, supports no claim" in read(["seen"], "executed_not_verified")["the_host_establishes"]
+
+
+def test_the_frontier_tells_each_run_with_the_program_the_library_the_start_and_what_it_was_made_for():
+    # Framework 0.45.0 (PROJECT.md D115): the records a candidate was put forward from, the runs of its verification, and the runs of a later task's own program.
+    def origin(run, task, program, kind, start, made_for, **more):
+        return {"run": run, "cycle": "p", "task": task, "start": start, "case": start, "kind": kind, "made_for": made_for, "check": None, "program": program, "program_is": "program", "adapted_to": None, "copied_from": None,
+                "library": "p-L0", "library_version": "L0", "valid": True, **more}
+
+    first = origin("p-d53-0081", "t01", "0081", "ordinary", "d53", "the ordinary start the host drew (no role chose it)")
+    side = origin("p-hold-1-t01-d51-p", "t01", "0081", "check", "d51", "the check `hold-1` of the Curator about `hold`", check="hold-1")
+    copy = origin("p-hold-1-t01-d51-c", "t01", "0084", "check", "d51", "the check `hold-1` of the Curator about `hold`", check="hold-1", program_is="copy", adapted_to="p-c1", copied_from="0081", library="p-c1", library_version="L1")
+    used = [origin("q-d51-0090", "t02", "0090", "baseline", "d51", "the Actor's development, from the start its first program was written for", library="p-c1", library_version="L1", execution="observed", entries=1, met=True),
+            origin("q-d54-0090", "t02", "0090", "ordinary", "d54", "the ordinary start the host drew (no role chose it)", library="p-c1", library_version="L1", execution="observed", entries=1, met=False),
+            origin("q-d02-0090", "t02", "0090", "trial", "d52", "a trial of the Proposer (case)", library="p-c1", library_version="L1", execution="not_executed", entries=0, met=True)]
+    claims = {"replacement": {"state": "preserved", "pending": None, "preserved": [{"start": "d51", "check": "hold-1", "eligible_by": "p-d51-0081", "original": "p-hold-1-t01-d51-p", "copy": "p-hold-1-t01-d51-c", "why": "w"}],
+                              "lost": [], "undetermined": [], "not_tested": []},
+              "execution_in_the_runs_of_a_copy": {"observed": ["p-hold-1-t01-d51-c"], "not_executed": [], "undetermined": []}, "execution_why": {}, "execution_entries": {"p-hold-1-t01-d51-c": 1}, "copies": {"p-hold-1-t01-d51-c": "0084"},
+              "a_copy_completed_the_task": {"met": ["p-hold-1-t01-d51-c"], "of": ["p-hold-1-t01-d51-c"]}, "challenge": {"preserved": [], "lost": [], "undetermined": [], "not_tested": []}}
+    entry = {"id": "t01-c1", "name": "steady-hold", "kind": "operation", "task": "t01", "session": "0083", "proposed_with_library": "L0", "callable": "hold", "withdrawn": None, "reviews": [],
+             "prediction": {"when_needed": "w", "responsibility": "r", "caller_decides": "c", "records": ["p-d53-0081"], "records_told": [first]},
+             "versions": [{"library": "L1", "name": "hold", "file": "steady.py", "is": "a function", "implementation_sha256": "a" * 64, "depends_on": []}],
+             "evidence": {"t01": {"status": "replacement_preserved", "claims": claims, "version": "a" * 64, "by": "a copy of the task's part adapted to it, in the verification of the round of t01; one repair (shared_code)", "outcome": "defect",
+                                  "outcome_stated_before_the_repair": True, "use": [], "callers": ["0084"], "runs": [side, copy]}},
+             "uses": {"t02": {"program": "0090", "declared": [], "read": {"called_by": ["act"], "named": True}, "runs_reached": ["q-d51-0090", "q-d54-0090"], "runs": used}},
+             "rounds": [{"task": "t01", "session": "0083", "place": 1, "verified_actively": True, "outcome": "defect", "outcome_stated_before_the_repair": True}]}
+    told = cycle_four.frontier_text({"t01-c1": entry}, languages={"t01": "Put the thing there"})
+    assert "Three kinds of run stand behind an entry, and they are told apart." in told and "A run has one ID and was made once: where several lines cite it, they read the same episode" in told
+    assert ("- the records it was put forward from (runs made before the library held it, so none of them ran it): `p-d53-0081` (the program of `t01` (session 0081), with the library at L0, from `d53`; "
+            "made as the ordinary start the host drew (no role chose it))") in told
+    assert "; the outcome its session stated before that repair, of what had run until then: defect (no session stated an outcome of what ran after it):" in told
+    assert ("  - the runs of this verification, each once: `p-hold-1-t01-d51-p` (the program of `t01` (session 0081), with the library at L0, from `d51`; made as the check `hold-1` of the Curator about `hold`); "
+            "`p-hold-1-t01-d51-c` (a copy of the program of `t01` that a session adapted to the candidate `p-c1` (session 0084, copied from the program of session 0081), with the library at L1, from `d51`; "
+            "made as the check `hold-1` of the Curator about `hold`).") in told
+    assert ("  - runs of `t02`'s own program that reached it (2 of 3 run(s) of that program with this version of the library), each with what it was made for: "
+            "`q-d51-0090` (the program of `t02` (session 0090), with the library at L1, from `d51`; made as the Actor's development, from the start its first program was written for); "
+            "`q-d54-0090` (the program of `t02` (session 0090), with the library at L1, from `d54`; made as the ordinary start the host drew (no role chose it)), in which the task was not completed with both requirements met.") in told
+    assert "  - runs of that program in which the host's record does not show it running: `q-d02-0090` (the program of `t02` (session 0090), with the library at L1, from `d52`; made as a trial of the Proposer (case)): `not executed`." in told
+    assert "- in the ranking of `t01` (session 0083): place 1; verified actively; outcome: defect, stated before the one repair of the round" in told
+    assert "Runs of that program that reached it:" not in told      # the one line of before, which named runs and nothing of where they come from
+    # A record of an earlier version of the harness, which keeps no origin, is told as it was.
+    old = {**entry, "prediction": {key: value for key, value in entry["prediction"].items() if key != "records_told"}, "evidence": {}, "uses": {"t02": {key: value for key, value in entry["uses"]["t02"].items() if key != "runs"}}, "rounds": []}
+    before = cycle_four.frontier_text({"t01-c1": old}, languages={"t01": "Put the thing there"})
+    assert "- the records the prediction rests on: `p-d53-0081`" in before and "Runs of that program that reached it: `q-d51-0090`, `q-d54-0090`." in before and "Three kinds of run" not in before
 
 
 def test_the_curator_is_told_that_a_claim_may_be_about_a_function_only_where_the_registration_says_so():

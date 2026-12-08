@@ -913,6 +913,8 @@ def actor_harness(version: int) -> dict[str, Any]:
         told["comparable"] = {"file": cycle_five.COMPARABLE_FILE, "directory": cycle_five.COMPARABLE_DIR,
                               "bullet_sha256": digest(cycle_five.actor_comparable(evidence=EVIDENCE_DIR, previous=PREVIOUS_DIR, trajectories=cycle_three.TRAJECTORIES_DIR)),
                               "given": "only where the host has two runs of equal quality from the same start and scene, one of them by other frozen code"}
+        # Framework 0.45.0 (PROJECT.md D115): the host's record of the calls into the functions of the library, for the runs a session is handed.
+        told["shared_calls"] = {"file": cycle_five.CALLS_FILE, "bullet_sha256": digest(cycle_five.actor_calls(evidence=EVIDENCE_DIR)), "given_to": ["a revision", "an adaptation"]}
     return told
 
 
@@ -1342,6 +1344,16 @@ def prepare(
         cycle_three.give_runs(dict(comparable["records"]), trajectory_cache, workspace / cycle_five.COMPARABLE_DIR)
         text = cycle_three._after_line(text, "- `pairs.md`:", cycle_five.actor_comparable(evidence=EVIDENCE_DIR, previous=PREVIOUS_DIR, trajectories=cycle_three.TRAJECTORIES_DIR))
         told["comparable"] = dict(comparable["records"])
+    if second is not None and second.get("shared_calls") is not None:
+        # Framework 0.45.0 (PROJECT.md D115): the host's record of the calls into the functions of the library, for the runs a session that
+        # repairs a program or adapts a copy is handed, under the names those runs have in its workspace. Written by the cycle's host.
+        from friday_agent import cycle_five, cycle_three
+
+        if actor_harness < 9 or method != "friday":
+            raise ValueError("the record of the calls of its runs is given to a revision or an adaptation of version 9 of the Actor's harness")
+        (workspace / cycle_five.CALLS_FILE).write_text(second["shared_calls"], encoding="utf-8")
+        text = cycle_three._after_line(text, "- `pairs.md`:", cycle_five.actor_calls(evidence=EVIDENCE_DIR))
+        told["shared_calls"] = {"file": cycle_five.CALLS_FILE, "runs": sorted(second["evidence"])}
     if second is not None and (second.get("beside") or second.get("again")):
         # Framework 0.43.3: an earlier run of the same code from the same start is among the runs: the sentence that counts them says so.
         # Framework 0.44.0: so is a further run from a start that called for the revision as well; a start may then have more than two runs.
@@ -1449,6 +1461,7 @@ def main(arguments: list[str] | None = None) -> int:
     parser.add_argument("--again", action="append", default=[], help="with --actor-harness 9, a revision: NAME:OF, a run of --earlier-run that called for the revision as well, from the same start as the run OF that did (repeatable; framework 0.44.0)")
     parser.add_argument("--comparable", type=Path, help="with --actor-harness 9, a revision: a text file that sets runs of other frozen code from the same start and scene beside the session's own")
     parser.add_argument("--comparable-run", action="append", default=[], help="with --comparable: NAME:RECORD, a run of other frozen code and the name it is given under (repeatable)")
+    parser.add_argument("--shared-calls", type=Path, help="with --actor-harness 9, a revision or an adaptation: a text file with the host's record of the calls into the library, for the runs the session is given (framework 0.45.0)")
     options = parser.parse_args(arguments)
     campaign = load_campaign(options.campaign)
     where = places(options.run_root, options.config_dir, options.ledger)
@@ -1552,6 +1565,8 @@ def main(arguments: list[str] | None = None) -> int:
             second["pairs"] = options.pairs.read_text(encoding="utf-8")
         if options.comparable is not None:
             second["comparable"] = {"text": options.comparable.read_text(encoding="utf-8"), "records": dict(entry.split(":") for entry in options.comparable_run)}
+        if options.shared_calls is not None:
+            second["shared_calls"] = options.shared_calls.read_text(encoding="utf-8")
         if options.called or options.beside or options.again:
             from friday_agent import cycle_five
 

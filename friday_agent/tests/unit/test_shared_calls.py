@@ -87,7 +87,10 @@ def test_an_entry_is_recorded_whatever_name_the_call_goes_through_whether_it_ret
     assert shared_calls.of_function(rows, "never", source=source)["state"] == "not_executed"
     assert shared_calls.summary(rows) == {"file": "shared_calls.jsonl", "on": True, "complete": True, "why_not": None, "functions_watched": 4, "entries_by_function": {"boom": 1, "count_down": 2, "twice": 1}, "rows_of_one_function_at_most": 64}
     line = shared_calls.call_line({**calls[0], "calls_served_before": 3, "under": {"skill": "act", "index": 1}})
-    assert line == f"`count_down` (package/steady.py) was entered from `act` (program.py, line {calls[0]['caller']['line']}), while the planner executed `act` (step 1), after 3 tool call(s) of the run: returned `0`"
+    # Framework 0.45.0: the line told is the line of the file that holds the caller, which a role can open (0.44.0 told the line of the assembled source).
+    assert calls[0]["caller"]["line_in_part"] == 3 and program.splitlines()[2].strip() == "left = check(-7)" and calls[0]["caller"]["line"] > 3
+    assert LIBRARY.splitlines()[calls[2]["caller"]["line_in_part"] - 1].strip() == "return count_down(steps) * 2"
+    assert line == "`count_down` (package/steady.py) was entered from `act` (program.py, line 3), while the planner executed `act` (step 1), after 3 tool call(s) of the run: returned `0`"
 
 
 def test_a_record_shows_what_it_holds_and_nothing_more(tmp_path):
@@ -119,7 +122,7 @@ def test_of_one_function_a_bounded_number_of_entries_is_told_row_by_row_and_the_
     assert rows[-1] == {"kind": "end", "entries": {f"count_down:{shared_calls.targets(source)[0]['line']}": 10}, "rows_at_most": 3}
     told = shared_calls.of_function(rows, "count_down", source=source)
     assert (told["state"], told["entries"], len(told["calls"])) == ("observed", 10, 3)
-    assert "- `count_down` was entered 10 times in all; the first 3 are listed above." in shared_calls.text([{"run": "r", "program": "p", "library": "l", "rows": rows, "source": source}])
+    assert "- `count_down` was entered 10 times in all; the first 3 are listed above, and of the others only the count is known." in shared_calls.text([{"run": "r", "program": "p", "library": "l", "rows": rows, "source": source}])
 
 
 def test_a_returned_value_is_told_only_when_reading_it_runs_no_code_of_the_program():
@@ -269,3 +272,71 @@ def test_what_a_program_may_take_from_a_package_is_read_from_the_names_it_holds_
     (package / "steady.py").write_text(LIBRARY + "\nREGISTERED = [count_down]\nREGISTERED.append(never)\n")
     assert "(statements that run when the package is loaded)" in library.may_take(package, "def act():\n    return 1\n")
     assert library.named_in("import math as m\n\n\ndef act(a, flag=True):\n    return m.floor(a.size)\n") >= {"math", "m", "act", "a", "flag", "floor", "size"}
+
+
+# ----------------------------------------------------------------------------------- framework 0.45.0 (PROJECT.md D115)
+def test_an_entry_the_count_at_the_end_establishes_is_observed_when_its_own_row_is_missing(tmp_path):
+    source = skill_package.assemble(_package(tmp_path), "def act():\n    check = count_down\n    return check(-7)\n")
+    rows, returned, _raised = _watched(source, "act")
+    assert returned == 0 and shared_calls.of_function(rows, "count_down", source=source)["state"] == "observed"
+    # The row of the entry, and the row of how it ended, did not reach the record; the count the worker told at the end of the run did.
+    lost = [row for row in rows if row.get("kind") not in ("entered", "returned")]
+    assert lost[-1]["kind"] == "end" and list(lost[-1]["entries"].values()) == [1]
+    told = shared_calls.of_function(lost, "count_down", file="steady.py", source=source)
+    assert (told["state"], told["entries"], told["calls"], told["rows_missing"]) == ("observed", 1, [], 1)      # 0.44.0 said `not_executed`
+    assert "the count the worker told at the end of the run holds 1 entry into its code" in told["why"] and "from where it was called and what it returned are not on record" in told["why"]
+    assert shared_calls.summary(lost)["entries_by_function"] == {"count_down": 1}
+    text = shared_calls.text([{"run": "r", "program": "p", "library": "l", "rows": lost, "source": source}])
+    assert ("- `count_down` was entered 1 time, by the count the worker told when the program had ended. Only that is known of it: no row of an entry reached the record, "
+            "so from where it was called and what it returned are not on record.") in text
+    assert "- No entry was recorded into: `boom`, `never`, `twice`." in text and "the first 0 are listed" not in text      # the function that ran is not among those that were never entered
+    # A function the complete record holds no entry and no count of did not run; without the row that ends the record nothing shows that.
+    assert shared_calls.of_function(lost, "never", source=source)["state"] == "not_executed"
+    assert shared_calls.of_function([row for row in lost if row.get("kind") != "end"], "count_down", source=source)["state"] == "no_record"
+
+
+def test_where_only_an_entry_is_known_the_text_says_so_with_the_reason(tmp_path):
+    source = skill_package.assemble(_package(tmp_path), "def act():\n    return count_down(4)\n")
+    rows, _returned, _raised = _watched(source, "act")
+    entered = next(index for index, row in enumerate(rows) if row.get("kind") == "entered")
+    # The record stops inside the function: the program was stopped while it ran.
+    cut = shared_calls.text([{"run": "r", "program": "p", "library": "l", "rows": rows[: entered + 1], "source": source}])
+    assert "the record stops before the program ended, so a function with no entry below may still have run." in cut
+    assert "only the entry is on record: the record stops before the program ended, so whether it returned, and what, is not known." in cut
+    # The record runs to the end of the program, and the row of how the entry ended is missing.
+    no_end_of_it = shared_calls.text([{"run": "r", "program": "p", "library": "l", "rows": [row for row in rows if row.get("kind") != "returned"], "source": source}])
+    assert "only the entry is on record: no row of how it ended reached the record, so what it returned is not known." in no_end_of_it
+    # A value that is not recorded: the return is on record, its value is not.
+    call = {"function": "count_down", "part": "package/steady.py", "caller": None, "calls_served_before": 0, "ended": "returned", "not_recorded": "a value of a type that is not recorded", "type": "set"}
+    assert shared_calls.call_line(call).endswith("returned; the value is not on record (a value of a type that is not recorded; its type: `set`)")
+    assert shared_calls.call_line({**call, "ended": None}).endswith("only the entry is on record: no return of it is")
+
+
+def test_an_actor_is_told_the_calls_of_its_runs_under_its_own_names_and_nothing_of_another_run(tmp_path):
+    source = skill_package.assemble(_package(tmp_path), "def act():\n    return count_down(4)\n")
+    rows, _returned, _raised = _watched(source, "act")
+    entered = next(index for index, row in enumerate(rows) if row.get("kind") == "entered")
+    runs = [{"run": "d51-0090", "program": "the program in `previous/`, as it was frozen (session 0090), with version L1 of the library, which is what `package/` holds", "rows": rows, "source": source, "valid": True, "library_defines_functions": True},
+            {"run": "d54-0090", "program": "the program in `previous/`, as it was frozen (session 0090), with version L1 of the library, which is what `package/` holds", "rows": rows[: entered + 1], "source": source, "valid": True,
+             "library_defines_functions": True},
+            {"run": "d51-0081", "program": "the program in `previous/`, as it was frozen (session 0081), with version L0 of the library", "rows": [{"kind": "asked", "functions": []}, {"kind": "watching", "functions": 0}, {"kind": "end", "entries": {}, "rows_at_most": 64}],
+             "source": "", "valid": True, "library_defines_functions": False},
+            {"run": "d52-0081", "program": "the program in `previous/`, as it was frozen (session 0081), with version L0 of the library", "rows": None, "source": None, "valid": False, "library_defines_functions": False}]
+    text = shared_calls.actor_text(runs)
+    assert text.startswith("# Calls into the functions of the library in the runs you are given, as the host recorded them\n") and "The program that ran took no part in this and was told nothing of" in text
+    assert "## Run `d51-0090`\n\n- What ran: the program in `previous/`, as it was frozen (session 0090), with version L1 of the library, which is what `package/` holds.\n- The host watched 4 function(s) of the library until the program ended." in text
+    assert "- `count_down` (package/steady.py) was entered from `act` (program.py, line" in text and "returned `4`." in text
+    section = text.split("## Run `d54-0090`")[1].split("## Run")[0]
+    assert "only the entry is on record: the record stops before the program ended, so whether it returned, and what, is not known." in section
+    assert "## Run `d51-0081`" in text and "- The library that ran with it defined no function, so there was nothing to record." in text
+    assert "## Run `d52-0081`" in text and "- This run was not valid: nothing of it is read." in text
+    assert "candidate in `package/` had not run" not in text and "candidate in `package/` had not run when they were made" in shared_calls.actor_text(runs, adaptation=True)
+    assert "You are given no run." in shared_calls.actor_text([])
+
+
+def test_the_row_of_an_entry_into_a_function_the_host_asked_for_is_taken_whatever_the_length_of_its_name():
+    long = "count_down_" + "x" * 90
+    row = {"kind": "entered", "n": 1, "function": long, "line": 5, "by": []}
+    assert broker._shared_row(row) is None      # a name the host did not ask for, longer than a name it takes
+    assert broker._shared_row(row, {(long, 5)}) == {"kind": "entered", "n": 1, "function": long, "line": 5, "by": []}
+    assert broker._shared_row({**row, "line": 6}, {(long, 5)}) is None      # the same name at another line is other code
