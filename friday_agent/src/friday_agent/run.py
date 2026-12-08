@@ -52,7 +52,7 @@ import copy
 import dataclasses
 import json
 import traceback
-from collections.abc import Callable, Mapping
+from collections.abc import Callable, Mapping, Sequence
 from pathlib import Path
 from typing import Any
 
@@ -118,6 +118,7 @@ class EpisodeReport:
     notes of the planner on which the host's own listener raised, each with
     the kind, index and skill of the note and the type and text of what was
     raised: host-only, and they neither end nor void the episode.
+    ``shared_calls`` (framework 0.44.0): see :func:`run_episode`.
     """
 
     started: bool
@@ -128,6 +129,9 @@ class EpisodeReport:
     host_failures: tuple[Mapping[str, Any], ...]
     process: Mapping[str, Any] | None = None
     listener_failures: tuple[Mapping[str, Any], ...] = ()
+    # Framework 0.44.0, host-only: the rows of the passive record of the program's calls into the functions of its skill library, in the
+    # order they came; None when the run was not asked for one.
+    shared_calls: tuple[Mapping[str, Any], ...] | None = None
 
     @property
     def valid(self) -> bool:
@@ -159,6 +163,8 @@ def run_episode(
     feature_limits: FeatureLimits | None = None,
     planner: bool = False,
     on_planner_note: Callable[[dict[str, Any]], None] | None = None,
+    shared_functions: Sequence[tuple[str, int]] | None = None,
+    on_shared_call: Callable[[dict[str, Any]], None] | None = None,
 ) -> EpisodeReport:
     """Run one program for one episode on ``adapter``; see the module documentation.
 
@@ -170,6 +176,18 @@ def run_episode(
     (a registered fault of an interface is told by it which skill executes:
     :mod:`friday_agent.interface_fault`); what it raises is the host's and
     does not end the episode, and the record is the same with and without it.
+
+    ``shared_functions`` (framework 0.44.0; the user's decision of 2026-12-06,
+    PROJECT.md D114) asks for the host's passive record of the program's calls
+    into the functions of its skill library: each as its name and the line its
+    code starts at in ``program_source`` (:func:`friday_agent.shared_calls.targets`).
+    Every entry into the code of one of them, and how it ended, is then kept in
+    the report (``shared_calls``) and told to ``on_shared_call`` as it happens,
+    with where in the run it happened: the number of tool calls served before
+    it, and the step of the planner that was open. It is host-only: nothing of
+    it is written to the public record, and the program is told nothing. A
+    listener that raises does not end the episode. Without it the run is what
+    it was: nothing is asked of the worker.
 
     ``api_options`` are the providers and defaults handed to the public API
     (segmentation, grasping, kinematics, planning); they are called by the
@@ -246,6 +264,8 @@ def run_episode(
             feature_limits=feature_limits,
             planner=planner,
             on_planner_note=on_planner_note,
+            shared_functions=shared_functions,
+            on_shared_call=on_shared_call,
         )
     finally:
         adapter.bind_monitor_host(None)
@@ -272,6 +292,8 @@ def _run_with_workers(
     feature_limits: FeatureLimits | None = None,
     planner: bool = False,
     on_planner_note: Callable[[dict[str, Any]], None] | None = None,
+    shared_functions: Sequence[tuple[str, int]] | None = None,
+    on_shared_call: Callable[[dict[str, Any]], None] | None = None,
 ) -> EpisodeReport:
     failures_before = len(adapter.host_failures)
     if before_reset is not None:
@@ -297,6 +319,8 @@ def _run_with_workers(
                 feature_limits=feature_limits,
                 planner=planner,
                 on_planner_note=on_planner_note,
+                shared_functions=shared_functions,
+                on_shared_call=on_shared_call,
             )
     except BaseException:
         # An interrupt, or a failure of the entry that it did not account for: whoever
@@ -379,6 +403,8 @@ def _run_open_episode(
     feature_limits: FeatureLimits | None = None,
     planner: bool = False,
     on_planner_note: Callable[[dict[str, Any]], None] | None = None,
+    shared_functions: Sequence[tuple[str, int]] | None = None,
+    on_shared_call: Callable[[dict[str, Any]], None] | None = None,
 ) -> EpisodeReport:
     program: ProgramExecutionResult | None = None
     outcome: ProgramOutcome | None = None
@@ -386,6 +412,27 @@ def _run_open_episode(
     skipped: str | None = None
     entry_failure: tuple[str, str, str] | None = None
     listener_failures: list[dict[str, Any]] = []
+    # Framework 0.44.0, host-only: the rows of the watch of the skill library, each with the step of the planner that was open when it came.
+    shared_rows: list[dict[str, Any]] | None = [] if shared_functions is not None else None
+    open_step: dict[str, Any] = {}
+
+    def noted(row: dict[str, Any]) -> None:
+        if shared_rows is not None and type(row) is dict:
+            if row.get("kind") == "step_start":
+                open_step.clear()
+                open_step.update(skill=row.get("skill"), index=row.get("index"))
+            elif row.get("kind") == "step":
+                open_step.clear()
+        _noted(adapter, row, on_planner_note, listener_failures)
+
+    def shared(row: dict[str, Any]) -> None:
+        told = {**row, **({"under": dict(open_step)} if open_step else {})}
+        shared_rows.append(told)
+        if on_shared_call is not None:
+            try:
+                on_shared_call(copy.deepcopy(told))
+            except Exception as exc:  # noqa: BLE001 - the host's own listener must not end the episode
+                _tell_host_fault(adapter, "shared_call_listener_failed", type(exc).__name__, message=str(exc)[:500])
     try:
         _record(adapter, "run_manifest", {"manifest": copy.deepcopy(manifest), "validation": dict(validation)})
         if lifecycle.terminated:
@@ -420,7 +467,8 @@ def _run_open_episode(
                     limits=limits,
                     on_call=adapter.serving_call,
                     planner=planner,
-                    on_note=lambda row: _noted(adapter, row, on_planner_note, listener_failures),
+                    on_note=noted,
+                    **({"shared": shared_functions, "on_shared": shared} if shared_functions is not None else {}),
                 )
                 program = outcome.result
                 if outcome.ending == "timeout":
@@ -496,6 +544,7 @@ def _run_open_episode(
         sealed=sealed,
         host_failures=host_failures,
         listener_failures=tuple(listener_failures),
+        shared_calls=None if shared_rows is None else tuple(shared_rows),
     )
 
 

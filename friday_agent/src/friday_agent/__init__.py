@@ -1918,8 +1918,55 @@ version, with the result of the version that runs now. No scoring, no
 evaluator and no verdict changed; a cycle of an earlier version runs as
 before, and every text of an earlier version is what it was.
 
+Version 0.44.0 (2026-12-06) amends the fifth version again, still before any
+cycle was registered with it (PROJECT.md D114: four suspected defects of
+0.43.3, each checked on the frozen copy through the normal driver before
+anything was changed, and two changes the user decided for this version).
+Every run that called a revision is handed to the Actor, each under a name of
+its own: of two checks that made the same frozen program fail from one start,
+0.43.3 handed the later failure alone and told both counterexamples against
+it. A retest of an open question is read like the trials of any proposal: the
+number of questions does not change with it, so 0.43.3 left its runs unread
+among the runs the Actor had not seen, and a retest the program completed
+opened a session of the Actor. A question that is still open may be tested
+again once also when no question of the task is left; the retest belongs to
+its question and cannot itself be tested again. A question is answered by a
+run when a trial of it has a valid run. A run of a revision from a start
+carries the program it revises and the failures that called for it; what a
+revision did from the scenes of a pair is told for that revision, and no run
+is added to complete a pair.
+
+The host keeps a passive record of a program's calls into the functions of
+its skill library (``friday_agent.isolation.watch``, ``friday_agent.shared_calls``):
+every entry into the code of such a function, what called it, where in the run
+it happened and what came back, also for a function that calls no tool and for
+a call that goes through another name. It rests on the interpreter's own
+monitoring interface, wraps nothing, and gives the program nothing; the public
+record of a run is the same with and without it. It is asked for by a run
+(``--record-shared-calls``; every run of a cycle of the fifth version asks for
+it) and is kept on the host. What the records of a run show of an entry
+running rests on it; a run without it shows a function only by a tool call
+made with it on the call stack, and a reading of the source that finds no call
+by a function's name is no evidence that it did not run (0.43.3 took it as
+such). What a program may take from the library, which decides whether a run
+still makes a start eligible, is read from the names its source holds and not
+from the calls a reading finds. A Curator is given the record of the runs it
+is given and states three things apart: the host records whether an entry ran;
+the Curator reads, from the code of one copy and the path of one run, what
+part its return had in a decision of the caller, and whether an observation
+independent of the program's own check supports what it judged. Each reading
+is kept with the copy and the run it was made of, so that a reading of a copy
+that was adapted anew afterwards is told as a reading of the earlier copy. A
+session that adapts a copy is given, for each run it is handed, whether the
+task was completed and the evaluator's word for each principle as it is on
+record for that run; a verdict that is not on record is told as
+``unassessed``. No scoring, no evaluator, no verdict and no rule by which a
+candidate is verified changed; a cycle of an earlier version runs as before
+and asks for no record of calls, and every text of an earlier version is what
+it was.
+
 """
 
-FRAMEWORK_VERSION = "0.43.3"
+FRAMEWORK_VERSION = "0.44.0"
 
 __all__ = ["FRAMEWORK_VERSION"]

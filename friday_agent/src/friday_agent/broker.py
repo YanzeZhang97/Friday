@@ -31,6 +31,7 @@ from __future__ import annotations
 import contextlib
 import dataclasses
 import hashlib
+import json
 import math
 import os
 import re
@@ -38,7 +39,7 @@ import select
 import subprocess
 import time
 from collections import deque
-from collections.abc import Callable, Iterable, Iterator, Mapping
+from collections.abc import Callable, Iterable, Iterator, Mapping, Sequence
 from pathlib import Path
 from typing import IO, Any
 
@@ -371,6 +372,53 @@ def _origin(told: Any) -> tuple[tuple[str, int], ...]:
     return tuple(frames)
 
 
+SHARED_KINDS = ("watching", "unavailable", "entered", "returned", "raised", "end")
+MAX_SHARED_VALUE = 8000  # characters of a returned value as the host keeps it
+
+
+def _shared_row(told: Mapping[str, Any]) -> dict[str, Any] | None:
+    """A row of the worker's watch of the skill library, taken only in the form the watch gives it; None for anything else.
+
+    The host keeps the row as evidence of what ran, so it takes nothing it cannot name: a kind of
+    :data:`SHARED_KINDS`, a number of the entry, a name of at most :data:`MAX_ORIGIN_NAME` characters, a line, the
+    frames an origin is taken with (:func:`_origin`), and a returned value as the watch encoded it.
+    """
+    kind = told.get("kind")
+    if kind not in SHARED_KINDS:
+        return None
+    short = lambda value: type(value) is str and len(value) <= 400  # noqa: E731
+    if kind == "watching":
+        return {"kind": kind, "functions": told["functions"]} if type(told.get("functions")) is int else None
+    if kind == "unavailable":
+        return {"kind": kind, "why": told["why"]} if short(told.get("why")) else None
+    if kind == "end":
+        entries = told.get("entries")
+        if type(entries) is not dict or any(type(key) is not str or type(count) is not int for key, count in entries.items()) or type(told.get("rows_at_most")) is not int:
+            return None
+        return {"kind": kind, "entries": dict(entries), "rows_at_most": told["rows_at_most"]}
+    if type(told.get("n")) is not int or told["n"] < 1:
+        return None
+    if kind == "entered":
+        if type(told.get("function")) is not str or len(told["function"]) > MAX_ORIGIN_NAME or type(told.get("line")) is not int or told["line"] < 1:
+            return None
+        return {"kind": kind, "n": told["n"], "function": told["function"], "line": told["line"], "by": [list(frame) for frame in _origin(told.get("by"))]}
+    if kind == "raised":
+        return {"kind": kind, "n": told["n"], "exception": told["exception"]} if short(told.get("exception")) else None
+    found: dict[str, Any] = {"kind": kind, "n": told["n"], "type": told["type"] if short(told.get("type")) else "?"}
+    if "value" in told:
+        try:
+            written = json.dumps(told["value"], allow_nan=False)
+        except (TypeError, ValueError):
+            written = None
+        if written is None or len(written) > MAX_SHARED_VALUE:
+            found["not_recorded"] = "the value was not of the form the watch tells one in"
+        else:
+            found["value"] = json.loads(written)
+    else:
+        found["not_recorded"] = told["not_recorded"] if short(told.get("not_recorded")) else "the value was not recorded"
+    return found
+
+
 def serve_program(
     worker: WorkerProcess,
     *,
@@ -382,6 +430,8 @@ def serve_program(
     on_call: Callable[[int | None, str | None, tuple[tuple[str, int], ...]], None] | None = None,
     planner: bool = False,
     on_note: Callable[[dict[str, Any]], None] | None = None,
+    shared: Sequence[tuple[str, int]] | None = None,
+    on_shared: Callable[[dict[str, Any]], None] | None = None,
 ) -> ProgramOutcome:
     """Run ``source`` in the program worker and serve its tool calls until it ends.
 
@@ -395,6 +445,16 @@ def serve_program(
     skill model: the worker runs it under its planner, and ``on_note`` is told
     each row of the planner's trace. A note from a program that has no
     planner breaks the protocol.
+
+    ``shared`` (framework 0.44.0): the functions of the skill library in the
+    source, each as its name and the line its code starts at. The worker then
+    tells every entry into the code of one of them and how it ended, as it
+    happens (:mod:`friday_agent.isolation.watch`), and ``on_shared`` is told
+    each such row with the number of tool calls the host had served before it
+    (``calls_served_before``): where in the run it happened. A row that is
+    not of the watch's form is dropped, like an origin that is not of the
+    worker's form. Without ``shared`` nothing is asked of the worker, and such
+    a row breaks the protocol.
     """
     served: list[str] = []
     unsendable: list[str] = []
@@ -413,6 +473,7 @@ def serve_program(
                 "source": source,
                 "tools": [(spec.name, spec.layer, spec.capability) for spec in specs],
                 **({"planner": True} if planner else {}),
+                **({"shared": [(str(name), int(line)) for name, line in shared]} if shared is not None else {}),
             },
             min(deadline, time.monotonic() + limits.send_s),
         )
@@ -424,6 +485,11 @@ def serve_program(
             if operation == "note" and planner and type(message.get("row")) is dict:
                 if on_note is not None:
                     on_note(message["row"])
+                continue
+            if operation == "shared" and shared is not None and type(message.get("row")) is dict:
+                told = _shared_row(message["row"])
+                if told is not None and on_shared is not None:
+                    on_shared({**told, "calls_served_before": len(served)})
                 continue
             name, args, kwargs = (message.get(key) for key in ("tool", "args", "kwargs")) if operation == "call" else (None,) * 3
             if (

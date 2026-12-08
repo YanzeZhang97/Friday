@@ -2559,6 +2559,7 @@ def main(arguments: list[str] | None = None) -> int:
     parser.add_argument("--cases-file", type=Path, help="cases: a JSON file with `situations` and `cases` to register")
     parser.add_argument("--case", help="plan, episode: a registered development case; check: a registered validation case or spare")
     parser.add_argument("--ordering", default="guided", choices=ORDERINGS, help="plan, episode, check: the ordering of a skill model's search")
+    parser.add_argument("--record-shared-calls", action="store_true", help="episode, check: the host keeps a passive record of the program's calls into the functions of its skill library, beside its summary of the run (framework 0.44.0)")
     parser.add_argument("--search-policy", type=int, default=None, help="plan, episode, check: the campaign's search policy (the default) or 1, the first, for a registered control")
     parser.add_argument("--motion-backend", default=None, help="plan, episode, check: the campaign's planner that checks collisions (the default) or `none`, for a registered control")
     parser.add_argument("--motion-execution", default=None, help="every command that plans an episode or tells its tools: `upstream_loops`, the executor and the tools of framework 0.33.1, for a round registered so (framework 0.36.0); the default follows every path by measurement")
@@ -2866,6 +2867,7 @@ def main(arguments: list[str] | None = None) -> int:
                 motion_url=motion_url,
                 ledger=ledger,
                 feature_limits=FeatureLimits.of_campaign(campaign),
+                **({"record_shared_calls": True} if options.record_shared_calls else {}),
             )
         except PlanRefused as refused:
             print(json.dumps({"refused": list(refused.reasons), "notes": list(refused.notes)}, indent=1))
@@ -2919,6 +2921,7 @@ def main(arguments: list[str] | None = None) -> int:
             motion_url=motion_url,
             ledger=ledger,
             feature_limits=FeatureLimits.of_campaign(campaign),
+            **({"record_shared_calls": True} if options.record_shared_calls else {}),
         )
     except PlanRefused as refused:
         print(json.dumps({"refused": list(refused.reasons), "notes": list(refused.notes)}, indent=1))

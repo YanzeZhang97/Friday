@@ -13,7 +13,9 @@ a skill model (``planner`` in the request) is given one more name, the entry
 of the planner (:mod:`.planner`), and its stand-ins pass the planner's gate
 first: no tool while the source is loaded, no control step outside a skill's
 execution. The planner runs here, in this process; the rows of its trace go
-to the host as notes.
+to the host as notes. When the request names functions of the skill library
+(``shared``, framework 0.44.0), every entry into the code of one of them is
+told to the host as it happens (:mod:`.watch`); the program is told nothing.
 
 ``monitors`` mode: load monitor sources on request and answer one judgement
 per request, each monitor with the short-term state it keeps here.
@@ -38,7 +40,7 @@ from cap_harness.errors import ApiError, ErrorCode
 from cap_harness.registry import SHARED_PUBLIC_TOOL_NAMES, ToolRegistry
 from cap_harness.runtime import ProgramExecutionResult, ProgramExecutor
 
-from . import loading, planner, wire
+from . import loading, planner, watch, wire
 
 LOG_BYTES = 16 * 1024 * 1024
 # What is told of where a tool call came from: so many frames of the program, a name of so many characters.
@@ -210,7 +212,23 @@ def serve_program(channel: Channel) -> None:
         registry.add(name, tool if gate is None else _gated(gate, name, tool), layer=layer, capability=capability, public=True)
     if gate is not None:
         registry.add(planner.ENTRY_POINT, _planner_entry(channel, gate), layer="friday", capability="planning", public=True)
-    outcome = ProgramExecutor(registry).execute_program(request["source"])
+    watching = None
+    if type(request.get("shared")) in (list, tuple):
+        # Framework 0.44.0: the host asked for the passive record of the program's calls into the functions of its skill library
+        # (:mod:`.watch`). The program is given nothing of it; without the request nothing is watched and the worker is what it was.
+        def tell(row: dict[str, Any]) -> None:
+            channel.send_frame(wire.frame({"op": "shared", "row": row}))
+
+        try:
+            watching = watch.Watch(tell, request["shared"], source_file=loading.SOURCE_FILE)
+            watching.start()
+        except Exception:  # noqa: BLE001 - a watch that cannot be made leaves the program as it is
+            watching = None
+    try:
+        outcome = ProgramExecutor(registry).execute_program(request["source"])
+    finally:
+        if watching is not None:
+            watching.stop()
     try:
         answer = wire.frame({"op": "result", "result": outcome})
     except wire.WireError as error:

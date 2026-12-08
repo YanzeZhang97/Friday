@@ -1342,11 +1342,13 @@ def prepare(
         cycle_three.give_runs(dict(comparable["records"]), trajectory_cache, workspace / cycle_five.COMPARABLE_DIR)
         text = cycle_three._after_line(text, "- `pairs.md`:", cycle_five.actor_comparable(evidence=EVIDENCE_DIR, previous=PREVIOUS_DIR, trajectories=cycle_three.TRAJECTORIES_DIR))
         told["comparable"] = dict(comparable["records"])
-    if second is not None and second.get("beside"):
+    if second is not None and (second.get("beside") or second.get("again")):
         # Framework 0.43.3: an earlier run of the same code from the same start is among the runs: the sentence that counts them says so.
+        # Framework 0.44.0: so is a further run from a start that called for the revision as well; a start may then have more than two runs.
         from friday_agent import cycle_five
 
-        text = cycle_five.actor_runs_text(text, runs=len(second["evidence"]), twice=len(second["beside"]))
+        of_a_start = {**dict(second.get("beside") or {}), **dict(second.get("again") or {})}
+        text = cycle_five.actor_runs_text(text, runs=len(second["evidence"]), twice=len(set(of_a_start.values())), starts=len(second["evidence"]) - len(of_a_start))
     if eighth:
         from friday_agent.common_package import COMMON_FILE
 
@@ -1381,7 +1383,7 @@ def prepare(
             earlier_runs={name: str(source) for name, source in second["evidence"].items()},
             feedback=dict(second["feedback"]),
             out_seeded=sorted(path.name for path in (workspace / "out").iterdir()),
-            **({"run_notes": dict(second["notes"]), "runs_kept_beside": dict(second.get("beside") or {})} if second.get("notes") else {}),
+            **({"run_notes": dict(second["notes"]), "runs_kept_beside": dict(second.get("beside") or {}), **({"runs_that_called_again": dict(second["again"])} if second.get("again") else {})} if second.get("notes") else {}),
         )
     (workspace / "task.md").write_text(text, encoding="utf-8")
     for path in workspace.rglob("*"):
@@ -1444,6 +1446,7 @@ def main(arguments: list[str] | None = None) -> int:
     parser.add_argument("--package-of-examples", help="friday: the label of the package the examples were handed over with, when --package is another version of the library")
     parser.add_argument("--called", action="append", default=[], help="with --actor-harness 9, a revision: NAME, a run of --earlier-run that called for the revision; `feedback.md` says so (repeatable; framework 0.43.3)")
     parser.add_argument("--beside", action="append", default=[], help="with --actor-harness 9, a revision: NAME:OF, a run of --earlier-run that is an earlier run of the same code from the same start as the run OF, kept beside it (repeatable; framework 0.43.3)")
+    parser.add_argument("--again", action="append", default=[], help="with --actor-harness 9, a revision: NAME:OF, a run of --earlier-run that called for the revision as well, from the same start as the run OF that did (repeatable; framework 0.44.0)")
     parser.add_argument("--comparable", type=Path, help="with --actor-harness 9, a revision: a text file that sets runs of other frozen code from the same start and scene beside the session's own")
     parser.add_argument("--comparable-run", action="append", default=[], help="with --comparable: NAME:RECORD, a run of other frozen code and the name it is given under (repeatable)")
     options = parser.parse_args(arguments)
@@ -1549,15 +1552,20 @@ def main(arguments: list[str] | None = None) -> int:
             second["pairs"] = options.pairs.read_text(encoding="utf-8")
         if options.comparable is not None:
             second["comparable"] = {"text": options.comparable.read_text(encoding="utf-8"), "records": dict(entry.split(":") for entry in options.comparable_run)}
-        if options.called or options.beside:
+        if options.called or options.beside or options.again:
             from friday_agent import cycle_five
 
             beside = dict(entry.split(":", 1) for entry in options.beside)
+            again = dict(entry.split(":", 1) for entry in options.again)
             given = {name for name, _, _ in earlier}
-            if options.actor_harness < 9 or not {*options.called, *beside, *beside.values()} <= given or set(options.called) & set(beside):
-                raise SystemExit("--called NAME and --beside NAME:OF name runs of --earlier-run, a run once, with --actor-harness 9")
-            second["notes"] = {**{name: cycle_five.ACTOR_CALLED for name in options.called}, **{name: cycle_five.ACTOR_BESIDE.format(of=of) for name, of in beside.items()}}
+            named = [*options.called, *beside, *again]
+            if options.actor_harness < 9 or not {*named, *beside.values(), *again.values()} <= given or len(named) != len(set(named)) or not set(again.values()) <= set(options.called):
+                raise SystemExit("--called NAME, --beside NAME:OF and --again NAME:OF name runs of --earlier-run, a run once, with --actor-harness 9; OF of --again is a run of --called")
+            second["notes"] = {**{name: cycle_five.ACTOR_CALLED for name in options.called}, **{name: cycle_five.ACTOR_BESIDE.format(of=of) for name, of in beside.items()},
+                               **{name: cycle_five.ACTOR_AGAIN.format(of=of) for name, of in again.items()}}
             second["beside"] = dict(beside)
+            if again:
+                second["again"] = dict(again)
     told = prepare(
         method=options.method,
         workspace=development._workspace(where, options.session),

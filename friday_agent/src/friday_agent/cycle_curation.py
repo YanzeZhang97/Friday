@@ -258,7 +258,9 @@ class Curation(Core):
                     # Framework 0.43.0: whether the one request of this task is still to make; and, when results come back, which
                     # program a failure of a run of the checks belongs to, with both versions of a program the Actor revised.
                     # Framework 0.43.1: when the answer to its request comes back, the way from its question to each run (`verification/request.md`).
-                    more["fifth"] = {"request_left": requests > 0, **(self.late_texts(state, step["checks"]) if returning else {}), **({"starts_only": True} if starts_only else {})}
+                    more["fifth"] = {"request_left": requests > 0, **(self.late_texts(state, step["checks"]) if returning else {}), **({"starts_only": True} if starts_only else {}),
+                                     # Framework 0.44.0: the calls into the functions of the library, as the host recorded them, for every run the session is given.
+                                     "shared_calls": self.calls_text(state, [*given, *[run for run in returned_runs if run in state["runs"]]])}
         if returning:
             # Framework 0.39.0 (the user, 2026-12-03 00:54 CST, PROJECT.md D94): what a session that is returned results is given
             # beside them, as the registration (an addendum to it) says: the user's question, facts of the process, what the host
@@ -1003,6 +1005,7 @@ class Curation(Core):
             told = cycle_four.uptake_of((out / "program.py").read_text(encoding="utf-8"), json.loads((out / "skill_model.json").read_text(encoding="utf-8")), package)
             said, _unread = learning_cycle.read_hand_over(out, "reuse.json") if (out / "reuse.json").is_file() else ([], [])
             read[part] = {"read": told, "said": said if isinstance(said, list) else []}
+        named_by = {part: library.named_in((self.out_dir(part) / "program.py").read_text(encoding="utf-8"), json.loads((self.out_dir(part) / "skill_model.json").read_text(encoding="utf-8"))) for part in read} if self.fifth else {}
         own_runs = [run for run, info in state["runs"].items() if info["valid"] and info["task"] == self.task and info["session"] in parts and info["kind"] in ("baseline", "test", "trial") and info["package"] == self.published_label(state)]
         traces = self.traces(state, own_runs) if own_runs else {}
         found = {}
@@ -1011,6 +1014,9 @@ class Curation(Core):
             for run in own_runs:
                 info = state["runs"][run]
                 ran = (traces[run]["skills"].get(name) or {}).get("executed", 0) > 0 if name in shared else self.function_use(run, info, name).get("tool_calls", 0) > 0
+                if self.fifth and not ran:
+                    # Framework 0.44.0: the host's record of the run's calls shows an entry into the code of a function also where no tool call does.
+                    ran = self.entry_execution(state, name, run)["state"] == "observed"
                 if ran:
                     reached.append(run)
                     starts.append(info["case"])
@@ -1022,7 +1028,10 @@ class Curation(Core):
                 "declared": [dict(item) for item in read[now]["said"] if isinstance(item, Mapping) and item.get("entry") == name],
                 "declared_by_the_first_program": [dict(item) for item in read[first]["said"] if isinstance(item, Mapping) and item.get("entry") == name],
                 "read": {"called_by": (of["functions_called"].get(name) or {}).get("called_by") or [], "reached_from_the_declaration": bool((of["functions_called"].get(name) or {}).get("reached_from_the_declaration")),
-                         "registered": name in of["registered_from_the_catalog"], "derived": [item for item in of["derived"] if item["function_of_the_library"] in library.reaches(package, name)]},
+                         "registered": name in of["registered_from_the_catalog"], "derived": [item for item in of["derived"] if item["function_of_the_library"] in library.reaches(package, name)],
+                         # Framework 0.44.0 (PROJECT.md D114): whether the program's source or its declaration names the entry at all. A reading that
+                         # finds no call by its name is no finding that the program does not reach it: a call may go through another name.
+                         **({"named": name in named_by[now]} if self.fifth else {})},
                 "read_of_the_first_program": {"called_by": (read[first]["read"]["functions_called"].get(name) or {}).get("called_by") or [], "registered": name in read[first]["read"]["registered_from_the_catalog"],
                                               "derived": [item for item in read[first]["read"]["derived"] if item["function_of_the_library"] in library.reaches(package, name)]},
                 "runs_reached": reached, "ok_runs": ok, "starts": sorted(set(starts)),
@@ -1104,6 +1113,10 @@ class Curation(Core):
             code_changed = bool(curation.get("session")) and not curation.get("retain") and not retain and not library.same_code(self.out_dir(curation["session"]) / "package", candidate_dir)
             refusals += [*cycle_four.reading_refusals(handed, copies), *cycle_four.outcome_refusals(handed, lost=lost, code_changed=code_changed, repair_left=not book.get("repair")),
                          *cycle_four.repair_refusals(handed, adapted=copies, left=not book.get("repair"))]
+            if self.fifth:
+                # Framework 0.44.0: a reading of a caller names the run of that copy it was made in; the host keeps it with that run and that copy.
+                of_copy = {task: sorted(run for run, info in state["runs"].items() if info["valid"] and info["task"] == task and info["session"] == copy) for task, copy in (curation.get("adapted") or {}).items()}
+                refusals += cycle_five.reading_run_refusals(handed, of_copy)
             if any(isinstance(check, Mapping) and check.get("route") != "existing_evidence" for check in handed.get("checks") or ()):
                 refusals.append("a return asks for no further run: the verification of the round is closed, repaired, or passed to the second item of your ranking")
             if self.fifth:
@@ -1371,6 +1384,14 @@ class Curation(Core):
             log.add("ranking_frozen", chosen_by="rule", session=session, ranking=round_["ranking"], verified_actively=item, what="the second item of the same frozen ranking is verified, after the first did not hold", before_any_run_of_it=True)
             return
         readings = [{name: entry.get(name) for name in ("task", "relied", "relied_why", "confirmed", "confirmed_why")} for entry in handed.get("consolidation") or () if isinstance(entry, Mapping)]
+        if self.fifth:
+            # Framework 0.44.0 (the user, 2026-12-06, PROJECT.md D114: "Keep the old judgment with its caller version and cited run."): a
+            # reading of a caller is kept with the copy that was read, the run it was read in and the session that read it. 0.43.3 kept the
+            # reading by task alone, so after a copy was adapted anew it was told beside the runs of the new copy as if it were of that one.
+            adapted = dict(state["curation"].get("adapted") or {})
+            given = {entry.get("task"): entry for entry in handed.get("consolidation") or () if isinstance(entry, Mapping)}
+            readings = [{**reading, "copy": adapted.get(reading["task"]), "run": (given.get(reading["task"]) or {}).get("run"), "records": list((given.get(reading["task"]) or {}).get("records") or ()), "session": session}
+                        for reading in readings]
         round_["returns"].append({"session": session, "item": round_["item"], "outcome": handed.get("outcome"), "readings": readings, "repair": handed.get("repair")})
         log.add("outcome_recorded", chosen_by=f"curator:{session}", session=session, item=round_["item"], outcome=handed.get("outcome"), readings=readings)
         waiting = state.get("awaiting_validation")
@@ -1492,8 +1513,24 @@ class Curation(Core):
                 # the entry ran, and what a copy did by itself, are told beside it. 0.43.2 and the fourth version recorded `verified` whenever
                 # a copy completed the task with the entry running, whatever the program itself had done, in a check or in a scene of a request.
                 evidence, pairs = self.five_evidence(state, item=item, name=name, identity=identity)
+                # Framework 0.44.0 (PROJECT.md D114): what the Curator read of a caller is told with the copy it read. The runs the evidence of
+                # a task is made of are those of the copy that ran last; a reading of a copy that was adapted anew afterwards (the one repair
+                # of the round) stays a reading of that earlier copy, and for the later copy `relied` and `confirmed` are not said.
+                adapted_now = dict(curation.get("adapted") or {})
+                said: dict[str, list[dict[str, Any]]] = {}
+                for back in round_.get("returns") or ():
+                    if back.get("item") != item:
+                        continue
+                    for reading in back.get("readings") or ():
+                        of_task = said.setdefault(reading["task"], [])
+                        of_task[:] = [other for other in of_task if other.get("copy") != reading.get("copy")] + [dict(reading)]      # the newest reading of each copy
                 for task, told in evidence.items():
-                    entries[item].setdefault("evidence", {})[task] = {**told, "version": identity, "library": None, "outcome": outcome, "relied": (readings.get(task) or {}).get("relied"), "confirmed": (readings.get(task) or {}).get("confirmed"), "by": by}
+                    copy_now = adapted_now.get(task)
+                    use = [{**{key: reading.get(key) for key in ("relied", "relied_why", "confirmed", "confirmed_why", "copy", "run", "records", "session")}, "of_the_copy_whose_runs_are_told": reading.get("copy") == copy_now}
+                           for reading in said.get(task, [])]
+                    current = next((reading for reading in use if reading["of_the_copy_whose_runs_are_told"]), None)
+                    entries[item].setdefault("evidence", {})[task] = {**told, "version": identity, "library": None, "outcome": outcome, "copy": copy_now, "use": use,
+                                                                      "relied": (current or {}).get("relied"), "confirmed": (current or {}).get("confirmed"), "by": by}
                 round_["evidence"][item] = evidence
                 entries[item]["rounds"][-1]["outcome"] = outcome
                 log.add("evidence_recorded", chosen_by="host", evidence=sorted({run for pair in pairs for run in pair["runs"].values() if run}), item=item, entry=name, version=identity, outcome_said=outcome,

@@ -261,6 +261,84 @@ def reaches(package_dir: Path | str, name: str) -> list[str]:
     return sorted(reached)
 
 
+# Framework 0.44.0 (the user, 2026-12-06, PROJECT.md D114): "For older records, a static scan that misses a possible call is insufficient
+# evidence of non-execution or unchanged dependencies." A name of these in a source means that the source may reach a name it does not
+# write out, so that no reading of it can list what it reaches.
+DYNAMIC_NAMES = frozenset({"globals", "locals", "vars", "dir", "eval", "exec", "compile", "getattr", "setattr", "delattr", "__dict__", "__globals__", "__builtins__", "__import__", "__getattribute__", "f_globals", "f_locals"})
+
+
+def named_in(program: str, declaration: Any = None) -> set[str]:
+    """Every name a program's source holds, however it uses it, and every text of its declaration. Static.
+
+    An identifier that is read, bound, defined or called, an argument, an attribute, a keyword of a call, and a text that could be a name.
+    A function that is reached through another name (``check = f`` and then ``check(x)``), kept in a list, passed on
+    or looked up by a text is named somewhere in the source that does so: this reads names, and no call.
+    """
+    found: set[str] = set()
+    for node in ast.walk(ast.parse(program)):
+        if isinstance(node, ast.Name):
+            found.add(node.id)
+        elif isinstance(node, ast.Attribute):
+            found.add(node.attr)
+        elif isinstance(node, ast.keyword | ast.arg) and node.arg:
+            found.add(node.arg)
+        elif isinstance(node, ast.FunctionDef | ast.AsyncFunctionDef | ast.ClassDef):
+            found.add(node.name)      # a definition of the same name stands in the place of the package's for everything loaded with it
+        elif isinstance(node, ast.alias):
+            found |= {node.name.split(".")[0], *([node.asname] if node.asname else [])}
+        elif isinstance(node, ast.Constant) and isinstance(node.value, str) and node.value.isidentifier():
+            found.add(node.value)
+
+    def texts(value: Any) -> None:
+        if isinstance(value, str):
+            found.add(value)
+        elif isinstance(value, Mapping):
+            for key, item in value.items():
+                texts(key)
+                texts(item)
+        elif isinstance(value, list | tuple):
+            for item in value:
+                texts(item)
+
+    texts(declaration)
+    return found
+
+
+def may_take(package_dir: Path | str, program: str, declaration: Any = None) -> dict[str, str]:
+    """What a program may take from a package, by name, each with the identity of its code in that package (framework 0.44.0). Static, and on the safe side.
+
+    A function or a shared skill of the package is taken when the program's source or its declaration names it
+    (:func:`named_in`), whether or not a call by that name is found; its identity covers what it reaches inside
+    the package (:func:`entry_identity`). A name the package binds at the top level of a file to something else is
+    taken the same way, with the statements that bind it. A source that holds one of :data:`DYNAMIC_NAMES` may reach
+    any of them, and takes them all. A statement at the top level of a file that is neither a function nor an
+    assignment of a literal runs when the package is loaded, whoever names what: all such statements count, under
+    one key. Two packages in which this is the same put the same code behind the program; an addition that the
+    program does not name leaves it as it was. What is not here the program cannot reach by a name.
+    """
+    names = named_in(program, declaration)
+    functions, shared = package_functions(package_dir), skill_package.shared_entries(package_dir)
+    bound: dict[str, list[str]] = {}
+    at_load: list[str] = []
+    for file in skill_package.load_package(package_dir).files:
+        for node in ast.parse(file.text).body:
+            if isinstance(node, ast.FunctionDef):
+                continue
+            plain = _plain(node)
+            if plain is None:
+                at_load.append(ast.dump(node))
+                plain = {item.id for item in ast.walk(node) if isinstance(item, ast.Name) and isinstance(item.ctx, ast.Store)} | ({node.name} if isinstance(node, ast.AsyncFunctionDef | ast.ClassDef) else set())
+            for name in plain:
+                bound.setdefault(name, []).append(ast.dump(node))
+    everything = bool(names & DYNAMIC_NAMES)
+    digest = lambda dumped: hashlib.sha256(json.dumps(dumped, ensure_ascii=False).encode("utf-8")).hexdigest()  # noqa: E731
+    told = {name: entry_identity(package_dir, name) for name in sorted({*functions, *shared}) if everything or name in names}
+    told.update({f"{name} (a name the package binds)": digest(dumped) for name, dumped in sorted(bound.items()) if (everything or name in names) and name not in told})
+    if at_load:
+        told["(statements that run when the package is loaded)"] = digest(sorted(at_load))
+    return told
+
+
 def implementations(package_dir: Path | str) -> dict[str, str]:
     """:func:`implementation_sha256` of every skill the package shares, by the name of the skill."""
     return {name: implementation_sha256(package_dir, name) for name in sorted(skill_package.shared_entries(package_dir))}

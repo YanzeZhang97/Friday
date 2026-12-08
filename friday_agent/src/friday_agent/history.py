@@ -122,9 +122,9 @@ def collect(
         for entry in log:
             step = entry.get("step")
             role, session = _role(entry)
-            if selections and step in ("pair_recorded", "pair_reselected", "pair_frozen", "pair_unanswered", "pair_attempt") or (selections and step == "proposal_refused" and entry.get("pair")):
+            if selections and step in ("pair_recorded", "pair_reselected", "pair_frozen", "pair_unanswered", "pair_attempt", "pair_revised_read") or (selections and step == "proposal_refused" and entry.get("pair")):
                 # Framework 0.43.3: the choices of the starts of a paired test, in order, with what its session said of each look.
-                pair = pairs.setdefault(str(entry.get("pair")), {"id": entry.get("pair"), "choices": [], "refused": [], "attempts": 0, "frozen": None, "unanswered": None})
+                pair = pairs.setdefault(str(entry.get("pair")), {"id": entry.get("pair"), "choices": [], "refused": [], "attempts": 0, "frozen": None, "unanswered": None, "revised": []})
                 if step == "pair_recorded":
                     proposal = proposals.get(session) or {}
                     pair.update(proposer=session, for_check=entry.get("for_check"), native=list(entry.get("native") or ()), constructed=entry.get("constructed"), kinds=dict(entry.get("kinds") or {}), condition=dict(entry.get("condition") or {}))
@@ -144,6 +144,9 @@ def collect(
                     pair["frozen"] = {name: {"kind": scene.get("kind"), "start": scene.get("start"), "native": scene.get("native"), "handed_as": scene.get("handed_as")} for name, scene in (entry.get("scenes") or {}).items()}
                 elif step == "pair_unanswered":
                     pair["unanswered"] = entry.get("why")
+                elif step == "pair_revised_read":
+                    # Framework 0.44.0: what a revision of the program did from the scenes of this pair, told for its own version.
+                    pair["revised"].append({key: entry.get(key) for key in ("program", "the_pair_was_frozen_with", "runs_of_the_revision", "kinds", "runs_of_the_pair", "comparison", "lacking")})
                 else:
                     pair["refused"].append({"session": str(entry.get("session")), "why": list(entry.get("refusals") or ())})
                     left.append({"what": f"what the Proposer's session {entry.get('session')} handed over for the scenes of its paired test ({entry.get('pair')}) was refused by the host: " + "; ".join(entry.get("refusals") or ()), "cycle": tag})
@@ -298,6 +301,19 @@ def pair_lines(pair: Mapping[str, Any], *, cycle: str) -> list[str]:
             f"`{name}` ({scene.get('kind')}) runs from `{scene.get('start')}`" + (" as it is" if scene.get("native") else ", with one thing placed") + f", as trial `{scene.get('handed_as')}`" for name, scene in sorted(pair["frozen"].items())) + ".")
     if pair.get("unanswered"):
         lines.append(f"- Not frozen: the comparison is `unanswered`, and no run was made. {pair['unanswered']}")
+    for told in pair.get("revised") or ():
+        # Framework 0.44.0 (PROJECT.md D114): the two runs of the pair are of the version it was frozen with. What a revision did from its scenes is
+        # told for that revision: each such run is a retest of a revision, and none was made to complete the pair.
+        kinds, of_pair, runs = told.get("kinds") or {}, told.get("runs_of_the_pair") or {}, told.get("runs_of_the_revision") or {}
+        lines.append(f"- The two runs of this pair are of the program of session {told.get('the_pair_was_frozen_with')}: " + "; ".join(f"`{name}` ({kinds.get(name)}): `{run}`" for name, run in sorted(of_pair.items()) if run) + ".")
+        ran = [f"from the scene of `{name}` ({kinds.get(name)}) as `{run}`" for name, run in sorted(runs.items()) if run]
+        lines.append(f"- After that program was revised (session {told.get('program')}), the revision was run " + " and ".join(ran) + ". "
+                     + ("Each of these is a retest of that revision: it shows what the revision did in that scene, and stays what it is." if len(ran) > 1 else "It is a retest of that revision: it shows what the revision did in that scene, and stays what it is."))
+        if told.get("comparison") == "read":
+            lines.append("  Both scenes are the ones the pair was frozen with, so for the revision the two retests may be read side by side as its challenge and its control. No run was made for that.")
+        else:
+            lacking = ", ".join(f"`{name}` ({kinds.get(name)})" for name in told.get("lacking") or ())
+            lines.append(f"  No valid run of the revision is on record from the scene of {lacking}: the run of the pair from it is of the version before, so for the revision the comparison is `unanswered`. No run was made to complete it.")
     for refused in pair.get("refused") or ():
         lines.append(f"- What session {refused['session']} handed over for the scenes of this pair was refused by the host and corrected or dropped.")
     return lines

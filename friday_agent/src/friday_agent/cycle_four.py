@@ -917,7 +917,10 @@ def frontier_text(entries: Mapping[str, Mapping[str, Any]], *, languages: Mappin
             said = "; ".join(f"{item.get('use')} in `{item.get('where')}`" + (f" ({item['changed']})" if item.get("changed") else "") for item in told.get("declared") or ()) or "nothing"
             read = told.get("read") or {}
             lines.append(f"- what the program of `{task}` (session {told.get('program')}) did with it: its session said: {said}. The host reads from its source: "
-                         + (f"called by {', '.join(f'`{item}`' for item in read['called_by'])}" if read.get("called_by") else "registered from the catalog" if read.get("registered") else "not called")
+                         + (f"called by {', '.join(f'`{item}`' for item in read['called_by'])}" if read.get("called_by") else "registered from the catalog" if read.get("registered")
+                            # Framework 0.44.0 (a cycle of the fifth version records `named`): no call by its name is told as that, and not as "not called".
+                            else "no call by its name; the source names it, so a call may reach it through another name, which a reading of the source does not follow" if read.get("named")
+                            else "no call by its name, and the source does not name it" if "named" in read else "not called")
                          + ("; code made from it: " + ", ".join(f"`{item['function_of_the_part']}` ({item['consecutive_statements_alike']} statements alike)" for item in read["derived"]) if read.get("derived") else "")
                          + f". Runs of that program that reached it: {', '.join(f'`{run}`' for run in told.get('runs_reached') or ()) or 'none'}.")
         for review in entry.get("reviews") or ():

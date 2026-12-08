@@ -191,6 +191,38 @@ def answers_text(answers: Sequence[Mapping[str, Any]], *, by_rule: bool = False)
     return "\n".join([*lines, ""])
 
 
+# Framework 0.44.0 (the user's decision of 2026-12-06, PROJECT.md D114): "Give the adapting Actor the recorded quality feedback for its
+# authorized runs. For each development run the adapter may already inspect, provide the task outcome and both quality verdicts recorded
+# for that run and frozen program version. Preserve the evaluator's wording and mark a missing verdict as `unassessed`. Host-only
+# measurements and sealed results stay private."
+UNASSESSED = "unassessed"
+ADAPTER_HEADING = (
+    "# The evaluator's verdict about each run, for each of the two principles", "",
+    "Every run you are given is listed once: whether the task was completed at its end, and the verdict of the host's independent",
+    "evaluator about that run for each of the user's two principles (1 and 2, as they are numbered), in the evaluator's word as it",
+    "was recorded for that run: `met`, `violated`, or `undetermined` when it could not tell. `unassessed`: no verdict is on record",
+    "for that run and that principle. Each run is a run of the program you are given in `{previous}/`, as it was frozen. The",
+    "evaluator's record of a run is its own: it is no row of the public record, and nothing of it is told beyond the word.", "",
+)
+
+
+def adapter_text(runs: Sequence[Mapping[str, Any]], *, previous: str = "previous") -> str:
+    """``quality.md`` of a session that adapts a copy of a task's program to a candidate of the library (framework 0.44.0).
+
+    ``runs``: each run the session is given, ``{"run" (the name the session knows it by), "completed", "answers":
+    {principle: word}}`` with the evaluator's words as they are on record for that run, whichever cycle recorded
+    them. A run and a principle with no verdict on record are told as :data:`UNASSESSED`. Nothing but the words.
+    """
+    lines = [line.format(previous=previous) for line in ADAPTER_HEADING]
+    if not runs:
+        return "\n".join([*lines, "No run is given.", ""])
+    lines += ["| run | the task at its end | " + " | ".join(f"principle {principle}" for principle in PRINCIPLE_NUMBERS) + " |", "|---|---|" + "---|" * len(PRINCIPLE_NUMBERS)]
+    for item in sorted(runs, key=lambda told: str(told["run"])):
+        answers = {int(principle): word for principle, word in (item.get("answers") or {}).items()}
+        lines.append(f"| `{item['run']}` | {'completed' if item['completed'] else 'not completed'} | " + " | ".join(str(answers.get(principle) or UNASSESSED) for principle in PRINCIPLE_NUMBERS) + " |")
+    return "\n".join([*lines, ""])
+
+
 def principles_record() -> dict[str, Any]:
     """The version of the principles a request names a principle of."""
     return quality_principles.record(PRINCIPLES_VERSION)

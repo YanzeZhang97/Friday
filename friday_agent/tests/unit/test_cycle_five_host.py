@@ -1,17 +1,20 @@
-"""The host's rules of the fifth version of the cycle's harness, on a stand-in host (framework 0.43.2, amended by 0.43.3).
+"""The host's rules of the fifth version of the cycle's harness, on a stand-in host (framework 0.43.2, amended by 0.43.3 and 0.44.0).
 
 The steps of a cycle are walked through the driver by the host-side acceptance. These tests hold the rules whose order
 matters and that no other unit test reads: where a counterexample to a program as it was frozen goes, which runs a
 revision made while the Proposer's questions are put is run from, and (0.43.3, PROJECT.md D113) the one order of
 recording, the run that called a revision, the one reading of a matched start, the library behind an eligible start,
 the one count of questions and episodes, the one count of the Curator's sessions, and who is given a carried verdict.
+Framework 0.44.0 (PROJECT.md D114): every failure that called a revision is handed; a retest belongs to its question;
+what a revision did in the scenes of a pair is told for its own version; and what the host's record of a run's calls
+into the library shows of an entry.
 """
 from __future__ import annotations
 
 import json
 from typing import Any
 
-from friday_agent import cycle_five, skill_package
+from friday_agent import cycle_five, library, skill_package
 from friday_agent.cycle_core import Core
 from friday_agent.cycle_five_host import FiveCore
 
@@ -23,10 +26,13 @@ class Host(FiveCore):
 
     task, tag = "t1", "p"
 
-    def __init__(self, package: Any = None, *, done: Any = None, shows: Any = None, signs: Any = None, uses: Any = None, cycle: Any = None, **terms: Any) -> None:
+    def __init__(self, package: Any = None, *, done: Any = None, shows: Any = None, signs: Any = None, uses: Any = None, cycle: Any = None, calls: Any = None, **terms: Any) -> None:
         self.logged: list[dict[str, Any]] = []
         self.package, self.terms, self.cycle = package, terms, cycle
-        self.done, self.shows, self.signs, self.uses = dict(done or {}), dict(shows or {}), dict(signs or {}), dict(uses or {})
+        self.done, self.shows, self.signs, self.uses, self.calls = dict(done or {}), dict(shows or {}), dict(signs or {}), dict(uses or {}), dict(calls or {})
+
+    def calls_record(self, run: str) -> dict[str, Any]:
+        return {"rows": self.calls.get(run), "source": None}
 
     def reg(self) -> dict[str, Any]:
         return {"cycle_harness": 5, "pilot": {"late": {"revisions": 1}, "ordinary": {"start": "d53", **self.terms}}, "cases": {"t1": {"d51": {"cases": "dev"}, "d53": {"cases": "dev"}}},
@@ -249,7 +255,7 @@ def test_runs_are_read_in_the_order_they_were_put_on_record_and_the_run_that_cal
     assert (side["before"]["run"], side["after"]["run"], side["failed_before"], side["called_the_revision"], side["completed_before"]["run"]) == ("p-a-hold-t1-d53-p", "p-d53-0080", True, True, "p-d53-0078")
 
 
-def test_a_start_is_eligible_by_a_run_that_ran_with_what_the_program_takes_from_the_library_now():
+def test_a_start_is_eligible_by_a_run_that_ran_with_what_the_program_takes_from_the_library_now(monkeypatch):
     run = lambda session, package, case="d51": {"session": session, "package": package, "cases": "dev", "case": case, "task": "t1", "valid": True, "kind": "baseline", "handed_as": f"{case}-{session}"}  # noqa: E731
     state = {"part": "0078", "published": "L2", "trials": {}, "run_order": ["r-old", "r-other", "r-new"], "quality": {"answers": {name: {"1": "met", "2": "met"} for name in ("r-old", "r-other", "r-new")}},
              "runs": {"r-old": run("0078", "p-L1"), "r-other": run("0078", "p-L1", "d53"), "r-new": run("0078x9f", "p-L0")}}
@@ -267,45 +273,77 @@ def test_a_start_is_eligible_by_a_run_that_ran_with_what_the_program_takes_from_
     # An entry the program calls that the library no longer holds is another version of what it takes.
     gone = Host(uses={"p-L0": {}, "p-L1": {"steady": "aa"}})
     assert gone.case_runs(state, "t1", "d53")["differs"] == {"r-other": ["steady"]} and "d53" not in gone.eligible_starts(state)["t1"]
+    # Framework 0.44.0: a function the host recorded an entry into in a run was behind that run, whatever the reading of the source lists.
+    # It is compared with the code the published package holds under its name: here that package no longer defines it.
+    rows = [{"kind": "asked", "functions": [{"function": "count_down", "line": 2, "part": "package/steady.py"}]}, {"kind": "watching", "functions": 1},
+            {"kind": "entered", "n": 1, "function": "count_down", "line": 2, "by": [["acc", 9]], "calls_served_before": 0}, {"kind": "returned", "n": 1, "type": "int", "value": 0}, {"kind": "end", "entries": {"count_down:2": 1}, "rows_at_most": 64}]
+    entered = Host(uses={"p-L0": {"steady": "aa"}, "p-L1": {"steady": "aa"}}, calls={"r-other": rows})
+    monkeypatch.setattr(library, "package_functions", lambda package: {"count_down": {"file": "steady.py"}} if package == "then" else {})
+    monkeypatch.setattr(library, "function_sha256", lambda package, name: "dd")
+    entered.package_dir = lambda label: "then" if label == "p-L1" else "now"
+    assert entered.case_runs(state, "t1", "d53")["differs"] == {"r-other": ["count_down"]} and sorted(entered.eligible_starts(state)["t1"]) == ["d51"]
     # The first run is named, and that the newest of the applicable runs did not qualify is said beside it.
     state["quality"]["answers"]["r-new"]["2"] = "violated"
     assert same.eligible_starts(state)["t1"]["d51"] == {"run": "r-old", "source": "a development run on record; the newest run of the same program from it, `r-new`, did not"}
     assert host.missing_evidence(state, "t1", "d51") == "in the newest run of the program of `t1` as it is frozen from it (`r-new`), principle 2 was answered `violated`"
 
 
-def test_what_a_record_shows_of_an_entry_is_observed_not_executed_or_undetermined(monkeypatch):
+def _rows(*entered: tuple[str, int, Any], watched: tuple[tuple[str, int], ...] = (("steady", 2), ("count_down", 6)), complete: bool = True) -> list[dict[str, Any]]:
+    """The rows of a host's record of calls: the functions watched, each entry (function, line, what came back), and the end when the watch ran to it."""
+    rows: list[dict[str, Any]] = [{"kind": "asked", "functions": [{"function": name, "line": line, "part": "package/steady.py"} for name, line in watched]}, {"kind": "watching", "functions": len(watched)}]
+    counts: dict[str, int] = {}
+    for number, (name, line, value) in enumerate(entered, start=1):
+        rows.append({"kind": "entered", "n": number, "function": name, "line": line, "by": [["acc_count", 88]], "calls_served_before": 3, "under": {"skill": "act", "index": 1}})
+        rows.append({"kind": "raised", "n": number, "exception": "ValueError"} if value is ValueError else {"kind": "returned", "n": number, "type": type(value).__name__, "value": value})
+        counts[f"{name}:{line}"] = counts.get(f"{name}:{line}", 0) + 1
+    return [*rows, *([{"kind": "end", "entries": counts, "rows_at_most": 64}] if complete else [])]
+
+
+def test_what_the_records_of_a_run_show_of_an_entry_is_observed_not_executed_or_undetermined(monkeypatch):
     class Reader(Host):
         entry_execution = FiveCore.entry_execution
 
-        def __init__(self, use: dict[str, Any], reached: set[str], skills: dict[str, Any] | None = None) -> None:
-            super().__init__(package="a package")
-            self.use, self.reached, self.skills = use, reached, skills or {}
+        def __init__(self, use: dict[str, Any], skills: dict[str, Any] | None = None, rows: Any = None) -> None:
+            super().__init__(package="a package", calls={"r1": rows} if rows is not None else {})
+            self.use, self.skills = use, skills or {}
 
         def function_use(self, run: str, info: Any, entry: str) -> dict[str, Any]:
             return dict(self.use)
 
-        def reached_by(self, session: str, label: str) -> set[str]:
-            return set(self.reached)
-
         def traces(self, state: Any, runs: Any) -> dict[str, Any]:
             return {run: {"skills": self.skills, "implementations": {"shared_one": "cc"}} for run in runs}
 
-    monkeypatch.setattr(skill_package, "shared_entries", lambda package: {"shared_one": {}})
+    monkeypatch.setattr(skill_package, "shared_entries", lambda package: {"shared_one": {"execute": "steady"}})
     state = {"runs": {"r1": {"session": "0083", "package": "p-c1", "valid": True}, "r2": {"session": "0083", "package": "p-c1", "valid": False}}}
-    defined = {"defined_in_the_package": True, "implementation_sha256": "aa", "calls_with_an_origin": 160}
-    assert Reader({**defined, "tool_calls": 2}, {"steady"}).entry_execution(state, "steady", "r1") == {"state": "observed", "why": "2 tool call(s) of the run were made with it on the call stack", "implementation": "aa", "tool_calls": 2}
-    # A function that calls no tool leaves no row of its own: where the program calls it and nothing shows it, the reading is undetermined, not that it did not run.
-    pure = Reader({**defined, "tool_calls": 0}, {"count_down"}).entry_execution(state, "count_down", "r1")
-    assert pure["state"] == "undetermined" and "a function that calls no tool leaves no row of its own" in pure["why"]
-    # Where the program that ran makes no call that leads to it, the source shows that it did not run.
-    assert Reader({**defined, "tool_calls": 0}, set()).entry_execution(state, "steady", "r1") == {"state": "not_executed", "why": "the program that ran makes no call that leads to it", "implementation": "aa"}
-    assert Reader({"defined_in_the_package": False}, set()).entry_execution(state, "steady", "r1")["why"] == "the package that ran defines no function of that name"
-    assert Reader({**defined, "tool_calls": 0, "calls_with_an_origin": 0}, {"steady"}).entry_execution(state, "steady", "r1")["why"].startswith("the record names no call stack")
-    # An entry of the catalog is executed by the planner, whose rows hold every step: a step of it is observed, and none is not executed.
-    assert Reader({}, set(), {"shared_one": {"executed": 1}}).entry_execution(state, "shared_one", "r1")["state"] == "observed"
-    assert Reader({}, set(), {"shared_one": {"executed": 0}}).entry_execution(state, "shared_one", "r1")["state"] == "not_executed"
-    assert Reader(defined, set()).entry_execution(state, "steady", "r2")["state"] is None and Reader(defined, set()).entry_execution(state, "steady", None)["state"] is None
-    shown = Reader({**defined, "tool_calls": 0}, {"count_down"}).trace_shows(state, "count_down", ["r1", "r9"])
+    defined = {"defined_in_the_package": True, "implementation_sha256": "aa", "calls_with_an_origin": 160, "file": "steady.py"}
+    # A run made before the host kept its record of calls: a tool call with the function on the call stack shows it, and nothing else shows either way.
+    assert Reader({**defined, "tool_calls": 2}).entry_execution(state, "steady", "r1") == {"state": "observed", "why": "2 tool call(s) of the run were made with it on the call stack", "implementation": "aa", "tool_calls": 2, "by_the_record_of": "tool_calls"}
+    older = Reader({**defined, "tool_calls": 0}).entry_execution(state, "count_down", "r1")
+    assert older["state"] == "undetermined" and older["why"].startswith("that run has no record of the calls into the library (it was made before the host kept one)")
+    # 0.43.3 said `not_executed` here whenever a reading of the source found no call by the function's name; a call through another name is no such call.
+    assert "a reading of the source that finds no call by its name does not show that it never ran" in older["why"]
+    assert Reader({"defined_in_the_package": False}).entry_execution(state, "steady", "r1")["why"] == "the package that ran defines no function of that name"
+    # With the host's record: an entry into the code is observed, whether it returned or was left by an exception, and whether or not a tool was called.
+    pure = Reader({**defined, "tool_calls": 0}, rows=_rows(("count_down", 6, 0))).entry_execution(state, "count_down", "r1")
+    assert (pure["state"], pure["entries"], pure["by_the_record_of"]) == ("observed", 1, "calls") and pure["why"] == "the host recorded 1 entry into its code in the package"
+    assert (pure["calls"][0]["caller"]["function"], pure["calls"][0]["value"], pure["calls"][0]["under"]) == ("acc_count", 0, {"skill": "act", "index": 1})
+    raised = Reader({**defined, "tool_calls": 0}, rows=_rows(("count_down", 6, ValueError))).entry_execution(state, "count_down", "r1")
+    assert raised["state"] == "observed" and (raised["calls"][0]["ended"], raised["calls"][0]["exception"]) == ("raised", "ValueError")
+    # A record that was on until the program ended and holds no entry into it is confirmed non-execution; one that stops before the end is not.
+    none = Reader({**defined, "tool_calls": 0}, rows=_rows(("steady", 2, 1))).entry_execution(state, "count_down", "r1")
+    assert none["state"] == "not_executed" and none["why"] == "the host watched its code in the package from before the program was loaded until it ended, and recorded no entry into it"
+    cut = Reader({**defined, "tool_calls": 0}, rows=_rows(("steady", 2, 1), complete=False)).entry_execution(state, "count_down", "r1")
+    assert cut["state"] == "undetermined" and "the record of that run's calls stops before the program ended" in cut["why"]
+    # Only the code in the package's file counts: a function of that name that the host did not watch there is no entry of this one.
+    other = Reader({**defined, "tool_calls": 0, "file": "other.py"}, rows=_rows(("count_down", 6, 0))).entry_execution(state, "count_down", "r1")
+    assert other["state"] == "undetermined" and "was not among those the host watched" in other["why"]
+    # An entry of the catalog is executed by the planner, whose rows hold every step; an entry into a function it names that no step explains is told as that.
+    assert Reader({}, {"shared_one": {"executed": 1}}).entry_execution(state, "shared_one", "r1")["state"] == "observed"
+    assert Reader({}, {"shared_one": {"executed": 0}}).entry_execution(state, "shared_one", "r1")["state"] == "not_executed"
+    direct = Reader({}, {"shared_one": {"executed": 0}}, rows=_rows(("steady", 2, 1))).entry_execution(state, "shared_one", "r1")
+    assert direct["state"] == "observed" and "code of the program called them itself" in direct["why"] and direct["entries"] == 1
+    assert Reader(defined).entry_execution(state, "steady", "r2")["state"] is None and Reader(defined).entry_execution(state, "steady", None)["state"] is None
+    shown = Reader({**defined, "tool_calls": 0}).trace_shows(state, "count_down", ["r1", "r9"])
     assert [(item["run"], item["state"]) for item in shown] == [("r1", "undetermined"), ("r9", None)]
 
 
@@ -314,8 +352,8 @@ def test_questions_and_episodes_are_counted_by_one_rule_and_a_retest_that_ends_b
     (tmp_path / "proposals" / "0101.json").write_text(json.dumps({"question": "does it hold?", "assumption": "a", "exercises": ["act"], "predicts": [], "retests": "q1"}))
     (tmp_path / "proposals" / "0102.json").write_text(json.dumps({"question": "and here?", "assumption": "a", "exercises": ["act"], "predicts": []}))
     host = Host(cycle=tmp_path)
-    trial = lambda valid: {"kind": "trial", "valid": valid, "task": "t1"}  # noqa: E731
-    state = {"passes": 1, "judged_pass": 1, "runs": {"p-d01-0078": trial(False), "p-d01-0078-r2": trial(True), "p-d51-0078": {"kind": "baseline", "valid": True, "task": "t1"}}}
+    trial = lambda valid, handed="d01": {"kind": "trial", "valid": valid, "task": "t1", "handed_case": handed}  # noqa: E731
+    state = {"passes": 1, "judged_pass": 1, "trials": {"d01": {}, "d02": {}}, "runs": {"p-d01-0078": trial(False), "p-d01-0078-r2": trial(True), "p-d51-0078": {"kind": "baseline", "valid": True, "task": "t1"}}}
     book = host.five_book(state)
     book["questions"].append({"name": "q1", "session": "0100", "retest_of": None, "open": True, "trials": {"near": "d01"}})
     pair = {"id": "pair-0101", "proposer": "0101", "for_check": None, "attempts": [], "selections": [{"n": 1}, {"n": 2}], "status": "awaiting_qualification"}
@@ -323,6 +361,8 @@ def test_questions_and_episodes_are_counted_by_one_rule_and_a_retest_that_ends_b
     host.pair_unanswered(state, pair, why="the looks do not establish the conditions")
     # A retest of the open question q1 that ended before any run: it is told as a retest, the question it retests is marked, and no question of the task is used.
     assert state["passes"] == 1 and book["questions"][0]["retested"] == "0101" and (book["questions"][1]["retest_of"], book["questions"][1]["trials"]) == ("q1", {})
+    # Framework 0.44.0: the retest is named after its question, belongs to it, and is itself no question that can be tested again.
+    assert book["questions"][1]["name"] == "q1-retest" and host.retestable(state) == [] and host.question_name(state, None) == "q2"
     told = next(entry for entry in host.logged if entry["step"] == "pair_unanswered")
     assert (told["counts_as_a_question_of_the_task"], told["retest_of"], told["trials_executed"], len(told["selections"])) == (False, "q1", 0, 2)
     counted = host.question_counts(state)
@@ -335,7 +375,14 @@ def test_questions_and_episodes_are_counted_by_one_rule_and_a_retest_that_ends_b
     host.pair_unanswered(state, other, why="no start shows it")
     counted = host.question_counts(state)
     assert state["passes"] == 2 and (counted["asked"], counted["left"], counted["unanswered"], counted["answered_by_a_run"], counted["retests_unanswered"]) == (2, 0, 1, 1, 1)
-    assert host.logged[-1]["counts_as_a_question_of_the_task"] is True and host.logged[-1]["retest_of"] is None
+    assert host.logged[-1]["counts_as_a_question_of_the_task"] is True and host.logged[-1]["retest_of"] is None and book["questions"][2]["name"] == "q2"
+    # Framework 0.44.0 (PROJECT.md D114): "zero valid trials cannot count as a question answered by a run". A question whose only attempts left
+    # records that are not valid is asked, costs its episodes, and is answered by none; 0.43.3 counted it as answered because its trials were scheduled.
+    book["questions"].append({"name": "q3", "session": "0103", "retest_of": None, "open": False, "trials": {"far": "d02"}})
+    state["runs"].update({"p-d02-0078": trial(False, "d02"), "p-d02-0078-r2": trial(False, "d02")})
+    counted = host.question_counts(state)
+    assert (counted["asked"], counted["answered_by_a_run"], counted["asked_with_no_valid_trial"], counted["trials_executed"], counted["episodes_attempted"], counted["episodes_not_valid"]) == (3, 1, 1, 1, 4, 3)
+    assert counted["still_open"] == ["q1"] and counted["retest_used_for"] == ["q1"] and counted["retest_left_for"] == []
 
 
 def test_the_hosts_check_is_told_by_version_and_an_earlier_failure_stays_with_its_version():
@@ -458,3 +505,95 @@ def test_a_session_that_corrects_the_cases_alone_is_run_and_charged_like_any_ses
     told = Core.session_run(Stub(), "curator", "0105")
     assert told["status"] == "ok" and (seen["ledger"], seen["estimate_tokens"], seen["account"], seen["role"], seen["session"]) == ("the ledger of the cycle", 200_000, "pilot-35", "curator", "0105")
 
+
+
+# ----------------------------------------------------------------------------------- framework 0.44.0 (PROJECT.md D114)
+def test_every_failure_that_called_a_revision_is_handed_and_each_counterexample_is_read_with_its_own_run():
+    run = lambda session, case="d53", kind="check", **more: {"session": session, "package": "p-L0", "cases": "dev", "case": case, "task": "t1", "valid": True, "kind": kind, "handed_as": f"{case}-{session}", **more}  # noqa: E731
+    # Two checks of the Curator made the same frozen program fail from d53, after it had completed that start.
+    state = {"part": "0078", "published": "L0", "trials": {}, "run_order": ["p-d51-0078", "p-d53-0078", "p-a-hold-t1-d51-p", "p-a-hold-t1-d53-p", "p-b-hold-t1-d53-p"],
+             "runs": {"p-a-hold-t1-d51-p": run("0078", case="d51"), "p-a-hold-t1-d53-p": run("0078"), "p-b-hold-t1-d53-p": run("0078"), "p-d51-0078": run("0078", case="d51", kind="baseline"), "p-d53-0078": run("0078", kind="ordinary")}}
+    failures = ["p-a-hold-t1-d53-p", "p-b-hold-t1-d53-p"]
+    host = Host(signs={name: ["task_not_completed"] for name in failures})
+    handed, said = host.five_handed(state, failures, every_start=True, triggers=failures)
+    # 0.43.3 handed the later failure alone, with the earlier success beside it.
+    assert handed == ["p-d53-0078", "p-a-hold-t1-d51-p", "p-a-hold-t1-d53-p", "p-b-hold-t1-d53-p"]
+    assert said == {"p-a-hold-t1-d53-p": {"name": "d53-0078"}, "p-b-hold-t1-d53-p": {"name": "d53-0078-2", "again": "p-a-hold-t1-d53-p"}, "p-d53-0078": {"name": "d53-0078-before", "beside": "p-a-hold-t1-d53-p"}}
+    names = {name: (said.get(name) or {}).get("name") or state["runs"][name]["handed_as"] for name in handed}
+    assert len(set(names.values())) == len(names)      # no two records under one name
+    state["unseen"] = list(failures)
+    state["open_session"] = {"session": "0080", "names": names, "called_by": failures, "beside": {"p-d53-0078": "p-a-hold-t1-d53-p"}}
+    late = host.five_book(state)["late"]
+    late["found"] = [{"run": name, "start": "d53", "check": name.split("-t1-")[0][2:], "completed_before": "p-d53-0078"} for name in failures]
+    late["pending"] = list(failures)
+    host.late_revised(state, session="0080", why=None, label="p-L0", parent="0078", tests=[("d53", "dev", "d53"), ("d51", "dev", "d51")])
+    first, second = (entry["revision"]["given"] for entry in late["found"])
+    assert first == [{"run": "p-a-hold-t1-d53-p", "name": "d53-0078", "called": True}, {"run": "p-b-hold-t1-d53-p", "name": "d53-0078-2", "called": True, "another_failure_from_this_start": True},
+                     {"run": "p-d53-0078", "name": "d53-0078-before", "beside": True}]
+    assert [item["run"] for item in second] == ["p-b-hold-t1-d53-p", "p-a-hold-t1-d53-p", "p-d53-0078"] and second[0] == {"run": "p-b-hold-t1-d53-p", "name": "d53-0078-2", "called": True}
+    # One run of the revision from the shared start serves both failures; each counterexample keeps its own failing run as the run before.
+    state["runs"].update({"p-d53-0080": run("0080", kind="test"), "p-d51-0080": run("0080", case="d51", kind="test")})
+    state["run_order"] += ["p-d51-0080", "p-d53-0080"]
+    state["to_run"], state["quality"] = [], {"answers": {}}
+    host.late_tested(state)
+    befores = [next(side for side in entry["sides"] if side["start"] == "d53")["before"]["run"] for entry in late["found"]]
+    afters = {next(side for side in entry["sides"] if side["start"] == "d53")["after"]["run"] for entry in late["found"]}
+    assert befores == failures and afters == {"p-d53-0080"}      # 0.43.3 told both against the later failure
+    side = next(side for side in late["found"][0]["sides"] if side["start"] == "d53")
+    assert side["failures_from_this_start"] == failures and side["one_retest_serves_them"] is True and side["completed_before"]["run"] == "p-d53-0078"
+    logged = next(entry for entry in host.logged if entry["step"] == "late_revision_tested")
+    assert logged["starts"][0]["failures_that_called_the_revision"] == failures and [item["run"] for item in logged["counterexamples"]] == failures
+    assert "one run of the revision from a start serves every failure that called for it from that start" in logged["what"]
+
+
+def test_what_a_revision_did_in_the_scenes_of_a_pair_is_told_for_its_own_version_and_no_run_is_added(monkeypatch):
+    def run(session: str, handed: str, kind: str, valid: bool = True) -> dict[str, Any]:
+        return {"session": session, "package": "p-L0", "cases": "p-0101", "case": handed, "task": "t1", "valid": valid, "kind": kind, "handed_case": handed, "handed_as": handed}
+
+    def told_of(self: Any, state: Any, name: str) -> dict[str, Any]:
+        return {"run": name, "completed": True, "quality": {"1": "met", "2": "met"}, "executed": ["act"], "control_steps": 10, "program": state["runs"][name]["session"]}
+
+    monkeypatch.setattr(Host, "run_told", told_of, raising=False)
+    pair = {"id": "pair-0101", "proposer": "0101", "for_check": None, "status": cycle_five.PAIR_STATES[2], "scenes": {"far": {"kind": "control"}, "near": {"kind": "case"}},
+            "frozen": {"program": "0078", "library": "L0", "trials": {"far": "d01", "near": "d02"}}}
+    # The pair ran with the program 0078. Its challenge failed, the Actor revised (0102), and the revision was rerun from both scenes: two retests of that revision.
+    state = {"part": "0102", "published": "L0", "trials": {"d01": {}, "d02": {}}, "to_run": [], "run_order": ["p-d01-0078", "p-d02-0078", "p-d01-0102", "p-d02-0102"],
+             "runs": {"p-d01-0078": run("0078", "d01", "trial"), "p-d02-0078": run("0078", "d02", "trial"), "p-d01-0102": run("0102", "d01", "test"), "p-d02-0102": run("0102", "d02", "test")}}
+    host = Host()
+    host.five_book(state)["pairs"].append(pair)
+    host.pairs_revised_read(state)
+    told = pair["revised"][0]
+    assert (told["program"], told["the_pair_was_frozen_with"], told["comparison"], told["runs_added_to_complete_the_pair"]) == ("0102", "0078", "read", 0)
+    assert told["runs_of_the_revision"] == {"far": "p-d01-0102", "near": "p-d02-0102"} and told["runs_of_the_pair"] == {"far": "p-d01-0078", "near": "p-d02-0078"}      # each run stays with the version that made it
+    assert told["each_run_of_the_revision_is"].startswith("a retest of a revision by the Actor") and told["reading"]["trials"] == {"far": "p-d01-0102", "near": "p-d02-0102"}
+    # A later revision that was rerun from the challenge scene alone: its comparison is unanswered, and nothing is scheduled to complete it.
+    state["runs"]["p-d02-0103"] = run("0103", "d02", "test")
+    state["runs"]["p-d01-0103"] = run("0103", "d01", "test", valid=False)
+    state["run_order"] += ["p-d02-0103", "p-d01-0103"]
+    host.pairs_revised_read(state)
+    assert [item["program"] for item in pair["revised"]] == ["0102", "0103"] and state["to_run"] == []      # once for a revision
+    later = pair["revised"][1]
+    assert (later["comparison"], later["lacking"], later["runs_of_the_revision"]) == ("unanswered", ["far"], {"far": None, "near": "p-d02-0103"})
+    assert later["why"] == "no valid run of this revision is on record from the scene of `far` (control): the run of the pair from it is of the version before, and no run is added to complete the pair"
+    assert [entry["comparison"] for entry in host.logged if entry["step"] == "pair_revised_read"] == ["read", "unanswered"]
+    # A retest of a revision from the scene of a trial is counted as that, and as no trial of the Proposer.
+    host.pilot_book(state)["questions"].append({"name": "q1", "session": "0101", "retest_of": None, "open": False, "trials": {"far": "d01", "near": "d02"}, "pair": "pair-0101"})
+    state["passes"] = 1
+    counted = host.question_counts(state)
+    assert (counted["trials_executed"], counted["episodes_attempted"], counted["repair_retests_from_a_scene_of_a_trial"]) == (2, 2, {"valid": 3, "attempted": 4})
+
+
+def test_a_retest_belongs_to_its_question_and_says_whether_the_question_is_still_open():
+    host = Host()
+    state: dict[str, Any] = {"passes": 2, "runs": {}, "trials": {}}
+    book = host.five_book(state)
+    book["questions"] += [{"name": "q1", "session": "0100", "retest_of": None, "open": False, "trials": {"a": "d01"}}, {"name": "q2", "session": "0101", "retest_of": None, "open": True, "trials": {"b": "d02"}, "readings": [{"run": "r"}]}]
+    # Both questions of the task are asked and the second is open: it may be tested again once.
+    assert [item["name"] for item in host.retestable(state)] == ["q2"] and host.question_name(state, "q2") == "q2-retest" and host.question_name(state, None) == "q3"
+    book["questions"][1]["retested"] = "0102"
+    book["questions"].append({"name": "q2-retest", "session": "0102", "retest_of": "q2", "open": True, "trials": {"c": "d03"}, "readings": [{"run": "r2"}]})
+    # A retest that failed before the behaviour again is open, and is no question that can be tested again; its question has had its retest.
+    assert host.retestable(state) == [] and host.question_open(state, book["questions"][1]) is True
+    book["questions"][2]["open"] = False      # the Actor's repair was rerun from that scene and reached the behaviour
+    assert host.question_open(state, book["questions"][1]) is False and host.question_counts(state)["still_open"] == []
+    assert host.question_counts(state)["retest_used_for"] == ["q2"] and host.question_counts(state)["left"] == 0

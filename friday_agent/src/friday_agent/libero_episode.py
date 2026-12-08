@@ -73,7 +73,7 @@ from pathlib import Path
 from typing import Any
 from urllib.parse import urlparse
 
-from friday_agent import FRAMEWORK_VERSION
+from friday_agent import FRAMEWORK_VERSION, shared_calls
 from friday_agent.broker import ProcessLimits
 from friday_agent.host_record import HOST_RECORD, DiskHostSink, evaluate_run
 from friday_agent.lifecycle import LifecycleLimits
@@ -1051,6 +1051,7 @@ def run_plan(
     watch: Callable[[], Any] = GpuWatch,
     clock: Callable[[], float] = time.time,
     feature_limits: Any = None,
+    record_shared_calls: bool = False,
 ) -> dict[str, Any]:
     """Run ``plan`` once below ``run_root`` and return the host's summary of it.
 
@@ -1058,6 +1059,14 @@ def run_plan(
     host's evaluation: it is the operator's and is not handed to a role.
     ``ledger`` is the usage ledger of the cycle; a ``development_collection``
     needs it, because its reset starts the development clock.
+
+    ``record_shared_calls`` (framework 0.44.0; the user's decision of 2026-12-06,
+    PROJECT.md D114): the host keeps a passive record of the program's calls
+    into the functions of its skill library (:mod:`friday_agent.shared_calls`),
+    in ``host_only/<name>/shared_calls.jsonl``, and the summary says whether the
+    watch was on and how often each function was entered. Nothing of it is in
+    the public record, and the program is given nothing. Without it the run and
+    its summary are what they were.
     """
     environment = os.environ if environment is None else environment
     run_root = Path(run_root)
@@ -1220,6 +1229,12 @@ def run_plan(
             stage = ledger.enter_stage("frozen_checks", note=f"plan {plan.name}")
             stage_window.extend((stage["starts_at"], stage["ends_at"]))
 
+    # Host-only (framework 0.44.0): the passive record of the program's calls into the functions of its skill library, kept as the rows come.
+    shared_writer: Any = None
+    if record_shared_calls:
+        watched = shared_calls.targets(source)
+        shared_writer = shared_calls.Writer(host_dir / shared_calls.FILE, watched)
+
     started = clock()
     try:
         adapter, task_ref = build_adapter(plan, sink=sink, recorder=recorder, **({"monitors": monitors} if monitors else {}))
@@ -1247,6 +1262,7 @@ def run_plan(
                     expected_bundle_hash=plan.expected_bundle_hash,
                     planner=plan.planned,
                     **({} if fault is None else {"on_planner_note": fault.note}),
+                    **({} if shared_writer is None else {"shared_functions": [(item["function"], item["line"]) for item in watched], "on_shared_call": shared_writer}),
                 )
                 summary.update(
                     valid=report.valid,
@@ -1290,6 +1306,10 @@ def run_plan(
         finally:
             recorder.close()
             sink.close()
+            if shared_writer is not None:
+                shared_writer.close()
+    if shared_writer is not None:
+        summary["shared_calls"] = shared_calls.summary(shared_calls.read(host_dir / shared_calls.FILE))
     ended = clock()
     summary["development_clock_started_at"] = clock_started[0] if clock_started else None
     summary["development_window_started_at"] = window_started[0] if window_started else None

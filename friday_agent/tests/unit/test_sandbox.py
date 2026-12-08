@@ -61,7 +61,8 @@ def test_what_is_bound_is_the_runtime_and_the_isolation_package_only(sandbox):
     # Of Friday, only the package that runs inside the worker: not the gate, not the fake, not the records.
     friday = [source for source in sources if REPOSITORY in source.parents]
     assert friday == [REPOSITORY / "friday_agent" / "src" / "friday_agent" / "isolation"]
-    assert sorted(path.name for path in friday[0].glob("*.py")) == ["__init__.py", "loading.py", "planner.py", "wire.py", "worker.py"]
+    # Framework 0.44.0: and the watch of the calls into the skill library, which runs beside the program in the worker.
+    assert sorted(path.name for path in friday[0].glob("*.py")) == ["__init__.py", "loading.py", "planner.py", "watch.py", "wire.py", "worker.py"]
     # No directory of tasks, of runs or of the user is bound, whole or in part.
     home = Path.home()
     assert not any(source == home or source in (REPOSITORY, REPOSITORY.parent) for source in sources)

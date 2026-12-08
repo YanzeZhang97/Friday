@@ -41,7 +41,7 @@ from collections.abc import Mapping, Sequence
 from pathlib import Path
 from typing import Any, Protocol
 
-from friday_agent import FRAMEWORK_VERSION, library, skill_package
+from friday_agent import FRAMEWORK_VERSION, library, shared_calls, skill_package
 
 PROPOSAL_FILE = "proposal.json"
 CURATION_FILE = "curation.json"
@@ -2047,10 +2047,18 @@ def function_line(told: Mapping[str, Any]) -> str:
     if not told.get("defined_in_the_package"):
         return f"The package that ran (`{told.get('package')}`) defines no function `{name}`."
     where = f"`{told.get('file')}` (sha256 {str(told.get('file_sha256'))[:12]}) of the package `{told.get('package')}`; the identity of its code is {str(told.get('implementation_sha256'))[:12]}"
+    # Framework 0.44.0: where the host kept its own record of the run's calls into the library, what that record shows of the function
+    # (``recorded``, in a cycle of the fifth version). It shows a function that calls no tool as well; without it the sentences are what they were.
+    recorded = told.get("recorded") or {}
+    entries = int(recorded.get("entries") or 0)
+    seen = (f" The host recorded {entries} entr{'y' if entries == 1 else 'ies'} into its code in this run (`shared_calls.md`)." if recorded.get("state") == "observed"
+            else " The host watched its code through the whole run and recorded no entry into it (`shared_calls.md`)." if recorded.get("state") == "not_executed" else "")
     if not told.get("calls_with_an_origin"):
-        return f"`{name}` is defined in {where}. The record names no call stack, so it does not show whether the function ran."
+        return f"`{name}` is defined in {where}. The record names no call stack, so it does not show whether the function ran.{seen}"
     if not told.get("tool_calls"):
         other = "" if not told.get("defined_again_by_the_part") else " The part of the task defines a function of that name again, and that definition is the one that ran."
+        if seen:
+            return f"`{name}` is defined in {where}. No tool call of the run was made with it on the call stack.{seen}{other}"
         return f"`{name}` is defined in {where}. No tool call of the run was made with it on the call stack: the record does not show it running.{other}"
     under = "; ".join(
         (f"under `{item['skill']}`" if item.get("skill") else "outside an executed skill") + f": {item['tool_calls']} tool call(s), {item['control_steps']} control step(s)"
@@ -2060,7 +2068,7 @@ def function_line(told: Mapping[str, Any]) -> str:
     tools = ", ".join(f"`{tool}` {count}" for tool, count in (told.get("by_tool") or {}).items())
     same = "" if told.get("file_that_ran_sha256") in (None, told.get("file_sha256")) else " The source that ran names another digest for that file."
     return (f"`{name}` ran from {where}.{same} Tool calls with it on the call stack: {told['tool_calls']} ({tools}), sending {told['control_steps']} control step(s), "
-            f"from control step {told.get('first_step')} to {told.get('last_step')}; {under}.")
+            f"from control step {told.get('first_step')} to {told.get('last_step')}; {under}.{seen}")
 
 
 def return_question_text(*, question: str, notes: Sequence[str] = (), observations: bool = False, restored_answers: int = 0, second: bool = False, third: bool = False) -> str:
@@ -2527,6 +2535,10 @@ STEPS = (
     # Framework 0.43.3 (PROJECT.md D113): what the scenes of a request to the Proposer show, read by the rule of a replacement check and
     # told as a challenge; and a later version of a program that completes the ordinary start an earlier version still failed from.
     "challenge_read", "ordinary_later_version_passes",
+    # Framework 0.44.0 (PROJECT.md D114): what a revision of the program did from the scenes of a pair that was frozen with the version before it.
+    "pair_revised_read",
+    # The recorded quality feedback a session that adapts a copy is given for the runs it is handed.
+    "quality_given_to_an_adaptation",
 )
 
 
@@ -3182,6 +3194,8 @@ def prepare_curator(
             shutil.rmtree(workspace)
             raise ValueError("the fifth version of the cycle's harness builds on the fourth")
         text = cycle_five.curator_text(text, fifth)
+        # Framework 0.44.0: the host's record of the calls into the functions of the library, for the runs the session is given.
+        (workspace / cycle_five.CALLS_FILE).write_text(str(fifth.get("shared_calls") or shared_calls.text(())), encoding="utf-8")
         if verification:
             (workspace / "verification" / cycle_five.ATTRIBUTION_FILE).write_text(str(fifth.get("attribution") or cycle_five.attribution_text(())), encoding="utf-8")
             (workspace / "verification" / cycle_five.ORIGINAL_FILE).write_text(str(fifth.get("original_program") or cycle_five.original_text(())), encoding="utf-8")
@@ -3221,7 +3235,7 @@ def prepare_curator(
                     frontier_sha256=hashlib.sha256(str(fourth["frontier"]).encode("utf-8")).hexdigest())
     if fifth is not None:
         told.update(cycle_harness=5, fifth={"request_left": bool(fifth.get("request_left")), **({"starts_only": True} if fifth.get("starts_only") else {}),
-                                            **{f"{key}_sha256": hashlib.sha256(str(fifth[key]).encode("utf-8")).hexdigest() for key in ("attribution", "original_program", "request") if fifth.get(key)}},
+                                            **{f"{key}_sha256": hashlib.sha256(str(fifth[key]).encode("utf-8")).hexdigest() for key in ("attribution", "original_program", "request", "shared_calls") if fifth.get(key)}},
                     # Framework 0.43.2: which cases the session was told are eligible for a replacement check.
                     eligible_cases={task: sorted(case for case, entry in listed.items() if entry.get("eligible")) for task, listed in (cases or {}).items()})
     _private_json(session_dir / "handover.json", told)

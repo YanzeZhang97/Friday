@@ -163,6 +163,17 @@ answered, one trial, a paired test (below), or stopping with reasons.
 {open}
 """
 
+# Framework 0.44.0 (the user, 2026-12-06, PROJECT.md D114): "Once both independent question slots are used, `q2` may still receive its
+# one optional retest if it meets the existing eligibility conditions and session, episode and budget limits permit it. Once accepted,
+# the retest belongs to the original `q2`. It consumes no new question slot and cannot generate another retest". A session that is
+# opened for that retest when no question is left is told so, in the place of the sentence that numbers its question.
+QUESTION_NUMBER_OLD = "For this task you may pursue at most {questions} distinct question(s), one proposal for each; this is question {number}.\n"
+QUESTION_NUMBER_NONE_LEFT = (
+    "For this task you may pursue at most {questions} distinct question(s), one proposal for each, and you have asked them.\n"
+    "One of them is still open (below). With this proposal you may test that question again, which can be done once and\n"
+    "uses no question, or propose to stop; a proposal of another question is not taken.\n"
+)
+
 PAIR_SECTION = """## A paired test
 
 A paired test is two trials of one proposal, one of the kind `case` and one of the kind `control`, that the same
@@ -372,8 +383,8 @@ CURATOR_KINDS = """
   of their task, as it is frozen, has completed the task with both principles met. `cases.md` marks every case as
   eligible or not, and says which evidence is missing where it is not; you choose among the eligible ones. From
   each, the program as it is and its adapted copy are run. Look at two things and keep them apart: whether the
-  entry took over the work you meant it to (`verification/adapters.md`, and what `verification/index.md` shows of
-  the entry in the copy's run), and whether the run kept the task completed with both principles met. Once the
+  entry took over the work you meant it to (`verification/adapters.md`, and what `shared_calls.md` shows of the
+  entry in the copy's run), and whether the run kept the task completed with both principles met. Once the
   evidence supports the scope you want to record, this verification can end. The library records a replacement as
   `preserved` in a task from such a pair alone: an eligible case, and in the two runs of the check both the
   program as it is and the copy completing the task with both principles met. Where the program as it is does
@@ -444,6 +455,45 @@ CHECK_ITEM_OLD = "every check of this hand-over is about the one item verified i
 CHECK_ITEM_NEW = "every check of this hand-over that is put to the evaluator is about the one item verified in this round"
 CURATOR_REQUEST_LEFT = "The request of this task has not been made."
 CURATOR_REQUEST_USED = "The request of this task has been made: `checks` of this hand-over asks the Proposer for nothing."
+
+# Framework 0.44.0 (the user, 2026-12-06, PROJECT.md D114): "In formal runs, the host records execution; the Curator interprets decision
+# use from the authorized caller code and the path taken in that run. Keep three findings distinct in the library: whether the shared
+# implementation ran, what role its return played in a specific decision, and whether independent evidence supports the physical
+# judgment. Confirm each finding the evidence supports. If execution and use are clear but there is no independent observation ...,
+# mark only physical correctness as `undetermined`. Keep whole-task quality separate and let the cycle proceed."
+CALLS_FILE = "shared_calls.md"
+CALLS_LINE = (
+    f"- `{CALLS_FILE}`: for each run you are given, every entry into the code of a function of the library as the host recorded\n"
+    "  it while the program ran: the function of the program that made the call, where in the run it happened, and what came\n"
+    "  back. It shows that the code ran and what it returned, also for a function that calls no tool; a run made before the\n"
+    "  host kept this record is listed as having none.\n"
+)
+READINGS_OLD = (
+    'Say `"outcome"`, one of {outcomes}, and for each task whose copy ran, in its item of `consolidation`: `"relied"`,\n'
+    "whether the code of the copy relied on what the item returned or commanded (one of {readings}), and `\"confirmed\"`,\n"
+    "whether an observation that is independent of the program's own check confirmed the effect you predicted (one of\n"
+    '{readings}), each with its reason under `"relied_why"` and `"confirmed_why"`.\n'
+)
+READINGS_NEW = (
+    'Say `"outcome"`, one of {outcomes}.\n'
+    "For each task whose copy ran, its item of `consolidation` reads the entry in that copy. Three things are kept apart,\n"
+    "and each is stated for what the records support:\n\n"
+    "- Whether the entry ran is the host's to record and not yours to say: `{calls}` lists every entry into its code in\n"
+    "  each run, with the function of the copy that made the call and what came back.\n"
+    '- `"relied"`, one of {readings}: whether a decision of the copy\'s code depended on what the entry\n'
+    '  returned or commanded. Read it from the code of the copy and from the path one run took, and name that run under\n'
+    '  `"run"` (a run of that copy that came back). Under `"relied_why"` say which decision it is and what part the\n'
+    "  returned value had in it. That an entry ran and returned a value does not by itself show that anything depended\n"
+    "  on it.\n"
+    '- `"confirmed"`, one of {readings}: whether an observation that is independent of the program\'s own\n'
+    '  check supports what the entry judged or brought about in that run, with its reason under `"confirmed_why"`. Where\n'
+    "  the entry ran and your reading of the caller is clear, and no such observation is on record, this alone is\n"
+    "  `undetermined`.\n\n"
+    "Whether a run completed the task with both principles met is a further thing, and is recorded apart. The host keeps\n"
+    "each reading with the copy it was made of and the run you name: when a copy is adapted anew afterwards, your reading\n"
+    "stays with the copy you read, and the new copy's runs are told for what they show themselves.\n"
+)
+RUN_REFUSAL = "`consolidation` of `{task}`: `run` names the run of that copy your reading of its caller is made in, one of {runs}"
 
 CURATOR_ATTRIBUTION = """
 ### When a run of your checks shows a failure
@@ -525,14 +575,16 @@ RETURN_NEW = "a return asks for no further run of the evaluator: beside the one 
 # from the same start that is handed beside it; and the sentence of its text that counts the runs it is given, as it then is.
 ACTOR_CALLED = "This run called for this revision."
 ACTOR_BESIDE = "An earlier run of the same code from the same start as {of}, kept beside it for comparison."
+# Framework 0.44.0 (PROJECT.md D114): every run that called for a revision is handed. A further one from a start is told as that.
+ACTOR_AGAIN = "This run called for this revision as well: a further run of the same code from the same start as {of}."
 ACTOR_RUNS_OLD = (
     "once from each of {runs} development starts. What those runs left is below. The runs that count start\n"
     "from other starts, and at some of them things may stand where they stood in none of those {runs}."
 )
 ACTOR_RUNS_NEW = (
-    "from {starts} development starts, with two runs from {twice} of them (`feedback.md` says which run is which). What those\n"
-    "{runs} runs left is below. The runs that count start from other starts, and at some of them things may stand where they\n"
-    "stood in none of those {starts}."
+    "from {starts} development starts, with more than one run from {twice} of them (`feedback.md` says which run is which). What\n"
+    "those {runs} runs left is below. The runs that count start from other starts, and at some of them things may stand where\n"
+    "they stood in none of those {starts}."
 )
 # What the fourth version's text says the host records as evidence, and what a cycle of the fifth version records.
 EVIDENCE_OLD = (
@@ -549,11 +601,12 @@ EVIDENCE_NEW = (
     "   and its adapted copy both completed the task with both principles met in the two runs of one check; `lost` when\n"
     "   that program did and the copy did not (the check failed); `undetermined` where those runs do not tell; `not\n"
     "   tested` where the entry did not run in the copy; `pending` where the task has no eligible case. Beside it, each\n"
-    "   as what it is: whether the entry ran in the runs of a copy (`observed`, `not executed` where other evidence\n"
-    "   shows it, or `undetermined`: a function that calls no tool leaves no trace of its own); what a copy did by\n"
-    "   itself; what the scenes of your request to the Proposer showed, as a challenge; and what you read of the caller\n"
-    "   (`relied`, `confirmed`). A session that prepares a later task is given that record beside your documentation,\n"
-    "   made the same way for every entry.\n"
+    "   as what it is: whether the entry ran in the runs of a copy (`observed` when the host recorded an entry into its\n"
+    "   code, `not executed` when it watched the whole run and recorded none, `undetermined` for a run it kept no such\n"
+    "   record of); what a copy did by itself; what the scenes of your request to the Proposer showed, as a challenge;\n"
+    "   and your two readings of the caller (`relied`, `confirmed`), each kept with the copy and the run you read. A\n"
+    "   session that prepares a later task is given that record beside your documentation, made the same way for every\n"
+    "   entry.\n"
 )
 
 ACTOR_COMPARABLE = (
@@ -569,6 +622,8 @@ ACTOR_COMPARABLE = (
 
 def record() -> dict[str, Any]:
     """What the fifth version adds to the frozen harness of a cycle: its limits, its words, and digests of its texts."""
+    from friday_agent import shared_calls
+
     digest = lambda text: hashlib.sha256(text.encode("utf-8")).hexdigest()  # noqa: E731
     return {
         "version": VERSION,
@@ -604,6 +659,19 @@ def record() -> dict[str, Any]:
         "verdicts_carried": "the verdicts carried from the cycles of earlier tasks are given to the Curator; an Actor and a Proposer are given the verdicts this cycle recorded",
         "counts": "a retest of an open question is no question of the task; a trial is counted as executed when its record is valid, and every attempt is counted beside it",
         "sessions_of_the_curator": "one count for every decision of the host: a session that corrects the cases of a hand-over alone uses none of the role's sessions",
+        # Framework 0.44.0 (PROJECT.md D114).
+        "failures_that_call_a_revision": "every run that called a revision is handed to the Actor, each under a name of its own with its record and the evaluator's verdicts; one run of the revision from a start serves every failure "
+                                         "from it, and each counterexample is read with its own failing run",
+        "retest_of_a_question": "a question that is still open may be tested again once, also when no question of the task is left; the retest belongs to its question, uses none, is read like the trials of any proposal, and cannot itself be tested again",
+        "repair_retest": "a run of a revision from a start is a retest of that revision: it carries the program it revises and the failures from that start that called for it, and is no trial of the Proposer",
+        "revised_comparison": "the two runs of a pair stay with the program the pair was frozen with; what a revision did from the scenes of the pair is told for that revision, and no run is added to complete a pair",
+        "calls_into_the_library": "the host records every entry into the code of a function of the library while a program runs, with what called it and what came back; the program is given nothing; the record is the host's and is told to the Curator",
+        "execution_of_an_entry_rests_on": "the host's record of the run's calls where the run has one; for a run without it, a tool call with the function on the call stack shows it and nothing else shows either way",
+        "what_a_program_may_take": "every name of the package that the program's source or its declaration holds, however it uses it; a reading that finds no call by a name is no finding",
+        "reading_of_a_caller": "kept with the copy that was read, the run it was read in and the session that read it; three things are told apart: whether the entry ran (the host's record), what part its return had in a decision of "
+                               "the caller (the Curator's reading), and whether an observation independent of the program's own check supports what it judged",
+        "quality_feedback_of_an_adaptation": "a session that adapts a copy is given, for each run it is handed, whether the task was completed and the evaluator's word for each principle as it is on record for that run; "
+                                             "a verdict that is not on record is told as `unassessed`",
         "texts_sha256": {
             "scenes_section": digest(SCENES_SECTION), "proposer_section": digest(PROPOSER_SECTION), "pair_section": digest(PAIR_SECTION), "comparison_section": digest(COMPARISON_SECTION),
             "means": digest(MEANS_NEW), "request_answer": digest(REQUEST_ANSWER), "request_actor": digest(REQUEST_ACTOR_NEW), "qualification": digest(QUALIFICATION_TEXT), "curator_request": digest(CURATOR_REQUEST + CURATOR_REQUEST_LEFT + CURATOR_REQUEST_USED),
@@ -614,7 +682,10 @@ def record() -> dict[str, Any]:
             "quality_file": digest(quality_feedback.answers_text((), by_rule=True)),
             # Framework 0.43.3 (PROJECT.md D113).
             "library_scope_head": digest("\n".join(SCOPE_HEAD)), "attribution_file": digest(attribution_text(())),
-            "actor_runs": digest(ACTOR_CALLED + ACTOR_BESIDE + ACTOR_RUNS_NEW), "curator_evidence": digest(EVIDENCE_NEW),
+            "actor_runs": digest(ACTOR_CALLED + ACTOR_BESIDE + ACTOR_AGAIN + ACTOR_RUNS_NEW), "curator_evidence": digest(EVIDENCE_NEW),
+            # Framework 0.44.0 (PROJECT.md D114).
+            "retest_only": digest(QUESTION_NUMBER_NONE_LEFT), "curator_readings": digest(READINGS_NEW + CALLS_LINE + RUN_REFUSAL), "calls_file_head": digest("\n".join(shared_calls.HEAD)),
+            "adapter_quality_file": digest(quality_feedback.adapter_text(())),
         },
     }
 
@@ -666,6 +737,8 @@ def proposer_text(text: str, told: Mapping[str, Any], *, operations: Any) -> str
     listed = "\n".join(f"- `{item['name']}`: \"{item['question']}\" (the run `{item['run']}`)" for item in open_questions)
     opened = cycle_four.PROPOSER_OPEN.format(listed=listed, questions=int(told["questions"])) if open_questions else ""
     section = PROPOSER_SECTION.format(questions=int(told["questions"]), number=int(told["number"]), open=opened).rstrip("\n") + "\n\n"
+    if told.get("retest_only"):
+        section = _swap(section, QUESTION_NUMBER_OLD.format(questions=int(told["questions"]), number=int(told["number"])), QUESTION_NUMBER_NONE_LEFT.format(questions=int(told["questions"])), what="the sentence that numbers a question")
     section += PAIR_SECTION.format(retries=int(told.get("retries", PAIR_RETRIES)), reselections=int(told.get("reselections", RESELECTIONS))) + "\n" + COMPARISON_SECTION + "\n"
     return cycle_four._before(text, "## How your proposal is used", section, what="the questions of a task")
 
@@ -720,16 +793,35 @@ def curator_text(text: str, told: Mapping[str, Any]) -> str:
     if EVIDENCE_OLD in text:
         # Framework 0.43.3: what the host records as evidence in a cycle of this version, claim by claim.
         text = _swap(text, EVIDENCE_OLD, EVIDENCE_NEW, what="the item on the evidence the host records")
+    # Framework 0.44.0: the reading by task of a return, as three things kept apart, and the host's record of the calls into the library.
+    text = _swap(text, READINGS_OLD.format(outcomes=list(cycle_four.OUTCOMES), readings=list(cycle_four.READINGS)),
+                 READINGS_NEW.format(outcomes=list(cycle_four.OUTCOMES), readings=list(cycle_four.READINGS), calls=CALLS_FILE), what="what a return says of each adapted copy")
+    text = cycle_four._before(text, "- `invocations.md`:", CALLS_LINE, what="the record of the calls into the library")
     block = (CURATOR_KINDS + CURATOR_REQUEST.format(left=CURATOR_REQUEST_LEFT if told.get("request_left") else CURATOR_REQUEST_USED, request=REQUEST_FILE, later=LATER_REVIEW)
              + CURATOR_ATTRIBUTION.format(attribution=ATTRIBUTION_FILE, original=ORIGINAL_FILE))
     return cycle_four._before(text, "### When the runs come back", block.lstrip("\n") + "\n", what="the request to the Proposer")
 
 
-def actor_runs_text(text: str, *, runs: int, twice: int) -> str:
-    """The text of a revision that is handed ``twice`` earlier runs beside the runs that called for it: its sentence on how often the code has run says what holds (framework 0.43.3)."""
+def reading_run_refusals(handed: Any, runs: Mapping[str, Sequence[str]]) -> list[str]:
+    """Why the run a return's reading of a caller names cannot be taken; empty when it can (framework 0.44.0). Static.
+
+    ``runs``: by task whose copy ran, the valid runs of that copy that came back. The reading of a caller is made
+    in one of them, and the host keeps it with that run and with the copy that made it.
+    """
+    said = handed.get("consolidation") if isinstance(handed, Mapping) else None
+    by_task = {item.get("task"): item for item in said if isinstance(item, Mapping)} if isinstance(said, list) else {}
+    return [RUN_REFUSAL.format(task=task, runs=sorted(of_copy)) for task, of_copy in sorted(runs.items()) if task in by_task and of_copy and by_task[task].get("run") not in of_copy]
+
+
+def actor_runs_text(text: str, *, runs: int, twice: int, starts: int | None = None) -> str:
+    """The text of a revision that is handed more than one run from ``twice`` of its starts: its sentence on how often the code has run says what holds (framework 0.43.3).
+
+    ``starts``: the starts the ``runs`` began from (framework 0.44.0: a start may have more than two runs, when more
+    than one failure from it called for the revision); without it, one run more from each of the ``twice`` starts.
+    """
     if not twice:
         return text
-    return _swap(text, ACTOR_RUNS_OLD.format(runs=runs), ACTOR_RUNS_NEW.format(runs=runs, twice=twice, starts=runs - twice), what="how often the code of a revision has run")
+    return _swap(text, ACTOR_RUNS_OLD.format(runs=runs), ACTOR_RUNS_NEW.format(runs=runs, twice=twice, starts=runs - twice if starts is None else starts), what="how often the code of a revision has run")
 
 
 def actor_comparable(*, evidence: str, previous: str, trajectories: str) -> str:
@@ -951,7 +1043,9 @@ def original_text(found: Sequence[Mapping[str, Any]]) -> str:
     for item in found:
         # Framework 0.43.1: the program of an earlier task runs under a session of its own that holds that task's files unchanged; both are named.
         whose = f"session {item['program']}" if item.get("part") in (None, item["program"]) else f"session {item['part']} (its files unchanged, frozen for this run as session {item['program']})"
-        lines += [f"## Task `{item['task']}`, start `{item['start']}`", "",
+        # Framework 0.44.0: two checks may make the same program fail from one start; each failure has a section of its own, named by its check.
+        several = sum(1 for other in found if (other["task"], other["start"]) == (item["task"], item["start"])) > 1
+        lines += [f"## Task `{item['task']}`, start `{item['start']}`" + (f", check `{item['check']}`" if several and item.get("check") else ""), "",
                   f"- The run: `{item['run']}`, by the program of {whose} with the library `{item['library']}`. Signs: {', '.join(item['signs'])}."]
         if item.get("completed_before"):
             # Framework 0.43.3: the same program had completed this start before. Both runs are on record, and the failure is the run told here.
@@ -976,7 +1070,8 @@ def original_text(found: Sequence[Mapping[str, Any]]) -> str:
             # Framework 0.43.3: the way from the failure to the revision: which records the Actor's session was handed, and under which names.
             given = revision["given"]
             lines.append("- What the Actor's session was handed: " + "; ".join(
-                f"`{told['run']}` as `{told['name']}`" + (" (the run that called for the revision)" if told.get("called") else " (an earlier run of the same program from the same start, kept beside it for comparison)" if told.get("beside") else "")
+                f"`{told['run']}` as `{told['name']}`" + (" (another failure of the same program from the same start, which called for the revision as well; it has a section of its own)" if told.get("another_failure_from_this_start")
+                                                         else " (the run that called for the revision)" if told.get("called") else " (an earlier run of the same program from the same start, kept beside it for comparison)" if told.get("beside") else "")
                 for told in given) + ".")
         lines += [f"- The Actor of the task revised it: session {revision['session']}, from the program of session {item['program']} with the library `{revision['library']}`.",
                   f"- The program that runs now: session {revision['session'] if revision.get('kept') else item['program']}." + (f" {revision['why']}" if revision.get("why") else ""), "",
@@ -985,11 +1080,19 @@ def original_text(found: Sequence[Mapping[str, Any]]) -> str:
             before, after = side.get("before") or {}, side.get("after") or {}
             lines.append(f"| `{side['start']}`{' (failing)' if side.get('failed_before') else ''} | `{before.get('run', '-')}` | {word(before.get('completed'))} | {(before.get('quality') or {}).get('1', '-')} | {(before.get('quality') or {}).get('2', '-')} | "
                          f"`{after.get('run', '-')}` | {word(after.get('completed'))} | {(after.get('quality') or {}).get('1', '-')} | {(after.get('quality') or {}).get('2', '-')} |")
-        earlier = [side for side in item.get("sides") or () if side.get("completed_before")]
-        for side in earlier:
-            told = side["completed_before"]
-            lines += ["", f"From `{side['start']}` the version before has two runs on record: the run that failed, in the table, and the earlier run `{told['run']}` "
-                          f"(completed: {word(told.get('completed'))}; principle 1: {(told.get('quality') or {}).get('1', '-')}; principle 2: {(told.get('quality') or {}).get('2', '-')})."]
+        for side in item.get("sides") or ():
+            told = side.get("completed_before")
+            others = [run for run in side.get("failures_from_this_start") or () if run != (side.get("before") or {}).get("run")]
+            if not told and not others:
+                continue
+            # Framework 0.44.0: every run of the version before from this start, each as what it is; one run of the revision serves every failure from it.
+            parts = ["the run that failed, in the table"]
+            parts += [f"the run `{run}`, which failed from it in another check of yours and called for the revision as well (its own section above or below)" for run in others]
+            if told:
+                parts.append(f"the earlier run `{told['run']}` (completed: {word(told.get('completed'))}; principle 1: {(told.get('quality') or {}).get('1', '-')}; principle 2: {(told.get('quality') or {}).get('2', '-')})")
+            count = {2: "two", 3: "three"}.get(len(parts), str(len(parts)))
+            lines += ["", f"From `{side['start']}` the version before has {count} runs on record: " + (", and ".join(parts) if len(parts) == 2 else "; ".join(parts)) + "."
+                          + (" The one run of the revision from this start, in the table, is the retest for each of these failures." if others else "")]
         lines.append("")
     return "\n".join(lines)
 
@@ -1004,9 +1107,10 @@ def attribution_text(rows: Sequence[Mapping[str, Any]]) -> str:
              "By one rule, from the runs of each start of your checks (your task text says what each word means). `signs`: what the run shows;",
              "`-` where no valid run was made.", "",
              "The last two columns are two further readings of the same runs, and they are kept apart. `the entry in the copy's run`: what the",
-             "record of the copy's run shows of the entry of the check. `observed`: it ran. `not executed`: independent evidence shows that it",
-             "did not (the program that ran makes no call that leads to it, or it is an entry of the catalog and the planner's rows hold no",
-             "step of it). `undetermined`: the record cannot show it (a function that calls no tool leaves no row of its own). `replacement`,",
+             "records of the copy's run show of the entry of the check. `observed`: it ran (the host recorded an entry into its code, or a",
+             "step of it). `not executed`: the host watched the whole run and recorded no entry into it (or the package that ran defines no",
+             "such function, or it is an entry of the catalog and the planner's rows hold no step of it). `undetermined`: a run made before",
+             "the host kept its record of calls shows nothing either way of a function that calls no tool. `replacement`,",
              "for a check you put to the evaluator: `preserved` when the case is eligible and, in these two runs, the program as it was frozen",
              "and the copy both completed the task with both principles met; `lost` when that program did and the copy did not;",
              "`undetermined` where these runs do not tell; `not tested` where the entry did not run in the copy. For a scene of your request",
@@ -1058,7 +1162,10 @@ def matched_reading(*, route: str | None, eligible_by: str | None, original: Map
     claim = CLAIMS[0] if route == "evaluator" else CLAIMS[1]
     told = {"claim": claim, "eligible_by": eligible_by if claim == CLAIMS[0] else None, "original": None if original is None else original.get("run"), "copy": None if copy is None else copy.get("run"),
             "original_met": original.get("met") if seen(original) else None, "copy_met": copy.get("met") if seen(copy) else None,
-            "execution": execution.get("state") if seen(copy) else None, "execution_why": execution.get("why") if seen(copy) else None}
+            "execution": execution.get("state") if seen(copy) else None, "execution_why": execution.get("why") if seen(copy) else None,
+            # Framework 0.44.0: how often the host recorded an entry into the entry's code in the copy's run (None where it kept no such record),
+            # and the session that wrote the copy that ran: a reading of a caller is kept with the copy it was made of.
+            "execution_entries": execution.get("entries") if seen(copy) else None, "copy_session": None if copy is None else copy.get("session")}
     if not seen(copy):
         state, why = READINGS[2], "no valid run of the copy was made from it"
     elif seen(original) and original.get("met") and not copy.get("met"):
@@ -1110,6 +1217,9 @@ def task_evidence(readings: Sequence[Mapping[str, Any]], *, pending: str | None 
             "replacement": {"state": state, "pending": pending, **{key: [{name: item.get(name) for name in ("start", "check", "eligible_by", "original", "copy", "why")} for item in found] for key, found in replacement.items()}},
             "execution_in_the_runs_of_a_copy": {key: sorted({item["copy"] for item in copies if item.get("execution") == key}) for key in EXECUTION},
             "execution_why": {item["copy"]: item.get("execution_why") for item in copies if item.get("execution") in EXECUTION[1:]},
+            # Framework 0.44.0: the entries into the entry's code that the host recorded, by run of a copy (a run it kept no such record of is left out).
+            "execution_entries": {item["copy"]: item["execution_entries"] for item in copies if item.get("execution_entries") is not None},
+            "copies": {item["copy"]: item.get("copy_session") for item in copies},
             "a_copy_completed_the_task": {"met": sorted({item["copy"] for item in copies if item["copy_met"]}), "of": sorted({item["copy"] for item in copies})},
             "challenge": {key: [{name: item.get(name) for name in ("start", "check", "original", "copy", "why")} for item in found] for key, found in challenge.items()},
         },
@@ -1150,7 +1260,10 @@ def claims_lines(told: Mapping[str, Any], *, names: bool) -> list[str]:
     if copies["of"]:
         seen = [f"`{key.replace('_', ' ')}` in {_count(ran[key], 'run')}" + ((" (" + ", ".join(f"`{run}`" for run in ran[key]) + ")") if names else "") for key in EXECUTION if ran[key]]
         whys = "; ".join(dict.fromkeys(str(text) for text in (claims.get("execution_why") or {}).values() if text))
-        lines.append(f"whether the entry ran in the {_count(copies['of'], 'run')} of a copy: " + ", ".join(seen) + (f" ({whys})" if whys else "") + ".")
+        # Framework 0.44.0: where the host kept its record of the calls, how many entries into the entry's code it recorded.
+        counted = claims.get("execution_entries") or {}
+        entered = (f"; the host recorded {sum(counted.values())} entr{'y' if sum(counted.values()) == 1 else 'ies'} into its code in {_count([run for run, count in counted.items() if count], 'run')}" if any(counted.values()) else "")
+        lines.append(f"whether the entry ran in the {_count(copies['of'], 'run')} of a copy: " + ", ".join(seen) + entered + (f" ({whys})" if whys else "") + ".")
         lines.append(f"the copy completed the task with both requirements met in {len(copies['met'])} of {_count(copies['of'], 'run')}" + ((": " + ", ".join(f"`{run}`" for run in copies["met"])) if names and copies["met"] else "")
                      + "; that is what the copy did by itself, whatever that task's own program did beside it.")
     scenes = [item for state in READINGS for item in challenge[state]]
@@ -1159,9 +1272,53 @@ def claims_lines(told: Mapping[str, Any], *, names: bool) -> list[str]:
         parts = [f"{said[state]} in {len(challenge[state])}" + ((" (" + ", ".join(f"`{item['start']}`" for item in challenge[state]) + ")") if names else "") for state in READINGS if challenge[state]]
         lines.append(f"a challenge chosen to test where the entry holds, {_count(scenes, 'scene')}: from each, that task's program and the copy adapted to the entry were run side by side; " + "; ".join(parts)
                      + ". It says what happened in those scenes, and is no replacement check.")
+    if told.get("use") is not None:
+        # Framework 0.44.0 (the user, 2026-12-06, PROJECT.md D114: "Keep three findings distinct in the library: whether the shared
+        # implementation ran, what role its return played in a specific decision, and whether independent evidence supports the
+        # physical judgment."; and: "Keep the old judgment with its caller version and cited run. Report what the repaired caller's
+        # own evidence establishes."). Whether it ran is the host's record, above. The two others are readings of one copy in one
+        # run, each told with the copy it was made of.
+        return [*lines, *use_lines(told, names=names)]
     read = [f"{label}: `{told[key]}`" for key, label in (("relied", "the caller acted on what the entry returned"), ("confirmed", "an effect of it was confirmed independently of the program's own check")) if told.get(key)]
     if read:
         lines.append("as the session that maintains the library read those records: " + "; ".join(read) + ".")
+    return lines
+
+
+def use_lines(told: Mapping[str, Any], *, names: bool) -> list[str]:
+    """What was read of the caller of an entry in one task, each reading with the copy it was made of (framework 0.44.0).
+
+    ``told["use"]``: the readings of the session that maintains the library, oldest first, each ``{"relied",
+    "relied_why", "confirmed", "confirmed_why", "copy", "run", "session", "of_the_copy_whose_runs_are_told"}``.
+    A reading of a copy that was adapted anew afterwards is told as a reading of the earlier copy, and what the
+    later copy's own runs establish is told beside it: its runs and what the host recorded of the entry in them are
+    above, and no reading of its caller was made.
+    """
+    lines = []
+    readings = list(told.get("use") or ())
+    current = [item for item in readings if item.get("of_the_copy_whose_runs_are_told")]
+    earlier = [item for item in readings if not item.get("of_the_copy_whose_runs_are_told")]
+    worded = lambda lead, reason: "" if not reason else f" {lead}: {str(reason).rstrip()}" + ("" if str(reason).rstrip().endswith(".") else ".")  # noqa: E731
+    which = "Which decision, and what part the returned value had in it, in that session's words"
+
+    def one(item: Mapping[str, Any], *, of_earlier: bool) -> list[str]:
+        where = (f" (the copy of session {item.get('copy')}" + (f", in the run `{item['run']}`" if item.get("run") else "") + f"; read in session {item.get('session')})") if names else ""
+        if of_earlier:
+            return [f"whether a decision of the caller depended on what the entry returned, read of an earlier copy{where}: `{item.get('relied')}`, as the session that maintains the library read the code of that copy and the path of one run of it. "
+                    f"That copy was adapted anew after this reading, and the runs told above are of the copy that replaced it.{worded(which, item.get('relied_why'))}",
+                    f"whether an observation independent of the program's own check supports what the entry judged or brought about, read of that earlier copy: `{item.get('confirmed')}`.{worded('Its reason', item.get('confirmed_why'))}"]
+        return [f"whether a decision of the caller depended on what the entry returned{where}: `{item.get('relied')}`, as the session that maintains the library read the code of the copy and the path of one run of it.{worded(which, item.get('relied_why'))}",
+                f"whether an observation independent of the program's own check supports what the entry judged or brought about in that run: `{item.get('confirmed')}`, as that session read the records.{worded('Its reason', item.get('confirmed_why'))}"]
+
+    for item in earlier:
+        lines += one(item, of_earlier=True)
+    if earlier and not current:
+        lines.append("of the copy whose runs are told above no reading of its caller was made: for it, whether a decision depends on what the entry returns and whether an independent observation supports what the entry judged "
+                     "are both `undetermined`. What its own runs establish is told above: whether the entry ran in them, and whether they completed the task.")
+    for item in current:
+        lines += one(item, of_earlier=False)
+    if not readings:
+        lines.append("no reading of the caller was made in that task: whether a decision of the caller depends on what the entry returns, and whether an independent observation supports what it judged, are both `undetermined`.")
     return lines
 
 
@@ -1175,13 +1332,18 @@ SCOPE_HEAD = (
     "  of it that calls the entry are run side by side. `preserved`: both completed the task with both requirements met. `lost`:",
     "  the program did and the copy did not. `undetermined`: those runs do not tell, and the line says why. `not tested`: the entry",
     "  did not run in the copy. `pending`: that task has no such start, so no such run was made.",
-    "- whether the entry ran in the runs of a copy: `observed`, `not executed` (other evidence shows that it did not), or",
-    "  `undetermined` (the record cannot show it: a function that calls no tool leaves no row of its own).",
+    "- whether the entry ran in the runs of a copy: `observed` (the host recorded an entry into its code, or a step of it), `not",
+    "  executed` (the host watched the whole run and recorded none), or `undetermined` (a run made before the host kept such a",
+    "  record shows nothing either way of a function that calls no tool).",
     "- what the copy did by itself: a run of the copy that completed the task says so of that copy, and nothing of what the entry",
     "  replaced.",
     "- a challenge: runs from scenes chosen to test where the entry holds. They say what happened in those scenes.",
-    "- what was read of the caller: whether the caller acted on what the entry returned, and whether an effect of it was confirmed",
-    "  independently of the program's own check, as the session that maintains the library read the records.", "",
+    "- whether a decision of the caller depended on what the entry returned, and what part the returned value had in it: read by",
+    "  the session that maintains the library from the code of one copy and the path of one run. That an entry ran and returned",
+    "  a value does not say that anything depended on it. A reading belongs to the copy it was made of: where a copy was adapted",
+    "  anew afterwards, the line says that it is of the earlier one.",
+    "- whether an observation independent of the program's own check supports what the entry judged or brought about. This can be",
+    "  `undetermined` while the two before it are clear. Whether a run completed the task is a separate thing again.", "",
 )
 
 

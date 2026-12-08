@@ -761,7 +761,9 @@ def test_the_attribution_file_tells_what_the_record_shows_of_the_entry_in_three_
     assert "| `ask-1` | t1 | `v01` | `r-p` | none | `r-c` | none | `none` | observed | preserved (in the challenge) |" in text
     assert "- `pure-1`, t1, `d52`: the entry in the copy's run is `undetermined`: the program that ran calls it, and no tool call of the run was made with it on the call stack: a function that calls no tool leaves no row of its own." in text
     assert "- `pure-1`, t1, `d53`: the entry in the copy's run is `not executed`: the program that ran makes no call that leads to it; the reading is `not tested`:" in text
-    assert "`undetermined`: the record cannot show it (a function that calls no tool leaves no row of its own)" in text and "it says what happened in that scene and is no replacement\ncheck" in text
+    # Framework 0.44.0: the three words are told by what the host's record of the run's calls shows; a missed call in the source is no ground.
+    assert "`not executed`: the host watched the whole run and recorded no entry into it" in text and "`undetermined`: a run made before\nthe host kept its record of calls shows nothing either way of a function that calls no tool." in text
+    assert "the program that ran makes no call that leads to it, or it is an entry" not in text and "it says what happened in that scene and is no replacement\ncheck" in text
     # A row that 0.43.2 recorded is told as it was recorded.
     legacy = cycle_five.attribution_text([{"check": "hold-1", "task": "t1", "start": "d51", "original": side("r-p"), "copy": side("r-c"), "attribution": "none", "entry_ran_in_the_copy": True, "success_kept": None}])
     assert "| `hold-1` | t1 | `d51` | `r-p` | none | `r-c` | none | `none` | yes | - |" in legacy and "Why a reading is what it is" not in legacy
@@ -777,7 +779,10 @@ def test_the_curators_text_says_what_the_library_records_as_a_replacement_and_th
     assert "4. **Evidence.** The host, not you, records for each entry what the runs show of it in each task, claim by claim, and\n   tells the claims apart." in text and "`verified` when a\n   copy of that task's part" not in text
     assert "`pending` where the task has no eligible case." in text and "what the scenes of your request to the Proposer showed, as a challenge" in text
     assert cycle_five.actor_runs_text("it was frozen, and has since run\n" + cycle_five.ACTOR_RUNS_OLD.format(runs=3), runs=3, twice=1).endswith(
-        "from 2 development starts, with two runs from 1 of them (`feedback.md` says which run is which). What those\n3 runs left is below. The runs that count start from other starts, and at some of them things may stand where they\nstood in none of those 2.")
+        "from 2 development starts, with more than one run from 1 of them (`feedback.md` says which run is which). What\nthose 3 runs left is below. The runs that count start from other starts, and at some of them things may stand where\nthey stood in none of those 2.")
+    # Framework 0.44.0: a start may have more than two runs, when more than one failure from it called for the revision.
+    assert "from 2 development starts, with more than one run from 1 of them" in cycle_five.actor_runs_text("has since run\n" + cycle_five.ACTOR_RUNS_OLD.format(runs=4), runs=4, twice=1, starts=2)
+    assert cycle_five.ACTOR_AGAIN.format(of="d53-0078") == "This run called for this revision as well: a further run of the same code from the same start as d53-0078."
     assert cycle_five.actor_runs_text("unchanged", runs=3, twice=0) == "unchanged" and cycle_five.ACTOR_BESIDE.format(of="d53-0078") == "An earlier run of the same code from the same start as d53-0078, kept beside it for comparison."
     assert "The library records a replacement as\n  `preserved` in a task from such a pair alone: an eligible case, and in the two runs of the check both the\n  program as it is and the copy completing the task with both principles met." in text
     assert "or is not run beside the copy (`with_published`: false), the record says\n  `undetermined`; where the entry did not run in the copy, `not tested`." in text
@@ -835,3 +840,123 @@ def test_the_history_tells_a_paired_test_with_every_choice_of_its_starts_and_the
     other = {"tag": "p", "task": "t1", "log": asked, "runs": {}, "trials": {"v01": {"start": "d54", "operations": [], "scene": None, "words": "w"}}, "proposals": {}, "curations": {"0104": {"checks": [{"id": "ask-1", "skill": "steady", "route": "proposer"}]}}, "questions": {}}
     assert "- Trial `v01` (case), the proposal's `near`, the development start `d54` of the benchmark, as it is: run as `p-ask-1-t1-v01-p`, `p-ask-1-t1-v01-c`." in history.text(history.collect([other], facts={}, selections=True), tasks={"t1": "x"})
     assert "- Trial `v01` (case), w: not run." in history.text(history.collect([other], facts={}), tasks={"t1": "x"})
+
+
+# ----------------------------------------------------------------------------------- framework 0.44.0 (PROJECT.md D114)
+def _evidence(use, *, entries=None):
+    readings = [{**cycle_five.matched_reading(route="evaluator", eligible_by="r-first", original={"run": "r-p", "valid": True, "met": True}, copy={"run": "r-c", "valid": True, "met": True, "session": "0084"},
+                                              execution={"state": "observed", "why": "the host recorded 1 entry into its code in the package", "entries": 1 if entries is None else entries}), "start": "d51", "check": "hold-1"}]
+    return {**cycle_five.task_evidence(readings), "use": use}
+
+
+def test_three_findings_are_kept_apart_and_a_reading_of_a_caller_is_told_with_the_copy_it_was_made_of():
+    reading = {"relied": "yes", "relied_why": "the copy goes on only when the returned count is above zero", "confirmed": "undetermined", "confirmed_why": "the evaluator speaks of the whole episode",
+               "copy": "0084", "run": "r-c", "session": "0085", "of_the_copy_whose_runs_are_told": True}
+    told = _evidence([reading])
+    assert told["claims"]["execution_entries"] == {"r-c": 1} and told["claims"]["copies"] == {"r-c": "0084"}
+    lines = cycle_five.claims_lines(told, names=False)
+    # Whether it ran is the host's record; what part its return had and whether an independent observation supports it are two readings.
+    assert "whether the entry ran in the 1 run of a copy: `observed` in 1 run; the host recorded 1 entry into its code in 1 run." in lines
+    assert ("whether a decision of the caller depended on what the entry returned: `yes`, as the session that maintains the library read the code of the copy and the path of one run of it. "
+            "Which decision, and what part the returned value had in it, in that session's words: the copy goes on only when the returned count is above zero.") in lines
+    assert "whether an observation independent of the program's own check supports what the entry judged or brought about in that run: `undetermined`, as that session read the records. Its reason: the evaluator speaks of the whole episode." in lines
+    assert not any("as the session that maintains the library read those records" in line for line in lines)      # the one line of 0.43.3
+    named = cycle_five.claims_lines(told, names=True)
+    assert any("(the copy of session 0084, in the run `r-c`; read in session 0085)" in line for line in named)
+    # A copy that was adapted anew after the reading: the reading stays with the copy that was read, and nothing is said of the later copy's caller.
+    earlier = _evidence([{**reading, "copy": "0083", "run": "r-old", "of_the_copy_whose_runs_are_told": False}])
+    lines = cycle_five.claims_lines(earlier, names=False)
+    assert any(line.startswith("whether a decision of the caller depended on what the entry returned, read of an earlier copy: `yes`") and "That copy was adapted anew after this reading, and the runs told above are of the copy that replaced it." in line for line in lines)
+    assert any(line.startswith("whether an observation independent of the program's own check supports what the entry judged or brought about, read of that earlier copy: `undetermined`.") for line in lines)
+    assert ("of the copy whose runs are told above no reading of its caller was made: for it, whether a decision depends on what the entry returns and whether an independent observation supports what the entry judged "
+            "are both `undetermined`. What its own runs establish is told above: whether the entry ran in them, and whether they completed the task.") in lines
+    assert any("(the copy of session 0083, in the run `r-old`; read in session 0085)" in line for line in cycle_five.claims_lines(earlier, names=True))
+    # No reading at all, and evidence recorded before readings were kept with their copies.
+    assert any(line.startswith("no reading of the caller was made in that task") for line in cycle_five.claims_lines(_evidence([]), names=False))
+    old = {**cycle_five.task_evidence([]), "relied": "yes", "confirmed": "undetermined"}
+    assert cycle_five.claims_lines(old, names=False)[-1] == "as the session that maintains the library read those records: the caller acted on what the entry returned: `yes`; an effect of it was confirmed independently of the program's own check: `undetermined`."
+    scope = cycle_five.scope_text([{"name": "steady", "is": "a function", "file": "steady.py", "version": "aa", "since": "L1", "depends_on": [], "from": "close the drawer", "evidence": {"close the drawer": {"status": told["status"], "starts": ["d51"], **told}}}])
+    assert "- whether a decision of the caller depended on what the entry returned, and what part the returned value had in it: read by\n  the session that maintains the library from the code of one copy and the path of one run." in scope
+    assert "This can be\n  `undetermined` while the two before it are clear. Whether a run completed the task is a separate thing again." in scope
+    assert "`observed` (the host recorded an entry into its code, or a step of it)" in scope and "`principle" not in scope
+
+
+def test_a_return_reads_the_entry_as_three_things_and_names_the_run_of_the_copy():
+    text = cycle_five.curator_text(_curator(), {"request_left": True})
+    assert cycle_five.READINGS_OLD.format(outcomes=list(cycle_four.OUTCOMES), readings=list(cycle_four.READINGS)) in _curator()      # what the fourth version says there
+    assert "Three things are kept apart,\nand each is stated for what the records support:" in text and "whether the code of the copy relied on what the item returned or commanded" not in text
+    assert "- Whether the entry ran is the host's to record and not yours to say: `shared_calls.md` lists every entry into its code in" in text
+    assert '`"run"` (a run of that copy that came back)' in text and "That an entry ran and returned a value does not by itself show that anything depended\n  on it." in text
+    assert "and no such observation is on record, this alone is\n  `undetermined`." in text and "Whether a run completed the task with both principles met is a further thing, and is recorded apart." in text
+    assert "when a copy is adapted anew afterwards, your reading\nstays with the copy you read" in text
+    assert text.index(cycle_five.CALLS_LINE) < text.index("- `invocations.md`:") and "what `shared_calls.md` shows of the\n  entry in the copy's run" in text
+    assert "`observed` when the host recorded an entry into its\n   code, `not executed` when it watched the whole run and recorded none" in text
+    # The text names no example of what a caller may do with a returned value: it asks which decision it is and what part the value had.
+    assert "for instance" not in cycle_five.READINGS_NEW and "for example" not in cycle_five.READINGS_NEW and "e.g." not in cycle_five.READINGS_NEW
+    back = {"consolidation": [{"task": "t1", "relied": "yes", "run": "r-c"}, {"task": "t2", "relied": "no", "run": "r-x"}, {"task": "t3"}]}
+    assert cycle_five.reading_run_refusals(back, {"t1": ["r-c", "r-d"], "t2": ["r-e"], "t3": []}) == ["`consolidation` of `t2`: `run` names the run of that copy your reading of its caller is made in, one of ['r-e']"]
+    assert cycle_five.reading_run_refusals({}, {"t1": ["r-c"]}) == []      # that a task is missing is told by the check of the form
+
+
+def test_a_session_opened_for_the_one_retest_of_an_open_question_is_told_that_no_question_is_left():
+    told = {"number": 3, "questions": 2, "open": [{"name": "q2", "question": "Q?", "run": "r1"}], "retries": 1}
+    text = cycle_five.proposer_text(_proposer(), {**told, "retest_only": True}, operations=OPERATIONS)
+    assert "For this task you may pursue at most 2 distinct question(s), one proposal for each, and you have asked them.\nOne of them is still open (below)." in text
+    assert "uses no question, or propose to stop; a proposal of another question is not taken." in text and "this is question 3" not in text
+    assert '- `q2`: "Q?" (the run `r1`)' in text and '`"retests": its name`' in text
+    assert "this is question 3" in cycle_five.proposer_text(_proposer(), told, operations=OPERATIONS)      # without it the sentence is what it was
+
+
+def test_two_failures_of_one_program_from_one_start_each_have_a_section_and_one_retest_serves_both():
+    told = lambda run, ok: {"run": run, "completed": ok, "quality": {"1": "met" if ok else "violated", "2": "met"}, "signs": [] if ok else ["task_not_completed"]}  # noqa: E731
+
+    def entry(run: str, check: str, name: str, other: str, other_name: str) -> dict:
+        return {"task": "t1", "start": "d53", "check": check, "run": run, "program": "0078", "library": "p-L0", "signs": ["task_not_completed"], "completed_before": "p-d53-0078",
+                "revision": {"session": "0080", "library": "p-L0", "kept": True, "why": "The revision shows no sign from any of these starts.",
+                             "given": [{"run": run, "name": name, "called": True}, {"run": other, "name": other_name, "called": True, "another_failure_from_this_start": True}, {"run": "p-d53-0078", "name": "d53-0078-before", "beside": True}]},
+                "sides": [{"start": "d53", "failed_before": True, "called_the_revision": True, "before": told(run, False), "after": told("p-d53-0080", True), "completed_before": told("p-d53-0078", True),
+                           "failures_from_this_start": ["p-a-hold-t1-d53-p", "p-b-hold-t1-d53-p"], "one_retest_serves_them": True}]}
+
+    text = cycle_five.original_text([entry("p-a-hold-t1-d53-p", "a-hold", "d53-0078", "p-b-hold-t1-d53-p", "d53-0078-2"), entry("p-b-hold-t1-d53-p", "b-hold", "d53-0078-2", "p-a-hold-t1-d53-p", "d53-0078")])
+    assert "## Task `t1`, start `d53`, check `a-hold`" in text and "## Task `t1`, start `d53`, check `b-hold`" in text
+    first, second = text.split("## Task `t1`, start `d53`, check `b-hold`")
+    # Each counterexample is read with its own failing run, and the one run of the revision from the start is the retest for both.
+    assert "| `d53` (failing) | `p-a-hold-t1-d53-p` | no |" in first and "| `d53` (failing) | `p-b-hold-t1-d53-p` | no |" in second and first.count("`p-d53-0080`") == second.count("`p-d53-0080`") == 1
+    assert "`p-b-hold-t1-d53-p` as `d53-0078-2` (another failure of the same program from the same start, which called for the revision as well; it has a section of its own)" in first
+    assert ("From `d53` the version before has three runs on record: the run that failed, in the table; the run `p-b-hold-t1-d53-p`, which failed from it in another check of yours and called for the revision as well "
+            "(its own section above or below); the earlier run `p-d53-0078` (completed: yes; principle 1: met; principle 2: met). The one run of the revision from this start, in the table, is the retest for each of these failures.") in first
+    one = cycle_five.original_text([{**entry("p-a-hold-t1-d53-p", "a-hold", "d53-0078", "x", "y"), "sides": []}])
+    assert "## Task `t1`, start `d53`\n" in one      # one failure from a start: the heading is what it was
+
+
+def test_the_history_tells_what_a_revision_did_in_the_scenes_of_a_pair_for_its_own_version():
+    log = [
+        {"step": "trigger", "session": "0101", "trigger": "contradicted_prediction"},
+        {"step": "pair_recorded", "chosen_by": "proposer:0101", "pair": "pair-0101", "for_check": None, "question": "does it hold close by?", "native": ["far", "near"], "constructed": None, "kinds": {"far": "control", "near": "case"},
+         "starts": {"far": "d52", "near": "d53"}, "condition": {"far": "apart", "near": "close"}, "observed": {}},
+        {"step": "proposal_accepted", "chosen_by": "proposer:0101", "decision": "trial", "question": "does it hold close by?", "for_check": None, "trials": {"far": "d01", "near": "d02"}, "kinds": {"d01": "control", "d02": "case"}},
+        {"step": "pair_frozen", "pair": "pair-0101", "scenes": {"far": {"kind": "control", "native": True, "start": "d52", "handed_as": "d01"}, "near": {"kind": "case", "native": True, "start": "d53", "handed_as": "d02"}}},
+        {"step": "pair_revised_read", "pair": "pair-0101", "program": "0102", "the_pair_was_frozen_with": "0078", "runs_of_the_revision": {"far": "p-d01-0102", "near": "p-d02-0102"}, "kinds": {"far": "control", "near": "case"},
+         "runs_of_the_pair": {"far": "p-d01-0078", "near": "p-d02-0078"}, "comparison": "read", "lacking": None},
+        {"step": "pair_revised_read", "pair": "pair-0101", "program": "0103", "the_pair_was_frozen_with": "0078", "runs_of_the_revision": {"far": None, "near": "p-d02-0103"}, "kinds": {"far": "control", "near": "case"},
+         "runs_of_the_pair": {"far": "p-d01-0078", "near": "p-d02-0078"}, "comparison": "unanswered", "lacking": ["far"]},
+    ]
+    cycle = {"tag": "p", "task": "t1", "log": log, "runs": {}, "trials": {}, "proposals": {"0101": {"question": "does it hold close by?"}}, "curations": {}, "questions": {}}
+    told = history.text(history.collect([cycle], facts={}, selections=True), tasks={"t1": "close the drawer"})
+    assert "- The two runs of this pair are of the program of session 0078: `far` (control): `p-d01-0078`; `near` (case): `p-d02-0078`." in told
+    assert ("- After that program was revised (session 0102), the revision was run from the scene of `far` (control) as `p-d01-0102` and from the scene of `near` (case) as `p-d02-0102`. "
+            "Each of these is a retest of that revision: it shows what the revision did in that scene, and stays what it is.") in told
+    assert "  Both scenes are the ones the pair was frozen with, so for the revision the two retests may be read side by side as its challenge and its control. No run was made for that." in told
+    assert "- After that program was revised (session 0103), the revision was run from the scene of `near` (case) as `p-d02-0103`. It is a retest of that revision" in told
+    assert ("  No valid run of the revision is on record from the scene of `far` (control): the run of the pair from it is of the version before, so for the revision the comparison is `unanswered`. "
+            "No run was made to complete it.") in told
+    assert "After that program was revised" not in history.text(history.collect([cycle], facts={}), tasks={"t1": "close the drawer"})      # the history of an earlier version is what it was
+
+
+def test_the_adapting_actor_is_given_the_outcome_and_both_verdicts_on_record_for_each_run_and_a_missing_one_is_unassessed():
+    runs = [{"run": "d53-0078", "completed": True, "answers": {1: "met"}}, {"run": "d51-0078", "completed": False, "answers": {"1": "violated", "2": "undetermined"}}]
+    text = quality_feedback.adapter_text(runs)
+    assert text.splitlines()[0] == quality_feedback.BY_RULE_HEADING[0] and "`unassessed`: no verdict is on record\nfor that run and that principle." in text
+    assert "Each run is a run of the program you are given in `previous/`, as it was frozen." in text and "nothing of it is told beyond the word" in text
+    assert text.splitlines()[-3:] == ["|---|---|---|---|", "| `d51-0078` | not completed | violated | undetermined |", "| `d53-0078` | completed | met | unassessed |"]
+    assert "No run is given." in quality_feedback.adapter_text([]) and quality_feedback.UNASSESSED not in quality_feedback.ANSWERS
