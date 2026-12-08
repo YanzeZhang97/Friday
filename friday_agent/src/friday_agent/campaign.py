@@ -188,6 +188,13 @@ APPROVED_W0: Mapping[str, Any] = MappingProxyType(
                 # review."): the one session of the blind test of a video-only evaluator, on an account of its own with a ceiling.
                 {"name": "video-review-36", "date": "2026-12-04", "ceiling_tokens": 3000000,
                  "bounded_by": "one session of one blinded reviewer over the recordings of eight existing episodes; no episode is run and nothing is fed back"},
+                # Framework 0.42.6 (the user's instruction of 2026-12-05, PROJECT.md D104: "Give two fresh, independent sessions the
+                # same VLM, effort, review budget"): the two sessions of the review against two quality principles, each on an
+                # account of its own with the same ceiling, so that neither can draw on what the other left.
+                {"name": "video-feedback-37-a", "date": "2026-12-05", "ceiling_tokens": 3000000,
+                 "bounded_by": "one session of one reviewer over the recordings of the same eight existing episodes, with the footage alone; no episode is run and nothing is fed back"},
+                {"name": "video-feedback-37-b", "date": "2026-12-05", "ceiling_tokens": 3000000,
+                 "bounded_by": "one session of one reviewer over the recordings of the same eight existing episodes, with the footage and tracking on request; no episode is run and nothing is fed back"},
             ],
             "counting": "cache_reads_excluded",
             "keep_full_usage": True,

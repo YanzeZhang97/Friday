@@ -1787,8 +1787,19 @@ tool, no scoring and nothing an episode runs changed; the reviewer's
 instructions, its recordings and the host's judgments are the operator's,
 on the host side.
 
+Version 0.42.6 (2026-12-05) adds what a review of the same recordings by two
+sessions needs on the ledger, and nothing else (PROJECT.md D104: "Give two
+fresh, independent sessions the same VLM, effort, review budget, task
+instructions, anonymized episode order, and synchronized multi-view RGB
+footage."): the scoped accounts ``video-feedback-37-a`` and
+``video-feedback-37-b``, one for each session, with the same ceiling, charged
+apart from the campaign's allowance. The launcher, the tools of a role and its
+sandbox are what they were: a reviewer has the file tools, and what it plays
+and what it asks to be tracked are files of its workspace, written there by
+the operator's tools on the host side.
+
 """
 
-FRAMEWORK_VERSION = "0.42.5"
+FRAMEWORK_VERSION = "0.42.6"
 
 __all__ = ["FRAMEWORK_VERSION"]

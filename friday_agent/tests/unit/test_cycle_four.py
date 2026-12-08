@@ -33,7 +33,7 @@ def _usage(tokens: int) -> dict:
 # ----------------------------------------------------------------------------------- the account without a ceiling
 def test_the_campaign_names_one_scoped_account_without_a_ceiling_and_a_round_for_it():
     accounts = CAMPAIGN["budget"]["scoped_accounts"]
-    assert [account["name"] for account in accounts] == ["pilot-35", "video-review-36"]
+    assert [account["name"] for account in accounts] == ["pilot-35", "video-review-36", "video-feedback-37-a", "video-feedback-37-b"]
     assert accounts[0]["ceiling_tokens"] is None
     assert CAMPAIGN["development_clock"]["rounds"][-1]["round"] == 35
 
@@ -84,6 +84,26 @@ def test_the_account_of_the_blinded_review_has_a_ceiling_and_leaves_the_campaign
     ledger.end_session(session, status="ok", usage=_usage(1_200_000), reconciled=True, raw={})
     assert ledger.scopes["video-review-36"]["spent_tokens"] == 1_200_000 and ledger.room_tokens("video-review-36") == 1_800_000
     assert ledger.spent_tokens == before and "pilot-35" not in ledger.scopes
+
+
+def test_the_two_sessions_of_the_second_review_have_an_account_each_with_the_same_ceiling(tmp_path):
+    """Framework 0.42.6 (PROJECT.md D104): two sessions with the same budget; neither draws on what the other left."""
+    first, second = CAMPAIGN["budget"]["scoped_accounts"][2:4]
+    assert (first["name"], second["name"]) == ("video-feedback-37-a", "video-feedback-37-b")
+    assert first["ceiling_tokens"] == second["ceiling_tokens"] and type(first["ceiling_tokens"]) is int and first["ceiling_tokens"] > 0
+    ceiling = first["ceiling_tokens"]
+    ledger = UsageLedger.open(tmp_path / "ledger.jsonl", campaign=CAMPAIGN, clock=Clock())
+    for name in (first["name"], second["name"]):
+        ledger.register_scope(name, by="the test", note="a note")
+    before = ledger.spent_tokens
+    session = ledger.start_session(role="video_reviewer", phase="rehearsal", model=MODEL, effort="xhigh", estimate_tokens=ceiling, claude_code_version="x", diagnostic=first["name"])
+    ledger.end_session(session, status="ok", usage=_usage(ceiling - 1000), reconciled=True, raw={})
+    assert ledger.room_tokens(first["name"]) == 1000 and ledger.room_tokens(second["name"]) == ceiling
+    with pytest.raises(LedgerRefusal):
+        ledger.start_session(role="video_reviewer", phase="rehearsal", model=MODEL, effort="xhigh", estimate_tokens=1001, claude_code_version="x", diagnostic=first["name"])
+    session = ledger.start_session(role="video_reviewer", phase="rehearsal", model=MODEL, effort="xhigh", estimate_tokens=ceiling, claude_code_version="x", diagnostic=second["name"])
+    ledger.end_session(session, status="ok", usage=_usage(5000), reconciled=True, raw={})
+    assert ledger.room_tokens(second["name"]) == ceiling - 5000 and ledger.spent_tokens == before
 
 
 # ----------------------------------------------------------------------------------- the Actor's texts of version 8
