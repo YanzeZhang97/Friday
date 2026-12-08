@@ -8281,6 +8281,123 @@ committed as it stands with 0.45.2, because its states between 0.40.1 and 0.45.2
 neutral materials (`materials/neutral-2`) is committed with 0.42.0, the version that introduced it, from that version's
 read-only run tree, which holds it file for file as every later run tree and the working tree do.
 
+## A library checked for compatibility before it is taken, and a check that cites a run on record, 2026-12-07 (framework 0.46.0, uncommitted)
+
+The first sequence that ran with the fifth version of the cycle's harness (round 39, PROJECT.md D116) closed with two things for the
+host to change, and the user asked for both in a new version (2026-12-07, PROJECT.md D117): "Check shared-library compatibility before
+publication. Enable `isinstance` in the restricted runtime used by Actor programs and shared library code. Give the Curator an accurate
+account of the available interfaces and built-ins before it writes code. At hand-over, check the entire candidate package under the same
+compatibility rules a downstream Actor faces. If a dependency is unavailable, tell the Curator which library function references which
+missing name, so it can correct the code at its source. Keep compatibility and behavioral verification separate." And: "Let a Curator
+replacement check cite an eligible original run. When planning the original side of a matched check, use the existing scene registration
+and frozen run records. If they establish the match, cite the old run ID and run the adapted copy as planned. Preserve the original run's
+role label and provenance, and count the episode and its cost once. If the records are missing, ambiguous, or inconsistent on a condition
+that matters, rerun the original arm." The diagnosis was checked on the frozen copies and on the archived runs before anything was
+changed.
+
+**What was found.**
+
+- *The name of the library that no program had.* A candidate of the third task read `isinstance`. The frozen host computed that
+  open name when the candidate was handed over (`skill_package.check_package`, `open_names`) and the check of a Curator's package
+  did not read it (`shared_round.package_refusals`). The Curator's workspace held no `api.md` and no other text that says which names
+  a program has, although its guide refers to `api.md` five times; the text an Actor is given names `isinstance` first among the names
+  that are not given. Section 12 of the guide said that a function the package calls and does not define has to be defined by every
+  task. So the two sessions that adapted a copy of a part to the candidate were refused for a name of the library, in words about
+  their own `program.py`, and each defined a stand-in. No version of that library reads another open name.
+- *Why 0.45.1 resolved a scene within its own cycle and not across cycles.* The registration of a later cycle listed a scene the
+  host had made in an earlier cycle under the neutral name of its trial, with the label of its cases and the words of its scene, and
+  left the name the host had registered the scene under in the record of the earlier cycle (`sequence.cycle_registration`). 0.45.1
+  took the registered name from the trials of the cycle that runs, so for a case of another task it had nothing to read and gave the
+  catalog's name back: the launcher, which reads the host's registry of cases, refused it, and the list of cases compared that name
+  with the runs on record and told the Curator that nothing had run from the scene. 0.45.2 found the name again from the runs the
+  later cycle carries, which holds only while such runs are on record. It still listed a development start and the control of a pair
+  that runs that start as it is as two cases with different runs.
+- *The repeated originals.* Seven of the ten original sides the three cycles ran for a check repeated a run that was on record: the
+  same bundle, the same plan field for field, the same state of the simulator after the reset, the same end. The other three had no
+  such run: the original of a request from a scene that was made for it, and the two runs of the first task's program with a later
+  version of the library, whose bundle is another although the program's text and the scene are the same.
+
+**What changed.**
+
+- *`isinstance` is given to every source* (`isolation.loading.ADDED_NAMES`). Upstream's executor is not changed and nothing of
+  ASPIRE is written: `isolation.loading.Executor` is upstream's executor whose namespace of public tools also holds the added name,
+  so a call of it is no tool call and leaves no row in a record. The worker runs a program with it, a monitor is loaded with it, the
+  check of a source and the text a role is given of the language (`api.language_documentation`) are made from the same list
+  (`executor_names`). This is a property of the framework and not a term of a registration: a bundle frozen under an earlier
+  framework runs from the tree of that framework, as before, and is not given the name.
+- *The term `library_compatibility: true`* (`friday_agent.compatibility`; a sequence passes it to the cycles it registers). A Curator
+  is given `api.md`, the text a session that prepares the task is given of what every program has, and its task names it; section 12
+  of its guide tells the rule. When it hands over a package, the host reads the whole package by itself, by the rule the program of
+  a task is checked by (`compatibility.missing_names`): a function that reads a name the package does not define and no program is
+  given is refused before anything runs, with the function, the name and the line, beside whatever else the hand-over is refused
+  for, and the correction is made in the package. The check a program is put to is also made itself, on the package loaded with a
+  program that defines nothing (`compatibility.program_check`), and its word is kept beside the reading by function, so that the two
+  cannot say different things unnoticed. The package is read once more before it is offered as a version. The check is
+  kept on the cycle's record (`compatibility_checked`), with the version of each entry on the frontier and with the released
+  version, apart from the evidence of an entry; `library_scope.md` and `frontier.md` tell an entry whose package passed it as
+  compatible, and one that no run has checked as compatible with its behaviour unverified. A name the shared code leaves to every
+  task is no longer taken: the sentence of the guide that allowed it is replaced in the copy a Curator is given.
+- *The value `matched_runs: "cited"`* (`friday_agent.cited_runs`). The copy's side of a check is run as planned. For the original
+  side the host decides from records alone whether a run on record is the run the check would make
+  (`Curation.original_on_record`): it asks the launcher, without launching, for the plan of the run, and reads every valid run of the
+  task the cycle holds. A run is cited when it ran the bundle the arm is frozen with; when the plan it ran agrees with the planned
+  one in every field (the suite and the task, the mode of the reset, the seed, each file of the scene by its digest, the budgets, the
+  planner and how its motions are sent, the policy and the bounds of the search), names and places of files apart; when the case it
+  is kept under is registered as the same start; when it is a valid development run from a case registered for development, scored
+  under the same registered rules for its task; and when its evaluation, its public record and a complete record of its calls into
+  the library are on the host. Several such runs have to agree on the outcome; the one under the name the check names is taken
+  first, then the newest. Everything else leaves the original side to be run, and each decision is on the cycle's record with its
+  reason (`original_side_decided`). A cited run stays among the development records of its task with the label it was made with, is
+  told to the Curator as cited with what it was made as, and adds no run to the record; what is kept names the version of the host
+  that cites and the framework that executed. With `"made_anew"` both sides are run, and without the term a valid run of that side
+  from that case answers, as before.
+- *One resolver for a case.* `Core.registered_start` resolves a case of the catalog within its task and its collection of cases
+  (`Core.registered_case`) and reads the start from the host's registry as the launcher does (`skill_round.case_start`). A
+  registration this version writes keeps the registered name of a scene of an earlier task (`registered_as`); a registration of an
+  earlier version is resolved from the runs on record, as in 0.45.2, and then from the registry itself. With the value `"cited"` the
+  list of cases gives a case the runs from its registered start, under whatever name each was launched, and tells two names of one
+  start as one.
+- *What did not change.* No scoring, no evaluator, no verdict, no rule by which a candidate is verified, and no text of a role in a
+  cycle whose registration names neither term, but for the one name the language now has. The pilot of round 39 stays as it was
+  recorded: its registered term was that both sides are made anew, its seven repeats stay in its counts, and the rule applies to
+  cycles registered with it.
+
+Checks, all on the CPU, with no model session, no episode of the benchmark's simulator and no service
+(`~/friday-runs/agent-b-checks/2026-12-07c-compat-reuse-0460/`): thirty-eight unit tests more (`tests/unit/test_compatibility.py`,
+`tests/unit/test_cited_runs.py`, two in `tests/unit/test_language.py`); the whole suite, 5291 passed (2026-12-07 23:32 to 23:39 CST),
+ruff clean on the changed files; the CPU acceptance of 0.45.0 run again unchanged on these files, 68 checks, 0 failed, 299 steps by the
+driver (23:32 to 23:48 CST); and the CPU acceptance of this version, 57 checks, 0 failed (2026-12-07 23:57 to 2026-12-08 00:06 CST; a
+first run showed one failure, in the operator's own comparison of two manifests, which held the same files with the same digests in
+another order). That acceptance is: two walks through the normal driver on scratch roots, one with the two terms and one without them;
+the frozen L3 function `support_room_after` in an episode on the framework's stand-in simulator, run by the host's own entry in the
+sandboxed worker, with every form of its argument that its own comment names, and the same on the frozen copy of 0.45.2, which refuses
+the bundle and fails at the type test; the released versions of that library and a scratch copy of L3 with a name nothing gives put to
+the check; the archived records of the three cycles of round 39 read by the rule that cites, from scratch copies of their cycle
+directories, with the launcher asked without launching; and one scene followed through the list of cases, the launcher and the lookup
+of runs on the frozen copies of 0.45.1 and 0.45.2 and on these files. None of it wrote the run root: a manifest of the pilot's records
+made before and after holds the same files with the same digests. What the checks found of the pilot's runs is on the host side and in
+the report to the user. Not shown by any of it: a cycle with the two terms run by model sessions and real episodes; a Curator that is
+refused for a name and corrects it; a run of an earlier cycle cited by a later one with the real launcher. Left as it is: the words of
+an Actor's refusal for a missing name, which speak of `program.py`; a rule of the check of a program that is not about names is not
+newly covered by the check of a package; a check that names two cases of one start runs the copy from that start twice.
+
+**Dated note, 2026-12-08 (the frozen copy).** The sources, tests and configuration were copied to the host-side snapshot
+`framework-0.46.0-compatible-cited` and to a read-only run tree (00:06:31 CST), after the checks above and with the tree as they ran
+on it. No experiment is registered with this version, and the operator's environment still names the run tree of 0.45.2: nothing runs
+from this one before the user says so. Not committed: the user has not asked for a commit of it.
+
+**Dated note, 2026-12-08 (the commit, and the rule of what shared code may depend on).** The user read the report of this version and
+answered (2026-12-08, read 00:55 CST, PROJECT.md D119): "Commit framework 0.46.0 and its accompanying records locally, including
+B-0202, B-0203 and the corresponding PROJECT.md updates." The version is committed locally as the earlier ones were:
+`friday_agent/{src,tests,configs,pyproject.toml}` file for file from its host-side snapshot (the snapshot checked against its digests,
+the working tree and the committed files checked against the same list), with this file as it stands. The title above keeps the word
+"uncommitted" as it was written. In the same message the user took the rule the term `library_compatibility` brings: "Adopt the new
+dependency rule. A shared function may use the documented runtime API, helpers provided by the library, and inputs explicitly supplied
+by its caller. I agree to remove the convention that each task is expected to define a helper under a particular name." And of the two
+records: "Please record compatibility and behavioral evidence separately. A compatible candidate can enter the frontier with its
+behavior marked unverified, so a later Actor can decide whether to try it." Both are what this version does under the term, and
+nothing of it was changed for the commit.
+
 ## Operating a round: what an operator needs (as of 0.10.0, 2026-11-15)
 
 Written so that a second operator can continue the work (the user's word of 2026-11-15: Agent B

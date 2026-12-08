@@ -10,6 +10,17 @@ The executor gives a source a fixed set of names and nothing else
 (:func:`executor_names`, read from upstream itself). A monitor that reads
 another name would load and then fail at every call, so :func:`check_source`
 refuses it before anything runs and says which names (:func:`undefined_names`).
+
+Framework 0.46.0 (the user's instruction of 2026-12-07, PROJECT.md D117:
+"Enable `isinstance` in the restricted runtime used by Actor programs and
+shared library code."): Friday gives every source one name more than
+upstream does (:data:`ADDED_NAMES`). Upstream's executor is not changed and
+nothing of ASPIRE is written: :class:`Executor` is upstream's executor whose
+namespace of public tools also holds the added names, so a source reads them
+as it reads a tool or a data class. A program, the library code that is
+loaded with it and a monitor are run by this one executor and are checked
+against this one list (:func:`executor_names`), so what is said to be given
+is what is given.
 """
 
 from __future__ import annotations
@@ -19,13 +30,18 @@ import inspect
 import symtable
 import types
 from collections import deque
-from collections.abc import Iterable
+from collections.abc import Iterable, Mapping
 from dataclasses import dataclass, field
 from typing import Any
 
 from cap_harness import runtime as upstream_runtime
 from cap_harness.registry import ToolRegistry
 from cap_harness.runtime import ProgramExecutor
+
+# The names Friday adds to what upstream's executor gives a source (framework 0.46.0). `isinstance` tests what a value is and
+# reaches nothing a source does not hold already: a source cannot define a class, and no name that begins with an underscore
+# can be read. A bundle that was frozen under an earlier framework runs from the tree of that framework and is not given it.
+ADDED_NAMES: Mapping[str, Any] = types.MappingProxyType({"isinstance": isinstance})
 
 ENTRY_POINT = "monitor"
 ARGUMENTS = "public_observation, action_intent, public_receipt, short_term_state"
@@ -46,17 +62,33 @@ class ShortTermState:
         self.window = deque(maxlen=self.window_steps)
 
 
-def executor_names() -> dict[str, tuple[str, ...]]:
-    """The names upstream's restricted executor gives every source, read from upstream itself.
+class Executor(ProgramExecutor):
+    """Upstream's executor, giving a source the names of :data:`ADDED_NAMES` beside its tools (framework 0.46.0).
 
-    ``builtins``: the built-in names; ``constructors``: upstream's data
-    classes; ``imports``: the modules a source may import; ``refused``: the
-    kinds of statement its validation refuses, by the name of their syntax
-    node. A program is given its tools on top of these; a monitor is given
-    nothing more.
+    Upstream builds the names of a source from its built-in names, its data
+    classes and the namespace of the public tools; the added names are put
+    into that namespace as they are, with no wrapper, so a call of one is no
+    tool call and leaves no row in a record. Everything else is upstream's
+    code, unchanged.
+    """
+
+    def public_namespace(self) -> Mapping[str, object]:
+        return types.MappingProxyType({**ADDED_NAMES, **super().public_namespace()})
+
+
+def executor_names() -> dict[str, tuple[str, ...]]:
+    """The names the restricted executor gives every source: upstream's, read from upstream itself, and the ones Friday adds.
+
+    ``builtins``: the built-in names (upstream's and :data:`ADDED_NAMES`);
+    ``added``: those of them that Friday adds; ``constructors``: upstream's
+    data classes; ``imports``: the modules a source may import; ``refused``:
+    the kinds of statement its validation refuses, by the name of their
+    syntax node. A program is given its tools on top of these; a monitor is
+    given nothing more.
     """
     return {
-        "builtins": tuple(sorted(name for name in upstream_runtime._SAFE_BUILTINS if not name.startswith("_"))),
+        "builtins": tuple(sorted({*(name for name in upstream_runtime._SAFE_BUILTINS if not name.startswith("_")), *ADDED_NAMES})),
+        "added": tuple(sorted(ADDED_NAMES)),
         "constructors": tuple(sorted(upstream_runtime._SAFE_CONSTRUCTORS)),
         "imports": tuple(sorted(upstream_runtime.ALLOWED_IMPORTS)),
         "refused": tuple(sorted(node.__name__ for node in upstream_runtime._ProgramValidator._forbidden_nodes)),
@@ -134,7 +166,7 @@ def describe_error(error: BaseException) -> dict[str, Any]:
 def load_monitor_function(source: Any) -> types.FunctionType:
     """Run ``source`` and return its function ``monitor``; raise ``ValueError`` when it has none."""
     check_source(source)
-    outcome = ProgramExecutor(ToolRegistry()).execute_program(f"{source}\nresult = {ENTRY_POINT}\n")
+    outcome = Executor(ToolRegistry()).execute_program(f"{source}\nresult = {ENTRY_POINT}\n")
     if not outcome.ok:
         reason = outcome.error.message if outcome.error is not None else "no result"
         raise ValueError(f"the monitor source was refused: {reason}")

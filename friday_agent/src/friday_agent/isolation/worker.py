@@ -5,8 +5,10 @@ pipes to it and nothing else: no file it can write, no network, no other
 process in sight. It speaks the wire format on the pipes.
 
 ``program`` mode: wait for one program and its tool names, run the program
-with ASPIRE v1's ``ProgramExecutor``, unchanged, on stand-ins that send each
-tool call to the host and return its answer, and send the result back. With
+with ASPIRE v1's ``ProgramExecutor``, its code unchanged (framework 0.46.0:
+through :class:`.loading.Executor`, which gives a source the names Friday
+adds beside its tools), on stand-ins that send each tool call to the host
+and return its answer, and send the result back. With
 each call a stand-in tells which functions of the program were on the stack
 when it was made (:func:`program_frames`). A program that was composed from
 a skill model (``planner`` in the request) is given one more name, the entry
@@ -38,7 +40,7 @@ from typing import Any
 import numpy as np
 from cap_harness.errors import ApiError, ErrorCode
 from cap_harness.registry import SHARED_PUBLIC_TOOL_NAMES, ToolRegistry
-from cap_harness.runtime import ProgramExecutionResult, ProgramExecutor
+from cap_harness.runtime import ProgramExecutionResult
 
 from . import loading, planner, watch, wire
 
@@ -225,7 +227,7 @@ def serve_program(channel: Channel) -> None:
         except Exception:  # noqa: BLE001 - a watch that cannot be made leaves the program as it is
             watching = None
     try:
-        outcome = ProgramExecutor(registry).execute_program(request["source"])
+        outcome = loading.Executor(registry).execute_program(request["source"])
     finally:
         if watching is not None:
             watching.stop()

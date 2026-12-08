@@ -272,12 +272,12 @@ def test_a_monitor_that_fails_is_reported_by_its_own_error_and_the_line_it_came_
     assert "Traceback" not in repr((rig.recorder.rows, report.program))
 
 
-UNGIVEN = "def monitor(a, b, c, d):\n    return {'mapping': isinstance(a, dict)}\n"
+UNGIVEN = "def monitor(a, b, c, d):\n    return {'mapping': hasattr(a, 'get')}\n"      # `isinstance` is given since framework 0.46.0
 
 
 def test_a_monitor_that_reads_a_name_it_was_not_given_is_refused_when_it_is_declared():
     """The rehearsal of 2026-11-13: such a monitor loaded, and then failed at every step of the episode."""
-    with pytest.raises(ValueError, match="reads names that nothing gives it: isinstance"):
+    with pytest.raises(ValueError, match="reads names that nothing gives it: hasattr"):
         declare_monitor(UNGIVEN)
 
 
@@ -289,7 +289,7 @@ def test_a_source_that_went_past_the_declaration_is_refused_by_the_worker_before
         run_program(rig, MOVE)
 
     assert refused.value.reasons == ("monitor_refused:joint_progress",)
-    assert "reads names that nothing gives it: isinstance" in refused.value.notes[0]
+    assert "reads names that nothing gives it: hasattr" in refused.value.notes[0]
     assert untouched(rig)
 
 

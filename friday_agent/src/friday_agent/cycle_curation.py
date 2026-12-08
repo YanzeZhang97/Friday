@@ -23,7 +23,8 @@ from collections.abc import Mapping, Sequence
 from pathlib import Path
 from typing import Any
 
-from friday_agent import adapter_record, common_package, development, learning_cycle, library, shared_round, skill_package
+import friday_agent
+from friday_agent import adapter_record, common_package, compatibility, development, learning_cycle, library, quality_feedback, shared_round, skill_package
 from friday_agent import history as development_history
 from friday_agent.cycle_core import CODE_FILES, Core, Refused, _sha, package_snapshot
 from friday_agent.rows import read_rows
@@ -172,7 +173,9 @@ class Curation(Core):
         undelivered = self.answers_undelivered() if answers_back else []
         if returning:
             results = [dict(curation["results"][name]) for name in step["checks"]]
-            returned_runs = sorted({run["name"] for result in results for run in result.get("runs") or () if run.get("name") and run.get("valid") is not False})
+            # Framework 0.46.0: a run that a check cites for its original side was not made for the check. It stays where it was made, among
+            # the development records of its task, and the results name it as cited (:func:`friday_agent.cited_runs.told_line`).
+            returned_runs = sorted({run["name"] for result in results for run in result.get("runs") or () if run.get("name") and run.get("valid") is not False and not run.get("cited")})
             verification = {
                 "results": results, "records": {run: self.public / run for run in returned_runs}, "feedback": {run: self.completed(run) for run in returned_runs},
                 "proposals": {name: curation["proposals"][name] for name in step["checks"] if name in curation.get("proposals", {})},
@@ -259,6 +262,8 @@ class Curation(Core):
                     # program a failure of a run of the checks belongs to, with both versions of a program the Actor revised.
                     # Framework 0.43.1: when the answer to its request comes back, the way from its question to each run (`verification/request.md`).
                     more["fifth"] = {"request_left": requests > 0, **(self.late_texts(state, step["checks"]) if returning else {}), **({"starts_only": True} if starts_only else {}),
+                                     # Framework 0.46.0: where the registration cites runs, the task says how the original side of a replacement check is made.
+                                     **({"cites": True} if self.cites else {}),
                                      # Framework 0.44.0: the calls into the functions of the library, as the host recorded them, for every run the session is given.
                                      "shared_calls": self.calls_text(state, [*given, *[run for run in returned_runs if run in state["runs"]]])}
         if returning:
@@ -283,7 +288,11 @@ class Curation(Core):
                 more["revision_awaits_approval"] = True
         handed = learning_cycle.prepare_curator(
             workspace=development._workspace(places, session), session_dir=development._session_dir(places, session), session=session, version=state["published"],
-            library_dir=self.published_dir(state), tasks=tasks, traces=traces, skill_guide=self.skill_guide_text(), trigger=step["trigger"], history=history,
+            library_dir=self.published_dir(state), tasks=tasks, traces=traces, trigger=step["trigger"], history=history,
+            # Framework 0.46.0 (PROJECT.md D117): where the registration says so, the session is given what every program has (`api.md`), and
+            # section 12 of its guide tells the rule of the check its package is put to.
+            skill_guide=compatibility.guide_text(self.skill_guide_text()) if self.library_compatibility else self.skill_guide_text(),
+            **({"api_text": self.api_text()} if self.library_compatibility else {}),
             allowance_tokens=registered["allowances_tokens"][kind], refusals=refusals, previous_out=previous_out,
             # Framework 0.33.2: why another role asked about quality reaches no workspace of the Curator; the preparation stops when it would.
             forbidden=[*self.sealed_words(), *(self.request_words(but="curator") if self.second else ())],
@@ -345,12 +354,30 @@ class Curation(Core):
         if candidate_dir != published_dir:
             # Framework 0.32.0: a study that registers a common file (`common_package.sha256`) takes no candidate that changed it.
             package_refusals = [*package_refusals, *common_package.common_refusals(candidate_dir, (registered.get("common_package") or {}).get("sha256"))]
+        incompatible: list[str] = []
+        if candidate_dir != published_dir and self.library_compatibility and handed is not None:
+            # Framework 0.46.0 (the user, 2026-12-07, PROJECT.md D117): "At hand-over, check the entire candidate package under the same
+            # compatibility rules a downstream Actor faces. If a dependency is unavailable, tell the Curator which library function
+            # references which missing name, so it can correct the code at its source." The whole package is read by itself, by the rule
+            # of the check of a program; nothing is run, and what the host keeps of it says nothing of what the code does. Its refusals
+            # stand beside the others of the hand-over: the package can be read, so everything else of the hand-over is checked as it is.
+            found = compatibility.missing_names(candidate_dir, names)
+            if found["read"]:
+                alone = compatibility.program_check(candidate_dir, names)      # the check of a program itself, on the package with a program that defines nothing
+                incompatible = compatibility.refusals(found, alone)
+                kept = compatibility.record(found, names, alone)
+                self.log().add("compatibility_checked", chosen_by="host", session=session, package_snapshot_sha256=library.snapshot_sha256(candidate_dir), compatible=kept["compatible"], missing=kept["missing"],
+                               functions_read=kept["functions_read"], rule=kept["rule"], names_given_sha256=kept["names_given_sha256"], says_nothing_of_behaviour=True,
+                               the_check_of_a_program_on_the_package_alone=kept["the_check_of_a_program_on_the_package_with_a_program_that_defines_nothing"],
+                               what="the candidate package read by itself, by the rule the program of a task is checked by: every name a function reads is defined by the package or given to every program")
         previous = self.out_dir(curation["session"]) / "package" if (opened["returned"] and curation.get("session") and not curation.get("retain")) else None
         refusals = unread or learning_cycle.curation_refusals(
             handed, parent_dir=published_dir, candidate_dir=candidate_dir, records=opened["records"], tasks=list(registered["tasks"]), package_refusals=package_refusals,
             cases=opened["cases"], returned=opened["returned"], used_ids=opened["used_ids"], limits=opened["limits"], previous_dir=previous, local=opened.get("local") or (),
             **({"second": True} if self.second else {}), **({"function_scopes": True} if self.function_scopes else {}),
         )
+        if not unread and incompatible:
+            refusals = [*refusals, *incompatible]
         if not unread and opened.get("consolidation"):
             # Framework 0.40.0: what the candidate took over in each adapted copy, what remains local and which paths ran, as the Curator reads it.
             refusals = [*refusals, *learning_cycle.consolidation_refusals(handed, opened["consolidation"])]
@@ -777,10 +804,29 @@ class Curation(Core):
                 # the catalog's name beside it where the two differ: a scene the host made for a pair of the fifth version.
                 registered_as = self.registered_case(state, asked["task"], asked["case"])
                 beside = {"handed_case": asked["case"]} if registered_as != asked["case"] else {}
-                on_record = None if anew else self.valid_run(state, session=arm["session"], cases=cases, case=registered_as)
+                cited = None
+                if self.cites:
+                    # Framework 0.46.0 (the user, 2026-12-07, PROJECT.md D117: "When planning the original side of a matched check, use the
+                    # existing scene registration and frozen run records. If they establish the match, cite the old run ID and run the adapted
+                    # copy as planned. ... If the records are missing, ambiguous, or inconsistent on a condition that matters, rerun the
+                    # original arm."). The copy's side is always run. The decision is made from records alone and is put on record either way.
+                    on_record = None
+                    if asked["version"] == "published":
+                        cited = self.original_on_record(state, arm, task=asked["task"], case=asked["case"], cases=cases, registered_as=registered_as, check=name)
+                        on_record = cited["cite"]
+                        log.add("original_side_decided", chosen_by="rule", evidence=[on_record] if on_record else [], check=name, task=asked["task"], case=asked["case"], cases=cases, registered_as=registered_as,
+                                cited=on_record, why=cited["why"], agreeing=cited["agreeing"], considered=cited["considered"], runs_read=cited.get("runs_read"), bundle=str(arm["bundle_hash"])[:16], rule=cited["rule"],
+                                what="whether a run on record is the run the original side of this check would make: the same bundle from the same registered start under the same settings and scoring, "
+                                     "with the evidence on the host; otherwise the original side is run")
+                else:
+                    on_record = None if anew else self.valid_run(state, session=arm["session"], cases=cases, case=registered_as)
                 if on_record:
-                    result["runs"].append(self.check_run_told({**state, "curation": curation}, on_record, name, version=asked["version"]))
-                    log.add("check_run", chosen_by=chosen_by, evidence=[on_record], check=name, run=on_record, version=asked["version"], case=asked["case"], task=asked["task"], reused=True)
+                    told = self.check_run_told({**state, "curation": curation}, on_record, name, version=asked["version"])
+                    if cited is not None:
+                        told["cited"] = cited["record"]
+                    result["runs"].append(told)
+                    log.add("check_run", chosen_by=chosen_by, evidence=[on_record], check=name, run=on_record, version=asked["version"], case=asked["case"], task=asked["task"], reused=True,
+                            **({"cited": cited["record"]} if cited is not None else {}))
                     reused.append(on_record)
                     continue
                 short = {"candidate": "c", "published": "p"}[asked["version"]]
@@ -790,6 +836,85 @@ class Curation(Core):
             self.after_runs(state)
         self.save(state)
         return {"to_run": [run["name"] for run in to_run], "reused": reused}
+
+    # ------------------------------------------------------------------------------- a run on record as the original side (framework 0.46.0)
+    def planned_inputs(self, arm: Mapping[str, Any], *, task: str, cases: str, case: str, name: str) -> dict[str, Any] | None:
+        """The plan the launcher would run for one run of an arm from a registered case, asked of the launcher without launching (CPU; nothing is built or reset). None when the launcher plans none."""
+        done = self.dev_command("episode", "--session", arm["session"], "--plan", self.reg()["plans"][task], "--cases", cases, "--case", case, "--name", name, "--ordering", "guided")
+        if done.returncode != 0:
+            return None
+        try:
+            told = json.loads(done.stdout)
+        except ValueError:
+            return None
+        return dict(told["plan"]) if isinstance(told, Mapping) and told.get("launched") is False and isinstance(told.get("plan"), Mapping) and not told.get("program_refusal") else None
+
+    def registration_of(self, state: Mapping[str, Any], run: str) -> dict[str, Any] | None:
+        """The registration of the cycle that made and scored a run this cycle holds: this cycle's, or that of the cycle of an earlier task; None when it is not on record."""
+        if (state["runs"].get(run) or {}).get("kind") != "history":
+            return self.reg()
+        for cycle in self.earlier_cycles():
+            if (cycle["state"].get("runs") or {}).get(run, {}).get("kind") not in (None, "history"):
+                path = self.host / f"registration-{cycle['tag']}.json"
+                try:
+                    return json.loads(path.read_text(encoding="utf-8")) if path.is_file() else None
+                except ValueError:
+                    return None
+        return None
+
+    def original_on_record(self, state: Mapping[str, Any], arm: Mapping[str, Any], *, task: str, case: str, cases: str, registered_as: str, check: str) -> dict[str, Any]:
+        """Whether a run on record is the run the original side of a check would make, decided from records alone (framework 0.46.0; CPU, nothing is reset or run).
+
+        The planned inputs are the launcher's own (:meth:`planned_inputs`) and the registered start is the one the
+        list of cases and the plan of a run use (:meth:`Core.start_of`); each valid run of the task this cycle holds is
+        read with the host's summary of it, the start its own case is registered as, the registration it was scored
+        under, and whether its evaluation and public record are on the host
+        (:func:`friday_agent.cited_runs.decide`). ``record``: what is kept with a cited run, with the role label and
+        the provenance of that run as the cycle that made it recorded them (:meth:`run_origin`), the version of the
+        host that cites and the framework that executed.
+        """
+        from friday_agent import cited_runs, cycle_five
+
+        start = self.start_of(task, cases, registered_as)
+        planned = None if start is None else self.planned_inputs(arm, task=task, cases=cases, case=registered_as, name=f"{self.tag}-{check}-{task}-{case}-p")
+        if start is None or planned is None:
+            why = "the host's registry of cases does not resolve the case" if start is None else "the launcher plans no run of this arm from the case as the records stand"
+            return {"cite": None, "why": why + ": the original side is run", "agreeing": [], "considered": [], "rule": cited_runs.RULE, "record": None}
+        evaluation = self.reg()["scoring"].get("evaluation_file", "handling.v4.json")
+        answers = (state.get("quality") or {}).get("answers") or {}
+        order = self.recorded(state)
+        candidates = []
+        for run, info in state["runs"].items():
+            if info.get("task") != task:
+                continue
+            path = self.host / run / "summary.json"
+            try:
+                summary = json.loads(path.read_text(encoding="utf-8")) if path.is_file() else None
+            except ValueError:
+                summary = None
+            own = self.start_of(task, info.get("cases"), info.get("case"))
+            scored_under = self.registration_of(state, run)
+            outcome = None
+            if info.get("valid") and (self.host / run / "evaluation.json").is_file():
+                try:
+                    outcome = {"completed": self.completed(run), **{str(principle): (answers.get(run) or {}).get(str(principle)) for principle in quality_feedback.PRINCIPLE_NUMBERS}}
+                except Refused:
+                    outcome = None
+            candidates.append({
+                "run": run, "kind": info.get("kind"), "valid": bool(info.get("valid")), "summary": summary, "start": None if own is None else own["identity"], "group": None if own is None else own["group"],
+                "scoring": None if scored_under is None else cited_runs.canonical(cited_runs.scoring_rules(scored_under, task)),
+                "evaluation": (self.host / run / evaluation).is_file() and (self.host / run / "evaluation.json").is_file(), "public": (self.public / run).is_dir(),
+                "outcome": outcome, "same_name": (info.get("cases"), info.get("case")) == (cases, registered_as), "order": order.index(run) if run in order else -1,
+            })
+        decided = cited_runs.decide(candidates, planned=planned, bundle_hash=arm["bundle_hash"], start=start["identity"], scoring=cited_runs.canonical(cited_runs.scoring_rules(self.reg(), task)), shared_calls=self.fifth)
+        record = None
+        if decided["cite"]:
+            origin = self.run_origin(state, decided["cite"])
+            record = {"rule": decided["rule"], "run": decided["cite"], "for_the_check": check, "bundle_hash": arm["bundle_hash"], "registered_start": {"cases": cases, "case": registered_as, **start["identity"]},
+                      "agreeing": decided["agreeing"], "origin": origin, "made_as": cycle_five.origin_words(origin),
+                      "cited_by_the_host": {"framework_version": friday_agent.FRAMEWORK_VERSION, "host_sha256": (self.reg().get("host") or {}).get("sha256")},
+                      "executed_under": decided.get("executed_under"), "counted": "once, as the run it was made as: citing it makes no episode and adds no cost"}
+        return {**decided, "record": record}
 
     def checks_replan(self) -> dict[str, Any]:
         """Plan again, by the rule of this version, the runs of checks that are due and could not be launched (framework 0.45.1; CPU, no session, no run).
@@ -1702,6 +1827,15 @@ class Curation(Core):
             version = f"L{len(library.versions(self.library))}"
         shared = skill_package.shared_entries(package_dir)
         functions = library.package_functions(package_dir)
+        compatible = None
+        if changed and self.library_compatibility:
+            # Framework 0.46.0 (PROJECT.md D117: "Check shared-library compatibility before publication."): the package as it is released
+            # is read once more, and a package in which a function reads a name that nothing gives it is not offered. The record of the
+            # check is kept with the version of each entry, apart from its evidence: it says nothing of what the code does.
+            read, alone = compatibility.missing_names(package_dir, self.tool_names(state)), compatibility.program_check(package_dir, self.tool_names(state))
+            compatible = compatibility.record(read, self.tool_names(state), alone)
+            if not compatible["compatible"]:
+                raise Refused("the package that is to be offered as the next version reads names that nothing gives it, and is not offered: " + "; ".join(compatibility.refusals(read, alone) or read.get("problems") or ["it could not be read"]))
         told_entries = {}
         for key, entry in sorted(entries.items()):
             name = entry.get("callable")
@@ -1709,7 +1843,8 @@ class Curation(Core):
                 identity = library.entry_identity(package_dir, name)
                 if not entry.get("versions") or entry["versions"][-1]["implementation_sha256"] != identity:
                     entry.setdefault("versions", []).append({"library": version, "name": name, "file": (functions.get(name) or {}).get("file") or "skill_model.json", "is": "a shared skill of the catalog" if name in shared else "a function",
-                                                            "implementation_sha256": identity, "depends_on": [other for other in library.reaches(package_dir, name) if other != name]})
+                                                            "implementation_sha256": identity, "depends_on": [other for other in library.reaches(package_dir, name) if other != name],
+                                                            **({"compatibility": {key: compatible[key] for key in ("checked", "compatible", "rule", "framework_version", "names_given_sha256")} | {"library": version}} if compatible else {})})
                 for told in (entry.get("evidence") or {}).values():
                     if told.get("version") == identity and told.get("library") is None:
                         told["library"] = version
@@ -1718,7 +1853,8 @@ class Curation(Core):
                 entry["withdrawn"] = {"library": version, "task": self.task, "session": session}
         if changed:
             library.release_offered(self.library, version=version, parent=state["published"], package_dir=package_dir, label=label, proposed_by={"role": "curator", "session": session},
-                                    record={"entries": told_entries, "round": {key: round_.get(key) for key in ("ranking", "tried", "why_first", "would_change")}, "task": self.task})
+                                    record={"entries": told_entries, "round": {key: round_.get(key) for key in ("ranking", "tried", "why_first", "would_change")}, "task": self.task,
+                                            **({"compatibility": compatible} if compatible else {})})
             state["published"] = version
             state["packages"][version] = label
             if self.fifth:
@@ -1731,6 +1867,8 @@ class Curation(Core):
         self.frontier_save(frontier)
         log.add("library_offered" if changed else "candidate_settled", chosen_by="host", evidence=sorted({run for pair in pairs for run in pair["runs"].values() if run}), version=version, parent=None if not changed else curation.get("parent") or None,
                 decision="offered_with_its_evidence" if changed else "retain", entries=told_entries, ideas_without_code=sorted(key for key, entry in entries.items() if entry.get("callable") is None),
+                # Framework 0.46.0: the check of names the released package passed, told apart from the evidence of its entries.
+                **({"compatibility": {key: compatible[key] for key in ("checked", "compatible", "rule", "functions_read", "names_given_sha256")}} if compatible else {}),
                 withdrawn=sorted(key for key, entry in entries.items() if (entry.get("withdrawn") or {}).get("library") == version and changed))
         self.record_decisions(state, curation)
         state["revised_since_curation"] = []

@@ -69,7 +69,8 @@ def test_what_cannot_run_is_refused_with_words_about_the_hand_over(tmp_path, cha
 def test_the_source_is_checked_like_any_program(tmp_path):
     names = tools(tmp_path)
     assert any("not JSON" in line for line in skill_model.check("{", PROGRAM, names))
-    assert any("reads names that nothing gives it: isinstance" in line for line in skill_model.check(text_of(model()), PROGRAM + "\nisinstance(1, int)\n", names))
+    assert any("reads names that nothing gives it: hasattr" in line for line in skill_model.check(text_of(model()), PROGRAM + "\nhasattr(1, 'real')\n", names))
+    assert not any("reads names" in line for line in skill_model.check(text_of(model()), PROGRAM + "\nisinstance(1, int)\n", names))       # framework 0.46.0: `isinstance` is given
     assert any("planner's entry" in line for line in skill_model.check(text_of(model()), PROGRAM + "\ndef run_skill_model(a, b):\n    return 1\n", names))
     assert any("program rejected" in line for line in skill_model.check(text_of(model()), "class A:\n    pass\n", names))
     found = skill_model.check(text_of(model()), PROGRAM + "\nSTART = joints()\nNOW = get_robot_state()\nMETA = libero.get_task_metadata()\n", names)

@@ -1449,7 +1449,16 @@ def scope_text(entries: Sequence[Mapping[str, Any]]) -> str:
         depends = ", ".join(f"`{name}`" for name in item.get("depends_on") or ()) or "nothing else of the library"
         lines.append(f"- `{item['name']}` ({item['is']}, `{item['file']}`): version `{item['version']}`, in the library since {item['since']}. It depends on: {depends}. Put forward from the records of the task \"{item['from']}\".")
         evidence = item.get("evidence") or {}
-        if not evidence:
+        if item.get("compatibility"):
+            # Framework 0.46.0 (the user, 2026-12-07, PROJECT.md D117: "Keep compatibility and behavioral verification separate. A compatible
+            # candidate may enter the frontier with its actual evidence and scope, including `behavior unverified` where appropriate."): the
+            # check of names the package of this version passed, told as what it is, and an entry no run has checked told as unverified.
+            from friday_agent import compatibility
+
+            lines.append(f"  - {compatibility.COMPATIBLE_LINE}")
+            if not evidence:
+                lines.append(f"  - {compatibility.UNVERIFIED_LINE}")
+        elif not evidence:
             lines.append("  - no run was made to check it in any task.")
         for task, told in evidence.items():
             if told.get("claims"):

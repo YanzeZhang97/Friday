@@ -2042,8 +2042,81 @@ changed; what a Curator of a later cycle is told of the cases of an earlier
 task (the runs on record from them, and whether each is eligible by the
 registered rule) is now what the records hold.
 
+Version 0.46.0 (2026-12-07) is two changes the first sequence of the fifth
+version called for (the user's instruction of 2026-12-07, PROJECT.md D117),
+each checked first against the frozen copies and the archived runs.
+
+**A shared library is checked for compatibility before it is taken, and the
+restricted runtime gives ``isinstance``.** A candidate of that sequence read
+``isinstance``, which no program was given; the host computed the open name
+when the candidate was handed over and did not use it, the Curator was given
+no text that says which names a program has, and both sessions that adapted a
+copy of a part to the candidate were refused for a name of the library, in
+words that named their own ``program.py``. Now:
+
+- ``isinstance`` is among the names every source is given
+  (:data:`friday_agent.isolation.loading.ADDED_NAMES`). Upstream's executor is
+  not changed and nothing of ASPIRE is written: the name is added to the
+  namespace upstream builds for a source
+  (:class:`friday_agent.isolation.loading.Executor`), and the check of a
+  source and the text a role is given of the language are made from the same
+  list. This holds for every source this version runs; a bundle frozen under
+  an earlier framework runs from the tree of that framework, as before.
+- Where a registration says ``library_compatibility: true``
+  (:mod:`friday_agent.compatibility`): a Curator is given ``api.md``, the
+  text a session that prepares a task is given of what every program has;
+  its guide tells the rule; and when it hands over a package the host reads
+  the whole package by itself, by the rule the program of a task is checked
+  by. A function that reads a name the package does not define and no program
+  is given is refused before anything runs, with the function, the name and
+  the line, so that the code is corrected where it was written. A package is
+  read once more before it is offered as a version.
+- The check reads names and runs nothing. What the host keeps of it is kept
+  apart from the evidence of an entry: ``library_scope.md`` and
+  ``frontier.md`` tell an entry whose package passed it as compatible, and one
+  that no run has checked as compatible with its behaviour unverified.
+
+**The original side of a matched check may cite a run on record.** The
+registered term of that sequence was that both sides of a check are made
+anew, and seven of the Curators' originals repeated a run that was on record.
+Where a registration says ``matched_runs: "cited"``
+(:mod:`friday_agent.cited_runs`), the copy's side is run as planned and the
+original side is decided from records alone
+(:meth:`friday_agent.cycle_curation.Curation.original_on_record`): a run is
+cited when it ran the bundle the arm is frozen with, from the registered
+start the check names, under the plan the launcher would run now (every
+field, each file by the digest of its content), was scored under the same
+registered rules, is a valid development run the cycle holds, and its
+evidence is on the host; several such runs have to agree on the outcome.
+Anything missing, ambiguous or inconsistent leaves the original side to be
+run, with the reason on record. A cited run keeps the label and the
+provenance it was made with, is told to the Curator as cited, and is counted
+once, where it was made; the record keeps the version of the host that cites
+and the framework that executed. ``"made_anew"`` and a registration without
+the term are what they were.
+
+One resolver tells which registered start a case of the catalog names
+(:meth:`friday_agent.cycle_core.Core.registered_start`): the name is resolved
+within its task and its collection of cases, and the start is read from the
+host's registry as the launcher reads it. 0.45.1 resolved a scene the host
+made within its own cycle from that cycle's trials, and had nothing to read
+the name of an earlier cycle's scene from: the registration of a later cycle
+listed such a scene under the neutral name of its trial and left the
+registered name in the record of the earlier cycle. A registration this
+version writes keeps the registered name (``registered_as``); a registration
+of an earlier version is resolved from the runs on record, as in 0.45.2, and
+then from the registry itself. With the term ``"cited"`` the list of cases
+gives a case the runs from its registered start, under whatever name each was
+launched, so that two names of one start list the same runs and are told as
+one start.
+
+No scoring, no evaluator, no verdict and no rule by which a candidate is
+verified changed. A cycle whose registration names neither term is told what
+it was told and plans what it planned, but for the one name every source is
+now given.
+
 """
 
-FRAMEWORK_VERSION = "0.45.2"
+FRAMEWORK_VERSION = "0.46.0"
 
 __all__ = ["FRAMEWORK_VERSION"]

@@ -198,7 +198,7 @@ def test_a_role_is_handed_public_files_and_nothing_of_the_host(tmp_path):
 
 UNGIVEN = MONITOR.replace(
     "    values = short_term_state.values\n",
-    "    values = short_term_state.values if isinstance(short_term_state.values, dict) else {}\n",
+    "    values = short_term_state.values if hasattr(short_term_state.values, 'get') else {}\n",
 )
 REFUSED_BY_THE_VALIDATION = "class Window:\n    size = 3\n\n" + MONITOR
 REQUEST = {"type": "api-request", "params": {"model": MODEL, "output_config": {"effort": "xhigh"}}}
@@ -207,14 +207,14 @@ REQUEST = {"type": "api-request", "params": {"model": MODEL, "output_config": {"
 @pytest.mark.parametrize(
     ("source", "said", "run"),
     [
-        (UNGIVEN, "reads names that nothing gives it: isinstance", False),
+        (UNGIVEN, "reads names that nothing gives it: hasattr", False),
         (REFUSED_BY_THE_VALIDATION, "ClassDef is not allowed", True),
     ],
     ids=["a-name-it-was-not-given", "refused-by-the-validation"],
 )
 def test_a_monitor_that_cannot_run_is_not_run_and_the_report_is_told_why(tmp_path, source, said, run):
-    """The rehearsal of 2026-11-13 ran a monitor that called ``isinstance``: every step failed."""
-    assert "isinstance" in UNGIVEN
+    """The rehearsal of 2026-11-13 ran a monitor that called ``isinstance``: every step failed. Framework 0.46.0 gives that name; ``hasattr`` stands for one that is not given."""
+    assert "hasattr" in UNGIVEN
     actor = _with(ACTOR_SESSION, _write("/work/out/monitor.py", source), _write("/work/out/monitor_spec.json", json.dumps(SPEC)))
     stage = Stage(tmp_path, sessions=(PROBE, actor, REPORT))
 
@@ -252,7 +252,8 @@ def test_the_actor_is_told_which_names_a_monitor_and_a_program_have(tmp_path):
     guide, api = (actor / "monitor_guide.md").read_text(), (actor / "api.md").read_text()
     assert "# The Python a monitor may use" in guide and "# The Python a program may use" in api
     for text in (guide, api):
-        assert "`isinstance`" in text.split("Not given, among others:")[1] and "`enumerate`" in text
+        assert "`type`" in text.split("Not given, among others:")[1] and "`enumerate`" in text
+        assert "`isinstance`" in text.split("Not given, among others:")[0]      # framework 0.46.0: among the built-in names a source has
 
 
 def test_the_summary_tells_the_effort_each_session_sent_where_the_client_recorded_it(tmp_path):

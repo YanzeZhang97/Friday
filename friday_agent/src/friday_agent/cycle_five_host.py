@@ -368,7 +368,10 @@ class FiveCore:
             if earlier is not None:
                 made_in, learned, tag, info = earlier["state"], earlier["task"], earlier["tag"], earlier["state"]["runs"][run]
         program = self.program_origin(info["session"])
-        check = next(({"id": name, "about": result.get("skill")} for name, result in sorted(((made_in.get("curation") or {}).get("results") or {}).items()) for item in result.get("runs") or () if item.get("name") == run), None)
+        # Framework 0.46.0: a check that cites the run for its original side did not make it: the check a run belongs to is the one it was made for.
+        results = sorted(((made_in.get("curation") or {}).get("results") or {}).items())
+        check = next(({"id": name, "about": result.get("skill")} for name, result in results for item in result.get("runs") or () if item.get("name") == run and not item.get("cited")), None)
+        cited_by = sorted(name for name, result in results for item in result.get("runs") or () if item.get("name") == run and item.get("cited"))
         kind = info["kind"]
         ordinary = ((made_in.get("pilot") or {}).get("ordinary") or {}).get("start")
         trials = made_in.get("trials") or {}
@@ -393,7 +396,8 @@ class FiveCore:
             made_for = "a development run on record"
         return {"run": run, "cycle": tag, "task": info.get("task"), "start": str(trial["start"]) if native else str(info.get("case")), "case": info.get("handed_case") or info.get("case"), "kind": kind, "made_for": made_for,
                 "check": (check or {}).get("id"), "program": program["session"], "program_is": program["is"], "adapted_to": program["adapted_to"], "copied_from": program["copied_from"],
-                "library": info.get("package"), "library_version": self.version_name(state, info.get("package")), "valid": bool(info.get("valid"))}
+                "library": info.get("package"), "library_version": self.version_name(state, info.get("package")), "valid": bool(info.get("valid")),
+                **({"cited_by": cited_by} if cited_by else {})}
 
     def library_use(self, part: str, label: str) -> dict[str, str | None]:
         """What the program of one session may take from one registered package of the library, by name, each with the identity of its code in that package. Static, and on the safe side.
@@ -525,8 +529,20 @@ class FiveCore:
             native = task == self.task and trial.get("start") and not trial.get("operations") and trial.get("scene") is None
             return f"{words} (the development start `{trial['start']}`)" if native else words
 
-        return {task: {case: {"scene": scene(task, case, entry["scene"]), "runs": entry["runs"], "eligible": eligible[task].get(case), **({} if case in eligible[task] else {"missing": self.missing_evidence(state, task, case)})}
-                       for case, entry in listed.items()} for task, listed in self.catalog(state).items()}
+        marked = {task: {case: {"scene": scene(task, case, entry["scene"]), "runs": entry["runs"], "eligible": eligible[task].get(case), **({} if case in eligible[task] else {"missing": self.missing_evidence(state, task, case)})}
+                         for case, entry in listed.items()} for task, listed in self.catalog(state).items()}
+        if self.cites:
+            # Framework 0.46.0 (PROJECT.md D117): two names of a task's catalog may stand for one registered start (a control of a pair that
+            # runs a development start as it is). Each is told with the other, and the runs from that start are listed with both.
+            from friday_agent import cited_runs
+
+            for task, listed in marked.items():
+                starts = {case: (self.registered_start(state, task, case) or {}).get("identity") for case in listed}
+                for case, entry in listed.items():
+                    others = [other for other in listed if other != case and starts[case] is not None and starts[other] == starts[case]]
+                    if others:
+                        entry["scene"] += cited_runs.SAME_START.format(others=", ".join(f"`{other}`" for other in others))
+        return marked
 
     def starts_flags(self, state: Mapping[str, Any], handed: Any) -> list[dict[str, str]]:
         """The cases of a hand-over's checks to the evaluator that are not eligible for a replacement check, each with the evidence that is missing (CPU)."""
@@ -1887,7 +1903,11 @@ class FiveCore:
         rows = list(book.get("attribution") or ())
         replacement, requested = [], []
         for check, result in sorted((curation.get("results") or {}).items()):
+            # Framework 0.46.0: a run that is cited for the original side of a check is told with the run it was made as; it is one episode, counted there.
+            cited = {item["name"]: item["cited"] for item in result.get("runs") or () if item.get("cited") and item.get("name")}
             starts = [{"task": row["task"], "start": row["start"], "eligible_by": row.get("eligible_by"), "original": told((row.get("original") or {}).get("run")), "copy": told((row.get("copy") or {}).get("run")),
+                       **({"the_original_is_a_run_on_record": {key: cited[(row.get("original") or {}).get("run")].get(key) for key in ("run", "made_as", "agreeing", "executed_under", "cited_by_the_host", "counted")}}
+                          if (row.get("original") or {}).get("run") in cited else {}),
                        "the_entry_in_the_copys_run": (row.get("reading") or {}).get("execution"), "why_of_that": (row.get("reading") or {}).get("execution_why"),
                        ("replacement" if result.get("route") == "evaluator" else "in_the_challenge"): (row.get("reading") or {}).get("state"), "why": (row.get("reading") or {}).get("why"),
                        "which_program_a_failure_belongs_to": row["attribution"]} for row in rows if row["check"] == check]

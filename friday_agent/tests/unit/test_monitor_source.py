@@ -74,7 +74,7 @@ def test_a_source_that_does_not_give_a_monitor_is_refused(source, message):
 
 @pytest.mark.parametrize(
     ("call", "name"),
-    [("get_observation()", "get_observation"), ("open('/etc/hostname').read()", "open"), ("isinstance(1, int)", "isinstance")],
+    [("get_observation()", "get_observation"), ("open('/etc/hostname').read()", "open"), ("hasattr(1, 'real')", "hasattr")],
     ids=["tool", "file", "builtin-not-given"],
 )
 def test_a_monitor_has_neither_a_tool_of_the_program_nor_a_file_nor_a_name_it_was_not_given(call, name):

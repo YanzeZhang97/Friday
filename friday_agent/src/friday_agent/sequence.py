@@ -139,7 +139,27 @@ what is taken.
 # the term `late_ideas` the session that chooses is given the candidates that have code, and no idea without code or note.
 CHOICE_FRONTIER_OLD = "- `frontier.md`: every candidate put forward for the library so far, with what was predicted of it, its code and\n  versions, what each task did with it, and the evidence for it.\n"
 CHOICE_FRONTIER_NEW = "- `frontier.md`: every candidate put forward for the library so far that has code, with what was predicted of it, its\n  code and versions, what each task did with it, and the evidence for it.\n"
-SEQUENCE_ADDENDUM_TERMS = ("identity_rule", "late_ideas")
+# Framework 0.46.0 adds one (the user, 2026-12-07, PROJECT.md D117): `library_compatibility` (:mod:`friday_agent.compatibility`). The other
+# term of that version, `matched_runs: "cited"` (:mod:`friday_agent.cited_runs`), is one of the terms every task has (`terms`), as
+# `matched_runs` always was.
+SEQUENCE_ADDENDUM_TERMS = ("identity_rule", "late_ideas", "library_compatibility")
+
+
+def cases_of_an_earlier_task(sheet: Mapping[str, Any], state: Mapping[str, Any]) -> dict[str, dict[str, Any]]:
+    """The development cases a later cycle lists for an earlier task: its registered starts, and the scenes of its trials (CPU; nothing is run).
+
+    ``sheet``: the host's sheet of the earlier task; ``state``: the state its cycle closed with. A scene of a trial
+    is listed under the neutral name of its trial, with the label of its cases and the words of its scene, as before.
+    Framework 0.46.0: the name the host registered the scene under is kept beside it (``registered_as``). Until 0.45.2
+    it was left in the record of the earlier cycle, so a later cycle had no place to read it from: 0.45.1 planned a
+    check from such a scene under the neutral name, which the host's registry of cases does not hold, and 0.45.2 found
+    the name again from the runs on record (:meth:`friday_agent.cycle_core.Core.registered_case`).
+    """
+    cases: dict[str, dict[str, Any]] = {case: {"cases": sheet["cases_label"], "scene": "a development start of the benchmark, as it is"} for case in sheet["starts"]}
+    for neutral, trial in (state.get("trials") or {}).items():
+        if trial.get("scene_of_the_trial"):
+            cases[neutral] = {"cases": trial["cases"], "scene": trial["words"], "registered_as": str(trial["case"])}
+    return cases
 CHOICE_SYSTEM = (
     "You maintain the skill library that Friday, a robot manipulation agent, shares between its tasks. You work offline: you read "
     "what is in /work and write what you decide. You have file tools only and cannot run code. Everything you may use is in /work; "
@@ -442,11 +462,8 @@ class Sequence:
             if earlier.get("part") is None:
                 continue      # a task with no runnable submission has no part a later session could be given
             tasks[earlier["name"]] = {"language": before["language"], "preferences": [], "part_session": earlier["part"]}
-            cases[earlier["name"]] = {case: {"cases": before["cases_label"], "scene": "a development start of the benchmark, as it is"} for case in before["starts"]}
             told = json.loads((self.host / earlier["cycle_dir"] / "state.json").read_text(encoding="utf-8"))
-            for neutral, trial in told["trials"].items():
-                if trial.get("scene_of_the_trial"):
-                    cases[earlier["name"]][neutral] = {"cases": trial["cases"], "scene": trial["words"]}
+            cases[earlier["name"]] = cases_of_an_earlier_task(before, told)
             for run, info in told["runs"].items():
                 if info.get("valid") and info.get("kind") != "publication" and run not in history:
                     history[run] = {**{key: info.get(key) for key in ("task", "session", "package", "cases", "case", "scene", "valid", "handed_case")}, "kind": "history", "handed_as": info.get("handed_as") or run, "attempt": 1, "slot": None}

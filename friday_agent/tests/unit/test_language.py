@@ -15,6 +15,8 @@ from cap_harness.runtime import ProgramExecutor
 from friday_agent.adapters.fake import build_fake_adapter
 from friday_agent.api import NOT_GIVEN_EXAMPLES, language_documentation, public_api_documentation
 from friday_agent.isolation.loading import (
+    ADDED_NAMES,
+    Executor,
     ERROR_TEXT,
     check_source,
     describe_error,
@@ -29,13 +31,15 @@ GIVEN = (*NAMES["builtins"], *NAMES["constructors"])
 
 
 def _run(source: str):
-    return ProgramExecutor(ToolRegistry()).execute_program(source)
+    return Executor(ToolRegistry()).execute_program(source)      # the executor a source is run by (framework 0.46.0: upstream's, with the names Friday adds)
 
 
 # ------------------------------------------------------------------------------ the names
 def test_the_names_are_read_from_upstreams_executor():
-    assert NAMES["builtins"] == tuple(sorted(name for name in runtime._SAFE_BUILTINS if name != "__import__"))
-    assert len(NAMES["builtins"]) == 25 and "isinstance" not in NAMES["builtins"]
+    upstream = {name for name in runtime._SAFE_BUILTINS if name != "__import__"}
+    # Framework 0.46.0: upstream's names and the ones Friday adds, each told as what it is.
+    assert NAMES["builtins"] == tuple(sorted({*upstream, *ADDED_NAMES})) and NAMES["added"] == ("isinstance",)
+    assert len(upstream) == 25 and "isinstance" not in upstream and len(NAMES["builtins"]) == 26
     assert NAMES["constructors"] == tuple(sorted(runtime._SAFE_CONSTRUCTORS))
     assert NAMES["constructors"] == (
         "ArmCommand",
@@ -98,7 +102,7 @@ def test_a_name_the_source_binds_or_is_given_is_not_missing(source):
 @pytest.mark.parametrize(
     ("source", "missing"),
     [
-        ("def f(x):\n    return isinstance(x, dict)\n", ("isinstance",)),
+        ("def f(x):\n    return iter(x)\n", ("iter",)),
         ("def f(xs):\n    return [type(x) for x in xs]\n", ("type",)),
         ("def f(x):\n    return (lambda z: hasattr(z, 'y'))(x)\n", ("hasattr",)),
         ("def f():\n    def g():\n        return later + getattr(1, 'real')\n    return g()\n", ("getattr", "later")),
@@ -122,24 +126,46 @@ def test_a_tool_is_a_name_when_it_is_given():
 
 
 def test_what_is_found_missing_does_fail_when_it_runs():
-    source = "def f(x):\n    return isinstance(x, dict)\nresult = f(1)\n"
+    source = "def f(x):\n    return type(x)\nresult = f(1)\n"
 
-    assert undefined_names(source, GIVEN) == ("isinstance",)
+    assert undefined_names(source, GIVEN) == ("type",)
     outcome = _run(source)
-    assert not outcome.ok and "name 'isinstance' is not defined" in outcome.error.message
+    assert not outcome.ok and "name 'type' is not defined" in outcome.error.message
+
+
+def test_isinstance_is_given_by_the_executor_a_source_is_run_by_and_upstreams_code_is_unchanged():
+    """Framework 0.46.0 (PROJECT.md D117): the name is added beside the tools; upstream's own executor still does not give it."""
+    source = "def f(x):\n    return isinstance(x, dict)\nresult = [f({}), f(1), isinstance(1.5, (int, float)), isinstance([1], (list, tuple)), isinstance('a', str)]\n"
+
+    assert undefined_names(source, GIVEN) == ()
+    outcome = _run(source)
+    assert outcome.ok and tuple(outcome.result) == (True, False, True, True, True)
+    assert outcome.calls == ()                      # no tool call: nothing of it is in a record
+    upstream = ProgramExecutor(ToolRegistry()).execute_program(source)
+    assert not upstream.ok and "name 'isinstance' is not defined" in upstream.error.message
+    assert "isinstance" not in runtime._SAFE_BUILTINS
+
+
+def test_a_source_may_still_define_a_function_under_the_added_name():
+    """A program that defined its own stand-in before the name was given runs as it did: its own function is the one it calls."""
+    source = "def isinstance(value, kinds):\n    return 'mine'\nresult = isinstance(1, int)\n"
+
+    assert undefined_names(source, GIVEN) == ()
+    outcome = _run(source)
+    assert outcome.ok and outcome.result == "mine"
 
 
 # ----------------------------------------------------------------------- a monitor source
 def test_a_monitor_source_that_reads_a_missing_name_is_refused_with_the_names_it_has():
-    source = "def monitor(a, b, c, d):\n    return {'x': isinstance(a, dict), 'y': type(b)}\n"
+    source = "def monitor(a, b, c, d):\n    return {'x': hasattr(a, 'y'), 'y': type(b), 'z': isinstance(a, dict)}\n"
 
     with pytest.raises(ValueError) as refused:
         check_source(source)
 
     message = str(refused.value)
-    assert "reads names that nothing gives it: isinstance, type." in message
+    assert "reads names that nothing gives it: hasattr, type." in message
     assert all(name in message for name in NAMES["builtins"]) and "import math" in message
-    with pytest.raises(ValueError, match="isinstance, type"):
+    with pytest.raises(ValueError, match="hasattr, type"):
         load_monitor_function(source)  # the worker checks again: a source may reach it undeclared
 
 
@@ -212,7 +238,7 @@ def test_the_documentation_names_what_the_executor_gives_and_what_it_refuses(mon
 
 
 def test_the_examples_of_what_is_not_given_are_not_given():
-    assert set(NOT_GIVEN_EXAMPLES).isdisjoint(GIVEN) and "isinstance" in NOT_GIVEN_EXAMPLES
+    assert set(NOT_GIVEN_EXAMPLES).isdisjoint(GIVEN) and "type" in NOT_GIVEN_EXAMPLES and "isinstance" not in NOT_GIVEN_EXAMPLES
 
 
 def test_the_texts_an_actor_is_handed_carry_the_language(tmp_path):

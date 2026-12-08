@@ -18,7 +18,7 @@
    is built, and the tools that were registered are compared with the tool
    list of the manifest. The program runs only if they are the same and the
    episode is still open.
-4. The program is executed by ASPIRE v1's ``ProgramExecutor``, unchanged, in
+4. The program is executed by ASPIRE v1's ``ProgramExecutor``, its code unchanged (framework 0.46.0: with the names Friday adds to what a source is given, ``isolation.loading.ADDED_NAMES``), in
    the program worker. The host runs each tool the program calls and answers
    with what a program may be given. What the program returned, what it
    printed and the trace of its tool calls are written to the public record

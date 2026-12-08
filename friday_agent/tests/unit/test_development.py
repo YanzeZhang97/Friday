@@ -564,7 +564,7 @@ def test_a_program_that_upstream_would_run_is_not_refused():
         ("state = get_robot_state()\nresult = state.__class__\n", "program rejected"),
         ("import numpy as np\nresult = 1\n", "program rejected"),
         ("result = np.mean([1.0, 2.0])\n", "np"),
-        ("def f(x):\n    return isinstance(x, float)\nresult = f(1.0)\n", "isinstance"),
+        ("def f(x):\n    return hasattr(x, 'real')\nresult = f(1.0)\n", "hasattr"),
         ("moved = move_to_point([0.1, 0.2, 0.3])\nresult = moved.ok\n", "move_to_point"),
         ("   \n", "empty"),
     ],

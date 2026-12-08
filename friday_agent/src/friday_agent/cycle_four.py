@@ -925,6 +925,13 @@ def frontier_text(entries: Mapping[str, Mapping[str, Any]], *, languages: Mappin
         for version in entry.get("versions") or ():
             depends = ", ".join(f"`{item}`" for item in version["depends_on"]) or "nothing else of the library"
             lines.append(f"- code: `{version['name']}` ({version['is']}, `{version['file']}`), version `{version['implementation_sha256'][:12]}`, in the library since {version['library']}; it depends on: {depends}")
+            if version.get("compatibility"):
+                # Framework 0.46.0 (PROJECT.md D117): the check of names the package of this version passed, kept apart from the evidence below.
+                from friday_agent import compatibility
+
+                lines.append(f"- {compatibility.COMPATIBLE_LINE}")
+                if not entry.get("evidence"):
+                    lines.append(f"- {compatibility.UNVERIFIED_LINE}")
         for task, told in sorted((entry.get("evidence") or {}).items()):
             if told.get("claims"):
                 # Framework 0.43.3: what a cycle of the fifth version recorded of the item, claim by claim (:func:`friday_agent.cycle_five.claims_lines`).

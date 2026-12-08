@@ -222,6 +222,33 @@ class Core(FiveCore):
         """Whether a claim of scope may be about a function of the package that is no shared skill (framework 0.42.3; the user, 2026-12-04, PROJECT.md D100)."""
         return self.fourth and self.reg().get("function_scopes") is True
 
+    @property
+    def library_compatibility(self) -> bool:
+        """Whether a Curator is given what every program has (``api.md``) and its candidate is checked for the names it reads before it is taken (framework 0.46.0; the user, 2026-12-07, PROJECT.md D117; :mod:`friday_agent.compatibility`)."""
+        return self.fourth and self.reg().get("library_compatibility") is True
+
+    def api_text(self) -> str:
+        """``api.md`` as a session that prepares the task of this cycle is given it: the names of the language and the public tools, with what this host cannot answer (CPU; nothing is built or reset).
+
+        Made the way a preparation makes it (:mod:`friday_agent.transfer_round`): from the plan of the task with the
+        limits of the campaign, and the host's registration of the tools it cannot answer.
+        """
+        from friday_agent import transfer_round
+        from friday_agent.libero_episode import plans
+
+        told = self.campaign()
+        seed_plan = dataclasses.replace(plans()[self.reg()["learning_task"]["plan"]], **development.episode_limits(told))
+        seed_plan = dataclasses.replace(seed_plan, **development.execution_fields(told))
+        text, tool_names = development._real_documentation(seed_plan)
+        return transfer_round.with_availability(text, self.reg().get("tools_unavailable_on_this_host") or {}, tool_names=tool_names)
+
+    @property
+    def cites(self) -> bool:
+        """Whether the original side of a matched check may cite a run on record, and a case lists the runs from its registered start (framework 0.46.0; ``matched_runs: "cited"``; the user, 2026-12-07, PROJECT.md D117; :mod:`friday_agent.cited_runs`)."""
+        from friday_agent import cited_runs
+
+        return self.fifth and self.reg().get("matched_runs") == cited_runs.TERM
+
     def pilot_terms(self) -> dict[str, Any]:
         """The limits of the fourth version as registered (``pilot``), with the user's numbers where the registration names none."""
         from friday_agent import cycle_four
@@ -1255,6 +1282,10 @@ class Core(FiveCore):
                     evidence[of_task.get(task, task)] = {"status": "used" if use.get("ok_runs") else "used_not_met", "starts": use.get("starts") or []}
             told.append({"name": name, "is": "a shared skill of the catalog" if name in shared else "a function", "file": (functions.get(name) or {}).get("file") or "skill_model.json", "version": version[:12], "since": since,
                          "depends_on": [item for item in library.reaches(package, name) if item != name], "from": language[key], "evidence": evidence})
+            # Framework 0.46.0: the host's record that the package this version of the entry was released with passed the check of names, kept apart from its evidence.
+            checked = next((item.get("compatibility") for item in entry.get("versions") or () if item["implementation_sha256"] == version and item.get("compatibility")), None)
+            if checked:
+                told[-1]["compatibility"] = dict(checked)
         if self.fifth:
             # Framework 0.43.3 (PROJECT.md D113): each claim is told as what it is, so that a later session reads exactly what the evidence supports.
             from friday_agent import cycle_five
@@ -1328,6 +1359,16 @@ class Core(FiveCore):
         for neutral, trial in state["trials"].items():
             if trial.get("scene_of_the_trial"):
                 found.setdefault(self.task, {})[neutral] = {"scene": trial["words"], "cases": trial["cases"], "runs": sorted(run for run, info in state["runs"].items() if info["task"] == self.task and info["case"] == trial["case"] and info["cases"] == trial["cases"] and info["valid"])}
+        if self.cites:
+            # Framework 0.46.0 (the user, 2026-12-07, PROJECT.md D117: "Use the existing resolver so all three paths identify the same
+            # registered initial state."): the runs of a case are the valid runs of its task that began from the start the case is
+            # registered as (:meth:`registered_start`), under whatever name each was launched. Two names of one start list the same
+            # runs; one name in two tasks does not. A case the registry does not resolve keeps the list made above.
+            for task, listed in found.items():
+                for case, entry in listed.items():
+                    start = self.registered_start(state, task, case, label=entry["cases"])
+                    if start is not None:
+                        entry["runs"] = sorted(run for run, info in state["runs"].items() if info["task"] == task and info["valid"] and (self.start_of(task, info["cases"], info["case"]) or {}).get("identity") == start["identity"])
         return found
 
     def case_label(self, state: Mapping[str, Any], task: str, case: str) -> str:
@@ -1359,12 +1400,75 @@ class Core(FiveCore):
         if trial and trial.get("scene_of_the_trial"):
             return str(trial["case"])
         if task != self.task:
-            label = ((self.reg().get("cases") or {}).get(task) or {}).get(case, {}).get("cases")
+            listed = ((self.reg().get("cases") or {}).get(task) or {}).get(case, {})
+            # Framework 0.46.0: a registration of a later cycle that this version writes keeps the registered name beside the catalog's
+            # (:meth:`friday_agent.sequence.Sequence.cycle_registration`, ``registered_as``). 0.45.1 had no place to read it from: the
+            # registration of a later cycle listed the scene under the neutral name of its trial with the label of its cases, and the
+            # name the host had registered it under was left in the record of the earlier cycle.
+            if listed.get("registered_as"):
+                return str(listed["registered_as"])
+            label = listed.get("cases")
             names = {str(info["case"]) for info in state["runs"].values()
                      if info.get("task") == task and info.get("handed_case") == case and info.get("cases") == label and info.get("case")}
             if len(names) == 1:
                 return names.pop()
+            # Framework 0.46.0: where no run says it, the host's registry of cases does: a label that was registered for one scene
+            # holds one case, and that is the case when the catalog's name is none of the label's.
+            held = self.registered_names(label)
+            if case not in held and len(held) == 1:
+                return held[0]
         return case
+
+    def registered_names(self, label: str | None) -> list[str]:
+        """The names of the cases the host's registry holds under one label (the file the launcher reads); empty when it holds none."""
+        found: list[str] = []
+        try:
+            path = skill_round.cases_path(self.host, label) if label else None
+            if path is not None and path.is_file():
+                found = sorted(json.loads(path.read_text(encoding="utf-8")).get("cases") or {})
+        except (ValueError, OSError):
+            found = []
+        return found
+
+    def start_of(self, task: str, label: str | None, name: str | None) -> dict[str, Any] | None:
+        """The start the host registered one case as, read by the launcher's own resolver (framework 0.46.0; CPU, nothing is reset).
+
+        ``label`` and ``name`` are what a run is launched with: the label of a collection of cases and the name of a
+        case of it (:func:`friday_agent.skill_round.case_start`). ``identity`` tells the start by what the launcher
+        would make of it: the plan of the task, the seed, the mode of the reset where the case names one, and the
+        files of the scene by their digests (:func:`friday_agent.cited_runs.start_identity`). None when the registry
+        holds no such case.
+        """
+        from friday_agent import cited_runs
+
+        # A case is registered once and never changed, so a start that was read stays what it is; one that is not registered yet may be later.
+        cache = self.__dict__.setdefault("_start_of", {})
+        key = (task, label, name)
+        if key not in cache:
+            try:
+                found = skill_round.case_start(self.host, str(label), str(name), groups=skill_round.GROUPS)
+            except (ValueError, OSError, KeyError, TypeError):
+                return None
+            cache[key] = {"identity": cited_runs.start_identity(str((self.reg().get("plans") or {}).get(task)), found["start"]), "group": found["group"], "cases": label, "case": name}
+        return dict(cache[key])
+
+    def registered_start(self, state: Mapping[str, Any], task: str, case: str, *, label: str | None = None) -> dict[str, Any] | None:
+        """The registered initial state a case of the catalog names (framework 0.46.0): the one reading the list of cases, the plan of a run and the lookup of runs on record share.
+
+        The name is resolved within its task and its collection of cases (:meth:`registered_case`), and the start is
+        read from the host's registry as the launcher reads it (:meth:`start_of`). ``label``: the label of the
+        collection when the caller holds it; otherwise it is read from the registration, or from the trial of this
+        cycle. None when the case, or its start, cannot be resolved.
+        """
+        if label is None:
+            trial = state["trials"].get(case) if task == self.task else None
+            if trial and trial.get("scene_of_the_trial"):
+                label = trial["cases"]
+            else:
+                label = ((self.reg().get("cases") or {}).get(task) or {}).get(case, {}).get("cases")
+        if label is None:
+            return None
+        return self.start_of(task, label, self.registered_case(state, task, case))
 
     def scene_of(self, state: Mapping[str, Any], task: str, case: str) -> str:
         listed = self.catalog(state).get(task, {})

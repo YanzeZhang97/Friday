@@ -135,4 +135,4 @@ def test_the_choice_of_a_task_is_told_that_its_frontier_holds_the_candidates_wit
     code_only = sequence.choice_text(version="L1", allowance_tokens=400_000, with_code_only=True)
     assert sequence.CHOICE_FRONTIER_OLD in plain and sequence.CHOICE_FRONTIER_NEW not in plain
     assert sequence.CHOICE_FRONTIER_NEW in code_only and code_only.replace(sequence.CHOICE_FRONTIER_NEW, sequence.CHOICE_FRONTIER_OLD) == plain
-    assert sequence.SEQUENCE_ADDENDUM_TERMS == ("identity_rule", "late_ideas")
+    assert sequence.SEQUENCE_ADDENDUM_TERMS == ("identity_rule", "late_ideas", "library_compatibility")      # framework 0.46.0 adds the third

@@ -2053,6 +2053,12 @@ def verification_text(results: Sequence[Mapping[str, Any]], *, second: bool = Fa
                     f"{entry.get('selected', 0)} | {entry.get('executed', 0)} | {entry.get('verified', 0)} | {'yes' if run.get('contradicted') else 'no'} |"
                 )
             lines.append("")
+        if any(run.get("cited") for run in runs):
+            # Framework 0.46.0 (the user, 2026-12-07, PROJECT.md D117): a run on record that is cited for the original side of a check is told
+            # as that, with what it was made as. A result without one is told as it was.
+            from friday_agent import cited_runs
+
+            lines += [*[cited_runs.told_line(run) for run in runs if run.get("cited")], ""]
     return "\n".join(lines)
 
 
@@ -2560,6 +2566,9 @@ STEPS = (
     # Framework 0.45.1: a run of a check that was planned under a name the host's registry of cases does not hold and left no record, planned
     # again under the name the case is registered under.
     "check_runs_replanned",
+    # Framework 0.46.0 (PROJECT.md D117): a Curator's candidate package read for the names it reads before it is taken (a static check, kept
+    # apart from every reading of behaviour); and the decision whether the original side of a matched check cites a run on record.
+    "compatibility_checked", "original_side_decided",
 )
 
 
@@ -3026,8 +3035,15 @@ def prepare_curator(
     revision_awaits_approval: bool = False,
     consolidation: Mapping[str, Sequence[str]] | None = None,
     fifth: Mapping[str, Any] | None = None,
+    api_text: str | None = None,
 ) -> dict[str, Any]:
     """Write the workspace of one Curator session and the host's record of what it was handed.
+
+    ``api_text`` (framework 0.46.0; the user, 2026-12-07, PROJECT.md D117: "Give the Curator an accurate account of the
+    available interfaces and built-ins before it writes code."): the text a session that prepares a task is given of
+    what every program has. It is written as ``api.md``, and the task names it with the check of the names a
+    package reads (:func:`friday_agent.compatibility.curator_text`). Without it the workspace and the task are what
+    they were.
 
     ``fifth`` (framework 0.43.0, the fifth version of the cycle's harness; :mod:`friday_agent.cycle_five`):
     ``request_left`` (whether the one request of this task to the Proposer is still to make), and, for a session that
@@ -3215,6 +3231,11 @@ def prepare_curator(
             shutil.rmtree(workspace)
             raise ValueError("the fifth version of the cycle's harness builds on the fourth")
         text = cycle_five.curator_text(text, fifth)
+        if fifth.get("cites"):
+            # Framework 0.46.0 (PROJECT.md D117): the original side of a replacement check may cite a run on record (:mod:`friday_agent.cited_runs`).
+            from friday_agent import cited_runs
+
+            text = cited_runs.curator_text(text)
         # Framework 0.44.0: the host's record of the calls into the functions of the library, for the runs the session is given.
         (workspace / cycle_five.CALLS_FILE).write_text(str(fifth.get("shared_calls") or shared_calls.text(())), encoding="utf-8")
         if verification:
@@ -3223,6 +3244,12 @@ def prepare_curator(
             if fifth.get("request"):
                 # Framework 0.43.1: the way from the session's own request to each run that answers it.
                 (workspace / "verification" / cycle_five.REQUEST_FILE).write_text(str(fifth["request"]), encoding="utf-8")
+    if api_text is not None:
+        # Framework 0.46.0: what every program has, and the check of the names a package reads.
+        from friday_agent import compatibility
+
+        (workspace / compatibility.API_FILE).write_text(api_text, encoding="utf-8")
+        text = compatibility.curator_text(text)
     (workspace / "task.md").write_text(text, encoding="utf-8")
     found = leaks(workspace, forbidden)
     if found:
@@ -3251,6 +3278,8 @@ def prepare_curator(
                                    "restored_answers": restored_answers, "revision_awaits_approval": revision_awaits_approval})
     if consolidation:
         told.update(consolidation_asked={task: sorted(runs) for task, runs in consolidation.items()})
+    if api_text is not None:
+        told.update(api_given_sha256=hashlib.sha256(api_text.encode("utf-8")).hexdigest())
     if fourth is not None:
         told.update(cycle_harness=4, fourth={key: value for key, value in fourth.items() if key not in ("library_scope", "frontier")}, library_scope_given=fourth.get("library_scope") is not None,
                     frontier_sha256=hashlib.sha256(str(fourth["frontier"]).encode("utf-8")).hexdigest())

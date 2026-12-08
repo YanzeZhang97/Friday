@@ -1330,8 +1330,8 @@ _REFUSED_SYNTAX = {
     "With": "`with`",
 }
 # Names a writer of Python reaches for that the executor does not give. Examples, not a complete list.
+# Framework 0.46.0: `isinstance` is given (:data:`friday_agent.isolation.loading.ADDED_NAMES`) and is no example any more.
 NOT_GIVEN_EXAMPLES = (
-    "isinstance",
     "type",
     "hasattr",
     "getattr",
@@ -1373,7 +1373,7 @@ def language_documentation(*, monitor: bool) -> str:
         else "- the tools listed below.",
         "",
         f"Not given, among others: {quoted(NOT_GIVEN_EXAMPLES)}. Catch `Exception` where another exception class "
-        "would be named, and compare or convert a value where its type would be tested.",
+        "would be named, and test what a value is with `isinstance`.",
         "A source that reads a name it does not have fails with `NameError` at the line that reads it."
         + (" A monitor that does so is refused before the episode starts, with the names." if monitor else ""),
         "",
