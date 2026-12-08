@@ -297,6 +297,36 @@ def empty_library(source_dir: Path | str, target_dir: Path | str, *, names: Sequ
     }
 
 
+COLD_NAME = "cold_start_library"
+COLD_FILE = "library.py"
+COLD_SOURCE = "# The learned library of a sequence of tasks, as it stands before the first task: it defines nothing.\n"
+COLD_README = """# The skill library
+
+This library holds nothing yet: `skill_model.json`, the skill catalog, lists no skill, and `library.py` defines no
+function.
+"""
+
+
+def cold_library(target_dir: Path | str, *, tool_names: Sequence[str] = ()) -> dict[str, Any]:
+    """Write the package of a library that starts cold (framework 0.42.0): no skill, no function, no helper.
+
+    The user's answer of 2026-12-04 (PROJECT.md D98): "Start task 1 with an empty learned library ... Omit the 42
+    historical `common.py` helpers and their helper-specific tables, previous task programs and notes, and
+    previously learned skills." A package runs as sources before the part of a task, so it holds one source file,
+    which defines nothing; its catalog lists no skill. Nothing of the common file is in it.
+    """
+    target_dir = Path(target_dir)
+    target_dir.mkdir(parents=True, exist_ok=False)
+    (target_dir / COLD_FILE).write_text(COLD_SOURCE, encoding="utf-8")
+    (target_dir / skill_package.MODEL_ENTRIES_FILE).write_text(json.dumps({"schema": 1, "skills": []}, indent=1) + "\n", encoding="utf-8")
+    (target_dir / skill_package.README_FILE).write_text(COLD_README, encoding="utf-8")
+    (target_dir / skill_package.PACKAGE_FILE).write_text(json.dumps({"schema": skill_package.SCHEMA, "name": COLD_NAME, "files": [COLD_FILE]}, indent=1) + "\n", encoding="utf-8")
+    checked = skill_package.check_package(target_dir, tool_names=tool_names)
+    if checked["problems"] or checked["open_names"] or checked["functions"]:
+        raise ValueError("the package of a cold library is not usable: " + "; ".join([*checked["problems"], *checked["open_names"], *checked["functions"]]))
+    return {"snapshot_sha256": library.snapshot_sha256(target_dir), "functions": [], "shared_skills": [], "files": [COLD_FILE]}
+
+
 def common_unchanged(package_dir: Path | str, sha256: str) -> bool:
     """Whether a package holds the registered ``common.py``, byte for byte."""
     path = Path(package_dir) / COMMON_FILE

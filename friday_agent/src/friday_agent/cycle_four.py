@@ -28,14 +28,17 @@ behind it, and what of a candidate enters the next version of the library. It ru
    Retesting that question does not consume the second question slot. The Actor has up to two revisions in total
    during this phase". A proposal says which skills of the declaration the question is about (``exercises``) and what
    it predicts of each trial in the words the host can read (``predicts``); :func:`trial_reading` compares.
-3. *The Curator's candidates.* "Allow zero to three evidence-backed candidates per task. Let the Curator rank them and
-   prioritize complete verification of the first ... If the first candidate has a specific, repairable defect, allow
-   one repair. Retest both source tasks when shared code changes and the affected task when only its adapter changes.
-   If there is no supported repair or the retest still fails, the Curator may try the second candidate. Archive the
-   remaining ideas." And of what enters the library: "A component exercised in one source task may be offered to the
-   next Actor with that limited scope clearly recorded." :func:`release_inputs` turns the matched runs of a
-   candidate's checks into what the existing decision rule reads (:func:`friday_agent.library.decide`), and
-   :func:`scope_text` writes the host's record of where each entry has run for the next session that prepares a task.
+3. *The Curator's candidates and the frontier.* The user's answer of 2026-12-04 (PROJECT.md D98; in full in
+   ``docs/agents/agent-b.md``, B-0170): "Across the three tasks, maintain a **Skill Transfer Frontier** that records
+   what the Curator predicts could transfer, what later Actors actually use or change, and what the evidence supports
+   for each version in each task." A Curator puts forward up to three new candidates per task, each with what it
+   predicts (when a later caller might need it, what it could take over, what the caller would still decide, which
+   records support that) and, when there is code, the entry of the package that implements it. Every callable
+   candidate is offered to the next Actor with its version, what it depends on, where it came from and the evidence
+   it has, verified or not; an idea without code stays in the Curator's record. One item of one combined ranking
+   (this task's new candidates with the earlier ones whose claims are open) is verified actively in a round, with
+   one repair and a conditional fallback to the second item. An entry the library holds is never changed in place:
+   "Keep the evidence attached to the version that earned it."
 
 No text of this module names a task, a thing or a skill.
 """
@@ -52,16 +55,23 @@ VERSION = 4
 FIRST_REVISIONS = 3      # "one initial program and up to three revisions, all from the same start"
 QUESTIONS = 2            # "up to two distinct questions per task"
 CHALLENGE_REVISIONS = 2  # "up to two revisions in total during this phase"
-CANDIDATES = 3           # "zero to three evidence-backed candidates per task"
-REPAIRS = 1              # "allow one repair"
+CANDIDATES = 3           # "up to three new candidates per task", including zero
+REPAIRS = 1              # "Keep the round's single repair allowance."
 RETESTS_OF_AN_OPEN_QUESTION = 1
 CORRECTIONS = 1          # a hand-over the static check refused is corrected once
 CANDIDATE_KINDS = ("complete_skill", "operation", "precondition", "effect_prediction", "check", "narrowing")
 READINGS = ("yes", "no", "undetermined")
 REPAIR_KINDS = ("shared_code", "adapter")
+OUTCOMES = ("supported", "attribution_unresolved", "defect", "no_supported_repair")
+# What the host records of one version of an entry in one task, from the runs.
+EVIDENCE = ("verified", "check_failed", "unverified", "execution_undetermined")
+REUSES = ("called", "adapted")
+COPY_RUN = 5             # a function of a part is told as derived from one of the library when this many consecutive statements are alike
 ANSWER_WORDS = quality_feedback.ANSWERS[:2]
 CURATOR_TRIGGER = "review_of_a_task"
 SECOND_TRIGGER = "second_candidate"
+FRONTIER_FILE = "frontier.md"
+_ID = re.compile(r"[a-z0-9][a-z0-9-]{0,39}")
 
 QUALITY_OLD = (
     "- `quality.md`: what the host's evaluator answered when a session asked whether a run met one of the user's two\n"
@@ -99,65 +109,112 @@ PROPOSER_OPEN = (
     "your {questions} question(s); it can be made once for each open question.\n"
 )
 
-CURATOR_SECTION = """## The candidates of this task
+CURATOR_SECTION = """## The frontier: what may transfer, and what the records show of it
 
-For this task you may put forward zero to {candidates} candidates, each backed by records you were given, in the order
-in which you would have them verified. A candidate may be a complete skill, a smaller operation, a precondition, a
-prediction of an effect, or a check. You may also narrow an entry the library holds, keep a behaviour in its task, or
-conclude that the evidence does not suffice: each is a result as it stands, and with no candidate the decision is
-`retain`.
+Beside the library the host keeps a record of every candidate a session of yours has put forward for it, under an ID
+that stays with it: what you predicted of it, the code that implements it when there is any, what each later task did
+with it, and what evidence there is for each version in each task. `{frontier}` holds that record as it stands now.
+A session that prepares a later task is given every callable entry of the library with its version, what it depends
+on, where it came from and the evidence it has so far, verified or not, and decides for itself what to use. What you
+put forward without code stays in this record and reaches no such session.
+
+### New candidates
+
+For this task you may put forward zero to {candidates} new candidates, each backed by records you were given. A
+candidate may be a complete skill, a smaller operation, a precondition, a prediction of an effect, or a check. You may
+also keep a behaviour in its task, or conclude that the evidence does not suffice: each is a result as it stands.
 
 `/work/out/curation.json` also carries:
 
-- `candidates`: a list of at most {candidates}, in your order of preference, each `{{"rank": 1 for the first, "name": a
-  short name, "kind": one of {kinds}, "responsibility": what the successful stretches you chose have in common, in a
-  sentence, "records": [names of runs you were given that show it], "shared": what of it belongs in shared code,
-  "local": what of it depends on the object, the scene or the goal and stays with the part of a task}}`.
-  `/work/out/package/` implements the first and no other; the others are described here and nowhere else. The list is
-  empty when you put forward none.
-{second}
-The first candidate is verified completely before anything of the next. A copy of the part of each task it is meant for
-is adapted to it (`adaptations`), and the copy and the part as it is are run from the same development starts (`checks`,
-route `evaluator`, with the published version beside the candidate). When two tasks hold corresponding code of their
-own, name both: each gets a copy, and both copies call the one frozen implementation.
+- `candidates`: a list of at most {candidates}, empty when you put forward none. Each is `{{"name": a short name in
+  lower-case letters, digits and '-', "kind": one of {kinds}, "when_needed": when a later caller might need it,
+  "responsibility": what it could take over from the code of a task, "caller_decides": what the caller would still
+  decide, "records": [names of runs you were given that support the prediction], "callable": the name of the function
+  or of the skill of `/work/out/package/` that implements it, or null when you put the idea forward without code}}`.
+  The host gives each an ID. `/work/out/package/` may implement every candidate you name code for, the ones that are
+  not verified in this round included: each is offered to a later session with the evidence it has. Give the package
+  what a caller needs to use an entry, the entry and the functions it reaches, and not the program of the task it
+  came from. An entry the library already holds is not changed in place: a changed implementation is added under a
+  name of its own, so that the evidence stays with the version that earned it; the earlier one stays, or is withdrawn
+  by leaving it out.
+{reviews}
+### One ranking, one item to verify
 
-When the runs come back, say for each task whose copy ran, in its item of `consolidation`: `"relied"`, whether the code
-of the copy relied on what your candidate returned or commanded (one of {readings}), and `"confirmed"`, whether an
-observation that is independent of the program's own check confirmed the effect you predicted (one of {readings}),
-each with its reason under `"relied_why"` and `"confirmed_why"`. Where the runs do not settle it, `undetermined` is
-the answer: no run is made to settle a reading alone.
+- `ranking`: the candidates worth verifying, best first, each by its ID when it is an earlier one and by its name
+  when it is new: this task's new candidates together with the earlier ones whose claims are still open. An earlier
+  candidate keeps its ID and uses none of your {candidates} new candidates. The list may be empty.
+- `why_first`: why the first ranks highest, and `would_change`: which results of its verification would change which
+  decision about the library. With a ranking, both are put on record before anything is run.
+
+The first item of the ranking is the one item verified actively in this round, and it needs code. A copy of the part
+of each task it is meant for is adapted to it (`adaptations`), and the copy and the part as it is are run from the
+same development starts (`checks`, route `evaluator`, with the published version beside the candidate; every check
+of this hand-over is about that item). When two tasks hold corresponding code of their own, name both: each gets a
+copy, and both copies call the one frozen implementation. Reading the records you were given, and recording what a
+task did with an entry, verify nothing actively and use no check.
+{second}
+### When the runs come back
+
+Say `"outcome"`, one of {outcomes}, and for each task whose copy ran, in its item of `consolidation`: `"relied"`,
+whether the code of the copy relied on what the item returned or commanded (one of {readings}), and `"confirmed"`,
+whether an observation that is independent of the program's own check confirmed the effect you predicted (one of
+{readings}), each with its reason under `"relied_why"` and `"confirmed_why"`.
+
+- `supported`: the claim is supported, and every copy completed its task with both requirements met. Verification
+  is closed for this round.
+- `attribution_unresolved`: every copy completed its task with both requirements met, and for one of them the
+  records do not establish whether the item made a particular decision. Verification is closed for this round
+  without a repair. Say what is supported in each task and what stays `undetermined`; no run is made to settle a
+  reading alone.
+- `defect`: the check failed and the records support a specific fix. A caller that demonstrably ignores a verdict
+  it was meant to delegate is such a defect.
+- `no_supported_repair`: the check failed and the records support no specific fix. The second item of your ranking
+  may then be verified in the same way, in a session of yours that is opened for it.
 
 """
+CURATOR_REVIEWS = (
+    "\n### What this task did with the earlier entries\n\n"
+    "- `reviews`: for each earlier entry of `{frontier}`, by its ID, now that the program of this task is frozen:\n"
+    '  `{{"id": ..., "need_arose": whether the need you predicted arose in this task, "implementation_ran": whether that exact\n'
+    '  implementation ran, "caller_relied": whether the code of the task relied on what it returned or commanded,\n'
+    '  "independently_confirmed": whether an observation independent of the program\'s own check confirmed its effect here\n'
+    '  (each one of {readings}), "why": what in the records shows it, "non_use": for an entry the task did not use, the\n'
+    '  reason when the records show one, and "open" when they do not}}`. Where the task wrote code of its own for the same\n'
+    "  work, say in `why` what that code does differently: it may show where the interface of the entry has to change. The\n"
+    "  host's own reading of what the task's program calls, what it made from an entry and which runs reached one is in\n"
+    "  `{frontier}`. A review verifies nothing actively and uses no check.\n"
+)
 CURATOR_SECOND = (
-    "\nThe first candidate of your earlier hand-over did not enter the library: {why}. You may hand over the next of your\n"
-    "candidates now. `/work/out/package/` then implements it, starting from the published version, and `candidates` lists it\n"
-    "first. What you do not hand over is archived as you described it. To hand over none is as good a result: the decision\n"
-    "is then `retain`.\n"
+    "\nThe first item of your ranking was verified and its claim did not hold: {why}. This session is opened for the second\n"
+    "item of the same ranking, {item}. Ask for its verification as you did for the first (`adaptations`, `checks`); the\n"
+    "ranking and your candidates stay as you handed them over, and the round keeps its one repair. `/work/out/package/`\n"
+    "holds the package you handed over last: change it only as the second item needs.\n"
 )
 CURATOR_REPAIR = (
-    "The copies were adapted to the candidate as you handed it over, and that candidate was tested as you wrote it. If the\n"
-    "runs show a specific defect that you can repair, you may repair it once, in one of two ways. Change the code of\n"
-    "`/work/out/package/`: what you hand over is then frozen as a candidate of its own, and the host runs it once from each\n"
-    "case of the checks that came back, with the copies of the parts as they were adapted. Or leave the package as it is and\n"
-    'say `"repair": {{"kind": "adapter", "task": name}}` with that task alone under `adaptations` and what its copy has to\n'
+    "The copies were adapted to the package as you handed it over, and the item was tested as you wrote it. With the\n"
+    "outcome `defect` you may repair it once in this round, in one of two ways. Change the code of the item in\n"
+    "`/work/out/package/`: the repaired package is frozen and run once from each case of the checks that came back, with\n"
+    "the copies of the parts as they were adapted. Or leave the package as it is and say\n"
+    '`"repair": {{"kind": "adapter", "task": name}}` with that task alone under `adaptations` and what its copy has to\n'
     "do: a session of the Actor adapts a copy of the part of that task anew, by what you write there, and the host runs that\n"
-    "task's cases again with the new copy. A change of the documentation alone (`README.md`, the `notes` of\n"
-    "`skill_model.json`) is no repair and needs no run. The results of the runs of a repair are not returned to you: the host\n"
-    "decides on them by the rule below.\n"
+    "task's cases again with the new copy. With any other outcome the code of the package stays as it was tested. A change\n"
+    "of the documentation alone (`README.md`, the `notes` of `skill_model.json`) is no repair and needs no run. The results\n"
+    "of the runs of a repair are not returned to you: the host records what they show.\n"
 )
 CURATOR_NO_REPAIR = (
-    "The copies were adapted to the candidate as you handed it over, and that candidate was tested as you wrote it. Its one\n"
-    "repair has been made: a change of the code of `/work/out/package/` now is not run. A change of the documentation alone\n"
-    "(`README.md`, the `notes` of `skill_model.json`) needs no run.\n"
+    "The copies were adapted to the package as you handed it over, and the item was tested as you wrote it. The one repair\n"
+    "of this round has been made: the code of the package stays as it was tested, and the outcome `defect` is not open to\n"
+    "you. A change of the documentation alone (`README.md`, the `notes` of `skill_model.json`) needs no run.\n"
 )
-CURATOR_DECISION = """3. **Decision.** The host decides by a rule fixed before this session, from the runs of your checks. Your candidate
-   becomes the next version of the library when a copy of the part of at least one task was adapted to it and run, no
-   adapted copy lost a run that the part itself completed with both requirements met, and every entry you add or change
-   ran in at least one such run of a copy. Otherwise it is kept beside the library, which stays as it is. Earlier
-   versions stay as they are.
-4. **Scope.** The host, not you, records for each entry of a version in which tasks it has run. A session that
-   prepares a later task is given that record beside your documentation, made the same way for every entry: an entry
-   that ran in one task is offered with that scope.
+CURATOR_DECISION = """3. **What the library holds next.** When the verification of this round is closed, your package becomes the next
+   version of the library as you last handed it over. No run decides that: an entry is offered, and a task uses it
+   only when its own session chooses to.
+4. **Evidence.** The host, not you, records for each entry what the runs show of it in each task: `verified` when a
+   copy of that task's part adapted to it lost no run the part itself completed with both requirements met, and the
+   entry ran in such a run; `check_failed` when a copy lost such a run; `unverified` when no run was made for it; and
+   `execution_undetermined` when a run was made and its record cannot show whether the entry ran (a function that
+   calls no tool leaves no trace of its own). A session that prepares a later task is given that record beside your
+   documentation, made the same way for every entry.
 """
 _DECISION_OLD = re.compile(r"3\. \*\*Runs for publication\.\*\*.*?each meeting its quality requirements\.\n", re.S)
 TRIGGER_WORDS = {
@@ -165,7 +222,7 @@ TRIGGER_WORDS = {
         "The first working program of a task is frozen and the questions put to it are answered or left open. The development\n"
         "records of that task, from its first program on, are below with those of the tasks before it."
     ),
-    SECOND_TRIGGER: "The candidate of your earlier hand-over was verified and did not enter the library. You may hand over the next of your candidates.",
+    SECOND_TRIGGER: "The first item of your ranking was verified and its claim did not hold. The second item of the same ranking may be verified now.",
 }
 
 
@@ -179,13 +236,14 @@ def record() -> dict[str, Any]:
         "limits": {"first_revisions": FIRST_REVISIONS, "questions": QUESTIONS, "challenge_revisions": CHALLENGE_REVISIONS, "candidates": CANDIDATES, "repairs": REPAIRS,
                    "retests_of_an_open_question": RETESTS_OF_AN_OPEN_QUESTION, "corrections_of_a_refused_hand_over": CORRECTIONS},
         "candidate_kinds": list(CANDIDATE_KINDS), "readings": list(READINGS), "repair_kinds": list(REPAIR_KINDS), "curator_triggers": [CURATOR_TRIGGER, SECOND_TRIGGER],
+        "outcomes": list(OUTCOMES), "evidence": list(EVIDENCE), "reuses": list(REUSES), "derived_when_consecutive_statements_alike": COPY_RUN,
         "first_program": "frozen when a run of the current version from its one start meets the registered primary outcome: the goal at the end and both principles by the primary reading",
-        "library": "a candidate enters the next version by friday_agent.library.decide on the matched runs of its checks; where each entry ran is recorded by the host",
+        "library": "the Curator's package becomes the next version when the verification of a round is closed; every callable entry is offered with the evidence the host recorded for it, and an entry is never changed in place",
         "answers_about_quality": "by rule, for every development run",
         "texts_sha256": {
-            "proposer_section": digest(PROPOSER_SECTION), "proposer_open": digest(PROPOSER_OPEN), "curator_section": digest(CURATOR_SECTION), "curator_second": digest(CURATOR_SECOND),
+            "proposer_section": digest(PROPOSER_SECTION), "proposer_open": digest(PROPOSER_OPEN), "curator_section": digest(CURATOR_SECTION), "curator_reviews": digest(CURATOR_REVIEWS), "curator_second": digest(CURATOR_SECOND),
             "curator_repair": digest(CURATOR_REPAIR), "curator_no_repair": digest(CURATOR_NO_REPAIR), "curator_decision": digest(CURATOR_DECISION), "by_rule": digest(quality_feedback.by_rule_text()),
-            "triggers": digest("\n".join(f"{name}: {text}" for name, text in sorted(TRIGGER_WORDS.items()))), "scope_of_nothing": digest(scope_text((), common_file="<common>")),
+            "triggers": digest("\n".join(f"{name}: {text}" for name, text in sorted(TRIGGER_WORDS.items()))), "scope_of_nothing": digest(scope_text(())),
         },
     }
 
@@ -219,9 +277,9 @@ def proposer_text(text: str, told: Mapping[str, Any]) -> str:
 def curator_text(text: str, told: Mapping[str, Any]) -> str:
     """The Curator's task of the third version with what the fourth changes.
 
-    ``told``: ``candidates`` (how many a task may put forward), ``second`` (None, or why the first candidate of the
-    earlier hand-over did not enter the library, for a session opened on :data:`SECOND_TRIGGER`), ``repair_left``
-    (whether the one repair of the candidate that comes back is still to make).
+    ``told``: ``candidates`` (how many new ones a task may put forward), ``earlier`` (whether the frontier holds
+    entries of earlier tasks, which the session reviews), ``second`` (None, or ``{"why", "item"}`` for a session
+    opened on :data:`SECOND_TRIGGER`), ``repair_left`` (whether the one repair of the round is still to make).
     """
     from friday_agent import cycle_three
 
@@ -231,8 +289,10 @@ def curator_text(text: str, told: Mapping[str, Any]) -> str:
     if len(_DECISION_OLD.findall(text)) != 1:
         raise ValueError("the fourth version of the cycle's harness changes the steps on publication, which the text does not hold once")
     text = _DECISION_OLD.sub(lambda _match: CURATOR_DECISION, text)
-    second = CURATOR_SECOND.format(why=told["second"]) if told.get("second") else ""
-    section = CURATOR_SECTION.format(candidates=int(told["candidates"]), kinds=list(CANDIDATE_KINDS), readings=list(READINGS), second=second)
+    reviews = CURATOR_REVIEWS.format(frontier=FRONTIER_FILE, readings=list(READINGS)) if told.get("earlier") else ""
+    second = CURATOR_SECOND.format(why=told["second"]["why"], item=f"`{told['second']['item']}`") if told.get("second") else ""
+    section = CURATOR_SECTION.format(candidates=int(told["candidates"]), kinds=list(CANDIDATE_KINDS), readings=list(READINGS), outcomes=list(OUTCOMES), frontier=FRONTIER_FILE, reviews=reviews, second=second)
+    text = _before(text, "- `invocations.md`:", f"- `{FRONTIER_FILE}`: the frontier of the library, as the host keeps it: every candidate put forward so far with what was\n  predicted of it, its code and versions, what each task did with it, and the evidence for it by task.\n", what="the frontier")
     return _before(text, "## How your proposal is used", section, what="the candidates of a task")
 
 
@@ -299,11 +359,13 @@ def proposal_refusals(handed: Any, *, skills: Sequence[str], open_questions: Seq
     return found
 
 
-def candidates_refusals(handed: Any, *, records: Sequence[str], limit: int = CANDIDATES) -> list[str]:
-    """Why the candidates of a Curator's hand-over cannot be taken; empty when they can.
+def candidates_refusals(handed: Any, *, records: Sequence[str], callable_names: Sequence[str], known: Mapping[str, Mapping[str, Any]], limit: int = CANDIDATES, frozen: Mapping[str, Any] | None = None) -> list[str]:
+    """Why the candidates, the reviews and the ranking of a Curator's hand-over cannot be taken; empty when they can.
 
-    With no candidate the decision is ``retain``; a hand-over that changes the library lists the candidate its package
-    implements first.
+    ``callable_names``: the functions and the shared skills of the package that is handed over; ``known``: the entries
+    of the frontier of earlier tasks, by ID, each with ``open`` (whether a claim of it is still open) and
+    ``callable``; ``frozen``: for a hand-over after the first of a round, the candidates and the ranking as the first
+    froze them, which a later hand-over repeats as they are.
     """
     if not isinstance(handed, Mapping):
         return []
@@ -312,12 +374,13 @@ def candidates_refusals(handed: Any, *, records: Sequence[str], limit: int = CAN
         return [f"`candidates` is a list of at most {limit} mappings, empty when you put forward none"]
     found = []
     if len(listed) > limit:
-        found.append(f"`candidates` lists {len(listed)}: a task puts forward at most {limit}")
-    if [item.get("rank") for item in listed] != list(range(1, len(listed) + 1)):
-        found.append("`candidates`: `rank` counts from 1 in your order of preference")
+        found.append(f"`candidates` lists {len(listed)}: a task puts forward at most {limit} new ones")
+    names = [item.get("name") for item in listed]
     for index, item in enumerate(listed):
         name = f"candidate {index + 1}"
-        found += [f"{name}: `{key}` is a text that says something" for key in ("name", "responsibility", "shared", "local") if not _text(item.get(key))]
+        if not isinstance(item.get("name"), str) or _ID.fullmatch(item["name"]) is None or names.count(item["name"]) != 1 or item["name"] in known:
+            found.append(f"{name}: `name` is lower-case letters, digits and '-', at most 40 characters, a name no other candidate and no earlier entry has")
+        found += [f"{name}: `{key}` is a text that says something" for key in ("when_needed", "responsibility", "caller_decides") if not _text(item.get(key))]
         if item.get("kind") not in CANDIDATE_KINDS:
             found.append(f"{name}: `kind` is one of {list(CANDIDATE_KINDS)}")
         named = item.get("records")
@@ -325,10 +388,135 @@ def candidates_refusals(handed: Any, *, records: Sequence[str], limit: int = CAN
             found.append(f"{name}: `records` names at least one run you were given: a candidate is backed by records")
         else:
             found += [f"{name}: `records` names `{run}`, which is no run you were given" for run in named if run not in records]
-    if handed.get("decision") == "retain" and listed and not handed.get("verdicts"):
-        found.append("with `retain` the library stays as it is and no candidate is put forward: `candidates` is empty, or the decision is another")
-    if handed.get("decision") not in (None, "retain") and not listed:
-        found.append("a hand-over that changes the library lists the candidate its package implements first (`candidates`)")
+        if "callable" not in item or not (item["callable"] is None or item["callable"] in callable_names):
+            found.append(f"{name}: `callable` is the name of a function or of a skill of `/work/out/package/`, or null for an idea without code")
+    if known:
+        reviews = handed.get("reviews")
+        if not isinstance(reviews, list) or not all(isinstance(item, Mapping) for item in reviews):
+            found.append(f"`reviews` is a list with one mapping for each earlier entry of `{FRONTIER_FILE}`: {sorted(known)}")
+        else:
+            said = {item.get("id"): item for item in reviews}
+            found += [f"`reviews` says nothing of the earlier entry `{name}`" for name in sorted(known) if name not in said]
+            for name, item in said.items():
+                if name not in known:
+                    found.append(f"`reviews` names `{name}`, which is no earlier entry")
+                    continue
+                found += [f"review of `{name}`: `{key}` is one of {list(READINGS)}" for key in ("need_arose", "implementation_ran", "caller_relied", "independently_confirmed") if item.get(key) not in READINGS]
+                if not _text(item.get("why")):
+                    found.append(f"review of `{name}`: `why` is a text that says something")
+                if item.get("implementation_ran") != READINGS[0] and not _text(item.get("non_use")):
+                    found.append(f'review of `{name}`: `non_use` is the reason the task did not use it when the records show one, and "open" when they do not')
+    ranking = handed.get("ranking")
+    rankable = {*[name for name in names if isinstance(name, str)], *[name for name, entry in known.items() if entry.get("open")]}
+    if not isinstance(ranking, list) or not all(isinstance(name, str) for name in ranking) or len(set(ranking)) != len(ranking) or not set(ranking) <= rankable:
+        found.append(f"`ranking` is a list, best first and each once, of your new candidates by name and of the earlier entries whose claims are open by ID: {sorted(rankable)}")
+        return found
+    if frozen is not None and (ranking != list(frozen["ranking"]) or names != list(frozen["names"])):
+        found.append("`candidates` and `ranking` stay as your first hand-over of this round froze them: " + json_list(frozen["names"]) + " and " + json_list(frozen["ranking"]))
+    if ranking:
+        found += [f"`{key}` is a text that says something: it is put on record before anything is run" for key in ("why_first", "would_change") if not _text(handed.get(key))]
+    return found
+
+
+def json_list(names: Sequence[str]) -> str:
+    return "[" + ", ".join(f"`{name}`" for name in names) + "]"
+
+
+def verification_refusals(handed: Any, *, item: str | None, callable_of: Mapping[str, str | None]) -> list[str]:
+    """Why the active verification a hand-over asks for is not that of the one item of its ranking that is due; empty when it is.
+
+    ``item``: the item of the ranking that is verified now (the first; the second in a session opened for it), or
+    None when the ranking is empty; ``callable_of``: by ID or name, the entry of the package that implements it.
+    """
+    if not isinstance(handed, Mapping):
+        return []
+    checks = [check for check in handed.get("checks") or () if isinstance(check, Mapping) and check.get("route") != "existing_evidence"]
+    adaptations = handed.get("adaptations") or ()
+    if item is None:
+        return ["with an empty `ranking` nothing is verified actively: `checks` asks for no run and `adaptations` is empty"] if (checks or adaptations) else []
+    entry = callable_of.get(item)
+    if entry is None:
+        return [f"the item verified in this round, `{item}`, needs code: `callable` names the entry of `/work/out/package/` that implements it"]
+    found = [f"check `{check.get('id')}`: every check of this hand-over is about the one item verified in this round, `{item}` (the entry `{entry}`)" for check in checks if check.get("skill") != entry]
+    if not checks:
+        found.append(f"the item verified in this round, `{item}`, is verified by runs: `checks` asks the evaluator for matched cases of the tasks it is meant for (`with_published`: true)")
+    return found
+
+
+def outcome_refusals(handed: Any, *, lost: bool, code_changed: bool, repair_left: bool) -> list[str]:
+    """Why the outcome a return states cannot be taken; empty when it can.
+
+    ``lost``: a copy lost a run the part itself met the registered outcome in; ``code_changed``: the code of the
+    package differs from the code that was tested; ``repair_left``: the one repair of the round is still to make.
+    """
+    if not isinstance(handed, Mapping):
+        return []
+    outcome = handed.get("outcome")
+    if outcome not in OUTCOMES:
+        return [f"`outcome` is one of {list(OUTCOMES)}"]
+    found = []
+    if outcome in OUTCOMES[:2] and lost:
+        found.append(f"`outcome` is `{outcome}`, and a copy lost a run that the part itself completed with both requirements met: the check failed")
+    repair = handed.get("repair") is not None
+    if outcome == "defect":
+        if not repair_left:
+            found.append("`outcome` is `defect`, and the one repair of this round has been made")
+        elif not (code_changed or repair):
+            found.append("`outcome` is `defect`: a defect is repaired, by a change of the code of the item in the package or by `repair` of one task's adapter")
+        elif code_changed and repair:
+            found.append("`outcome` is `defect`: one repair is made, of the code of the package or of one task's adapter, not both")
+    elif code_changed or repair:
+        found.append(f"`outcome` is `{outcome}`: the code of the package and the copies stay as they were tested; a repair goes with the outcome `defect`")
+    return found
+
+
+def package_refusals(*, parent: Mapping[str, str], candidate: Mapping[str, str], reached: Sequence[str], defined: Sequence[str], entries: Sequence[str]) -> list[str]:
+    """Why a package cannot be the next version of a library whose entries are offered with their evidence; empty when it can.
+
+    ``parent`` and ``candidate``: the identity of the code of every function and shared skill of the published
+    version and of the package handed over, by name; ``defined``: every function the package defines; ``reached``:
+    the functions its entries reach; ``entries``: the names it offers (the callable candidates of the frontier that
+    it holds). An entry the library holds is not changed in place, and the package holds what its entries need and
+    no more.
+    """
+    found = [f"`{name}` is an entry the library holds, and its code differs: an entry is not changed in place. Add the changed implementation under a name of its own; the earlier one stays, or is withdrawn by leaving it out"
+             for name in sorted(parent) if name in candidate and candidate[name] != parent[name]]
+    loose = sorted(set(defined) - set(reached))
+    if loose and entries:
+        found.append("the package defines functions that no entry of it reaches: " + ", ".join(f"`{name}`" for name in loose[:12]) + ". Give the package what a caller needs to use an entry, and not more of the program it came from")
+    elif loose:
+        found.append("the package defines functions and offers no entry that reaches them: " + ", ".join(f"`{name}`" for name in loose[:12]))
+    return found
+
+
+def reuse_refusals(handed: Any, *, entries: Sequence[str], calls: Sequence[str], registers: Sequence[str], defines: Sequence[str]) -> list[str]:
+    """Why what a part says it takes from the library cannot be taken; empty when it can.
+
+    ``entries``: the functions and skills the library offers; ``calls``: the functions of the library the part's code
+    calls; ``registers``: the skills of the catalog its declaration registers; ``defines``: the functions the part
+    defines. What is said is checked against the files; an entry the part leaves unused needs no word, and a call
+    the part makes and does not list is recorded by the host all the same.
+    """
+    from friday_agent.transfer_round import REUSE_FILE
+
+    if not isinstance(handed, list) or not all(isinstance(item, Mapping) for item in handed):
+        return [f"`{REUSE_FILE}` is one JSON list of mappings, empty when your part takes nothing from the library"]
+    found = []
+    for index, item in enumerate(handed):
+        name = f"`{REUSE_FILE}`, item {index + 1}"
+        entry = item.get("entry")
+        if entry not in entries:
+            found.append(f"{name}: `entry` is a function or a skill of the library: {sorted(entries)}")
+            continue
+        if item.get("use") not in REUSES:
+            found.append(f"{name}: `use` is one of {list(REUSES)}")
+        elif item["use"] == "called" and entry not in calls and entry not in registers:
+            found.append(f"{name}: `{entry}` is said called, and no code of your part calls it and your declaration does not register it")
+        elif item["use"] == "adapted":
+            if item.get("where") not in defines:
+                found.append(f"{name}: with `adapted`, `where` is the function of your part that you made from `{entry}`")
+            if not _text(item.get("changed")):
+                found.append(f"{name}: with `adapted`, `changed` says what you changed and why")
     return found
 
 
@@ -403,35 +591,241 @@ def trial_reading(*, predicted: Mapping[str, Any] | None, completed: bool, answe
     return {**told, "prediction_held": held, "predicted": {key: predicted.get(key) for key in found}, "found": found, "differs_in": differs}
 
 
-def release_inputs(pairs: Sequence[Mapping[str, Any]], ran: Mapping[str, Sequence[Mapping[str, Any]]]) -> dict[str, Any]:
-    """What the decision rule of the library reads of a candidate's verification (:func:`friday_agent.library.decide`).
+def evidence_of(pairs: Sequence[Mapping[str, Any]], ran: Sequence[Mapping[str, Any]], *, called_by_the_copy: Mapping[str, bool]) -> dict[str, dict[str, Any]]:
+    """What the matched runs of one item's verification show of it, by task: one of :data:`EVIDENCE` with the runs behind it.
 
-    ``pairs``: the matched runs of the candidate's checks, each ``{"task", "start", "parent_ok", "candidate_ok",
-    "runs": {"published", "candidate"}}`` (the part as it runs now with the published version, and the copy adapted to
-    the candidate, from one start; ``ok`` is the registered primary outcome). ``ran``: by entry of the candidate,
-    the runs of adapted copies in which it ran, each ``{"run", "task", "ok"}``. An entry's effect is counted in the
-    runs in which it ran and the run met its primary outcome; its scope is the tasks of those runs.
+    ``pairs``: the matched runs, each ``{"task", "start", "parent_ok", "candidate_ok", "runs": {...}}`` (the part as
+    it runs now, and the copy adapted to the item, from one start; ``ok`` is the registered primary outcome).
+    ``ran``: the runs of copies in which the item ran, each ``{"run", "task", "start", "ok"}``.
+    ``called_by_the_copy``: by task, whether the code of the copy calls or registers the item. In a task: a copy that
+    lost a run the part itself met the outcome in is ``check_failed``; the item ran in a run that met the outcome,
+    and none was lost: ``verified``; a run was made, the copy calls the item, and no record shows it running:
+    ``execution_undetermined``; no run of a copy: ``unverified``.
     """
-    acceptance = [{key: pair.get(key) for key in ("task", "start", "parent_ok", "candidate_ok", "parent_missing", "runs")} for pair in pairs]
-    effects = {entry: sorted(item["run"] for item in runs if item.get("ok")) for entry, runs in ran.items()}
-    scope = {entry: {"tasks_it_ran_in": sorted({item["task"] for item in runs}), "tasks_it_ran_in_with_the_primary_outcome_met": sorted({item["task"] for item in runs if item.get("ok")}),
-                     "runs": sorted(item["run"] for item in runs)} for entry, runs in ran.items()}
-    return {"acceptance": acceptance, "effects": effects, "scope": scope, "required": [{"kind": "acceptance", "task": pair["task"], "start": pair["start"]} for pair in pairs]}
+    told: dict[str, dict[str, Any]] = {}
+    for task in sorted({pair["task"] for pair in pairs}):
+        of_task = [pair for pair in pairs if pair["task"] == task]
+        lost = [pair for pair in of_task if pair.get("parent_ok") and pair.get("candidate_ok") is False]
+        made = [pair for pair in of_task if pair.get("candidate_ok") is not None]
+        ran_ok = [item for item in ran if item["task"] == task and item.get("ok")]
+        if lost:
+            status = EVIDENCE[1]
+        elif ran_ok:
+            status = EVIDENCE[0]
+        elif made and called_by_the_copy.get(task) and not [item for item in ran if item["task"] == task]:
+            status = EVIDENCE[3]
+        elif made:
+            status = EVIDENCE[2]
+        else:
+            status = EVIDENCE[2]
+        told[task] = {"status": status, "starts": sorted({pair["start"] for pair in made}), "runs_it_ran_in": sorted(item["run"] for item in ran if item["task"] == task),
+                      "runs_it_ran_in_with_the_outcome_met": sorted(item["run"] for item in ran_ok), "lost": [{"start": pair["start"], "runs": pair.get("runs")} for pair in lost],
+                      "copy_runs_made": len(made), "the_part_itself_met_the_outcome": sum(1 for pair in of_task if pair.get("parent_ok"))}
+    return told
 
 
-def scope_text(entries: Sequence[Mapping[str, Any]], *, common_file: str) -> str:
-    """``library_scope.md``: the host's record of where each entry of the library has run, for a session that prepares a task.
+def scope_text(entries: Sequence[Mapping[str, Any]]) -> str:
+    """``library_scope.md``: every callable entry of the library with its version, what it depends on, where it came from and its evidence.
 
-    ``entries``: each ``{"name", "is" ("a shared skill of the catalog" or "a function"), "file", "tasks" (the
-    instructions of the tasks it ran in with the primary outcome met), "starts" (how many matched starts), "since"
-    (the version that first held it)}``. Every entry is told by the same rule and in the same words; none is
-    recommended. An empty library says so.
+    For a session that prepares a task. ``entries``: each ``{"name", "is" ("a shared skill of the catalog" or "a
+    function"), "file", "version" (the first characters of the identity of its code), "since" (the version of the
+    library that first held it), "depends_on" (the functions of the library it reaches), "from" (the instruction of
+    the task whose records it was put forward from), "evidence" (by task instruction: ``status``, ``starts``)}``.
+    Every entry is told by the same rule and in the same words; none is recommended, and what was put forward without
+    code is not in it. An empty library says so.
     """
-    lines = ["# Where the entries of this library have run", "", f"Made by the host from its own record of the runs, the same way for every entry. `{common_file}` is no entry: it is the same in every preparation.", ""]
+    lines = ["# What the library holds, and the evidence for it", "", "Made by the host from its own record, the same way for every entry. The evidence of an entry is told task by task, for the", "version of its code that the library holds now.", ""]
     if not entries:
-        return "\n".join([*lines, "The library holds no entry beside the common file.", ""])
+        return "\n".join([*lines, "The library holds no function and no skill yet.", ""])
+    words = {
+        EVIDENCE[0]: "verified: a copy of that task's program adapted to it completed the task with both requirements met wherever the program itself did, and the entry ran in such a run",
+        EVIDENCE[1]: "check failed: a copy of that task's program adapted to it lost a run that the program itself completed with both requirements met",
+        EVIDENCE[2]: "unverified: no run was made to verify it",
+        EVIDENCE[3]: "execution undetermined: a run was made, and its record cannot show whether the entry ran",
+        "used": "used by that task's own program, in runs that completed the task with both requirements met",
+        "used_not_met": "used by that task's own program, in no run that completed the task with both requirements met",
+    }
     for item in sorted(entries, key=lambda entry: (entry["since"], entry["name"])):
-        tasks = "; ".join(f'"{text}"' for text in item["tasks"]) or "none"
-        lines.append(f"- `{item['name']}` ({item['is']}, `{item['file']}`, in the library since version {item['since']}): it has run in {len(item['tasks'])} task(s) of this library's history, "
-                     f"from {item['starts']} start(s) in all, in runs that completed the task and met both requirements. The task(s): {tasks}.")
-    return "\n".join([*lines, "", "A record of where an entry ran says nothing of where else it holds.", ""])
+        depends = ", ".join(f"`{name}`" for name in item.get("depends_on") or ()) or "nothing else of the library"
+        lines.append(f"- `{item['name']}` ({item['is']}, `{item['file']}`): version `{item['version']}`, in the library since {item['since']}. It depends on: {depends}. Put forward from the records of the task \"{item['from']}\".")
+        evidence = item.get("evidence") or {}
+        if not evidence:
+            lines.append(f"  - {words[EVIDENCE[2]]}.")
+        for task, told in evidence.items():
+            starts = f" ({len(told['starts'])} start(s))" if told.get("starts") else ""
+            lines.append(f"  - in the task \"{task}\": {words[told['status']]}{starts}.")
+    return "\n".join([*lines, "", "What is recorded for one task says nothing of another.", ""])
+
+
+# ----------------------------------------------------------------------------------- what a part made from the library
+def _shapes(function: Any) -> list[str]:
+    """Every statement of a function in the order of its source, as its syntax with the function's own names blanked."""
+    import ast
+
+    local = {argument.arg for argument in ast.walk(function.args) if isinstance(argument, ast.arg)}
+    local |= {item.id for item in ast.walk(function) if isinstance(item, ast.Name) and isinstance(item.ctx, ast.Store)}
+
+    class Blank(ast.NodeTransformer):
+        def visit_Name(self, node: ast.Name) -> ast.AST:
+            return ast.copy_location(ast.Name(id="_", ctx=node.ctx), node) if node.id in local else node
+
+        def visit_arg(self, node: ast.arg) -> ast.AST:
+            node.arg = "_"
+            return node
+
+    def flat(body: list[Any]) -> list[str]:
+        told: list[str] = []
+        for item in body:
+            if isinstance(item, ast.If | ast.While):
+                told += [type(item).__name__ + ":" + ast.dump(item.test), *flat(item.body), *flat(item.orelse)]
+            elif isinstance(item, ast.For | ast.AsyncFor):
+                told += ["For:" + ast.dump(item.target) + ast.dump(item.iter), *flat(item.body), *flat(item.orelse)]
+            elif isinstance(item, ast.With | ast.AsyncWith):
+                told += ["With:" + "".join(ast.dump(part) for part in item.items), *flat(item.body)]
+            elif isinstance(item, ast.Try):
+                told += ["Try", *flat(item.body)]
+                for handler in item.handlers:
+                    told += ["Except:" + (ast.dump(handler.type) if handler.type else ""), *flat(handler.body)]
+                told += [*flat(item.orelse), *flat(item.finalbody)]
+            elif isinstance(item, ast.FunctionDef | ast.AsyncFunctionDef | ast.ClassDef):
+                told += flat(item.body)
+            elif isinstance(item, ast.Pass) or (isinstance(item, ast.Expr) and not isinstance(item.value, ast.Call)):
+                continue        # a docstring or a bare value is no statement of work
+            else:
+                told.append(ast.dump(item))
+        return told
+
+    return flat(Blank().visit(ast.parse(ast.unparse(function)).body[0]).body)
+
+
+def derived(program: str, library_sources: Mapping[str, str], *, run: int = COPY_RUN) -> list[dict[str, Any]]:
+    """The functions of a part that hold at least ``run`` consecutive statements of a function of the library, names of its own apart. Static.
+
+    The registered rule of the comparison of round 34, kept: a statement is compared by its syntax after the names a
+    function binds itself are blanked, in the order of the source. It tells that code was made from the library's;
+    it does not tell why, and code written anew to the same end is not found by it.
+    """
+    import ast
+
+    def functions(source: str) -> dict[str, Any]:
+        return {node.name: node for node in ast.walk(ast.parse(source)) if isinstance(node, ast.FunctionDef | ast.AsyncFunctionDef)}
+
+    def longest(first: list[str], second: list[str]) -> int:
+        best, previous = 0, [0] * (len(second) + 1)
+        for a in first:
+            current = [0] * (len(second) + 1)
+            for index, b in enumerate(second, 1):
+                if a == b:
+                    current[index] = previous[index - 1] + 1
+                    best = max(best, current[index])
+            previous = current
+        return best
+
+    found = []
+    own = {name: _shapes(node) for name, node in functions(program).items()}
+    for file, source in sorted(library_sources.items()):
+        for other, node in functions(source).items():
+            theirs = _shapes(node)
+            for name, mine in own.items():
+                alike = longest(mine, theirs)
+                if alike >= run:
+                    found.append({"function_of_the_part": name, "function_of_the_library": other, "file": file, "consecutive_statements_alike": alike, "statements": [len(mine), len(theirs)]})
+    return found
+
+
+def uptake_of(program: str, declaration: Mapping[str, Any], package_dir: Any, *, apart: Sequence[str] = ()) -> dict[str, Any]:
+    """What the code a session handed over takes from the library it was given, read from the source. Static.
+
+    The entries of the catalog its declaration registers; the functions of the library that its program calls and
+    does not define itself, each with the function of the program that calls it and whether a function the
+    declaration names reaches the call (the call resolves to the library's function when the package and the program
+    run as one source); and the functions of the program that hold code made from a function of the library
+    (:func:`derived`). ``apart``: files of the package that are no part of the library (a common file of helpers).
+    """
+    import ast
+
+    from friday_agent import library, skill_package
+
+    tree = ast.parse(program)
+    own = {node.name: node for node in ast.walk(tree) if isinstance(node, ast.FunctionDef | ast.AsyncFunctionDef)}
+    of_package = {name: told for name, told in library.package_functions(package_dir).items() if told["file"] not in apart}
+    shared = sorted(skill_package.shared_entries(package_dir))
+
+    def named(value: Any) -> set[str]:
+        if isinstance(value, str):
+            return {value}
+        if isinstance(value, Mapping):
+            return set().union(*(named(item) for item in value.values())) if value else set()
+        if isinstance(value, list):
+            return set().union(*(named(item) for item in value)) if value else set()
+        return set()
+
+    def calls(node: ast.AST) -> set[str]:
+        return {item.func.id for item in ast.walk(node) if isinstance(item, ast.Call) and isinstance(item.func, ast.Name)}
+
+    def reads(node: ast.AST) -> set[str]:
+        return {item.id for item in ast.walk(node) if isinstance(item, ast.Name)}
+
+    roots = {name for name in named(dict(declaration)) if name in own}
+    reached, frontier = set(roots), list(roots)
+    while frontier:
+        node = own[frontier.pop()]
+        for callee in (calls(node) | reads(node)) & set(own):
+            if callee not in reached:
+                reached.add(callee)
+                frontier.append(callee)
+    functions: dict[str, Any] = {}
+    for name, node in sorted(own.items()):
+        for callee in sorted(calls(node) & set(of_package)):
+            if callee in own:
+                continue
+            told = functions.setdefault(callee, {"file": of_package[callee]["file"], "implementation_sha256": library.function_sha256(package_dir, callee), "called_by": [], "reached_from_the_declaration": False})
+            told["called_by"].append(name)
+            told["reached_from_the_declaration"] = told["reached_from_the_declaration"] or name in reached
+    registered = sorted(str(entry.get(skill_package.SHARED)) for entry in declaration.get("skills", []) if skill_package.SHARED in entry)
+    sources = {file.path: file.text for file in skill_package.load_package(package_dir).files if file.path not in apart}
+    return {"library_holds": {"shared_skills": shared, "functions": sorted(of_package)}, "registered_from_the_catalog": registered, "functions_called": functions,
+            "incorporated": sorted([*registered, *[name for name, told in functions.items() if told["reached_from_the_declaration"]]]), "derived": derived(program, sources)}
+
+
+def frontier_text(entries: Mapping[str, Mapping[str, Any]], *, languages: Mapping[str, str]) -> str:
+    """``frontier.md`` for a session of the Curator: every candidate put forward so far, as the host's record holds it.
+
+    What was predicted of it, its code and versions when it has any, what each task's own program did with it (the
+    host's reading of the source, what the session said, which runs reached it), the evidence for each version in
+    each task, and what earlier sessions of the Curator said of it. It adds no judgement of its own.
+    """
+    lines = ["# The frontier of the library", "", "Every candidate a session of the role that maintains the library has put forward, by its ID, as the host's record holds it.",
+             "Made from the hand-overs, the sources and the public records; it adds no judgement.", ""]
+    if not entries:
+        return "\n".join([*lines, "No candidate has been put forward yet.", ""])
+    for name, entry in sorted(entries.items()):
+        lines += [f"## `{name}`: {entry['name']} ({entry['kind']})", "",
+                  f"Put forward from the records of the task `{entry['task']}` (\"{languages.get(entry['task'], entry['task'])}\"), in session {entry['session']}, with the library at {entry['proposed_with_library']}.", ""]
+        prediction = entry["prediction"]
+        lines += [f"- when a later caller might need it: {prediction['when_needed']}", f"- what it could take over: {prediction['responsibility']}", f"- what the caller would still decide: {prediction['caller_decides']}",
+                  f"- the records the prediction rests on: {', '.join(f'`{run}`' for run in prediction['records']) or 'none'}"]
+        if entry.get("withdrawn"):
+            lines.append(f"- its code was withdrawn from the library with version {entry['withdrawn']['library']} (session {entry['withdrawn']['session']}); the record stays.")
+        if entry.get("callable") is None:
+            lines.append("- code: none. It was put forward as an idea, and no session that prepares a task is given it.")
+        for version in entry.get("versions") or ():
+            depends = ", ".join(f"`{item}`" for item in version["depends_on"]) or "nothing else of the library"
+            lines.append(f"- code: `{version['name']}` ({version['is']}, `{version['file']}`), version `{version['implementation_sha256'][:12]}`, in the library since {version['library']}; it depends on: {depends}")
+        for task, told in sorted((entry.get("evidence") or {}).items()):
+            more = "".join(f"; {key}: {told[key]}" for key in ("outcome", "relied", "confirmed") if told.get(key))
+            lines.append(f"- evidence in `{task}` (version `{str(told.get('version'))[:12]}`): `{told['status']}`, from {len(told.get('starts') or ())} start(s), by {told.get('by')}{more}")
+        for task, told in sorted((entry.get("uses") or {}).items()):
+            said = "; ".join(f"{item.get('use')} in `{item.get('where')}`" + (f" ({item['changed']})" if item.get("changed") else "") for item in told.get("declared") or ()) or "nothing"
+            read = told.get("read") or {}
+            lines.append(f"- what the program of `{task}` (session {told.get('program')}) did with it: its session said: {said}. The host reads from its source: "
+                         + (f"called by {', '.join(f'`{item}`' for item in read['called_by'])}" if read.get("called_by") else "registered from the catalog" if read.get("registered") else "not called")
+                         + ("; code made from it: " + ", ".join(f"`{item['function_of_the_part']}` ({item['consecutive_statements_alike']} statements alike)" for item in read["derived"]) if read.get("derived") else "")
+                         + f". Runs of that program that reached it: {', '.join(f'`{run}`' for run in told.get('runs_reached') or ()) or 'none'}.")
+        for review in entry.get("reviews") or ():
+            lines.append(f"- review after `{review['task']}` (session {review['session']}): need arose: {review['need_arose']}; implementation ran: {review['implementation_ran']}; caller relied: {review['caller_relied']}; "
+                         f"independently confirmed: {review['independently_confirmed']}; {review['why']}" + (f" Not used: {review['non_use']}." if review.get("non_use") else ""))
+        for told in entry.get("rounds") or ():
+            lines.append(f"- in the ranking of `{told['task']}` (session {told['session']}): place {told['place']}" + ("; verified actively" if told.get("verified_actively") else "") + (f"; outcome: {told['outcome']}" if told.get("outcome") else ""))
+        lines.append("")
+    return "\n".join(lines)

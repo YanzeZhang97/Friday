@@ -1710,8 +1710,31 @@ A cycle that does not name the fourth version runs as before; an episode
 still runs a frozen snapshot and calls no model; no version of the
 evaluation changed.
 
+Version 0.42.0 (2026-12-04) is what the user's answer of 2026-12-04
+(PROJECT.md D98) changed before the first task of such a sequence was drawn;
+version 0.41.0 was told to no session:
+
+- **No fixed families**: the first task is drawn from the distinct
+  instructions of the pool and its scene apart; the next task is chosen by
+  likeness along registered dimensions
+  (:data:`friday_agent.sequence.DIMENSIONS`), with the alternatives weighed
+  and what the choice preserves and changes kept on the host.
+- **A cold start**: a library that holds no helper file
+  (:func:`friday_agent.common_package.cold_library`), and a second version
+  of the neutral skeleton, which shows where observations, preconditions,
+  predicted effects, checks and monitoring belong.
+- **The frontier of the library** (:meth:`friday_agent.cycle_core.Core.frontier`):
+  every candidate a Curator puts forward under an ID that stays with it;
+  every callable entry offered to the next Actor with its version, its
+  dependencies, its provenance and its evidence, verified or not
+  (:func:`friday_agent.library.release_offered`); what each later task did
+  with it, as its session said and as the host reads it from the source
+  and the runs; one combined ranking and one item verified actively in a
+  round, with four outcomes, one repair and a conditional fallback; and an
+  entry that is never changed in place.
+
 """
 
-FRAMEWORK_VERSION = "0.41.0"
+FRAMEWORK_VERSION = "0.42.0"
 
 __all__ = ["FRAMEWORK_VERSION"]

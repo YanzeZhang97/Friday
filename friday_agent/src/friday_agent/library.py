@@ -212,6 +212,22 @@ def dependencies(package_dir: Path | str, name: str) -> dict[str, Any]:
     return {"name": name, "is": "shared_skill" if name in entries else "function", "functions_reached": len(reached), **told}
 
 
+def entry_identity(package_dir: Path | str, name: str) -> str:
+    """The identity of the code of one entry of a package, a shared skill or a function (framework 0.42.0); ``KeyError`` when it holds neither."""
+    if name in skill_package.shared_entries(package_dir):
+        return implementation_sha256(package_dir, name)
+    return function_sha256(package_dir, name)
+
+
+def reaches(package_dir: Path | str, name: str) -> list[str]:
+    """The functions of a package that one entry of it reaches, itself included when it is a function (framework 0.42.0). Static."""
+    entries = skill_package.shared_entries(package_dir)
+    if name not in entries and name not in package_functions(package_dir):
+        raise KeyError(name)
+    reached, _top, _told = _identity(package_dir, _entry_functions(entries[name]) if name in entries else [name])
+    return sorted(reached)
+
+
 def implementations(package_dir: Path | str) -> dict[str, str]:
     """:func:`implementation_sha256` of every skill the package shares, by the name of the skill."""
     return {name: implementation_sha256(package_dir, name) for name in sorted(skill_package.shared_entries(package_dir))}
@@ -499,6 +515,26 @@ def settle_candidate(
     record.update(framework_version=FRAMEWORK_VERSION, time=time.time())
     _private(directory / RELEASE_FILE, record)
     return record
+
+
+def release_offered(root: Path | str, *, version: str, parent: str, package_dir: Path | str, label: str, proposed_by: Mapping[str, Any], record: Mapping[str, Any]) -> dict[str, Any]:
+    """Write the next version of a library whose entries are offered with the evidence they have (framework 0.42.0). Written once.
+
+    The user's answer of 2026-12-04 (PROJECT.md D98): "Give the next Actor each verified callable implementation with
+    its exact version, dependencies, provenance, and tested scope ... Make callable but unverified code available
+    for optional use too ... Label its evidence status". Nothing decides here whether an entry is good: the package
+    is the Curator's as it last handed it over, an entry is used only by a task that chooses to, and ``record``
+    holds what the host established of each entry (its version, what it depends on, its provenance, its evidence by
+    task). The existing rule (:func:`settle_candidate`) stays what it is for a library whose versions replace one
+    another for every task that uses them.
+    """
+    root, package_dir = Path(root), Path(package_dir)
+    parent_record = read_version(root, parent)
+    if snapshot_sha256(package_dir) == parent_record["snapshot_sha256"]:
+        raise ValueError("the package is the parent version, byte for byte: no version is written for it")
+    told = {"version": _checked(version), "parent": parent, "decision": "offered_with_its_evidence", "package_label": label, "by": dict(proposed_by), "proposal": None, "checks": None,
+            "evidence": None, "offered": dict(record)}
+    return _write(root / version, package_dir, told)
 
 
 def current(root: Path | str) -> dict[str, Any]:

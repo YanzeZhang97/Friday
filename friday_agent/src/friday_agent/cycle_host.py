@@ -235,6 +235,9 @@ class Cycle(Curation):
         if opened["session"] != session or opened["trigger"] != "new_task":
             raise Refused(f"session {session} is not the open new-task session")
         refusals = self.hand_over_check(session, registered["learning_task"]["plan"])
+        if self.fourth and not refusals:
+            # Framework 0.42.0: what the first program says it takes from the library it was given, when that library offers something.
+            refusals = self.reuse_take(state, session, opened["package"])
         if not refusals:
             # Framework 0.33.0: a new-task session may ask ahead about the runs of what it hands over.
             refusals = self.quality_take(state, session, "actor", names={}, ahead={"session": session})

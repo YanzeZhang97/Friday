@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import json
 from pathlib import Path
 
 import pytest
@@ -9,7 +10,7 @@ import pytest
 from friday_agent import cycle_four, cycle_three, learning_cycle, quality_feedback, quality_principles
 from friday_agent.campaign import load_campaign
 from friday_agent.ledger import UNBOUNDED_TOKENS, LedgerRefusal, UsageLedger
-from friday_agent.transfer_round import ACTOR_HARNESS_VERSIONS, DIAGNOSIS_FILE, LIBRARY_SCOPE_FILE, PRINCIPLES_OF_HARNESS, actor_harness, common_text, eighth_text, friday_text, second_text, sixth_text, as_second
+from friday_agent.transfer_round import ACTOR_HARNESS_VERSIONS, DIAGNOSIS_FILE, LIBRARY_SCOPE_FILE, NEUTRAL_OF_HARNESS, PRINCIPLES_OF_HARNESS, REUSE_FILE, actor_harness, common_text, eighth_text, friday_text, second_text, sixth_text, as_second
 
 CAMPAIGN = load_campaign(Path(__file__).resolve().parents[2] / "configs" / "campaign-w0.yaml")
 LIMITS = {"step_budget": 2000, "settle_steps": 10, "wall_clock_s": 1800.0}
@@ -115,6 +116,44 @@ def test_an_adaptation_of_version_8_says_nothing_of_revisions():
     assert "This is revision" not in text and "adaptation.json" in text and "what the host's evaluator answered about each of these runs" in text
 
 
+def test_a_library_without_a_helper_file_is_told_without_one_and_a_part_says_what_it_takes_from_the_library():
+    common = common_text(language="<instruction>", limits=LIMITS, observation=("agentview.png",), runs=1, allowance_tokens=1_500_000, repair_sessions=1, native_starts=False, guarantee=True, principles=2, asking=quality_feedback.by_rule_text())
+    text = friday_text(common=common, package_files=("README.md", "library.py", "skill_model.json", "package.json"), examples={}, notes=(), perception="P.", harness=8)
+    cold = eighth_text(text, pilot={"phase": "first", "revision": 0, "revisions": 3, "library_scope": True, "cold": True, "reuse": True}, second=False, adaptation=False)
+    assert "common.py" not in cold and "These files are the skill library as it stands for this task." in cold
+    assert "code of your part may call such a function by its name;" in cold
+    assert f"`{REUSE_FILE}`" in cold and "an entry you leave unused needs no word" in cold
+    empty = eighth_text(text, pilot={"phase": "first", "revision": 0, "revisions": 3, "library_scope": True, "cold": True}, second=False, adaptation=False)
+    assert REUSE_FILE not in empty
+    assert NEUTRAL_OF_HARNESS[8] == 2 and NEUTRAL_OF_HARNESS[7] == 1
+
+
+def test_the_cold_library_holds_no_skill_no_function_and_no_helper(tmp_path):
+    from friday_agent import common_package, library, skill_package
+
+    told = common_package.cold_library(tmp_path / "cold")
+    assert told["functions"] == [] and told["shared_skills"] == []
+    assert sorted(path.name for path in (tmp_path / "cold").iterdir()) == ["README.md", "library.py", "package.json", "skill_model.json"]
+    assert library.package_functions(tmp_path / "cold") == {} and skill_package.shared_entries(tmp_path / "cold") == {}
+    assert skill_package.is_assembled(skill_package.assemble(tmp_path / "cold", "def f():\n    return 1\n"))
+
+
+def test_the_second_version_of_the_neutral_skeleton_shows_where_each_part_belongs_and_names_nothing_of_a_scene():
+    from friday_agent import neutral_materials
+
+    files = neutral_materials.files(2)
+    program, model = files["skeleton/program.py"], json.loads(files["skeleton/skill_model.json"])
+    for word in ("OBSERVATION", "PRECONDITION", "PREDICTED EFFECT", "EXECUTION", "CHECK"):
+        assert word in program
+    skill = model["skills"][0]
+    assert (skill["candidates"], skill["conditions"][0]["check"], skill["effects"][0]["predict"], skill["execute"], skill["checks"]["completion"], skill["checks"]["deviation"]) == (
+        "act_candidates", "act_ready", "act_predict", "act_execute", "act_completion", "act_deviation")
+    assert all(f"def {name}(" in program for name in ("observe", "goal_reached", "act_candidates", "act_ready", "act_predict", "act_execute", "act_completion", "act_deviation"))
+    text = " ".join(files[name] for name in ("README.md", "skeleton/program.py", "skeleton/skill_model.json")).lower()
+    assert [word for word in neutral_materials.WORDS_OF_THE_SCENES if word in text.split()] == []
+    assert files["tools.py"] == neutral_materials.files(1)["tools.py"] and neutral_materials.record(1) != neutral_materials.record(2)
+
+
 def test_a_changed_sentence_of_the_earlier_text_is_noticed():
     with pytest.raises(ValueError, match="version 8"):
         eighth_text("a text that holds none of the sentences", pilot={"phase": "first", "revision": 0, "revisions": 3}, second=False, adaptation=False)
@@ -147,23 +186,29 @@ def test_the_proposer_is_told_its_questions_and_what_a_proposal_of_a_trial_carri
     assert '`"retests": its name`' in again and '- `q1`: "Q?" (the run `r1`)' in again
 
 
-def test_the_curator_is_told_its_candidates_the_rule_of_the_library_and_the_one_repair():
-    text = cycle_four.curator_text(_curator(), {"candidates": 3, "second": None, "repair_left": True})
-    assert "zero to 3 candidates" in text and "`candidates`" in text
-    assert "3. **Decision.**" in text and "4. **Scope.**" in text and "Runs for publication" not in text and "Evidence level" not in text
+def test_the_curator_is_told_the_frontier_its_candidates_the_one_item_it_verifies_and_the_one_repair():
+    text = cycle_four.curator_text(_curator(), {"candidates": 3, "earlier": False, "second": None, "repair_left": True})
+    assert "zero to 3 new candidates" in text and "`candidates`" in text and "`ranking`" in text and "`why_first`" in text and f"`{cycle_four.FRONTIER_FILE}`" in text
+    assert "is not changed in place" in text and "verified or not" in text and "`reviews`" not in text
+    assert "3. **What the library holds next.**" in text and "4. **Evidence.**" in text and "Runs for publication" not in text and "Evidence level" not in text
     assert text.startswith("# Maintaining the shared skill library") and cycle_four.TRIGGER_WORDS[cycle_four.CURATOR_TRIGGER] in text
-    back = cycle_four.curator_text(_curator("verification_results", returned=("c1",), limits={"revised_candidate": "awaits_validation"}), {"candidates": 3, "second": None, "repair_left": True})
-    assert "you may repair it once, in one of two ways" in back and '`"repair": {"kind": "adapter", "task": name}`' in back
-    used = cycle_four.curator_text(_curator("verification_results", returned=("c1",), limits={"revised_candidate": "awaits_validation"}), {"candidates": 3, "second": None, "repair_left": False})
-    assert "Its one\nrepair has been made" in used
-    second = cycle_four.curator_text(_curator(cycle_four.SECOND_TRIGGER), {"candidates": 3, "second": "it lost a run", "repair_left": False})
-    assert "did not enter the library: it lost a run." in second
+    later = cycle_four.curator_text(_curator(), {"candidates": 3, "earlier": True, "second": None, "repair_left": True})
+    assert "### What this task did with the earlier entries" in later and "`reviews`" in later
+    back = cycle_four.curator_text(_curator("verification_results", returned=("c1",), limits={"revised_candidate": "awaits_validation"}), {"candidates": 3, "earlier": False, "second": None, "repair_left": True})
+    assert "With the\noutcome `defect` you may repair it once in this round" in back and '`"repair": {"kind": "adapter", "task": name}`' in back and "`attribution_unresolved`" in back
+    used = cycle_four.curator_text(_curator("verification_results", returned=("c1",), limits={"revised_candidate": "awaits_validation"}), {"candidates": 3, "earlier": False, "second": None, "repair_left": False})
+    assert "The one repair\nof this round has been made" in used
+    second = cycle_four.curator_text(_curator(cycle_four.SECOND_TRIGGER), {"candidates": 3, "earlier": False, "second": {"why": "a copy lost a run", "item": "a-check"}, "repair_left": False})
+    assert "did not hold: a copy lost a run. This session is opened for the second\nitem of the same ranking, `a-check`." in second
 
 
 def test_no_text_of_the_fourth_version_names_a_task_a_thing_or_a_skill():
     words = ("bowl", "bottle", "drawer", "cabinet", "plate", "stove", "rim", "pinch", "grasp", "basket", "mug", "microwave")
-    texts = " ".join([cycle_four.PROPOSER_SECTION, cycle_four.PROPOSER_OPEN, cycle_four.CURATOR_SECTION, cycle_four.CURATOR_SECOND, cycle_four.CURATOR_REPAIR, cycle_four.CURATOR_NO_REPAIR, cycle_four.CURATOR_DECISION,
-                      *cycle_four.TRIGGER_WORDS.values(), quality_feedback.by_rule_text(), cycle_four.scope_text((), common_file="common.py")]).lower()
+    from friday_agent import sequence
+    from friday_agent.transfer_round import REUSE_BULLET
+
+    texts = " ".join([cycle_four.PROPOSER_SECTION, cycle_four.PROPOSER_OPEN, cycle_four.CURATOR_SECTION, cycle_four.CURATOR_REVIEWS, cycle_four.CURATOR_SECOND, cycle_four.CURATOR_REPAIR, cycle_four.CURATOR_NO_REPAIR,
+                      cycle_four.CURATOR_DECISION, *cycle_four.TRIGGER_WORDS.values(), quality_feedback.by_rule_text(), cycle_four.scope_text(()), cycle_four.frontier_text({}, languages={}), sequence.CHOICE_TEXT, REUSE_BULLET]).lower()
     assert [word for word in words if word in texts] == []
 
 
@@ -193,22 +238,85 @@ def test_a_proposal_of_a_trial_says_what_it_predicts_and_which_skills_its_questi
     assert cycle_four.proposal_refusals(_proposal(retests="q1"), skills=["place"], open_questions=["q1"]) == []
 
 
-def _candidate(rank: int = 1, **more) -> dict:
-    return {"rank": rank, "name": f"c{rank}", "kind": "operation", "responsibility": "r", "records": ["r1"], "shared": "s", "local": "l", **more}
+def _candidate(name: str = "steady-hold", **more) -> dict:
+    return {"name": name, "kind": "operation", "when_needed": "w", "responsibility": "r", "caller_decides": "c", "records": ["r1"], "callable": "hold_steady", **more}
 
 
-def test_the_candidates_of_a_task_are_ranked_backed_by_records_and_at_most_three():
-    assert cycle_four.candidates_refusals({"decision": "template", "candidates": [_candidate(1), _candidate(2)]}, records=["r1"]) == []
-    assert cycle_four.candidates_refusals({"decision": "retain", "candidates": []}, records=["r1"]) == []
-    assert cycle_four.candidates_refusals({"decision": "retain"}, records=["r1"])
-    assert any("at most 3" in line for line in cycle_four.candidates_refusals({"decision": "template", "candidates": [_candidate(n) for n in range(1, 5)]}, records=["r1"]))
-    assert any("`rank`" in line for line in cycle_four.candidates_refusals({"decision": "template", "candidates": [_candidate(2)]}, records=["r1"]))
-    assert any("no run you were given" in line for line in cycle_four.candidates_refusals({"decision": "template", "candidates": [_candidate(1, records=["r9"])]}, records=["r1"]))
-    assert any("`kind`" in line for line in cycle_four.candidates_refusals({"decision": "template", "candidates": [_candidate(1, kind="a whole policy")]}, records=["r1"]))
-    assert any("lists the candidate its package implements" in line for line in cycle_four.candidates_refusals({"decision": "template", "candidates": []}, records=["r1"]))
-    assert any("`candidates` is empty" in line for line in cycle_four.candidates_refusals({"decision": "retain", "candidates": [_candidate(1)]}, records=["r1"]))
-    # A return may keep the library as it is and leave its candidates listed: the next of them may then be tried.
-    assert cycle_four.candidates_refusals({"decision": "retain", "candidates": [_candidate(1), _candidate(2)], "verdicts": [{"check": "c1"}]}, records=["r1"]) == []
+def _handed(**more) -> dict:
+    return {"decision": "template", "candidates": [_candidate(), _candidate("rest-check", kind="check", callable=None)], "ranking": ["steady-hold"], "why_first": "w", "would_change": "c", **more}
+
+
+def test_new_candidates_say_what_they_predict_and_name_their_code_or_none_and_at_most_three():
+    check = lambda handed, **more: cycle_four.candidates_refusals(handed, records=["r1"], callable_names=["hold_steady"], known={}, **more)  # noqa: E731
+    assert check(_handed()) == []
+    assert check({"decision": "retain", "candidates": [], "ranking": []}) == []
+    assert check({"decision": "retain", "candidates": [_candidate("an-idea", callable=None)], "ranking": []}) == []        # an idea without code is a result as it stands
+    assert check({"decision": "retain"})
+    assert any("at most 3" in line for line in check(_handed(candidates=[_candidate(f"c{n}") for n in range(4)], ranking=[])))
+    assert any("`when_needed`" in line for line in check(_handed(candidates=[_candidate(when_needed=" ")])))
+    assert any("no run you were given" in line for line in check(_handed(candidates=[_candidate(records=["r9"])])))
+    assert any("`kind`" in line for line in check(_handed(candidates=[_candidate(kind="a whole policy")])))
+    assert any("`callable`" in line for line in check(_handed(candidates=[_candidate(callable="not_in_the_package")])))
+    assert any("`name`" in line for line in check(_handed(candidates=[_candidate("Steady Hold")])))
+    assert any("`ranking`" in line for line in check(_handed(ranking=["someone-else"])))
+    assert any("`why_first`" in line for line in check(_handed(why_first=" ")))
+    frozen = {"names": ["steady-hold", "rest-check"], "ranking": ["steady-hold"]}
+    assert check(_handed(), frozen=frozen) == [] and any("stay as your first hand-over" in line for line in check(_handed(ranking=["rest-check", "steady-hold"]), frozen=frozen))
+
+
+def test_earlier_entries_are_reviewed_and_may_be_ranked_by_their_id_without_using_a_new_candidate():
+    known = {"t01-c1": {"open": True, "callable": "hold_steady"}, "t01-c2": {"open": False, "callable": None}}
+    review = {"id": "t01-c1", "need_arose": "yes", "implementation_ran": "no", "caller_relied": "no", "independently_confirmed": "undetermined", "why": "the task wrote its own", "non_use": "open"}
+    check = lambda handed: cycle_four.candidates_refusals(handed, records=["r1"], callable_names=["hold_steady", "other"], known=known)  # noqa: E731
+    handed = _handed(candidates=[_candidate("another", callable="other")], ranking=["t01-c1", "another"], reviews=[review, {**review, "id": "t01-c2"}])
+    assert check(handed) == []
+    assert any("says nothing of the earlier entry `t01-c2`" in line for line in check({**handed, "reviews": [review]}))
+    assert any("`non_use`" in line for line in check({**handed, "reviews": [{**review, "non_use": ""}, {**review, "id": "t01-c2"}]}))
+    assert any("`ranking`" in line for line in check({**handed, "ranking": ["t01-c2"]}))       # an entry whose claims are closed is not ranked again
+    assert any("no other candidate and no earlier entry" in line for line in check({**handed, "candidates": [_candidate("t01-c1")]}))
+
+
+def test_one_item_is_verified_actively_and_every_check_is_about_it():
+    callable_of = {"steady-hold": "hold_steady", "rest-check": None, "t01-c1": "old_entry"}
+    checks = [{"id": "c1", "skill": "hold_steady", "route": "evaluator"}]
+    assert cycle_four.verification_refusals({"checks": checks, "adaptations": [{"task": "t1"}]}, item="steady-hold", callable_of=callable_of) == []
+    assert cycle_four.verification_refusals({"checks": [], "adaptations": []}, item=None, callable_of=callable_of) == []
+    assert cycle_four.verification_refusals({"checks": checks, "adaptations": []}, item=None, callable_of=callable_of)
+    assert any("needs code" in line for line in cycle_four.verification_refusals({"checks": checks}, item="rest-check", callable_of=callable_of))
+    assert any("is about the one item" in line for line in cycle_four.verification_refusals({"checks": [{"id": "c2", "skill": "old_entry", "route": "evaluator"}]}, item="steady-hold", callable_of=callable_of))
+    assert any("is verified by runs" in line for line in cycle_four.verification_refusals({"checks": []}, item="steady-hold", callable_of=callable_of))
+    # A carried entry is verified the same way: a dedicated backtest is the one active verification of its round.
+    assert cycle_four.verification_refusals({"checks": [{"id": "c3", "skill": "old_entry", "route": "evaluator"}]}, item="t01-c1", callable_of=callable_of) == []
+
+
+def test_the_outcome_of_a_return_follows_what_the_runs_show_and_a_repair_goes_with_a_defect():
+    check = lambda outcome, **more: cycle_four.outcome_refusals({"outcome": outcome, **more.pop("handed", {})}, **{"lost": False, "code_changed": False, "repair_left": True, **more})  # noqa: E731
+    assert check("supported") == [] and check("attribution_unresolved") == [] and check("no_supported_repair") == [] and check("no_supported_repair", lost=True) == []
+    assert check("it went well") and check("supported", lost=True) and check("attribution_unresolved", lost=True)
+    assert check("defect", code_changed=True) == [] and check("defect", handed={"repair": {"kind": "adapter", "task": "t1"}}) == []
+    assert any("a defect is repaired" in line for line in check("defect"))
+    assert any("has been made" in line for line in check("defect", code_changed=True, repair_left=False))
+    assert any("not both" in line for line in check("defect", code_changed=True, handed={"repair": {"kind": "adapter", "task": "t1"}}))
+    assert any("stay as they were tested" in line for line in check("supported", code_changed=True))
+
+
+def test_an_entry_is_not_changed_in_place_and_a_package_holds_what_its_entries_need():
+    assert cycle_four.package_refusals(parent={"hold": "a"}, candidate={"hold": "a"}, reached=["hold", "helper", "new_one"], defined=["hold", "helper", "new_one"], entries=["hold", "new_one"]) == []
+    assert cycle_four.package_refusals(parent={"hold": "a"}, candidate={}, reached=["new_one"], defined=["new_one"], entries=["new_one"]) == []      # an entry may be withdrawn by leaving it out
+    assert any("not changed in place" in line for line in cycle_four.package_refusals(parent={"hold": "a"}, candidate={"hold": "b"}, reached=["hold"], defined=["hold"], entries=["hold"]))
+    assert any("no entry of it reaches" in line for line in cycle_four.package_refusals(parent={}, candidate={}, reached=["new_one"], defined=["new_one", "whole_task_program"], entries=["new_one"]))
+    assert cycle_four.package_refusals(parent={}, candidate={}, reached=[], defined=[], entries=[]) == []
+
+
+def test_what_a_part_says_it_takes_from_the_library_is_checked_against_its_files():
+    check = lambda handed: cycle_four.reuse_refusals(handed, entries=["hold", "a_skill"], calls=["hold"], registers=["a_skill"], defines=["place_execute", "my_hold"])  # noqa: E731
+    assert check([]) == []
+    assert check([{"entry": "hold", "use": "called", "where": "place_execute"}, {"entry": "a_skill", "use": "called", "where": "skill_model.json"}]) == []
+    assert check([{"entry": "hold", "use": "adapted", "where": "my_hold", "changed": "holds twice as long, because the thing swings"}]) == []
+    assert check({"entry": "hold"}) and check([{"entry": "not_of_the_library", "use": "called"}]) and check([{"entry": "hold", "use": "looked at"}])
+    assert any("no code of your part calls it" in line for line in cycle_four.reuse_refusals([{"entry": "hold", "use": "called"}], entries=["hold"], calls=[], registers=[], defines=[]))
+    assert any("`where`" in line for line in check([{"entry": "hold", "use": "adapted", "where": "nowhere", "changed": "x"}]))
+    assert any("`changed`" in line for line in check([{"entry": "hold", "use": "adapted", "where": "my_hold"}]))
 
 
 def test_a_return_reads_reliance_and_confirmation_for_every_copy_that_ran_and_may_leave_them_undetermined():
@@ -248,31 +356,59 @@ def test_a_trial_says_whether_the_prediction_held_and_whether_the_question_is_st
     assert undetermined["prediction_held"] is None
 
 
-def test_the_matched_runs_of_a_candidate_are_what_the_librarys_rule_reads():
-    from friday_agent import library
-
-    pairs = [{"task": "t12", "start": "d51", "parent_ok": True, "candidate_ok": True, "parent_missing": False, "runs": {"published": "p1", "candidate": "c1"}}]
-    told = cycle_four.release_inputs(pairs, {"hold": [{"run": "c1", "task": "t12", "start": "d51", "ok": True}]})
-    assert told["effects"] == {"hold": ["c1"]} and told["scope"]["hold"]["tasks_it_ran_in_with_the_primary_outcome_met"] == ["t12"]
-    decide = lambda inputs: library.decide(identical=False, static_refusals=[], acceptance=inputs["acceptance"], regression=[], effects=inputs["effects"], required=inputs["required"])["decision"]  # noqa: E731
-    assert decide(told) == "publish"
-    lost = cycle_four.release_inputs([{**pairs[0], "candidate_ok": False}], {"hold": [{"run": "c1", "task": "t12", "start": "d51", "ok": False}]})
-    assert decide(lost) == "reject"
-    never_ran = cycle_four.release_inputs(pairs, {"hold": []})
-    assert decide(never_ran) == "keep_as_candidate"
-    missing = cycle_four.release_inputs([{**pairs[0], "candidate_ok": None, "runs": {"published": "p1", "candidate": None}}], {"hold": []})
-    assert decide(missing) == "keep_as_candidate"
-    assert decide(cycle_four.release_inputs([], {})) == "keep_as_candidate"
+def test_what_the_runs_show_of_an_item_is_recorded_by_task_and_stays_with_the_version():
+    pair = {"task": "t1", "start": "d51", "parent_ok": True, "candidate_ok": True, "runs": {"published": "p1", "candidate": "c1"}}
+    ran = [{"run": "c1", "task": "t1", "start": "d51", "ok": True}]
+    assert cycle_four.evidence_of([pair], ran, called_by_the_copy={"t1": True})["t1"]["status"] == "verified"
+    assert cycle_four.evidence_of([{**pair, "candidate_ok": False}], [{**ran[0], "ok": False}], called_by_the_copy={"t1": True})["t1"]["status"] == "check_failed"
+    # A run was made and the record cannot show the entry running (a function that calls no tool): undetermined, not failed.
+    assert cycle_four.evidence_of([pair], [], called_by_the_copy={"t1": True})["t1"]["status"] == "execution_undetermined"
+    assert cycle_four.evidence_of([pair], [], called_by_the_copy={"t1": False})["t1"]["status"] == "unverified"
+    assert cycle_four.evidence_of([{**pair, "candidate_ok": None}], [], called_by_the_copy={"t1": True})["t1"]["status"] == "unverified"
+    two = cycle_four.evidence_of([pair, {**pair, "task": "t2", "candidate_ok": False, "runs": {"published": "p2", "candidate": "c2"}}], ran, called_by_the_copy={"t1": True, "t2": True})
+    assert (two["t1"]["status"], two["t2"]["status"]) == ("verified", "check_failed") and two["t2"]["lost"][0]["start"] == "d51"
+    # A run both the part and the copy fail decides nothing.
+    assert cycle_four.evidence_of([{**pair, "parent_ok": False, "candidate_ok": False}], [], called_by_the_copy={"t1": False})["t1"]["status"] == "unverified"
 
 
-def test_the_record_of_scope_tells_every_entry_the_same_way_and_an_empty_library_as_empty():
-    assert "holds no entry beside the common file" in cycle_four.scope_text((), common_file="common.py")
-    text = cycle_four.scope_text([{"name": "hold", "is": "a function", "file": "steady.py", "tasks": ["Put the thing there"], "starts": 2, "since": "L1"}], common_file="common.py")
-    assert '`hold` (a function, `steady.py`, in the library since version L1): it has run in 1 task(s)' in text and '"Put the thing there"' in text
-    assert "says nothing of where else it holds" in text
+def test_the_record_given_to_a_preparation_tells_every_callable_entry_the_same_way_and_an_empty_library_as_empty():
+    assert "holds no function and no skill yet" in cycle_four.scope_text(())
+    entries = [
+        {"name": "hold", "is": "a function", "file": "steady.py", "version": "abc123def456", "since": "L1", "depends_on": ["helper"], "from": "Put the thing there", "evidence": {"Put the thing there": {"status": "verified", "starts": ["d51", "d52"]}}},
+        {"name": "rest", "is": "a function", "file": "steady.py", "version": "999999999999", "since": "L1", "depends_on": [], "from": "Put the thing there", "evidence": {}},
+    ]
+    text = cycle_four.scope_text(entries)
+    assert "`hold` (a function, `steady.py`): version `abc123def456`, in the library since L1. It depends on: `helper`." in text and "verified:" in text and "(2 start(s))" in text
+    assert "`rest` (a function, `steady.py`)" in text and "unverified: no run was made to verify it" in text and "nothing else of the library" in text
+    assert "says nothing of another" in text and "recommend" not in text
+
+
+def test_code_made_from_the_library_is_found_by_its_statements_and_code_written_anew_is_not():
+    library_source = "def hold(steps):\n    a = start(steps)\n    b = middle(a)\n    c = finish(b)\n    d = settle(c)\n    e = report(d)\n    return e\n"
+    copied = "def my_hold(n, extra):\n    x = start(n)\n    y = middle(x)\n    z = finish(y)\n    w = settle(z)\n    v = report(w)\n    more(extra)\n    return v\n"
+    anew = "def my_hold(n):\n    for _ in range(n):\n        wait()\n    return True\n"
+    found = cycle_four.derived(copied, {"steady.py": library_source})
+    assert [(item["function_of_the_part"], item["function_of_the_library"], item["consecutive_statements_alike"] >= 5) for item in found] == [("my_hold", "hold", True)]
+    assert cycle_four.derived(anew, {"steady.py": library_source}) == []
+
+
+def test_the_frontier_is_told_to_the_curator_with_ideas_code_uses_and_evidence():
+    entries = {
+        "t01-c1": {"id": "t01-c1", "name": "steady-hold", "kind": "operation", "task": "t01", "session": "0101", "proposed_with_library": "L0", "prediction": {"when_needed": "w", "responsibility": "r", "caller_decides": "c", "records": ["r1"]},
+                   "callable": "hold", "versions": [{"library": "L1", "name": "hold", "file": "steady.py", "is": "a function", "implementation_sha256": "a" * 64, "depends_on": []}],
+                   "evidence": {"t01": {"status": "verified", "starts": ["d51"], "version": "a" * 64, "by": "a copy", "outcome": "supported", "relied": "yes", "confirmed": "undetermined"}},
+                   "uses": {"t02": {"program": "0202", "declared": [{"entry": "hold", "use": "called", "where": "place_execute"}], "read": {"called_by": ["place_execute"], "registered": False, "derived": []}, "runs_reached": ["x1"]}},
+                   "reviews": [], "rounds": [{"task": "t01", "session": "0101", "place": 1, "verified_actively": True, "outcome": "supported"}], "withdrawn": None},
+        "t01-c2": {"id": "t01-c2", "name": "rest-check", "kind": "check", "task": "t01", "session": "0101", "proposed_with_library": "L0", "prediction": {"when_needed": "w", "responsibility": "r", "caller_decides": "c", "records": ["r1"]},
+                   "callable": None, "versions": [], "evidence": {}, "uses": {}, "reviews": [], "rounds": [], "withdrawn": None},
+    }
+    text = cycle_four.frontier_text(entries, languages={"t01": "Put the thing there"})
+    assert "## `t01-c1`: steady-hold (operation)" in text and "version `aaaaaaaaaaaa`" in text and "`verified`" in text and "called by `place_execute`" in text and "`x1`" in text
+    assert "code: none. It was put forward as an idea" in text and "No candidate has been put forward yet." in cycle_four.frontier_text({}, languages={})
 
 
 def test_the_record_of_the_fourth_version_holds_the_users_numbers():
     record = cycle_four.record()
     assert record["limits"] == {"first_revisions": 3, "questions": 2, "challenge_revisions": 2, "candidates": 3, "repairs": 1, "retests_of_an_open_question": 1, "corrections_of_a_refused_hand_over": 1}
+    assert record["outcomes"] == ["supported", "attribution_unresolved", "defect", "no_supported_repair"] and record["evidence"] == ["verified", "check_failed", "unverified", "execution_undetermined"]
     assert set(cycle_four.TRIGGER_WORDS) <= set(learning_cycle.CURATOR_TRIGGERS)

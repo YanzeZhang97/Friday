@@ -1,0 +1,51 @@
+{
+ "name": "skeleton",
+ "required_inputs": [
+  "robot.joint_positions"
+ ],
+ "feature_pipeline": [],
+ "target_binding": {
+  "kind": "none"
+ },
+ "validity_and_freshness": {
+  "max_age_s": 0.2
+ },
+ "window_and_conditions": {},
+ "check_schedule": {
+  "every_n_steps": 5,
+  "deadline_s": null,
+  "confirm_hold_steps": null
+ },
+ "progress_window_steps": 5,
+ "recovery_map": {},
+ "parameter_sources": {
+  "target_binding": {
+   "origin": "actor",
+   "ref": "notes.md"
+  },
+  "window_and_conditions": {
+   "origin": "actor",
+   "ref": "notes.md"
+  },
+  "validity_and_freshness.max_age_s": {
+   "origin": "actor",
+   "ref": "notes.md"
+  },
+  "check_schedule.every_n_steps": {
+   "origin": "actor",
+   "ref": "notes.md"
+  },
+  "progress_window_steps": {
+   "origin": "actor",
+   "ref": "notes.md"
+  }
+ },
+ "api_and_code_versions": {
+  "friday_agent": "<the framework version monitor_guide.md names>"
+ },
+ "evidence_refs": [],
+ "counterexamples": [],
+ "validation_status": {
+  "state": "unvalidated"
+ }
+}

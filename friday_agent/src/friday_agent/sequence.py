@@ -11,31 +11,44 @@ The user's instruction of 2026-12-03 (PROJECT.md D97; in full in ``docs/agents/a
     session and keep it host-side so it cannot steer the Actor toward a particular skill. ... Start the learned
     library empty. ... Carry experience to each fresh Actor through the library produced by this pilot."
 
+The user's answer of 2026-12-04 (PROJECT.md D98; in full in ``docs/agents/agent-b.md``, B-0170) replaced the fixed
+families: "Please use **task similarity** to choose the three-task sequence. Tasks can be close in different ways, so
+we do not need to partition LIBERO-90 into fixed families. Before the first draw, record the dimensions Friday will use
+to compare tasks ... Draw the first task uniformly from all distinct LIBERO-90 instructions using a fixed, recorded seed
+and stable ordering. Count an identical instruction repeated across scenes once. When a selected instruction has
+multiple benchmark task IDs, choose its scene instance by a separate, preregistered seeded draw. After each of the
+first two tasks, freeze the current library and let Friday choose the next distinct instruction. **Prefer a task that
+preserves something meaningful from the work so far while changing something worth testing.** ... Before the next Actor
+session, record which alternatives Friday considered, what the chosen task preserves and changes, and why Friday chose
+it. Keep that reasoning host-side."
+
 What is here, on the CPU and without a model call of its own:
 
 - **The pool** (:func:`pool`): every task of a registered pool of the benchmark, from its own definition files, with
   the instruction the robot is told and the scene the benchmark names it by.
-- **The families** (:func:`families`, :func:`eligible`): by a registered rule, fixed before anything is run. The rule
-  ``scene`` takes the benchmark's own grouping: the tasks that are set in one scene. A family is eligible when it holds
-  at least three tasks whose instructions differ.
-- **The draw** (:func:`draw`): the first task, from the eligible tasks in the order of their numbers, by a digest of
-  the registered seed. The same seed and the same pool give the same task on any machine.
+- **The first task** (:func:`distinct_instructions`, :func:`draw`): drawn uniformly from the distinct instructions of
+  the pool in the order of their text, by a digest of a registered seed; an instruction that several tasks share
+  counts once, and its scene is drawn apart, by a second registered seed. The same seeds and the same pool give the
+  same task on any machine. No family is defined: a rule that groups the tasks (:func:`families`) is kept for a
+  registration that names one, and a sequence does not need one.
+- **The dimensions of a comparison** (:data:`DIMENSIONS`): what two tasks are compared by, registered before the
+  first draw and told to the session that chooses.
 - **The order** (:class:`Sequence`): each task is one cycle of the fourth version of the cycle's harness
   (:mod:`friday_agent.cycle_four`), registered by a fixed rule from the sequence's own registration, the host's sheet
   of the task and the library as it stands (:meth:`Sequence.cycle_registration`). After a task the library is frozen as
-  it is (a version is written once) and the boundary is put on record: the library before and after, what the task's
-  fresh Actor took from the library it was given and what its runs executed of it (:meth:`Sequence.boundary`). The
-  next task is chosen by a session of the role that maintains the library, from the instructions of the tasks of the
-  family that are left, the frozen library and the development history (:meth:`Sequence.choice_prepare`,
-  :meth:`Sequence.choice_take`). Its reason is kept on the host: the preparation of the next task is given the task and
-  the library, and its workspace is scanned for the sentences of the reason before a session starts.
+  it is (a version is written once), and the boundary is put on record with the frontier of the library as it then
+  stands: what the task's fresh Actor took from the library it was given and what its runs executed of it
+  (:meth:`Sequence.boundary`). The next task is chosen by a session of the role that maintains the library, from the
+  instructions and scenes of the tasks that are left, the frozen library and the development history
+  (:meth:`Sequence.choice_prepare`, :meth:`Sequence.choice_take`). The alternatives it weighed, what its choice
+  preserves and changes, and why, are kept on the host: the preparation of the next task is given the task, its scene
+  and the library, and its workspace is scanned for the sentences of the choice before a session starts.
 
 Nothing here names a task, a thing or a skill.
 """
 
 from __future__ import annotations
 
-import ast
 import hashlib
 import json
 import re
@@ -46,9 +59,19 @@ from pathlib import Path
 from typing import Any
 
 import friday_agent
-from friday_agent import development, learning_cycle, library, skill_package
+from friday_agent import development, learning_cycle, library
 
 FAMILY_RULES = ("scene",)
+# What two tasks are compared by, in the user's words (2026-12-04): registered before the first draw, told to the session
+# that chooses the next task, and weighed by that session; no number weighs them and no ranking of all pairs is made.
+DIMENSIONS = (
+    "the requested goal relation or final state",
+    "the object being manipulated",
+    "the functional role of the target or fixture",
+    "any additional outcome explicitly required",
+    "the scene",
+)
+PREFERENCE = "Prefer a task that preserves something meaningful from the work so far while changing something worth testing."
 DISTINCT_TASKS = 3      # "a family containing at least three distinct tasks"
 TASKS = 3               # "a three-task pilot"
 CHOICE_FILE = "next_task.json"
@@ -61,32 +84,51 @@ REASON_SENTENCE_LENGTH = 60   # a sentence of a reason of at least this length m
 
 CHOICE_TEXT = """# Choosing the next task
 
-Friday learns a sequence of tasks of one family, one after another, with one skill library. A later task is prepared
-with the library as it is published then: the session that prepares it is given the library and decides from that
-what to use. You maintain that library. It is frozen now as version `{version}`, and you choose which task of the
-family is learned next.
+Friday learns a sequence of tasks, one after another, with one skill library. A later task is prepared with the
+library as it stands then: the session that prepares it is given the task, a look at its scene and the library, and
+decides for itself what to use. You maintain that library. It is frozen now as version `{version}`, and you choose
+which task is learned next.
 
 ## What you are given
 
-- `library/`: version `{version}`, as published, and `library_scope.md`, the host's record of where each of its
-  entries has run.
+- `library/`: version `{version}`, as it stands, and `library_scope.md`, what a session that prepares a task is told
+  of each of its entries.
+- `frontier.md`: every candidate put forward for the library so far, with what was predicted of it, its code and
+  versions, what each task did with it, and the evidence for it.
 - `history.md`: the development history of the task(s) learned so far: the versions of each part, every development
   run on record with the scene it began from, every question put to a trial and what became of it, and every candidate
-  of the library with the host's decision.
-- `tasks.md`: the tasks of the family that have not been learned, each with the instruction the robot is told. They
-  are set in the scene the earlier task(s) were set in.
+  of the library with what became of it.
+- `tasks.md`: the task(s) learned so far, and every task of the benchmark's pool whose instruction has not been
+  learned, each with the instruction the robot is told and the scene the benchmark sets it in.
+
+## How tasks are compared
+
+Tasks can be close in different ways. Compare them by:
+
+{dimensions}
+
+A short comparison in words is enough: no weights, and no ranking of every pair. In the user's words:
+
+> {preference}
+
+Which likeness matters is yours to decide, in the light of what the development so far has shown. With two tasks
+learned, consider both. If the tasks that are left are all rather distant from the work so far, say so and choose
+all the same.
 
 ## What you hand over
 
 Write `/work/out/{file}`, one JSON object:
 
-- `task`: the name of one task of `tasks.md`.
-- `reason`: why this task next, in a few sentences.
-- `expects`: what of the library, if anything, you expect the session that prepares that task to find of use, or
-  `"nothing"`.
+- `task`: the name of one task of `tasks.md` whose instruction has not been learned.
+- `alternatives`: the other tasks you weighed, at least one, each `{{"task": name, "preserves": what it would keep of
+  the work so far, "changes": what it would change, "why_not": why you did not choose it}}`.
+- `preserves`: what the task you chose keeps of the work so far.
+- `changes`: what it changes that is worth testing.
+- `reason`: why you chose it, in a few sentences.
+- `limitation` (may be left out): what limits the choice, for instance that the tasks that are left are distant.
 
-Your choice is yours: nothing here says which task is the better one. What you write is kept on the host. The session
-that prepares the task is told the task and is given the library, and nothing of your reason or of what you expect.
+What you write is kept on the host. The session that prepares the task is told the task and is given a look at its
+scene and the library, and nothing of your comparison or your reasons.
 
 This session may use {allowance:,} tokens; a session that reaches that is stopped, and what `/work/out` holds then is
 what is taken.
@@ -166,6 +208,23 @@ def draw(candidates: Listed[int], seed: int) -> int:
     return ordered[int(hashlib.sha256(f"friday sequence draw | {int(seed)}".encode()).hexdigest(), 16) % len(ordered)]
 
 
+def distinct_instructions(tasks: Listed[Mapping[str, Any]]) -> dict[str, list[int]]:
+    """The distinct instructions of a pool, in the order of their text, each with the numbers of the tasks that share it (in order)."""
+    found: dict[str, list[int]] = {}
+    for task in sorted(tasks, key=lambda item: item["id"]):
+        found.setdefault(task["language"], []).append(task["id"])
+    return dict(sorted(found.items()))
+
+
+def first_task(tasks: Listed[Mapping[str, Any]], *, seed: int, instance_seed: int) -> dict[str, Any]:
+    """The first task of a sequence: an instruction drawn uniformly from the distinct ones, and its scene drawn apart when several tasks share it."""
+    listed = distinct_instructions(tasks)
+    instructions = list(listed)
+    instruction = instructions[draw(range(len(instructions)), seed)]
+    ids = listed[instruction]
+    return {"instruction": instruction, "instructions": len(instructions), "tasks_with_it": list(ids), "task_id": ids[0] if len(ids) == 1 else draw(ids, instance_seed), "instance_drawn": len(ids) > 1}
+
+
 def task_name(task_id: int) -> str:
     """The name a task of a pool has in a sequence's records: a letter and its number, which says nothing of what the task is."""
     return f"t{int(task_id):02d}"
@@ -173,12 +232,20 @@ def task_name(task_id: int) -> str:
 
 # ----------------------------------------------------------------------------------- the choice of the next task
 def choice_text(*, version: str, allowance_tokens: int) -> str:
-    return CHOICE_TEXT.format(version=version, file=CHOICE_FILE, allowance=int(allowance_tokens))
+    return CHOICE_TEXT.format(version=version, file=CHOICE_FILE, allowance=int(allowance_tokens), dimensions="\n".join(f"- {line};" for line in DIMENSIONS).rstrip(";") + ".", preference=PREFERENCE)
 
 
-def tasks_text(left: Listed[Mapping[str, Any]]) -> str:
-    lines = ["# The tasks of the family that have not been learned", "", "Each with the instruction the robot is told. The order is the order of their names and says nothing else.", ""]
-    lines += [f'- `{task_name(task["id"])}`: "{task["language"]}"' for task in sorted(left, key=lambda item: item["id"])]
+def tasks_text(left: Listed[Mapping[str, Any]], learned: Listed[Mapping[str, Any]] = ()) -> str:
+    """``tasks.md``: the tasks learned so far and every task whose instruction has not been learned, each with its instruction and its scene."""
+    lines = ["# The tasks", "", "## Learned so far, in order", ""]
+    lines += [f'- `{task_name(task["id"])}`: "{task["language"]}" (scene `{task["scene"]}`)' for task in learned] or ["- (none)"]
+    lines += ["", "## Not learned", "", "Every task of the pool whose instruction has not been learned, by instruction; an instruction that the benchmark sets in several scenes is one task in each.",
+              "The order is the order of the instructions' text and says nothing else.", ""]
+    by: dict[str, list[Mapping[str, Any]]] = {}
+    for task in sorted(left, key=lambda item: item["id"]):
+        by.setdefault(task["language"], []).append(task)
+    for language, tasks in sorted(by.items()):
+        lines.append(f'- "{language}": ' + ", ".join(f'`{task_name(task["id"])}` (scene `{task["scene"]}`)' for task in tasks))
     return "\n".join([*lines, ""])
 
 
@@ -188,69 +255,31 @@ def choice_refusals(handed: Any, *, left: Listed[str]) -> list[str]:
         return [f"`{CHOICE_FILE}` is one JSON object"]
     found = []
     if handed.get("task") not in left:
-        found.append(f"`task` is one of the tasks of `tasks.md`: {sorted(left)}")
-    found += [f"`{key}` is a text that says something" for key in ("reason", "expects") if not isinstance(handed.get(key), str) or not handed[key].strip()]
+        found.append("`task` is the name of one task of `tasks.md` whose instruction has not been learned")
+    found += [f"`{key}` is a text that says something" for key in ("preserves", "changes", "reason") if not isinstance(handed.get(key), str) or not handed[key].strip()]
+    weighed = handed.get("alternatives")
+    if not isinstance(weighed, list) or not weighed or not all(isinstance(item, Mapping) for item in weighed):
+        return [*found, "`alternatives` lists the other tasks you weighed, at least one, each `{task, preserves, changes, why_not}`"]
+    for index, item in enumerate(weighed):
+        if item.get("task") not in left or item.get("task") == handed.get("task"):
+            found.append(f"alternative {index + 1}: `task` is another task of `tasks.md` whose instruction has not been learned")
+        found += [f"alternative {index + 1}: `{key}` is a text that says something" for key in ("preserves", "changes", "why_not") if not isinstance(item.get(key), str) or not item[key].strip()]
+    if "limitation" in handed and (not isinstance(handed["limitation"], str) or not handed["limitation"].strip()):
+        found.append("`limitation`, when given, is a text that says something")
     return found
 
 
 def reason_words(handed: Mapping[str, Any]) -> list[str]:
-    """The sentences of a choice's reason and expectation that may be in no file of a later Actor's workspace."""
+    """The sentences of a choice (what it preserves and changes, its reason, its limitation, what it says of each alternative) that may be in no file of a later Actor's workspace."""
+    texts = [str(handed.get(key) or "") for key in ("preserves", "changes", "reason", "limitation")]
+    for item in handed.get("alternatives") or ():
+        texts += [str(item.get(key) or "") for key in ("preserves", "changes", "why_not")] if isinstance(item, Mapping) else []
     found = []
-    for key in ("reason", "expects"):
-        for sentence in _SENTENCE.split(" ".join(str(handed.get(key) or "").split())):
-            if len(sentence) >= REASON_SENTENCE_LENGTH:
+    for text in texts:
+        for sentence in _SENTENCE.split(" ".join(text.split())):
+            if len(sentence) >= REASON_SENTENCE_LENGTH and sentence not in found:
                 found.append(sentence)
     return found
-
-
-# ----------------------------------------------------------------------------------- what a first program took from its library
-def uptake_of(program: str, declaration: Mapping[str, Any], package_dir: Path | str, *, common_file: str) -> dict[str, Any]:
-    """What the code a session handed over takes from the library it was given, read from the source. Static.
-
-    The entries of the catalog its declaration registers, and the functions of the library (the common file apart)
-    that its program calls and does not define itself: for each, the function of the program that calls it and whether
-    that function is one the declaration names or one such a function reaches. The call resolves to the library's
-    function when the package and the program run as one source.
-    """
-    tree = ast.parse(program)
-    own = {node.name: node for node in ast.walk(tree) if isinstance(node, ast.FunctionDef | ast.AsyncFunctionDef)}
-    of_package = {name: told for name, told in library.package_functions(package_dir).items() if told["file"] != common_file}
-    shared = sorted(skill_package.shared_entries(package_dir))
-
-    def named(value: Any) -> set[str]:
-        if isinstance(value, str):
-            return {value}
-        if isinstance(value, Mapping):
-            return set().union(*(named(item) for item in value.values())) if value else set()
-        if isinstance(value, list):
-            return set().union(*(named(item) for item in value)) if value else set()
-        return set()
-
-    def calls(node: ast.AST) -> set[str]:
-        return {item.func.id for item in ast.walk(node) if isinstance(item, ast.Call) and isinstance(item.func, ast.Name)}
-
-    def reads(node: ast.AST) -> set[str]:
-        return {item.id for item in ast.walk(node) if isinstance(item, ast.Name)}
-
-    roots = {name for name in named(dict(declaration)) if name in own}
-    reached, frontier = set(roots), list(roots)
-    while frontier:
-        node = own[frontier.pop()]
-        for callee in (calls(node) | reads(node)) & set(own):
-            if callee not in reached:
-                reached.add(callee)
-                frontier.append(callee)
-    functions: dict[str, Any] = {}
-    for name, node in sorted(own.items()):
-        for callee in sorted(calls(node) & set(of_package)):
-            if callee in own:
-                continue
-            told = functions.setdefault(callee, {"file": of_package[callee]["file"], "implementation_sha256": library.function_sha256(package_dir, callee), "called_by": [], "reached_from_the_declaration": False})
-            told["called_by"].append(name)
-            told["reached_from_the_declaration"] = told["reached_from_the_declaration"] or name in reached
-    registered = sorted(str(entry.get(skill_package.SHARED)) for entry in declaration.get("skills", []) if skill_package.SHARED in entry)
-    return {"library_holds": {"shared_skills": shared, "functions": sorted(of_package)}, "registered_from_the_catalog": registered, "functions_called": functions,
-            "incorporated": sorted([*registered, *[name for name, told in functions.items() if told["reached_from_the_declaration"]]])}
 
 
 # ----------------------------------------------------------------------------------- the sequence on the host
@@ -311,35 +340,33 @@ class Sequence:
 
     # ------------------------------------------------------------------------------- opening: the pool, the families, the draw, the empty library
     def open(self) -> dict[str, Any]:
-        """Write the first state of the sequence: the pool, the families by the registered rule, the draw of the first task, the empty library. Done once (CPU)."""
+        """Write the first state of the sequence: the pool, the registered dimensions of a comparison, the draw of the first task, the empty library. Done once (CPU)."""
         registered = self.reg()
         if (self.dir / STATE_FILE).exists():
             raise Refused("this sequence is open: its state is on record")
         tasks = pool(registered["suite"])
         if hashlib.sha256(json.dumps(tasks, sort_keys=True).encode("utf-8")).hexdigest() != registered["pool"]["sha256"]:
             raise Refused("the pool of the benchmark is not the pool that was registered")
-        found = families(tasks, registered["family_rule"])
-        allowed = eligible(found, tasks, at_least=int(registered.get("distinct_tasks", DISTINCT_TASKS)))
-        candidates = sorted(task for ids in allowed.values() for task in ids)
-        seed = int(registered["draw"]["seed"])
-        first = draw(candidates, seed)
-        chosen = next(task for task in tasks if task["id"] == first)
-        family = chosen["scene"]
+        if list(registered["comparison"]["dimensions"]) != list(DIMENSIONS):
+            raise Refused("the dimensions tasks are compared by are not the registered ones")
+        drawn = first_task(tasks, seed=int(registered["draw"]["seed"]), instance_seed=int(registered["draw"]["instance_seed"]))
+        chosen = next(task for task in tasks if task["id"] == drawn["task_id"])
         record = library.read_version(self.library, registered["initial_library"]["version"])
-        if record["shared_skills"] or record["snapshot_sha256"] != registered["initial_library"]["snapshot_sha256"]:
-            raise Refused("the library the sequence starts with is not the registered empty one")
+        if record["shared_skills"] or record["snapshot_sha256"] != registered["initial_library"]["snapshot_sha256"] or library.package_functions(self.library / registered["initial_library"]["version"] / library.PACKAGE_DIR):
+            raise Refused("the library the sequence starts with is not the registered empty one: it shares a skill or defines a function")
         self.dir.mkdir(parents=True, exist_ok=True, mode=0o700)
         state = {
-            "family": family, "family_tasks": allowed[family], "tasks": [], "library": [registered["initial_library"]["version"]],
-            "packages": {registered["initial_library"]["version"]: registered["initial_library"]["label"]}, "choices": [], "next": {"task_id": first, "chosen_by": "the registered draw", "words": []},
+            "tasks": [], "library": [registered["initial_library"]["version"]], "packages": {registered["initial_library"]["version"]: registered["initial_library"]["label"]}, "choices": [],
+            "next": {"task_id": drawn["task_id"], "chosen_by": "the registered draw", "words": []},
         }
         self.save(state)
         self.log("opened", chosen_by="host", registration=str(self.registration), pool={"suite": registered["suite"], "tasks": len(tasks), "sha256": registered["pool"]["sha256"]},
-                 family_rule=registered["family_rule"], families={name: len(ids) for name, ids in found.items()}, eligible_families=sorted(allowed), eligible_tasks=len(candidates),
-                 library=registered["initial_library"])
-        self.log("first_task_drawn", chosen_by="rule", seed=seed, seed_rule=registered["draw"]["rule"], candidates=len(candidates), task_id=first, task=task_name(first), family=family, family_tasks=allowed[family],
-                 rule="friday_agent.sequence.draw: the eligible tasks in the order of their numbers, by a digest of the seed")
-        return {"family": family, "family_tasks": allowed[family], "first": {"task_id": first, "task": task_name(first), "language": chosen["language"], "plan": chosen["plan"]}}
+                 dimensions=list(DIMENSIONS), preference=PREFERENCE, library=registered["initial_library"], what="the dimensions of a comparison are on record before the first draw; no family is defined")
+        self.log("first_task_drawn", chosen_by="rule", seed=int(registered["draw"]["seed"]), instance_seed=int(registered["draw"]["instance_seed"]), seed_rule=registered["draw"]["rule"], distinct_instructions=drawn["instructions"],
+                 instruction=drawn["instruction"], tasks_with_it=drawn["tasks_with_it"], instance_drawn=drawn["instance_drawn"], task_id=drawn["task_id"], task=task_name(drawn["task_id"]), scene=chosen["scene"],
+                 rule="friday_agent.sequence.first_task: uniformly from the distinct instructions in the order of their text; the scene of an instruction that several tasks share by a second seed")
+        return {"first": {"task_id": drawn["task_id"], "task": task_name(drawn["task_id"]), "language": chosen["language"], "scene": chosen["scene"], "plan": chosen["plan"]},
+                "distinct_instructions": drawn["instructions"], "tasks_with_the_instruction": drawn["tasks_with_it"], "instance_drawn": drawn["instance_drawn"]}
 
     # ------------------------------------------------------------------------------- the registration of a task's cycle
     def sheet(self, name: str) -> dict[str, Any]:
@@ -448,16 +475,15 @@ class Sequence:
 
     # ------------------------------------------------------------------------------- the boundary after a task
     def boundary(self) -> dict[str, Any]:
-        """Put the boundary after the task whose cycle has stopped on record: the library before and after, and what the task's first program took from its library (CPU).
+        """Put the boundary after the task whose cycle has stopped on record: the library before and after, the frontier as it then stands, and what the task's programs took from the library (CPU).
 
-        The library is frozen as it is: a version is written once and read back against its digest. The uptake is
-        read in two ways that are kept apart: from the source of the first program that ran (what it registers from
-        the catalog, which functions of the library it calls), and from the public records of its runs (which of
-        those were executed, with the library's own code on the call stack). The entries of the library that ran in
-        runs of this task which met the registered outcome are added to the host's record of scope, told as runs of
-        the task's own program.
+        The library is frozen as it is: a version is written once and read back against its digest. What the task's
+        own programs took from the library they were given is read once more (:meth:`Curation.frontier_uses`: from
+        the source, from what the sessions said, and from the public records of the task's own runs) and entered into
+        the frontier, which is then copied as it stands, once, for this boundary: "Freeze this record before the next
+        Actor session."
         """
-        from friday_agent.common_package import COMMON_FILE
+        from friday_agent import cycle_four
 
         state = self.load()
         entry = next((item for item in state["tasks"] if item["boundary"] is None), None)
@@ -476,57 +502,52 @@ class Sequence:
         after = told["published"]
         record = library.read_version(self.library, after)
         before_dir = self.library / entry["library_before"] / library.PACKAGE_DIR
-        parts = [part for part in [(told.get("snapshots") or {}).get("first_part"), *told.get("parts_before", []), told.get("part")] if part]
         first_part = (told.get("snapshots") or {}).get("first_part")
-        uptake: dict[str, Any] = {"first_program": first_part, "read": None, "executed": {}}
-        if first_part is not None:
-            out = cycle.out_dir(first_part)
-            uptake["read"] = uptake_of((out / "program.py").read_text(encoding="utf-8"), json.loads((out / "skill_model.json").read_text(encoding="utf-8")), before_dir, common_file=COMMON_FILE)
-        # What ran of the library in the runs of this task's own programs (not of copies adapted for the Curator's checks).
-        ran: dict[str, list[dict[str, Any]]] = {}
-        shared = sorted(skill_package.shared_entries(before_dir))
-        functions = sorted(name for name, of in library.package_functions(before_dir).items() if of["file"] != COMMON_FILE)
-        own_runs = [run for run, info in told["runs"].items() if info["valid"] and info["task"] == entry["name"] and info["session"] in parts and info["kind"] in ("baseline", "test", "trial")]
-        traces = cycle.traces(told, own_runs) if own_runs else {}
-        for run in own_runs:
-            info = told["runs"][run]
-            ok = bool(cycle.primary(run, entry["name"])["ok"])
-            for name in shared:
-                if (traces[run]["skills"].get(name) or {}).get("executed", 0) > 0:
-                    ran.setdefault(name, []).append({"run": run, "task": entry["name"], "start": info["case"], "ok": ok, "program": info["session"], "how": "the task's own program, prepared with the library as it was published"})
-            for name in functions:
-                use = cycle.function_use(run, info, name)
-                if use.get("tool_calls", 0) > 0:
-                    ran.setdefault(name, []).append({"run": run, "task": entry["name"], "start": info["case"], "ok": ok, "program": info["session"], "tool_calls": use["tool_calls"], "control_steps": use["control_steps"],
-                                                     "implementation_sha256": use["implementation_sha256"], "how": "the task's own program, prepared with the library as it was published"})
-        uptake["executed"] = ran
-        if ran and after == entry["library_before"]:
-            cycle.scope_enter(told, version=after, package_dir=before_dir, ran=ran)
-        elif ran:
-            cycle.scope_enter(told, version=entry["library_before"], package_dir=before_dir, ran=ran)
+        uptake: dict[str, Any] = {"first_program": first_part, "program": told.get("part"), "read": None, "read_of_the_program_that_runs": None, "executed": {}}
+        for key, part in (("read", first_part), ("read_of_the_program_that_runs", told.get("part"))):
+            if part is not None:
+                out = cycle.out_dir(part)
+                uptake[key] = cycle_four.uptake_of((out / "program.py").read_text(encoding="utf-8"), json.loads((out / "skill_model.json").read_text(encoding="utf-8")), before_dir)
+        # The uses of the entries the task was given, with the runs that reached them, as the frontier holds them from here on.
+        with_library_before = {**told, "published": entry["library_before"]}
+        uptake["executed"] = cycle.frontier_uses(with_library_before) if told.get("part") is not None else {}
+        frontier = cycle.frontier()
+        (self.dir / "frontier").mkdir(exist_ok=True)
+        frozen = self.dir / "frontier" / f"after-{entry['number']}-{entry['name']}.json"
+        if frozen.exists():
+            raise Refused(f"{frozen.name} exists: the frontier at a boundary is written once")
+        frozen.write_text(json.dumps(frontier, indent=1, sort_keys=True), encoding="utf-8")
+        frozen.chmod(0o400)
         entry.update(
             part=told.get("part"), first_frozen=first.get("frozen"), stopped_at=first.get("stopped"), library_after=after,
             boundary={"time": time.time(), "library_before": entry["library_before"], "library_after": after, "library_after_snapshot_sha256": record["snapshot_sha256"], "decision": (told.get("settled") or {}).get("decision"),
-                      "settled": book.get("settled") or [], "questions": len(book.get("questions") or ()), "uptake": uptake},
+                      "settled": book.get("settled") or [], "round": book.get("round"), "questions": len(book.get("questions") or ()), "uptake": uptake,
+                      "frontier": {"file": str(frozen), "sha256": hashlib.sha256(frozen.read_bytes()).hexdigest(), "entries": sorted(frontier["entries"])}},
         )
         if after not in state["library"]:
             state["library"].append(after)
         state["packages"] = dict(told["packages"])
         self.save(state)
         self.log("boundary", chosen_by="host", task=entry["name"], number=entry["number"], library_before=entry["library_before"], library_after=after, first_frozen=first.get("frozen"), stopped_at=first.get("stopped"),
-                 candidates=[{key: item.get(key) for key in ("candidate", "of_the_curators_candidates", "decision", "version")} for item in book.get("settled") or ()],
-                 uptake={"first_program": first_part, "incorporated": (uptake["read"] or {}).get("incorporated"), "executed": {name: len(runs) for name, runs in ran.items()}})
+                 frontier={"file": frozen.name, "sha256": entry["boundary"]["frontier"]["sha256"], "entries": sorted(frontier["entries"])},
+                 uptake={"first_program": first_part, "incorporated_by_the_first_program": (uptake["read"] or {}).get("incorporated"), "derived_by_the_first_program": len((uptake["read"] or {}).get("derived") or ()),
+                         "executed": uptake["executed"]})
         return {"task": entry["name"], "library_before": entry["library_before"], "library_after": after, "first_frozen": bool(first.get("frozen")), "stopped_at": first.get("stopped"),
-                "uptake": {"incorporated": (uptake["read"] or {}).get("incorporated"), "executed": {name: len(runs) for name, runs in ran.items()}}}
+                "frontier": sorted(frontier["entries"]), "uptake": {"incorporated": (uptake["read"] or {}).get("incorporated"), "executed": uptake["executed"]}}
 
     # ------------------------------------------------------------------------------- the choice of the next task
     def left(self, state: Mapping[str, Any]) -> list[dict[str, Any]]:
-        """The tasks of the family that have not been learned and whose instruction differs from every learned one."""
+        """Every task of the pool whose instruction differs from every learned one."""
         registered = self.reg()
-        tasks = {task["id"]: task for task in pool(registered["suite"])}
-        done = {item["task_id"] for item in state["tasks"]}
-        said = {tasks[task]["language"] for task in done}
-        return [tasks[task] for task in state["family_tasks"] if task not in done and tasks[task]["language"] not in said]
+        tasks = pool(registered["suite"])
+        by_id = {task["id"]: task for task in tasks}
+        said = {by_id[item["task_id"]]["language"] for item in state["tasks"]}
+        return [task for task in tasks if task["language"] not in said]
+
+    def learned(self, state: Mapping[str, Any]) -> list[dict[str, Any]]:
+        registered = self.reg()
+        by_id = {task["id"]: task for task in pool(registered["suite"])}
+        return [by_id[item["task_id"]] for item in state["tasks"]]
 
     def choice_due(self, state: Mapping[str, Any]) -> bool:
         registered = self.reg()
@@ -547,15 +568,18 @@ class Sequence:
         version = state["library"][-1]
         left = self.left(state)
         if not left:
-            raise Refused("no task of the family is left whose instruction differs from the learned ones")
+            raise Refused("no task is left whose instruction differs from the learned ones")
         places = self.where()
         workspace, session_dir = development._workspace(places, session), development._session_dir(places, session)
         workspace.mkdir(parents=True, exist_ok=False, mode=0o700)
         (workspace / "out").mkdir(mode=0o700)
         shutil.copytree(self.library / version / library.PACKAGE_DIR, workspace / "library")
+        from friday_agent import cycle_four
+
         (workspace / LIBRARY_SCOPE_FILE).write_text(cycle.scope_text({**told, "published": version}), encoding="utf-8")
+        (workspace / cycle_four.FRONTIER_FILE).write_text(cycle_four.frontier_text(cycle.frontier()["entries"], languages={item["name"]: item["language"] for item in state["tasks"]}), encoding="utf-8")
         (workspace / "history.md").write_text(cycle.history(told)["text"], encoding="utf-8")
-        (workspace / "tasks.md").write_text(tasks_text(left), encoding="utf-8")
+        (workspace / "tasks.md").write_text(tasks_text(left, self.learned(state)), encoding="utf-8")
         allowance = int(registered["terms"]["allowances_tokens"]["choice"])
         text = choice_text(version=version, allowance_tokens=allowance)
         if corrects:
@@ -612,19 +636,21 @@ class Sequence:
             return {"session": session, "refusals": refusals}
         (self.dir / "choices" / f"{session}.host.json").write_text(json.dumps(handed, indent=1), encoding="utf-8")
         task_id = int(handed["task"][1:])
-        state["choices"].append({"session": session, "after": opened["after"], "task": handed["task"], "left": opened["left"], "reason": handed["reason"], "expects": handed["expects"], "time": time.time()})
+        state["choices"].append({"session": session, "after": opened["after"], "task": handed["task"], "left": len(opened["left"]), "alternatives": [dict(item) for item in handed["alternatives"]], "preserves": handed["preserves"],
+                                 "changes": handed["changes"], "reason": handed["reason"], "limitation": handed.get("limitation"), "time": time.time()})
         state["next"] = {"task_id": task_id, "chosen_by": f"curator:{session}", "words": reason_words(handed)}
         state["open_choice"] = None
         state.pop("last_refused_choice", None)
         self.save(state)
-        self.log("next_task_chosen", chosen_by=f"curator:{session}", session=session, after=opened["after"], task=handed["task"], left=opened["left"], reason=handed["reason"], expects=handed["expects"],
+        self.log("next_task_chosen", chosen_by=f"curator:{session}", session=session, after=opened["after"], task=handed["task"], left=len(opened["left"]), alternatives=[dict(item) for item in handed["alternatives"]],
+                 preserves=handed["preserves"], changes=handed["changes"], reason=handed["reason"], limitation=handed.get("limitation"),
                  what="recorded before the next Actor session; kept on the host, and scanned for in the workspace of every later Actor session of the task")
         return {"session": session, "task": handed["task"], "refusals": []}
 
     # ------------------------------------------------------------------------------- reading
     def status(self) -> dict[str, Any]:
         state = self.load()
-        told = {"family": state["family"], "library": state["library"], "next": {key: state["next"][key] for key in ("task_id", "chosen_by")} if state.get("next") else None, "open_choice": state.get("open_choice"),
+        told = {"library": state["library"], "next": {key: state["next"][key] for key in ("task_id", "chosen_by")} if state.get("next") else None, "open_choice": state.get("open_choice"),
                 "choice_due": self.choice_due(state), "tasks": []}
         for entry in state["tasks"]:
             item = {key: entry.get(key) for key in ("number", "name", "tag", "library_before", "library_after", "part", "stopped_at")}
@@ -651,7 +677,7 @@ def main(arguments: Listed[str] | None = None) -> int:
     options = parser.parse_args(arguments)
     made = Sequence(options.registration, root=options.run_root, config=options.config_dir, ledger=options.ledger, tools=options.tools, world=options.world)
     step = getattr(made, options.step, None)
-    if step is None or options.step.startswith("_") or options.step in ("reg", "where", "load", "save", "log", "entries", "cycle_of", "sheet", "left", "choice_due"):
+    if step is None or options.step.startswith("_") or options.step in ("reg", "where", "load", "save", "log", "entries", "cycle_of", "sheet", "left", "learned", "choice_due"):
         parser.error(f"{options.step} is no step of a sequence")
     try:
         told = step(*options.arguments)

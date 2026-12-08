@@ -2433,6 +2433,10 @@ STEPS = (
     # and the retest of a repaired adapter; and the host's record of where each entry of the library has run.
     "first_program_judged", "first_program_frozen", "first_program_stopped", "question_recorded", "trial_read", "question_open", "diagnosis_recorded",
     "candidates_recorded", "repair_recorded", "retest_planned", "retest_run", "candidate_archived", "scope_recorded", "second_candidate_due",
+    # Framework 0.42.0, the frontier of a library whose entries are offered with their evidence: the ranking a Curator freezes
+    # before anything is verified, its reviews of earlier entries, the outcome it states of a round's verification, what the
+    # host records of an entry from the runs, the version that is offered next, and what a part says it takes from the library.
+    "ranking_frozen", "reviews_recorded", "outcome_recorded", "evidence_recorded", "library_offered", "reuse_recorded", "uses_read",
 )
 
 
@@ -3025,9 +3029,10 @@ def prepare_curator(
             shutil.rmtree(workspace)
             raise ValueError("the fourth version of the cycle's harness builds on the third")
         text = cycle_four.curator_text(text, fourth)
+        (workspace / cycle_four.FRONTIER_FILE).write_text(str(fourth["frontier"]), encoding="utf-8")
         if fourth.get("library_scope") is not None:
             (workspace / LIBRARY_SCOPE_FILE).write_text(str(fourth["library_scope"]), encoding="utf-8")
-            text = cycle_four._before(text, "- `invocations.md`:", f"- `{LIBRARY_SCOPE_FILE}`: the host's record of where each entry of the published library has run, as a session that\n  prepares a task is given it.\n", what="the record of scope")
+            text = cycle_four._before(text, "- `invocations.md`:", f"- `{LIBRARY_SCOPE_FILE}`: what a session that prepares a task is given of the published library: every callable entry\n  with its version, what it depends on, where it came from and its evidence.\n", what="the record of scope")
     (workspace / "task.md").write_text(text, encoding="utf-8")
     found = leaks(workspace, forbidden)
     if found:
@@ -3057,7 +3062,8 @@ def prepare_curator(
     if consolidation:
         told.update(consolidation_asked={task: sorted(runs) for task, runs in consolidation.items()})
     if fourth is not None:
-        told.update(cycle_harness=4, fourth={key: value for key, value in fourth.items() if key != "library_scope"}, library_scope_given=fourth.get("library_scope") is not None)
+        told.update(cycle_harness=4, fourth={key: value for key, value in fourth.items() if key not in ("library_scope", "frontier")}, library_scope_given=fourth.get("library_scope") is not None,
+                    frontier_sha256=hashlib.sha256(str(fourth["frontier"]).encode("utf-8")).hexdigest())
     _private_json(session_dir / "handover.json", told)
     return told
 

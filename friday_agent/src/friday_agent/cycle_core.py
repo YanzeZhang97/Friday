@@ -73,6 +73,13 @@ def _sha(path: Path) -> str:
     return hashlib.sha256(path.read_bytes()).hexdigest()
 
 
+def _functions_of(source: str) -> list[str]:
+    """The names of the functions a source defines (framework 0.42.0)."""
+    import ast
+
+    return [node.name for node in ast.walk(ast.parse(source)) if isinstance(node, ast.FunctionDef | ast.AsyncFunctionDef)]
+
+
 class Core:
     """The places, the registration and the state of one cycle, and the steps up to the Actor's hand-over."""
 
@@ -209,7 +216,7 @@ class Core:
         """The book of the fourth version in the state of a cycle: the first program, the questions, the candidates and the repair."""
         return state.setdefault("pilot", {
             "first": {"revisions": 0, "corrected": False, "frozen": None, "stopped": None}, "challenge": {"revisions": 0, "corrected": False, "tests_judged": []},
-            "questions": [], "candidates": [], "repair": None, "settled": [], "second_due": None,
+            "questions": [], "candidates": [], "round": None, "repair": None, "settled": [], "second_due": None,
         })
 
     @property
@@ -1054,29 +1061,84 @@ class Core:
         (self.cycle / "scope").mkdir(exist_ok=True)
         path = self.cycle / "scope" / f"{state['published']}.md"
         path.write_text(self.scope_text(state), encoding="utf-8")
+        if not adaptation and self.offered(state):
+            told.append("--reuse")      # framework 0.42.0: the library offers a callable entry, and the session says what its part takes from it
         return [*told, "--library-scope", str(path)]
 
-    def scope_record(self) -> dict[str, Any]:
-        """The host's record of where each entry of the library has run (``scope.json`` beside the versions); empty for a library without one."""
-        path = self.library / "scope.json"
-        return json.loads(path.read_text(encoding="utf-8")) if path.is_file() else {}
+    # ------------------------------------------------------------------------------- the frontier of the library (framework 0.42.0)
+    def frontier(self) -> dict[str, Any]:
+        """The host's record of every candidate put forward for the library (``frontier.json`` beside the versions); empty for a library without one.
+
+        The user's answer of 2026-12-04 (PROJECT.md D98): "maintain a **Skill Transfer Frontier** that records what
+        the Curator predicts could transfer, what later Actors actually use or change, and what the evidence supports
+        for each version in each task." One entry for each candidate, under an ID that stays with it.
+        """
+        path = self.library / "frontier.json"
+        return json.loads(path.read_text(encoding="utf-8")) if path.is_file() else {"entries": {}}
+
+    def frontier_save(self, told: Mapping[str, Any]) -> None:
+        path = self.library / "frontier.json"
+        temporary = path.with_suffix(".tmp")
+        temporary.write_text(json.dumps(told, indent=1, sort_keys=True), encoding="utf-8")
+        temporary.replace(path)
+
+    def offered(self, state: Mapping[str, Any]) -> dict[str, str]:
+        """The callable entries the published version offers: the name of each function or shared skill to the ID of its entry of the frontier."""
+        package = self.published_dir(state)
+        names = {*skill_package.shared_entries(package), *library.package_functions(package)}
+        return {entry["callable"]: key for key, entry in sorted(self.frontier()["entries"].items()) if entry.get("callable") in names and not entry.get("withdrawn")}
 
     def scope_text(self, state: Mapping[str, Any]) -> str:
-        """``library_scope.md`` for the published version: every entry it holds, by the host's record of the runs (:func:`friday_agent.cycle_four.scope_text`)."""
+        """``library_scope.md`` for the published version: every callable entry with its version, what it depends on, where it came from and its evidence (:func:`friday_agent.cycle_four.scope_text`)."""
         from friday_agent import cycle_four
-        from friday_agent.common_package import COMMON_FILE
 
         package = self.published_dir(state)
-        record = self.scope_record()
-        shared = skill_package.shared_entries(package)
-        functions = library.package_functions(package)
-        entries = []
-        for name, told in sorted(record.items()):
-            if name not in shared and name not in functions:
-                continue    # an entry a later version withdrew
-            entries.append({"name": name, "is": "a shared skill of the catalog" if name in shared else "a function", "file": told.get("file") or (functions.get(name) or {}).get("file") or "skill_model.json",
-                            "since": told["since"], "tasks": [item["language"] for item in told["tasks"].values()], "starts": sum(len(item["starts"]) for item in told["tasks"].values())})
-        return cycle_four.scope_text(entries, common_file=COMMON_FILE)
+        entries = self.frontier()["entries"]
+        shared, functions = skill_package.shared_entries(package), library.package_functions(package)
+        language = {key: entry["language"] for key, entry in entries.items()}
+        of_task = {entry["task"]: entry["language"] for entry in entries.values()} | {name: task["language"] for name, task in self.reg()["tasks"].items()}
+        told = []
+        for name, key in sorted(self.offered(state).items()):
+            entry = entries[key]
+            version = library.entry_identity(package, name)
+            since = next((item["library"] for item in entry.get("versions") or () if item["implementation_sha256"] == version), state["published"])
+            evidence: dict[str, Any] = {}
+            for task, found in sorted((entry.get("evidence") or {}).items()):
+                if found.get("version") == version:
+                    evidence[of_task.get(task, task)] = {"status": found["status"], "starts": found.get("starts") or []}
+            for task, use in sorted((entry.get("uses") or {}).items()):
+                if use.get("version") == version and use.get("runs_reached") and of_task.get(task, task) not in evidence:
+                    evidence[of_task.get(task, task)] = {"status": "used" if use.get("ok_runs") else "used_not_met", "starts": use.get("starts") or []}
+            told.append({"name": name, "is": "a shared skill of the catalog" if name in shared else "a function", "file": (functions.get(name) or {}).get("file") or "skill_model.json", "version": version[:12], "since": since,
+                         "depends_on": [item for item in library.reaches(package, name) if item != name], "from": language[key], "evidence": evidence})
+        return cycle_four.scope_text(told)
+
+    def reuse_take(self, state: Mapping[str, Any], session: str, package_label: str) -> list[str]:
+        """Read what a part says it takes from the library (``reuse.json``) and check it against its files; refusals as texts about the file, empty when it is taken.
+
+        Asked of a session only when the library it was given offers a callable entry. What is said is put on record
+        with what the host reads from the source itself, which is recorded whether the session listed it or not.
+        """
+        from friday_agent import cycle_four
+        from friday_agent.transfer_round import REUSE_FILE
+
+        if not (self.handover(session).get("pilot") or {}).get("reuse_record"):
+            return []
+        out, package = self.out_dir(session), self.package_dir(package_label)
+        handed, unread = learning_cycle.read_hand_over(out, REUSE_FILE)
+        if unread:
+            return list(unread)
+        program = (out / "program.py").read_text(encoding="utf-8")
+        declaration = json.loads((out / "skill_model.json").read_text(encoding="utf-8"))
+        read = cycle_four.uptake_of(program, declaration, package)
+        defines = sorted(name for name in _functions_of(program))
+        entries = sorted({*skill_package.shared_entries(package), *library.package_functions(package)})
+        refusals = cycle_four.reuse_refusals(handed, entries=entries, calls=sorted(read["functions_called"]), registers=read["registered_from_the_catalog"], defines=defines)
+        if not refusals:
+            self.log().add("reuse_recorded", chosen_by=f"actor:{session}", session=session, package=package_label, said=[dict(item) for item in handed],
+                           read={"functions_called": {name: told["called_by"] for name, told in read["functions_called"].items()}, "registered_from_the_catalog": read["registered_from_the_catalog"],
+                                 "derived": read["derived"], "incorporated": read["incorporated"]})
+        return refusals
 
     def status(self) -> dict[str, Any]:
         state = self.load()
@@ -1986,6 +2048,8 @@ echo "$(date '+%T') {name} done"
             handed_diagnosis, unread = learning_cycle.read_hand_over(out, DIAGNOSIS_FILE)
             last = self.exports(list(known.values()))
             refusals = unread or cycle_four.diagnosis_refusals(handed_diagnosis, runs={handed_as: last[run] for handed_as, run in known.items()})
+        if self.fourth and not refusals and not adaptation:
+            refusals = self.reuse_take(state, session, opened["package"])
         if not refusals:
             refusals = self.quality_take(state, session, "actor", names=known, ahead={"session": session})
         if refusals:

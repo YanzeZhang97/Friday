@@ -20,6 +20,11 @@ from pathlib import Path
 from typing import Any
 
 VERSION = 1
+# Version 2 (framework 0.42.0; the user's answer of 2026-12-04, PROJECT.md D98: "The skeleton should show where observations,
+# preconditions, predicted effects, checks, and monitoring belong. It should fit an opening or switching task as well as a
+# placement task."): the same examples of the public tools, and a skeleton that declares one placeholder skill with a
+# condition, a predicted effect and the checks after it. Version 1 stays what every earlier preparation was given.
+VERSIONS = (1, 2)
 FILES = ("README.md", "tools.py", "skeleton/program.py", "skeleton/skill_model.json", "skeleton/monitor.py", "skeleton/monitor_spec.json")
 # The families of public tools, each with the function of ``tools.py`` that is its example.
 FAMILIES: Mapping[str, tuple[str, tuple[str, ...]]] = {
@@ -61,13 +66,15 @@ NUMBERS_IN_THE_TOOL_EXAMPLES: Mapping[float, str] = {
 }
 
 
-def root() -> Path:
-    return Path(__file__).resolve().parents[2] / "materials" / f"neutral-{VERSION}" / "examples"
+def root(version: int = VERSION) -> Path:
+    if version not in VERSIONS:
+        raise ValueError(f"the neutral materials have the versions {VERSIONS}")
+    return Path(__file__).resolve().parents[2] / "materials" / f"neutral-{version}" / "examples"
 
 
-def files() -> dict[str, str]:
-    """The registered files, by their path below ``examples/``."""
-    return {name: (root() / name).read_text(encoding="utf-8") for name in FILES}
+def files(version: int = VERSION) -> dict[str, str]:
+    """The registered files of one version, by their path below ``examples/``."""
+    return {name: (root(version) / name).read_text(encoding="utf-8") for name in FILES}
 
 
 def digest(given: Mapping[str, str]) -> str:
@@ -79,15 +86,15 @@ def digest(given: Mapping[str, str]) -> str:
     return told.hexdigest()
 
 
-def record() -> dict[str, Any]:
-    given = files()
-    return {"version": VERSION, "files": {name: hashlib.sha256(text.encode("utf-8")).hexdigest() for name, text in given.items()}, "sha256": digest(given)}
+def record(version: int = VERSION) -> dict[str, Any]:
+    given = files(version)
+    return {"version": version, "files": {name: hashlib.sha256(text.encode("utf-8")).hexdigest() for name, text in given.items()}, "sha256": digest(given)}
 
 
-def write(target: Path | str) -> list[str]:
-    """Copy the files into ``target`` (the ``examples`` directory of a workspace); return their paths below it."""
+def write(target: Path | str, version: int = VERSION) -> list[str]:
+    """Copy the files of one version into ``target`` (the ``examples`` directory of a workspace); return their paths below it."""
     target = Path(target)
-    for name, text in files().items():
+    for name, text in files(version).items():
         path = target / name
         path.parent.mkdir(parents=True, exist_ok=True)
         path.write_text(text, encoding="utf-8")

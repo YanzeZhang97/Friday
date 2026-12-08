@@ -7,7 +7,7 @@ from pathlib import Path
 
 import pytest
 
-from friday_agent import sequence
+from friday_agent import cycle_four, sequence
 from friday_agent.libero_episode import POOLS, pool_plan_name, pool_seeds
 
 NAMES = [
@@ -61,18 +61,44 @@ def test_the_draw_is_the_same_for_the_same_seed_whatever_the_order_and_a_seed_is
         sequence.draw([], 1)
 
 
-def test_a_choice_names_a_task_that_is_left_and_its_reason_stays_out_of_later_workspaces():
-    handed = {"task": "t07", "reason": "It is set in the same scene and asks for the same kind of placement as the task before it, which the library now covers in part. Short.", "expects": "nothing"}
+def test_the_first_task_is_drawn_from_the_distinct_instructions_and_its_scene_apart(tmp_path):
+    same = ("LIVING_ROOM_SCENE1_take_the_second", "LIVING_ROOM_SCENE1_take_the_third")
+    tasks = _pool(tmp_path, same=same)
+    listed = sequence.distinct_instructions(tasks)
+    assert list(listed) == sorted(listed) and len(listed) == len(NAMES) - 2 and len(listed["take the first"]) == 3
+    drawn = sequence.first_task(tasks, seed=11, instance_seed=12)
+    assert drawn == sequence.first_task(list(reversed(tasks)), seed=11, instance_seed=12) and drawn["instructions"] == len(listed)
+    assert drawn["task_id"] in listed[drawn["instruction"]] and drawn["instance_drawn"] == (len(listed[drawn["instruction"]]) > 1)
+    # Every distinct instruction can be drawn, and an instruction that several tasks share counts once.
+    seen = {sequence.first_task(tasks, seed=seed, instance_seed=1)["instruction"] for seed in range(300)}
+    assert seen == set(listed)
+    seed = next(seed for seed in range(300) if sequence.first_task(tasks, seed=seed, instance_seed=1)["instruction"] == "take the first")
+    assert {sequence.first_task(tasks, seed=seed, instance_seed=other)["task_id"] for other in range(60)} == set(listed["take the first"])
+
+
+def test_the_dimensions_of_a_comparison_are_the_users_and_the_choice_is_told_them():
+    assert sequence.DIMENSIONS == ("the requested goal relation or final state", "the object being manipulated", "the functional role of the target or fixture", "any additional outcome explicitly required", "the scene")
+    text = sequence.choice_text(version="L1", allowance_tokens=400_000)
+    assert all(line in text for line in sequence.DIMENSIONS) and sequence.PREFERENCE in text and "`L1`" in text and "nothing of your comparison or your reasons" in text and "400,000" in text
+    assert "family" not in text
+
+
+def test_a_choice_names_a_task_that_is_left_what_it_preserves_and_changes_and_the_alternatives_it_weighed():
+    handed = {"task": "t07", "preserves": "the thing that is handled and how it is taken, which the work so far has done twice from two starts.", "changes": "where it is set down.",
+              "reason": "It keeps the taking and changes the destination, so that what the library holds of the taking is put to a use it was not written for.",
+              "alternatives": [{"task": "t06", "preserves": "the scene", "changes": "everything the robot does", "why_not": "nothing of the work so far would be asked of it"}]}
     assert sequence.choice_refusals(handed, left=["t06", "t07"]) == []
     assert sequence.choice_refusals({**handed, "task": "t01"}, left=["t06", "t07"])
-    assert sequence.choice_refusals({**handed, "reason": " "}, left=["t06", "t07"])
+    assert sequence.choice_refusals({**handed, "changes": " "}, left=["t06", "t07"])
+    assert sequence.choice_refusals({**handed, "alternatives": []}, left=["t06", "t07"])
+    assert sequence.choice_refusals({**handed, "alternatives": [{**handed["alternatives"][0], "task": "t07"}]}, left=["t06", "t07"])
+    assert sequence.choice_refusals({**handed, "limitation": ""}, left=["t06", "t07"]) and sequence.choice_refusals({**handed, "limitation": "the tasks that are left are distant"}, left=["t06", "t07"]) == []
     assert sequence.choice_refusals("t07", left=["t07"])
     words = sequence.reason_words(handed)
-    assert len(words) == 1 and words[0].startswith("It is set in the same scene") and all(len(word) >= sequence.REASON_SENTENCE_LENGTH for word in words)
-    text = sequence.choice_text(version="L1", allowance_tokens=400_000)
-    assert "`L1`" in text and "nothing of your reason" in text and "400,000" in text
-    listed = sequence.tasks_text([{"id": 7, "language": "put it there"}, {"id": 6, "language": "open it"}])
-    assert listed.index("`t06`") < listed.index("`t07`") and '"open it"' in listed
+    assert len(words) == 2 and all(len(word) >= sequence.REASON_SENTENCE_LENGTH for word in words)
+    listed = sequence.tasks_text([{"id": 7, "language": "put it there", "scene": "KITCHEN_SCENE1"}, {"id": 6, "language": "open it", "scene": "KITCHEN_SCENE1"}, {"id": 9, "language": "open it", "scene": "KITCHEN_SCENE2"}],
+                                 [{"id": 1, "language": "close it", "scene": "KITCHEN_SCENE1"}])
+    assert '- `t01`: "close it" (scene `KITCHEN_SCENE1`)' in listed and '- "open it": `t06` (scene `KITCHEN_SCENE1`), `t09` (scene `KITCHEN_SCENE2`)' in listed
 
 
 def test_what_a_program_takes_from_its_library_is_read_from_its_source(tmp_path):
@@ -85,11 +111,11 @@ def test_what_a_program_takes_from_its_library_is_read_from_its_source(tmp_path)
     (package / "package.json").write_text(json.dumps({"schema": 1, "name": "a", "files": ["common.py", "steady.py"]}), encoding="utf-8")
     program = "def place_execute(binding):\n    note('x')\n    return hold(5)\n\n\ndef unused():\n    return spare()\n"
     declaration = {"skills": [{"name": "place", "execute": "place_execute"}]}
-    told = sequence.uptake_of(program, declaration, package, common_file="common.py")
+    told = cycle_four.uptake_of(program, declaration, package, apart=("common.py",))
     assert told["library_holds"] == {"shared_skills": [], "functions": ["hold", "spare"]}
     assert told["functions_called"]["hold"]["called_by"] == ["place_execute"] and told["functions_called"]["hold"]["reached_from_the_declaration"] is True
     assert told["functions_called"]["spare"]["reached_from_the_declaration"] is False
     assert told["incorporated"] == ["hold"] and told["registered_from_the_catalog"] == []
     # A program that defines the name itself does not take the library's function.
-    own = sequence.uptake_of("def hold(steps):\n    return 1\n\n\ndef place_execute(binding):\n    return hold(5)\n", declaration, package, common_file="common.py")
+    own = cycle_four.uptake_of("def hold(steps):\n    return 1\n\n\ndef place_execute(binding):\n    return hold(5)\n", declaration, package, apart=("common.py",))
     assert own["functions_called"] == {} and own["incorporated"] == []

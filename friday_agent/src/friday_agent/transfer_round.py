@@ -170,7 +170,23 @@ ACTOR_HARNESS_VERSIONS = (1, 2, 3, 4, 5, 6, 7, 8)
 PRINCIPLES_OF_HARNESS = {4: 1, 5: 2, 6: 2, 7: 2, 8: 2}
 DIAGNOSIS_FILE = "diagnosis.json"
 LIBRARY_SCOPE_FILE = "library_scope.md"
+REUSE_FILE = "reuse.json"
 PILOT_PHASES = ("first", "challenge")
+# The version of the neutral materials each version of the harness gives (:data:`friday_agent.neutral_materials.VERSIONS`).
+NEUTRAL_OF_HARNESS = {4: 1, 5: 1, 6: 1, 7: 1, 8: 2}
+# Framework 0.42.0 (the user's answer of 2026-12-04, PROJECT.md D98), before any session of version 8: the library a sequence
+# starts with holds no helper file, so the text of version 8 says nothing of one; `library_scope.md` tells every callable
+# entry with its version, what it depends on, where it came from and the evidence it has; and a part says in `reuse.json`
+# what it takes from the library ("At hand-over, record the source version, call site or derivative, what changed and why
+# when known ... without requiring it to justify every unused entry"). The texts of version 8 as framework 0.41.0 had
+# them were told to no session and are kept in the host's snapshot of that framework.
+REUSE_BULLET = (
+    f"- `{REUSE_FILE}`: what your part takes from the library, one JSON list, empty when it takes nothing. Each item is\n"
+    '  `{"entry": the name of a function or of a skill of the library, "use": "called" (code of your part calls it, or your\n'
+    '  declaration registers it, as the library has it) or "adapted" (your part holds code of its own that you made from\n'
+    '  it), "where": the function of your part that calls it or that you made from it, "changed": with "adapted", what you\n'
+    '  changed and why}`. Whether you use an entry is yours to decide, and an entry you leave unused needs no word.\n'
+)
 # Version 7: what the bullet on the library says after its sentence on the catalog. General: it names no function and no task.
 FUNCTIONS_SENTENCE = (
     "A file of the library may also define functions that are no entry of the catalog. The package and your\n"
@@ -229,7 +245,17 @@ def eighth_text(text: str, *, pilot: Mapping[str, Any], second: bool, adaptation
         raise ValueError(f"the phase of a session of version 8 is one of {PILOT_PHASES}")
     text = _swap(text, "All the sessions of this preparation together may use ", "This session may use ")
     if pilot.get("library_scope"):
-        text = _swap(text, f"- `{EXAMPLES_DIR}/`: `tools.py`, one example", f"- `{LIBRARY_SCOPE_FILE}`: for each entry the library holds beside the common file, where it has run so far, by the\n  host's own record of the runs. It is made the same way for every entry.\n- `{EXAMPLES_DIR}/`: `tools.py`, one example")
+        text = _swap(text, f"- `{EXAMPLES_DIR}/`: `tools.py`, one example", f"- `{LIBRARY_SCOPE_FILE}`: for each function and each skill the library holds: its version, what it depends on, which task\n  it came from, and what evidence there is for it so far, by the host's own record. It is made the same way for every\n  entry.\n- `{EXAMPLES_DIR}/`: `tools.py`, one example")
+    if pilot.get("cold"):
+        # The library holds no helper file: the three sentences that speak of one are taken out, and nothing is put in their place.
+        from friday_agent.common_package import COMMON_FILE
+
+        text = _swap(text, f"  - `{PACKAGE_DIR}/{COMMON_FILE}`: helper functions over the public tools, the same file in every preparation. The\n    comment above each function says what it takes and returns. It holds no skill.\n", "")
+        text = _swap(text, "  - The other files are the skill library released for this task.", "  - These files are the skill library as it stands for this task.")
+        text = _swap(text, f" Where it names a file for a function that\n    `{COMMON_FILE}` holds, `{COMMON_FILE}` is where that function is.", "")
+        text = _swap(text, f", as it may call a\n    function of `{COMMON_FILE}`;", ";")
+    if pilot.get("reuse") and not adaptation:
+        text = _swap(text, f"- `{NOTES}` (optional, at most 80 lines): what you assumed and could not check without a run.\n", f"- `{NOTES}` (optional, at most 80 lines): what you assumed and could not check without a run.\n" + REUSE_BULLET)
     if not second:
         text = _swap(text, "The runs that count start from other starts of the\nsame task: ", "The first run of what you hand over starts from this start. Later runs start from other starts of the\nsame task: ")
         found = re.findall(r"3\. \*\*Run\.\*\* The frozen code runs once from each of \d+ starts of this task\. During an episode nothing calls you\n   or any other model\.", text)
@@ -836,9 +862,9 @@ def actor_harness(version: int) -> dict[str, Any]:
 
         def revised(**more: Any) -> str:  # noqa: F811 - the same texts, with what version 8 changes
             adaptation = "adaptation" in more
-            return eighth_text(seventh_revised(**more), pilot={"phase": "first", "revision": 0, "revisions": 0, "diagnosis": not adaptation, "library_scope": True}, second=True, adaptation=adaptation)
+            return eighth_text(seventh_revised(**more), pilot={"phase": "first", "revision": 0, "revisions": 0, "diagnosis": not adaptation, "library_scope": True, "reuse": True}, second=True, adaptation=adaptation)
 
-        new_task = eighth_text(new_task, pilot={"phase": "first", "revision": 0, "revisions": 0, "library_scope": True}, second=False, adaptation=False)
+        new_task = eighth_text(new_task, pilot={"phase": "first", "revision": 0, "revisions": 0, "library_scope": True, "reuse": True}, second=False, adaptation=False)
     told = {
         "version": version,
         "system": {"new_task": SYSTEM_4_NEW_TASK if version >= 4 else SYSTEM["friday"], "revision": SYSTEM_SECOND["friday"]},
@@ -854,7 +880,7 @@ def actor_harness(version: int) -> dict[str, Any]:
         from friday_agent import neutral_materials
 
         told["catalog_sentence"] = CATALOG_SENTENCE
-        told["neutral_materials"] = neutral_materials.record()
+        told["neutral_materials"] = neutral_materials.record(NEUTRAL_OF_HARNESS[version])
         from friday_agent import quality_principles
 
         told["guarantee"] = GUARANTEE
@@ -870,7 +896,8 @@ def actor_harness(version: int) -> dict[str, Any]:
         told["functions_sentence"] = FUNCTIONS_SENTENCE.format(common=COMMON_FILE)
         told["adaptation_record"] = {"file": ADAPTATION_FILE, "statuses": list(LOCAL_STATUSES)}
     if version >= 8:
-        told["challenge_revision_text_sha256"] = digest(eighth_text(seventh_revised(), pilot={"phase": "challenge", "revision": 0, "revisions": 0, "library_scope": True}, second=True, adaptation=False))
+        told["challenge_revision_text_sha256"] = digest(eighth_text(seventh_revised(), pilot={"phase": "challenge", "revision": 0, "revisions": 0, "library_scope": True, "reuse": True}, second=True, adaptation=False))
+        told["reuse_record"] = {"file": REUSE_FILE, "bullet_sha256": digest(REUSE_BULLET)}
         told["diagnosis"] = {"file": DIAGNOSIS_FILE, "text_sha256": digest(diagnosis_text())}
         told["library_scope_file"] = LIBRARY_SCOPE_FILE
         told["answers_about_quality"] = "by rule, for every development run a session is given"
@@ -1260,8 +1287,8 @@ def prepare(
         if neutral:
             from friday_agent import neutral_materials
 
-            neutral_materials.write(workspace / EXAMPLES_DIR)
-            told["neutral_materials"] = neutral_materials.record()
+            neutral_materials.write(workspace / EXAMPLES_DIR, NEUTRAL_OF_HARNESS[actor_harness])
+            told["neutral_materials"] = neutral_materials.record(NEUTRAL_OF_HARNESS[actor_harness])
         else:
             examples = Path(friday["examples"])
             for name in sorted(friday["example_tasks"]):
@@ -1291,11 +1318,15 @@ def prepare(
     if second is not None:
         text = as_second(text, runs_before=len(second["evidence"]))
     if eighth:
+        from friday_agent.common_package import COMMON_FILE
+
         scope_text = pilot.get("library_scope")
-        text = eighth_text(text, pilot={**pilot, "library_scope": scope_text is not None}, second=second is not None, adaptation=second is not None and second.get("adaptation") is not None)
+        cold = COMMON_FILE not in package_files
+        text = eighth_text(text, pilot={**pilot, "library_scope": scope_text is not None, "cold": cold}, second=second is not None, adaptation=second is not None and second.get("adaptation") is not None)
         if scope_text is not None:
             (workspace / LIBRARY_SCOPE_FILE).write_text(scope_text, encoding="utf-8")
-        told["pilot"] = {"phase": pilot["phase"], "revision": int(pilot["revision"]), "revisions": int(pilot["revisions"]), "diagnosis": bool(pilot.get("diagnosis")), "library_scope": scope_text is not None}
+        told["pilot"] = {"phase": pilot["phase"], "revision": int(pilot["revision"]), "revisions": int(pilot["revisions"]), "diagnosis": bool(pilot.get("diagnosis")), "library_scope": scope_text is not None,
+                         "no_helper_file_in_the_library": cold, "reuse_record": bool(pilot.get("reuse"))}
     if fifth:
         told["quality_requests_at_a_hand_over"] = int(quality_requests)
     if sixth:
@@ -1378,6 +1409,7 @@ def main(arguments: list[str] | None = None) -> int:
     parser.add_argument("--revision", help="with --actor-harness 8: K:N, which revision of how many this session is (0:N for the session that writes the first program)")
     parser.add_argument("--diagnosis", action="store_true", help="with --actor-harness 8: the last revision of a first program, before which the session writes its diagnosis")
     parser.add_argument("--library-scope", type=Path, help="with --actor-harness 8: a text file with the host's record of where each entry of the library has run")
+    parser.add_argument("--reuse", action="store_true", help="with --actor-harness 8: the library holds a callable entry, and the session says in reuse.json what its part takes from it")
     parser.add_argument("--package-of-examples", help="friday: the label of the package the examples were handed over with, when --package is another version of the library")
     options = parser.parse_args(arguments)
     campaign = load_campaign(options.campaign)
@@ -1509,7 +1541,7 @@ def main(arguments: list[str] | None = None) -> int:
         trajectory_cache=options.trajectory_cache,
         pilot=None if options.pilot_phase is None else {
             "phase": options.pilot_phase, "revision": int(options.revision.split(":")[0]), "revisions": int(options.revision.split(":")[1]), "diagnosis": options.diagnosis,
-            "library_scope": None if options.library_scope is None else options.library_scope.read_text(encoding="utf-8"),
+            "library_scope": None if options.library_scope is None else options.library_scope.read_text(encoding="utf-8"), "reuse": options.reuse,
         },
     )
     print(json.dumps({key: told[key] for key in ("session", "method", "workspace", "hands_over")} | {"files": len(told["files"]), "bytes": sum(entry["bytes"] for entry in told["files"])}, indent=1))

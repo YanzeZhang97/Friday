@@ -1,0 +1,57 @@
+{
+ "schema": 1,
+ "task": "<the instruction, word for word>",
+ "facts": {
+  "hand": "position of the hand (x, y, z), base frame, metres, measured",
+  "changed": "true when what the instruction asks for is observed to hold; not observed by this skeleton"
+ },
+ "observe": "observe",
+ "goal": {
+  "check": "goal_reached",
+  "meaning": "the fact `changed`"
+ },
+ "finish": null,
+ "skills": [
+  {
+   "name": "act",
+   "does": "<what the skill does>; this skeleton does nothing",
+   "roles": {},
+   "parameters": {},
+   "candidates": "act_candidates",
+   "conditions": [
+    {
+     "name": "ready",
+     "claim": "<what has to hold before the skill is tried>",
+     "kind": "advisory",
+     "basis": "hypothesis",
+     "check": "act_ready",
+     "observe": ["hand"],
+     "support": [],
+     "counterexamples": [],
+     "scope": "never run"
+    }
+   ],
+   "effects": [
+    {
+     "name": "changed_as_asked",
+     "claim": "<what is true after the skill>",
+     "predict": "act_predict",
+     "tolerance": 0.0,
+     "needed_by": ["goal"],
+     "support": [],
+     "counterexamples": [],
+     "scope": "never run"
+    }
+   ],
+   "execute": "act_execute",
+   "checks": {
+    "progress": [
+     {"watch": "<what is watched while the skill runs, and what it shows>", "by": "monitor"}
+    ],
+    "completion": "act_completion",
+    "deviation": "act_deviation"
+   },
+   "cost_steps": 1
+  }
+ ]
+}
