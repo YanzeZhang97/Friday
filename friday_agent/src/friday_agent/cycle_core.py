@@ -46,7 +46,8 @@ REGISTRATION_FILE = "registration.json"  # the host's record beside a registered
 # stays as it was registered, and what it does not hold is read from the addendum that adds it.
 # Framework 0.42.2 adds two (the user, 2026-12-04, PROJECT.md D99): `identity_rule` (:data:`friday_agent.library.IDENTITY_RULES`) and
 # `late_ideas` (a return may add ideas without code; dated notes; the nomination of a note).
-ADDENDUM_TERMS = ("revision_after_checks", "return_to_the_curator", "recovered_hand_overs", "stop_safety_tokens", "identity_rule", "late_ideas")
+# Framework 0.42.3 adds one (the user, 2026-12-04, PROJECT.md D100): `function_scopes`, a claim of scope about a function entry.
+ADDENDUM_TERMS = ("revision_after_checks", "return_to_the_curator", "recovered_hand_overs", "stop_safety_tokens", "identity_rule", "late_ideas", "function_scopes")
 
 
 class Refused(Exception):
@@ -211,6 +212,11 @@ class Core:
     def late_ideas(self) -> bool:
         """Whether a return of the Curator may add ideas without code, and the frontier keeps dated notes (framework 0.42.2; the user, 2026-12-04, PROJECT.md D99)."""
         return self.fourth and self.reg().get("late_ideas") is True
+
+    @property
+    def function_scopes(self) -> bool:
+        """Whether a claim of scope may be about a function of the package that is no shared skill (framework 0.42.3; the user, 2026-12-04, PROJECT.md D100)."""
+        return self.fourth and self.reg().get("function_scopes") is True
 
     def pilot_terms(self) -> dict[str, Any]:
         """The limits of the fourth version as registered (``pilot``), with the user's numbers where the registration names none."""

@@ -201,6 +201,17 @@ CURATOR_LATE = (
     "`implements`, a mapping from the ID to the function or the skill of `/work/out/package/` that implements it. No\n"
     "session that prepares a task and no session that chooses the next task is given an idea without code or a note.\n"
 )
+# Framework 0.42.3 (the user, 2026-12-04, PROJECT.md D100): a claim of scope may be about a function of the package that is no
+# shared skill. Told to a session only when the registration says `function_scopes`.
+SCOPE_SKILL_OLD = '`{"skill": a shared skill, "restriction": when'
+SCOPE_SKILL_NEW = '`{"skill": a shared skill or a function of the package, "restriction": when'
+SCOPE_CODE_OLD = "that is where a later session reads them. A claim of scope changes no code.\n"
+SCOPE_CODE_NEW = (
+    "that is where a later session reads them. A claim of scope changes no code.\n"
+    "    Of a function, a record shows one thing: whether the same code ran, by a tool call made with it on the call stack.\n"
+    "    Say `executed_not_verified` of records in which it ran; the host does not read what it returned. A function that\n"
+    "    is narrowed by a claim alone is listed among `entries` with `narrowed`, as a shared skill is.\n"
+)
 CURATOR_SECOND = (
     "\nThe first item of your ranking was verified and its claim did not hold: {why}. This session is opened for the second\n"
     "item of the same ranking, {item}. Ask for its verification as you did for the first (`adaptations`, `checks`); the\n"
@@ -262,6 +273,7 @@ def record() -> dict[str, Any]:
             "curator_repair": digest(CURATOR_REPAIR), "curator_no_repair": digest(CURATOR_NO_REPAIR), "curator_decision": digest(CURATOR_DECISION), "by_rule": digest(quality_feedback.by_rule_text()),
             "triggers": digest("\n".join(f"{name}: {text}" for name, text in sorted(TRIGGER_WORDS.items()))), "scope_of_nothing": digest(scope_text(())),
             "curator_late": digest(CURATOR_LATE),     # framework 0.42.2; told only with the term `late_ideas`
+            "scope_of_a_function": digest(SCOPE_SKILL_NEW + SCOPE_CODE_NEW),     # framework 0.42.3; told only with the term `function_scopes`
         },
     }
 
@@ -313,6 +325,9 @@ def curator_text(text: str, told: Mapping[str, Any]) -> str:
     second = CURATOR_SECOND.format(why=told["second"]["why"], item=f"`{told['second']['item']}`") if told.get("second") else ""
     late = CURATOR_LATE.format(candidates=int(told["candidates"]), frontier=FRONTIER_FILE) if told.get("late") else ""
     section = CURATOR_SECTION.format(candidates=int(told["candidates"]), kinds=list(CANDIDATE_KINDS), readings=list(READINGS), outcomes=list(OUTCOMES), frontier=FRONTIER_FILE, reviews=reviews, second=second, late=late)
+    if told.get("function_scopes"):
+        text = _swap(text, SCOPE_SKILL_OLD, SCOPE_SKILL_NEW, what="what a claim of scope may be about")
+        text = _swap(text, SCOPE_CODE_OLD, SCOPE_CODE_NEW, what="the sentence on what a claim of scope changes")
     text = _before(text, "- `invocations.md`:", f"- `{FRONTIER_FILE}`: the frontier of the library, as the host keeps it: every candidate put forward so far with what was\n  predicted of it, its code and versions, what each task did with it, and the evidence for it by task.\n", what="the frontier")
     return _before(text, "## How your proposal is used", section, what="the candidates of a task")
 
@@ -874,6 +889,8 @@ def frontier_text(entries: Mapping[str, Mapping[str, Any]], *, languages: Mappin
             lines.append(f"- put forward from the dated note `{entry['from_note']}`.")
         if entry.get("implemented"):
             lines.append(f"- it was given code in session {entry['implemented']['session']} (`{entry['implemented']['callable']}`), with the library at {entry['implemented']['library']}; it keeps its ID.")
+        for told in entry.get("narrowings") or ():
+            lines.append(f"- narrowed by a claim of scope after `{told['task']}` (session {told['session']}): {told['restriction']} The records it rests on: {', '.join(f'`{run}`' for run in told.get('records') or ()) or 'none'}.")
         for version in entry.get("versions") or ():
             depends = ", ".join(f"`{item}`" for item in version["depends_on"]) or "nothing else of the library"
             lines.append(f"- code: `{version['name']}` ({version['is']}, `{version['file']}`), version `{version['implementation_sha256'][:12]}`, in the library since {version['library']}; it depends on: {depends}")

@@ -505,3 +505,48 @@ def test_a_constant_a_function_does_not_name_leaves_its_identity_by_the_rule_nam
         with library.identity_rule("some other rule"):
             pass
     assert library.identity_rule_now() == "all"
+
+
+# ----------------------------------------------------------------------------------- framework 0.42.3: a claim of scope about a function entry
+def test_a_claim_of_scope_may_be_about_a_function_only_where_the_registration_says_so():
+    claim = {"skill": "lib_check", "restriction": "trust its report only when the hand has settled", "shows": "executed_not_verified", "records": ["r1"]}
+    refused = learning_cycle.scope_refusals([claim], skills=["a_shared_skill"], records=["r1"], package_dir=None)
+    assert refused == ["claim of scope 1: `skill` is a shared skill of the package"]                       # as before
+    assert learning_cycle.scope_refusals([claim], skills=["a_shared_skill"], records=["r1"], package_dir=None, functions=["lib_check"]) == []
+    assert learning_cycle.scope_refusals([{**claim, "skill": "lib_other"}], skills=[], records=["r1"], package_dir=None, functions=["lib_check"]) == ["claim of scope 1: `skill` is a shared skill of the package or a function it defines"]
+
+
+def test_a_claim_about_a_function_is_read_from_whether_the_same_code_ran():
+    traces = {
+        "ran": {"skills": {}, "function_implementations": {"lib_check": "a" * 64}, "function_calls": {"lib_check": 2}},
+        "idle": {"skills": {}, "function_implementations": {"lib_check": "a" * 64}, "function_calls": {"lib_check": 0}},
+        "other": {"skills": {}, "function_implementations": {"lib_check": "b" * 64}, "function_calls": {"lib_check": 1}},
+        "without": {"skills": {}},
+    }
+    read = lambda records, shows: learning_cycle.scope_results([{"skill": "lib_check", "restriction": "r", "shows": shows, "records": records}], implementations={}, traces=traces, functions={"lib_check": "a" * 64})[0]  # noqa: E731
+    told = read(["ran"], "executed_not_verified")
+    assert told["supported"] and told["of_a_function"] and told["same_implementation"] == ["ran"] and "what it returned is not read" in told["the_host_establishes"]
+    assert read(["ran"], "verified")["supported"]                 # said of a function that ran, it is taken as said: the host confirms no effect of a function
+    assert not read(["ran", "idle"], "executed_not_verified")["supported"] and read(["ran", "idle"], "executed_not_verified")["contradicting"] == [{"run": "idle", "shows": "not_selected"}]
+    assert read(["idle"], "not_selected")["supported"]
+    assert not read(["ran", "other"], "executed_not_verified")["supported"] and read(["ran", "other"], "executed_not_verified")["another_implementation"] == ["other"]
+    assert read(["without"], "executed_not_verified")["status"] == "not_supported_by_the_records_named"
+    # A claim about a shared skill is read as before, from the planner's rows.
+    skill = {"s": {"skills": {"place": {"executed": 1, "verified": 1}}, "implementations": {"place": "c" * 64}}}
+    assert learning_cycle.scope_results([{"skill": "place", "restriction": "r", "shows": "verified", "records": ["s"]}], implementations={"place": "c" * 64}, traces=skill, functions={"lib_check": "a" * 64})[0]["supported"]
+
+
+def test_the_curator_is_told_that_a_claim_may_be_about_a_function_only_where_the_registration_says_so():
+    told = {"candidates": 3, "earlier": True, "second": None, "repair_left": True}
+    plain, with_functions = cycle_four.curator_text(_curator(), told), cycle_four.curator_text(_curator(), {**told, "function_scopes": True})
+    assert cycle_four.SCOPE_SKILL_OLD in plain and cycle_four.SCOPE_SKILL_NEW not in plain
+    assert cycle_four.SCOPE_SKILL_NEW in with_functions and "Of a function, a record shows one thing" in with_functions
+    assert with_functions.replace(cycle_four.SCOPE_SKILL_NEW, cycle_four.SCOPE_SKILL_OLD).replace(cycle_four.SCOPE_CODE_NEW, cycle_four.SCOPE_CODE_OLD) == plain
+
+
+def test_a_narrowing_is_told_with_the_entry_of_the_frontier_it_is_about():
+    entry = {"id": "t01-c1", "name": "steady-hold", "kind": "operation", "task": "t01", "session": "0101", "proposed_with_library": "L0", "prediction": {"when_needed": "w", "responsibility": "r", "caller_decides": "c", "records": ["r1"]},
+             "callable": "hold", "versions": [], "evidence": {}, "uses": {}, "reviews": [], "rounds": [], "withdrawn": None,
+             "narrowings": [{"task": "t03", "session": "0303", "restriction": "Trust its report only after the hand has settled.", "shows": "executed_not_verified", "records": ["x1", "x2"]}]}
+    text = cycle_four.frontier_text({"t01-c1": entry}, languages={"t01": "x"})
+    assert "- narrowed by a claim of scope after `t03` (session 0303): Trust its report only after the hand has settled. The records it rests on: `x1`, `x2`." in text

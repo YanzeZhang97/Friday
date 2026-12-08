@@ -365,9 +365,10 @@ def test_an_addendum_adds_terms_the_registration_does_not_hold_and_replaces_none
     made = cycle_on(tmp_path, terms={"revision_after_checks": "the_users_approval", "return_to_the_curator": {"question": QUESTION}})
     assert made.reg()["revision_after_checks"] == "the_users_approval" and made.reg()["return_to_the_curator"] == {"question": QUESTION} and made.reg()["tag"] == "t"
     # Framework 0.42.2 adds two terms to those of 0.39.0: the rule of an identity and the ideas that come late.
-    assert set(cycle_core.ADDENDUM_TERMS) == {"revision_after_checks", "return_to_the_curator", "recovered_hand_overs", "stop_safety_tokens", "identity_rule", "late_ideas"}
-    late = cycle_on(tmp_path / "late", terms={"identity_rule": "named", "late_ideas": True})
-    assert late.identity_rule == "named" and late.late_ideas is False and made.identity_rule == "all"       # `late_ideas` holds for a cycle of the fourth version only
+    # Framework 0.42.3 adds a third: a claim of scope about a function entry.
+    assert set(cycle_core.ADDENDUM_TERMS) == {"revision_after_checks", "return_to_the_curator", "recovered_hand_overs", "stop_safety_tokens", "identity_rule", "late_ideas", "function_scopes"}
+    late = cycle_on(tmp_path / "late", terms={"identity_rule": "named", "late_ideas": True, "function_scopes": True})
+    assert late.identity_rule == "named" and late.late_ideas is False and late.function_scopes is False and made.identity_rule == "all"       # the two hold for a cycle of the fourth version only
     for terms in ({"tag": "other"}, {"limits": {"sessions": {"curator": 9}}}, {"scoring": {}}):
         with pytest.raises(cycle_core.Refused, match="an addendum adds one of"):
             cycle_on(tmp_path / str(len(str(terms))), terms=terms)

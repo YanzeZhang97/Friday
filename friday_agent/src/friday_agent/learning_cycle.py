@@ -1444,8 +1444,12 @@ def curation_refusals(
     previous_dir: Path | str | None = None,
     local: Sequence[Mapping[str, Any]] = (),
     second: bool = False,
+    function_scopes: bool = False,
 ) -> list[str]:
     """Why a Curator's hand-over cannot go to the runs, as texts about its files only; empty when it can.
+
+    ``function_scopes`` (framework 0.42.3): a claim of scope may be about a function of the package that is no
+    shared skill, and such a function may be listed as ``narrowed`` by a claim alone.
 
     ``second`` (framework 0.33.0): an entry that is not withdrawn says its ``status`` (one of :data:`ENTRY_STATUS`)
     and what would change the Curator's mind (``would_change``), and an adaptation is asked once for a task.
@@ -1495,7 +1499,8 @@ def curation_refusals(
                             functions=sorted((set(functions_before) | set(functions_after)) - set(before) - set(after)))
     identical = library.snapshot_sha256(parent_dir) == library.snapshot_sha256(candidate_dir)
     scopes = curation.get("scopes", [])
-    found += scope_refusals(scopes, skills=sorted(after or before), records=records, package_dir=None if (package_refusals or decision == "retain") else candidate_dir)
+    found += scope_refusals(scopes, skills=sorted(after or before), records=records, package_dir=None if (package_refusals or decision == "retain") else candidate_dir,
+                            functions=sorted(set(functions_after or functions_before) - set(after or before)) if function_scopes else ())
     scoped = {item.get("skill") for item in scopes if isinstance(item, Mapping)} if isinstance(scopes, list) else set()
     found += considered_refusals(curation.get("considered", []), local=local, records=records, decision=decision, entries=entries, scoped=scoped)
     if decision == "retain":
@@ -1594,8 +1599,11 @@ def cited_records(curation: Mapping[str, Any], known: Sequence[str]) -> dict[str
     return {"named": sorted(named & known), "mentioned": sorted(mentioned)}
 
 
-def scope_refusals(scopes: Any, *, skills: Sequence[str], records: Sequence[str], package_dir: Path | str | None) -> list[str]:
+def scope_refusals(scopes: Any, *, skills: Sequence[str], records: Sequence[str], package_dir: Path | str | None, functions: Sequence[str] = ()) -> list[str]:
     """Why the claims of scope of a hand-over cannot be taken; empty when they can. Static.
+
+    ``functions`` (framework 0.42.3; the user, 2026-12-04, PROJECT.md D100): the functions of the package that are no
+    shared skills, which a claim may be about as well. Without them a claim names a shared skill, as before.
 
     A claim of scope names a shared skill, says when it applies or does not (``restriction``), what the records it
     cites show of the skill (``shows``, one of :data:`ENDINGS`) and those records. The package says the same to a
@@ -1607,8 +1615,8 @@ def scope_refusals(scopes: Any, *, skills: Sequence[str], records: Sequence[str]
     found: list[str] = []
     for index, item in enumerate(scopes):
         name = f"claim of scope {index + 1}"
-        if item.get("skill") not in skills:
-            found.append(f"{name}: `skill` is a shared skill of the package")
+        if item.get("skill") not in skills and item.get("skill") not in functions:
+            found.append(f"{name}: `skill` is a shared skill of the package" + (" or a function it defines" if functions else ""))
         if not isinstance(item.get("restriction"), str) or not item["restriction"].strip():
             found.append(f"{name}: `restriction` is a text that says when the skill applies or does not")
         if item.get("shows") not in ENDINGS:
@@ -1855,16 +1863,52 @@ def evidence_of(skill: str, records: Sequence[str], shows: str, *, identity: str
     }
 
 
-def scope_results(scopes: Sequence[Mapping[str, Any]], *, implementations: Mapping[str, str], traces: Mapping[str, Mapping[str, Any]]) -> list[dict[str, Any]]:
+def function_evidence_of(function: str, records: Sequence[str], shows: str, *, identity: str | None, traces: Mapping[str, Mapping[str, Any]]) -> dict[str, Any]:
+    """What the records named show of a function of a package that is no shared skill, against what was said of them (framework 0.42.3). A fixed rule.
+
+    The planner selects no function and confirms no effect of one, so a record shows of a function one thing: whether
+    the same code ran, by a tool call made with it on the call stack (``function_implementations`` and
+    ``function_calls`` of a trace, :meth:`friday_agent.cycle_core.Core.with_functions`). A record of another
+    implementation answers for nothing. A record of the same implementation is consistent with ``verified`` or
+    ``executed_not_verified`` when the function ran in it, and with ``not_selected`` when it did not; what a function
+    returned is not read, and ``verified`` is taken as said of a function that ran.
+    """
+    same, other, consistent, contradicting = [], [], [], []
+    for run in records:
+        if (traces[run].get("function_implementations") or {}).get(function) != identity or identity is None:
+            other.append(run)
+            continue
+        same.append(run)
+        ran = int((traces[run].get("function_calls") or {}).get(function, 0)) > 0
+        ending = ENDINGS[1] if ran else ENDINGS[3]
+        if (ran and shows in ENDINGS[:2]) or (not ran and shows == ENDINGS[3]):
+            consistent.append(run)
+        else:
+            contradicting.append({"run": run, "shows": ending})
+    status = "not_supported_by_the_records_named" if not same else "contradicted_by_a_record_named" if contradicting else "consistent_with_the_records_named"
+    return {
+        "status": status, "shows": shows, "same_implementation": same, "another_implementation": other, "consistent": consistent, "contradicting": contradicting,
+        "verified_in": [], "skill_not_executed": [run for run in same if not int((traces[run].get("function_calls") or {}).get(function, 0))],
+        "of_a_function": True, "the_host_establishes": "that the same code ran in each record named, by a tool call with it on the call stack; what it returned is not read",
+    }
+
+
+def scope_results(scopes: Sequence[Mapping[str, Any]], *, implementations: Mapping[str, str], traces: Mapping[str, Mapping[str, Any]], functions: Mapping[str, str] | None = None) -> list[dict[str, Any]]:
     """What the records cited by each claim of scope show (:func:`evidence_of`), and whether they support it.
 
     A claim is ``supported`` when at least one record it cites is of the same frozen implementation and every record
     it cites is of that implementation and shows what was said. A matching digest of the code establishes where a
     record comes from; that the record exercised the claimed condition is read from what it shows of the skill.
+
+    ``functions`` (framework 0.42.3): the identity of the code of each function of the package a claim may be about;
+    a claim about one is read by :func:`function_evidence_of`.
     """
     told = []
     for item in scopes:
-        seen = evidence_of(item["skill"], item["records"], item["shows"], identity=implementations.get(item["skill"]), traces=traces)
+        if item["skill"] not in implementations and item["skill"] in (functions or {}):
+            seen = function_evidence_of(item["skill"], item["records"], item["shows"], identity=functions[item["skill"]], traces=traces)
+        else:
+            seen = evidence_of(item["skill"], item["records"], item["shows"], identity=implementations.get(item["skill"]), traces=traces)
         told.append({"skill": item["skill"], "restriction": item["restriction"], **seen, "supported": seen["status"] == "consistent_with_the_records_named" and not seen["another_implementation"]})
     return told
 

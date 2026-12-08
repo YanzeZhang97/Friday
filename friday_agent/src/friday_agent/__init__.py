@@ -1762,8 +1762,17 @@ only where its registration, or an addendum of it, says so:
   The session that chooses the next task is given neither, and no summary
   of a hand-over.
 
+Version 0.42.3 (2026-12-04) adds one thing the third task of the sequence
+showed (PROJECT.md D100; ``function_scopes`` of a registration or an addendum):
+a claim of scope may be about a function of the package that is no shared
+skill, so that a Curator can narrow an entry of a library whose entries are
+functions. A record shows of a function whether the same code ran
+(:func:`friday_agent.learning_cycle.function_evidence_of`); a function
+narrowed by a claim alone is listed as ``narrowed``, and the claim is kept
+with its entry of the frontier.
+
 """
 
-FRAMEWORK_VERSION = "0.42.2"
+FRAMEWORK_VERSION = "0.42.3"
 
 __all__ = ["FRAMEWORK_VERSION"]

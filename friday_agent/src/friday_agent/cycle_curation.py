@@ -233,7 +233,7 @@ class Curation(Core):
                                   "second": {"why": due.get("why"), "item": due.get("item")} if step["trigger"] == cycle_four.SECOND_TRIGGER else None,
                                   "repair_left": not book.get("repair"), "library_scope": self.scope_text(state),
                                   "frontier": cycle_four.frontier_text(entries, languages=languages, notes=frontier["notes"]) if self.late_ideas else cycle_four.frontier_text(entries, languages=languages),
-                                  **({"late": True} if self.late_ideas else {})}
+                                  **({"late": True} if self.late_ideas else {}), **({"function_scopes": True} if self.function_scopes else {})}
         if returning:
             # Framework 0.39.0 (the user, 2026-12-03 00:54 CST, PROJECT.md D94): what a session that is returned results is given
             # beside them, as the registration (an addendum to it) says: the user's question, facts of the process, what the host
@@ -317,7 +317,7 @@ class Curation(Core):
         refusals = unread or learning_cycle.curation_refusals(
             handed, parent_dir=published_dir, candidate_dir=candidate_dir, records=opened["records"], tasks=list(registered["tasks"]), package_refusals=package_refusals,
             cases=opened["cases"], returned=opened["returned"], used_ids=opened["used_ids"], limits=opened["limits"], previous_dir=previous, local=opened.get("local") or (),
-            **({"second": True} if self.second else {}),
+            **({"second": True} if self.second else {}), **({"function_scopes": True} if self.function_scopes else {}),
         )
         if not unread and opened.get("consolidation"):
             # Framework 0.40.0: what the candidate took over in each adapted copy, what remains local and which paths ran, as the Curator reads it.
@@ -360,9 +360,14 @@ class Curation(Core):
         scopes: list[dict[str, Any]] = []
         if not refusals and handed.get("scopes"):
             # A claim of scope is checked where it is made: against the records it cites, of the same frozen implementation.
-            scopes = learning_cycle.scope_results(handed["scopes"], implementations=library.implementations(candidate_dir), traces=told_traces)
+            shared_now = library.implementations(candidate_dir)
+            # Framework 0.42.3: a claim about a function of the package is read from the tool calls made with it on the call stack.
+            about = sorted({item["skill"] for item in handed["scopes"] if item["skill"] not in shared_now and item["skill"] in library.package_functions(candidate_dir)}) if self.function_scopes else []
+            scopes = learning_cycle.scope_results(handed["scopes"], implementations=shared_now, traces=self.with_functions(state, told_traces, about) if about else told_traces,
+                                                  functions={name: library.function_sha256(candidate_dir, name) for name in about})
             for index, item in enumerate(scopes):
-                self.log().add("scope_checked", chosen_by="host", evidence=item["same_implementation"], skill=item["skill"], supported=item["supported"], status=item["status"], session=session)
+                self.log().add("scope_checked", chosen_by="host", evidence=item["same_implementation"], skill=item["skill"], supported=item["supported"], status=item["status"], session=session,
+                               **({"of_a_function": True, "the_host_establishes": item["the_host_establishes"]} if item.get("of_a_function") else {}))
                 if not item["supported"]:
                     refusals = [*refusals, f"claim of scope {index + 1} (`{item['skill']}`): you said its records show the skill as `{item['shows']}`; "
                                 + (("these show otherwise: " + ", ".join(f"`{found['run']}` (`{found['shows']}`)" for found in item["contradicting"]) + ". ") if item["contradicting"] else "")
@@ -1134,6 +1139,17 @@ class Curation(Core):
         frontier = self.frontier()
         entries = frontier["entries"]
         second = trigger == cycle_four.SECOND_TRIGGER
+        if self.function_scopes:
+            # Framework 0.42.3: a claim of scope about an entry of the library is kept with that entry of the frontier, once.
+            by_callable = {entry["callable"]: key for key, entry in entries.items() if entry.get("callable") and not entry.get("withdrawn")}
+            kept = False
+            for claim in handed.get("scopes") or ():
+                key = by_callable.get(claim.get("skill"))
+                if key is not None and not any(told["task"] == self.task and told["restriction"] == claim["restriction"] for told in entries[key].get("narrowings") or ()):
+                    entries[key].setdefault("narrowings", []).append({"task": self.task, "session": session, "restriction": claim["restriction"], "shows": claim["shows"], "records": list(claim["records"]), "at": time.time()})
+                    kept = True
+            if kept:
+                self.frontier_save(frontier)
         if not returned and not second:
             ids: dict[str, str] = {}
             for number, item in enumerate(handed.get("candidates") or (), start=1):
