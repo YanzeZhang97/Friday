@@ -41,6 +41,9 @@ KIND_WORDS = {
     "trial": "a trial of the Proposer",
     "test": "a retest of a revision",
     "check": "a run of a check of the Curator",
+    # Framework 0.43.2 (a cycle of the fifth version of the harness is the only one that has such a run): the host's own check,
+    # told as what it is. 0.43.0 and 0.43.1 told it by the bare word `ordinary`.
+    "ordinary": "the ordinary start the host drew by a registered rule (no role chose it)",
 }
 LEFT_OUT = ("publication",)
 

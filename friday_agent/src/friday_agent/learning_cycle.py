@@ -1915,7 +1915,8 @@ def scope_results(scopes: Sequence[Mapping[str, Any]], *, implementations: Mappi
 
 def request_of(check: Mapping[str, Any]) -> dict[str, Any]:
     """What of a check of the route ``proposer`` the Proposer is given: the Curator's own words, and nothing else."""
-    return {key: check[key] for key in ("id", "skill", "question", "explanations", "prediction", "would_change")}
+    # Framework 0.43.2: a request about another entry than the item verified carries what ties the two, in the Curator's words.
+    return {**{key: check[key] for key in ("id", "skill", "question", "explanations", "prediction", "would_change")}, **({"connection": dict(check["connection"])} if isinstance(check.get("connection"), Mapping) else {})}
 
 
 def verification_text(results: Sequence[Mapping[str, Any]], *, second: bool = False) -> str:
@@ -2107,15 +2108,35 @@ What came back is in `/work`, and all of it is yours to read for the answer:
 
 
 def cases_text(cases: Mapping[str, Mapping[str, Mapping[str, Any]]]) -> str:
-    """``cases.md``: by task, the development cases the host can run again (``scene`` in words a role may read, ``runs``)."""
+    """``cases.md``: by task, the development cases the host can run again (``scene`` in words a role may read, ``runs``).
+
+    Framework 0.43.2 (the user, 2026-12-05, PROJECT.md D112: "Please mark the eligible development starts before the
+    Curator selects its matched replacement checks."): a case that carries ``eligible`` is marked. ``eligible`` is
+    None, with ``missing`` (which evidence is missing), or the run that makes the case eligible (``run``) with where
+    it comes from (``source``). A catalog none of whose cases carries the key is told as it always was.
+    """
+    marked = any("eligible" in told for listed in cases.values() for told in listed.values())
     lines = [
         "# The catalog of development cases the host can run again", "",
         "A case is a start of a task as the host can set it up again, with whatever the host does during the episode when that is part",
         "of the case. Every development case registered for a task whose frozen part is on record is listed, by the same rule for all.", "",
     ]
+    if marked:
+        lines += [
+            "Each case is marked as eligible for a replacement check or not, by one rule for every task: it is eligible when the program of",
+            "its task, as it is frozen, has a run on record from it that completed the task with both principles answered `met`. A check",
+            "you put to the evaluator names eligible cases. Where a case is not eligible, the line says which evidence is missing.", "",
+        ]
     for task, listed in cases.items():
         lines += [f"## {task}", ""]
-        lines += [f"- `{name}`: {told['scene']}" + (" Runs on record: " + ", ".join(f"`{run}`" for run in told["runs"]) + "." if told.get("runs") else " No run on record.") for name, told in listed.items()]
+        for name, told in listed.items():
+            line = f"- `{name}`: {told['scene']}" + (" Runs on record: " + ", ".join(f"`{run}`" for run in told["runs"]) + "." if told.get("runs") else " No run on record.")
+            if "eligible" in told:
+                line += (f" **Eligible**: the frozen program completed the task with both principles met from it (`{told['eligible']['run']}`, {told['eligible']['source']})." if told["eligible"]
+                         else f" **Not eligible**: {told.get('missing')}.")
+            lines.append(line)
+        if marked and not any(told.get("eligible") for told in listed.values()):
+            lines.append("- No case of this task is eligible: its replacement verification is on record as pending.")
         lines.append("")
     return "\n".join(lines)
 
@@ -2495,6 +2516,13 @@ STEPS = (
     # Framework 0.43.1: a counterexample to the program of an earlier task, on record as a repair that is pending; what the
     # Curator of the cycle that found it says of it; and what a Curator concludes of its one request, with what stays uncertain.
     "repair_pending", "repair_accounted", "request_concluded",
+    # Framework 0.43.2 (PROJECT.md D112): the cases of a hand-over's checks that are not eligible for a replacement check, and the
+    # correction of them alone; a task whose replacement verification is pending; what the matched runs of a replacement check
+    # show of the entry and of the episode, apart; what a Curator keeps of another entry for a later review; the starts of a pair
+    # chosen again; a further run from the ordinary start after a revision, what it shows, and what still fails when no revision
+    # is left.
+    "starts_flagged", "starts_corrected", "replacement_pending", "replacement_read", "observation_kept", "pair_reselection_open", "pair_reselected", "answers_carried",
+    "ordinary_rerun_planned", "ordinary_rerun_not_made", "ordinary_rerun_read", "ordinary_still_fails",
 )
 
 
@@ -2837,7 +2865,8 @@ def prepare_proposer(
     if asking is not None:
         from friday_agent import quality_feedback
 
-        (workspace / quality_feedback.ANSWERS_FILE).write_text(quality_feedback.answers_text(answers or ()), encoding="utf-8")
+        # Framework 0.43.2: in a cycle of the fifth version the heading says what the file holds, a verdict for each run by rule.
+        (workspace / quality_feedback.ANSWERS_FILE).write_text(quality_feedback.answers_text(answers or (), by_rule=fifth is not None), encoding="utf-8")
     if request is not None:
         if not retained:
             (workspace / "candidate").mkdir()
@@ -2849,7 +2878,11 @@ def prepare_proposer(
             f"- The shared skill it is about: `{request['skill']}`\n- What is uncertain: {request['question']}\n"
             + "- The explanations the cases on record leave:\n" + "".join(f"  - {line}\n" for line in request["explanations"])
             + f"- What the Curator predicts a record would show if its claim holds: {request['prediction']}\n"
-            f"- What result would change its decision about the skill: {request['would_change']}\n",
+            f"- What result would change its decision about the skill: {request['would_change']}\n"
+            # Framework 0.43.2: the item the Curator verifies in this round, and what ties another entry to it, in the Curator's words.
+            + (f"- The entry the Curator verifies in this round: `{request['item']}`." + (" The request is about that entry.\n" if request["item"] == request["skill"] else " The request is about another entry.\n") if request.get("item") else "")
+            + (f"- Why that other entry bears on its decision, in its words: {request['connection'].get('matters')}\n- The runs it names as pointing to that entry: "
+               + (", ".join(f"`{run}`" for run in request["connection"].get("trace") or ()) or "-") + ".\n" if request.get("connection") else ""),
             encoding="utf-8",
         )
     text = proposer_text(
@@ -3070,7 +3103,7 @@ def prepare_curator(
         for name, proposal in (proposals or {}).items():
             (workspace / "history" / "proposals").mkdir(parents=True, exist_ok=True)
             (workspace / "history" / "proposals" / f"{name}.json").write_text(json.dumps(proposal, indent=2, sort_keys=True, ensure_ascii=False) + "\n", encoding="utf-8")
-        (workspace / quality_feedback.ANSWERS_FILE).write_text(quality_feedback.answers_text(answers or ()), encoding="utf-8")
+        (workspace / quality_feedback.ANSWERS_FILE).write_text(quality_feedback.answers_text(answers or (), by_rule=fifth is not None), encoding="utf-8")      # framework 0.43.2
     (workspace / "cases.md").write_text(cases_text(cases or {}), encoding="utf-8")
     (workspace / "pairs.md").write_text(pairs_text(pairs or (), what="the code or the version of the library before a change and after it"), encoding="utf-8")
     (workspace / "local_skills.md").write_text(local_skills_text(local or ()), encoding="utf-8")
@@ -3183,7 +3216,10 @@ def prepare_curator(
         told.update(cycle_harness=4, fourth={key: value for key, value in fourth.items() if key not in ("library_scope", "frontier")}, library_scope_given=fourth.get("library_scope") is not None,
                     frontier_sha256=hashlib.sha256(str(fourth["frontier"]).encode("utf-8")).hexdigest())
     if fifth is not None:
-        told.update(cycle_harness=5, fifth={"request_left": bool(fifth.get("request_left")), **{f"{key}_sha256": hashlib.sha256(str(fifth[key]).encode("utf-8")).hexdigest() for key in ("attribution", "original_program", "request") if fifth.get(key)}})
+        told.update(cycle_harness=5, fifth={"request_left": bool(fifth.get("request_left")), **({"starts_only": True} if fifth.get("starts_only") else {}),
+                                            **{f"{key}_sha256": hashlib.sha256(str(fifth[key]).encode("utf-8")).hexdigest() for key in ("attribution", "original_program", "request") if fifth.get(key)}},
+                    # Framework 0.43.2: which cases the session was told are eligible for a replacement check.
+                    eligible_cases={task: sorted(case for case, entry in listed.items() if entry.get("eligible")) for task, listed in (cases or {}).items()})
     _private_json(session_dir / "handover.json", told)
     return told
 

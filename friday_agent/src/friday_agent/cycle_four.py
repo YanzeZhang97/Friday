@@ -859,7 +859,7 @@ def idea_only(entry: Mapping[str, Any]) -> bool:
     return entry.get("callable") is None and not entry.get("versions")
 
 
-def frontier_text(entries: Mapping[str, Mapping[str, Any]], *, languages: Mapping[str, str], notes: Sequence[Mapping[str, Any]] = (), for_choice: bool = False) -> str:
+def frontier_text(entries: Mapping[str, Mapping[str, Any]], *, languages: Mapping[str, str], notes: Sequence[Mapping[str, Any]] = (), for_choice: bool = False, observations: Sequence[Mapping[str, Any]] = ()) -> str:
     """``frontier.md`` for a session of the Curator: every candidate put forward so far, as the host's record holds it.
 
     What was predicted of it, its code and versions when it has any, what each task's own program did with it (the
@@ -879,7 +879,7 @@ def frontier_text(entries: Mapping[str, Mapping[str, Any]], *, languages: Mappin
     else:
         lines = ["# The frontier of the library", "", "Every candidate a session of the role that maintains the library has put forward, by its ID, as the host's record holds it.",
                  "Made from the hand-overs, the sources and the public records; it adds no judgement.", ""]
-    if not entries and not (notes and not for_choice):
+    if not entries and not ((notes or observations) and not for_choice):
         return "\n".join([*lines, "No candidate has been put forward yet.", ""])
     for name, entry in sorted(entries.items()):
         lines += [f"## `{name}`: {entry['name']} ({entry['kind']})", "",
@@ -931,4 +931,13 @@ def frontier_text(entries: Mapping[str, Mapping[str, Any]], *, languages: Mappin
             if note.get("nominated_as"):
                 lines.append(f"- put forward formally as `{note['nominated_as']}` in session {note['nominated_in']}.")
             lines.append("")
+    if observations and not for_choice:
+        # Framework 0.43.2 (the user, 2026-12-05, PROJECT.md D112): "If it notices an independent issue with B, preserve the
+        # observation and its supporting record for a later review. B can then enter the usual ranking in its own right."
+        lines += ["# Kept for a later review", "", "What a session of yours noticed of an entry while it verified another item. Nothing was run for it, and it is in no ranking",
+                  "by itself: an entry it is about may be ranked like any other. No session that prepares a task or chooses the next one is given it.", ""]
+        for kept in observations:
+            lines.append(f"- `{kept['entry']}`" + (f" (`{kept['id']}`)" if kept.get("id") else "") + f", noticed after `{kept['task']}` (session {kept['session']}, {_when(kept['at'])}), while `{kept.get('item') or '-'}` was verified: "
+                         f"{kept['observation']} The records it rests on: {', '.join(f'`{run}`' for run in kept.get('records') or ()) or 'none'}.")
+        lines.append("")
     return "\n".join(lines)

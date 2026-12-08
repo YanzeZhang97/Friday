@@ -43,6 +43,17 @@ fifth version is given no table of offsets and asks for no coordinate: a placeme
 (:func:`realise_relational`) and tells one sentence when it cannot (:func:`coarse_refusal`). The reasons, the places it
 tried and the bounds it used stay in the host's record.
 
+**Amended twice before any cycle was registered with it.** Framework 0.43.1 (PROJECT.md D111): a counterexample to the
+program of an earlier task is a repair that is pending; a Proposer is given the frozen source of the task's program; a
+pair of two development starts says what was seen in each look. Framework 0.43.2 (PROJECT.md D112): three activities are
+told apart, each with a question of its own. A check a Curator puts to the evaluator is a replacement check and names
+cases the frozen program of their task has completed with both principles met (:func:`starts_flags`,
+:func:`starts_only_refusals`); its one request to the Proposer is about the item it verifies, or about an entry a
+record ties to it (:func:`request_scope_refusals`), and what it notices of another entry is kept for a later review
+(:func:`later_review_refusals`); the host's own check from the ordinary start is made again for each revision made
+while the Proposer's questions are put. A pair of two development starts whose looks do not both establish their
+conditions has one reselection (:func:`reselection_refusals`), and questions are counted apart from trials.
+
 No text of this module names a task, a thing or a skill.
 """
 
@@ -78,6 +89,14 @@ REQUEST_FILE = "request.md"
 ESTABLISHES = ("yes", "no", "inconclusive")       # what a session says a look at a development start establishes of the condition it named
 REPAIR_PENDING = "pending"                        # a counterexample to the program of an earlier task: on record against that program, no session opened in this cycle
 SOURCE_FILES = ("program.py", "monitor.py", "monitor_spec.json")      # the frozen source of the task's program a Proposer is given beside its declaration
+# Framework 0.43.2 (the user's five decisions of 2026-12-05 and the three answers of the same day, PROJECT.md D112).
+RESELECTIONS = 1                  # "Allow one reselection from the same registered development pool."
+ORDINARY_RERUNS = 2               # "Allow at most two additional ordinary-start runs per task."
+STARTS_CORRECTIONS = 1            # a hand-over that names an ineligible start has the list of its starts corrected once, outside the role's corrections
+REPLACEMENT_PENDING = "pending"   # "If no eligible start exists for a source task, record that replacement verification for that task is pending."
+LATER_REVIEW = "later_review"     # where a hand-over of the Curator keeps what it noticed of an entry that is not the item it verifies
+# The three activities a development run of a cycle belongs to, apart from the Actor's own development: each answers a question of its own.
+ACTIVITIES = ("curator_replacement_check", "proposer_test", "host_independent_check")
 # The ladder of centre distances the host tries for a relation beside a thing, nearest first, and the fractions it tries
 # between two things, where the registration names none. Host-side: no role is told a number of it.
 NEAR_M = (0.07, 0.09, 0.11, 0.13, 0.15)
@@ -158,21 +177,31 @@ frozen code runs from. It is one of the means you may choose, and nothing requir
   view in which the thing is hidden then shows the condition.
 - `observed`, with two development starts as they are: what you saw in the look at each of the two (`starts/`), as
   `{{name of a trial: {{"saw": what the look at its start shows that bears on the condition, "establishes": "yes",
-  "no" or "inconclusive"}} }}`. `yes`: what you saw establishes the condition of that scene. `inconclusive`: the
-  look does not let you tell. Write what you saw, not what you expect.
+  "no" or "inconclusive", "missing": what the look would have to show and does not}} }}`. `yes`: what you saw
+  establishes the condition of that scene. `inconclusive`: the look does not let you tell. `missing` goes with `no`
+  and `inconclusive`, and is left out with `yes`. Write what you saw, not what you expect.
 - `why`: why this pair answers the question.
 - `supports`: what conclusion the pair can support, and what it cannot.
 
-How a pair is set up. Looking at `starts/` uses no placement. With two development starts as they are, nothing is
-set up and nothing is placed: the host freezes the pair when what you saw establishes the condition of both scenes.
-When a look is `no` or `inconclusive`, nothing is run and the comparison is put on record as `unanswered`. With a
-scene that is made, making it is that scene's first set-up, whichever of the two it is. After it the pair has
-{retries} further placement attempt(s), for one scene only, to use when the host could not set the scene up as asked
-or when you cannot find the condition in the look at it; your question, the start underneath and the other scene
-stay as they are. You are shown the look at a scene the host made before anything runs, and say for each scene
-whether it shows its condition. When both do, the host freezes the pair with its labels and runs the frozen code
-once from each. When no pair that shows its conditions is reached within that allowance, the comparison is put on
-record as `unanswered`. An `unanswered` comparison uses none of your trials, and its question counts as asked.
+How a pair is set up. Looking at `starts/` uses no placement, and you may look at every start before you choose.
+With two development starts as they are, nothing is set up and nothing is placed: the host freezes the pair when
+what you saw establishes the condition of both scenes. When a look is `no` or `inconclusive`, nothing is run and
+your question stays open for {reselections} reselection: in a short session of yours you are given your proposal with what
+you said of each look, and may keep a scene whose look shows its condition and replace the other, or replace both,
+from the same development starts. Your question and the conditions you stated stay as they are, and nothing is
+moved. When the pair you then name shows both conditions, the host freezes it and runs the frozen code once from
+each scene; when it does not, or you find no start that would, the comparison is put on record as `unanswered`.
+Once the frozen code has run from a pair, its scenes are not chosen again. With a scene that is made, making it is
+that scene's first set-up, whichever of the two it is. After it the pair has {retries} further placement attempt(s),
+for one scene only, to use when the host could not set the scene up as asked or when you cannot find the condition
+in the look at it; your question, the start underneath and the other scene stay as they are. You are shown the look
+at a scene the host made before anything runs, and say for each scene whether it shows its condition. When both do,
+the host freezes the pair with its labels and runs the frozen code once from each. When no pair that shows its
+conditions is reached within that allowance, the comparison is put on record as `unanswered`.
+
+Questions and trials are counted apart. A question counts once, whatever becomes of it: the starts you first chose
+and the ones you chose again are one question. An `unanswered` comparison is one question asked, and uses none of
+your trials.
 
 Two scenes that differ can show where the code's sequence of actions changes, and whether each sequence met the
 requirements in its own scene. A difference in the actions taken in different scenes can motivate a question; alone
@@ -291,33 +320,101 @@ This session may use {allowance:,} tokens; a session that reaches that is stoppe
 what is taken.
 """
 
+RESELECTION_TEXT = """# The scenes of your paired test: one reselection
+
+You proposed a paired test of two development starts as they are. The look at a start did not establish the
+condition you named for its scene, so nothing was run. Your question is still open, and you may choose the starts of
+the pair again, once.
+
+## What you are given
+
+- `pair/proposal.json`: your proposal, as the host took it. Your question and the condition of each scene stay as
+  you stated them there.
+- `pair/status.md`: for each scene, the start you chose, what you said you saw in the look at it, whether you said
+  that establishes its condition, and what you said was missing.
+- `starts/`: the looks at the development starts ({starts}), each as the public tools gave it at a reset, before any
+  action: the two camera images, the height grid made from the depth image, the calibration the tools report, and
+  the robot's own state. You may look at every one of them. The host tells you no place, distance or bound of its
+  own, and nothing is moved for this pair.
+
+## What you decide
+
+Write `/work/out/{file}`, one JSON object:
+
+- `starts`: for each trial of the pair, the development start its scene runs from: `{{name of a trial: name of a
+  start}}`. Keep the start of a scene whose look you said establishes its condition and replace the other, or
+  replace both. The two starts differ.
+- `observed`: for each trial whose start you replace, what you saw in the look at the new start, in the form your
+  proposal used: `{{"saw": ..., "establishes": "yes", "no" or "inconclusive", "missing": what the look would have
+  to show and does not}}` (`missing` is left out with `yes`). What you said of a start you keep stands as you said it.
+- `none` (in the place of `starts` and `observed`): when no development start would show a condition, why, in a
+  sentence.
+
+When the looks at both scenes establish their conditions, the host freezes the pair with its labels and runs the
+frozen code once from each. When they do not, or you say `none`, the comparison is put on record as `unanswered`:
+one question asked, and none of your trials used. This is the one reselection of this question.
+
+This session may use {allowance:,} tokens; a session that reaches that is stopped, and what `/work/out` holds then is
+what is taken.
+"""
+
+CURATOR_KINDS = """
+### Three kinds of run, three questions
+
+- **Your checks to the evaluator are replacement checks.** They ask whether a task that worked still works when
+  code of its own is replaced by the shared entry. The cases you name are therefore cases from which the program
+  of their task, as it is frozen, has completed the task with both principles met. `cases.md` marks every case as
+  eligible or not, and says which evidence is missing where it is not; you choose among the eligible ones. From
+  each, the program as it is and its adapted copy are run. Look at two things and keep them apart: whether the
+  entry took over the work you meant it to (`verification/adapters.md`, and what `verification/index.md` shows of
+  the entry in the copy's run), and whether the run kept the task completed with both principles met. Once the
+  evidence supports the scope you want to record, this verification can end. When a case you name is not
+  eligible, the host names it and says what is missing, and you remove it or replace it with an eligible one: that
+  correction is for the list of cases alone and uses none of your corrections. When a task has no eligible case,
+  its replacement verification is put on record as pending.
+- **A question about a condition that no record covers goes to the Proposer** (your one request, below). The
+  Proposer decides whether the records suffice, another development start would help, or a scene has to be made.
+- **The host checks one ordinary start by itself.** Before anything ran, the host drew one development start of
+  the task by a registered rule. The frozen program is run from it, and again after each revision made while the
+  Proposer's questions are put; no role chose that start, and no question is behind it. `history.md` tells these
+  runs as such.
+"""
+
 CURATOR_REQUEST = """
 ### One request to the Proposer
 
-This is apart from the item you verify actively. That item is the first of your ranking: a candidate with code,
-copies of the parts adapted to it, and matched runs that you put to the evaluator. The request is one question to
-the Proposer, and it may be about that item or about another entry: any entry of your package or of the published
-version, a shared skill or a function. No copy is adapted for it.
+For this task you may make one request to the Proposer, in this hand-over or in one that follows the runs of your
+checks: a question whose answer could change your decision about the item you verify actively, and that the runs on
+record cannot answer. The records may cover one condition, for example, while what you write of the entry could
+lead a later session to expect it to work in another. It is a check of the route `proposer` (`checks`). Say what is
+uncertain (`question`), the accounts the records leave (`explanations`), and which finding would change which claim
+of yours about how the entry may be used (`would_change`).
 
-For this task you may make one such request, in this hand-over or in one that follows the runs of your checks: a
-question that matters for what the library should hold and that the runs on record cannot answer. It is a check of
-the route `proposer` (`checks`), and `skill` names the entry it is about. Say what is uncertain (`question`), the
-accounts the records leave (`explanations`), and which finding would change which decision of yours about the
-library (`would_change`). How to answer is the Proposer's to choose: a record on hand, what the evaluator answered,
-one trial, a paired test, or stopping with reasons. The runs it asks for are made by the host and scored by the
-independent evaluator: each scene is run by the program of the task as it runs now with the published version, and
-by the copy adapted to your candidate with your candidate (by the program as it is where no copy was made; with
-`retain`, by the published version alone). What they show comes back to you with the Proposer's own account.
-`verification/{request}` then sets out the way from your question to each run: the scenes and which of them is the
-case and which the control, the frozen program and the version of the library behind each run, where its public
-record is, and what the evaluator answered.
+The request is normally about the item itself: `skill` names its entry. It may be about another entry, of your
+package or of the published version, only where a record ties that entry to the item and what is uncertain of it
+bears on your decision about the item. Then also say `"connection": {{"trace": [runs you were given whose record
+points to that entry], "matters": why what is uncertain of it bears on your decision about the item}}`. What you
+notice of another entry that does not bear on that decision is no question of this round: keep it under `{later}`
+(below), with the records that show it. It stays with the library's record for a later review, and the entry may be
+ranked in its own right.
+
+How to answer is the Proposer's to choose: a record on hand, what the evaluator answered, one trial, a paired test,
+or stopping with reasons. The runs it asks for are made by the host and scored by the independent evaluator: each
+scene is run by the program of the task as it runs now with the published version, and by the copy adapted to your
+candidate with your candidate (by the program as it is where no copy was made; with `retain`, by the published
+version alone). What they show comes back to you with the Proposer's own account. `verification/{request}` then
+sets out the way from your question to each run: the scenes and which of them is the case and which the control,
+the frozen program and the version of the library behind each run, where its public record is, and what the
+evaluator answered.
 {left}
 
 A hand-over that follows the runs of your checks and carries this request states no outcome yet: say
-`"outcome": null`, leave the package as it was tested and name no repair. You state the outcome, which is about the
-item you verify actively, in the hand-over that follows the answer. There, in your verdict on the request
-(`verdicts`), say what you decide about the entry the request was about, and also `"uncertain"`: what the answer
+`"outcome": null`, leave the package as it was tested and name no repair. You state the outcome in the hand-over
+that follows the answer. There, in your verdict on the request (`verdicts`), also say `"uncertain"`: what the answer
 leaves uncertain, or "nothing".
+
+`{later}` (may be left out) is a list of `{{"entry": a shared skill or a function of your package or of the
+published version, "observation": what you noticed of it, "records": [runs you were given that show it]}}`.
 """
 # Framework 0.43.1: the two sentences of the fourth version's text that spoke of every check, told as the fifth has them.
 RANKED_OLD = (
@@ -326,8 +423,8 @@ RANKED_OLD = (
 )
 RANKED_NEW = (
     "same development starts (`checks`, route `evaluator`, with the published version beside the candidate; every check\n"
-    "you put to the evaluator in this hand-over is about that item, and the one request to the Proposer, below, need\n"
-    "not be)."
+    "of this hand-over is about that item: the checks you put to the evaluator, and the one request to the Proposer,\n"
+    "below, which is about that item or about an entry that a record ties to it)."
 )
 CHECK_SKILL_OLD = "function of the package that is no shared skill; a check about one is put to the `evaluator`), \"question\": what is uncertain,"
 CHECK_SKILL_NEW = "function of the package that is no shared skill; a check about one is put to the `evaluator` or is your one request\n    to the Proposer), \"question\": what is uncertain,"
@@ -344,7 +441,8 @@ predicts, or when the evaluator answered `violated` about it. The host reads eve
 and says which case it is (`verification/{attribution}`, when results come back):
 
 - `original_program`: the program of a task as it was frozen, run with the published version of the library,
-  shows a sign from that start, whatever the copy did there. That is no finding about your candidate. What follows
+  shows a sign from that start, whatever the copy did there. That is no finding about your candidate. It may be a
+  start that program had completed before: both runs stay on record, and the newer one is read here. What follows
   depends on whose program it is, and `verification/{original}` says which for each such run.
   - The program of the task this cycle learns: the public record goes to the Actor of that task, which may revise
     the program from the version that ran, with the library it ran with; the revision is run from the failing start
@@ -361,13 +459,51 @@ and says which case it is (`verification/{attribution}`, when results come back)
 - `undetermined`: one of the two has no valid run from that start, so the records do not tell the two cases apart.
   Nothing is opened on it. Keep it as uncertain in what you conclude.
 
+Which case a start is says which version of a program ran into a problem. It does not say which function caused
+it: say that of a function only where a record shows it of that function. And a run that failed as an episode can
+still show something of the entry itself: that it ran, and how its step ended. Keep each observation with the claim
+it supports: cite such a run for what it shows of the entry, and not as a run in which the task still worked.
+
 A hand-over that states an outcome while a repair is pending also carries `pending_repairs`: for each repair that
-`verification/{original}` tells as pending, `{{"task": the task, "start": the start, "account": how that failure
-bears on what you say an entry of the library holds for, or why it does not bear on it}}`.
+`verification/{original}` tells as pending, `{{"task": the task, "start": the start, "account": one sentence on
+how that failure bears on what you claim of an entry of the library}}`. That it does not bear on this claim, or
+that the records do not tell, is an answer too, with its reason.
 """
 REPAIRS_REFUSAL = (
-    "`pending_repairs` says for each repair that `verification/" + ORIGINAL_FILE + "` tells as pending how the failure bears on what you say an entry of the library holds for: "
+    "`pending_repairs` says for each repair that `verification/" + ORIGINAL_FILE + "` tells as pending, in one sentence, how the failure bears on what you claim of an entry of the library "
+    "(that it does not bear on it, or that the records do not tell, is an answer too, with its reason): "
     "`{{\"task\": ..., \"start\": ..., \"account\": ...}}`, once for each of {listed}"
+)
+# Framework 0.43.2: what a session that corrects the cases of its checks is told in the place of a refusal, and the sentence of
+# the Curator's list of materials on `cases.md` as the fifth version has it.
+REFUSED_OLD = "## What the host refused\n\n`/work/out` holds what you handed over. It was refused and nothing of it was run. The refusals, as texts about your files:\n\n"
+STARTS_NEW = (
+    "## The cases of your checks\n\n"
+    "`/work/out` holds what you handed over, and nothing of it was run. One thing is to be corrected: a check you put to the\n"
+    "evaluator names a case that is not eligible for a replacement check. Remove each case named below from `cases` of its\n"
+    "check, or replace it with a case of the same task that `cases.md` marks as eligible; a check all of whose cases are named\n"
+    "below may be left out. Leave everything else as it is, `/work/out/package/` included. This correction is for the list of\n"
+    "cases alone and uses none of your corrections.\n\n"
+)
+CASES_OLD = (
+    "- `cases.md`: the catalog of development cases the host can run again, by task, each with the scene it begins from\n"
+    "  and the runs on record that began from it.\n"
+)
+CASES_NEW = (
+    "- `cases.md`: the catalog of development cases the host can run again, by task, each with the scene it begins from\n"
+    "  and the runs on record that began from it. Each case is marked as eligible for a replacement check or not: it is\n"
+    "  eligible when the program of its task, as it is frozen, has a run on record from it that completed the task with\n"
+    "  both principles answered `met`. Where a case is not eligible, the line says which evidence is missing.\n"
+)
+STARTS_FLAG = "check `{check}`: `{task}`/`{start}` is not eligible for a replacement check: {missing}. Remove it, or replace it with a case of that task that `cases.md` marks as eligible"
+REQUEST_SCOPE = (
+    "check `{check}`: your one request to the Proposer answers a question that could change your decision about the item verified in this round, `{item}` (the entry `{entry}`). "
+    "`skill` names another entry, `{skill}`: say `\"connection\": {{\"trace\": [runs you were given whose record points to that entry], \"matters\": why what is uncertain of it bears on your decision about the item}}`. "
+    "What you notice of another entry that does not bear on that decision is kept for a later review (`" + LATER_REVIEW + "`), and the entry may be ranked in its own right"
+)
+REQUEST_NO_ITEM = (
+    "check `{check}`: the one request to the Proposer belongs to the item you verify actively, and this hand-over verifies none. "
+    "An entry you want examined is ranked, and is then verified in its own right; what you noticed of it may be kept under `" + LATER_REVIEW + "`"
 )
 RETURN_NEW = "a return asks for no further run of the evaluator: beside the one request to the Proposer of this task, the verification of the round is closed, repaired, or passed to the second item of your ranking"
 
@@ -387,14 +523,25 @@ def record() -> dict[str, Any]:
     digest = lambda text: hashlib.sha256(text.encode("utf-8")).hexdigest()  # noqa: E731
     return {
         "version": VERSION,
-        "limits": {"late_revisions": LATE_REVISIONS, "requests_of_the_curator_per_task": REQUESTS, "further_placement_attempts_of_a_pair": PAIR_RETRIES, "scenes_tried_for_one_request_at_most": TRIED_AT_MOST},
+        "limits": {"late_revisions": LATE_REVISIONS, "requests_of_the_curator_per_task": REQUESTS, "further_placement_attempts_of_a_pair": PAIR_RETRIES, "scenes_tried_for_one_request_at_most": TRIED_AT_MOST,
+                   # Framework 0.43.2 (PROJECT.md D112).
+                   "reselections_of_a_pair_of_two_development_starts": RESELECTIONS, "further_runs_from_the_ordinary_start_per_task": ORDINARY_RERUNS, "corrections_of_the_starts_of_a_hand_over": STARTS_CORRECTIONS},
         "relations": list(RELATIONS), "distances": list(DISTANCES), "means": list(MEANS), "attributions": list(ATTRIBUTIONS), "pair_states": list(PAIR_STATES), "comparisons": list(COMPARISONS),
-        "ordinary_start": "one registered development start other than the first, drawn by a digest of a registered seed before anything runs; the frozen program runs from it once, and the run is read by the signs of a counterexample",
+        "ordinary_start": "one registered development start other than the first, drawn by a digest of a registered seed before anything runs; the frozen program runs from it once, and the run is read by the signs of a counterexample; "
+                          "a revision made while the Proposer's questions are put is run from it again, within the registered number of further runs",
         "late_counterexample": "a valid run of a check that ran the program of the task as it was frozen, with the library it was frozen with, and shows a sign: it goes to the Actor of that task; the revision runs from the failing start and from every start that version had completed",
         "scene_requests": "a relation in words; the host settles the place from its own simulator and tells one sentence when it cannot",
         # Framework 0.43.1 (PROJECT.md D111).
         "establishes": list(ESTABLISHES),
-        "native_pair": "two development starts as they are: the proposal says what its session saw in the look at each and whether that establishes the condition; the pair is frozen only when both say `yes`, and nothing is placed at any point",
+        "native_pair": "two development starts as they are: the proposal says what its session saw in the look at each and whether that establishes the condition; the pair is frozen only when both say `yes`, and nothing is placed at any point; "
+                       "a first choice that does not establish both conditions leaves the question open for one reselection from the same starts, with the question and the conditions as they were stated",
+        # Framework 0.43.2 (PROJECT.md D112).
+        "activities": list(ACTIVITIES),
+        "replacement_check": "a check a Curator puts to the evaluator names cases from which the program of their task, as it is frozen, has a run on record that completed the task with both principles answered `met`; "
+                             "a case that is not eligible is named with the evidence that is missing, and the list of cases is corrected outside the role's corrections; a task without an eligible case has its replacement verification on record as pending",
+        "request_of_the_curator": "about the item verified actively, or about another entry with the records that point to it and why it bears on the decision about the item; what is noticed of another entry apart from that is kept for a later review",
+        "questions_and_trials": "counted apart: a question counts once, a first choice of starts and its reselection are one question, and an `unanswered` comparison is one question asked with no trial used",
+        "verdicts_of_earlier_cycles": "a Curator is given the verdicts on record in the cycles of the earlier tasks for the development runs of those tasks it is given; no run is evaluated again",
         "earlier_task": "a counterexample to the program of an earlier task is put on record as a repair that is pending, against the program, the version of the library and the start that produced it; no session of that task's Actor is opened in this cycle",
         "records_a_comparison_may_name": "runs of the development records of this cycle that the session was given, and no other record",
         "source_given_to_the_proposer": list(SOURCE_FILES),
@@ -403,6 +550,9 @@ def record() -> dict[str, Any]:
             "means": digest(MEANS_NEW), "request_answer": digest(REQUEST_ANSWER), "request_actor": digest(REQUEST_ACTOR_NEW), "qualification": digest(QUALIFICATION_TEXT), "curator_request": digest(CURATOR_REQUEST + CURATOR_REQUEST_LEFT + CURATOR_REQUEST_USED),
             "curator_attribution": digest(CURATOR_ATTRIBUTION), "actor_comparable": digest(ACTOR_COMPARABLE), "coarse_refusal": digest(coarse_refusal("<name>")),
             "materials": digest(CURRENT_NEW + FEEDBACK_NEW + QUALITY_NEW), "curator_ranked": digest(RANKED_NEW + CHECK_SKILL_NEW + CHECK_ITEM_NEW),
+            # Framework 0.43.2 (PROJECT.md D112).
+            "reselection": digest(RESELECTION_TEXT), "curator_kinds": digest(CURATOR_KINDS), "curator_cases": digest(CASES_NEW + STARTS_NEW + STARTS_FLAG), "request_scope": digest(REQUEST_SCOPE + REQUEST_NO_ITEM),
+            "quality_file": digest(quality_feedback.answers_text((), by_rule=True)),
         },
     }
 
@@ -454,11 +604,11 @@ def proposer_text(text: str, told: Mapping[str, Any], *, operations: Any) -> str
     listed = "\n".join(f"- `{item['name']}`: \"{item['question']}\" (the run `{item['run']}`)" for item in open_questions)
     opened = cycle_four.PROPOSER_OPEN.format(listed=listed, questions=int(told["questions"])) if open_questions else ""
     section = PROPOSER_SECTION.format(questions=int(told["questions"]), number=int(told["number"]), open=opened).rstrip("\n") + "\n\n"
-    section += PAIR_SECTION.format(retries=int(told.get("retries", PAIR_RETRIES))) + "\n" + COMPARISON_SECTION + "\n"
+    section += PAIR_SECTION.format(retries=int(told.get("retries", PAIR_RETRIES)), reselections=int(told.get("reselections", RESELECTIONS))) + "\n" + COMPARISON_SECTION + "\n"
     return cycle_four._before(text, "## How your proposal is used", section, what="the questions of a task")
 
 
-def request_text(text: str, *, operations: Any, retries: int = PAIR_RETRIES) -> str:
+def request_text(text: str, *, operations: Any, retries: int = PAIR_RETRIES, reselections: int = RESELECTIONS) -> str:
     """The text of a Proposer session that answers a request of the Curator, with what the fifth version changes: the scenes, that how to answer is its choice, and what of its runs may reach the Actor.
 
     The sentences on the evaluator's answers and on the means are those a task's own question is told, so that one text
@@ -476,7 +626,7 @@ def request_text(text: str, *, operations: Any, retries: int = PAIR_RETRIES) -> 
     text = _swap(text, MEANS_OLD, MEANS_NEW, what="the sentence on the kinds of a trial")
     text = _swap(text, "`means`: one of ['existing_record', 'evaluator_query', 'trial', 'control', 'stop'].", f"`means`: one of {list(MEANS)}.", what="the list of means")
     text = _swap(text, REQUEST_ACTOR_OLD, REQUEST_ACTOR_NEW, what="the sentence on the Actor")
-    block = "## How you answer the request\n\n" + REQUEST_ANSWER.format(means=list(MEANS)) + "\n" + PAIR_SECTION.format(retries=retries) + "\n"
+    block = "## How you answer the request\n\n" + REQUEST_ANSWER.format(means=list(MEANS)) + "\n" + PAIR_SECTION.format(retries=retries, reselections=reselections) + "\n"
     return cycle_four._before(text, "## How your proposal is used", block, what="how a request is answered")
 
 
@@ -485,17 +635,28 @@ def qualification_text(*, left: int, allowance_tokens: int, operations: Any) -> 
     return QUALIFICATION_TEXT.format(file=PAIR_FILE, left=int(left), allowance=int(allowance_tokens), scenes=scenes_text(operations))
 
 
-def curator_text(text: str, told: Mapping[str, Any]) -> str:
-    """The Curator's task of the fourth version with what the fifth adds: the one request to the Proposer, and how a failure in a run of its checks is told apart.
+def reselection_text(*, allowance_tokens: int, operations: Any) -> str:
+    """The task of the session that chooses the starts of its pair of two development starts again, once (framework 0.43.2). Nothing is placed, and no form of a placement is told."""
+    return RESELECTION_TEXT.format(file=PAIR_FILE, allowance=int(allowance_tokens), starts=", ".join(f"`{name}`" for name in operations.starts))
 
-    ``told``: ``request_left`` (whether the request of this task is still to make).
+
+def curator_text(text: str, told: Mapping[str, Any]) -> str:
+    """The Curator's task of the fourth version with what the fifth adds: the three kinds of run, the one request to the Proposer, and how a failure in a run of its checks is told apart.
+
+    ``told``: ``request_left`` (whether the request of this task is still to make) and ``starts_only`` (framework
+    0.43.2: the session corrects the cases of its checks and nothing else).
     """
     from friday_agent import cycle_four
 
-    # Framework 0.43.1: the item verified actively and the one request are told apart where the fourth version's text spoke of every check.
+    # Framework 0.43.1: the item verified actively and its one request are told where the fourth version's text spoke of every check.
     text = _swap(text, RANKED_OLD, RANKED_NEW, what="the sentence on the checks of the item verified actively")
     text = _swap(text, CHECK_SKILL_OLD, CHECK_SKILL_NEW, what="the sentence on a check about a function")
-    block = CURATOR_REQUEST.format(left=CURATOR_REQUEST_LEFT if told.get("request_left") else CURATOR_REQUEST_USED, request=REQUEST_FILE) + CURATOR_ATTRIBUTION.format(attribution=ATTRIBUTION_FILE, original=ORIGINAL_FILE)
+    # Framework 0.43.2: the cases a check to the evaluator may name are marked, and a correction of them alone is told as what it is.
+    text = _swap(text, CASES_OLD, CASES_NEW, what="the sentence on `cases.md`")
+    if told.get("starts_only"):
+        text = _swap(text, REFUSED_OLD, STARTS_NEW, what="what a session that corrects the cases of its checks is told")
+    block = (CURATOR_KINDS + CURATOR_REQUEST.format(left=CURATOR_REQUEST_LEFT if told.get("request_left") else CURATOR_REQUEST_USED, request=REQUEST_FILE, later=LATER_REVIEW)
+             + CURATOR_ATTRIBUTION.format(attribution=ATTRIBUTION_FILE, original=ORIGINAL_FILE))
     return cycle_four._before(text, "### When the runs come back", block.lstrip("\n") + "\n", what="the request to the Proposer")
 
 
@@ -656,13 +817,16 @@ def words_of(handed: Any) -> list[str]:
     if isinstance(pair, Mapping):
         words += [pair.get("differs"), pair.get("why"), pair.get("supports"), *(pair.get("condition") or {}).values()] if isinstance(pair.get("condition") or {}, Mapping) else []
         if isinstance(pair.get("observed"), Mapping):      # framework 0.43.1: what a session saw in the look at a development start
-            words += [said.get("saw") for said in pair["observed"].values() if isinstance(said, Mapping)]
+            words += [said.get(key) for said in pair["observed"].values() if isinstance(said, Mapping) for key in ("saw", "missing")]
     if isinstance(comparison, Mapping):
         words.append(comparison.get("action"))
     if isinstance(retry, Mapping):
         words.append(retry.get("reason"))
     if isinstance(handed.get("scenes"), Mapping):
         words += [said.get("shows") for said in handed["scenes"].values() if isinstance(said, Mapping)]
+    if isinstance(handed.get("observed"), Mapping):        # framework 0.43.2: what a session saw at the one reselection of its pair
+        words += [said.get(key) for said in handed["observed"].values() if isinstance(said, Mapping) for key in ("saw", "missing")]
+    words.append(handed.get("none"))
     return sorted({text.strip() for text in words if isinstance(text, str) and len(text.strip()) >= 12})
 
 
@@ -749,11 +913,17 @@ def attribution_text(rows: Sequence[Mapping[str, Any]]) -> str:
     lines = ["# Which program a failure belongs to", "",
              "By one rule, from the runs of each start of your checks (your task text says what each word means). `signs`: what the run shows;",
              "`-` where no valid run was made.", "",
-             "| check | task | start | the program as it was frozen: run | signs | the copy or the candidate: run | signs | case |", "|---|---|---|---|---|---|---|---|"]
+             # Framework 0.43.2: two readings of a start beside the case, kept apart: what the record shows of the entry, and what the episode kept.
+             "The last two columns are two further readings of the same runs, and they are kept apart. `the entry ran`: whether the public record of",
+             "the copy's run shows the entry of the check running. `kept`: whether the copy kept the task completed with both principles met where",
+             "the program as it was frozen did (`-` where that program did not in this run, or a run is missing). A run supports the claim it shows",
+             "something of, and no other.", "",
+             "| check | task | start | the program as it was frozen: run | signs | the copy or the candidate: run | signs | case | the entry ran | kept |", "|---|---|---|---|---|---|---|---|---|---|"]
     said = lambda side: ("-", "-") if not side or not side.get("valid") else (f"`{side['run']}`", ", ".join(side["signs"]) or "none")  # noqa: E731
+    word = lambda value: "-" if value is None else "yes" if value else "no"  # noqa: E731
     for row in rows:
         (first, first_signs), (second, second_signs) = said(row.get("original")), said(row.get("copy"))
-        lines.append(f"| `{row['check']}` | {row['task']} | `{row['start']}` | {first} | {first_signs} | {second} | {second_signs} | `{row['attribution']}` |")
+        lines.append(f"| `{row['check']}` | {row['task']} | `{row['start']}` | {first} | {first_signs} | {second} | {second_signs} | `{row['attribution']}` | {word(row.get('entry_ran_in_the_copy'))} | {word(row.get('success_kept'))} |")
     return "\n".join([*lines, ""])
 
 
@@ -793,10 +963,8 @@ def pair_refusals(handed: Any, *, starts: Sequence[str]) -> list[str]:
         # Framework 0.43.1: with two development starts as they are, the proposal itself says what its session saw in the look at
         # each and whether that establishes the condition. `no` and `inconclusive` are answers the form takes.
         observed = pair.get("observed")
-        if not isinstance(observed, Mapping) or sorted(observed) != sorted(str(name) for name in names) or not all(
-                isinstance(said, Mapping) and _text(said.get("saw")) and said.get("establishes") in ESTABLISHES for said in observed.values()):
-            found.append("`pair`: with two development starts as they are, `observed` says for each of the two trials what you saw in the look at its start and whether that establishes its condition: "
-                         f"`{{\"saw\": ..., \"establishes\": one of {list(ESTABLISHES)}}}`")
+        if not isinstance(observed, Mapping) or sorted(observed) != sorted(str(name) for name in names) or not all(look_said(said) for said in observed.values()):
+            found.append("`pair`: with two development starts as they are, `observed` says for each of the two trials what you saw in the look at its start and whether that establishes its condition: " + LOOK_FORM)
     else:
         if native not in by_name or constructed not in by_name or native == constructed:
             found.append("`pair.scenes`: `native` and `constructed` name the two trials of the pair")
@@ -810,6 +978,44 @@ def pair_refusals(handed: Any, *, starts: Sequence[str]) -> list[str]:
     condition = pair.get("condition")
     if not isinstance(condition, Mapping) or sorted(condition) != sorted(str(name) for name in names) or not all(_text(value) for value in condition.values()):
         found.append("`pair`: `condition` says for each of the two trials what a look at its scene has to show")
+    return found
+
+
+LOOK_FORM = f"`{{\"saw\": ..., \"establishes\": one of {list(ESTABLISHES)}, \"missing\": what the look would have to show and does not (with `no` and `inconclusive`)}}`"
+
+
+def look_said(said: Any) -> bool:
+    """Whether what a session says of one look is in form: what it saw, whether that establishes the condition, and what is missing where it does not (framework 0.43.2)."""
+    return isinstance(said, Mapping) and _text(said.get("saw")) and said.get("establishes") in ESTABLISHES and (said["establishes"] == ESTABLISHES[0] or _text(said.get("missing")))
+
+
+def reselection_refusals(handed: Any, *, chosen: Mapping[str, str], said: Mapping[str, Mapping[str, Any]], starts: Sequence[str]) -> list[str]:
+    """Why what a session hands over at the one reselection of a pair of two development starts cannot be taken; empty when it can. Static (framework 0.43.2).
+
+    ``chosen``: by trial, the start its scene was first chosen to run from; ``said``: by trial, what was said of the
+    look at that start; ``starts``: the registered development starts. The session keeps the start of a scene
+    whose look it said establishes the condition and replaces the other, or replaces both, or says that no start
+    would do. What was said of a start that is kept stands, so a start whose look did not establish its condition
+    is not kept. Nothing is placed, and the question and the conditions are not part of this hand-over.
+    """
+    if not isinstance(handed, Mapping):
+        return [f"`{PAIR_FILE}` is one JSON object"]
+    if "none" in handed:
+        if not _text(handed.get("none")) or "starts" in handed or "observed" in handed:
+            return ["`none` says in a sentence why no development start would show a condition, in the place of `starts` and `observed`"]
+        return []
+    new = handed.get("starts")
+    if not isinstance(new, Mapping) or sorted(new) != sorted(chosen) or any(start not in starts for start in new.values()) or len(set(new.values())) != len(new):
+        return [f"`starts` names for each trial of the pair ({sorted(chosen)}) the development start its scene runs from, two different starts of {list(starts)}; or say `none`"]
+    replaced = sorted(name for name in chosen if new[name] != chosen[name])
+    found = []
+    if not replaced:
+        found.append("`starts` names the starts you chose before: a reselection replaces the start of at least one scene, or says `none`")
+    found += [f"`starts` keeps `{chosen[name]}` for `{name}`, whose look you said is `{said[name].get('establishes')}`: what you said of a start you keep stands. Replace it, or say `none`"
+              for name in sorted(chosen) if name not in replaced and said[name].get("establishes") != ESTABLISHES[0]]
+    observed = handed.get("observed")
+    if not isinstance(observed, Mapping) or sorted(observed) != replaced or not all(look_said(item) for item in observed.values()):
+        found.append(f"`observed` says for each trial whose start you replace ({replaced}) what you saw in the look at the new start and whether that establishes its condition: " + LOOK_FORM)
     return found
 
 
@@ -861,7 +1067,137 @@ def native_scenes(observed: Mapping[str, Mapping[str, Any]]) -> dict[str, dict[s
     ``no`` and ``inconclusive`` do not qualify. No look is taken for such a pair and nothing is placed, so nothing
     else can qualify it.
     """
-    return {name: {"qualifies": said.get("establishes") == ESTABLISHES[0], "shows": said.get("saw"), "establishes": said.get("establishes")} for name, said in observed.items()}
+    return {name: {"qualifies": said.get("establishes") == ESTABLISHES[0], "shows": said.get("saw"), "establishes": said.get("establishes"), **({"missing": said["missing"]} if said.get("missing") else {})}
+            for name, said in observed.items()}
+
+
+# ----------------------------------------------------------------------------------- the three kinds of run (framework 0.43.2)
+def activity_of(kind: str, *, route: str | None = None, ordinary: bool = False) -> str | None:
+    """Which activity a development run of a cycle belongs to, by a fixed rule: one of :data:`ACTIVITIES`, ``actor_development``, or None for a run that is none of them.
+
+    ``kind``: the kind the run was planned as; ``route``: for a run of a check, the route of the check; ``ordinary``:
+    whether the run began from the ordinary start the host drew. A run of a check the Curator put to the evaluator,
+    and the runs that test its one repair, are replacement checks. A trial of a question of the Proposer, and a run
+    the Proposer designed at the Curator's request, are tests of the Proposer. A run from the ordinary start is the
+    host's own check, also when it is the retest of a revision.
+    """
+    if kind == "ordinary" or (kind == "test" and ordinary):
+        return ACTIVITIES[2]
+    if kind == "trial" or (kind == "check" and route == "proposer"):
+        return ACTIVITIES[1]
+    if kind in ("retest", "recheck") or (kind == "check" and route == "evaluator"):
+        return ACTIVITIES[0]
+    return "actor_development" if kind in ("baseline", "test") else None
+
+
+def starts_flags(handed: Any, *, eligible: Mapping[str, Mapping[str, Any]], missing: Any) -> list[dict[str, str]]:
+    """The cases of a hand-over's checks to the evaluator that are not eligible for a replacement check, each with the evidence that is missing. Static.
+
+    The user's answer of 2026-12-05 (PROJECT.md D112): "A start is eligible when the original frozen program has a
+    recorded run from that start that completed the task and met both quality principles. ... If the Curator includes
+    an ineligible start, flag that start and explain which evidence is missing." ``eligible``: by task, the eligible
+    cases; ``missing``: a function of a task and a case that says which evidence is missing.
+    """
+    found: list[dict[str, str]] = []
+    for check in (handed.get("checks") or ()) if isinstance(handed, Mapping) else ():
+        if not isinstance(check, Mapping) or check.get("route") != "evaluator":
+            continue
+        for case in check.get("cases") or ():
+            if isinstance(case, Mapping) and case.get("case") not in (eligible.get(case.get("task")) or {}):
+                found.append({"check": str(check.get("id")), "task": str(case.get("task")), "start": str(case.get("case")), "missing": str(missing(case.get("task"), case.get("case")))})
+    return found
+
+
+def starts_only_refusals(before: Mapping[str, Any], after: Any, *, flags: Sequence[Mapping[str, str]], same_package: bool) -> list[str]:
+    """Why a hand-over that corrects the cases of its checks is more than that; empty when the list of cases is all it changes. Static.
+
+    "Let the Curator remove it or replace it with an eligible one. Preserve the candidate function exactly as
+    submitted and keep every other valid pairing. This correction should affect only the list of starts".
+    ``before``: the hand-over whose cases were flagged; ``after``: the hand-over of the session that corrects it;
+    ``flags``: the cases that were flagged; ``same_package``: whether the package is the one that was handed over,
+    file for file. A flagged case is left out, or replaced by one case of the same task; every other pairing stays;
+    a check all of whose cases were flagged may be left out; nothing else of the hand-over changes. Whether a case
+    that is named now is eligible is read by :func:`starts_flags`, as for any hand-over.
+    """
+    if not isinstance(after, Mapping):
+        return []
+    alone = "this correction is for the cases of your checks alone: "
+    found = [] if same_package else [alone + "`/work/out/package/` stays as you handed it over, file for file"]
+    found += [alone + f"`{key}` stays as you handed it over" for key in sorted({*before, *after}) if key != "checks" and before.get(key) != after.get(key)]
+    flagged: dict[str, set[tuple[Any, Any]]] = {}
+    for flag in flags:
+        flagged.setdefault(flag["check"], set()).add((flag["task"], flag["start"]))
+    pairs = lambda check: [(case.get("task"), case.get("case")) for case in check.get("cases") or () if isinstance(case, Mapping)]  # noqa: E731
+    old = {str(check.get("id")): check for check in before.get("checks") or () if isinstance(check, Mapping)}
+    new = {str(check.get("id")): check for check in after.get("checks") or () if isinstance(check, Mapping)}
+    found += [alone + f"check `{name}` is new, and this correction adds no check" for name in new if name not in old]
+    for name, check in old.items():
+        named = flagged.get(name, set())
+        if name not in new:
+            if check.get("route") != "evaluator" or set(pairs(check)) - named:
+                found.append(alone + f"check `{name}` stays: a check is left out only when every case it named is not eligible")
+            continue
+        now = new[name]
+        if {key: value for key, value in check.items() if key != "cases"} != {key: value for key, value in now.items() if key != "cases"}:
+            found.append(alone + f"check `{name}`: everything but `cases` stays as you handed it over")
+        if check.get("route") != "evaluator":
+            continue
+        found += [alone + f"check `{name}`: the pairing `{task}`/`{case}` was eligible and stays" for task, case in pairs(check) if (task, case) not in named and (task, case) not in pairs(now)]
+        added = [pair for pair in pairs(now) if pair not in pairs(check)]
+        for task in sorted({str(task) for task, _case in added}):
+            room, more = sum(1 for flag in named if str(flag[0]) == task), sum(1 for pair in added if str(pair[0]) == task)
+            if more > room:
+                found.append(alone + f"check `{name}`: `cases` adds {more} case(s) of `{task}`, and {room} of its cases were not eligible: a case that is not eligible is left out, or replaced by one eligible case of the same task")
+    return found
+
+
+def request_scope_refusals(checks: Sequence[Mapping[str, Any]], *, item: str | None, entry: str | None, records: Sequence[str]) -> list[str]:
+    """Why the one request of a hand-over to the Proposer is no question about the item verified in the round; empty when it is. Static.
+
+    The user's first decision of 2026-12-05 (PROJECT.md D112): "If the Curator is verifying A, its optional request to
+    the Proposer should answer a question that could change its decision about A. ... The Curator should still be
+    able to follow a dependency. If a trace points to B and understanding B matters to A's scope, the Curator can
+    explain that connection and ask about it." ``checks``: the checks of the route ``proposer``; ``item`` and
+    ``entry``: the item verified in the round and the entry of the package that implements it (None when the round
+    verifies none); ``records``: the runs the session was given. What the trace shows of the other entry is the
+    Curator's to say; the host checks that the runs it names are runs it was given.
+    """
+    found = []
+    for check in checks:
+        name, skill = check.get("id"), check.get("skill")
+        if entry is None:
+            found.append(REQUEST_NO_ITEM.format(check=name))
+        elif skill != entry:
+            connection = check.get("connection")
+            trace = connection.get("trace") if isinstance(connection, Mapping) else None
+            if not isinstance(connection, Mapping) or not _text(connection.get("matters")) or not isinstance(trace, list) or not trace or not all(isinstance(run, str) for run in trace):
+                found.append(REQUEST_SCOPE.format(check=name, item=item, entry=entry, skill=skill))
+            else:
+                found += [f"check `{name}`: `connection.trace` names `{run}`, which is no run you were given" for run in trace if run not in records]
+    return found
+
+
+def later_review_refusals(handed: Any, *, entries: Sequence[str], records: Sequence[str]) -> list[str]:
+    """Why what a hand-over keeps for a later review cannot be taken; empty when it can or nothing is kept. Static.
+
+    "If it notices an independent issue with B, preserve the observation and its supporting record for a later review.
+    B can then enter the usual ranking in its own right." ``entries``: the shared skills and the functions of the
+    package handed over and of the published version; ``records``: the runs the session was given.
+    """
+    said = handed.get(LATER_REVIEW) if isinstance(handed, Mapping) else None
+    if said is None:
+        return []
+    form = "`{\"entry\": a shared skill or a function of your package or of the published version, \"observation\": what you noticed of it, \"records\": [runs you were given that show it]}`"
+    if not isinstance(said, list) or not all(isinstance(item, Mapping) for item in said):
+        return [f"`{LATER_REVIEW}` is a list of {form}"]
+    found = []
+    for index, item in enumerate(said, start=1):
+        named = item.get("records")
+        if item.get("entry") not in entries or not _text(item.get("observation")) or not isinstance(named, list) or not named or not all(isinstance(run, str) for run in named):
+            found.append(f"`{LATER_REVIEW}`, item {index}: {form}")
+        else:
+            found += [f"`{LATER_REVIEW}`, item {index}: `records` names `{run}`, which is no run you were given" for run in named if run not in records]
+    return found
 
 
 def repairs_refusals(handed: Any, *, pending: Sequence[Mapping[str, Any]]) -> list[str]:
@@ -884,6 +1220,11 @@ def repairs_refusals(handed: Any, *, pending: Sequence[Mapping[str, Any]]) -> li
 def request_trace_text(told: Mapping[str, Any]) -> str:
     """``verification/request.md``: the way from a Curator's request to each run that answers it (framework 0.43.1).
 
+    Framework 0.43.2: ``item`` (the entry of the item verified in the round) and ``connection`` (None when the request
+    is about that item; else ``matters``, ``trace`` and ``shows``: by run of the trace, whether the public record shows
+    the other entry running); and, of a pair of two development starts, ``selections``: every choice of starts in
+    order, each ``n``, ``session`` and ``scenes`` (by trial: ``start``, ``saw``, ``establishes``, ``missing``).
+
     ``told``: ``check``, ``about``, ``question``, ``explanations``, ``would_change``, ``made_at``; ``answer``:
     ``session``, ``means``, ``decision``, ``state`` (the state of the check) and ``why_not``; ``pair`` (None, or
     ``status``, ``native``, ``constructed``, ``differs``, ``why``, ``supports``, ``frozen`` and ``scenes``: by the
@@ -895,11 +1236,16 @@ def request_trace_text(told: Mapping[str, Any]) -> str:
     own hand-over, the Proposer's proposal, the host's record of the pair, the public records and the evaluator's
     answers; nothing of the host's own measurements is in it.
     """
-    answer, pair = told.get("answer") or {}, told.get("pair")
+    answer, pair, connection = told.get("answer") or {}, told.get("pair"), told.get("connection")
     lines = ["# Your request to the Proposer: from your question to each run", "",
              "Made from your hand-over, the Proposer's proposal, the host's record of what was set up and frozen, the public records and the",
              "evaluator's answers. A program is named by the session that wrote it; `bundle` is the digest of the frozen bundle a run ran.", "",
              f"## Check `{told['check']}`, about `{told['about']}`", "",
+             *([f"- The item you verify actively in this round: `{told['item']}`." + (" The request is about that item." if told["item"] == told["about"] else f" The request is about another entry, `{told['about']}`.")] if told.get("item") else []),
+             *([f"- What ties `{told['about']}` to that item, in your words: {connection.get('matters')}",
+                f"- The runs you named as pointing to that entry: {', '.join('`' + str(run) + '`' for run in connection.get('trace') or ()) or '-'}.",
+                "- What the public record of each of those runs shows of that entry: " + ("; ".join(f"`{item['run']}`: " + ("it ran" if item.get("ran") else "it did not run" if item.get("ran") is False else "the record does not tell") for item in connection.get("shows") or ()) or "-") + "."]
+               if connection else []),
              f"- What you asked ({told.get('made_at') or '-'}): {told['question']}",
              *[f"- An account you named: {line}" for line in told.get("explanations") or ()],
              f"- What would change your decision: {told['would_change']}",
@@ -923,6 +1269,18 @@ def request_trace_text(told: Mapping[str, Any]) -> str:
             handed = f"`{scene['handed_as']}` (the Proposer's `{name}`)" if scene.get("handed_as") else f"the Proposer's `{name}` (not run)"
             lines.append(f"| {handed} | {scene.get('kind')} | {scene.get('how')} | `{scene.get('start')}` | {scene.get('condition')} | {scene.get('saw') or '-'} | {scene.get('establishes') or '-'} |")
         lines += ["", "`case` is the challenge and `control` its control." + (" A scene the host made differs from its start by one thing that was moved; the move may have changed several relations of place or of visibility at once." if pair.get("constructed") is not None else ""), ""]
+        selections = list(pair.get("selections") or ())
+        if len(selections) > 1 or any(scene.get("establishes") != ESTABLISHES[0] for choice in selections for scene in (choice.get("scenes") or {}).values()):
+            # Framework 0.43.2: every choice of starts in order. The question and the conditions were stated once, with the first.
+            lines += ["### The starts the Proposer chose, in order", "",
+                      "The question and the condition of each scene were stated with the first choice and stayed as they were. Nothing was moved. One reselection is allowed for a question.", "",
+                      "| choice | session | scene | start | what the Proposer says the look shows | establishes the condition | what it says is missing |", "|---|---|---|---|---|---|---|"]
+            for choice in selections:
+                for name, scene in sorted((choice.get("scenes") or {}).items()):
+                    lines.append(f"| {choice.get('n')} | {choice.get('session')} | the Proposer's `{name}` | `{scene.get('start')}` | {scene.get('saw') or '-'} | {scene.get('establishes') or '-'} | {scene.get('missing') or '-'} |")
+            if pair.get("no_alternative"):
+                lines += ["", f"At the reselection the Proposer named no other start. Its reason: {pair['no_alternative']}"]
+            lines.append("")
     elif told.get("trials"):
         lines += ["## The trials", "", "| scene | label | the scene it begins from |", "|---|---|---|"]
         lines += [f"| `{trial.get('name')}` | {trial.get('kind')} | {trial.get('scene') or '-'} |" for trial in told["trials"]]

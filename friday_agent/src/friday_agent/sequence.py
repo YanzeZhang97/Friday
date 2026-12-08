@@ -572,7 +572,14 @@ class Sequence:
             boundary={"time": time.time(), "library_before": entry["library_before"], "library_after": after, "library_after_snapshot_sha256": record["snapshot_sha256"], "decision": (told.get("settled") or {}).get("decision"),
                       "settled": book.get("settled") or [], "round": book.get("round"), "questions": len(book.get("questions") or ()), "uptake": uptake,
                       "frontier": {"file": str(frozen), "sha256": hashlib.sha256(frozen.read_bytes()).hexdigest(), "entries": sorted(frontier["entries"])},
-                      **({"pending_repairs": pending} if pending else {})},
+                      **({"pending_repairs": pending} if pending else {}),
+                      # Framework 0.43.2 (PROJECT.md D112): the tasks whose replacement verification is pending for want of an eligible case, the
+                      # host's own check from the ordinary start for each version it ran, and how many questions were asked and trials executed.
+                      **({"replacement_pending": list(book["replacement_pending"])} if book.get("replacement_pending") else {}),
+                      **({"ordinary_start": {key: (book["ordinary"] or {}).get(key) for key in ("start", "program", "run", "signs", "reruns", "still_fails")}} if book.get("ordinary") else {}),
+                      "questions_asked": sum(1 for question in book.get("questions") or () if question.get("retest_of") is None),
+                      "questions_unanswered": sum(1 for question in book.get("questions") or () if question.get("unanswered")),
+                      "trials_executed": sum(1 for info in (told.get("runs") or {}).values() if info.get("kind") == "trial" and info.get("valid"))},
         )
         if after not in state["library"]:
             state["library"].append(after)
@@ -723,6 +730,10 @@ class Sequence:
         pending = [{**repair, "found_in": entry["name"]} for entry in state["tasks"] for repair in (entry.get("boundary") or {}).get("pending_repairs") or ()]
         if pending:
             told["pending_repairs"] = pending
+        # Framework 0.43.2: the tasks whose replacement verification is pending, by the cycle that put it on record.
+        waiting = [{**item, "found_in": entry["name"]} for entry in state["tasks"] for item in (entry.get("boundary") or {}).get("replacement_pending") or ()]
+        if waiting:
+            told["replacement_pending"] = waiting
         return told
 
 

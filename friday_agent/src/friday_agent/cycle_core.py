@@ -874,6 +874,9 @@ class Core(FiveCore):
             "tokens_left": self.tokens_left(), "reserve_tokens": registered["reserve_tokens"] + self.fence(),
             "estimates": registered["estimates_tokens"], "later": later,
         }
+        if self.fifth and state.get("starts_corrections"):
+            # Framework 0.43.2 (PROJECT.md D112): a session that corrects the cases of a hand-over's checks, and nothing else, uses none of the Curator's sessions.
+            found["sessions_left"]["curator"] += len(state["starts_corrections"])
         if self.third and state.get("last_refused"):
             found["correcting"] = state["last_refused"]["role"]
         if self.third:
@@ -911,7 +914,13 @@ class Core(FiveCore):
             # retest plan, and cost back for approval."): with `revision_after_checks: "the_users_approval"` the revision is not
             # rechecked either, and the cycle stops here.
             return {"step": "stop", "why": [f"the Curator revised the candidate after the adaptations of this cycle: `{state['awaiting_validation']['package']}` awaits validation, and a second pair of adaptations is the user's decision"]}
-        return learning_cycle.next_step(self.cycle_state(state))
+        step = learning_cycle.next_step(self.cycle_state(state))
+        refused = state.get("last_refused") or {}
+        if self.fifth and step.get("role") == "curator" and refused.get("role") == "curator" and refused.get("starts_only") and not state.get("open_session"):
+            # Framework 0.43.2 (PROJECT.md D112): the session the rule calls corrects the cases of the hand-over that named a case that is not eligible,
+            # and nothing else of it. The step says so, and that it counts as none of the role's corrections.
+            step = {**step, "corrects": refused["session"], "corrects_the_cases_alone": True, "counts_as_a_correction": False}
+        return step
 
     # ------------------------------------------------------------------------------- the fourth version of the harness (framework 0.41.0)
     def pilot_state(self, state: Mapping[str, Any], found: dict[str, Any]) -> None:
@@ -1202,6 +1211,14 @@ class Core(FiveCore):
         brief["proposer_triggers"] = {name: len(value) for name, value in told["proposer_triggers"].items()}
         brief["curator_triggers"] = {name: len(value) for name, value in told["curator_triggers"].items()}
         brief["to_run"] = [run["name"] for run in state.get("to_run") or ()]
+        if self.fifth:
+            # Framework 0.43.2 (PROJECT.md D112): "Count research questions separately from executed trials."
+            book = state.get("pilot") or {}
+            questions = [item for item in book.get("questions") or () if item.get("retest_of") is None]
+            open_pair = next((pair for pair in book.get("pairs") or () if pair["status"] in ("awaiting_looks", "awaiting_qualification")), None)
+            brief["questions"] = {"asked": len(questions), "at_most": self.pilot_terms()["questions"], "unanswered": sum(1 for item in questions if item.get("unanswered")),
+                                  "open_before_any_run": None if open_pair is None else {"pair": open_pair["id"], "choices_of_starts": len(open_pair.get("selections") or ()), "reselections_left": open_pair.get("reselections_left", 0)},
+                                  "trials_executed": sum(1 for info in state["runs"].values() if info["kind"] == "trial" and info["valid"])}
         return {"next": self.next_step(state), "state": brief}
 
     # ------------------------------------------------------------------------------- the catalog, cases and scenes
@@ -1345,6 +1362,8 @@ class Core(FiveCore):
             retained = bool(curation["retain"])
             # With `retain` the package under check is the published version (framework 0.30.0 built a path from a missing label here).
             request, candidate = learning_cycle.request_of(asked), self.published_dir(state) if retained else self.out_dir(curation["session"]) / "package"
+            if self.fifth and (self.five_book(state).get("request") or {}).get("item"):
+                request["item"] = self.five_book(state)["request"]["item"]      # framework 0.43.2: the entry the Curator verifies in this round
             selectable = {task: sorted(listed) for task, listed in catalog.items()}
         records = self.task_records(state)
         refusals = json.loads((self.cycle / "proposals" / f"{corrects}.refusals.json").read_text(encoding="utf-8")) if corrects else ()
@@ -1988,7 +2007,7 @@ echo "$(date '+%T') {name} done"
         if self.second:
             (self.cycle / "quality").mkdir(exist_ok=True)
             answers_file = self.cycle / "quality" / f"{session}.md"
-            answers_file.write_text(quality_feedback.answers_text(self.answers_for(state, names)), encoding="utf-8")
+            answers_file.write_text(quality_feedback.answers_text(self.answers_for(state, names), by_rule=self.fifth), encoding="utf-8")      # framework 0.43.2: the heading says what the file holds
             command += ["--quality-answers", str(answers_file)]
         if harness >= 6:
             self.exports(handed_runs)
@@ -2303,6 +2322,7 @@ echo "$(date '+%T') {name} done"
                 # Framework 0.43.0: the failing start and the starts the version before had completed ("Preserve the original result
                 # and retest the revision on the failing start and previously successful starts").
                 tests = self.five_tests(state, opened, tests, parent=parent)
+                tests = self.ordinary_retest(state, session, opened, tests, parent=parent)      # framework 0.43.2: the host's own check of the revision
                 self.five_revised(state, session, opened, parent=parent, tests=tests)
             state["to_run"] = [self.run_item(state, f"{self.tag}-{handed}-{session}", task=self.task, session=session, cases=cases, case=case, kind="test", handed_case=handed) for handed, cases, case in tests]
             # The same starts by the code before the revision, where no valid run of it is on record: the other side of each pair.

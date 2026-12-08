@@ -141,9 +141,25 @@ def request_words(handed: Any) -> list[str]:
     return sorted({item["why"].strip() for item in listed or () if isinstance(item, Mapping) and isinstance(item.get("why"), str) and len(item["why"].strip()) >= 4})
 
 
-def answers_text(answers: Sequence[Mapping[str, Any]]) -> str:
+BY_RULE_HEADING = (
+    "# The evaluator's verdict about each run, for each of the two principles", "",
+    "Each line is the verdict of the host's independent evaluator about one run you are given, for one of the user's two principles",
+    "(1 or 2, as they are numbered): `met`, `violated`, or `undetermined` when it could not tell. The evaluator answers about every",
+    "development run by a fixed rule; no session has to ask. A run that was not valid is not assessed. A run you are given that is",
+    "not listed has no verdict on record. The evaluator's record of a run is its own: it is no row of the public record, and",
+    "nothing of it is told beyond the word.", "",
+)
+
+
+def answers_text(answers: Sequence[Mapping[str, Any]], *, by_rule: bool = False) -> str:
     """``quality.md``: every answer on record about a run the session is given. Each is ``run`` (the name the session
     knows it by), ``principle`` and ``answer`` (one of :data:`ANSWERS`, or :data:`NOT_ASSESSED`).
+
+    ``by_rule`` (framework 0.43.2; the user, 2026-12-05, PROJECT.md D112: "Please make the heading accurately describe
+    the feedback provided in this harness version. The roles receive the evaluator's verdict for each run on each of
+    the two principles. This is a wording correction only."): the heading of a cycle in which the evaluator answers
+    about every development run by rule (:data:`BY_RULE_HEADING`). Without it the heading is what it was, which says
+    that each line answers a request some session made. The rows are the same either way.
 
     Framework 0.39.0: an answer may carry ``since``, a text that says when it was put on record. It is carried by the
     answers of an earlier cycle that were restored to a cycle that continues from it, after a session that was
@@ -157,8 +173,10 @@ def answers_text(answers: Sequence[Mapping[str, Any]]) -> str:
         "A run and a principle that are not listed were not asked about. The evaluator's record of a run is its own: it is no row of",
         "the public record, and nothing of it is told beyond the word.", "",
     ]
+    if by_rule:
+        lines = list(BY_RULE_HEADING)
     if not answers:
-        return "\n".join([*lines, "No answer is on record for a run you are given.", ""])
+        return "\n".join([*lines, "No verdict is on record for a run you are given." if by_rule else "No answer is on record for a run you are given.", ""])
     ordered = sorted(answers, key=lambda item: (str(item["run"]), item["principle"]))
     if any(item.get("since") for item in ordered):
         lines += [

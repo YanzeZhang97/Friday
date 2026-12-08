@@ -37,7 +37,7 @@ from friday_agent import study as study_rules
 from friday_agent.cycle_core import CODE_FILES, Refused
 from friday_agent.cycle_curation import Curation
 
-READ_ONLY = ("status", "next_step", "host_check", "read", "compare", "host_record_now", "branch", "fence", "stop_margin", "boundaries", "comparison_tally", "principles", "placed")
+READ_ONLY = ("status", "next_step", "host_check", "read", "compare", "host_record_now", "branch", "fence", "stop_margin", "boundaries", "comparison_tally", "principles", "placed", "activities")
 
 
 def host_record(*, scripts: Sequence[Path | str] = (), world: Path | str | None = None) -> dict[str, Any]:
@@ -171,6 +171,8 @@ class Cycle(Curation):
         self.save(state)
         log = self.log()
         log.add("cycle_opened", chosen_by="host", library=start["published"], part=start.get("part"), registration=str(self.registration), harness_sha256=harness["sha256"], host_sha256=harness["host"]["sha256"])
+        if self.fifth and self.answers_carry(state):
+            self.save(state)      # framework 0.43.2: the verdicts the cycles of the earlier tasks recorded for the development runs this cycle is given
         if continues:
             log.add("continuation", chosen_by="user", evidence=[], session=continues["session"], from_cycle=continues.get("cycle_dir"), curation_sha256=state["continuation"]["curation_sha256"],
                     package_snapshot_sha256=state["continuation"]["package_snapshot_sha256"], instruction=continues.get("instruction"),

@@ -140,6 +140,9 @@ class Curation(Core):
         if step.get("role") != "curator":
             raise Refused(f"the fixed rule does not call the Curator now: {step}")
         returning = step["trigger"] == "verification_results"
+        # Framework 0.43.2 (PROJECT.md D112): a session that corrects the cases of a hand-over's checks, and nothing else of it.
+        refused_last = state.get("last_refused") or {}
+        starts_only = bool(self.fifth and corrects and refused_last.get("starts_only") and refused_last.get("session") == corrects)
         limits, estimates = registered["limits"], registered["estimates_tokens"]
         curation = state.get("curation") or {}
         # Framework 0.38.0: a session opened on `continuation` is given the hand-over the cycle continues from, and may not
@@ -149,7 +152,7 @@ class Curation(Core):
         kind = "curator_return" if returning else "curator"
         left_after = told["tokens_left"] - estimates[kind] - told["reserve_tokens"] - told.get("ring_fence_left", 0)
         returns_left = limits["returns_to_the_curator"] - curation.get("returns", 0) - (1 if returning else 0)
-        sessions_after = max(0, min(returns_left, told["sessions_left"]["curator"] - 1, left_after // estimates["curator_return"]))
+        sessions_after = max(0, min(returns_left, told["sessions_left"]["curator"] - (0 if starts_only else 1), left_after // estimates["curator_return"]))
         requests = limits["proposer_requests_per_curator_session"] if (told["verification_trials_left"] > 0 and told["sessions_left"]["proposer"] > 0 and left_after >= estimates["proposer"] + estimates["curator_return"]) else 0
         if self.fifth:
             # Framework 0.43.0: "one optional Proposer request per task, usable at its first hand-over or after it sees matched results".
@@ -244,13 +247,15 @@ class Curation(Core):
                 more["fourth"] = {"candidates": self.pilot_terms()["candidates"], "earlier": any(entry["task"] != self.task for entry in entries.values()),
                                   "second": {"why": due.get("why"), "item": due.get("item")} if step["trigger"] == cycle_four.SECOND_TRIGGER else None,
                                   "repair_left": not book.get("repair"), "library_scope": self.scope_text(state),
-                                  "frontier": cycle_four.frontier_text(entries, languages=languages, notes=frontier["notes"]) if self.late_ideas else cycle_four.frontier_text(entries, languages=languages),
+                                  # Framework 0.43.2: what a session noticed of an entry while it verified another item is told with the frontier.
+                                  "frontier": cycle_four.frontier_text(entries, languages=languages, **({"notes": frontier["notes"]} if self.late_ideas else {}),
+                                                                       **({"observations": frontier["observations"]} if self.fifth and frontier.get("observations") else {})),
                                   **({"late": True} if self.late_ideas else {}), **({"function_scopes": True} if self.function_scopes else {})}
                 if self.fifth:
                     # Framework 0.43.0: whether the one request of this task is still to make; and, when results come back, which
                     # program a failure of a run of the checks belongs to, with both versions of a program the Actor revised.
                     # Framework 0.43.1: when the answer to its request comes back, the way from its question to each run (`verification/request.md`).
-                    more["fifth"] = {"request_left": requests > 0, **(self.late_texts(state, step["checks"]) if returning else {})}
+                    more["fifth"] = {"request_left": requests > 0, **(self.late_texts(state, step["checks"]) if returning else {}), **({"starts_only": True} if starts_only else {})}
         if returning:
             # Framework 0.39.0 (the user, 2026-12-03 00:54 CST, PROJECT.md D94): what a session that is returned results is given
             # beside them, as the registration (an addendum to it) says: the user's question, facts of the process, what the host
@@ -277,7 +282,8 @@ class Curation(Core):
             allowance_tokens=registered["allowances_tokens"][kind], refusals=refusals, previous_out=previous_out,
             # Framework 0.33.2: why another role asked about quality reaches no workspace of the Curator; the preparation stops when it would.
             forbidden=[*self.sealed_words(), *(self.request_words(but="curator") if self.second else ())],
-            cases={task: {case: {"scene": entry["scene"], "runs": entry["runs"]} for case, entry in listed.items()} for task, listed in catalog.items()}, limits=told_limits,
+            # Framework 0.43.2: in a cycle of the fifth version every case is marked as eligible for a replacement check, or with the evidence that is missing.
+            cases=self.cases_marked(state) if self.fifth else {task: {case: {"scene": entry["scene"], "runs": entry["runs"]} for case, entry in listed.items()} for task, listed in catalog.items()}, limits=told_limits,
             **({"continues_from": self.out_dir(continued["session"])} if continued else {}),
             used_ids=used_ids, verification=verification, triggers=step.get("triggers") or told["curator_triggers"], local=local, pairs=self.all_pairs(state),
             retained=retained and returning and not corrects, quality=self.quality(None), **more,
@@ -285,7 +291,8 @@ class Curation(Core):
         awaiting = [{"task": item["task"], "skill": item["skill"]} for item in local if item["awaits"]]
         log = self.log()
         log.add("trigger", chosen_by="rule", evidence=step.get("records") or step.get("checks") or [], role="curator", trigger=step["trigger"], session=session, corrects=corrects, limits=told_limits,
-                triggers=sorted(step.get("triggers") or told["curator_triggers"]), awaiting=[f"{item['task']}/{item['skill']}" for item in awaiting])
+                triggers=sorted(step.get("triggers") or told["curator_triggers"]), awaiting=[f"{item['task']}/{item['skill']}" for item in awaiting],
+                **({"corrects_the_cases_of_its_checks_alone": True, "counts_as_a_correction": False} if starts_only else {}))
         if returning:
             log.add("results_returned", chosen_by="host", evidence=returned_runs, checks=step["checks"], to=f"curator:{session}", asked_by=f"curator:{curation['session']}",
                     **({"with_them": {key: (more[key] if key in ("restored_answers", "revision_awaits_approval") else True) for key in ("question", "observations", "restored_answers", "revision_awaits_approval") if more.get(key)}}
@@ -301,7 +308,10 @@ class Curation(Core):
             state["ring_released"] = {"tokens": ring["tokens"], "spent": ring["spent"], "unused": ring["left"], "before_session": session}
             log.add("ring_fence_released", chosen_by="rule", tokens=ring["tokens"], spent=ring["spent"], unused=ring["left"], before_session=session, to="every later session of this cycle")
         state["sessions"]["curator"].append(session)
+        if starts_only:
+            state.setdefault("starts_corrections", []).append(session)      # it uses none of the Curator's sessions (cycle_state)
         state["open_session"] = {
+            **({"starts_correction": corrects} if starts_only else {}),
             "role": "curator", "session": session, "trigger": step["trigger"], "limits": told_limits, "returned": list(step.get("checks") or []) if returning else [],
             "records": given + returned_runs, "cases": {task: sorted(listed) for task, listed in catalog.items()}, "used_ids": used_ids, "local": awaiting,
             **({"answers_returned": answers_back} if answers_back else {}),
@@ -391,6 +401,42 @@ class Curation(Core):
                                 + (("these are records of another implementation of the skill: " + ", ".join(f"`{run}`" for run in item["another_implementation"]) + ". ") if item["another_implementation"] else "")
                                 + "A claim of scope cites records of the same frozen implementation that all show what it says"]
         (self.cycle / "curation").mkdir(exist_ok=True)
+        if self.fifth and isinstance(handed, Mapping) and not unread:
+            # Framework 0.43.2 (the user's answer of 2026-12-05, PROJECT.md D112): "If the Curator includes an ineligible start, flag
+            # that start and explain which evidence is missing. Let the Curator remove it or replace it with an eligible one.
+            # Preserve the candidate function exactly as submitted and keep every other valid pairing. This correction should
+            # affect only the list of starts and should not consume the Curator's correction allowance."
+            from friday_agent import cycle_five
+
+            book = self.five_book(state)
+            corrected = opened.get("starts_correction")
+            if corrected:
+                # The session corrects the cases of a hand-over and nothing else: the package and everything else are as they were handed over.
+                before = json.loads((self.cycle / "curation" / f"{corrected}.flagged.json").read_text(encoding="utf-8"))
+                same_package = (handed.get("decision") == "retain") or library.snapshot_sha256(self.out_dir(corrected) / "package") == library.snapshot_sha256(candidate_dir)
+                refusals = [*refusals, *cycle_five.starts_only_refusals(before, handed, flags=book["starts"][-1]["flags"], same_package=same_package)]
+            flags = self.starts_flags(state, handed)
+            lines = [cycle_five.STARTS_FLAG.format(**flag) for flag in flags]
+            if flags and not refusals and not corrected:
+                # Nothing else is refused: the list of cases is corrected once, outside the role's corrections. Nothing of the hand-over is run or changed.
+                (self.cycle / "curation" / f"{session}.refusals.json").write_text(json.dumps(lines, indent=1), encoding="utf-8")
+                (self.cycle / "curation" / f"{session}.flagged.json").write_text(json.dumps(handed, indent=1), encoding="utf-8")
+                book.setdefault("starts", []).append({"flagged": session, "flags": flags, "package_snapshot_sha256": None if retain else library.snapshot_sha256(candidate_dir), "corrected_by": None})
+                self.log().add("starts_flagged", chosen_by="host", session=session, flags=flags, counts_as_a_correction=False, corrections_of_the_cases_at_most=cycle_five.STARTS_CORRECTIONS,
+                               what="a check to the evaluator names a case that is not eligible for a replacement check: the case is named with the evidence that is missing, and the list of cases alone is corrected, "
+                                    "outside the role's corrections; the package and every other pairing stay as they were handed over")
+                state["open_session"] = None
+                state["last_refused"] = {"role": "curator", "session": session, "starts_only": True}
+                self.save(state)
+                return {"session": session, "refusals": lines, "starts_only": True, "flags": flags}
+            # Something else is refused as well, or the cases were corrected once already: the cases are refused with the rest.
+            refusals = [*refusals, *lines]
+            if corrected and not refusals:
+                book["starts"][-1]["corrected_by"] = session
+                was = {(flag["check"], flag["task"], flag["start"]) for flag in book["starts"][-1]["flags"]}
+                now = {(str(check.get("id")), case.get("task"), case.get("case")) for check in handed.get("checks") or () if isinstance(check, Mapping) and check.get("route") == "evaluator" for case in check.get("cases") or ()}
+                self.log().add("starts_corrected", chosen_by=f"curator:{session}", session=session, corrects=corrected, left_out_or_replaced=sorted(was), cases_now=sorted(now), counts_as_a_correction=False,
+                               package_as_handed_over=True, what="the cases of the checks corrected, and nothing else: the package and every other pairing are as they were handed over")
         if refusals:
             (self.cycle / "curation" / f"{session}.refusals.json").write_text(json.dumps(refusals, indent=1), encoding="utf-8")
             self.log().add("curation_refused", chosen_by="host", session=session, refusals=refusals)
@@ -426,9 +472,13 @@ class Curation(Core):
                     told.update(status="not_run", why_not="the candidate was revised after the adaptations of this cycle: it awaits validation, and what it takes is the user's decision")
         results = dict(curation.get("results") or {})
         candidate_told = {"label": label, "snapshot_sha256": library.snapshot_sha256(candidate_dir), "published": retain}
+        eligible_now = self.eligible_starts(state) if self.fifth else {}
         for told in routed:
             told["candidate"] = candidate_told
             told["asked_in"] = session
+            if self.fifth and told["route"] == "evaluator" and told.get("runs"):
+                # Framework 0.43.2: the run that made each case of a replacement check eligible when it was asked for.
+                told["eligible"] = {f"{run['task']}|{run['case']}": eligible_now[run["task"]][run["case"]] for run in told["runs"] if run["case"] in eligible_now.get(run["task"], {})}
             results[told["id"]] = told
             log.add("check_routed", chosen_by="rule", evidence=told.get("same_implementation") or [], check=told["id"], skill=told["skill"], route=told["route"], status=told["status"], asked_by=f"curator:{session}")
         log.add("candidate", chosen_by=f"curator:{session}", evidence=sorted({name for item in handed.get("entries") or () for name in item.get("supporting_records") or ()}), decision=handed["decision"], summary=handed["summary"],
@@ -510,10 +560,15 @@ class Curation(Core):
             for told in routed:
                 if told["route"] == "proposer":
                     asked = next(item for item in handed["checks"] if item["id"] == told["id"])
+                    # Framework 0.43.2: the request belongs to the item verified in the round; another entry is asked about with what ties it to that item.
+                    item_entry = self.pilot_item_entry(state)
+                    connection = dict(asked["connection"]) if asked["skill"] != item_entry and isinstance(asked.get("connection"), Mapping) else None
                     book["request"] = {"check": told["id"], "session": session, "made_at": "a hand-over that follows the runs of its checks" if opened["returned"] else "the first hand-over of the round", "status": told["status"],
-                                       "about": asked["skill"], "question": asked["question"], "would_change": asked["would_change"], "conclusion": None}
-                    log.add("request_recorded", chosen_by=f"curator:{session}", evidence=[], check=told["id"], about=asked["skill"], made_at=book["request"]["made_at"], status=told["status"], question=asked["question"],
-                            explanations=list(asked.get("explanations") or ()), would_change=asked["would_change"], requests_of_this_task=self.five_terms()["requests"])
+                                       "about": asked["skill"], "question": asked["question"], "would_change": asked["would_change"], "conclusion": None, "item": item_entry, "connection": connection}
+                    log.add("request_recorded", chosen_by=f"curator:{session}", evidence=list((connection or {}).get("trace") or ()), check=told["id"], about=asked["skill"], made_at=book["request"]["made_at"], status=told["status"], question=asked["question"],
+                            explanations=list(asked.get("explanations") or ()), would_change=asked["would_change"], requests_of_this_task=self.five_terms()["requests"],
+                            item=item_entry, about_the_item=asked["skill"] == item_entry, connection=connection,
+                            **({"the_trace_shows_of_that_entry": self.trace_shows(state, asked["skill"], connection.get("trace") or ())} if connection else {}))
             request = book.get("request")
             if request and request["check"] in opened["returned"]:
                 verdict = next((item for item in handed.get("verdicts") or () if item.get("check") == request["check"]), None)
@@ -525,6 +580,13 @@ class Curation(Core):
                             outcome_of_the_item_verified=handed.get("outcome"), hand_over=f"{self.cycle.name}/curation/{session}.json")
             if opened["returned"] and handed.get("pending_repairs"):
                 self.repairs_accounted(state, session, handed)      # framework 0.43.1: what the hand-over says of each repair that is pending
+            # Framework 0.43.2: what the hand-over noticed of an entry that is not the item it verifies; and, in the hand-over that asks
+            # for the verification of an item, the tasks whose replacement verification is pending for want of an eligible case.
+            self.later_review_take(state, session, handed)
+            if not opened["returned"]:
+                item_id = ((state.get("pilot") or {}).get("round") or {}).get("item")
+                if item_id is not None:
+                    self.replacement_pending(state, session, handed, item=item_id, entry=self.pilot_item_entry(state))
         state["open_session"] = None
         state.pop("last_refused", None)
         self.save(state)
@@ -993,12 +1055,22 @@ class Curation(Core):
         # Framework 0.43.0: the one request of a task to the Proposer need not be about the item verified in the round.
         verified = {**handed, "checks": [check for check in handed.get("checks") or () if check not in asks]} if asks else handed
         if first_of_round or second:
-            found = cycle_four.verification_refusals(verified, item=(ranking[0] if ranking else None) if first_of_round else ranking[1], callable_of=callable_of)
+            item_now = (ranking[0] if ranking else None) if first_of_round else ranking[1]
+            found = cycle_four.verification_refusals(verified, item=item_now, callable_of=callable_of)
             if self.fifth:
-                # Framework 0.43.1: the refusal speaks of the checks put to the evaluator; the one request to the Proposer is apart from the item.
+                # Framework 0.43.1: the refusal speaks of the checks put to the evaluator.
                 from friday_agent import cycle_five
 
                 found = [line.replace(cycle_five.CHECK_ITEM_OLD, cycle_five.CHECK_ITEM_NEW) for line in found]
+                # Framework 0.43.2 (PROJECT.md D112): "If no eligible start exists for a source task, record that replacement verification
+                # for that task is pending." Where no task the item is adapted for has an eligible case, no run can be asked of the evaluator.
+                named = [str(told.get("task")) for told in handed.get("adaptations") or () if isinstance(told, Mapping)] or [self.task]
+                eligible = self.eligible_starts(state)
+                if not any(eligible.get(task) for task in named):
+                    found = [line for line in found if "is verified by runs" not in line]
+                # "If the Curator is verifying A, its optional request to the Proposer should answer a question that could change its decision about A."
+                if item_now is None or callable_of.get(item_now) is not None:
+                    found += cycle_five.request_scope_refusals(asks, item=item_now, entry=None if item_now is None else callable_of.get(item_now), records=opened["records"])
             refusals += found
         elif asks:
             # Framework 0.43.0: a hand-over that follows the runs and carries the request states no outcome yet, changes no code and names no repair.
@@ -1009,6 +1081,8 @@ class Curation(Core):
                 refusals.append('a hand-over that carries the request to the Proposer states no outcome yet: `"outcome": null`, the package as it was tested, and no `repair`; the outcome is stated in the hand-over that follows the answer')
             if any(isinstance(check, Mapping) and check.get("route") == "evaluator" for check in handed.get("checks") or ()):
                 refusals.append(cycle_five.RETURN_NEW)
+            # Framework 0.43.2: a request made after the runs belongs to the item of the round as well.
+            refusals += cycle_five.request_scope_refusals(asks, item=(book.get("round") or {}).get("item"), entry=self.pilot_item_entry(state), records=opened["records"])
         else:
             copies = sorted(curation.get("adapted") or {})
             sides = self.pilot_pairs(state, skill=self.pilot_item_entry(state))
@@ -1028,6 +1102,11 @@ class Curation(Core):
                 from friday_agent import cycle_five
 
                 refusals += cycle_five.repairs_refusals(handed, pending=self.pending_repairs(state))
+        if self.fifth:
+            # Framework 0.43.2: what a hand-over keeps of another entry for a later review names an entry and the records that show it.
+            from friday_agent import cycle_five
+
+            refusals += cycle_five.later_review_refusals(handed, entries=sorted({*names_now, *skill_package.shared_entries(published_dir), *library.package_functions(published_dir)}), records=opened["records"])
         if not retain:
             offered = self.offered(state)
             parent = {name: library.entry_identity(published_dir, name) for name in offered}

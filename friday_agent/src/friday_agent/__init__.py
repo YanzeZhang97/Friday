@@ -1856,8 +1856,36 @@ and a Curator that is returned the answer to its request is given the way
 from its question to each run (``verification/request.md``). No scoring, no
 evaluator and nothing a role is told of quality changed.
 
+Version 0.43.2 (2026-12-06) amends the fifth version again, still before any
+cycle was registered with it (PROJECT.md D112: five decisions of the user and
+three answers). Three activities are told apart in the harness and in the
+record of a cycle, each with its own question. A check a Curator puts to the
+evaluator is a replacement check: it names cases from which the program of
+their task, as it is frozen, has a run on record that completed the task with
+both principles answered ``met``. The catalog a Curator is given marks every
+case as eligible or not, with the evidence that is missing; a case that is
+not eligible is named and the list of cases alone is corrected, outside the
+role's corrections; a task without an eligible case has its replacement
+verification on record as pending. The one request of a Curator to the
+Proposer is about the item it verifies, or about another entry with the
+records that point to it and why it bears on the decision about the item;
+what a Curator notices of another entry apart from that is kept with the
+frontier for a later review. The host's own check from the ordinary start is
+made again for each revision made while the Proposer's questions are put, at
+most twice for a task, and what still fails when no revision is left is on
+record. A pair of two development starts whose looks do not both establish
+their conditions leaves its question open for one reselection from the same
+starts, with the question and the conditions as they were stated and nothing
+moved; questions and trials are counted apart. A Curator is given the
+verdicts on record in the cycles of the earlier tasks for the development
+runs of those tasks it is given; no run is evaluated again. The heading of
+``quality.md`` says what the file holds in a cycle of this version: the
+evaluator's verdict for each run and principle, by rule. No scoring and no
+evaluator changed; a cycle of an earlier version runs as before, and every
+text of an earlier version is what it was.
+
 """
 
-FRAMEWORK_VERSION = "0.43.1"
+FRAMEWORK_VERSION = "0.43.2"
 
 __all__ = ["FRAMEWORK_VERSION"]
