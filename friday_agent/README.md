@@ -7250,6 +7250,1037 @@ none met, six in the denominator; by arm twelve in the denominator with six exec
 recorded as unmeasured** (final placement and handling quality are `None`, not counted as failed; "unmeasured: no episode
 was executed"), before the runs and after them alike. Nothing of the real run root or of the real ledger was written.
 
+## A sequence of tasks that starts with an empty learned library, 2026-12-03 (framework 0.41.0, uncommitted)
+
+The user's instruction of 2026-12-03, about 18:50 CST (PROJECT.md D97; in full in `docs/agents/agent-b.md`, B-0169):
+"Please update the Friday harness and run a three-task pilot starting with an empty learned skill library. The priority
+is to complete the learning loop and see what Friday actually learns. We want to follow an experience from an Actor's
+first working program, through a Proposer's challenge and any resulting repair, to a Curator's decision about what to
+share. On the next task, we want to see whether a fresh Actor independently finds and uses what the previous task
+contributed." This section says what the framework gained for it and what was checked on the CPU.
+
+Everything it adds is behind one registration, `cycle_harness: 4` with `actor_harness: 8`, and one new module of steps
+between tasks (`friday_agent.sequence`). A cycle that does not name it runs as before; an episode still runs a frozen
+snapshot and calls no model; no version of the evaluation changed.
+
+### What the harness could not do, and what was added
+
+| The instruction asks | Before | Added in 0.41.0 |
+|---|---|---|
+| The LIBERO-90 pool with the pinned release's native starts | plans for one scene family of another suite | a look-only plan for every task of a registered pool (`libero_episode.POOLS`, `pool_tasks`): things placed for a seed, development seeds 51 to 65, the seeds 1 to 50 started from by no plan |
+| A scene the host sets up on a start that is placed for a seed | a file of saved starts needed a plan that restores saved states | a registered case with such a file is restored after the seeded reset of its own seed (`skill_round.case_start`), so what the seed places beside the saved state stands as at the native start |
+| A family, a seeded draw, Friday's choice of the next task | the tasks of a study were listed by the operator | `sequence.pool`, `families`, `eligible`, `draw`; a session of the role that maintains the library chooses the next task, and its reason stays on the host (`Sequence.choice_prepare`, `choice_take`) |
+| One initial program and up to three revisions from one start, frozen as soon as one qualifies | a revision was opened on signs a role had to ask about | the host reads the registered primary outcome of each run of the current version from its one start (`Core.judge_first`, `cycle_four.first_judgement`) |
+| Evaluator feedback for a revision | answers about quality on request | the evaluator's word about both principles for every development run, by rule (`quality_feedback.by_rule_text`); no measurement, threshold or remedy, as before |
+| The evidence behind a diagnosis before the third revision | every revision says what it changed, on which runs, and what it predicts | `diagnosis.json` before the last revision of a first program: the stretch of a run that shows it, the intended change, what is expected (`cycle_four.diagnosis_refusals`) |
+| Up to two questions, each with a prediction; an upstream failure leaves the question open | passes, with the second on a narrower trigger | each pass is the Proposer's own question; a proposal says what it predicts of each trial and which skills the question is about; the host records for every run whether the prediction held and whether the question is still open (`cycle_four.trial_reading`); a retest of an open question uses no question |
+| Up to two revisions after the first freeze, with the retest | sessions were counted for a whole cycle | revisions are counted by phase; a retest that still shows a sign goes back to the Actor while a revision is left (`Core.judge_tests`) |
+| Zero to three ranked candidates, the first verified completely, one repair, then the second | one candidate; a candidate changed after its checks awaited the user | `candidates` in the Curator's hand-over; the repair of the shared code is rechecked from every case, the repair of one task's adapter reruns that task (`Curation.retest_plan`); the next candidate is a session of its own |
+| A function-only candidate on an empty library, released without an operator | the publication rule planned nothing for a function, and a package that shared no skill was refused | `Curation.pilot_settle`: the matched runs of the candidate's checks are what `library.decide` reads; a function is shown by the tool calls made with it on the call stack; a package may share no skill |
+| The scope of what is offered to the next Actor | the Curator's documentation | beside it, the host's own record of where each entry ran (`scope.json` with the versions), given to every preparation as `library_scope.md` in the same words for every entry |
+| No token ceiling for the pilot | every session was held to the campaign's cumulative allowance | a scoped account on the same ledger (`UsageLedger.register_scope`): its sessions are recorded with everything they use and charged to the account; the allowance, the working plan and the diagnostic reserve are neither drawn on nor consulted |
+
+### The task, in three stages (`friday_agent.cycle_four`)
+
+1. **A first working program.** One native development start is registered for the task before anything runs. The
+   Actor writes a program from one look at that start, with the library as it is published. The program runs once from
+   that start. The host reads the registered primary outcome: the benchmark's goal at the end and both principles by
+   the primary reading of evaluation version 8. A version that meets it is frozen. Otherwise the Actor is given the
+   public record, whether the task was completed, and the evaluator's word about each principle, and revises; the
+   revision runs from the same start. After three revisions without a qualifying version the task stops there, is kept
+   in the results, and the sequence goes on. The Actor is given the look at its one start; another development start
+   reaches it only as the start of a trial it is handed.
+2. **The Proposer's questions.** At most two. For each: the assumption the successful run left untested, what is
+   predicted for each trial (completion and each principle, in the words the host can compare), a case and where it
+   helps a control, and the skills of the declaration whose execution the question is about. The frozen program runs
+   first. A run that shows a sign of a counterexample goes to the Actor, which has two revisions in this phase; a
+   revision is rerun from the trials of its pass and from the start the program first succeeded from. When the program
+   failed before any skill the question is about was executed, both facts are recorded, and the question may be tested
+   again without using the second question.
+3. **The Curator's candidates.** Zero to three, ranked, each backed by records. The package implements the first. A
+   copy of the part of each task it is meant for is adapted by a session of the Actor, and the copy and the part as it
+   is are run from the same development starts. The results go back to the Curator, which reads for each copy whether
+   its code relied on the candidate and whether an observation independent of the program's own check confirmed the
+   effect (`undetermined` is an answer; no run is made to settle a reading). One repair: of the shared code, rerun from
+   every case; or of one task's adapter, rerun for that task. A change of documentation alone needs no run. Then the
+   host decides.
+
+### What enters the library
+
+The existing decision rule (`library.decide`), read on the matched runs of the candidate's checks: the candidate
+becomes the next version when a copy of at least one task was adapted to it and run, no adapted copy lost a run the
+part itself met the primary outcome in, and every entry it adds or changes ran in at least one such run of a copy.
+Otherwise it is kept beside the library with the reasons. No regression run of another task is made: the library is
+the sequence's own, and the released library of the campaign is not touched. When the first candidate does not enter
+and the Curator ranked another, a session of the Curator is due for it; the rest is archived as it was described. The
+adapted copies stay copies: the part of a task remains the program its own Actor wrote.
+
+Two things are told apart in the records and in the report: **retrospective consolidation**, where copies of existing
+task programs are adapted to one shared implementation in the Curator's verification, and **independent uptake**,
+where the Actor of a later task takes an entry while it first prepares that task. The boundary after a task
+(`Sequence.boundary`) reads uptake in two ways that are kept apart: from the source of the first program (what it
+registers from the catalog, which functions of the library it calls, and whether a function its declaration names
+reaches the call), and from the public records of that task's own runs (which entries ran, with the library's own code
+on the call stack).
+
+### Between tasks (`friday_agent.sequence`)
+
+- **The pool and the families.** Every task of the pool with its number, the scene the benchmark sets it in and the
+  instruction the robot is told, from the benchmark's own definition files. A family is defined by a registered rule
+  before anything is run. The rule `scene` takes the benchmark's own grouping: the tasks set in one scene. A family is
+  eligible when it holds at least three tasks whose instructions differ.
+- **The draw.** The first task, from the eligible tasks in the order of their numbers, by a digest of a registered
+  seed. The same seed and pool give the same task on any machine.
+- **The registration of a task's cycle** is written by a fixed rule from the sequence's registration, the host's sheet
+  of the task (its starts, their looks, the names its scene operations use, what it places) and the library as it
+  stands, with the parts, the development cases and the valid development runs of the tasks before it.
+- **The choice of the next task.** After the boundary, a session of the role that maintains the library is given the
+  frozen library, the host's record of scope, the development history and the instructions of the tasks of the family
+  that are left. It hands over the task, its reason and what it expects. All of it is kept on the host; the sentences
+  of the reason are scanned for in the workspace of every later Actor session of that task.
+
+### What a role is told, and what it is not
+
+The Actor's texts of version 8 (`transfer_round.eighth_text`) change sentences of version 7 and nothing else: the first
+run starts from the start that is shown, what follows that run, which revision of how many a session is, the diagnosis
+before the last revision, the answers about quality by rule, and the line on `library_scope.md`. The sentence on
+functions of the library is version 7's, which names none. The Proposer's and the Curator's texts are the third
+version's with the sections of `cycle_four` added. No text of this version names a task, a thing or a skill (a test
+holds the list of words). The reason a task was chosen, the host's readings of a prediction, and the registered
+primary outcome as such reach no role.
+
+### Checked on the CPU
+
+`tests/unit/test_cycle_four.py` and `tests/unit/test_sequence.py`. The host's CPU acceptance walks the shortest real
+hand-over path through the host's entry points on a scratch run root, with stand-ins for a model session and for an
+episode only: an empty library; a first program that qualifies at its first revision; one question with a prediction,
+a counterexample and its repair; a function-only candidate with one adapted copy and its matched runs; the release of
+the next version with the host's record of scope; the boundary; the choice of the next task; and the workspace of the
+next task's fresh Actor, which holds the function's file byte for byte as released and is told nothing that names it
+beyond the library's own documentation and the record of scope. `docs/agents/agent-b.md` has the counts. Not verified
+by any of it: how a real session of any role uses the new texts, and anything on the GPU.
+
+### What it does not do
+
+It makes no observation of a single component's effect: what is independent of the program's own check is the
+evaluator's reading of the whole episode, and a reading of one component that the runs do not settle is recorded as
+`undetermined`. It runs no sealed evaluation: the seeds 1 to 50 are started from by no plan of a pool. It opens no
+session and no loop by itself.
+
+### Framework 0.42.0: a cold start, task similarity, and the frontier of the library (2026-12-04, uncommitted)
+
+Framework 0.41.0 was told to no session. Before the first task was drawn the user answered two questions (2026-12-04
+01:03 CST, PROJECT.md D98; in full in `docs/agents/agent-b.md`, B-0170), and three things of the sections above changed.
+The snapshot of 0.41.0 is kept as it was; what follows is what a sequence runs with.
+
+**No fixed families.** "Please use **task similarity** to choose the three-task sequence. Tasks can be close in
+different ways, so we do not need to partition LIBERO-90 into fixed families." The first task is drawn uniformly from
+the distinct instructions of the pool in the order of their text; an instruction that several scenes share counts
+once, and its scene is drawn apart by a second registered seed (`sequence.first_task`). The dimensions two tasks are
+compared by are registered before the draw (`sequence.DIMENSIONS`: the requested goal relation or final state, the
+object being manipulated, the functional role of the target or fixture, any additional outcome explicitly required,
+the scene). The session that chooses the next task is given every task whose instruction has not been learned, with
+its scene, the dimensions and the user's sentence ("Prefer a task that preserves something meaningful from the work so
+far while changing something worth testing."), and hands over the task, the alternatives it weighed, what its choice
+preserves and changes, why, and a limitation when the tasks that are left are distant. All of it stays on the host.
+`sequence.families` remains for a registration that names a rule; a sequence needs none.
+
+**A cold start.** "Omit the 42 historical `common.py` helpers and their helper-specific tables, previous task programs
+and notes, and previously learned skills." The library a sequence starts with is written by
+`common_package.cold_library`: one source file that defines nothing and an empty catalog. Version 8 of the Actor's
+text says nothing of a helper file when the package holds none. The neutral materials have a second version
+(`materials/neutral-2`, given by version 8): the same examples of the public tools, and a skeleton that declares one
+placeholder skill, so that it shows where the scene is observed, where a skill says what has to hold before it is
+tried, where it predicts what it leaves, where it acts, where its effect and what it should not have changed are
+checked, and where an episode is watched. Its placeholders (`act`, `changed`) name nothing of a scene and fit a task
+that sets something somewhere as well as one that moves a part or switches a control. The skeleton passes the static
+check as it is.
+
+**The frontier.** "Across the three tasks, maintain a **Skill Transfer Frontier** that records what the Curator
+predicts could transfer, what later Actors actually use or change, and what the evidence supports for each version in
+each task." The host keeps one record beside the versions of the library (`frontier.json`; `Core.frontier`), with one
+entry for each candidate under an ID that stays with it, and copies it once at each boundary.
+
+- *What a Curator puts forward.* Up to three new candidates per task, each with what it predicts (when a later caller
+  might need it, what it could take over, what the caller would still decide, the records behind that) and the entry
+  of the package that implements it, or none for an idea. Its package may implement every candidate it names code
+  for.
+- *What the next Actor is given.* Every callable entry, verified or not, with its version (the identity of its code),
+  what it depends on, the task it came from and its evidence by task, in the same words for every entry
+  (`library_scope.md`, `cycle_four.scope_text`). An idea without code is in the Curator's record alone. A package
+  holds what its entries reach and no more, so that the program of the task an entry came from is not in it
+  (`cycle_four.package_refusals`).
+- *What the next Actor does with it.* It may call an entry, adapt a copy of its own, or write its own code. When the
+  library offers an entry, a part says in `reuse.json` what it takes from it (called, or adapted with what changed and
+  why); an entry it leaves unused needs no word. The host reads the same from the source whatever the session said:
+  the functions the part calls, the skills it registers, and the functions of the part that hold code made from the
+  library's (`cycle_four.uptake_of`, `derived`: the rule of round 34, at least five consecutive statements alike), and
+  from the public records which runs reached an entry (`Curation.frontier_uses`).
+- *What a later Curator does first.* It reviews every earlier entry against the frozen program of its task: whether
+  the predicted need arose, whether that exact implementation ran, whether the caller relied on it, whether an
+  observation independent of the program's own check confirmed its effect, and why an entry was not used, or that the
+  records leave that open (`reviews`). A review verifies nothing actively.
+- *One ranking, one item.* The session ranks its new candidates together with the earlier entries whose claims are
+  open; the ranking, why its first item ranks highest and which results would change which decision are put on record
+  before anything is run (`ranking_frozen`). The first item is the one item verified actively in the round: copies of
+  the parts of the tasks it is meant for are adapted to it and run against the parts as they are, from matched
+  development starts. An earlier entry keeps its ID and uses no new candidate.
+- *What closes a round.* At the return the Curator states one of four outcomes. `supported`, and
+  `attribution_unresolved` (every copy met the outcome, and the records do not settle a reading for one task: no
+  repair, no fallback, the reading stays `undetermined`), close the verification. `defect` is repaired once in a round,
+  by a change of the item's code (rerun from every case) or of one task's adapter (rerun for that task).
+  `no_supported_repair`, or a repair after which a copy still loses a run, passes the verification to the second item
+  of the same frozen ranking, in a session opened for it; the round keeps its one repair. The host records what the
+  runs show of the item by task (`cycle_four.evidence_of`): `verified`, `check_failed`, `unverified`, or
+  `execution_undetermined` when a run was made and its record cannot show the entry running.
+- *What the library holds next.* When the round is closed, the package the Curator last handed over is the next
+  version (`library.release_offered`). No run decides whether an entry is offered: a task uses one only when its own
+  session chooses to. An entry the library holds is never changed in place: a changed implementation is a new entry
+  under a name of its own, and the earlier one stays or is withdrawn by leaving it out, so that the evidence stays
+  with the version of the code that earned it.
+
+**What this version does not do.** It makes no observation of a single component's effect: what is independent of the
+program's own check is the evaluator's word about the whole episode, and a reading the records do not settle is
+`undetermined`. An item is verified in the package a hand-over holds, so a hand-over that verifies an earlier entry
+and adds nothing changes at least the documentation of its package. A function that calls no tool leaves no trace of
+its own in a record: its execution is told as `execution_undetermined`.
+
+**Checked on the CPU.** `tests/unit/test_cycle_four.py` and `tests/unit/test_sequence.py`; and the host's acceptance
+on a scratch run root through the host's entry points (`docs/agents/agent-b.md` has the counts): the cold-start
+workspace of a first Actor holds none of the 42 historical helpers and none of their tables; the skeleton as it is
+passes the static check; a first program, a question with a counterexample and its repair; three candidates of a
+Curator (a verified function, an unverified function, an idea without code); the next version with the frontier; the
+choice of the next task; the workspace of the next Actor, which holds the functions' file byte for byte and is told
+the verified entry and the unverified one apart; its program with its record of reuse; what the host reads of its
+use from the source and from the runs; the second task's Curator, which reviews the earlier entries; and the frozen
+frontier at both boundaries.
+
+**Framework 0.42.1, the scene of a later instruction (2026-12-04, uncommitted).** The user's words are that Friday
+chooses "the next distinct instruction" and that "When a selected instruction has multiple benchmark task IDs", its
+scene instance comes from "a separate, preregistered seeded draw". Version 0.42.0 applied the draw to the first task
+only and let the session that chooses name any task with the instruction. In 0.42.1 that session is given each
+instruction that is left once, with the task that stands for it: the only task with the instruction, or the one the
+registered seed of the scene draws from those that share it (`sequence.instance_of`, the rule of the first task). The
+record of a choice says whether the scene was drawn. Only `friday_agent.sequence` changed; nothing a cycle of a task
+is told or runs did. The first task of the pilot was opened and its first sessions were run from the frozen copy of
+0.42.0; the host record says from which copy each step ran.
+
+**Framework 0.42.2, what the first two tasks showed (2026-12-04, uncommitted).** Two things the pilot's first two
+tasks ran into, decided by the user the same day (PROJECT.md D99; in full in `docs/agents/agent-b.md`, B-0173). A cycle
+runs with either only where its registration says so, or an addendum beside it (`identity_rule`, `late_ideas`).
+
+- *The identity of code* (`identity_rule: named`; `library.identity_rule`). The rule of 0.39.0 counts, for the identity
+  of a function, every statement at the top level of the file that holds it. The Curator of the second task added a
+  function and three constants to the file of the entry the first task had verified, left that entry as it was, and the
+  host refused the hand-over because the entry's "code differs". With the rule `named`, an assignment of a literal in a
+  function's own file counts only when the function's code, or a statement that counts, names what it binds: the rule
+  0.39.0 already has for the other files of a package. Where every constant of a file is named by its functions, the two
+  rules tell the same identity, so an identity on record stays what it was. The host enters the rule for the length of a
+  step (`cycle_host.main`, `sequence.main`). A hand-over refused by the earlier rule is taken again as it was handed
+  over, at the user's word (`Curation.curation_retake`): the session the host refused last, nothing else of the state
+  changed, the files those its session's record lists; the refusal that was told stays on record.
+- *Ideas that come late, and dated notes* (`late_ideas`). 0.42.0 froze a round's candidates with its ranking, at the
+  first hand-over, so an idea the runs of a round gave the Curator could not be put on record. Now a hand-over after
+  the first of a round may add, after the candidates as they were frozen, ideas without code. One is entered on the
+  frontier under an ID of its task while the task has put forward fewer candidates than it may, and counts as one of
+  them; beyond that it is kept as a dated note of the Curator (`frontier.json`, `notes`). Either is recorded in the
+  session's words, with when it was proposed and when it was entered, as an unverified idea without code; the ranking,
+  the item verified and its results stay as they were (`Curation.late_ideas_take`). An idea of a hand-over the host
+  refused before this version is entered the same way at the user's word (`Curation.frontier_enter_late`). In the
+  first hand-over of a later round a Curator may put a note forward formally (`from_note`, with the records that
+  support it now; it counts as a new candidate of that task) and may give an earlier idea code under the ID it has
+  (`implements`). A Curator is given the ideas and the notes once its task's program is frozen (`frontier.md`). The
+  session that chooses the next task is given the candidates that have code, no note, and no summary of a hand-over
+  (`cycle_four.frontier_text(for_choice=True)`, `history.text(summaries=False)`); its record says where a file a role
+  wrote names an idea all the same. No Actor workspace is given either, as before.
+
+**What this version does not do.** It does not read what a role writes in its own documentation: a Curator that states
+in the README of its package what an idea of its says is not stopped. `implements` and `from_note` are checked and
+recorded; only `from_note` was carried through a whole stand-in round in the CPU acceptance.
+
+**Framework 0.42.3, narrowing a function of the library (2026-12-04, uncommitted).** The Curator of the pilot's third
+task found one wrong report of a function the library holds and tried to narrow it by a claim of scope. The host
+refused: a claim of scope named a shared skill of the catalog, and every entry of this library is a function. The user
+decided the same day (PROJECT.md D100; `docs/agents/agent-b.md`, B-0175): "Fix scope claims, re-take". With the term
+`function_scopes` of a registration or an addendum, a claim may be about a function of the package that is no shared
+skill, and a function narrowed by a claim alone is listed among the entries as `narrowed`
+(`learning_cycle.scope_refusals`, `curation_refusals`). What the host reads of such a claim is narrower than for a
+skill, and it says so in its record: the planner selects no function and confirms no effect of one, so a record shows
+whether the same code ran, by a tool call with it on the call stack (`learning_cycle.function_evidence_of`); what the
+function returned is not read, and `verified` said of a function that ran is taken as said. The claim is kept with the
+function's entry of the frontier and told to later Curators (`narrowings`). A session is told the wider rule only where
+the term is set. The refused hand-over was taken again unchanged by `Curation.curation_retake`.
+
+**Framework 0.42.4, a defect of 0.42.2 corrected (2026-12-04, uncommitted).** The return of the pilot's third round
+repeated its candidates as its first hand-over had frozen them, the first of them with the dated note it was put forward
+from (`from_note`), and the host refused it: the check of that field allowed it in a first hand-over only, and was
+applied to a candidate of the round that was merely repeated. The check that holds the candidates of a round to what
+the first hand-over froze and the check that refused one for being so were the same function. Now the note a candidate
+was put forward from is frozen with its name (`frozen["from_notes"]`, `cycle_four.candidates_refusals`): a later
+hand-over repeats it with that note or without a word of it, and an idea added late is still put forward from no note.
+The CPU acceptance of 0.42.2 and 0.42.3 carried a note through a first hand-over and never through a return; it does
+now, through a round with matched runs. The user's word for the correction and for taking the refused return again:
+PROJECT.md D101.
+
+**Framework 0.42.5, what one blinded review of recordings needs on the ledger (2026-12-04, uncommitted).** The user
+asked for a small blind test of an offline, video-only evaluator on existing runs (PROJECT.md D102): one fresh session
+reviews the recordings of eight existing episodes by a scoring rule frozen beforehand, and its judgments are compared
+with host judgments frozen before it opened. The launcher of a role session starts only a role the campaign names and
+the ledger charges only an account the campaign names, so this version adds two names and nothing else: the role
+`video_reviewer` among `experiment.roles`, and the scoped account `video-review-36` with a ceiling of 3,000,000 tokens
+(the user's word for the account and its ceiling: PROJECT.md D103), charged apart from the campaign's allowance and its
+reserve like the account of the pilot. The session is an ordinary role session (`roles.run_role_session`): the same
+client, sandbox, subscription login, model and effort as the three roles, file tools only. Everything else of the test
+is the operator's and stays on the host side: the scoring rule, the selection of the episodes, the contacts read from
+the recorded simulator states, the host's judgments, the reviewer's instructions, and the frame sets made from the two
+RGB cameras the runs recorded. No text of the Proposer, the Actor or the Curator, no tool, no scoring and nothing an
+episode runs changed; existing scores, the skill library and what a Curator is given are as they were. Whole suite
+5151 passed, ruff clean; the CPU acceptance on the frozen copy (a scratch copy of the ledger, no session): 24 checks,
+0 failed.
+
+**Framework 0.42.6, what a review of the same recordings by two sessions needs on the ledger (2026-12-05, uncommitted).**
+The user asked whether a reviewer with RGB alone can give the Curator useful, evidence-backed feedback about two quality
+principles, and whether SAM 3 tracking improves it (PROJECT.md D104): two fresh, independent sessions with the same
+model, effort, budget, instructions, episode order and footage, one with the footage alone and one with tracking on
+request besides. This version adds the two scoped accounts `video-feedback-37-a` and `video-feedback-37-b`, each with a
+ceiling of 3,000,000 tokens (the user's word: PROJECT.md D105), and nothing else: each session has an account of its
+own so that neither can draw on what the other left. The launcher, the tools of a role and its sandbox are what they
+were. A reviewer still has the file tools only and no connector: what it plays is image files of its workspace (new:
+pages of 16 consecutive frames of one view at the recorded 20 frames a second), and what the second reviewer asks to
+be tracked is a request file it writes in its workspace, answered there by a desk on the host side that gives the
+recorded frames of the stretch to SAM 3's video predictor. The footage pages, the desk, the reviewers' instructions,
+the log of what each opened and the operator's own review of the findings are the operator's and stay on the host
+side. No text of the Proposer, the Actor or the Curator, no tool, no scoring and nothing an episode runs changed;
+existing scores, the skill library and what a Curator is given are as they were. Whole suite 5152 passed, ruff clean;
+the CPU acceptance on the frozen copy (a scratch copy of the ledger, no session): 29 checks, 0 failed.
+
+**Framework 0.42.7, what a review of the same recordings with colour and with colour and depth needs on the ledger (2026-12-05, uncommitted).**
+The user asked which quality problems a reviewer can identify by watching continuous RGB, and where changes in depth
+across successive frames give it additional evidence (PROJECT.md D106): a fresh reviewer with the colour frames of both
+cameras and a fresh reviewer with the same frames, each paired with the depth frame recorded with it, both watching
+every frame of both cameras. This version adds the two scoped accounts `video-rgbd-38-a` and `video-rgbd-38-b`, each
+with a ceiling of 6,500,000 tokens, and nothing else. A reviewer is one session an episode, stopped at 1,850,000 tokens
+(the user's choice: PROJECT.md D107), and the eight sessions of a reviewer draw on its account. The launcher, the tools
+of a role and its sandbox are what they were: a reviewer has the file tools only and no connector, and what it watches
+is image files of its workspace. The check of the recordings (both cameras recorded colour and depth at every control
+step; the depth was recorded at run time and none is reconstructed from simulator state), the pages (every recorded
+frame of both cameras, 16 consecutive frames a page; for the second reviewer the depth frame under each colour frame,
+on one scale a camera), the reviewers' instructions, the record of what each opened and the operator's own review are
+the operator's and stay on the host side. No text of the Proposer, the Actor or the Curator, no tool, no scoring and
+nothing an episode runs changed; existing scores, the skill library and what a Curator is given are as they were.
+Whole suite 5153 passed, ruff clean; the CPU acceptance on the frozen copy (a scratch copy of the ledger, no session):
+see the operator's record (docs/agents/agent-b.md B-0183 on).
+
+**Framework 0.42.8, the ceiling of a scoped account can be raised by an amendment of its own (2026-12-05, uncommitted).**
+After the first two sessions of that review used more than forecast, the user raised the ceiling of each reviewer's
+account from 6,500,000 to 7,500,000 tokens (PROJECT.md D108). Until now a scoped account kept the ceiling it was
+registered with. `UsageLedger.amend_scope_ceiling` enters such a ruling as the cumulative allowance's amendments are
+entered: the step has to be one the campaign names for the account (`amendments` of its entry), from the ceiling the
+ledger holds now; the entry that registered the account keeps its number, every charge stays, and a ceiling is only
+ever raised. The campaign names one step for each of `video-rgbd-38-a` and `video-rgbd-38-b`. Nothing else changed:
+the role launcher and its sandbox are the same bytes. Whole suite 5154 passed, ruff clean.
+
+## Three gaps of the pilot, each closed by the smallest change, 2026-12-05 (framework 0.43.0, uncommitted)
+
+The user's instruction of 2026-12-05, about 15:53 CST (PROJECT.md D110; in `docs/agents/agent-b.md`, B-0187): "Please
+address the three gaps below using the current harness and the actual run records. For each gap, identify where the
+workflow breaks down and make the smallest change needed. Where an existing mechanism already supports the desired
+behavior, demonstrate it in CPU acceptance." The examples the instruction gives are the implementer's and are in no text
+of a role; they are not repeated here.
+
+Everything is behind one registration, `cycle_harness: 5` with `actor_harness: 9` (`friday_agent.cycle_five` holds the
+texts, the static checks and the fixed rules; `friday_agent.cycle_five_host` what the host does with them). A cycle of an
+earlier version runs as before, every text of an earlier version is what it was, and the four texts of version 8 of the
+Actor's harness are, to the byte, those of version 9. No session was opened and no episode was run for any of it.
+
+### 1. A counterexample found late reaches the Actor
+
+*Where the workflow broke.* After a first program is frozen, a run is read for the signs of a counterexample only when it
+is a trial of the Proposer or the retest of a revision (`Core.judge_trials`, `judge_tests`). The runs of a Curator's
+checks that run the program as it was frozen are read as one side of a matched pair and nothing else
+(`cycle_four.evidence_of`: a copy "lost" a run only where the program itself met the outcome), and the rule's next step
+after them is the return to the Curator. So a start from which the program itself fails is on record and reaches no
+session of the Actor. And the only starts a frozen program runs from before the Curator are the ones the Proposer
+chooses.
+
+*What changed.*
+
+- **Which program a failure belongs to** (`cycle_five.attribution`, `FiveCore.judge_late`). When the runs of a check are
+  in, every start of it is read by one rule from the signs every development run is read by: `original_program` (the
+  program as it was frozen shows a sign, whatever the copy did), `candidate_only` (it shows none and the copy does),
+  `undetermined` (a sign on one side while the other has no valid run), or `none`.
+- **The Actor's revision** (`FiveCore.five_step`, `five_handed`, `five_tests`). An `original_program` start of the task
+  the cycle learns goes to the Actor before the results go back to the Curator: a revision of the program that ran, with
+  the library it ran with, within an allowance of its own (`pilot.late.revisions`, 1 where the registration names none).
+  The session is given the public record of the failing run under the host's name for it, whether the task was
+  completed, the evaluator's word about each principle, the look at the start, and the newest run from every start the
+  program had completed. Its text is the one a revision after the first freeze has had since version 8, with a count
+  that is true of this revision. Its workspace is scanned for the name of the Curator's check and of the run as the host
+  names it. The revision is run from the failing start and from every start the version before it has a valid run from.
+  The version before, its failing run and its completed runs stay on record.
+- **Back to the Curator** (`cycle_five.original_text`, `attribution_text`). The session that is returned results is
+  given `verification/attribution.md` (the case of every start) and `verification/original_program.md` (both versions
+  side by side for every start, each with the library it ran with, and which of them runs now). The copy stays paired
+  with the version it was adapted from.
+- **An ordinary start** (`cycle_five.draw_ordinary`, `FiveCore.ordinary_plan`, `judge_ordinary`). One registered
+  development start other than the first is drawn by the host from a registered seed when the cycle is registered. As
+  soon as the first program is frozen it runs from that start once. A sign there is a counterexample with no question of
+  the Proposer behind it, and goes to the Actor by the rule for any counterexample; the run has a kind of its own
+  (`ordinary`), so that it is told apart from the Proposer's cases in every record.
+
+*What "reproducible" means here.* A development start the host can restore again, a valid run, and a bundle whose digest
+is the frozen one. No run is made a second time to confirm a counterexample: the revision's retest from the same start
+is the next run from it.
+
+### 2. One request of the Curator to the Proposer
+
+*Where the workflow broke.* The route `proposer` of a Curator's check exists since 0.30.0 (the Curator says what is
+uncertain and which result would change its decision; a Proposer session designs a trial; the candidate and the
+published version are run; the records and the Proposer's proposal go back). The pilot registered it off
+(`verification_trials: 0`, `proposer_requests_per_curator_session: 0`), the fourth version held every check of a
+hand-over to the one item it verifies, and it refused any further run in a hand-over that follows the runs.
+
+*What changed.* A cycle of the fifth version registers one request for a task (`pilot.curator.requests`). It may be in
+the first hand-over or in one that follows the runs of the checks, and it may be about any entry of the package or of
+the published version (`Curation.pilot_refusals`). A hand-over that follows the runs and carries it states no outcome
+yet; the outcome is stated in the hand-over that follows the answer, with what the answer leaves uncertain
+(`"uncertain"` in the verdict), and both are put on record (`pilot.request`). The Proposer is told that how to answer is
+its choice: a record on hand or the evaluator's answers (the request is then `answered_from_the_records`, and no run is
+made), one trial, a paired test, or stopping with reasons. What its runs expose is told apart by the rule of gap 1: a
+failure of the program as it was frozen takes the Actor's path and comes back as two versions; a failure of the copy
+alone is the candidate's, and the outcome `defect` with the one repair of the round deals with it as before; where a
+side has no valid run the case is `undetermined` and nothing is opened.
+
+### 3. When the sequence of actions should change
+
+*Where the workflow broke.* The Proposer was told to name an assumption a successful run left untested and to choose a
+case and a control. Nothing told it that a question may be about the conditions under which an action is needed, a case
+and its control were two trials with no protocol between them, and a finding that is no counterexample had no way to
+the Actor. Its section on scene operations gave, for every start, the range of offsets from the centre of each thing
+within which a thing stays inside the part of the table the task uses: a table made from the simulator's own places.
+
+*What changed.*
+
+- **The question** (`cycle_five.PROPOSER_SECTION`). A question may be about when the sequence of actions should change;
+  what is worth testing and what evidence suffices is the Proposer's; the goal of the task stays what it is.
+- **The observation boundary** (`cycle_five.SCENES_SECTION`, `realise_relational`, `coarse_refusal`). A Proposer of the
+  fifth version is given no table of offsets and no bound, and none is computed for its cycle. It browses the looks at
+  the registered development starts (what the public tools gave at a reset: the camera images, the height grid from the
+  depth image, the calibration, the robot's own state), which uses no placement, and asks for a scene by a relation in
+  words: on, left of, right of, in front of, behind (each `near` or `apart`), or between. The host settles where the
+  thing comes to stand from its own simulator (a registered list of places it tries in order, each from the restored
+  start, until a scene stands by the checks it always made) and writes what it tried and why to its own record. A scene
+  it cannot set up is told in one sentence without a reason. Starts outside the registered development starts cannot be
+  named.
+- **A paired test** (`cycle_five.PAIR_SECTION`, `pair_refusals`, `qualification_refusals`, `pair_after`; `FiveCore.pair_open`
+  to `pair_freeze`). Two native starts; or one native start, as the case or as the control, and a second scene made from
+  a copy of the same start by one placement. Which scene is native, what differs, what a look at each has to show, why
+  the pair answers the question and what it can support are on record before anything is set up. Making the second
+  scene is that scene's first set-up, in either direction. After it the pair has one further placement attempt, for one
+  scene, used when the host could not set the scene up or when the session cannot find its condition in the look; the
+  reason and both attempts are recorded, and the question, the start and the other scene stay as they are. The session
+  is shown the look at the scene the host made and says for each scene whether it shows its condition (a view in which
+  the thing is hidden qualifies where limited visibility is the condition it named). When both qualify the pair is
+  frozen with its labels and the same frozen program runs once from each; otherwise the comparison is recorded as
+  `unanswered`, no run is made, and no trial is used.
+- **Two runs from the same scene** (`cycle_five.COMPARISON_SECTION`, `comparison_reading`, `comparable_text`). A proposal
+  that stops with the means `existing_record` may name two runs on record of which one took an action the other did not. The host checks what a rule can check:
+  the same start and scene, both completed, both principles answered `met` for both. Only then are the two public
+  records given to the Actor, under names of the host's and without a word of the Proposer, with one bullet that says
+  that whether anything should change is the Actor's decision (`ACTOR_COMPARABLE`, version 9). Control steps are set
+  side by side only at equal quality. Runs from different scenes are recorded as a reason for a question and establish
+  no omission. A revision made on such records is run from every start the version before it had completed, and is not
+  kept when it loses one of them and no revision is left (`FiveCore.comparison_tested`).
+
+### What it does not do
+
+- A counterexample to the program of an *earlier* task that a later task's cycle finds is put on record with its program
+  and library and told to the Curator, and no session of that task's Actor is opened in the later cycle.
+- A look at a scene the host made is a reset of the simulator with rendering. The driver names the look that is due
+  (`pair_looks`) and takes its record (`pair_looks_take`); making it is the operator's step, after a notice.
+- When the copy of a task was adapted before its program was revised, a later repair of that task's adapter is adapted
+  from the revised program and is still compared with the runs of the version before it; each run says which version
+  ran.
+- Records of another method's program are no records of a cycle: whether one may be registered as a run a comparison
+  can name is not decided.
+- The fourth version tells the means `evaluator_query` and refuses it for a missing file of requests. That is left as
+  it was for cycles of the fourth version; a cycle of the fifth takes it.
+
+### Checked on the CPU, and what is not verified
+
+`tests/unit/test_cycle_five.py`; the host's acceptance on scratch run roots through the host's entry points, with
+stand-ins for a model session, an episode and the simulator behind a scene only; and a replay of the pilot's late
+counterexample on a scratch copy of the pilot's first cycle as it stood when the runs of the Curator's checks had been
+taken, with the real runs, sessions, packages and library, in which the Actor's session and the episodes of its retest
+are stood in for. `docs/agents/agent-b.md` (B-0187) has the counts. Not verified by any of it: how a real session of any
+role uses the new texts (whether a Proposer asks about the conditions of a sequence, how it reads a look, whether a
+Curator uses its request, whether an Actor repairs a late counterexample or changes anything on two comparable
+records), the host's real simulator behind a relation, and anything on the GPU.
+
+## The fifth version amended after its review, 2026-12-05 (framework 0.43.1, uncommitted)
+
+The user's decisions of 2026-12-05, after the review of 0.43.0 (PROJECT.md D111; in `docs/agents/agent-b.md`, B-0189;
+the operator's clock read 18:33 CST when the work began). No cycle had been registered with the fifth version, so
+0.43.1 amends it in place: `cycle_harness: 5` with `actor_harness: 9` names the amended version, the frozen copy of
+0.43.0 stays on the host as it was, and every text of the first four versions is what it was. No scoring, no evaluator
+and nothing a role is told of quality changed ("Keep the current evaluator, scoring rules and role-visible quality
+feedback fixed"). No session was opened and no episode was run.
+
+### What changed, by the decision it follows
+
+- **A counterexample to the program of an earlier task** ("record it as pending repair against the exact program,
+  library version and development start that produced it. Give the current Curator the evidence and let it account
+  for the failure when judging the scope of the shared component. Defer reopening the earlier task's Actor to a
+  separate decision."). `FiveCore.judge_late` puts such a failure on record as a repair that is pending
+  (`repair_pending`): the task and its start with the label of its cases, the session whose files the program is and
+  the session it was frozen as for the run, the digest of the frozen bundle, and the library with its version and its
+  digest. Nothing is left for an Actor and the rule's next step is the return to the Curator. The Curator's return
+  tells the repair in `verification/original_program.md`, with where the public record and the evaluator's answers
+  are; a hand-over that states an outcome while a repair is pending says how the failure bears on what it claims
+  (`pending_repairs`, checked for its form by `cycle_five.repairs_refusals`, recorded as `repair_accounted`). The
+  repair stays pending: the boundary after the task carries it (`Sequence.boundary`), and the sequence's `status`
+  lists every one. For a counterexample to the program of the task a cycle learns, the path of 0.43.0 is unchanged.
+- **Records a comparison may name** ("restrict role-facing comparisons to Friday's authorized development records").
+  The check was already that: `with` and `without` are runs the session was given, which are the cycle's own
+  development records. The text now says so, the frozen record of the harness says so, and a test and the acceptance
+  show a record of another method refused although it lies in the run root.
+- **The frozen source for the Proposer** ("Give the Proposer read-only access to the current task's frozen program
+  under the existing public-data rules."). `Core.proposer_prepare` gives `current/program.py`, `current/monitor.py` and
+  `current/monitor_spec.json` beside the declaration: copies of the files of the session whose program runs, checked
+  by the leak check every workspace is checked by. The host's record of the session names each with its digest. The
+  programs of the library are not given: the request names the task's program.
+- **A pair of two native starts** ("have it record, in the original proposal, what it actually observed in each reset
+  view and whether that observation establishes the intended condition. It should be able to say that the view is
+  inconclusive. Freeze the pair only when both scenes qualify"). Such a proposal carries `pair.observed`: for each of
+  the two trials what its session saw in the look and `yes`, `no` or `inconclusive` (`cycle_five.pair_refusals`,
+  `native_scenes`). The pair is frozen when both say `yes`; otherwise the comparison is `unanswered`, with the reason
+  naming the look. 0.43.0 took both scenes of such a pair as qualifying because they were proposed. Nothing is placed
+  for such a pair at any point, so the one further placement attempt does not apply to it. No scene of any pair
+  qualifies before its session has spoken.
+- **A scene the host makes** ("the host moves one object, and that move may affect several spatial or visibility
+  relations"). The Proposer's text, the line of the host about a scene it made, the words a run's scene is told in
+  and the Curator's trace say that one thing was moved and that the move may have changed several relations. 0.43.0
+  said that one placement "changes one relation and nothing else".
+- **The two passages** ("The Proposer's materials list should accurately describe the frozen source, the
+  task-completion result and the existing per-principle verdicts. In the Curator's instructions, distinguish the
+  ranked candidate selected for active verification from its one optional Proposer request, which may concern another
+  library entry."). `cycle_five.CURRENT_NEW`, `FEEDBACK_NEW`, `QUALITY_NEW` replace the three bullets of the list;
+  `RANKED_NEW`, `CHECK_SKILL_NEW` and the rewritten `CURATOR_REQUEST` tell the item and the request apart, and a
+  refusal of a check put to the evaluator about another entry says so (`CHECK_ITEM_NEW`).
+- **The way from a request to each run.** A Curator that is returned the answer to its request is given
+  `verification/request.md` (`cycle_five.request_trace_text`, `FiveCore.request_trace`): its question, how the
+  Proposer answered and where its own account is, the scenes with which is the case and which the control, what the
+  Proposer saw in each look, and for every run its scene, the program that ran with the session that wrote it, the
+  library, the digest of the frozen bundle, where its public record is, and what the evaluator answered. The
+  Curator's conclusion is a line of the cycle's record of its own (`request_concluded`), with what stays uncertain.
+
+### Checked on the CPU, and what is not verified
+
+`tests/unit/test_cycle_five.py`; the walk-throughs and the replay of 0.43.0 run again on this version; and a focused
+acceptance in which every step of the host is taken by the normal driver, one process of
+`python -m friday_agent.cycle_host` or of `friday_agent.sequence` for each step, with stand-ins for a model session and
+an episode only. It walks a Curator's request from its question to its final hand-over, answered by a paired test of
+two native starts, and opens the workspace the returning Curator receives. `docs/agents/agent-b.md` (B-0189) has the
+counts. Not verified by any of it: how a real session of any role uses the texts; the look at a scene the host makes,
+which needs a rendering reset; and a paired test with a scene the host makes as the answer to a Curator's request,
+which uses the same steps as a Proposer's own and was not walked for a request.
+
+One thing was seen and left as it is, because what a role is told of quality stays fixed: the heading of `quality.md`
+still says that each line answers a request some session made, while a cycle of the fourth or fifth version answers
+every development run by rule.
+
+## Three activities told apart, 2026-12-06 (framework 0.43.2, uncommitted)
+
+The user's five decisions of 2026-12-05 after the review of 0.43.1, and three answers of the same day to what the text
+left open (PROJECT.md D112; in `docs/agents/agent-b.md`, B-0190; the operator's clock read 21:45 CST when the work
+began, and the answers came at 23:27 CST). "Please use the following five decisions to review framework 0.43.1 and make
+the smallest changes needed. Our learning loop stays the same." No cycle had been registered with the fifth version, so
+0.43.2 amends it in place again: `cycle_harness: 5` with `actor_harness: 9` names the amended version, the frozen
+copies of 0.43.0 and 0.43.1 stay on the host as they were, and every text of the first four versions is what it was.
+No scoring and no evaluator changed. No session was opened and no episode was run.
+
+### Three activities, each with a question of its own
+
+"Please distinguish three activities in the harness and in the experimental record. Each answers a different question."
+
+- **The Curator's replacement check** asks whether a task that worked still works when code of its own is replaced by
+  the shared entry. A check a Curator puts to the evaluator names cases that are *eligible*: "A start is eligible when
+  the original frozen program has a recorded run from that start that completed the task and met both quality
+  principles." `FiveCore.eligible_starts` reads that from the public records and the verdicts on record, for the
+  program of each task as it is frozen (its own session, or a session that holds its files unchanged beside another
+  version of the library). `cases.md` of a Curator marks every case as eligible, with the first such run and where it
+  comes from (the Actor's development, a challenge the program passed, the host's ordinary start, a run of a check),
+  or as not eligible with the evidence that is missing (`FiveCore.cases_marked`, `missing_evidence`). A hand-over that
+  names a case that is not eligible is neither run nor refused: the case is named with what is missing
+  (`starts_flagged`), and one session corrects the list of cases alone. The package is the one that was submitted, file
+  for file, every other pairing stays, nothing else of the hand-over may change
+  (`cycle_five.starts_only_refusals`), and the session is recorded as no correction and uses none of the Curator's
+  registered sessions. A hand-over that still names such a case, or a correction that changes more, is refused as any
+  hand-over is. A task without an eligible case has its replacement verification on record as pending
+  (`replacement_pending`; no run is required of such a hand-over), and the boundary and the sequence's `status` carry
+  it. When the matched runs are in, each start is read twice and the readings are kept apart (`replacement_read`,
+  and two columns of `verification/attribution.md`): whether the record of the copy's run shows the entry running, and
+  whether the copy kept the task completed with both principles met where the program did. "A run can also contain a
+  useful local observation even when the episode fails. Keep the observation attached to the claim it actually
+  supports."
+- **The Proposer's test** answers a question that matters to scope. The Curator's one request "should answer a question
+  that could change its decision about A": a check of the route `proposer` is about the entry of the item verified in
+  the round, or names another entry with `connection`: the runs the session was given that point to it, and why it
+  bears on the decision about the item (`cycle_five.request_scope_refusals`; the host records what the public record of
+  each named run shows of that entry and judges nothing). A round that verifies no item has no request. What a Curator
+  notices of another entry apart from that is kept with the frontier (`later_review`, `observation_kept`) and told to
+  later sessions of the Curator in `frontier.md`, where the entry may be ranked like any other. The branch of 0.43.1
+  that let the request be about any entry is gone.
+- **The host's own check** is the run from the ordinary start, which the host drew by a registered seed before
+  anything ran. "After each Actor revision in the Proposer phase, rerun the revised program from the same host-selected
+  ordinary start. Allow at most two additional ordinary-start runs per task." `FiveCore.ordinary_retest` adds that
+  start to the starts a revision is run from, as a retest like the others, so a sign in it goes back to the Actor
+  while a revision is left; when none is left, which requirement still fails, and from which start, is put on record
+  (`ordinary_still_fails`) and revising stops. A revision after a counterexample found late is run from that start by
+  its own rule, which is recorded as the host's check of that version and counts as none of the two.
+
+`python -m friday_agent.cycle_host ... activities` (read-only) tells the runs of a cycle by activity: for each, who
+selected the start, what was checked and what it showed, with the counts of questions and trials and what is pending.
+`history.md` tells the run from the ordinary start as what it is and no longer by the bare word `ordinary`.
+
+A program that had completed a start and fails from it when it is run again is routed as any counterexample to that
+program is: to the Actor of the task the cycle learns, or to a repair that is pending for an earlier task. The record
+also names the earlier run, and both stay on record. The one sentence a Curator owes about a repair that is pending
+stays mandatory; its text now says that no bearing on the claim, or records that do not tell, are answers too.
+
+### A pair of two development starts, chosen again once
+
+"If the first selected pair cannot establish the question's conditions before the Actor runs, keep the original
+question and the conditions already stated. Record what was missing from the observation. Allow one reselection from
+the same registered development pool." A look that is said `no` or `inconclusive` says what is missing
+(`"missing"`). Such a pair is not put on record as `unanswered` at once: the question stays open, counts as no
+question yet, and the host calls a short session of the Proposer (`cycle_five.RESELECTION_TEXT`) that is given its
+proposal, what it said of each look, and the looks at every development start. It keeps a scene whose look
+established its condition and replaces the other, or replaces both, or says that no start would do
+(`cycle_five.reselection_refusals`; what was said of a start that is kept stands). Nothing is placed. The pair is then
+frozen, or the comparison is `unanswered`. Every choice of starts is kept in order (`selections`), in the cycle's
+record, in the state, and in the trace a Curator is given of its request. The allowance of a pair with a scene the
+host makes is what it was.
+
+"Count research questions separately from executed trials." A question counts once, at the freeze or when it ends
+`unanswered` ("one question asked and zero trials executed"); the driver's `status` tells questions asked, at most,
+unanswered, a question that is open before any run, and trials executed.
+
+### The verdicts of earlier cycles, and the heading of `quality.md`
+
+A later task's Curator was given the earlier tasks' development records and whether each completed its task, and no
+verdict about them: only runs of its own cycle were in its `quality.md`. The user's answer: "Verdicts on record". When
+a cycle of the fifth version is opened, the verdicts the cycles of the earlier tasks recorded for the development runs
+this cycle holds are carried as they were recorded (`FiveCore.answers_carry`, `answers_carried`); no run is evaluated
+again. Only the Curator is given runs of an earlier task, so only its `quality.md` and `history.md` hold them.
+
+"Please make the heading accurately describe the feedback provided in this harness version." In a cycle of the fifth
+version `quality.md` of every role is headed by what it holds, the evaluator's verdict about each run for each
+principle, by rule (`quality_feedback.answers_text(..., by_rule=True)`). The rows are the same; the heading of every
+earlier version is what it was.
+
+### What the checks show, and what they do not
+
+Whole suite: 5192 passed (2026-12-06 01:23:14 CST, on the working tree, which the frozen copy matches file for file; twelve tests more than 0.43.1). Ruff clean. The CPU acceptance (`accept432.py`, host side) takes every step of the host by the
+normal driver, one process for each, on scratch run roots with scratch copies of the ledger, with stand-ins for model
+sessions and episodes: 122 checks, 0 failed, 149 steps by the driver (14 of the sequence, 135 of a cycle; on the frozen copy, 2026-12-06 01:28:44 CST). It walks three roots: two tasks in sequence (a pair chosen again and frozen, a revision
+run from the ordinary start, the catalog with its marks, a case that is not eligible and the correction of the cases
+alone, the two readings of each start, a request refused without what ties it to the item and taken with it, what is
+kept for a later review and told to the next task's Curator, the verdicts carried, an existing entry ranked first and
+verified in its own right, a previously successful program of an earlier task that fails when it is run again); one
+task whose ordinary start still fails after both revisions, with a question that ends `unanswered` and a Curator
+without an eligible case; and one task whose own program fails from a start it had completed, which goes to its Actor
+and comes back to the Curator with both versions.
+
+Not shown by any of this: how real sessions use these texts; the look at a scene the host makes (a rendering reset);
+and whether the looks as they are let a session establish a condition. The earlier walk-throughs of 0.43.0 and 0.43.1
+are not rerun as they were written: three of their steps are now answered differently by design (a check from a start
+the program had not completed, a request about an entry with nothing that ties it to the item, a pair that ended
+`unanswered` at its first choice).
+
+## One reading of the evidence, 2026-12-06 (framework 0.43.3, uncommitted)
+
+The user's review of 0.43.2 of 2026-12-06 (PROJECT.md D113; in `docs/agents/agent-b.md`, B-0191; the operator's clock read
+02:16 CST when the work began). Seven findings, to be taken as hypotheses: "Change behavior only after you can identify the
+protocol requirement, show what the frozen framework actually does, and explain the discrepancy." Each was first walked on
+the frozen copy of 0.43.2 through the normal driver, to the file a role reads or the entry the library keeps; what that copy
+did is on the host side with the walks. No cycle had been registered with the fifth version, so 0.43.3 amends it in place
+once more: the frozen copies of 0.43.0, 0.43.1 and 0.43.2 stay as they were, and every text of the first four versions is
+what it was. No scoring, no evaluator and no verdict changed. No session was opened and no episode was run.
+
+### What was found, and the cause of each
+
+- **The order of runs.** A cycle's state is saved with its keys sorted, so the runs of a state that is read again stand in
+  the order of their names. Every rule of 0.43.0 to 0.43.2 that took "the newest run" took the last by name. A run of a
+  check is named by the Curator's own name for the check, so a later failure could sort before the earlier success of the
+  same program from the same start, and the success was what the Actor's workspace held. The order of recording is now kept
+  apart (`run_order` of the state, `FiveCore.recorded`), carried into the cycle of a later task, and every "newest" and
+  "first" of the fifth version reads it.
+- **The run that called a revision.** Beside the order, the hand-over is bound to the run itself: among the runs from one
+  start, a run that called the session stands for the start (`FiveCore.five_handed`), `feedback.md` says of it "This run
+  called for this revision.", and the newest earlier run of the same code from the same scene that showed no sign is handed
+  beside it under a name of its own, as comparison evidence. The Actor's text counts its runs as they then are. The Curator
+  is given the way from the failure to the retest (`verification/original_program.md`): the failing run with its program and
+  library, the earlier run, what the Actor's session was handed and under which names, and the row of the failing start
+  with the revision's run.
+- **What makes a start eligible.** 0.43.2 asked for the same files of the program and nothing of the library behind them. A
+  run now counts when it ran with what the program takes from the library as the published version holds it
+  (`FiveCore.library_use`, `case_runs`: the functions it calls and the entries it registers, by the identity of their
+  code). An addition the program does not take changes nothing. Within a sequence an entry is not changed in place, so the
+  case arises when an entry a program calls is withdrawn, or withdrawn and put forward again.
+- **What the library records of an item.** The report of a start left "success kept" open where the program itself had not
+  kept it, and the close of the round recorded `verified` all the same, also from a scene of a request to the Proposer.
+  One rule now reads a start for every part of the loop (`cycle_five.matched_reading`): a replacement is `preserved` only
+  from an eligible start with the program as it is frozen and its copy both completing the task with both principles met
+  in the two runs of one check; `lost` when the program did and the copy did not; `not_tested` where the entry did not
+  run in the copy; `undetermined` wherever the runs do not tell, with the reason. A scene of a request is read the same
+  way and told as a challenge. The entry of the frontier keeps the claims apart (`cycle_five.task_evidence`): the
+  replacement, whether the entry ran in the runs of a copy, what a copy did by itself, the scenes of a challenge, and
+  what the Curator read of the caller. `library_scope.md` of a later task's Actor and `frontier.md` of a later Curator
+  tell each claim as what it is (`cycle_five.scope_text`, `claims_lines`). The rule that calls for a repair or for the
+  second candidate reads a loss as it always did.
+- **What a record shows of an entry running.** 0.43.2 wrote "no" and "it did not run" wherever no tool call showed the
+  entry, which a function that calls no tool never leaves. Three readings, each with its ground
+  (`FiveCore.entry_execution`): `observed`; `not_executed` where other evidence shows it (the program that ran makes no
+  call that leads to it, the package that ran does not define it, or it is an entry of the catalog and the planner's rows
+  hold no step of it); `undetermined` otherwise. Whether a caller acted on what came back stays the Curator's reading.
+- **Allowances.** A retest of an open question that ended before any run was recorded as a new question; it is a retest and
+  uses no question of the task. The Curator's sessions are counted in one place (`Core.curator_sessions`): a session that
+  corrects the cases of a hand-over alone uses none of them where the driver opens a session, where the close of a round
+  decides whether the second-ranked candidate may be tried, and where that correction is itself to be opened.
+- **Verdicts of an earlier task.** They were carried into one book with the verdicts of the cycle itself, so an Actor that
+  adapts a copy of an earlier task's part was given them as well. They are the Curator's; an Actor and a Proposer are
+  given the verdicts the cycle itself recorded, as before 0.43.2.
+- **From a question to the scene that ran.** The Curator's history named the starts of a pair's first choice and no later
+  one. A paired test is now told with every choice of its starts, what its session said of each look, the starts that
+  were frozen and the development start behind each trial; the trace of the Curator's own request already told this.
+- **The host's check, and the counts.** The failure of a version that had no revision left stays with that version, and the
+  result of the version that runs now is told beside it (`FiveCore.ordinary_report`). A retest that still fails with no
+  revision left is judged, so the next question's trials are not read as its counterexample. Questions, trials executed
+  and episodes attempted are counted by one rule for the driver's status, the report by activity and the boundary
+  (`FiveCore.question_counts`).
+
+### What the checks show, and what they do not
+
+Whole suite: 5207 passed (2026-12-06 03:27 CST, on the working tree, which the frozen copy matches file for file; fifteen tests more than 0.43.2). Ruff clean. The CPU acceptance (`accept433.py`, host side) walks fourteen fixtures, every step of the
+host by the normal driver, one process for each, on scratch run roots with scratch copies of the ledger and stand-ins for
+model sessions and episodes: on the frozen copy (`~/friday-runs/run-trees/framework-0.43.3`, ended 2026-12-06 03:46:53 CST) 72 checks of the findings and the account, 0 failed, 394 steps by the driver (65 of the sequence, 329 of a cycle); on the working tree before it was frozen, 70 checks, 0 failed (two checks, of which public record is behind each name of the Actor's workspace, were added before the run on the frozen copy). The same walks on the frozen copy of 0.43.2 are the record of what that version did.
+The acceptance of 0.43.2 (`accept432.py`) is not rerun as it was written: four of its expectations differ by design and it then reads a key of the record that 0.43.3 no longer writes; a copy with those expectations told as 0.43.3 has them (`regress432.py`, each change named in its head) walks the same 149 steps: 122 checks, 0 failed, on the frozen copy (ended 03:51:48 CST).
+
+Not shown by any of this: how real sessions use these texts, and what a real record shows of a function that calls no
+tool. A claim of scope about a function, which a registration may add and a sequence does not, still reads a record
+without a tool call as one in which the function did not run; it is left as it was and is on record as open.
+
+## Every failure handed, a retest in its place, calls into the library on record, 2026-12-06 (framework 0.44.0, uncommitted)
+
+The user's instruction of 2026-12-06 (PROJECT.md D114; in `docs/agents/agent-b.md`, B-0192; the operator's clock read
+04:55 CST when the work began). Four suspected defects of 0.43.3, to be assessed independently: "For each finding, establish
+the intended behavior and follow the normal driver far enough to see what actually happens. Make a repair only when you can
+show a discrepancy." And two changes decided for this version. Each finding was first walked on the frozen copy of 0.43.3
+through the normal driver, to the file a role reads or the entry the library keeps; what that copy did is on the host side
+with the walks. No cycle had been registered with the fifth version, so 0.44.0 amends it in place again: the frozen copies
+of 0.43.0 to 0.43.3 stay as they were, and every text of the first four versions is what it was. No scoring, no evaluator,
+no verdict and no rule by which a candidate is verified changed. No session was opened and no episode of the simulator was run.
+
+### The four findings, and the cause of each
+
+- **Every failure that called a revision.** Among the runs of one program from one start, 0.43.3 let one run stand for the
+  start: the run that called the session, and of several the last. Two checks of a Curator can make the same frozen
+  program fail from the same start, and then the earlier failure reached no workspace, although the host had put both on
+  record as reasons for the revision; what went back to the Curator read both counterexamples against the later run.
+  Every run that called a session is now handed (`FiveCore.five_handed`): the first from a start under the start's name,
+  each further one under that name with its number, each with its own record, its own verdicts and a line of
+  `feedback.md` that says what it is. One run of the revision from the start is the retest for all of them, and each
+  counterexample is told with its own failing run (`late_tested`, `verification/original_program.md`, which names a
+  section by its check where a start has several).
+- **A retest of an open question.** A proposal that tests an open question again uses no question of the task, so the
+  number of questions is what it was before it. The mark by which the host knows that the trials of a proposal are read
+  compares that number, and it still held: the runs of a retest stayed unread among the runs the Actor had not seen, and
+  the fixed rule opens the Actor on such runs, whether they show a sign or not. A clean retest therefore called the Actor.
+  The trials of a retest are now read like those of any proposal. Beside it: a question that is still open may be tested
+  again once also when no question of the task is left, and the session opened for it is told so and may propose that
+  retest or stop (`Core.next_step`, `cycle_five.QUESTION_NUMBER_NONE_LEFT`); a retest is named after its question
+  (`q2-retest`), belongs to it, and cannot itself be tested again, also when it ends before any run or fails before the
+  behaviour again (`FiveCore.retestable`; 0.43.3 offered such a retest for a retest of its own). A question is answered
+  by a run when a trial of it has a valid run; one whose attempts all left records that are not valid keeps their cost
+  and is counted as asked with no valid trial (`FiveCore.question_counts`). A run of a revision from a start carries the
+  program it revises and the failures from that start that called for it, and is counted as a retest of a revision, not
+  as a trial. The two runs of a pair stay with the program the pair was frozen with; what a revision did from the pair's
+  scenes is told for that revision (`FiveCore.pairs_revised_read`): where the revision was rerun from both scenes, which
+  the rule for a revision's retests already asks, the rerun from the control scene is the control of the revised
+  comparison and keeps its label; where it has no valid run from one of them the comparison is `unanswered`, and no run
+  is added to complete it.
+- **A call through another name.** Whether a function of the library ran, and what a program takes from the library, were
+  read from the calls a reading of the source finds by the function's name. `check = f` and then `check(x)` is no such
+  call. A copy that ran the function that way was told as never running it, as confirmed non-execution; and a program
+  that reached a function that way was taken to depend on nothing, so a start it had completed stayed eligible after the
+  function was withdrawn, although the program then fails. Neither reading rests on found calls any more. Whether an
+  entry ran is read from the host's own record of the run's calls (below); a run made before that record existed shows a
+  function by a tool call made with it on the call stack and by nothing else, so without one it is `undetermined`. What
+  a program may take is every name of the package that its source or its declaration holds, however it uses it
+  (`library.may_take`); a function the host recorded an entry into in a run counts as well.
+- **A reading of an earlier copy.** What a Curator says of the caller of an entry was kept by task. After the one repair
+  of a round, a copy is adapted anew and run again, and the round closes without another return: the reading made of the
+  earlier copy was told beside the runs of the new one. A reading is now kept with the copy that was read, the run it
+  was read in and the session that read it (`pilot_after_curation`, `pilot_settle`, `cycle_five.use_lines`). The library
+  tells it as a reading of an earlier copy that was adapted anew afterwards, and says of the copy whose runs it tells
+  what those runs establish and that no reading of its caller was made.
+
+### The two changes of this version
+
+- **The quality feedback on record, for a session that adapts a copy.** For each run it is handed, whether the task was
+  completed and the evaluator's word for each principle as it is on record for that run, whichever cycle recorded it; a
+  verdict that is not on record is told as `unassessed` (`quality_feedback.adapter_text`, written by `actor_prepare`).
+  The runs are the ones the session was handed before; nothing but the words is told.
+- **Calls into the functions of the library, recorded by the host.** `friday_agent.isolation.watch` runs in the worker
+  beside the program, on the interpreter's own monitoring interface: the interpreter tells it when the code of a watched
+  function starts, returns or is left by an exception. Nothing of the program is wrapped, replaced or renamed, no frame
+  is added to its stack and nothing is handed to it. What is watched is given by the host as the name and the line of
+  every function the files of the package define (`shared_calls.targets`): a function is known by its code, so a
+  function of the same name that a program defines itself is not watched. Each event goes to the host at once, so an
+  entry is on record before the function returns, whether or not it returns; a returned value is told when it is plain
+  data that can be read without calling code of the program, and otherwise only its type is. The host stamps each row
+  with the number of tool calls it had served and the step of the planner that was open, and keeps the rows beside its
+  summary of the run (`shared_calls.jsonl`), outside the public record. A run asks for it (`--record-shared-calls`); every
+  run of a cycle of the fifth version does, and a cycle of an earlier version does not. A session of the Curator is given
+  the calls of the runs it is given (`shared_calls.md`) and states three things apart in a return: whether an entry ran
+  is the host's record; what part its return had in a decision of the caller it reads from the code of one copy and the
+  path of one run, which it names; and whether an observation independent of the program's own check supports what the
+  entry judged. The library tells a later task's Actor the three as what they are; whether a run completed the task is
+  told apart, and a reading that stays `undetermined` closes nothing and stops nothing. The status of an entry follows
+  the record as well: a function that calls no tool is `supported` once a run on record entered its code.
+
+### What the checks show, and what they do not
+
+Whole suite: 5227 passed (2026-12-06 06:24 CST, on the working tree, which the frozen copy matches file for file; twenty tests
+more than 0.43.3). Ruff clean. The CPU acceptance (`accept440.py`, host side) walks eleven fixtures, every step of the host by
+the normal driver, one process for each, on scratch run roots with scratch copies of the ledger and stand-ins for model
+sessions and episodes: on the frozen copy (`~/friday-runs/run-trees/framework-0.44.0`, ended 2026-12-06 06:42:08 CST) 68 checks
+of the findings, the changes and the account, 0 failed, 287 steps by the driver (46 of the sequence, 241 of a cycle); on the
+working tree before it was frozen, the same 68 checks, 0 failed. Where a walk needs the host's record of a run's calls, the
+record is made by the framework's own watch on the source the run's session froze; nothing of it is written by hand. The
+record itself is tried by running programs through the host's own entry for an episode, in the sandboxed worker and under
+the planner, on the framework's stand-in simulator (`calls440.py`): controlled callers of one function that calls no tool,
+and three fixtures run with the record off and on, whose planner rows, tool calls, control steps and public record are the
+same row for row, as are the host's evaluation, validity, sealed record and bundle. The same eleven walks on the frozen copy
+of 0.43.3 are the record of what that version did. The walks of the review before (`regress433.py`: `accept433.py` with
+thirteen expectations told as 0.44.0 has them by design, each named in its head, and with the record of calls every run of
+0.44.0 carries) pass on the frozen copy: 71 checks, 0 failed, 394 steps (ended 06:38:20 CST).
+
+Not shown by any of this: how a real Curator reads these records and what it then says; what the record holds for a
+real program on the real simulator, and what it costs in wall clock there. The record of calls is given to the Curator
+and to no other role: whether an Actor that repairs or adapts a program should see the record of its own program's runs
+is a question of who may see which evidence and is left to the user. A claim of scope about a function, which a
+registration may add and a sequence does not, still reads a record without a tool call as one in which the function did
+not run; it is left as it was. The fourth version has the same mark for the trials of a retest and is left as it was;
+none of the thirteen cycles on record made a retest, so no result on record rests on it.
+
+## Each conclusion with what supports it, every run with where it comes from, 2026-12-06 (framework 0.45.0, uncommitted)
+
+The user's instruction of 2026-12-06 (PROJECT.md D115; in `docs/agents/agent-b.md`, B-0193; the operator's clock read
+14:46 CST when the work began). Four findings about 0.44.0, to be investigated independently: "Treat our examples as
+hypotheses. Establish the intended behavior from the registered protocol, then follow the normal driver far enough to inspect
+what the relevant role receives and what the host actually does. If our interpretation is wrong, show us the evidence and keep
+the existing behavior. If you confirm a discrepancy, choose the repair." And one change decided for this version. Each finding
+was first walked on the frozen copy of 0.44.0 through the normal driver, to the file a role reads or the entry the library
+keeps; what that copy did is on the host side with the walks. No cycle had been registered with the fifth version, so 0.45.0
+amends it in place again: the frozen copies of 0.43.0 to 0.44.0 stay as they were, and every text of the first four versions is
+what it was. No scoring, no evaluator, no verdict and no rule by which a candidate is verified changed. No session was opened
+and no episode of the simulator was run.
+
+### The four findings, and the cause of each
+
+- **A reading with the caller, the code and the run it was made of.** 0.44.0 kept what a Curator read of a caller with the copy
+  it was made of, and with nothing of the entry's code. A return that revises the code of the candidate (the one repair of a
+  round by a change of the shared code) names no copy in the hand-over the host has just taken, so the reading was put on
+  record with no copy; at the close of the round the copy "that ran last" was none either, the two compared equal, and the
+  reading was told as one of the runs of the revised code. A reading is now kept with the copy the run it names was of (read
+  from that run), with the identity of the entry's code in the package that run ran with, and with the run and its start
+  (`pilot_after_curation`). At the close it is a reading of the runs that are told only when both the caller and the code are
+  the ones those runs are of (`pilot_settle`); otherwise it is told as a reading of what ran then, with why, and of what runs
+  now the two things a reading states are `undetermined` (`cycle_five.use_lines`). The Curator's text names the copy, the
+  version and the run by its ID and its start; an Actor's names the copy and the version and says that the reading is of one run
+  of them (the host's names of the runs and the starts of another task stay out of an Actor's workspace).
+  An outcome a return stated before the one repair of its round is told as stated before it (`frontier.md`).
+- **The identity of code, through a name a statement binds.** A function was part of an entry's identity when a function already
+  reached read its name. A helper that an entry reaches through a name its file binds at the top level (`counting = helper`, a
+  table of functions) was not: a revision that changed the helper alone left the identity as it was, and the library told the
+  entry as depending on nothing. With `bound_names` (`library.identity_rule`), which the driver enters for a cycle of the fifth
+  version, a function that a counted statement names is reached as well, and what it reaches with it. The language a program
+  is written in has no other way to a function than a name (no `getattr`, `globals`, `eval` or `exec`, no class, no name that
+  begins with an underscore: the upstream executor's own validation). An addition the entry does not name leaves its identity
+  as it was, by the rule `named` a sequence registers. Earlier versions tell an identity as they always did.
+- **Every run of a task's own program that reached an entry, and where each run comes from.** The frontier's record of what a
+  task's own program did with an entry took the kinds of run of the fourth version: the first start, a trial, the retest of a
+  revision. The fifth version's run from the ordinary start the host drew is of another kind and was left out, although the
+  host's record of its calls showed the entry; so was the program's own side of a check. In a cycle of the fifth version every
+  valid run of a frozen version of the task's own program with the published library counts, whatever it was made for
+  (`frontier_uses`). And each run is recorded with where it comes from, read from the record of the session that wrote what ran
+  (`FiveCore.run_origin`, `program_origin`): the task, the start (the development start behind a trial that runs from one as it
+  is), what the run was made for, the frozen program (a task's own, or a copy a session adapted to a candidate, with the
+  candidate and the program it was copied from) and the version of the library. `frontier.md` tells three kinds of run apart:
+  the records a candidate was put forward from, the runs of its verification, and the runs of a later task's own program. A run
+  has one ID and is told once wherever it is cited. `shared_calls.md` named a run of a copy as such only while the copy was
+  among the copies of the round that was open; it now reads what ran from the session's own record, in every cycle.
+- **A retest of the same revision from the same scene.** What a revision did from the scenes of a pair was read from runs made
+  under the pair's own names for its scenes. A retest of the revision from the same development start, made under that start's
+  name, began from the same scene and was not recognised; the comparison was told as lacking its control. A run of the same
+  frozen revision with the same library that began from the same scene (`FiveCore.scene_key`: a development start as it is, or
+  the scene the host made, which no development start is) is now read in the place of a run under the pair's name, under its
+  own ID, as the Actor's retest it is. Nothing is scheduled for it. The record of a retest's pair said that it counts as a
+  question of the task, beside the record of its question, which said that it does not; the driver had charged none, and both
+  say so now (`pair_freeze`).
+- **What counts as evidence that a function ran.** An entry that the count at the end of a run holds was read as `not_executed`
+  when the row of the entry itself had not reached the record (the host dropped the row of an entry into a function with a name
+  of more than eighty characters). It is `observed`, with the return told as not on record (`shared_calls.of_function`,
+  `run_lines`), and the host takes the row of an entry into a function it asked for whatever the length of its name
+  (`broker._shared_row`). Where a registration lets a claim of scope be about a function (`function_scopes`; a sequence does not
+  carry it), the claim was read from the tool calls alone: a run without a record of its calls supported the claim that a
+  function did not run. It is read by three states now (`learning_cycle.function_evidence_of`), and a record that shows neither
+  way supports no claim. An entry of the catalog with no step of the planner is `not_executed` only where the host watched the
+  functions it names through the whole run.
+
+### The change of this version
+
+- **The calls of its runs, for a session of the Actor that repairs or adapts.** For the runs it is handed anyway, each under the
+  name it has in the workspace: the frozen program and the version of the library that ran, every entry into a function of the
+  library, the function of the program that made the call with its line in the file, where in the run, and what came back; where
+  only the entry is known, the line says so (`shared_calls.actor_text`, `FiveCore.actor_calls_text`, `shared_calls.md`). The
+  record was made beside the program while it ran and gave it nothing; the session reads it afterwards. A session that prepares
+  a task that has not run is handed no run and no such file.
+
+### What the checks show, and what they do not
+
+The whole suite: 5240 passed on these files (2026-12-06 16:50 CST; thirteen tests more than 0.44.0), ruff clean. The focused
+acceptance (`accept450.py`, on the host side) takes ten walks through the normal driver, one process for each step, with
+stand-ins for the model sessions and for the episodes; the host's record of the calls of a stand-in run is made by the
+framework's own watch on the source that run's session froze, and taken row by row as the host takes it. Each finding was first
+observed on the frozen copy of 0.44.0 in the same walks (301 steps of the driver), and a check that speaks of 0.44.0 reads that
+record. On the frozen copy of 0.45.0 (snapshot `framework-0.45.0-origins-on-record`, frozen 2026-12-06 16:51:26 CST): 68 checks,
+0 failed, 299 steps of the driver (16:51 to 17:06 CST); the same on the working tree before the freeze. What they establish, in
+the files a role reads and in what the library keeps: after a revision of a candidate's code the next task's Actor reads the
+earlier reading as one of the earlier code, and nothing of the revised code but what its own runs show; a helper reached
+through a name the file binds is part of the entry's identity, and an addition the entry does not name leaves its evidence as
+it was; the frontier a later Curator is handed lists every run of a task's own program that reached an entry, each with where
+it comes from, and a copy adapted to a candidate is told as that in every later hand-over; a retest of the same revision from
+the same scene is read as the revised control under its own ID, a scene with a thing placed is no development start, no run is
+added, and the counts of the task's questions are what they were; an entry the count at the end holds is `observed`, and a
+record that shows neither way supports no claim; an Actor that repairs or adapts is handed the calls of its handed runs under
+its own names, and a fresh Actor none; the first Actor of a sequence that starts from the empty library is handed the public
+tools and the neutral skeleton, and no file of its workspace defines or calls one of the forty-two helpers of the common
+package. Controlled programs through the host's own entry for an episode (`calls450.py`: the sandboxed worker and the planner on
+the framework's stand-in simulator) show an entry that returns, one that is left by an exception, one whose value is not
+recorded and one into a function with a long name each as `observed`, a function the program defines again and a function
+nothing calls as `not_executed`, and the same frozen fixture with the record off and on with the same planner rows, tool calls,
+control steps, public record and host evaluation. The acceptances before were run again on the frozen copy as regressions, with
+the expectations that change by design named at the head of each: that of 0.44.0, 68 checks, 0 failed, 287 steps (17:06 to
+17:13 CST; four expectations told anew); that of 0.43.3, 71 checks, 0 failed, 394 steps (16:51 to 17:00 CST; four more).
+
+Not shown by any of this: how a real Curator or a real Actor reads these texts; what the records hold for a real program on the
+real simulator. Two things were left as they are and are the user's to decide. A revision is rerun from the scene of a trial
+and, where that scene is a development start the revision is rerun from anyway, from that start as well: two runs from one
+scene, which one run could serve; changing it changes which episodes run. And the counts of runs that reached an entry in the
+three-task pilot on record were made by the rule of the fourth version, which leaves out the program's side of a check; they
+were not recounted.
+
+## A run from a case of the catalog, under the name the host registered it under, 2026-12-07 (framework 0.45.1, uncommitted)
+
+One fault of the host, found by the first cycle registered with the fifth version when it reached the Curator's checks with the
+real launcher (the three-task pilot of round 39, first task; PROJECT.md D116; `docs/agents/agent-b.md` B-0195). The user decided
+on 2026-12-07 01:12 CST, asked with three options, to adopt the correction as 0.45.1 in the middle of the pilot ("Adopt fix as
+0.45.1"): the tested candidate is frozen beside 0.45.0, an addendum of each registration names the new digest of the host's
+logic, and what ran on 0.45.0 stays as it was recorded.
+
+- **The fault.** A scene the host makes for a pair is registered as a case when it is set up, before its look is taken, under
+  the name the Proposer's session gave the trial (`trials_schedule`); the catalog a Curator reads names it as the trial it was
+  run as (`d01`). The runs of the trial itself and the retests of a revision from its scene are planned under the registered
+  name. `checks_plan` planned a run of a Curator's check under the catalog's name, which the host's registry of cases does not
+  hold for such a scene, and the launcher refused the run before any reset (`no_development_episode_is_planned`). Nothing ran
+  and nothing was counted. Every other case is registered under the name the catalog gives it, so no cycle of an earlier
+  version of the harness can meet this. The CPU acceptances of 0.43.0 to 0.45.0 wrote their runs with a stand-in that does not
+  ask the registry, which is why none of them showed it.
+- **The correction.** `Core.registered_case` gives the name a case of the catalog is registered under. A run from a case of the
+  catalog is planned, launched and kept on record under that name, with the catalog's name beside it (`handed_case`), in the
+  plan of a check (`checks_plan`), of the recheck of a revised candidate (`recheck_plan`), of the retest of a repaired copy
+  (`retest_plan`), and for a trial that names a case of the catalog. The Curator is told the case by the name it asked with
+  (`check_run_told`). The scene a run began from is so one key for the trial's runs and for the runs of a check from it
+  (`FiveCore.scene_key` reads the registered name). `checks_replan` is a step of the driver, under its guard: a run of a check
+  that is due, was planned under a name the registry does not hold and has left no record is planned again under the registered
+  name; its own name, its arm, its check and its frozen bundle stay, and the record of the cycle takes one line
+  (`check_runs_replanned`). It changes nothing where there is nothing of this kind.
+- **What did not change.** No text of any role, no tool, no scoring, no evaluator, no verdict, no rule by which a candidate is
+  verified, and nothing an episode runs. Which runs a check asks for is what it was.
+
+Checks, all on the CPU, with no model session and no episode: seven unit tests of the rule on a stand-in host
+(`tests/unit/test_registered_case.py`; on the sources of 0.45.0 six fail and one passes); the whole suite, 5246 passed and 1
+skipped (2026-12-07 00:32 CST; the skipped test asks for the client on the path and passes with it, as it did in the runs of
+0.45.0), ruff clean; the CPU acceptance of 0.45.0 run again unchanged on these files, 68 checks, 0 failed (00:42 CST); on a
+scratch copy of the state of the pilot's first cycle, `checks_replan` plans the two refused runs again and leaves the four
+others, and the real launcher, asked without launching, accepts each of the six lines that `batch` then writes (asked with the
+catalog's name it refuses, as it did). Not shown by any of this: a recheck or a retest from such a scene with the real
+launcher, which no cycle has reached yet. One thing is left as it is: a run of a check from a trial that runs a development
+start unchanged is kept under the trial's own case, so its scene is told by that case and not by the start behind it; the
+trial's own runs name the start.
+
+## A scene the host made in an earlier task, under the name it was registered with, 2026-12-07 (framework 0.45.2, uncommitted)
+
+The correction of 0.45.1 was not complete, and the third task of the same pilot found it (round 39, PROJECT.md D116;
+`docs/agents/agent-b.md` B-0200). The user decided on 2026-12-07 16:05 CST, asked with three options, to adopt the correction as
+0.45.2 in the middle of the pilot ("Adopt fix as 0.45.2"): the tested candidate is frozen beside 0.45.1, an addendum of the
+sequence's registration and of the open cycle's names the new digest of the host's logic, and what ran on 0.45.1 stays as it was
+recorded.
+
+- **The fault.** The catalog of a later cycle of a sequence lists a scene the host made in an earlier cycle as a case of the
+  earlier task, under the neutral name of its trial (`d01`). The host registered that scene under the name the Proposer's
+  session gave it, and every run from it is on record under that name with the catalog's name beside it. 0.45.1 took the
+  registered name from the trials of the cycle that runs (`Core.registered_case`, `task == self.task`), so for a case of another
+  task it returned the catalog's name. Two things followed. A check of the third cycle that named such a case (a trial the
+  Proposer designed for the Curator's one request) was planned under the catalog's name, and the launcher refused both runs
+  before any reset (`d01 is not a registered case of p39a-0110-a1`); nothing ran and nothing was counted. And `Core.catalog`
+  compared the registered name with its own and listed no run of such a case, so the Curators of the second and third cycles
+  were told of each such scene "No run on record. Not eligible", whatever was on record from it. For the first task's scene
+  that was false by the registered rule (the frozen program had completed it with both principles met), and the third
+  cycle's Curator spent its one request to the Proposer to reach a scene it could have named to the evaluator.
+- **The correction.** `Core.registered_case` returns, for a case of another task, the name the runs on record from it were
+  launched under: the runs of that task that carry the catalog's name beside them and the catalog's label of cases. Where no
+  such run is on record, or the runs do not agree, it returns the catalog's name as before. `Core.catalog` lists those runs
+  under the catalog's case. The neutral names of trials are the same in every cycle, so the catalog's name beside a run of
+  another task may be the name of a trial of the cycle that runs: such a run is told with the words the catalog has for its
+  own case (`Core.run_scene`, used by `runs_take`), and `FiveCore.scene_key` reads a trial of the cycle for a run of its own
+  task only. `checks_replan`, the step of 0.45.1, plans the refused runs again by the corrected rule.
+- **What did not change.** No text of any role's guidance, no tool, no scoring, no evaluator, no verdict, no rule by which a
+  candidate is verified, and nothing an episode runs. Nothing changes for a run of the cycle's own task or for a case
+  registered under the catalog's name. What does change for a role: a Curator of a later cycle is now told what the records
+  hold of the cases of an earlier task (the runs on record from them, and whether each is eligible by the registered rule).
+
+Checks, all on the CPU, with no model session and no episode (`~/friday-runs/agent-b-checks/2026-12-07b-earlier-scene-0452/`): six
+unit tests more (`tests/unit/test_registered_case.py`, a later cycle of a sequence on a stand-in host;
+`tests/unit/test_cycle_five_host.py`, the scene key of a run of an earlier task); the whole suite, 5253 passed (2026-12-07 15:01
+to 15:08 CST), ruff clean on the changed files; the CPU acceptance of 0.45.0 run again unchanged on these files, 68 checks, 0
+failed (14:54 to 15:10 CST); the driver's own class replayed on the real third cycle with its cycle directory a scratch copy:
+with the frozen 0.45.1 tree the fault is reproduced, with these files `checks_replan` plans the two refused runs again under the
+registered name and changes nothing else of them, the catalog lists the runs of the two earlier scenes, and the lines `batch`
+writes name the registered case; the real launcher, asked without launching, accepts both arms from the registered name and
+refuses the catalog's; and the take of the two runs simulated on a scratch stand-in of the run root. None of this wrote the real
+cycle or the real cache of exports. Not shown by any of it: a recheck or a retest from a scene of an earlier task with the real
+launcher. Left as it is: a native control of an earlier task (a trial that ran a development start unchanged) is kept under the
+trial's own case, so its scene is told by that case and not by the start behind it. Also noted and not changed here: a
+Curator's materials do not list the built-in names a program has, and the static check that finds a name the library reads and
+no program has refuses the Actor's hand-over and names `program.py`.
+
+**Dated note, 2026-12-07 (the commits of 0.41.0 to 0.45.2).** The eighteen frozen versions from 0.41.0 to 0.45.2 were committed
+locally on 2026-12-07 at the user's word, one commit for each version, each with `friday_agent/{src,tests,configs,pyproject.toml}`
+file for file from its own host-side snapshot (the snapshot checked against its digests, the committed files checked against the
+same list) and the whole suite run again on the committed tree. The user asked for the three versions of the pilot of round 39
+and its records (2026-12-07, PROJECT.md D117, item 3: "Commit frameworks `0.45.0`, `0.45.1`, and `0.45.2` from their respective
+frozen snapshots. Then commit records `B-0194` through `B-0201` and the corresponding `PROJECT.md` updates separately. Keep the
+commits local and scoped to this pilot."). The last commit was framework 0.40.1, which the operator's close-out report had not
+said, so the user was asked how to treat the fifteen frozen versions in between and chose to have each committed from its own
+snapshot first ("Full history", 22:14 CST). The titles above keep the word "uncommitted" as they were written. This file is
+committed as it stands with 0.45.2, because its states between 0.40.1 and 0.45.2 were not kept. The second version of the
+neutral materials (`materials/neutral-2`) is committed with 0.42.0, the version that introduced it, from that version's
+read-only run tree, which holds it file for file as every later run tree and the working tree do.
+
 ## Operating a round: what an operator needs (as of 0.10.0, 2026-11-15)
 
 Written so that a second operator can continue the work (the user's word of 2026-11-15: Agent B

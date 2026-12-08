@@ -2018,8 +2018,32 @@ name, which is every case of a cycle of an earlier version. No text of any
 role, no scoring, no evaluator, no verdict and no rule by which a candidate is
 verified changed.
 
+Version 0.45.2 (2026-12-07) completes that correction for a scene the host
+made in an earlier cycle of a sequence. The catalog of a later cycle lists
+such a scene as a case of the earlier task under the neutral name of its
+trial, and 0.45.1 took the registered name from the trials of the cycle that
+runs. Two things followed, both met in the third cycle of the first sequence,
+the first to reach back to a scene of an earlier task. A check that named such
+a case was again planned under the catalog's name and refused by the launcher
+before any reset. And the catalog listed no run of such a case, because it
+compared the registered name with its own, so a later Curator was told that
+nothing had run from the case and that it was not eligible for a replacement
+check, whatever was on record from it. ``Core.registered_case`` now returns,
+for a case of another task, the name the runs on record from it were launched
+under; ``Core.catalog`` lists those runs under the catalog's case; a run of
+another task is told with the words the catalog has for its case
+(``Core.run_scene``), and a trial of the cycle that runs, which may bear the
+same neutral name, is read for a run of its own task only (there and in
+``FiveCore.scene_key``). ``checks_replan`` plans a refused run again, as in
+0.45.1. Nothing changes for a run of the cycle's own task, nor for a case that
+is registered under the catalog's name. No text of any role's guidance, no
+scoring, no evaluator, no verdict and no rule by which a candidate is verified
+changed; what a Curator of a later cycle is told of the cases of an earlier
+task (the runs on record from them, and whether each is eligible by the
+registered rule) is now what the records hold.
+
 """
 
-FRAMEWORK_VERSION = "0.45.1"
+FRAMEWORK_VERSION = "0.45.2"
 
 __all__ = ["FRAMEWORK_VERSION"]

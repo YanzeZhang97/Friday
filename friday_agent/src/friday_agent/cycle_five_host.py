@@ -906,7 +906,9 @@ class FiveCore:
     def scene_key(self, state: Mapping[str, Any], run: str) -> tuple[str, str, str]:
         """The scene a run began from, as one key: a registered development start as it is (whether the run is of that case or of a trial that runs from it unchanged), or the case of a scene of its own (framework 0.43.3)."""
         info = state["runs"][run]
-        trial = state["trials"].get(info.get("handed_case") or "") or {}
+        # Framework 0.45.2: the catalog's name beside a run of another task is a name of that task's catalog, which the trials of this
+        # cycle may bear as well (the neutral names are the same in every cycle). A trial of this cycle is read for a run of its task only.
+        trial = (state["trials"].get(info.get("handed_case") or "") or {}) if info["task"] == self.task else {}
         if trial.get("start") and not trial.get("operations") and trial.get("scene") is None:
             return (info["task"], "start", str(trial["start"]))
         listed = self.reg()["cases"].get(info["task"]) or {}

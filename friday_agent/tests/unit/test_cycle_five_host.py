@@ -686,3 +686,20 @@ def test_a_retest_belongs_to_its_question_and_says_whether_the_question_is_still
     book["questions"][2]["open"] = False      # the Actor's repair was rerun from that scene and reached the behaviour
     assert host.question_open(state, book["questions"][1]) is False and host.question_counts(state)["still_open"] == []
     assert host.question_counts(state)["retest_used_for"] == ["q2"] and host.question_counts(state)["left"] == 0
+
+
+def test_a_trial_of_the_cycle_is_read_for_a_run_of_its_own_task_only():
+    """Framework 0.45.2: the neutral names of trials are the same in every cycle, so the catalog's name beside a run of an earlier task may be the name of a trial of the cycle that runs."""
+    host = Host()
+    carried = {"session": "0050", "package": "o-L0", "task": "t0", "valid": True, "kind": "history"}
+    state = {"part": "0078", "published": "L0", "run_order": ["o-d02-0050", "o-d01-0050", "p-d02-0078"],
+             # `d02` of this cycle runs from the development start d53 as it is; `d02` of the earlier task was another scene of another task.
+             "trials": {"d02": {"start": "d53", "operations": [], "scene": None}},
+             "runs": {"o-d02-0050": {**carried, "cases": "o-0040", "case": "d02", "handed_case": "d02", "handed_as": "d02-0050"},
+                      "o-d01-0050": {**carried, "cases": "o-0040-a1", "case": "a-made-scene", "handed_case": "d01", "handed_as": "d01-0050"},
+                      "p-d02-0078": {"session": "0078", "package": "p-L0", "task": "t1", "valid": True, "kind": "trial", "cases": "p-0101", "case": "d02", "handed_case": "d02", "handed_as": "d02"}}}
+    # The run of the cycle's own task began from the start its trial names.
+    assert host.scene_key(state, "p-d02-0078") == ("t1", "start", "d53")
+    # 0.45.1 read this cycle's `d02` for the earlier task's run and told it as begun from d53 of another task's scene.
+    assert host.scene_key(state, "o-d02-0050") == ("t0", "o-0040", "d02")
+    assert host.scene_key(state, "o-d01-0050") == ("t0", "o-0040-a1", "a-made-scene")

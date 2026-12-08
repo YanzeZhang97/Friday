@@ -1315,8 +1315,14 @@ class Core(FiveCore):
         """
         found: dict[str, dict[str, dict[str, Any]]] = {}
         for task, listed in self.reg()["cases"].items():
+            # Framework 0.45.2: a case of an earlier task that is a scene the host made for a pair is kept on record under the name the
+            # host registered it with, and the catalog's name stands beside it (:meth:`registered_case`). A run from it is a run from the
+            # catalog's case. 0.45.1 and earlier compared the registered name with the catalog's and listed no run of such a case, so a
+            # later Curator was told that nothing had run from it and that it was not eligible.
+            earlier = task != self.task
             found[task] = {
-                case: {"scene": told["scene"], "cases": told["cases"], "runs": sorted(run for run, info in state["runs"].items() if info["task"] == task and info["case"] == case and info["cases"] == told["cases"] and info["valid"])}
+                case: {"scene": told["scene"], "cases": told["cases"], "runs": sorted(run for run, info in state["runs"].items() if info["task"] == task and info["cases"] == told["cases"] and info["valid"]
+                                                                                      and (info["case"] == case or (earlier and info.get("handed_case") == case)))}
                 for case, told in listed.items()
             }
         for neutral, trial in state["trials"].items():
@@ -1339,13 +1345,43 @@ class Core(FiveCore):
         real launcher, 2026-12-07). A run from such a case is now planned, launched and kept on record under the
         registered name, with the catalog's name beside it (``handed_case``), as the runs of the trial itself and
         the retests of a revision from its scene always were.
+
+        Framework 0.45.2: the same holds for a scene the host made in an earlier cycle of the sequence, which the
+        catalog of a later cycle lists as a case of the earlier task under the neutral name of its trial. 0.45.1 took
+        the registered name from the trials of the cycle that runs, so a check of a later cycle that named such a
+        case was again planned under the catalog's name and refused by the launcher (found in the third cycle of
+        the first sequence, 2026-12-07, the first check that reached back to a scene of an earlier task). The
+        registered name of such a case is the name the runs on record from it were launched under: the runs of
+        that task this cycle carries with that catalog name beside them and the label of cases the catalog gives
+        the case. Where no such run is on record, or the runs do not agree, the catalog's name is returned as before.
         """
         trial = state["trials"].get(case) if task == self.task else None
-        return str(trial["case"]) if trial and trial.get("scene_of_the_trial") else case
+        if trial and trial.get("scene_of_the_trial"):
+            return str(trial["case"])
+        if task != self.task:
+            label = ((self.reg().get("cases") or {}).get(task) or {}).get(case, {}).get("cases")
+            names = {str(info["case"]) for info in state["runs"].values()
+                     if info.get("task") == task and info.get("handed_case") == case and info.get("cases") == label and info.get("case")}
+            if len(names) == 1:
+                return names.pop()
+        return case
 
     def scene_of(self, state: Mapping[str, Any], task: str, case: str) -> str:
         listed = self.catalog(state).get(task, {})
         return listed[case]["scene"] if case in listed else f"the registered start {case} of the task (kept on the host)"
+
+    def run_scene(self, state: Mapping[str, Any], task: str, run: Mapping[str, Any]) -> str:
+        """The scene a run that is taken began from, in the words kept with it (CPU).
+
+        A run of this cycle's task from a trial of this cycle is told with the trial's words, as always. Framework
+        0.45.2: the catalog's name beside a run of another task is a name of that task's catalog (the neutral name of
+        a trial of an earlier cycle), and the trials of this cycle bear the same neutral names. Such a run is told
+        with the words the catalog has for that case of that task, and no trial of this cycle is read for it.
+        """
+        handed_case = run.get("handed_case")
+        if task == self.task:
+            return state["trials"][handed_case]["words"] if handed_case in state["trials"] else self.scene_of(state, task, run["case"])
+        return self.scene_of(state, task, handed_case or run["case"])
 
     def register_cases(self, label: str, situations: Mapping[str, Any], cases: Mapping[str, Any], note: str) -> dict[str, Any]:
         """Register cases under a label of their own (once): the host's file of situations and starts."""
@@ -1813,8 +1849,7 @@ echo "$(date '+%T') {name} done"
                     state.setdefault("refusals", []).append(f"run {name} ran another bundle than the one its arm was frozen with: it is not scored and counts for nothing")
                     valid = False
             package = self.handover(run["session"])["package"]["label"]
-            handed_case = run.get("handed_case")
-            scene = state["trials"][handed_case]["words"] if handed_case in state["trials"] else self.scene_of(state, task, run["case"])
+            scene = self.run_scene(state, task, run)
             info = {"task": task, "session": run["session"], "package": package, "cases": run["cases"], "case": run["case"], "kind": run["kind"], "scene": scene,
                     "valid": valid, "attempt": run["attempt"], "slot": run.get("slot"), "handed_case": run.get("handed_case")}
             info["handed_as"] = (run.get("handed_case") or run["case"]) if run["kind"] == "trial" else f'{run.get("handed_case") or run["case"]}-{run["session"]}'
