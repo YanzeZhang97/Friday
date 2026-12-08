@@ -1798,8 +1798,17 @@ sandbox are what they were: a reviewer has the file tools, and what it plays
 and what it asks to be tracked are files of its workspace, written there by
 the operator's tools on the host side.
 
+Version 0.42.7 (2026-12-05) adds what a review of the same recordings with
+colour and with colour and depth needs on the ledger, and nothing else
+(PROJECT.md D106: "Run a fresh RGB reviewer as well as a fresh RGB-D
+reviewer."): the scoped accounts ``video-rgbd-38-a`` and ``video-rgbd-38-b``,
+one for each reviewer, with the same ceiling, charged apart from the
+campaign's allowance. A reviewer is one session an episode (the user's choice,
+D107), and the eight sessions of a reviewer draw on its account. The launcher,
+the tools of a role and its sandbox are what they were.
+
 """
 
-FRAMEWORK_VERSION = "0.42.6"
+FRAMEWORK_VERSION = "0.42.7"
 
 __all__ = ["FRAMEWORK_VERSION"]

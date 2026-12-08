@@ -196,6 +196,17 @@ budget:
       date: "2026-12-05"
       ceiling_tokens: 3000000
       bounded_by: "one session of one reviewer over the recordings of the same eight existing episodes, with the footage and tracking on request; no episode is run and nothing is fed back"
+    # Framework 0.42.7 (the user's instruction of 2026-12-05, PROJECT.md D106 and D107): the sessions of a reviewer with
+    # colour and of a reviewer with colour and depth, one session an episode, each reviewer on an account of its own
+    # with the same ceiling.
+    - name: video-rgbd-38-a
+      date: "2026-12-05"
+      ceiling_tokens: 6500000
+      bounded_by: "eight sessions of one reviewer, one for each of the same eight existing episodes, with every frame the two cameras recorded in colour; no episode is run and nothing is fed back"
+    - name: video-rgbd-38-b
+      date: "2026-12-05"
+      ceiling_tokens: 6500000
+      bounded_by: "eight sessions of one reviewer, one for each of the same eight existing episodes, with every frame the two cameras recorded in colour and the depth frame recorded with each; no episode is run and nothing is fed back"
   counting: cache_reads_excluded   # the convention of plan v0.8.1
   keep_full_usage: true            # complete usage records are kept beside the counted number
   covers: [rehearsal, offline_analysis, revisions, all_experimental_roles, subcalls, retries, final_report]

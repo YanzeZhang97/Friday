@@ -195,6 +195,13 @@ APPROVED_W0: Mapping[str, Any] = MappingProxyType(
                  "bounded_by": "one session of one reviewer over the recordings of the same eight existing episodes, with the footage alone; no episode is run and nothing is fed back"},
                 {"name": "video-feedback-37-b", "date": "2026-12-05", "ceiling_tokens": 3000000,
                  "bounded_by": "one session of one reviewer over the recordings of the same eight existing episodes, with the footage and tracking on request; no episode is run and nothing is fed back"},
+                # Framework 0.42.7 (the user's instruction of 2026-12-05, PROJECT.md D106: "Run a fresh RGB reviewer as well as a
+                # fresh RGB-D reviewer."; the ceiling and one session an episode are the user's choice, D107): the sessions of
+                # the two reviewers, each reviewer on an account of its own with the same ceiling.
+                {"name": "video-rgbd-38-a", "date": "2026-12-05", "ceiling_tokens": 6500000,
+                 "bounded_by": "eight sessions of one reviewer, one for each of the same eight existing episodes, with every frame the two cameras recorded in colour; no episode is run and nothing is fed back"},
+                {"name": "video-rgbd-38-b", "date": "2026-12-05", "ceiling_tokens": 6500000,
+                 "bounded_by": "eight sessions of one reviewer, one for each of the same eight existing episodes, with every frame the two cameras recorded in colour and the depth frame recorded with each; no episode is run and nothing is fed back"},
             ],
             "counting": "cache_reads_excluded",
             "keep_full_usage": True,
