@@ -124,6 +124,12 @@ class Curation(Core):
         words: list[str] = []
         for proposal in self.history(state)["proposals"].values():
             words += learning_cycle.proposal_words(proposal)
+            if self.fifth:
+                # Framework 0.43.1: what a session wrote of a pair, of a look at a scene and of two runs from the same scene is given
+                # to the Curator (its history, its trace of a request) and may not go on into a package, which sessions of the Actor read.
+                from friday_agent import cycle_five
+
+                words += cycle_five.words_of(proposal)
         return sorted(set(words))
 
     def curator_prepare(self, session: str, corrects: str | None = None) -> dict[str, Any]:
@@ -243,7 +249,8 @@ class Curation(Core):
                 if self.fifth:
                     # Framework 0.43.0: whether the one request of this task is still to make; and, when results come back, which
                     # program a failure of a run of the checks belongs to, with both versions of a program the Actor revised.
-                    more["fifth"] = {"request_left": requests > 0, **(self.late_texts(state) if returning else {})}
+                    # Framework 0.43.1: when the answer to its request comes back, the way from its question to each run (`verification/request.md`).
+                    more["fifth"] = {"request_left": requests > 0, **(self.late_texts(state, step["checks"]) if returning else {})}
         if returning:
             # Framework 0.39.0 (the user, 2026-12-03 00:54 CST, PROJECT.md D94): what a session that is returned results is given
             # beside them, as the registration (an addendum to it) says: the user's question, facts of the process, what the host
@@ -512,6 +519,12 @@ class Curation(Core):
                 verdict = next((item for item in handed.get("verdicts") or () if item.get("check") == request["check"]), None)
                 if verdict is not None:
                     request["conclusion"] = {"session": session, "decision": verdict["decision"], "why": verdict["why"], "uncertain": verdict.get("uncertain"), "state_of_the_answer": (state["curation"]["results"].get(request["check"]) or {}).get("status")}
+                    # Framework 0.43.1: the conclusion is a line of the cycle's record of its own, with what stays uncertain and the outcome the hand-over states of the item it verifies.
+                    log.add("request_concluded", chosen_by=f"curator:{session}", evidence=[run["name"] for run in (state["curation"]["results"].get(request["check"]) or {}).get("runs") or () if run.get("name")],
+                            check=request["check"], about=request["about"], decision=verdict["decision"], why=verdict["why"], uncertain=verdict.get("uncertain"), state_of_the_answer=request["conclusion"]["state_of_the_answer"],
+                            outcome_of_the_item_verified=handed.get("outcome"), hand_over=f"{self.cycle.name}/curation/{session}.json")
+            if opened["returned"] and handed.get("pending_repairs"):
+                self.repairs_accounted(state, session, handed)      # framework 0.43.1: what the hand-over says of each repair that is pending
         state["open_session"] = None
         state.pop("last_refused", None)
         self.save(state)
@@ -979,10 +992,14 @@ class Curation(Core):
         asks = [check for check in handed.get("checks") or () if isinstance(check, Mapping) and check.get("route") == "proposer"] if self.fifth else []
         # Framework 0.43.0: the one request of a task to the Proposer need not be about the item verified in the round.
         verified = {**handed, "checks": [check for check in handed.get("checks") or () if check not in asks]} if asks else handed
-        if first_of_round:
-            refusals += cycle_four.verification_refusals(verified, item=ranking[0] if ranking else None, callable_of=callable_of)
-        elif second:
-            refusals += cycle_four.verification_refusals(verified, item=ranking[1], callable_of=callable_of)
+        if first_of_round or second:
+            found = cycle_four.verification_refusals(verified, item=(ranking[0] if ranking else None) if first_of_round else ranking[1], callable_of=callable_of)
+            if self.fifth:
+                # Framework 0.43.1: the refusal speaks of the checks put to the evaluator; the one request to the Proposer is apart from the item.
+                from friday_agent import cycle_five
+
+                found = [line.replace(cycle_five.CHECK_ITEM_OLD, cycle_five.CHECK_ITEM_NEW) for line in found]
+            refusals += found
         elif asks:
             # Framework 0.43.0: a hand-over that follows the runs and carries the request states no outcome yet, changes no code and names no repair.
             from friday_agent import cycle_five
@@ -1007,6 +1024,10 @@ class Curation(Core):
                 verdict = next((item for item in handed.get("verdicts") or () if isinstance(item, Mapping) and item.get("check") == asked), None)
                 if asked in opened["returned"] and (verdict is None or not isinstance(verdict.get("uncertain"), str) or not verdict["uncertain"].strip()):
                     refusals.append(f'the verdict on `{asked}`, your request to the Proposer, also says `"uncertain"`: what the answer leaves uncertain, or "nothing"')
+                # Framework 0.43.1: a hand-over that states an outcome while a repair of an earlier task's program is pending says how that failure bears on what it claims.
+                from friday_agent import cycle_five
+
+                refusals += cycle_five.repairs_refusals(handed, pending=self.pending_repairs(state))
         if not retain:
             offered = self.offered(state)
             parent = {name: library.entry_identity(published_dir, name) for name in offered}

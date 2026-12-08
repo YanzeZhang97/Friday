@@ -24,7 +24,7 @@ import time
 from collections.abc import Mapping, Sequence
 from typing import Any
 
-from friday_agent import cycle_five, development, learning_cycle
+from friday_agent import cycle_five, development, learning_cycle, library
 
 
 class FiveCore:
@@ -165,9 +165,24 @@ class FiveCore:
                 entry = {"run": name, "task": task, "start": case, "cases": info["cases"], "program": info["session"], "library": info["package"], "signs": original["signs"], "check": check, "route": result.get("route"),
                          "copy": copy, "revision": None, "why": None, "sides": []}
                 own = task == self.task and info["session"] == state["part"] and info["package"] == self.published_label(state)
-                if not own:
-                    entry["why"] = ("The program is that of another task than the one this cycle learns, or of another version than the one that runs now: the counterexample is on record for that program, "
-                                    "and no session of its Actor is opened in this cycle.")
+                if task != self.task:
+                    # Framework 0.43.1 (the user, 2026-12-05, PROJECT.md D111): "record it as pending repair against the exact program,
+                    # library version and development start that produced it. ... Defer reopening the earlier task's Actor to a
+                    # separate decision." Nothing is opened here; the Curator of this cycle is given the evidence.
+                    # The program of an earlier task runs here with the library as it is published now, under a session of its own
+                    # that holds the earlier task's files unchanged: the record names both, and the bundle that was frozen for the run.
+                    ran_as = self.handover(info["session"])
+                    entry.update(repair=cycle_five.REPAIR_PENDING, part=ran_as.get("parent_session") or info["session"], bundle=self.bundle_of(name), library_sha256=library.snapshot_sha256(self.package_dir(info["package"])),
+                                 library_version=state["published"] if info["package"] == self.published_label(state) else None, cycle=self.tag, accounted=None)
+                    entry["why"] = ("The program is that of an earlier task, not of the task this cycle learns: the failure is on record as a repair that is pending, against that program, that version of the library and that start, "
+                                    "and no session of that task's Actor is opened in this cycle.")
+                    self.log().add("repair_pending", chosen_by="rule", evidence=[name], task=task, start=case, cases=info["cases"], program=entry["part"], ran_as_session=info["session"], bundle=entry["bundle"], library=info["package"],
+                                   library_version=entry["library_version"], library_sha256=entry["library_sha256"], signs=original["signs"], found_by={"check": check, "route": result.get("route"), "cycle": self.tag},
+                                   what="a counterexample to the program of an earlier task as it was frozen: on record against the program, the version of the library and the development start that produced it; "
+                                        "no session of that task's Actor is opened in this cycle, and whether one is opened is decided apart")
+                elif not own:
+                    entry["why"] = ("The program is of another version than the one that runs now: the counterexample is on record for that version, "
+                                    "and no session of the Actor is opened on it in this cycle.")
                 elif terms["late_revisions"] - int(late["revisions"]) <= 0:
                     entry["why"] = "No revision of the program after a late counterexample is left in this cycle: the counterexample stays on record as it is."
                 else:
@@ -281,11 +296,76 @@ class FiveCore:
                        still_shows_a_sign_from=still, lost_a_start_the_version_before_completed=lost,
                        what="the revision of the program after a late counterexample was run from the failing start and from every start the version before it had a valid run from; both versions stay on record")
 
-    def late_texts(self, state: Mapping[str, Any]) -> dict[str, str]:
-        """What a session of the Curator that is returned results is given of the fixed rule's reading: ``attribution`` and ``original_program``."""
+    def late_texts(self, state: Mapping[str, Any], returned: Sequence[str] = ()) -> dict[str, str]:
+        """What a session of the Curator that is returned results is given of the fixed rule's reading: ``attribution`` and ``original_program``; and, when the answer to its request comes back, ``request`` (framework 0.43.1)."""
         book = (state.get("pilot") or {})
         found = [{**entry, "library": entry["library"]} for entry in (book.get("late") or {}).get("found") or ()]
-        return {"attribution": cycle_five.attribution_text(book.get("attribution") or ()), "original_program": cycle_five.original_text(found)}
+        told = {"attribution": cycle_five.attribution_text(book.get("attribution") or ()), "original_program": cycle_five.original_text(found)}
+        asked = (book.get("request") or {}).get("check")
+        if asked is not None and asked in returned:
+            told["request"] = cycle_five.request_trace_text(self.request_trace(state, asked))
+        return told
+
+    def bundle_of(self, run: str) -> str | None:
+        """The digest of the frozen bundle a run on record ran, from the host's summary of the run."""
+        path = self.host / run / "summary.json"
+        return json.loads(path.read_text(encoding="utf-8")).get("bundle_hash") if path.is_file() else None
+
+    def pending_repairs(self, state: Mapping[str, Any]) -> list[dict[str, Any]]:
+        """The counterexamples to the program of an earlier task that are on record in this cycle as repairs that are pending (framework 0.43.1)."""
+        return [entry for entry in ((state.get("pilot") or {}).get("late") or {}).get("found") or () if entry.get("repair") == cycle_five.REPAIR_PENDING]
+
+    def repairs_accounted(self, state: dict[str, Any], session: str, handed: Mapping[str, Any]) -> None:
+        """Put on record what a hand-over of the Curator says of each repair that is pending: how the failure bears on what an entry is said to hold for (framework 0.43.1)."""
+        said = {(str(item.get("task")), str(item.get("start"))): str(item.get("account")) for item in handed.get("pending_repairs") or () if isinstance(item, Mapping)}
+        for entry in self.pending_repairs(state):
+            account = said.get((str(entry["task"]), str(entry["start"])))
+            if account is not None:
+                entry["accounted"] = {"session": session, "account": account}
+                self.log().add("repair_accounted", chosen_by=f"curator:{session}", evidence=[entry["run"]], task=entry["task"], start=entry["start"], program=entry.get("part") or entry["program"], library=entry["library"], account=account,
+                               what="how the Curator of this cycle takes the failure of an earlier task's program into account in what it says an entry holds for; the repair itself stays pending")
+
+    def request_trace(self, state: Mapping[str, Any], check: str) -> dict[str, Any]:
+        """What ``verification/request.md`` tells of the Curator's request: the question, how the Proposer answered, the scenes, and each run with the program and the library behind it (framework 0.43.1; CPU)."""
+        book, curation = state.get("pilot") or {}, state["curation"]
+        request, result = book["request"], curation["results"][check]
+        proposal = (curation.get("proposals") or {}).get(check) or {}
+        pair = next((item for item in reversed(book.get("pairs") or ()) if item.get("for_check") == check), None)
+        adapted = set((curation.get("adapted") or {}).values())
+        cases = {(row["task"], row["start"]): row["attribution"] for row in book.get("attribution") or () if row["check"] == check}
+        runs = []
+        for run in result.get("runs") or ():
+            name = run.get("name")
+            kind = (state["trials"].get(run.get("case")) or {}).get("kind")
+            if run.get("not_run") or run.get("valid") is False or name not in state["runs"]:
+                runs.append({"scene": run.get("case"), "kind": kind, "version": run.get("version"), "run": name, "valid": False,
+                             "program": "the copy adapted to your candidate, or the program with your candidate" if run.get("version") == "candidate" else "the program of the task"})
+                continue
+            info = state["runs"][name]
+            side = self._side(run)
+            program = ("the copy of the task's program adapted to your candidate" if info["session"] in adapted else "the program of the task, with your candidate") if run.get("version") == "candidate" else "the program of the task as it was frozen"
+            runs.append({"scene": run["case"], "kind": kind, "program": program, "session": info["session"], "library": info["package"], "version": "your candidate" if run.get("version") == "candidate" else "the published version",
+                         "bundle": self.bundle_of(name), "run": name, "valid": True, "completed": run.get("completed"), "quality": dict(run.get("quality") or {}), "signs": side["signs"], "attribution": cases.get((run["task"], run["case"]))})
+        order = {"case": 0, "control": 1}
+        runs.sort(key=lambda item: (order.get(item.get("kind"), 2), str(item.get("scene")), item.get("version") != "the published version"))
+        told: dict[str, Any] = {
+            "check": check, "about": request["about"], "question": request["question"], "explanations": list(result.get("explanations") or ()), "would_change": request["would_change"], "made_at": request.get("made_at"),
+            "answer": {"session": result.get("answered_by") or (pair or {}).get("proposer"), "means": proposal.get("means") or proposal.get("decision"), "decision": proposal.get("decision"), "state": result.get("status"), "why_not": result.get("why_not")},
+            "pair": None, "trials": None, "record": result.get("answer") if result.get("status") == "answered_from_the_records" else None, "runs": runs,
+        }
+        if pair is not None:
+            frozen = pair.get("frozen") or {}
+            scenes = {}
+            for name, scene in pair["scenes"].items():
+                how = f"the development start `{scene['start']}` as it is" if scene["native"] else (
+                    f"made from a copy of the development start `{scene['start']}`: the host moved `{(scene.get('placement') or {}).get('place')}` and nothing else, as asked: {json.dumps(scene.get('placement'), ensure_ascii=False)}")
+                establishes = (scene.get("observed") or {}).get("establishes") or ("-" if scene.get("qualified") is None else "yes" if scene["qualified"] else "no")
+                scenes[name] = {"kind": scene["kind"], "how": how, "start": scene["start"], "handed_as": (frozen.get("trials") or {}).get(name), "condition": scene["condition"], "saw": scene.get("shows"), "establishes": establishes}
+            told["pair"] = {"status": pair["status"], "native": list(pair["native"]), "constructed": pair["constructed"], "differs": pair["differs"], "why": pair["why"],
+                            "supports": pair["supports"], "frozen": {"program": frozen["program"], "library": frozen["library"]} if frozen else None, "why_not": pair.get("unanswered"), "scenes": scenes}
+        elif result.get("trials"):
+            told["trials"] = [{"name": trial.get("name"), "kind": trial.get("kind"), "scene": trial.get("words")} for trial in result["trials"]]
+        return told
 
     # ------------------------------------------------------------------------------- the step the fifth version's own rule decides
     def five_step(self, state: Mapping[str, Any]) -> dict[str, Any] | None:
@@ -373,7 +453,8 @@ class FiveCore:
         scenes: dict[str, Any] = {}
         for name, trial in by_name.items():
             scenes[name] = {"kind": trial["kind"], "start": trial["start"], "native": name in natives, "constructed": name == constructed, "condition": told["condition"][name],
-                            "set_up": name in natives, "look": self.reg()["starts"]["development"][trial["start"]]["look"] if name in natives else None, "qualified": True if name in natives else None,
+                            # Framework 0.43.1: no scene qualifies before its session has said what the look at it shows (0.43.0 began a native scene as qualifying).
+                            "set_up": name in natives, "look": self.reg()["starts"]["development"][trial["start"]]["look"] if name in natives else None, "qualified": None,
                             "placement": None if name in natives else dict(trial["placements"][0]), "cases": None, "case": None, "scene": None}
         pair = {"id": pair_id, "proposer": session, "for_check": for_check, "question": handed["question"], "scenes": scenes, "native": natives, "constructed": constructed,
                 "differs": told["differs"], "why": told["why"], "supports": told["supports"], "attempts": [], "retries_left": terms["pair_retries"], "status": None, "frozen": None, "sessions": []}
@@ -381,10 +462,20 @@ class FiveCore:
         self.log().add("pair_recorded", chosen_by=f"proposer:{session}", evidence=list(handed.get("evidence") or ()), pair=pair_id, for_check=for_check, question=handed["question"],
                        native=natives, constructed=constructed, kinds={name: scene["kind"] for name, scene in scenes.items()}, starts={name: scene["start"] for name, scene in scenes.items()},
                        differs=told["differs"], why=told["why"], supports=told["supports"], condition=dict(told["condition"]), further_placement_attempts=pair["retries_left"],
-                       what="which scene is native, what differs, why the pair answers the question and what it can support, on record before anything is set up; looking at the starts used no placement")
+                       **({"observed": {name: dict(said) for name, said in told["observed"].items()}} if constructed is None else {}),
+                       what="which scene is native, what differs, why the pair answers the question and what it can support, on record before anything is set up; looking at the starts used no placement"
+                            + ("; a scene that is made differs from its start by one thing the host moves, and the move may change several relations of place or of visibility" if constructed is not None else
+                               "; with two development starts as they are, what the session saw in the look at each and whether that establishes the condition"))
         if constructed is None:
-            pair["status"] = cycle_five.PAIR_STATES[1]      # both scenes are native: their looks were in the session's hands, and its proposal says what each has to show
-            self.pair_settle(state, pair, scenes={name: {"qualifies": True, "shows": scene["condition"]} for name, scene in scenes.items()}, retry=None, session=session, said_in="its proposal: both scenes are development starts as they are, whose looks it was given")
+            # Framework 0.43.1 (the user, 2026-12-05, PROJECT.md D111): "have it record, in the original proposal, what it actually
+            # observed in each reset view and whether that observation establishes the intended condition. It should be able to
+            # say that the view is inconclusive. Freeze the pair only when both scenes qualify under the agreed rules." Both
+            # scenes are native: their looks were in the session's hands, and its proposal says what it saw in each. 0.43.0 took
+            # both scenes as qualifying because they were proposed.
+            pair["status"] = cycle_five.PAIR_STATES[1]
+            for name, said in told["observed"].items():
+                scenes[name]["observed"] = {"saw": said["saw"], "establishes": said["establishes"]}
+            self.pair_settle(state, pair, scenes=cycle_five.native_scenes(told["observed"]), retry=None, session=session, said_in="its proposal: both scenes are development starts as they are, and it says what it saw in the look at each")
         else:
             self.pair_attempt(state, pair, placement=scenes[constructed]["placement"], what="the first set-up of the scene", reason=None)
         return pair
@@ -451,7 +542,9 @@ class FiveCore:
             if scene["native"]:
                 lines.append(f"- `{name}` ({scene['kind']}): the development start `{scene['start']}` as it is. Its look is `starts/{scene['start']}/`.")
             elif scene["set_up"]:
-                lines.append(f"- `{name}` ({scene['kind']}): set up from a copy of the development start `{scene['start']}` by the placement you asked for. Its look is `pair/{name}/`.")
+                # Framework 0.43.1: what the host did is told as it is. One thing was moved; more than one relation may have changed with it.
+                lines.append(f"- `{name}` ({scene['kind']}): made from a copy of the development start `{scene['start']}`. The host moved one thing, `{(scene.get('placement') or {}).get('place')}`, by the placement you asked for, and nothing else. "
+                             f"The move may have changed several relations of place or of visibility at once. Its look is `pair/{name}/`.")
                 write_observation(self.public / scene["look"], workspace / "pair" / name)
             else:
                 lines.append(f"- `{name}` ({scene['kind']}): {cycle_five.coarse_refusal(name).split(': ', 1)[1]}.")
@@ -515,7 +608,8 @@ class FiveCore:
             pair["scenes"][name]["shows"] = said.get("shows")
         after = cycle_five.pair_after(scenes, retry=retry, retries_left=pair["retries_left"])
         self.log().add("pair_qualified", chosen_by=f"proposer:{session}", evidence=[scene["look"] for scene in pair["scenes"].values() if scene.get("look")], pair=pair["id"], said_in=said_in,
-                       scenes={name: {"qualifies": bool(said.get("qualifies")), "shows": said.get("shows")} for name, said in scenes.items()}, retry=None if retry is None else dict(retry), follows=after)
+                       scenes={name: {"qualifies": bool(said.get("qualifies")), "shows": said.get("shows"), **({"establishes": said["establishes"]} if said.get("establishes") else {})} for name, said in scenes.items()},
+                       retry=None if retry is None else dict(retry), follows=after)
         if after == "frozen":
             self.pair_freeze(state, pair)
         elif after == "retry":
@@ -525,17 +619,25 @@ class FiveCore:
                               what="the one further attempt of the pair, after the host could not set the scene up" if host_failed else "the one further attempt of the pair, after its session could not find the condition in the look")
         else:
             missing = [name for name, said in scenes.items() if not said.get("qualifies")]
-            self.pair_unanswered(state, pair, why=f"no pair that shows its conditions was reached within the allowance: {', '.join(sorted(missing))} did not qualify, and " + ("no further attempt was asked for" if pair["retries_left"] > 0 else "no further placement attempt is left"))
+            if pair["constructed"] is None:
+                # Framework 0.43.1: two development starts as they are. Nothing was placed, so there is no placement to try again.
+                said_of = ", ".join(f"`{name}` (its look was said to be `{scenes[name].get('establishes')}`)" for name in sorted(missing))
+                why = f"the looks at the two development starts do not both establish their conditions: {said_of}; both scenes are starts as they are, so nothing was placed and no placement can be tried again"
+            else:
+                why = f"no pair that shows its conditions was reached within the allowance: {', '.join(sorted(missing))} did not qualify, and " + ("no further attempt was asked for" if pair["retries_left"] > 0 else "no further placement attempt is left")
+            self.pair_unanswered(state, pair, why=why)
 
     def pair_unanswered(self, state: dict[str, Any], pair: dict[str, Any], *, why: str) -> None:
         book = self.five_book(state)
         pair["status"] = cycle_five.PAIR_STATES[3]
-        pair["why"] = why
+        pair["unanswered"] = why       # framework 0.43.1: beside what the proposal said of why the pair answers its question (`why`), which 0.43.0 wrote over
         for_check = pair["for_check"]
         if for_check:
             state["verification"]["to_design"] = [name for name in state["verification"]["to_design"] if name != for_check]
             state["verification"]["unreturned"].append(for_check)
             state["curation"]["results"][for_check].update(status="not_run", why_not="the comparison the Proposer designed is `unanswered`: " + why)
+            # Framework 0.43.1: the Proposer's own account goes back to the Curator with it, as its session wrote it (what it saw in each look among it).
+            state["curation"]["proposals"][for_check] = json.loads((self.cycle / "proposals" / f"{pair['proposer']}.json").read_text(encoding="utf-8"))
             self.log().add("check_unresolved", chosen_by="rule", check=for_check, why=why)
         else:
             # The question was asked and stays unanswered: it is one of the task's questions, and none of its trials was used.
@@ -559,6 +661,8 @@ class FiveCore:
         realised = {name: {"trial": next(trial for trial in trials if trial["name"] == name), "refusals": [], "scene": scene["scene"], "registered": None if scene["native"] else {"cases": scene["cases"], "case": scene["case"]}}
                     for name, scene in pair["scenes"].items()}
         names = self.trials_schedule(state, session, {**proposal, "trials": trials}, feasible=trials, realised=realised, refused={}, for_check=for_check, label=f"{self.tag}-{session}")
+        if for_check:
+            state["curation"]["proposals"][for_check] = proposal      # framework 0.43.1: what goes back to the Curator is the proposal as its session wrote it
         pair["status"] = cycle_five.PAIR_STATES[2]
         pair["frozen"] = {"at": time.time(), "program": state["part"], "library": state["published"], "trials": dict(names),
                           "scenes": {name: {"kind": scene["kind"], "native": scene["native"], "start": scene["start"], "handed_as": names[name], "scene_sha256": (scene.get("scene") or {}).get("sha256"), "look": scene.get("look")} for name, scene in pair["scenes"].items()}}

@@ -1373,7 +1373,11 @@ class Core(FiveCore):
             workspace=development._workspace(places, session), session_dir=development._session_dir(places, session), session=session,
             language=registered["learning_task"]["language"], operations=self.operations(),
             requirements=() if self.principles() else registered["learning_task"]["requirements"], quality=self.quality(self.task),
-            current={"skill_model": self.out_dir(state["part"]) / "skill_model.json", "notes": self.out_dir(state["part"]) / "notes.md"},
+            # Framework 0.43.1 (the user, 2026-12-05, PROJECT.md D111: "Give the Proposer read-only access to the current task's frozen
+            # program under the existing public-data rules."): in a cycle of the fifth version, the files of the frozen program
+            # beside its declaration, as copies. What the session writes changes nothing that runs.
+            current={"skill_model": self.out_dir(state["part"]) / "skill_model.json", "notes": self.out_dir(state["part"]) / "notes.md",
+                     **({"source": {name: self.out_dir(state["part"]) / name for name in cycle_five.SOURCE_FILES}} if self.fifth else {})},
             library_dir=self.published_dir(state), records={name: self.public / name for name in records}, covered=records,
             feedback={name: self.completed(name) for name in records}, starts={name: self.public / start["look"] for name, start in development_starts.items()},
             trigger=step["trigger"], trials_left=told["verification_trials_left"] if request else told["trials_left"], allowance_tokens=registered["allowances_tokens"]["proposer"],
@@ -1463,6 +1467,8 @@ class Core(FiveCore):
         if refusals:
             return refuse(refusals)
         (self.cycle / "proposals" / f"{session}.json").write_text(json.dumps(handed, indent=1), encoding="utf-8")
+        if self.fifth and for_check:
+            state["curation"]["results"][for_check]["answered_by"] = session      # framework 0.43.1: which session answered the Curator's request, for the way from its question to each run
         for item in handed.get("unexpressed") or ():
             # "Preserve worthwhile questions the harness cannot express" (the user, 2026-11-29): kept with the limitation, whatever the decision.
             self.log().add("question_not_expressible", chosen_by=f"proposer:{session}", question=item["question"], limitation=item["limitation"], for_check=for_check)

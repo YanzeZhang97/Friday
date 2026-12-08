@@ -2492,6 +2492,9 @@ STEPS = (
     "ordinary_start_planned", "ordinary_run", "ordinary_handled", "late_counterexample", "attribution_recorded", "late_revision_tested",
     "request_recorded", "request_answered", "pair_recorded", "pair_attempt", "pair_looks_taken", "pair_qualified", "pair_frozen", "pair_unanswered", "pair_read",
     "comparison_recorded", "comparison_given", "revision_not_kept",
+    # Framework 0.43.1: a counterexample to the program of an earlier task, on record as a repair that is pending; what the
+    # Curator of the cycle that found it says of it; and what a Curator concludes of its one request, with what stays uncertain.
+    "repair_pending", "repair_accounted", "request_concluded",
 )
 
 
@@ -2798,6 +2801,16 @@ def prepare_proposer(
     shutil.copyfile(current["skill_model"], workspace / "current" / "skill_model.json")
     if current.get("notes") and Path(current["notes"]).is_file():
         shutil.copyfile(current["notes"], workspace / "current" / "notes.md")
+    # Framework 0.43.1: the frozen source of the task's program, beside its declaration (``current["source"]``: name to file). Copies
+    # for reading: the session hands over a proposal and nothing of them.
+    source_given = {}
+    for name, source in sorted((current.get("source") or {}).items()):
+        if Path(source).is_file():
+            shutil.copyfile(source, workspace / "current" / name)
+            source_given[name] = hashlib.sha256(Path(source).read_bytes()).hexdigest()
+    if fifth is not None and "program.py" not in source_given:
+        shutil.rmtree(workspace)
+        raise ValueError("a Proposer of the fifth version of the cycle's harness is given the frozen source of the task's program (`current/program.py`)")
     for name in (skill_package.README_FILE, "skill_model.json"):
         if (Path(library_dir) / name).is_file():
             shutil.copyfile(Path(library_dir) / name, workspace / "current" / "library" / name)
@@ -2892,7 +2905,8 @@ def prepare_proposer(
     if fourth is not None:
         told.update(cycle_harness=4, fourth=dict(fourth))
     if fifth is not None:
-        told.update(cycle_harness=5, fifth=dict(fifth), bounds=None, scene_requests="relations in words; no place, distance or bound of the host's is told")
+        told.update(cycle_harness=5, fifth=dict(fifth), bounds=None, scene_requests="relations in words; no place, distance or bound of the host's is told",
+                    source_given=source_given)      # framework 0.43.1: the files of the frozen program the session was given, each with its digest
     _private_json(session_dir / "handover.json", told)
     return told
 
@@ -3134,6 +3148,9 @@ def prepare_curator(
         if verification:
             (workspace / "verification" / cycle_five.ATTRIBUTION_FILE).write_text(str(fifth.get("attribution") or cycle_five.attribution_text(())), encoding="utf-8")
             (workspace / "verification" / cycle_five.ORIGINAL_FILE).write_text(str(fifth.get("original_program") or cycle_five.original_text(())), encoding="utf-8")
+            if fifth.get("request"):
+                # Framework 0.43.1: the way from the session's own request to each run that answers it.
+                (workspace / "verification" / cycle_five.REQUEST_FILE).write_text(str(fifth["request"]), encoding="utf-8")
     (workspace / "task.md").write_text(text, encoding="utf-8")
     found = leaks(workspace, forbidden)
     if found:
@@ -3166,7 +3183,7 @@ def prepare_curator(
         told.update(cycle_harness=4, fourth={key: value for key, value in fourth.items() if key not in ("library_scope", "frontier")}, library_scope_given=fourth.get("library_scope") is not None,
                     frontier_sha256=hashlib.sha256(str(fourth["frontier"]).encode("utf-8")).hexdigest())
     if fifth is not None:
-        told.update(cycle_harness=5, fifth={"request_left": bool(fifth.get("request_left")), **{f"{key}_sha256": hashlib.sha256(str(fifth[key]).encode("utf-8")).hexdigest() for key in ("attribution", "original_program") if fifth.get(key)}})
+        told.update(cycle_harness=5, fifth={"request_left": bool(fifth.get("request_left")), **{f"{key}_sha256": hashlib.sha256(str(fifth[key]).encode("utf-8")).hexdigest() for key in ("attribution", "original_program", "request") if fifth.get(key)}})
     _private_json(session_dir / "handover.json", told)
     return told
 

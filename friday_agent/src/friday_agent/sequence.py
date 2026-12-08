@@ -562,11 +562,17 @@ class Sequence:
             raise Refused(f"{frozen.name} exists: the frontier at a boundary is written once")
         frozen.write_text(json.dumps(frontier, indent=1, sort_keys=True), encoding="utf-8")
         frozen.chmod(0o400)
+        # Framework 0.43.1 (the user, 2026-12-05, PROJECT.md D111): a counterexample to the program of an earlier task that a check of
+        # this cycle exposed stays on record at the boundary as a repair that is pending, against the program, the version of the
+        # library and the development start that produced it. "Defer reopening the earlier task's Actor to a separate decision."
+        pending = [{key: item.get(key) for key in ("task", "start", "cases", "part", "program", "bundle", "library", "library_version", "library_sha256", "run", "signs", "check", "route", "cycle", "accounted")}
+                   for item in (book.get("late") or {}).get("found") or () if item.get("repair") == "pending"]
         entry.update(
             part=told.get("part"), first_frozen=first.get("frozen"), stopped_at=first.get("stopped"), library_after=after,
             boundary={"time": time.time(), "library_before": entry["library_before"], "library_after": after, "library_after_snapshot_sha256": record["snapshot_sha256"], "decision": (told.get("settled") or {}).get("decision"),
                       "settled": book.get("settled") or [], "round": book.get("round"), "questions": len(book.get("questions") or ()), "uptake": uptake,
-                      "frontier": {"file": str(frozen), "sha256": hashlib.sha256(frozen.read_bytes()).hexdigest(), "entries": sorted(frontier["entries"])}},
+                      "frontier": {"file": str(frozen), "sha256": hashlib.sha256(frozen.read_bytes()).hexdigest(), "entries": sorted(frontier["entries"])},
+                      **({"pending_repairs": pending} if pending else {})},
         )
         if after not in state["library"]:
             state["library"].append(after)
@@ -575,7 +581,8 @@ class Sequence:
         self.log("boundary", chosen_by="host", task=entry["name"], number=entry["number"], library_before=entry["library_before"], library_after=after, first_frozen=first.get("frozen"), stopped_at=first.get("stopped"),
                  frontier={"file": frozen.name, "sha256": entry["boundary"]["frontier"]["sha256"], "entries": sorted(frontier["entries"])},
                  uptake={"first_program": first_part, "incorporated_by_the_first_program": (uptake["read"] or {}).get("incorporated"), "derived_by_the_first_program": len((uptake["read"] or {}).get("derived") or ()),
-                         "executed": uptake["executed"]})
+                         "executed": uptake["executed"]},
+                 **({"pending_repairs": pending, "what_is_pending": "a counterexample to the program of an earlier task, found by a check of this cycle; no session of that task's Actor was opened, and whether one is opened is decided apart"} if pending else {}))
         return {"task": entry["name"], "library_before": entry["library_before"], "library_after": after, "first_frozen": bool(first.get("frozen")), "stopped_at": first.get("stopped"),
                 "frontier": sorted(frontier["entries"]), "uptake": {"incorporated": (uptake["read"] or {}).get("incorporated"), "executed": uptake["executed"]}}
 
@@ -712,6 +719,10 @@ class Sequence:
                 cycle = self.cycle_of(entry)
                 item["next_step"] = cycle.next_step() if (cycle.cycle / "state.json").exists() else {"step": "open_cycle"}
             told["tasks"].append(item)
+        # Framework 0.43.1: the repairs that are pending against the program of an earlier task, by the cycle that found each.
+        pending = [{**repair, "found_in": entry["name"]} for entry in state["tasks"] for repair in (entry.get("boundary") or {}).get("pending_repairs") or ()]
+        if pending:
+            told["pending_repairs"] = pending
         return told
 
 

@@ -1833,8 +1833,31 @@ further placement attempt across the pair; and two runs from the same scene
 are given to the Actor only at equal quality. A cycle of an earlier version
 runs as before, and every text of an earlier version is what it was.
 
+Version 0.43.1 (2026-12-05) amends the fifth version before any cycle was
+registered with it (PROJECT.md D111; no cycle of version 5 had run). A
+counterexample to the program of an earlier task that a check of the current
+cycle exposes is put on record as a repair that is pending, against the
+program, the version of the library and the development start that produced
+it; the Curator of the current cycle is given the evidence and says how it
+bears on what it claims, and no session of the earlier task's Actor is opened.
+A Proposer is given the frozen source of the current task's program beside
+its declaration, as copies. A comparison of two runs names runs of the
+cycle's own development records and no other. A pair of two development
+starts as they are carries, in its proposal, what the session saw in the look
+at each and whether that establishes the condition (``yes``, ``no`` or
+``inconclusive``), and is frozen only when both say ``yes``; 0.43.0 took such
+a pair as qualifying because it was proposed. A scene the host makes is told
+as what it is: one thing moved, which may change several relations of place
+or of visibility. The list of what a Proposer is given tells the frozen
+source, the result for the task and the evaluator's verdict for each
+principle as they are; the Curator's text tells the item it verifies actively
+apart from its one request to the Proposer, which may be about another entry;
+and a Curator that is returned the answer to its request is given the way
+from its question to each run (``verification/request.md``). No scoring, no
+evaluator and nothing a role is told of quality changed.
+
 """
 
-FRAMEWORK_VERSION = "0.43.0"
+FRAMEWORK_VERSION = "0.43.1"
 
 __all__ = ["FRAMEWORK_VERSION"]

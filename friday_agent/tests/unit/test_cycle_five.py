@@ -1,4 +1,4 @@
-"""The fifth version of the cycle's harness (framework 0.43.0): its texts, its static checks and its fixed rules."""
+"""The fifth version of the cycle's harness (framework 0.43.0, amended by 0.43.1): its texts, its static checks and its fixed rules."""
 from __future__ import annotations
 
 import json
@@ -75,7 +75,7 @@ def test_a_session_that_answers_a_request_is_told_that_how_to_answer_is_its_choi
 
 def test_the_curator_is_told_its_one_request_and_which_program_a_failure_belongs_to():
     text = cycle_five.curator_text(_curator(), {"request_left": True})
-    assert "### One request to the Proposer" in text and cycle_five.CURATOR_REQUEST_LEFT in text and "it is the one check that need not be about the item verified in this round" in text
+    assert "### One request to the Proposer" in text and cycle_five.CURATOR_REQUEST_LEFT in text
     assert '`"outcome": null`' in text and '`"uncertain"`' in text
     for word in cycle_five.ATTRIBUTIONS[:3]:
         assert f"- `{word}`:" in text
@@ -90,20 +90,22 @@ def test_every_text_of_the_fifth_version_is_rendered_with_single_braces():
     pair = cycle_five.qualification_text(left=1, allowance_tokens=5, operations=OPERATIONS)
     bullet = cycle_five.actor_comparable(evidence=EVIDENCE_DIR, previous=PREVIOUS_DIR, trajectories="trajectories")
     own = (cycle_five.scenes_text(OPERATIONS), cycle_five.PROPOSER_SECTION.format(questions=2, number=1, open=""), cycle_five.PAIR_SECTION.format(retries=1), cycle_five.COMPARISON_SECTION,
-           cycle_five.REQUEST_ANSWER.format(means=list(cycle_five.MEANS)), pair, cycle_five.CURATOR_REQUEST.format(left=cycle_five.CURATOR_REQUEST_LEFT),
+           cycle_five.REQUEST_ANSWER.format(means=list(cycle_five.MEANS)), pair, cycle_five.CURATOR_REQUEST.format(left=cycle_five.CURATOR_REQUEST_LEFT, request=cycle_five.REQUEST_FILE),
            cycle_five.CURATOR_ATTRIBUTION.format(attribution=cycle_five.ATTRIBUTION_FILE, original=cycle_five.ORIGINAL_FILE), bullet)
     for text in own:
         assert "{{" not in text and "}}" not in text       # a text that is told as it is written holds no doubled brace
         assert text in proposer or text in request or text in curator or text is pair or text is bullet
     assert '`{"with": the run that took it, "without": the run that did not,' in proposer
-    assert "with the Proposer's own account.\nThe request of this task has not been made.\n" in curator
+    assert "and what the evaluator answered.\nThe request of this task has not been made.\n" in curator
 
 
 def test_no_text_of_the_fifth_version_names_a_task_a_thing_or_a_skill():
     words = ("bowl", "bottle", "drawer", "cabinet", "plate", "stove", "rim", "pinch", "grasp", "basket", "mug", "microwave", "caddy", "book")
     texts = " ".join([cycle_five.SCENES_SECTION, cycle_five.PROPOSER_SECTION, cycle_five.PAIR_SECTION, cycle_five.COMPARISON_SECTION, cycle_five.MEANS_NEW, cycle_five.REQUEST_ANSWER, cycle_five.QUALIFICATION_TEXT,
                       cycle_five.CURATOR_REQUEST, cycle_five.CURATOR_REQUEST_LEFT, cycle_five.CURATOR_REQUEST_USED, cycle_five.CURATOR_ATTRIBUTION, cycle_five.ACTOR_COMPARABLE, cycle_five.RETURN_NEW, cycle_five.REQUEST_ACTOR_NEW,
-                      cycle_five.coarse_refusal("x"), cycle_five.original_text(()), cycle_five.attribution_text(()), cycle_five.comparable_text(())]).lower()
+                      cycle_five.coarse_refusal("x"), cycle_five.original_text(()), cycle_five.attribution_text(()), cycle_five.comparable_text(()),
+                      cycle_five.CURRENT_NEW, cycle_five.FEEDBACK_NEW, cycle_five.QUALITY_NEW, cycle_five.RANKED_NEW, cycle_five.CHECK_SKILL_NEW, cycle_five.CHECK_ITEM_NEW, cycle_five.REPAIRS_REFUSAL,
+                      cycle_five.request_trace_text({"check": "c", "about": "e", "question": "q", "would_change": "w"})]).lower()
     assert [word for word in words if word in texts] == []
     assert "d52" not in texts and "d01" not in texts and "d02" not in texts and "aspire" not in texts
 
@@ -245,8 +247,9 @@ def test_a_pair_says_which_scene_is_native_what_differs_and_what_each_look_has_t
     swapped["trials"] = [{**swapped["trials"][0], "kind": "case"}, {**swapped["trials"][1], "kind": "control"}]
     assert cycle_five.pair_refusals(swapped, starts=starts) == []
     natives = _pair(trials=[{"name": "one", "start": "d52", "kind": "control"}, {"name": "two", "start": "d53", "kind": "case"}])
-    natives["pair"] = {**natives["pair"], "scenes": {"native": ["one", "two"]}, "condition": {"one": "x", "two": "y"}}
-    assert cycle_five.pair_refusals(natives, starts=starts) == []
+    natives["pair"] = {**natives["pair"], "scenes": {"native": ["one", "two"]}, "condition": {"one": "x", "two": "y"},
+                       "observed": {"one": {"saw": "the two stand apart", "establishes": "yes"}, "two": {"saw": "one is behind the other", "establishes": "inconclusive"}}}
+    assert cycle_five.pair_refusals(natives, starts=starts) == []      # a look that is said inconclusive is an answer the form takes
     assert any("two different development starts" in text for text in cycle_five.pair_refusals({**natives, "trials": [natives["trials"][0], {**natives["trials"][1], "start": "d52"}]}, starts=starts))
     other = _pair()
     other["trials"] = [other["trials"][0], {**other["trials"][1], "start": "d53"}]
@@ -320,3 +323,150 @@ def test_how_a_request_is_answered_is_checked_for_its_form_alone():
     assert any("`answer`" in text for text in cycle_five.request_refusals({"means": "existing_record", "decision": "stop", "answer": {"run": "r9", "from_step": 0, "to_step": 5, "shows": "it"}}, records={"r1": 10}))
     assert any("proposed with the decision `trial`" in text for text in cycle_five.request_refusals({"means": cycle_five.PAIRED, "decision": "stop"}, records={}))
     assert any("`means`" in text for text in cycle_five.request_refusals({"decision": "stop"}, records={}))
+
+
+# ----------------------------------------------------------------------------------- framework 0.43.1
+def _natives(**observed) -> dict:
+    said = {"one": {"saw": "the two stand apart in the look", "establishes": "yes"}, "two": {"saw": "the two stand close in the look", "establishes": "yes"}, **observed}
+    return {"decision": "trial", "means": cycle_five.PAIRED, "trials": [{"name": "one", "start": "d52", "kind": "control"}, {"name": "two", "start": "d53", "kind": "case"}],
+            "pair": {"scenes": {"native": ["one", "two"]}, "differs": "the layouts differ", "condition": {"one": "the two stand apart", "two": "the two stand close"}, "why": "two layouts", "supports": "where the sequence changes", "observed": said}}
+
+
+def test_a_pair_of_two_development_starts_says_what_was_seen_in_each_look_and_qualifies_only_when_both_establish_the_condition():
+    starts = OPERATIONS.starts
+    assert cycle_five.pair_refusals(_natives(), starts=starts) == []
+    # What was seen is said in the proposal itself: a pair that does not say it is refused, and so is a word that is none of the three.
+    silent = _natives()
+    del silent["pair"]["observed"]
+    assert any("`observed` says for each of the two trials what you saw" in text for text in cycle_five.pair_refusals(silent, starts=starts))
+    assert any("`observed`" in text for text in cycle_five.pair_refusals(_natives(two={"saw": "the two stand close", "establishes": "probably"}), starts=starts))
+    assert any("`observed`" in text for text in cycle_five.pair_refusals(_natives(two={"saw": " ", "establishes": "yes"}), starts=starts))
+    one_only = _natives()
+    del one_only["pair"]["observed"]["two"]
+    assert any("`observed`" in text for text in cycle_five.pair_refusals(one_only, starts=starts))
+    # `no` and `inconclusive` are taken as what the session saw, and neither qualifies its scene.
+    for word in ("no", "inconclusive"):
+        handed = _natives(two={"saw": "the thing is behind another and the look does not show how near", "establishes": word})
+        assert cycle_five.pair_refusals(handed, starts=starts) == []
+        scenes = cycle_five.native_scenes(handed["pair"]["observed"])
+        assert scenes["one"]["qualifies"] is True and scenes["two"]["qualifies"] is False and scenes["two"]["establishes"] == word
+        assert cycle_five.pair_after(scenes, retry=None, retries_left=1) == "unanswered"      # nothing was placed, so nothing can be tried again
+    assert cycle_five.pair_after(cycle_five.native_scenes(_natives()["pair"]["observed"]), retry=None, retries_left=1) == "frozen"
+    # A pair with a scene that is made is judged in the session that is shown the look at that scene: its proposal needs no `observed`.
+    assert cycle_five.pair_refusals(_pair(), starts=starts) == []
+    assert "the thing is behind another and the look does not show how near" in cycle_five.words_of(_natives(two={"saw": "the thing is behind another and the look does not show how near", "establishes": "inconclusive"}))
+
+
+def test_a_scene_that_is_made_is_told_as_one_thing_moved_which_may_change_several_relations():
+    section = cycle_five.PAIR_SECTION.format(retries=1)
+    assert "that changes one\n  relation and nothing else" not in section and "changes one relation" not in section
+    assert "host moves one thing and nothing else. Moving one thing can change several relations at once" in section and "what it hides from a camera, and what hides it" in section
+    assert "which relations of place or of visibility you expect the move to change" in section
+    assert "It is one of the means you may choose, and nothing requires it." in section
+    assert "nothing is\nset up and nothing is placed: the host freezes the pair when what you saw establishes the condition of both scenes" in section
+    assert "When a look is `no` or `inconclusive`, nothing is run and the comparison is put on record as `unanswered`." in section
+    assert "An `unanswered` comparison uses none of your trials, and its question counts as asked." in section
+    told = cycle_five.qualification_text(left=1, allowance_tokens=5, operations=OPERATIONS)
+    assert "To make it the host moved one thing and nothing else." in told and "every relation of place or of visibility the move changed, not only the one you asked for" in told
+    words = cycle_five.scene_words({"name": "x", "start": "d52", "placements": [NEAR]})
+    assert words.startswith("a copy of a development start in which the host moved `a` before the episode and nothing else, as asked: ") and '"relation": "left_of"' in words
+    assert cycle_five.scene_words({"name": "x", "start": "d52"}) == "a development start of the benchmark, as it is"
+
+
+def test_the_list_of_what_a_proposer_is_given_tells_the_source_the_result_for_the_task_and_the_verdicts_as_they_are():
+    request = {"id": "c", "skill": "s", "question": "q", "explanations": ["a", "b"], "prediction": "p", "would_change": "w"}
+    own = cycle_five.proposer_text(_proposer(), {"number": 1, "questions": 2, "open": [], "retries": 1}, operations=OPERATIONS)
+    asked = cycle_five.request_text(_proposer(trigger="curator_request", request=request), operations=OPERATIONS)
+    for text in (own, asked):
+        assert "The programs themselves are not given." not in text and "You are not told how a run was judged" not in text
+        assert cycle_five.CURRENT_NEW in text and cycle_five.FEEDBACK_NEW in text and cycle_five.QUALITY_NEW in text and cycle_four.QUALITY_NEW not in text
+        assert "`program.py` (the programs behind\n  those skills), `monitor.py` and `monitor_spec.json` (the monitor)" in text
+        assert "The source shows what the code could do" in text and "What the code did in a run is shown by the public record of\n  that run, and by nothing else." in text
+        assert "the programs of the library are not given" in text
+        assert "whether the task was completed at its end" in text and "`met`, `violated`, or `undetermined` when it could not tell" in text
+    # The fourth version's text is what it was.
+    fourth = cycle_four.proposer_text(_proposer(), {"number": 1, "questions": 2, "open": []})
+    assert "The programs themselves are not given." in fourth and cycle_four.QUALITY_NEW in fourth
+    assert cycle_five.SOURCE_FILES == ("program.py", "monitor.py", "monitor_spec.json")
+
+
+def test_a_comparison_names_runs_of_the_cycles_own_development_records_and_no_other():
+    text = cycle_five.proposer_text(_proposer(), {"number": 1, "questions": 2, "open": [], "retries": 1}, operations=OPERATIONS)
+    assert "It is for two runs\nof `records/`, the development runs of this task you were given and no run from anywhere else" in text
+    records = {"with": 900, "without": 600}
+    said = {"decision": "stop", "means": "existing_record", "comparison": {"with": "with", "without": "a-run-of-another-method", "action": "one step more", "from_step": 10, "to_step": 200}}
+    assert cycle_five.comparison_refusals(said, records=records, current=["with"]) == ["`comparison`: `with` and `without` are two different runs you were given"]
+    assert cycle_five.record()["records_a_comparison_may_name"].startswith("runs of the development records of this cycle")
+
+
+def test_the_curator_is_told_the_item_it_verifies_apart_from_its_one_request_and_what_becomes_of_an_earlier_tasks_failure():
+    text = cycle_five.curator_text(_curator(), {"request_left": True})
+    assert "every check\nof this hand-over is about that item" not in text and "it is the one check that need not be about the item verified in this round" not in text
+    assert "every check\nyou put to the evaluator in this hand-over is about that item, and the one request to the Proposer, below, need\nnot be)." in text
+    assert "This is apart from the item you verify actively." in text and "it may be about that item or about another entry" in text and "No copy is adapted for it." in text
+    assert "a check about one is put to the `evaluator` or is your one request\n    to the Proposer)" in text
+    assert "`verification/request.md` then sets out the way from your question to each run" in text
+    assert "You state the outcome, which is about the\nitem you verify actively, in the hand-over that follows the answer." in text
+    # A failure of the frozen program: the task this cycle learns, and an earlier task.
+    assert "- The program of the task this cycle learns: the public record goes to the Actor of that task" in text
+    assert "- The program of an earlier task: no session is opened in this cycle." in text and "a\n    repair that is pending, against the program, the version of the library and the start that produced it" in text
+    assert "Take it into account when you judge\n    what an entry holds for in that task, and say how in `pending_repairs` (below)." in text
+    assert 'also carries `pending_repairs`' in text and '`{"task": the task, "start": the start, "account":' in text
+    mapped = "check `x`: every check of this hand-over is about the one item verified in this round, `i` (the entry `e`)".replace(cycle_five.CHECK_ITEM_OLD, cycle_five.CHECK_ITEM_NEW)
+    assert "that is put to the evaluator is about the one item verified in this round" in mapped
+    assert cycle_four.verification_refusals({"checks": [{"id": "x", "route": "evaluator", "skill": "other"}], "adaptations": []}, item="i", callable_of={"i": "e"})[0].count(cycle_five.CHECK_ITEM_OLD) == 1
+
+
+def test_a_failure_of_an_earlier_tasks_program_is_a_repair_that_is_pending_and_the_curator_says_how_it_bears_on_its_claim():
+    pending = [{"task": "t0", "start": "d51"}, {"task": "t0", "start": "d02"}]
+    good = {"pending_repairs": [{"task": "t0", "start": "d02", "account": "the entry is not said to hold from that start"}, {"task": "t0", "start": "d51", "account": "it does not bear on the entry: the entry did not run"}]}
+    assert cycle_five.repairs_refusals(good, pending=pending) == [] and cycle_five.repairs_refusals({}, pending=[]) == []
+    assert cycle_five.repairs_refusals(good, pending=[*pending, pending[0]]) == []      # a start that two checks found is accounted for once
+    for bad in ({}, {"pending_repairs": good["pending_repairs"][:1]}, {"pending_repairs": [*good["pending_repairs"], good["pending_repairs"][0]]}, {"pending_repairs": [{**good["pending_repairs"][0], "account": " "}, good["pending_repairs"][1]]},
+                {"pending_repairs": [{**good["pending_repairs"][0], "start": "d09"}, good["pending_repairs"][1]]}):
+        found = cycle_five.repairs_refusals(bad, pending=pending)
+        assert len(found) == 1 and "`t0`/`d51`" in found[0] and "`t0`/`d02`" in found[0] and "{{" not in found[0]
+    entry = {"task": "t0", "start": "d51", "run": "p-check-t0-d51-p", "program": "0050x1a2b", "part": "0050", "library": "p-L1", "library_version": "L1", "signs": ["task_not_completed"], "revision": None, "repair": "pending", "bundle": "ab" * 32,
+             "library_sha256": "cd" * 32, "why": "kept", "accounted": None}
+    text = cycle_five.original_text([entry])
+    assert "## Task `t0`, start `d51`" in text and "by the program of session 0050 (its files unchanged, frozen for this run as session 0050x1a2b) with the library `p-L1`" in text and "**Repair pending.**" in text
+    assert "frozen bundle abababababab" in text and "the library `p-L1` (version L1, package cdcdcdcdcdcd) and the start `d51`" in text
+    assert "by the program of session 0050 with the library `p-L1`" in cycle_five.original_text([{**entry, "program": "0050", "library_version": None}])
+    assert "No session of that task's Actor is opened in this cycle. Whether it is opened again is decided apart from this cycle." in text
+    assert "`verification/trajectories/p-check-t0-d51-p/`" in text and "Your account of it" not in text
+    said = cycle_five.original_text([{**entry, "accounted": {"session": "0109", "account": "the entry is not said to hold from that start"}}])
+    assert "Your account of it, as you handed it over (session 0109): the entry is not said to hold from that start" in said
+
+
+def test_the_way_from_a_request_to_each_run_names_the_scenes_the_program_the_library_and_the_verdicts():
+    scenes = {"near-one": {"kind": "case", "how": "the development start `d53` as it is", "start": "d53", "handed_as": "v02", "condition": "the two stand close", "saw": "they touch in the look", "establishes": "yes"},
+              "far-one": {"kind": "control", "how": "the development start `d52` as it is", "start": "d52", "handed_as": "v01", "condition": "the two stand apart", "saw": "a hand's width between them", "establishes": "yes"}}
+    run = lambda scene, kind, version, session, ok=True: {"scene": scene, "kind": kind, "program": "the program of the task as it was frozen" if version == "the published version" else "the copy of the task's program adapted to your candidate",  # noqa: E731
+                                                         "session": session, "library": "p-L0" if version == "the published version" else "p-c1", "version": version, "bundle": ("12" if version == "the published version" else "34") * 32,
+                                                         "run": f"t-ask-{scene}-{'p' if version == 'the published version' else 'c'}", "valid": True, "completed": ok, "quality": {"1": "met" if ok else "violated", "2": "met"},
+                                                         "signs": [] if ok else ["task_not_completed"], "attribution": "none" if scene == "v01" else "candidate_only"}
+    told = {"check": "ask-1", "about": "steady", "question": "does it hold close by?", "explanations": ["it does", "it does not"], "would_change": "a run the copy loses", "made_at": "a hand-over that follows the runs of its checks",
+            "answer": {"session": "0105", "means": "paired_test", "decision": "trial", "state": "run", "why_not": None},
+            "pair": {"status": "frozen", "native": ["far-one", "near-one"], "constructed": None, "differs": "how near the two stand", "why": "two layouts", "supports": "where it changes", "frozen": {"program": "0078", "library": "L0"}, "why_not": None, "scenes": scenes},
+            "trials": None, "record": None,
+            "runs": [run("v02", "case", "the published version", "0078"), run("v02", "case", "your candidate", "0083", ok=False), run("v01", "control", "the published version", "0078"), run("v01", "control", "your candidate", "0083")]}
+    text = cycle_five.request_trace_text(told)
+    assert "## Check `ask-1`, about `steady`" in text and "- What you asked (a hand-over that follows the runs of its checks): does it hold close by?" in text and "- What would change your decision: a run the copy loses" in text
+    assert "- How the Proposer answered: `paired_test` (session 0105). Its own account, in its words: `verification/proposals/ask-1.json`." in text
+    assert "- The scenes: two development starts as they are; the host placed nothing." in text and "- Frozen with its labels before any run. The program of the task was then that of session 0078, and the published library `L0`." in text
+    assert "| `v02` (the Proposer's `near-one`) | case | the development start `d53` as it is | `d53` | the two stand close | they touch in the look | yes |" in text
+    assert "`case` is the challenge and `control` its control." in text and "A scene the host made" not in text      # nothing was made for two native starts
+    made = cycle_five.request_trace_text({**told, "pair": {**told["pair"], "constructed": "near-one", "native": ["far-one"]}})
+    assert "one development start as it is, and one scene the host made from a copy of the same start by moving one thing and nothing else" in made
+    assert "A scene the host made differs from its start by one thing that was moved; the move may have changed several relations of place or of visibility at once." in made
+    # The two programs stay apart within each scene: each row names the session, the library and the bundle behind its run, and where its public record is.
+    assert "| `v02` | case | the program of the task as it was frozen (session 0078) | `p-L0` (the published version) | 121212121212 | `t-ask-v02-p` | `verification/trajectories/t-ask-v02-p/` | yes | met | met | none |" in text
+    assert "| `v02` | case | the copy of the task's program adapted to your candidate (session 0083) | `p-c1` (your candidate) | 343434343434 | `t-ask-v02-c` | `verification/trajectories/t-ask-v02-c/` | no | violated | met | task_not_completed |" in text
+    assert "`v01`: `none`; `v02`: `candidate_only`." in text
+    # A pair that was not frozen, and an answer from a record.
+    not_frozen = cycle_five.request_trace_text({**told, "answer": {**told["answer"], "state": "not_run", "why_not": "the comparison the Proposer designed is `unanswered`"}, "runs": [],
+                                                "pair": {**told["pair"], "status": "unanswered", "frozen": None, "why_not": "a look was said to be `inconclusive`",
+                                                         "scenes": {name: {**scene, "handed_as": None, "establishes": "inconclusive" if name == "near-one" else "yes"} for name, scene in scenes.items()}}})
+    assert "- Not frozen: the comparison is `unanswered`. a look was said to be `inconclusive`" in not_frozen and "| the Proposer's `near-one` (not run) | case |" in not_frozen and "No run was made for this request." in not_frozen
+    record = cycle_five.request_trace_text({**told, "pair": None, "runs": [], "answer": {**told["answer"], "means": "existing_record", "state": "answered_from_the_records"}, "record": {"run": "r1", "from_step": 0, "to_step": 5, "shows": "it holds"}})
+    assert "The Proposer answered from a record on hand: the run `r1`, control steps 0 to 5. What it says they show: it holds" in record and "## The pair" not in record
