@@ -1676,8 +1676,42 @@ PROJECT.md D96):
 No text of any role, no tool, no scoring and nothing an episode runs
 changed.
 
+Version 0.41.0 (2026-12-03) is a sequence of tasks that starts with an empty
+learned library (the user's instruction of 2026-12-03, PROJECT.md D97:
+"Please update the Friday harness and run a three-task pilot starting with an
+empty learned skill library. The priority is to complete the learning loop
+and see what Friday actually learns."). Everything is behind one
+registration, ``cycle_harness: 4`` with ``actor_harness: 8``, and one module
+of steps between tasks:
+
+- **The fourth version of the cycle's harness**
+  (:mod:`friday_agent.cycle_four`): a first program judged by the registered
+  primary outcome from one start and frozen as soon as a version meets it,
+  with at most three revisions; the Proposer's two questions, each with what
+  it predicts and the skills it is about, read by a fixed rule; two revisions
+  after the first freeze; the Curator's ranked candidates with one repair;
+  and a candidate that enters the next version of the library by the
+  existing decision rule on the matched runs of its checks, a function of
+  the package that is no shared skill included.
+- **Version 8 of the Actor's harness**
+  (:func:`friday_agent.transfer_round.eighth_text`), and the evaluator's
+  word about both principles for every development run, by rule.
+- **A sequence** (:mod:`friday_agent.sequence`): the pool of the benchmark
+  with its native seeded starts, families by a registered rule, a
+  reproducible draw of the first task, the registration of each task's cycle
+  by rule, the boundary after a task with what its first program took from
+  the library, and the choice of the next task by a session of the role that
+  maintains the library, whose reason stays on the host.
+- **A scoped account of the ledger without a token ceiling**
+  (:meth:`friday_agent.ledger.UsageLedger.register_scope`), and the
+  development clock's thirty-fifth round.
+
+A cycle that does not name the fourth version runs as before; an episode
+still runs a frozen snapshot and calls no model; no version of the
+evaluation changed.
+
 """
 
-FRAMEWORK_VERSION = "0.40.1"
+FRAMEWORK_VERSION = "0.41.0"
 
 __all__ = ["FRAMEWORK_VERSION"]

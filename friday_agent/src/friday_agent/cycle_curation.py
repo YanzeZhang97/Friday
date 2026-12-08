@@ -217,6 +217,14 @@ class Curation(Core):
             found = cycle_three.challenges(self.traces(state, listed), {run: cycle_three.timeline(read_rows(self.public / run, "record")) for run in listed}, shared=shared, answers=more["answers"])
             more.update(third=True, trajectory_cache=self.export_cache, challenges=cycle_three.challenges_text(found), part_note=registered["learning_task"].get("part_note"))
             self.log().add("challenges_given", chosen_by="rule", evidence=sorted({item["run"] for item in found}), to=f"curator:{session}", runs=len({item["run"] for item in found}), skills=sorted({item["skill"] for item in found}))
+            if self.fourth:
+                # Framework 0.41.0: the candidates of a task, whether the one repair is still to make, why the first candidate did
+                # not enter the library when the session is opened for the next, and the host's record of where each entry has run.
+                from friday_agent import cycle_four
+
+                book = self.pilot_book(state)
+                more["fourth"] = {"candidates": self.pilot_terms()["candidates"], "second": (book.get("second_due") or {}).get("why") if step["trigger"] == cycle_four.SECOND_TRIGGER else None,
+                                  "repair_left": not book.get("repair"), "library_scope": self.scope_text(state)}
             self.log().add("history_given", chosen_by="host", evidence=sorted(told_history["told"]["runs"]), to=f"curator:{session}", runs=len(told_history["told"]["runs"]), questions=len(told_history["told"]["questions"]),
                            revisions=len(told_history["told"]["revisions"]), candidates=len(told_history["told"]["candidates"]), left_unanswered=len(told_history["told"]["left"]), bytes=len(told_history["text"].encode("utf-8")))
         if returning:
@@ -294,7 +302,7 @@ class Curation(Core):
         retain = handed is not None and handed.get("decision") == "retain"
         candidate_dir = published_dir if retain or handed is None else self.out_dir(session) / "package"
         names = self.tool_names(state)
-        package_refusals = [] if candidate_dir == published_dir else shared_round.package_refusals(candidate_dir, names)
+        package_refusals = [] if candidate_dir == published_dir else shared_round.package_refusals(candidate_dir, names, may_share_none=self.fourth)
         if candidate_dir != published_dir:
             # Framework 0.32.0: a study that registers a common file (`common_package.sha256`) takes no candidate that changed it.
             package_refusals = [*package_refusals, *common_package.common_refusals(candidate_dir, (registered.get("common_package") or {}).get("sha256"))]
@@ -328,6 +336,13 @@ class Curation(Core):
                     below = [path for path in files if path.startswith(f"tasks/{name}/")]
                     told_tasks[name] = {"files": {*below, *[path.removeprefix(f"tasks/{name}/") for path in below]}, "runs": runs_of[name]}
                 refusals = cycle_three.comparison_refusals(handed, tasks=told_tasks)
+        if self.fourth and not refusals:
+            from friday_agent import cycle_four
+
+            copies = sorted(curation.get("adapted") or {}) if opened["returned"] else []
+            refusals = [*cycle_four.candidates_refusals(handed, records=opened["records"], limit=self.pilot_terms()["candidates"]),
+                        *(cycle_four.reading_refusals(handed, copies) if not retain else []),
+                        *cycle_four.repair_refusals(handed, adapted=copies, left=not self.pilot_book(state).get("repair"))]
         if self.second and not refusals and not retain:
             # Framework 0.33.0: an entry that is said supported was run by a record the session was given; and the package,
             # which sessions of the Actor read, repeats nothing of a proposal.
@@ -462,6 +477,8 @@ class Curation(Core):
                     entries=[{"skill": item["skill"], "change": item["change"], "status": item.get("status")} for item in handed.get("entries") or ()],
                     adaptations_asked=wanted, checks_asked=[told["id"] for told in routed], estimate_tokens=state["awaiting_validation"]["estimate_tokens"],
                     what="the Curator changed the candidate after the parts were adapted to the one it had handed over: no run has executed this version, and none is made in this cycle")
+        if self.fourth:
+            self.pilot_after_curation(state, session=session, handed=handed, label=label, previous=curation, candidate_dir=candidate_dir, awaiting=awaiting, retain=retain, trigger=opened["trigger"])
         state["open_session"] = None
         state.pop("last_refused", None)
         self.save(state)
@@ -763,6 +780,8 @@ class Curation(Core):
 
     def settle(self) -> dict[str, Any]:
         """Apply the publication rule to the Curator's final hand-over (CPU): a new version, a candidate kept beside, or the library as it is."""
+        if self.fourth:
+            return self.pilot_settle()
         state, registered = self.load(), self.reg()
         curation = state["curation"]
         handed = curation["handed"]
@@ -844,6 +863,220 @@ class Curation(Core):
                      "effects": {skill: len(runs) for skill, runs in effects.items()}}
         return {"decision": settled["decision"], "reasons": settled["reasons"], "version": settled.get("version"), "host_only": host_only, "unresolved": unresolved,
                 "evidence": {skill: (level["level"], {goal: len(runs) for goal, runs in level["supported_by"].items()}) for skill, level in (settled.get("evidence") or {}).items()}}
+
+    # ------------------------------------------------------------------------------- the fourth version of the harness (framework 0.41.0)
+    def pilot_after_curation(self, state: dict[str, Any], *, session: str, handed: Mapping[str, Any], label: str, previous: Mapping[str, Any], candidate_dir: Path, awaiting: bool, retain: bool, trigger: str) -> None:
+        """What a hand-over of the Curator means for the candidates and the one repair of a task (CPU; nothing is run).
+
+        The user: "If the first candidate has a specific, repairable defect, allow one repair. Retest both source
+        tasks when shared code changes and the affected task when only its adapter changes." A package whose code
+        differs from the one the copies were adapted to is the repair of the shared code: the third version's recheck
+        runs it from every case of the checks that came back. A package that differs in its documentation alone needs
+        no run. A repair of one task's adapter leaves the package as it is: the copy of that task is adapted anew by a
+        session of the Actor, and that task's cases are run again (:meth:`retest_plan`).
+        """
+        from friday_agent import cycle_four
+
+        book, log = self.pilot_book(state), self.log()
+        book["candidates"] = [dict(item) for item in handed.get("candidates") or ()]
+        log.add("candidates_recorded", chosen_by=f"curator:{session}", evidence=sorted({run for item in book["candidates"] for run in item.get("records") or ()}), session=session, trigger=trigger,
+                candidates=[{key: item.get(key) for key in ("rank", "name", "kind", "responsibility", "shared", "local")} for item in book["candidates"]], package=label, implements=(book["candidates"][0]["name"] if book["candidates"] and not retain else None))
+        if trigger == cycle_four.SECOND_TRIGGER:
+            book["second_due"] = None
+        waiting = state.get("awaiting_validation")
+        if awaiting and waiting is not None:
+            waiting["tested_session"] = previous["session"]
+            if library.same_code(self.out_dir(previous["session"]) / "package", candidate_dir):
+                waiting["documentation_only"] = True
+                log.add("repair_recorded", chosen_by=f"curator:{session}", session=session, kind="documentation_only", package=label, revises=previous.get("package"),
+                        what="the package differs from the tested candidate in its documentation alone: the same code ran, and no run is made for it")
+            elif book.get("repair"):
+                waiting["not_run"] = "the one repair of this candidate has been made: the package changed now is recorded and not run, and the decision is on the candidate as it was last tested"
+                log.add("repair_recorded", chosen_by="rule", session=session, kind="refused", package=label, revises=previous.get("package"), what=waiting["not_run"])
+            else:
+                book["repair"] = {"kind": cycle_four.REPAIR_KINDS[0], "session": session, "package": label, "revises": previous.get("package")}
+                log.add("repair_recorded", chosen_by=f"curator:{session}", session=session, kind=cycle_four.REPAIR_KINDS[0], package=label, revises=previous.get("package"),
+                        what="the code of the candidate was changed after its checks came back: it is frozen apart and run once from each case of those checks, with the copies as they were adapted")
+            return
+        asked = handed.get("repair")
+        if asked and not retain and state["curation"].get("adapted", {}).get(asked["task"]):
+            task = asked["task"]
+            before = state["curation"]["adapted"].pop(task)
+            state["curation"].setdefault("adapters_before_a_repair", {})[task] = (state["curation"].get("adapters") or {}).get(task)
+            book["repair"] = {"kind": cycle_four.REPAIR_KINDS[1], "task": task, "session": session, "copy_before": before, "planned": None, "runs": []}
+            state["verification"] = {"adaptations": [task], "to_run": [], "to_design": [], "unreturned": []}
+            state["candidate_awaiting_checks"] = False
+            log.add("repair_recorded", chosen_by=f"curator:{session}", session=session, kind=cycle_four.REPAIR_KINDS[1], task=task, package=label, copy_before=before,
+                    what="the adapter of one task is repaired: a session of the Actor adapts a copy of that task's part anew, and that task's cases are run again")
+
+    def retest_plan(self) -> dict[str, Any]:
+        """The runs that retest a task whose adapter was repaired (CPU, no session): the new copy, from each case the copy before it ran from."""
+        state = self.load()
+        step = self.next_step(state)
+        if step["step"] != "retest":
+            raise Refused(f"the fixed rule does not call for the retest of a repaired adapter now: {step}")
+        book, curation = self.pilot_book(state), state["curation"]
+        repair, task = book["repair"], book["repair"]["task"]
+        arm = self.arm(state, task, "candidate")
+        tested = [(check, run) for check, result in (curation.get("results") or {}).items() for run in result.get("runs") or ()
+                  if run.get("name") and run.get("valid") is not False and run.get("version") == "candidate" and run.get("task") == task]
+        to_run = [self.arm_run(state, f"{self.tag}-rt{curation['n']}-{task}-{run['case']}", arm, cases=state["runs"][run["name"]]["cases"], case=run["case"], kind="retest", check=check, of=run["name"]) for check, run in tested]
+        repair["planned"] = [item["name"] for item in to_run]
+        state["to_run"] = to_run
+        self.log().add("retest_planned", chosen_by="rule", evidence=[run["name"] for _check, run in tested], task=task, session=arm["session"], package=arm["package"], runs=repair["planned"])
+        if not to_run:
+            self.after_runs(state)
+        self.save(state)
+        return {"task": task, "to_run": repair["planned"]}
+
+    def pilot_pairs(self, state: Mapping[str, Any]) -> dict[tuple[str, str], dict[str, Any]]:
+        """The matched runs of the candidate's verification, by task and case: the part as it runs now, and the adapted copy with the candidate as it is decided on."""
+        from friday_agent import cycle_four
+
+        curation, book = state["curation"], state.get("pilot") or {}
+        sides: dict[tuple[str, str], dict[str, Any]] = {}
+        for result in (curation.get("results") or {}).values():
+            for run in result.get("runs") or ():
+                if run.get("name") and run.get("valid") is not False and run.get("version") in ("candidate", "published"):
+                    sides.setdefault((run["task"], run["case"]), {})[run["version"]] = run["name"]
+        waiting, repair = state.get("awaiting_validation") or {}, book.get("repair") or {}
+        if waiting.get("rechecked"):
+            revised = {(run["task"], run["case"]): run["name"] for run in (waiting.get("recheck") or {}).get("runs") or ()}
+            for key, side in sides.items():
+                if "candidate" in side:
+                    side["candidate_before_the_repair"], side["candidate"] = side["candidate"], revised.get(key)
+        elif repair.get("kind") == cycle_four.REPAIR_KINDS[1] and repair.get("retested"):
+            again = {(run["task"], run["case"]): run["name"] for run in repair.get("runs") or ()}
+            for key, side in sides.items():
+                if key[0] == repair["task"] and "candidate" in side:
+                    side["candidate_before_the_repair"], side["candidate"] = side["candidate"], again.get(key)
+        return sides
+
+    def pilot_settle(self) -> dict[str, Any]:
+        """Decide on the Curator's candidate by the rule of the fourth version (CPU): the next version of the library, or the candidate kept beside it.
+
+        The user: "A component exercised in one source task may be offered to the next Actor with that limited scope
+        clearly recorded." The matched runs of the candidate's checks are what the existing decision rule reads
+        (:func:`friday_agent.library.decide`): a candidate enters the library when a copy of at least one task was
+        adapted to it and run, no adapted copy lost a run the part itself met the registered primary outcome in, and
+        every entry it adds or changes ran in at least one such run of a copy. A function of the package that is no
+        shared skill is such an entry: the record shows it by the tool calls made with it on the call stack. Where
+        each entry ran is put on record beside the versions (``scope.json``), and no regression run of another task is
+        made: the library is this sequence's own. When the first candidate does not enter and the Curator ranked
+        another, a session of the Curator is due for it; what is not handed over is archived as it was described.
+        """
+        from friday_agent import cycle_four, skill_package
+
+        state, registered = self.load(), self.reg()
+        if state.get("to_run"):
+            raise Refused("runs are due: the candidate is decided on when they are on record")
+        step = self.next_step(state)
+        if step["step"] != "settle":
+            raise Refused(f"the fixed rule does not call for the decision on a candidate now: {step}")
+        curation, book, log = state["curation"], self.pilot_book(state), self.log()
+        handed, waiting = curation["handed"], state.get("awaiting_validation") or {}
+        published_dir = self.published_dir(state)
+        retain = bool(curation["retain"])
+        session = waiting["tested_session"] if waiting.get("not_run") else curation["session"]
+        label = waiting["revises"] if waiting.get("not_run") else curation["package"]
+        candidate_dir = published_dir if retain else self.out_dir(session) / "package"
+        name = f"{self.tag}-c{curation['n']}" + ("r" if retain and (self.library / library.CANDIDATES_DIR / f"{self.tag}-c{curation['n']}").exists() else "")
+        version = f"L{len(library.versions(self.library))}"
+        sides = {} if retain else self.pilot_pairs(state)
+        pairs, ran = [], {}
+        entries = [] if retain else [item["skill"] for item in handed.get("entries") or () if item.get("change") in ("added", "changed", "split")]
+        shared = {} if retain else skill_package.shared_entries(candidate_dir)
+        functions = {} if retain else library.package_functions(candidate_dir)
+        ran = {entry: [] for entry in entries}
+        for (task, case), side in sorted(sides.items()):
+            parent, candidate = side.get("published"), side.get("candidate")
+            pair = {"task": task, "start": case, "parent_ok": None if parent is None else self.primary(parent, task)["ok"], "candidate_ok": None if candidate is None else self.primary(candidate, task)["ok"],
+                    "parent_missing": parent is None, "runs": {"published": parent, "candidate": candidate, **({"candidate_before_the_repair": side["candidate_before_the_repair"]} if "candidate_before_the_repair" in side else {})}}
+            pairs.append(pair)
+            if candidate is None:
+                continue
+            info = state["runs"][candidate]
+            traces = self.traces(state, [candidate])[candidate]
+            for entry in entries:
+                if entry in shared:
+                    executed = (traces["skills"].get(entry) or {}).get("executed", 0) > 0 and traces["implementations"].get(entry) == library.implementation_sha256(candidate_dir, entry)
+                elif entry in functions:
+                    use = self.function_use(candidate, info, entry)
+                    executed = use.get("tool_calls", 0) > 0 and use.get("implementation_sha256") == library.function_sha256(candidate_dir, entry)
+                else:
+                    executed = False
+                if executed:
+                    ran[entry].append({"run": candidate, "task": task, "start": case, "ok": bool(pair["candidate_ok"])})
+        inputs = cycle_four.release_inputs(pairs, ran)
+        documentation_only = (not retain) and library.same_code(published_dir, candidate_dir)
+        unsupported = [f"`{item['skill']}`: {item['restriction']}" for item in curation.get("scopes") or () if not item["supported"]]
+        if documentation_only and not (curation.get("scopes") or ()):
+            unsupported.append("the package changes no code and no entry, and states no claim of scope")
+        unresolved = {check: result.get("why_not") or result["status"] for check, result in (curation.get("results") or {}).items() if result["status"] in ("not_run", "not_supported_by_the_records_named", "contradicted_by_a_record_named", "to_run", "to_design", "designed")}
+        settled = library.settle_candidate(
+            self.library, name=name, version=version, parent=state["published"], package_dir=candidate_dir,
+            proposal={**handed, "unresolved_checks": unresolved, "checks_as_routed": curation.get("results") or {}, "scope_by_the_hosts_record": inputs["scope"], "repair": book.get("repair"), "candidates_as_ranked": book.get("candidates")},
+            proposed_by={"role": "curator", "session": session}, static_refusals=[], acceptance=inputs["acceptance"], regression=[], effects=inputs["effects"], uses=[], label=label,
+            required=inputs["required"], unsupported=unsupported, documentation_only=documentation_only,
+        )
+        candidates = book.get("candidates") or []
+        decided = (candidates[0]["name"] if candidates else None) if not retain else None
+        log.add("candidate_settled", chosen_by="host", evidence=sorted({run for side in sides.values() for run in side.values() if run}), decision=settled["decision"], reasons=settled["reasons"], version=settled.get("version"),
+                candidate=name, of_the_curators_candidates=decided, pairs=[{key: pair[key] for key in ("task", "start", "parent_ok", "candidate_ok")} for pair in pairs],
+                ran={entry: [{key: item[key] for key in ("run", "task", "ok")} for item in runs] for entry, runs in ran.items()}, unresolved_checks=sorted(unresolved), rule="friday_agent.cycle_four: the matched runs of the candidate's checks, read by friday_agent.library.decide")
+        book["settled"].append({"candidate": name, "of_the_curators_candidates": decided, "decision": settled["decision"], "reasons": settled["reasons"], "version": settled.get("version"), "package": label, "session": session,
+                                "pairs": pairs, "ran": ran, "scope": inputs["scope"], "repair": book.get("repair")})
+        if settled["decision"] == "publish":
+            state["published"] = version
+            state["packages"][version] = label
+            self.scope_enter(state, version=version, package_dir=candidate_dir, ran=ran)
+        elif not retain:
+            log.add("candidate_archived", chosen_by="rule", candidate=name, of_the_curators_candidates=decided, decision=settled["decision"], reasons=settled["reasons"],
+                    not_handed_over=[item["name"] for item in candidates[1:]], what="the candidate is kept beside the library with the reasons; the library stays as it is")
+        self.record_decisions(state, curation)
+        state["candidate_awaiting_checks"], state["verification"] = False, None
+        if state.get("awaiting_validation"):
+            state.setdefault("validations", []).append(state["awaiting_validation"])
+            state["awaiting_validation"] = None
+        state["revised_since_curation"] = []
+        state["settled"] = {"decision": settled["decision"], "reasons": settled["reasons"], "version": settled.get("version")}
+        left = int(registered["limits"]["sessions"]["curator"]) - len(state["sessions"]["curator"])
+        if settled["decision"] not in ("publish", "retain") and len(candidates) >= 2 and not book.get("second_tried") and left > 0:
+            # "If there is no supported repair or the retest still fails, the Curator may try the second candidate. Archive the remaining ideas."
+            book["second_tried"] = True
+            book["second_due"] = {"candidate": candidates[1]["name"], "why": "; ".join(settled["reasons"])[:900], "after": name}
+            state["curation_closed"] = False
+            log.add("second_candidate_due", chosen_by="rule", after=name, candidate=candidates[1]["name"], why=settled["reasons"])
+        else:
+            state["curation_closed"] = True
+        self.save(state)
+        return {"decision": settled["decision"], "reasons": settled["reasons"], "version": settled.get("version"), "candidate": name, "second_due": book.get("second_due"),
+                "host_only": {"pairs": [(pair["task"], pair["start"], pair["parent_ok"], pair["candidate_ok"]) for pair in pairs], "ran": {entry: len(runs) for entry, runs in ran.items()}}}
+
+    def scope_enter(self, state: Mapping[str, Any], *, version: str, package_dir: Path, ran: Mapping[str, Sequence[Mapping[str, Any]]]) -> dict[str, Any]:
+        """Enter where the entries of a version ran into the host's record of scope (``scope.json`` beside the versions). Written whole, kept with the library."""
+        registered = self.reg()
+        languages = {name: task["language"] for name, task in registered["tasks"].items()}
+        record = self.scope_record()
+        functions = library.package_functions(package_dir)
+        for entry, runs in ran.items():
+            told = record.setdefault(entry, {"since": version, "file": (functions.get(entry) or {}).get("file"), "tasks": {}})
+            for item in runs:
+                if not item.get("ok"):
+                    continue
+                of_task = told["tasks"].setdefault(item["task"], {"language": languages.get(item["task"], item["task"]), "starts": [], "runs": [], "how": {}})
+                if item["start"] not in of_task["starts"]:
+                    of_task["starts"].append(item["start"])
+                if item["run"] not in of_task["runs"]:
+                    of_task["runs"].append(item["run"])
+                    of_task["how"][item["run"]] = item.get("how", "a copy of the task's part adapted to the candidate, in the Curator's verification")
+        path = self.library / "scope.json"
+        temporary = path.with_suffix(".tmp")
+        temporary.write_text(json.dumps(record, indent=1, sort_keys=True), encoding="utf-8")
+        temporary.replace(path)
+        self.log().add("scope_recorded", chosen_by="host", evidence=sorted({item["run"] for runs in ran.values() for item in runs if item.get("ok")}), version=version,
+                       entries={entry: sorted(record[entry]["tasks"]) for entry in ran if entry in record})
+        return record
 
     def citations(self, state: Mapping[str, Any], handed: Mapping[str, Any], given: Sequence[str]) -> dict[str, Any]:
         """Host-only, for the report: what a Curator was given and what its hand-over cites (framework 0.33.0); empty in a cycle of the first version.

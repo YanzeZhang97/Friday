@@ -116,6 +116,11 @@ STOPPING_STATUSES = ("limit_reached", "auth_failed", "model_mismatch", "effort_m
 
 # Framework 0.38.0 (the continuation of 2026-12-02, PROJECT.md D93): the terms of a round that the first session of any
 # role opens. Every earlier round names the Actor's first session or a reset, and is opened by nothing else.
+# Framework 0.41.0 (the user's instruction of 2026-12-03, PROJECT.md D97: "There is no new token ceiling for this scoped
+# three-task pilot. The task, revision, trial and candidate limits above bound the work."): what a session of a scoped
+# account may still be charged, as a count. It is no ceiling: it is the number the arithmetic of a launcher is given where
+# an account has none (a running session is still stopped at its own allowance, :mod:`friday_agent.roles`).
+UNBOUNDED_TOKENS = 10**12
 ANY_SESSION_OPENS_THE_ROUND = "earlier_of_first_session_or_development_reset_after_readiness_checkpoint"
 
 class LedgerRefusal(Exception):
@@ -189,6 +194,7 @@ class UsageLedger:
         amendments_of_campaign: tuple[tuple[int, int], ...] | None = None,
         report_at_of_campaign: int | None = None,
         plan_of_campaign: tuple[int, int] | None = None,
+        scopes_of_campaign: Mapping[str, Mapping[str, Any]] | None = None,
     ) -> None:
         self.path = path
         self._entries = entries
@@ -204,6 +210,8 @@ class UsageLedger:
         self._report_at_of_campaign = report_at_of_campaign
         # (formal tokens, diagnostic reserve tokens) of the cumulative count (framework 0.32.0); None: no plan, no reserve.
         self._plan_of_campaign = plan_of_campaign
+        # The scoped accounts the campaign names (framework 0.41.0), by name; one that is not named cannot be registered.
+        self._scopes_of_campaign = dict(scopes_of_campaign or {})
 
     # ----------------------------------------------------------------- opening
     @classmethod
@@ -245,6 +253,7 @@ class UsageLedger:
             "amendments_of_campaign": steps,
             "report_at_of_campaign": campaign["budget"].get("report_to_user_at_tokens"),
             "plan_of_campaign": _plan(campaign["budget"].get("working_plan")),
+            "scopes_of_campaign": {entry["name"]: entry for entry in campaign["budget"].get("scoped_accounts", ())},
         }
         if path.exists():
             with open(path, encoding="utf-8") as stream:
@@ -292,8 +301,53 @@ class UsageLedger:
 
     @property
     def spent_tokens(self) -> int:
-        """Tokens charged to the allowance by the sessions that ended and could be counted."""
-        return sum(entry["budget_tokens"] for entry in self._ends() if entry["budget_tokens"] is not None)
+        """Tokens charged to the allowance by the sessions that ended and could be counted.
+
+        A session of a scoped account (framework 0.41.0, :meth:`register_scope`) is charged to that account and not to
+        the allowance: it is no part of this count, and is told under :attr:`scopes`.
+        """
+        scoped = self._scope_of()
+        return sum(entry["budget_tokens"] for entry in self._ends() if entry["budget_tokens"] is not None and entry["session"] not in scoped)
+
+    # ------------------------------------------------------ scoped accounts (framework 0.41.0)
+    def _scope_of(self) -> dict[str, str]:
+        """By ledger session, the scoped account it was started under (a session of the campaign's own allowance is not in it)."""
+        return {entry["session"]: entry["scope"] for entry in self._entries if entry["entry"] == "session_start" and entry.get("scope") is not None}
+
+    @property
+    def scopes(self) -> dict[str, dict[str, Any]]:
+        """By name, each registered scoped account: what bounds it, and what its sessions were charged."""
+        of = self._scope_of()
+        found: dict[str, dict[str, Any]] = {}
+        for entry in self._entries:
+            if entry["entry"] == "scope_registered":
+                found[entry["scope"]] = {"ceiling_tokens": entry["ceiling_tokens"], "bounded_by": entry["bounded_by"], "spent_tokens": 0, "sessions": 0, "sessions_not_counted": 0}
+            elif entry["entry"] == "session_end" and entry["session"] in of:
+                found[of[entry["session"]]]["sessions"] += 1
+                if entry["budget_tokens"] is None:
+                    found[of[entry["session"]]]["sessions_not_counted"] += 1
+                else:
+                    found[of[entry["session"]]]["spent_tokens"] += entry["budget_tokens"]
+        return found
+
+    def register_scope(self, name: str, *, by: str, note: str) -> dict[str, Any]:
+        """The operator's entry of a scoped account the campaign names: work the user bounded otherwise than by a token ceiling.
+
+        The user (2026-12-03, PROJECT.md D97): "There is no new token ceiling for this scoped three-task pilot. The
+        task, revision, trial and candidate limits above bound the work." A session started under the account is
+        recorded like any other, with everything it used, and is charged to the account: the cumulative allowance, the
+        working plan and the diagnostic reserve of the campaign are neither drawn on nor consulted for it. Everything
+        else of the ledger holds for it as for any session: the development clock, a session that did not end, usage
+        that could not be counted, a stop. An account is registered once.
+        """
+        named = self._scopes_of_campaign.get(name)
+        if named is None:
+            raise ValueError(f"the campaign names no scoped account `{name}`")
+        if name in self.scopes or name in self.diagnostics:
+            raise ValueError(f"{name} is already registered")
+        if not all(type(text) is str and text.strip() for text in (by, note)):
+            raise ValueError("a scoped account is registered with who entered it and where it is recorded")
+        return self._append({"entry": "scope_registered", "scope": name, "ceiling_tokens": named.get("ceiling_tokens"), "bounded_by": named["bounded_by"], "by": by, "note": note})
 
     @property
     def remaining_tokens(self) -> int:
@@ -349,6 +403,10 @@ class UsageLedger:
         diagnostic: no more than its registered allowance and the reserve still hold (0 for one that is not
         registered). A ledger whose campaign names no plan gives what is left of the allowance, as before.
         """
+        if diagnostic is not None and diagnostic in self.scopes:
+            # Framework 0.41.0: an account of its own that the user gave no token ceiling. Nothing of the campaign's allowance is its room.
+            ceiling = self.scopes[diagnostic]["ceiling_tokens"]
+            return UNBOUNDED_TOKENS if ceiling is None else max(0, int(ceiling) - self.scopes[diagnostic]["spent_tokens"])
         room = self.remaining_tokens
         if self._plan_of_campaign is None:
             return room
@@ -394,6 +452,8 @@ class UsageLedger:
         if diagnostic is None:
             formal = self.formal_remaining_tokens
             return ["estimate_beyond_the_formal_plan"] if formal is not None and estimate_tokens > formal else []
+        if diagnostic in self.scopes:
+            return ["estimate_beyond_the_scoped_account"] if estimate_tokens > self.room_tokens(diagnostic) else []
         registered = self.diagnostics.get(diagnostic)
         if registered is None:
             return [f"diagnostic_not_registered:{diagnostic}"]
@@ -613,6 +673,7 @@ class UsageLedger:
             "diagnostic_spent_tokens": self.diagnostic_spent_tokens,
             "reserve_remaining_tokens": self.reserve_remaining_tokens,
             "diagnostics": self.diagnostics,
+            "scopes": self.scopes,
             "report_to_user_at_tokens": self._report_at_of_campaign,
             "report_to_user_due": self._report_at_of_campaign is not None and self.spent_tokens >= self._report_at_of_campaign,
             "full_usage_tokens": sum(entry["full_usage_tokens"] or 0 for entry in ends),
@@ -959,8 +1020,12 @@ class UsageLedger:
             raise ValueError(f"phase must be one of {PHASES}")
         if type(estimate_tokens) is not int or estimate_tokens <= 0:
             raise ValueError("estimate_tokens must be a positive integer: a session is estimated before it starts")
+        scoped = diagnostic is not None and diagnostic in self.scopes
         reasons = list(self.blocked)
-        if not reasons and estimate_tokens > self.remaining_tokens:
+        if scoped:
+            # Framework 0.41.0: what is left of the campaign's allowance says nothing about a session of a scoped account.
+            reasons = [reason for reason in reasons if reason not in ("allowance_overrun", "allowance_used_up")]
+        if not reasons and not scoped and estimate_tokens > self.remaining_tokens:
             reasons.append("estimate_beyond_what_is_left")
         if not reasons:
             reasons.extend(self._charging_refusal(estimate_tokens, diagnostic))
@@ -997,7 +1062,7 @@ class UsageLedger:
                 "effort_requested": effort,
                 "estimate_tokens": estimate_tokens,
                 "claude_code_version": claude_code_version,
-                **({} if diagnostic is None else {"diagnostic": diagnostic}),
+                **({} if diagnostic is None else {"scope": diagnostic} if scoped else {"diagnostic": diagnostic}),
             }
         )
         return session
@@ -1030,6 +1095,7 @@ class UsageLedger:
         except UsageIncomplete:
             counted, charged, full = None, None, None
         before = self.spent_tokens
+        scoped = session in self._scope_of()
         return self._append(
             {
                 "entry": "session_end",
@@ -1039,7 +1105,7 @@ class UsageLedger:
                 "budget_tokens": charged,
                 "full_usage_tokens": full,
                 "reconciled": bool(reconciled) and charged is not None,
-                "overrun_tokens": max(0, before + (charged or 0) - self.allowance_tokens),
+                "overrun_tokens": 0 if scoped else max(0, before + (charged or 0) - self.allowance_tokens),
                 "raw": dict(raw),
             }
         )

@@ -180,6 +180,39 @@ class Core:
         return int(self.reg().get("cycle_harness", 1)) >= 3
 
     @property
+    def fourth(self) -> bool:
+        """Whether the cycle is registered with the fourth version of the cycle's harness (framework 0.41.0, ``cycle_harness: 4``).
+
+        One task of a sequence that starts with an empty learned library (:mod:`friday_agent.cycle_four`): a first
+        program judged by the registered primary outcome from one start, the Proposer's questions with what each trial
+        says of its prediction, and the Curator's ranked candidates with one repair and the rule by which a candidate
+        enters the library. It builds on the third.
+        """
+        return int(self.reg().get("cycle_harness", 1)) >= 4
+
+    def pilot_terms(self) -> dict[str, Any]:
+        """The limits of the fourth version as registered (``pilot``), with the user's numbers where the registration names none."""
+        from friday_agent import cycle_four
+
+        told = self.reg().get("pilot") or {}
+        return {
+            "start": (told.get("first") or {}).get("start") or self.reg()["baseline"]["cases"][0],
+            "first_revisions": int((told.get("first") or {}).get("revisions", cycle_four.FIRST_REVISIONS)),
+            "questions": int((told.get("challenge") or {}).get("questions", cycle_four.QUESTIONS)),
+            "challenge_revisions": int((told.get("challenge") or {}).get("revisions", cycle_four.CHALLENGE_REVISIONS)),
+            "candidates": int((told.get("curator") or {}).get("candidates", cycle_four.CANDIDATES)),
+            "repairs": int((told.get("curator") or {}).get("repairs", cycle_four.REPAIRS)),
+        }
+
+    @staticmethod
+    def pilot_book(state: dict[str, Any]) -> dict[str, Any]:
+        """The book of the fourth version in the state of a cycle: the first program, the questions, the candidates and the repair."""
+        return state.setdefault("pilot", {
+            "first": {"revisions": 0, "corrected": False, "frozen": None, "stopped": None}, "challenge": {"revisions": 0, "corrected": False, "tests_judged": []},
+            "questions": [], "candidates": [], "repair": None, "settled": [], "second_due": None,
+        })
+
+    @property
     def export_cache(self) -> Path:
         """Where the exported public records are kept: the registered directory of the host (`export_cache`), or the cycle's own."""
         named = self.reg().get("export_cache")
@@ -225,7 +258,11 @@ class Core:
         return int((self.reg().get("quality_feedback") or {}).get("requests_at_a_hand_over", 0)) if self.second else 0
 
     def asking(self, *, runs: str, next_runs: str | None) -> str | None:
-        """The paragraph a session is told about asking whether a run met a principle; None in a cycle of the first version."""
+        """The paragraph a session is told about asking whether a run met a principle; None in a cycle of the first version.
+
+        In a cycle of the fourth version the evaluator answers about every development run by rule, and the paragraph says that."""
+        if self.fourth:
+            return quality_feedback.by_rule_text()
         return quality_feedback.request_text(runs=runs, next_runs=next_runs, limit=self.requests_limit()) if self.second else None
 
     def quality_readings(self, run: str, task: str) -> dict[str, dict[int, str]] | None:
@@ -642,7 +679,19 @@ class Core:
         Framework 0.32.0. 0.31.0 read what was left of the authorization, of which a reserve for registered
         diagnostics is no part of what a cycle may plan with.
         """
-        return self.ledger().room_tokens()
+        return self.ledger().room_tokens(self.account())
+
+    def account(self) -> str | None:
+        """The account of the ledger every session of this cycle is charged to; None for the campaign's own allowance.
+
+        Framework 0.41.0 (``ledger_account`` of the registration): a scoped account the campaign names and the ledger
+        holds (:meth:`friday_agent.ledger.UsageLedger.register_scope`), for work the user bounded otherwise than by a
+        token ceiling. A cycle that names none is charged as before.
+        """
+        named = self.reg().get("ledger_account")
+        if named is not None and named not in self.ledger().scopes:
+            raise Refused(f"the registration charges its sessions to the account `{named}`, which the ledger does not hold")
+        return named
 
     def fence(self) -> int:
         """The tokens a cycle of a study leaves untouched (framework 0.32.0; 0 for a cycle of no study).
@@ -675,7 +724,7 @@ class Core:
         study was stopped at the first line of its stream, before the model had answered.
         """
         led, allowance = self.ledger(), int(self.reg()["allowances_tokens"][kind])
-        room = led.room_tokens()
+        room = led.room_tokens(self.account())
         state = self.load() if self.reg().get("ring_fence") else {}
         ring = self.ring(state)
         if ring is not None and not ring.get("released"):
@@ -760,7 +809,8 @@ class Core:
         notes = self.out_dir(state["part"]) / "notes.md" if state.get("part") else None
         proposer = learning_cycle.proposer_triggers(
             traces=told, runs_of_current_code=self.current_runs(state), notes=notes.read_text(encoding="utf-8") if notes is not None and notes.is_file() else None,
-            second_pass=state["passes"] >= 1, revised_skills=state.get("revised_skills", []), expectations=state.get("expectations") or (),
+            # Framework 0.41.0: each of the questions of a task is the Proposer's own choice, so the review of a success is offered at every pass.
+            second_pass=state["passes"] >= 1 and not self.fourth, revised_skills=state.get("revised_skills", []), expectations=state.get("expectations") or (),
             questions=[item["question"] for item in state.get("questions") or ()], review=self.second, review_first=self.third,
         )
         shared = sorted(skill_package.shared_entries(self.published_dir(state)))
@@ -797,6 +847,8 @@ class Core:
             found["correcting"] = state["last_refused"]["role"]
         if self.third:
             found["review_first"] = True
+        if self.fourth:
+            self.pilot_state(state, found)
         if registered.get("ring_fence"):
             # The ring is kept while the independent round is open. When the round is over what it did not use is released:
             # the state then names no ring, and every session is opened by the ordinary rule.
@@ -813,6 +865,10 @@ class Core:
             return {"step": "runs", "runs": [run["name"] for run in state["to_run"]]}
         if state.get("refusals"):
             return {"step": "stop", "why": ["the host refused a step: " + "; ".join(state["refusals"])]}
+        if self.fourth:
+            step = self.pilot_step(state)
+            if step is not None:
+                return step
         if self.third and state.get("awaiting_validation") and not state["awaiting_validation"].get("rechecked") and self.reg().get("revision_after_checks") != "the_users_approval":
             # Framework 0.37.0 (the user, 2026-12-01): "Test the submitted candidate as written first. Freeze any revision
             # separately and recheck the counterexample and earlier passing controls."
@@ -825,6 +881,202 @@ class Core:
             # rechecked either, and the cycle stops here.
             return {"step": "stop", "why": [f"the Curator revised the candidate after the adaptations of this cycle: `{state['awaiting_validation']['package']}` awaits validation, and a second pair of adaptations is the user's decision"]}
         return learning_cycle.next_step(self.cycle_state(state))
+
+    # ------------------------------------------------------------------------------- the fourth version of the harness (framework 0.41.0)
+    def pilot_state(self, state: Mapping[str, Any], found: dict[str, Any]) -> None:
+        """What the fixed rule reads of a cycle of the fourth version beside the rest: how many sessions each phase still has."""
+        from friday_agent import cycle_four
+
+        terms, book = self.pilot_terms(), state.get("pilot") or {}
+        verification = state.get("verification") or {}
+        correcting = (state.get("last_refused") or {}).get("role") == "actor" and not (book.get("challenge") or {}).get("corrected")
+        if verification.get("adaptations"):
+            found["sessions_left"]["actor"] = 1     # an adaptation is counted by `adaptations_left`
+        else:
+            found["sessions_left"]["actor"] = max(0, terms["challenge_revisions"] - int((book.get("challenge") or {}).get("revisions", 0))) + (1 if correcting else 0)
+        found["passes_left"] = terms["questions"] - state["passes"]
+        if state.get("curation") is None and not state.get("curation_closed") and (book.get("first") or {}).get("frozen"):
+            found["curator_triggers"] = {cycle_four.CURATOR_TRIGGER: [state["part"]], **found["curator_triggers"]}
+
+    def pilot_step(self, state: Mapping[str, Any]) -> dict[str, Any] | None:
+        """The step a cycle of the fourth version takes where its own rule decides; None where the rule of the third version does.
+
+        Until a version of the first program is frozen: the Actor for the run that did not meet the registered
+        outcome, or the stop when none did within the registered revisions. After the Curator's checks: the retest
+        of a repaired adapter, the decision on the candidate (``settle``), and the Curator's next candidate when the
+        first did not enter the library.
+        """
+        from friday_agent import cycle_four
+
+        book = state.get("pilot") or {}
+        first = book.get("first") or {}
+        refused = state.get("last_refused") or {}
+        if first.get("stopped"):
+            return {"step": "stop", "why": [first["stopped"]]}
+        if state.get("part") is None:
+            return None
+        if not first.get("frozen"):
+            if state.get("open_session"):
+                return {"step": "stop", "why": [f"the session {state['open_session']['session']} is open: its hand-over is taken first"]}
+            if state.get("unseen"):
+                return {"step": "session", "role": "actor", "trigger": "new_development_evidence", "records": list(state["unseen"]), "phase": "first",
+                        **({"corrects": refused["session"]} if refused.get("role") == "actor" else {})}
+            return {"step": "stop", "why": ["the first program has no run that can be judged: the operator reads why (a run that is not valid after its repeat)"]}
+        repair = book.get("repair") or {}
+        waiting = state.get("awaiting_validation")
+        if waiting and (waiting.get("documentation_only") or waiting.get("rechecked") or waiting.get("not_run")):
+            return {"step": "settle", "why": "the candidate's checks and the runs of its repair are on record: the host decides by the registered rule"}
+        if waiting:
+            return None     # the recheck of a candidate whose code changed after its checks: the third version's step
+        if state.get("verification") is None and state.get("candidate_awaiting_checks"):
+            if repair.get("kind") == cycle_four.REPAIR_KINDS[1] and not repair.get("retested"):
+                return {"step": "retest", "task": repair["task"], "why": "the adapter of one task was repaired: that task's cases are run again with the new copy"}
+            return {"step": "settle", "why": "the Curator's hand-over is final: the host decides by the registered rule"}
+        if book.get("second_due") and not state.get("open_session"):
+            return {"step": "session", "role": "curator", "trigger": cycle_four.SECOND_TRIGGER, "records": [], "triggers": {cycle_four.SECOND_TRIGGER: [book["second_due"]["candidate"]]},
+                    **({"corrects": refused["session"]} if refused.get("role") == "curator" else {})}
+        if state.get("curation_closed"):
+            return {"step": "stop", "why": ["the Curator's decision on this task is settled: " + "; ".join(f"{item['candidate']}: {item['decision']}" for item in book.get("settled") or ())]}
+        return None
+
+    def judge_first(self, state: dict[str, Any]) -> str | None:
+        """Read the run of the current version of the first program from its one start, by the registered primary outcome (CPU).
+
+        The user: "As soon as one version completes the task and meets both quality principles, freeze it and hand it
+        to the Proposer with the development records, including earlier failures ... If no version qualifies, record
+        where the task stopped". The outcome is the host's and is told to no role as such; what a role is told of a
+        run is its public record, whether the task was completed, and the evaluator's word about each principle.
+        """
+        from friday_agent import cycle_four
+
+        book, terms = self.pilot_book(state), self.pilot_terms()
+        first = book["first"]
+        if first["frozen"] or first["stopped"] or state.get("part") is None or state.get("to_run"):
+            return None
+        cases = self.reg()["cases"][self.task][terms["start"]]["cases"]
+        runs = [run for run, info in state["runs"].items() if info["task"] == self.task and info["session"] == state["part"] and (info["cases"], info["case"]) == (cases, terms["start"])]
+        if not runs:
+            return None
+        valid = [run for run in runs if state["runs"][run]["valid"]]
+        told = self.primary(valid[-1], self.task) if valid else {"ok": None}
+        verdict = cycle_four.first_judgement(valid=bool(valid), primary=told["ok"], revisions=int(first["revisions"]), limit=terms["first_revisions"])
+        state["judged_pass"] = state["passes"]
+        if first.get("judged") == [state["part"], runs[-1], first["revisions"]]:
+            return verdict
+        first["judged"] = [state["part"], runs[-1], first["revisions"]]
+        self.log().add("first_program_judged", chosen_by="rule", evidence=runs[-1:], part=state["part"], run=valid[-1] if valid else None, revisions=first["revisions"], verdict=verdict,
+                       outcome={key: told.get(key) for key in ("goal_at_end", "final_placement", "handling_quality", "primary", "objects_protected_throughout") if key in told})
+        if verdict == "frozen":
+            first["frozen"] = {"part": state["part"], "run": valid[-1], "revisions": first["revisions"]}
+            state["unseen"] = []
+            # The run that qualified is no counterexample: it calls no revision by itself, whatever a step of it showed. After the
+            # freeze the Actor is called for a trial of a question, or for the retest of its own revision.
+            state.setdefault("handled", []).append(valid[-1])
+            book["challenge"]["tests_judged"] += [run for run in state.get("tests_unseen") or () if run not in book["challenge"]["tests_judged"]]
+            self.log().add("first_program_frozen", chosen_by="rule", evidence=[valid[-1]], part=state["part"], revisions=first["revisions"], start=terms["start"],
+                           what="this version completed the task and met both principles from its start: it is frozen and handed to the Proposer with the development records, earlier failures included")
+        elif verdict == "revise":
+            state["unseen"] = [valid[-1]]
+        elif verdict == "stopped":
+            state["unseen"] = []
+            first["stopped"] = (f"no version of the first program completed the task and met both principles from its start within {terms['first_revisions']} revision(s): "
+                                f"the task stops at the Actor's stage, with the part of session {state['part']} as its last version")
+            self.log().add("first_program_stopped", chosen_by="rule", evidence=[valid[-1]], part=state["part"], revisions=first["revisions"], why=first["stopped"])
+        else:
+            state["unseen"] = []
+        return verdict
+
+    def read_trial(self, state: dict[str, Any], run: str) -> dict[str, Any] | None:
+        """What the run of a trial of a question says of the prediction made for it and of the question (:func:`friday_agent.cycle_four.trial_reading`)."""
+        from friday_agent import cycle_four
+
+        info = state["runs"][run]
+        trial = state["trials"].get(info.get("handed_case") or "")
+        book = self.pilot_book(state)
+        question = next((item for item in book["questions"] if trial is not None and item["session"] == trial.get("proposer")), None)
+        if trial is None or question is None or not info["valid"]:
+            return None
+        told = self.traces(state, [run])[run]
+        answers = (state.get("quality") or {}).get("answers", {}).get(run) or {}
+        signs = learning_cycle.counterexample_signs(completed=told["completed"], contradicted=told["contradicted"], answers=list(answers.values()))
+        predicted = next((item for item in question["predicts"] if item.get("trial") == trial["name"]), None)
+        reading = cycle_four.trial_reading(predicted=predicted, completed=bool(told["completed"]), answers=answers, executed={name: entry.get("executed", 0) for name, entry in told["skills"].items()},
+                                           exercises=question["exercises"], signs=signs)
+        reading.update(run=run, trial=trial["name"], handed_as=info.get("handed_case"), kind=trial["kind"], program=info["session"], library=info["package"])
+        question["readings"].append(reading)
+        cases = [item for item in question["readings"] if item["kind"] == "case"] or question["readings"]
+        latest = {item["trial"]: item for item in cases}
+        question["open"] = bool(latest) and all(item["question_open"] for item in latest.values())
+        self.log().add("trial_read", chosen_by="rule", evidence=[run], question=question["name"], proposer=question["session"], **{key: reading.get(key) for key in ("trial", "kind", "program", "library", "prediction_held", "counterexample", "signs", "exercised", "question_open", "differs_in")})
+        if reading["question_open"]:
+            self.log().add("question_open", chosen_by="rule", evidence=[run], question=question["name"], proposer=question["session"], observed=signs, exercises=question["exercises"],
+                           what="the code failed before any skill the question is about was executed: the failure is on record as a counterexample, and the question is still open")
+        return reading
+
+    def judge_tests(self, state: dict[str, Any]) -> None:
+        """After the retest of a revision made in the Proposer's phase: a run that still shows a sign goes back to the Actor while a revision is left."""
+        book, terms = self.pilot_book(state), self.pilot_terms()
+        tests = [run for run in state.get("tests_unseen") or () if run not in book["challenge"]["tests_judged"] and state["runs"][run]["session"] == state["part"]]
+        if not tests or state.get("unseen"):
+            return
+        book["challenge"]["tests_judged"] += tests
+        told = self.traces(state, tests)
+        answers = (state.get("quality") or {}).get("answers") or {}
+        signs = {run: learning_cycle.counterexample_signs(completed=told[run]["completed"], contradicted=told[run]["contradicted"], answers=list((answers.get(run) or {}).values())) for run in tests}
+        failing = [run for run in tests if signs[run]]
+        if not failing:
+            return
+        left = terms["challenge_revisions"] - int(book["challenge"]["revisions"])
+        self.log().add("counterexample", chosen_by="rule", evidence=failing, proposer=None, signs=sorted({sign for run in failing for sign in signs[run]}), in_the_trials={},
+                       in_the_runs_the_actor_was_not_given={run: signs[run] for run in failing}, part=state["part"], library=state["published"],
+                       what="the retest of a revision still shows a sign" + ("" if left > 0 else ": no revision of this phase is left, and the counterexample stays on record as it is"))
+        if left > 0:
+            state["unseen"] = failing
+
+    def pilot_actor_arguments(self, state: dict[str, Any], *, new_task: bool, adaptation: bool, corrects: str | None) -> list[str]:
+        """The arguments of an Actor's preparation that say which session of which phase it is, and count it (version 8 of the Actor's harness)."""
+        book, terms = self.pilot_book(state), self.pilot_terms()
+        first = book["first"]
+        phase = "challenge" if first["frozen"] else "first"
+        counted = book[phase]
+        if new_task or adaptation:
+            number, limit = 0, terms["first_revisions"] if new_task else 0
+        else:
+            if corrects is None:
+                counted["revisions"] = int(counted["revisions"]) + 1
+                counted["corrected"] = False
+            else:
+                counted["corrected"] = True
+            number, limit = int(counted["revisions"]), terms["first_revisions"] if phase == "first" else terms["challenge_revisions"]
+        told = ["--pilot-phase", phase, "--revision", f"{number}:{limit}"]
+        if phase == "first" and not new_task and not adaptation and number >= limit:
+            told.append("--diagnosis")
+        (self.cycle / "scope").mkdir(exist_ok=True)
+        path = self.cycle / "scope" / f"{state['published']}.md"
+        path.write_text(self.scope_text(state), encoding="utf-8")
+        return [*told, "--library-scope", str(path)]
+
+    def scope_record(self) -> dict[str, Any]:
+        """The host's record of where each entry of the library has run (``scope.json`` beside the versions); empty for a library without one."""
+        path = self.library / "scope.json"
+        return json.loads(path.read_text(encoding="utf-8")) if path.is_file() else {}
+
+    def scope_text(self, state: Mapping[str, Any]) -> str:
+        """``library_scope.md`` for the published version: every entry it holds, by the host's record of the runs (:func:`friday_agent.cycle_four.scope_text`)."""
+        from friday_agent import cycle_four
+        from friday_agent.common_package import COMMON_FILE
+
+        package = self.published_dir(state)
+        record = self.scope_record()
+        shared = skill_package.shared_entries(package)
+        functions = library.package_functions(package)
+        entries = []
+        for name, told in sorted(record.items()):
+            if name not in shared and name not in functions:
+                continue    # an entry a later version withdrew
+            entries.append({"name": name, "is": "a shared skill of the catalog" if name in shared else "a function", "file": told.get("file") or (functions.get(name) or {}).get("file") or "skill_model.json",
+                            "since": told["since"], "tasks": [item["language"] for item in told["tasks"].values()], "starts": sum(len(item["starts"]) for item in told["tasks"].values())})
+        return cycle_four.scope_text(entries, common_file=COMMON_FILE)
 
     def status(self) -> dict[str, Any]:
         state = self.load()
@@ -988,6 +1240,10 @@ class Core:
             self.exports(list(records))
             more.update(third=True, trajectory_cache=self.export_cache, part_note=self.reg()["learning_task"].get("part_note"),
                         also=[name for name in learning_cycle.PROPOSER_TRIGGERS if name in told["proposer_triggers"] and name != learning_cycle.REVIEW_TRIGGER])
+        if self.fourth and request is None:
+            book = self.pilot_book(state)
+            more["fourth"] = {"number": state["passes"] + 1, "questions": self.pilot_terms()["questions"],
+                              "open": [{"name": item["name"], "question": item["question"], "run": item["readings"][-1]["run"]} for item in book["questions"] if item.get("open") and not item.get("retested")]}
         handed = learning_cycle.prepare_proposer(
             workspace=development._workspace(places, session), session_dir=development._session_dir(places, session), session=session,
             language=registered["learning_task"]["language"], operations=self.operations(),
@@ -1020,7 +1276,7 @@ class Core:
             estimate = registered["estimates_tokens"]["correction"]
         told = learning_cycle.run_role(
             self.where(), self.campaign(), session=session, role=role, ledger=led, estimate_tokens=estimate,
-            wall_clock_s=registered["wall_clock_s"][role], stop_margin_tokens=self.stop_margin(kind),
+            wall_clock_s=registered["wall_clock_s"][role], stop_margin_tokens=self.stop_margin(kind), account=self.account(),
         )
         return {key: told.get(key) for key in ("session", "role", "status", "reasons", "usage", "model_reported", "effort_sent", "reconciled", "handed_over")}
 
@@ -1043,6 +1299,11 @@ class Core:
             if not refusals and not for_check:
                 # Framework 0.37.0: which claim is least well tested, and by what means the proposal investigates it.
                 refusals = cycle_three.claims_refusals(handed, records=self.exports(list(records)), requested=(self.out_dir(session) / quality_feedback.REQUESTS_FILE).is_file())
+            if self.fourth and not refusals and not for_check:
+                from friday_agent import cycle_four
+
+                book = self.pilot_book(state)
+                refusals = cycle_four.proposal_refusals(handed, skills=sorted(self.declared(state["part"])), open_questions=[item["name"] for item in book["questions"] if item.get("open") and not item.get("retested")])
         if not refusals:
             # Framework 0.33.0: what the session asks about quality is read with its proposal, and refused with it when it is not in form.
             refusals = self.quality_take(state, session, "proposer", names={run: run for run in records}, ahead=None if for_check else {"proposer": session})
@@ -1098,7 +1359,11 @@ class Core:
                 entry.update(task=trial["case"]["task"], cases=listed["cases"], case=trial["case"]["case"], words=listed["scene"], scene=None, scene_of_the_trial=False, start=None, operations=[])
             else:
                 situations[neutral] = {"variation": self.scene_words(trial), "intent": f"a trial of the learning cycle {self.tag}, chosen by the Proposer (session {session})", "scene": None if scene is None else scene["file"]}
-                cases[neutral] = {"situation": neutral, "seed": 1 if scene is not None else development_starts[trial["start"]]["native_seed"], "group": "development"}
+                # Framework 0.41.0: a scene the host set up on a start that is placed for a seed is restored after the seeded reset of
+                # that start's own seed (the file holds one row, which every seed restores), so that what the seed places beside the
+                # saved state stands as at the native start. Before, such a scene was run with seed 1 whatever its start.
+                seeded = self.fourth and scene is not None
+                cases[neutral] = {"situation": neutral, "seed": 1 if (scene is not None and not seeded) else development_starts[trial["start"]]["native_seed"], "group": "development"}
                 entry.update(task=self.task, cases=label, case=neutral, words=self.scene_words(trial), scene=scene, scene_of_the_trial=True, start=trial["start"], operations=trial.get("operations") or [])
             state["trials"][neutral] = entry
         if cases:
@@ -1119,6 +1384,18 @@ class Core:
             state["verification"]["to_run"].append(for_check)
         else:
             state["passes"] += 1
+            if self.fourth:
+                # Framework 0.41.0: the question of this proposal, with what it predicts of each trial and which skills it is about,
+                # put on record before any of its trials runs. A proposal that tests an open question again uses no question of the task.
+                book = self.pilot_book(state)
+                retests = handed.get("retests")
+                if retests is not None:
+                    state["passes"] -= 1
+                    next(item for item in book["questions"] if item["name"] == retests)["retested"] = session
+                book["questions"].append({"name": f"q{len(book['questions']) + 1}", "session": session, "question": handed["question"], "assumption": handed["assumption"], "exercises": list(handed["exercises"]),
+                                          "predicts": [dict(item) for item in handed["predicts"]], "trials": {trial["name"]: names[trial["name"]] for trial in feasible}, "retest_of": retests, "readings": [], "open": False})
+                self.log().add("question_recorded", chosen_by=f"proposer:{session}", evidence=handed["evidence"], question=book["questions"][-1]["name"], assumption=handed["assumption"], exercises=list(handed["exercises"]),
+                        predicts=[dict(item) for item in handed["predicts"]], trials=book["questions"][-1]["trials"], retest_of=retests, counts_as_a_question=retests is None, program=state["part"], library=state["published"])
             state["pass_trials"] = sorted(names.values())
             state["to_run"] = [self.run_item(state, f"{self.tag}-{neutral}-{state['part']}", task=self.task, session=state["part"], cases=state["trials"][neutral]["cases"], case=state["trials"][neutral]["case"], kind="trial", handed_case=neutral) for neutral in sorted(names.values())]
         state["open_session"] = None
@@ -1227,6 +1504,12 @@ echo "$(date '+%T') {name} done"
             if self.second:
                 # Framework 0.33.0: the requests about quality that waited for this run. A run that is not valid is not assessed.
                 self.quality_pending(state, name, run, last_attempt=valid or not (bool(summary["invalid_reasons"]) and run["attempt"] <= again))
+            if self.fourth and valid and run["kind"] in ("baseline", "test", "trial"):
+                # Framework 0.41.0: the evaluator answers about both principles for every development run, without a request.
+                for principle in quality_feedback.PRINCIPLE_NUMBERS:
+                    self.quality_answer(state, name, principle, asked_by="rule: every development run of a cycle of the fourth version is answered about both principles")
+                if run.get("handed_case") in state["trials"]:
+                    self.read_trial(state, name)
             if not valid:
                 reasons = list(summary["invalid_reasons"]) or ["another bundle than the frozen one"]
                 log.add("run_not_valid", chosen_by="host", evidence=[name], run=name, kind=run["kind"], attempt=run["attempt"], reasons=reasons)
@@ -1262,6 +1545,12 @@ echo "$(date '+%T') {name} done"
                 log.add("recheck_run", chosen_by="rule", evidence=[run["of"]], run=name, of=run["of"], check=run["check"], case=run["case"], task=task, valid=True)
             elif run["kind"] == "publication":
                 log.add("publication_run", chosen_by="rule", run=name, version=run["version"], case=run["case"], task=task, valid=True, slot=run.get("slot"))
+            elif run["kind"] == "retest":
+                # Framework 0.41.0: a run of the copy whose adapter was repaired, from a case of the checks that came back.
+                told = self.check_run_told(state, name, run["check"], version="candidate")
+                told.update(version="adapter_repaired", of=run["of"], part=f"a copy adapted anew to the candidate (session {run['session']})")
+                self.pilot_book(state)["repair"].setdefault("runs", []).append(told)
+                log.add("retest_run", chosen_by="rule", evidence=[run["of"]], run=name, of=run["of"], check=run["check"], case=run["case"], task=task, valid=True)
         state["to_run"] = left
         if not left:
             self.after_runs(state)
@@ -1368,8 +1657,17 @@ echo "$(date '+%T') {name} done"
 
     def after_runs(self, state: dict[str, Any]) -> None:
         """What follows when no run is due any more: the checks that were run are ready to return, the expectations of a revision are read."""
-        if self.second and state.get("unseen") and state.get("judged_pass") != state["passes"]:
+        first_open = self.fourth and not self.pilot_book(state)["first"]["frozen"]
+        if first_open:
+            # Framework 0.41.0: until a version of the first program is frozen, its runs from its one start are read by the registered primary outcome.
+            self.judge_first(state)
+        elif self.second and state.get("unseen") and state.get("judged_pass") != state["passes"]:
             self.judge_trials(state)
+        if self.fourth and not first_open:
+            self.judge_tests(state)
+            repair = self.pilot_book(state).get("repair") or {}
+            if repair.get("planned") is not None and not repair.get("retested"):
+                repair["retested"] = True
         verification = state.get("verification")
         if verification and verification.get("to_run"):
             for name in verification["to_run"]:
@@ -1426,6 +1724,10 @@ echo "$(date '+%T') {name} done"
         task = registered["learning_task"] if own else {**registered["tasks"][name], "plan": registered["plans"][name]}
         part = self.part_of(state, name)
         looks = {start: told["look"] for start, told in registered["starts"]["development"].items()} if own else {}
+        if self.fourth and own:
+            # Framework 0.41.0: the Actor is given the one start its first program was written for; another development start
+            # reaches it as the start of a trial it is handed ("Let the Actor solve one instance before the Proposer challenges it").
+            looks = {self.pilot_terms()["start"]: looks[self.pilot_terms()["start"]]}
         first_look = looks[sorted(looks)[0]] if looks else None
         text = None
         if adaptation:
@@ -1488,16 +1790,21 @@ echo "$(date '+%T') {name} done"
             command += ["--adaptation", str(text)]
         if corrects:
             command += ["--corrects", corrects, "--refusals", str(self.cycle / "hand-overs" / f"{corrects}.refusals.json")]
+        if self.fourth:
+            if (step.get("corrects") or corrects) and step.get("corrects") != corrects and step.get("phase") == "first":
+                raise Refused(f"the fixed rule calls for the correction of session {step.get('corrects')}, and the preparation names {corrects}")
+            command += self.pilot_actor_arguments(state, new_task=False, adaptation=adaptation, corrects=corrects)
         done = self.transfer_command(*command)
         if done.returncode != 0:
             raise Refused(f"the preparation failed: {done.stdout[-800:]} {done.stderr[-1200:]}")
-        self.stop_on_leaks(session, [*self.proposal_texts(state), *self.request_words(but="actor"), *self.sealed_words()], who="the Actor")
+        self.stop_on_leaks(session, [*self.proposal_texts(state), *self.request_words(but="actor"), *self.sealed_words(), *(self.reg().get("words_no_actor_workspace_may_hold") or ())], who="the Actor")
         self.log().add("trigger", chosen_by="rule", evidence=handed_runs, role="actor", trigger=step["trigger"], session=session, corrects=corrects, package=label, actor_harness=harness, **({"task": name, "part": part, "looks": sorted(looks)} if self.second else {}))
         state["sessions"]["actor"].append(session)
         state["handed_to_actor"] = sorted({*state.get("handed_to_actor", []), *handed_runs})
         if adaptation:
             state["adaptations"] = state.get("adaptations", 0) + (0 if corrects else 1)
-        state["open_session"] = {"role": "actor", "session": session, "trigger": step["trigger"], "handed_runs": handed_runs, "package": label, "harness": harness, "task": name}
+        state["open_session"] = {"role": "actor", "session": session, "trigger": step["trigger"], "handed_runs": handed_runs, "package": label, "harness": harness, "task": name,
+                                 **({"corrects": corrects, "diagnosis": "--diagnosis" in command} if self.fourth else {})}
         self.save(state)
         return {"session": session, "trigger": step["trigger"], "task": name, "package": label, "handed_runs": names, "prepared": done.stdout[done.stdout.find("{"):][:600]}
 
@@ -1529,6 +1836,8 @@ echo "$(date '+%T') {name} done"
             raise Refused("version 5 of the Actor's harness is registered with the second version of the cycle's harness (`cycle_harness: 2`): the three roles are told the same principles")
         if self.third != (harness >= 6):
             raise Refused("the third version of the cycle's harness (`cycle_harness: 3`) is registered with version 6 of the Actor's harness or a later one, and those versions with no other: the three roles are given the same kind of record")
+        if self.fourth != (harness >= 8):
+            raise Refused("the fourth version of the cycle's harness (`cycle_harness: 4`) is registered with version 8 of the Actor's harness, and that version with no other: the three roles are told the same of a sequence of tasks")
         now = quality_principles.record(PRINCIPLES_OF_HARNESS[harness])
         if named.get("version") != now["version"] or named.get("sha256") != now["sha256"]:
             raise Refused(
@@ -1667,6 +1976,16 @@ echo "$(date '+%T') {name} done"
             refusals = unread or adapter_record.consolidation_refusals(handed_adaptation, original_dir=part_out, adapted_dir=out, candidate_dir=self.package_dir(opened["package"]), entries=asked)
         if self.third:
             self.access(session, "actor", handed_expectations, sorted(known))
+        handed_diagnosis = None
+        if self.fourth and not refusals and opened.get("diagnosis") and runs_changed:
+            # Framework 0.41.0: before the last revision of a first program, the evidence behind the diagnosis, the intended change
+            # and what is expected, as the session wrote them. Put on record below, before any run of the revision.
+            from friday_agent import cycle_four
+            from friday_agent.transfer_round import DIAGNOSIS_FILE
+
+            handed_diagnosis, unread = learning_cycle.read_hand_over(out, DIAGNOSIS_FILE)
+            last = self.exports(list(known.values()))
+            refusals = unread or cycle_four.diagnosis_refusals(handed_diagnosis, runs={handed_as: last[run] for handed_as, run in known.items()})
         if not refusals:
             refusals = self.quality_take(state, session, "actor", names=known, ahead={"session": session})
         if refusals:
@@ -1675,8 +1994,22 @@ echo "$(date '+%T') {name} done"
             self.log().add("hand_over_refused", chosen_by="host", session=session, role="actor", refusals=refusals)
             state["open_session"] = None
             state["last_refused"] = {"role": "actor", "session": session, "trigger": opened["trigger"]}
+            if self.fourth and not adaptation and opened.get("corrects"):
+                # The correction of a refused revision was refused as well: that revision is used, and the code stays as it was.
+                state.pop("last_refused", None)
+                self.log().add("actor_hand_over", chosen_by="rule", evidence=opened["handed_runs"], changed=[], declaration_changed=[], what="a revision and its one correction were refused by the static check: the code that runs stays as it is")
+                state.setdefault("actor_left_as_is", []).append(session)
+                if not self.pilot_book(state)["first"]["frozen"]:
+                    self.pilot_book(state)["first"].pop("judged", None)
+                    self.judge_first(state)
+                else:
+                    state["unseen"], state["tests_unseen"] = [], []
             self.save(state)
             return {"session": session, "refusals": refusals, "changed": changed}
+        if handed_diagnosis is not None:
+            self.log().add("diagnosis_recorded", chosen_by=f"actor:{session}", evidence=sorted({known[item["run"]] for item in handed_diagnosis["evidence"]}), session=session, parent=state["part"],
+                           diagnosis=handed_diagnosis["diagnosis"], change=handed_diagnosis["change"], expect=handed_diagnosis["expect"],
+                           evidence_said=[{"run": known[item["run"]], "steps": item["steps"], "shows": item["shows"]} for item in handed_diagnosis["evidence"]], before_any_run_of_it=True)
         if adaptation and self.second:
             state["curation"].setdefault("adapted", {})[name] = session
             state["verification"]["adaptations"] = [task for task in state["verification"]["adaptations"] if task != name]
@@ -1704,6 +2037,10 @@ echo "$(date '+%T') {name} done"
             state["questions"] = list((handed_expectations or {}).get("questions") or ())
             state["expectations"] = None
             state.setdefault("actor_left_as_is", []).append(session)
+            if self.fourth and not self.pilot_book(state)["first"]["frozen"]:
+                # A revision of a first program that changed nothing that runs is a revision used: the same run is read again.
+                self.pilot_book(state)["first"].pop("judged", None)
+                self.judge_first(state)
         else:
             self.log().add("actor_hand_over", chosen_by=f"actor:{session}", evidence=opened["handed_runs"], changed=changed, declaration_changed=revised, expectations=None if handed_expectations is None else len(handed_expectations["expectations"]))
             if self.second:

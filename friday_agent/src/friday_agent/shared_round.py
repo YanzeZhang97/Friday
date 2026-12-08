@@ -903,7 +903,7 @@ def entry_functions(entries: Mapping[str, Mapping[str, Any]]) -> dict[str, list[
     return found
 
 
-def package_refusals(directory: Path | str, tool_names: Sequence[str] = ()) -> list[str]:
+def package_refusals(directory: Path | str, tool_names: Sequence[str] = (), *, may_share_none: bool = False) -> list[str]:
     """Why a package a session handed over cannot be the shared one, as texts about the package only; empty when it can.
 
     The checks of every package (:func:`friday_agent.skill_package.check_package`),
@@ -917,7 +917,9 @@ def package_refusals(directory: Path | str, tool_names: Sequence[str] = ()) -> l
         entries = skill_package.shared_entries(directory)
     except ValueError as refused:
         return [*found, str(refused)]
-    if not entries:
+    if not entries and not may_share_none:
+        # Framework 0.41.0 (``may_share_none``): the library of a sequence that starts empty may hold functions and share no
+        # skill, so a candidate of it is not refused for an empty catalog.
         found.append(
             f"package/{MODEL_FILE}: the package shares no skill. A shared package has the entries of the skills it shares "
             "(skill_guide.md, section 12)"

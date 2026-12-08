@@ -136,7 +136,12 @@ COUNTEREXAMPLE_SIGNS = ("task_not_completed", "a_step_ended_otherwise_than_predi
 # task-local skill when it has execution evidence and has not yet been considered for sharing, or when new evidence could
 # change an earlier decision".
 CURATOR_TRIGGERS = (
-    "continuation", "local_revision_may_transfer", "task_skill_not_considered", "new_evidence_on_a_decision", "evidence_challenges_a_shared_skill",
+    "continuation",
+    # Framework 0.41.0, the fourth version of the cycle's harness (:mod:`friday_agent.cycle_four`): the Curator's review of a
+    # task whose first working program is frozen and whose questions are answered or left open, and its second candidate
+    # when the first was verified and did not enter the library. They come first of the triggers that hold then.
+    "review_of_a_task", "second_candidate",
+    "local_revision_may_transfer", "task_skill_not_considered", "new_evidence_on_a_decision", "evidence_challenges_a_shared_skill",
     "common_behaviour_in_different_tasks", "verification_results",
 )
 CURATOR_DECISIONS = ("template", "narrow", "split", "withdraw", "retain")
@@ -1066,6 +1071,9 @@ def curator_text(
         "evidence_challenges_a_shared_skill": "In a run on record a shared skill ended otherwise than its entry predicts (`invocations.md` and the planner's rows in the digests).",
         "verification_results": "The checks you asked for in your last session have come back (`verification/`).",
     }
+    from friday_agent import cycle_four
+
+    why.update(cycle_four.TRIGGER_WORDS)
     also = [name for name in CURATOR_TRIGGERS if name in (triggers or {}) and name != trigger]
     why = why[trigger] + ("".join(f"\n\nThis holds as well: {why[name]}" for name in also) if also else "")
     awaiting = "\n".join(f"  - task `{item['task']}`, skill `{item['skill']}`: {item['why']}" for item in local)
@@ -2419,6 +2427,12 @@ STEPS = (
     # Framework 0.39.0: a file of a hand-over restored from the record of its session; answers about quality of the cycle that
     # is continued, given to this one; and what the host established independently about the runs of a Curator's checks.
     "hand_over_recovered", "answers_restored", "observations_given",
+    # Framework 0.41.0, the fourth version of the cycle's harness: the judgement of a first program by the registered primary
+    # outcome, its freeze or its stop; a question of the Proposer with what it predicts, and what each run of its trials says of
+    # the prediction and of the question; the diagnosis before a last revision; the candidates a Curator ranks, its one repair
+    # and the retest of a repaired adapter; and the host's record of where each entry of the library has run.
+    "first_program_judged", "first_program_frozen", "first_program_stopped", "question_recorded", "trial_read", "question_open", "diagnosis_recorded",
+    "candidates_recorded", "repair_recorded", "retest_planned", "retest_run", "candidate_archived", "scope_recorded", "second_candidate_due",
 )
 
 
@@ -2461,7 +2475,7 @@ class CycleLog:
 # ----------------------------------------------------------------------------------- the frozen harness
 def harness_record(
     *, campaign: Mapping[str, Any], actor: Mapping[str, Any], operations: Operations, limits: Mapping[str, Any], criteria: Mapping[str, Any], host: Mapping[str, Any] | None = None,
-    quality: bool = False, scope: bool = False, second: bool = False, requests: int = 0, third: bool = False,
+    quality: bool = False, scope: bool = False, second: bool = False, requests: int = 0, third: bool = False, fourth: bool = False,
 ) -> dict[str, Any]:
     """What is frozen of the three roles before formal collection, with one digest over all of it.
 
@@ -2589,6 +2603,14 @@ def harness_record(
             # Framework 0.40.0: what a return is told and asked when a copy that came back says what it took over.
             "consolidation": {"told": CONSOLIDATION_TOLD, "form": CONSOLIDATION_FORM},
         }
+    if fourth:
+        # Framework 0.41.0: the fourth version builds on the third; what it adds is recorded by the module that holds it.
+        from friday_agent import cycle_four
+
+        if not third:
+            raise ValueError("the fourth version of the cycle's harness builds on the third")
+        told["cycle_harness"] = 4
+        told["fourth"] = cycle_four.record()
     return {**told, "sha256": _sha(json.dumps(told, sort_keys=True, ensure_ascii=False))}
 
 
@@ -2658,8 +2680,12 @@ def prepare_proposer(
     trajectory_cache: Path | str | None = None,
     part_note: str | None = None,
     also: Sequence[str] = (),
+    fourth: Mapping[str, Any] | None = None,
 ) -> dict[str, Any]:
     """Write the workspace of one Proposer session and the host's record of what it was handed.
+
+    ``fourth`` (framework 0.41.0, the fourth version of the cycle's harness): which question of how many this session
+    pursues and the questions of earlier proposals that are still open (:func:`friday_agent.cycle_four.proposer_text`).
 
     Framework 0.33.0 (``second``, the second version of the cycle's harness): ``bounds`` and ``asking`` as
     :func:`proposer_text` takes them, and ``answers`` (what ``quality.md`` tells,
@@ -2754,6 +2780,13 @@ def prepare_proposer(
         text = cycle_three.proposer_text(text, also=also if trigger == REVIEW_TRIGGER else ())
         cycle_three.give_runs(list(records), trajectory_cache, workspace / cycle_three.TRAJECTORIES_DIR)
         (workspace / cycle_three.SENDING_FILE).write_text(cycle_three.sending_text({"the runs on record": {name: cycle_three.followed(source) for name, source in records.items()}}, note=part_note), encoding="utf-8")
+    if fourth is not None:
+        from friday_agent import cycle_four
+
+        if not third or request is not None:
+            shutil.rmtree(workspace)
+            raise ValueError("the fourth version of the cycle's harness builds on the third, and its questions are those of a task, not of a check")
+        text = cycle_four.proposer_text(text, fourth)
     (workspace / "task.md").write_text(text, encoding="utf-8")
     found = leaks(workspace, forbidden)
     if found:
@@ -2773,6 +2806,8 @@ def prepare_proposer(
         told.update(cycle_harness=2, bounds=None if bounds is None else {start: dict(listed) for start, listed in bounds.items()}, quality_answers_told=list(answers or ()), asking=asking is not None)
     if third:
         told.update(cycle_harness=3, trajectories_given=sorted(records))
+    if fourth is not None:
+        told.update(cycle_harness=4, fourth=dict(fourth))
     _private_json(session_dir / "handover.json", told)
     return told
 
@@ -2813,6 +2848,7 @@ def prepare_curator(
     trajectory_cache: Path | str | None = None,
     challenges: str | None = None,
     part_note: str | None = None,
+    fourth: Mapping[str, Any] | None = None,
     continues_from: Path | str | None = None,
     question: str | None = None,
     host_notes: Sequence[str] = (),
@@ -2979,6 +3015,19 @@ def prepare_curator(
         if verification and verification.get("records"):
             sent["the runs of the checks that came back"] = {run: cycle_three.followed(source) for run, source in verification["records"].items()}
         (workspace / cycle_three.SENDING_FILE).write_text(cycle_three.sending_text(sent, note=part_note), encoding="utf-8")
+    if fourth is not None:
+        # Framework 0.41.0 (the fourth version of the cycle's harness): the candidates of a task, the one repair of a candidate,
+        # the rule by which a candidate enters the library, and the host's record of where each entry of the library has run.
+        from friday_agent import cycle_four
+        from friday_agent.transfer_round import LIBRARY_SCOPE_FILE
+
+        if not third:
+            shutil.rmtree(workspace)
+            raise ValueError("the fourth version of the cycle's harness builds on the third")
+        text = cycle_four.curator_text(text, fourth)
+        if fourth.get("library_scope") is not None:
+            (workspace / LIBRARY_SCOPE_FILE).write_text(str(fourth["library_scope"]), encoding="utf-8")
+            text = cycle_four._before(text, "- `invocations.md`:", f"- `{LIBRARY_SCOPE_FILE}`: the host's record of where each entry of the published library has run, as a session that\n  prepares a task is given it.\n", what="the record of scope")
     (workspace / "task.md").write_text(text, encoding="utf-8")
     found = leaks(workspace, forbidden)
     if found:
@@ -3007,6 +3056,8 @@ def prepare_curator(
                                    "restored_answers": restored_answers, "revision_awaits_approval": revision_awaits_approval})
     if consolidation:
         told.update(consolidation_asked={task: sorted(runs) for task, runs in consolidation.items()})
+    if fourth is not None:
+        told.update(cycle_harness=4, fourth={key: value for key, value in fourth.items() if key != "library_scope"}, library_scope_given=fourth.get("library_scope") is not None)
     _private_json(session_dir / "handover.json", told)
     return told
 
@@ -3027,7 +3078,7 @@ PROPOSER_WALL_CLOCK_S = 2400.0
 CURATOR_WALL_CLOCK_S = 3600.0
 
 
-def run_role(where: Any, campaign: Mapping[str, Any], *, session: str, role: str, ledger: Any, estimate_tokens: int, wall_clock_s: float, home: Any = None, stop_margin_tokens: int = 0) -> dict[str, Any]:
+def run_role(where: Any, campaign: Mapping[str, Any], *, session: str, role: str, ledger: Any, estimate_tokens: int, wall_clock_s: float, home: Any = None, stop_margin_tokens: int = 0, account: str | None = None) -> dict[str, Any]:
     """Run the Proposer's or the Curator's session of ``session`` and take what it wrote. Returns the host's summary.
 
     The session is started with the texts its hand-over record names, with file tools only, in the development
@@ -3052,6 +3103,9 @@ def run_role(where: Any, campaign: Mapping[str, Any], *, session: str, role: str
             RoleRequest(
                 role=role, phase="development", prompt=handed["session_prompts"]["prompt"], system_prompt=handed["session_prompts"]["system"],
                 workspace=workspace, wall_clock_s=wall_clock_s, estimate_tokens=estimate_tokens, stop_margin_tokens=stop_margin_tokens,
+                # Framework 0.41.0: the account of the ledger the session is charged to, when it is not the campaign's own allowance
+                # (a registered diagnostic, or a scoped account that has no token ceiling).
+                **({} if account is None else {"diagnostic": account}),
             ),
             campaign=campaign, ledger=ledger, home=home,
         )

@@ -176,6 +176,15 @@ APPROVED_W0: Mapping[str, Any] = MappingProxyType(
                 "before_a_draw": "the_trigger_that_fired_is_recorded",
                 "a_formal_repeat_is_charged_to": "the_formal_plan",
             },
+            # Framework 0.41.0 (the user's instruction of 2026-12-03, PROJECT.md D97: "There is no new token ceiling for this
+            # scoped three-task pilot. The task, revision, trial and candidate limits above bound the work."): an account of
+            # its own on the same ledger. A session started under it is recorded with everything it used and charged to the
+            # account; the cumulative authorization, the working plan and the diagnostic reserve above are neither drawn on
+            # nor consulted for it. Every earlier charge stays as it is.
+            "scoped_accounts": [
+                {"name": "pilot-35", "date": "2026-12-03", "ceiling_tokens": None,
+                 "bounded_by": "three tasks; one initial program and up to three revisions; up to two questions of the Proposer and two revisions after them; zero to three candidates of the Curator with one repair"},
+            ],
             "counting": "cache_reads_excluded",
             "keep_full_usage": True,
             "covers": [
@@ -712,6 +721,22 @@ APPROVED_W0: Mapping[str, Any] = MappingProxyType(
                     'date': '2026-12-03',
                     'hours': 72,
                     'development_episodes': 4,
+                    'starts_at': 'earlier_of_first_actor_session_or_development_reset_after_readiness_checkpoint',
+                    'preparation_counts': False,
+                    'waiting_counts_once_started': True,
+                    'previous_clock_preserved': True,
+                    'charges_and_history_retained': True},
+                # The user's instruction of 2026-12-03 (about 18:50 CST, PROJECT.md D97): a pilot of three tasks that starts with an
+                # empty learned library, each task taken from an Actor's first working program through the Proposer's questions and
+                # the Curator's decision, registered apart from every earlier round. The development clock counts it as its
+                # thirty-fifth round. The user set no window and no token ceiling: the hours and the episodes are the operator's
+                # safety limits (per task: the first program and its revisions from one start, the trials of two questions with
+                # their retests, the matched runs of a candidate with one repair). Every earlier window and charge stays in the
+                # ledger as it is.
+                {   'round': 35,
+                    'date': '2026-12-03',
+                    'hours': 336,
+                    'development_episodes': 240,
                     'starts_at': 'earlier_of_first_actor_session_or_development_reset_after_readiness_checkpoint',
                     'preparation_counts': False,
                     'waiting_counts_once_started': True,

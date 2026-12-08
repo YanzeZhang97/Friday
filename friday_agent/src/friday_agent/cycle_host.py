@@ -71,6 +71,9 @@ def world_from_file(path: Path | str) -> Callable[[Mapping[str, Any]], Any]:
         module = importlib.util.module_from_spec(spec)
         sys.path.insert(0, str(Path(path).resolve().parent))
         spec.loader.exec_module(module)
+        if hasattr(module, "from_registration"):
+            # Framework 0.41.0: one adapter for every task of a pool, which reads from the registration which task it is.
+            return module.from_registration(registered)
         return module.SceneWorld({name: start["native_seed"] for name, start in registered["starts"]["development"].items()})
 
     return make
@@ -118,7 +121,7 @@ class Cycle(Curation):
             campaign=self.campaign(), actor=actor_harness(int(registered.get("actor_harness", 3))), operations=self.operations(), limits=registered["limits"],
             criteria=registered["scoring"]["criteria"], host=self.host_record_now(),
             quality=self.principles() is not None, scope=bool(registered.get("scope_comparison")),
-            **({"second": True, "requests": self.requests_limit()} if self.second else {}), **({"third": True} if self.third else {}),
+            **({"second": True, "requests": self.requests_limit()} if self.second else {}), **({"third": True} if self.third else {}), **({"fourth": True} if self.fourth else {}),
         )
 
     def open_cycle(self) -> dict[str, Any]:
@@ -134,6 +137,11 @@ class Cycle(Curation):
             "revised_since_curation": [], "revised_skills": [], "adaptations": 0, "curation": None, "verification": None, "candidate_awaiting_checks": False, "curation_closed": False,
             "open_session": None, "expectations": None, "questions": [], "refusals": [], "snapshots": {"start": {"library": start["published"], "part": start.get("part")}},
         }
+        if self.fourth:
+            # Framework 0.41.0: the book of the fourth version, and the registered start of the first program.
+            self.pilot_book(state)
+            if self.pilot_terms()["start"] not in registered["cases"][self.task]:
+                raise Refused(f"the start of the first program ({self.pilot_terms()['start']}) is no registered case of {self.task}")
         if registered.get("study"):
             # The user (PROJECT.md D73): "Start each new learning task with the most recently released library."
             latest = study_rules.library_for_the_next_task(self.boundaries(), initial=registered["study"]["initial_library"])
@@ -183,7 +191,11 @@ class Cycle(Curation):
     def next_step(self, state: Mapping[str, Any] | None = None) -> dict[str, Any]:
         state = self.load() if state is None else state
         if state.get("part") is None and not state.get("to_run"):
-            return {"step": "session", "role": "actor", "trigger": "new_task", "records": []}
+            first = ((state.get("pilot") or {}).get("first") or {}) if self.fourth else {}
+            if first.get("stopped"):
+                return {"step": "stop", "why": [first["stopped"]]}
+            refused = state.get("last_refused") or {}
+            return {"step": "session", "role": "actor", "trigger": "new_task", "records": [], **({"corrects": refused["session"]} if self.fourth and refused.get("trigger") == "new_task" else {})}
         return super().next_step(state)
 
     def new_task_prepare(self, session: str, corrects: str | None = None) -> dict[str, Any]:
@@ -194,16 +206,22 @@ class Cycle(Curation):
         task, label = registered["learning_task"], self.published_label(state)
         looks = registered["starts"]["development"]
         command = [
-            "--method", "friday", "--session", session, "--plan", task["plan"], "--observation", looks[sorted(looks)[0]]["look"], "--runs", str(len(registered["baseline"]["cases"])),
+            "--method", "friday", "--session", session, "--plan", task["plan"], "--observation", looks[self.pilot_terms()["start"] if self.fourth else sorted(looks)[0]]["look"], "--runs", str(len(registered["baseline"]["cases"])),
             "--allowance-tokens", str(registered["allowances_tokens"]["actor_new_task"]), "--repair-sessions", "1", "--package", label, "--constructed-starts",
             *self.harness_arguments(int(registered.get("actor_harness", 3)), task, label=label, state=state),
         ]
         if corrects:
             command += ["--corrects", corrects, "--refusals", str(self.cycle / "hand-overs" / f"{corrects}.refusals.json")]
+        if self.fourth:
+            step = self.next_step(state)
+            if step.get("trigger") != "new_task" or step.get("corrects") != corrects:
+                raise Refused(f"the fixed rule does not call for this preparation now: {step}")
+            command += self.pilot_actor_arguments(state, new_task=True, adaptation=False, corrects=corrects)
+            self.pilot_book(state)["first"]["corrected"] = corrects is not None
         done = self.transfer_command(*command)
         if done.returncode != 0:
             raise Refused(f"the preparation failed: {done.stdout[-800:]} {done.stderr[-1200:]}")
-        self.stop_on_leaks(session, self.sealed_words(), who="the Actor")
+        self.stop_on_leaks(session, [*self.sealed_words(), *(registered.get("words_no_actor_workspace_may_hold") or ())], who="the Actor")
         self.log().add("trigger", chosen_by="rule", role="actor", trigger="new_task", session=session, corrects=corrects, package=label, actor_harness=registered.get("actor_harness", 3))
         state["sessions"]["actor"].append(session)
         state["open_session"] = {"role": "actor", "session": session, "trigger": "new_task", "handed_runs": [], "package": label}
@@ -226,6 +244,12 @@ class Cycle(Curation):
             self.log().add("hand_over_refused", chosen_by="host", session=session, role="actor", refusals=refusals)
             state["open_session"] = None
             state["last_refused"] = {"role": "actor", "session": session, "trigger": "new_task"}
+            if self.fourth and self.pilot_book(state)["first"]["corrected"]:
+                # The first program and its one correction were refused by the static check: the task has no runnable submission.
+                first = self.pilot_book(state)["first"]
+                first["stopped"] = "the first program and its one correction were refused by the static check: the task has no runnable submission, and stops at the Actor's stage"
+                state.pop("last_refused", None)
+                self.log().add("first_program_stopped", chosen_by="rule", evidence=[], part=None, revisions=0, why=first["stopped"])
             self.save(state)
             return {"session": session, "refusals": refusals}
         registered_skills = sorted(self.declared(session))

@@ -90,6 +90,23 @@ session of your role and of every later session that is given the run. What you 
 """
 
 
+def by_rule_text() -> str:
+    """What every role is told where the evaluator answers about every development run by rule (framework 0.41.0), in the same words.
+
+    The user's instruction of 2026-12-03 (PROJECT.md D97): "As soon as one version completes the task and meets both
+    quality principles, freeze it". The host reads both principles for every development run, so a session is told
+    the answers about the runs it is given without asking. What an answer is, and what it does not tell, is what
+    :func:`request_text` says of it.
+    """
+    return f"""## What you are told of quality
+
+The user's two principles above are numbered 1 and 2. For every development run, the host's independent evaluator
+says of each principle one word from its own record of the run: `met`, `violated`, or `undetermined` when it could
+not tell. It tells no measurement, no threshold and no remedy, and a run that was not valid is not assessed. The
+answers about the runs a session is given are in `{ANSWERS_FILE}`. {YOURS}
+"""
+
+
 def request_refusals(handed: Any, *, runs: Sequence[str], limit: int, next_allowed: bool) -> list[str]:
     """Why the requests a session left cannot be taken, as texts about the file; empty when they can (or none was left)."""
     if handed is None:

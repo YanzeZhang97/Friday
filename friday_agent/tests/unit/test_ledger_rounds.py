@@ -551,8 +551,12 @@ def test_the_seventh_round_comes_after_the_sixth_and_the_twenty_fourth_is_the_la
     # continuation, and the last the campaign names. An Actor session or a reset opens it, as every round before the continuation.
     comparison = ledger.authorize_development_round(34, by="user", note="the user's decision of 2026-12-03 (D96): the comparison on a third task")
     assert (comparison["round"], comparison["hours"], comparison["episodes"], comparison["starts_at"]) == (34, 72, 4, "earlier_of_first_actor_session_or_development_reset_after_readiness_checkpoint")
+    ledger.declare_round_ready(by="B", note="n", checkpoint=("a",), framework_version="0.40.1")
+    ledger.start_development_reset("the one look of the comparison")
+    pilot = ledger.authorize_development_round(35, by="user", note="the user's instruction of 2026-12-03 (D97): a pilot of three tasks that starts with an empty learned library")
+    assert (pilot["round"], pilot["hours"], pilot["episodes"]) == (35, 336, 240)
     with pytest.raises(ValueError, match="does not name this round"):
-        ledger.authorize_development_round(35, by="user", note="n")
+        ledger.authorize_development_round(36, by="user", note="n")
 
 
 def test_a_round_the_campaign_names_that_is_not_run_is_entered_as_such_and_the_round_after_it_is_the_next(tmp_path):

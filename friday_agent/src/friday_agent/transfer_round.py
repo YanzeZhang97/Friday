@@ -155,9 +155,22 @@ EVIDENCE_DIR = "evidence"
 #      the files (:func:`friday_agent.adapter_record.consolidation_refusals`). And every text of the preparation of a
 #      task says in one sentence that a file of the library may hold functions that are no entry of the catalog, which
 #      code of the part may call (:data:`FUNCTIONS_SENTENCE`): it names none and recommends none.
-ACTOR_HARNESS_VERSIONS = (1, 2, 3, 4, 5, 6, 7)
+#   8: framework 0.41.0 (the user's instruction of 2026-12-03, PROJECT.md D97), with the fourth version of the cycle's
+#      harness: a sequence of tasks that starts with an empty learned library. Everything of version 7 as it is, and what
+#      that instruction changes (:func:`eighth_text`). The first run of a first program starts from the start the session
+#      is shown ("Let the Actor solve one instance"), and the text says what follows that run. A revision is told which
+#      revision it is of how many ("one initial program and up to three revisions, all from the same start"; "up to two
+#      revisions in total during this phase"). Before the last revision of a first program the session writes down the
+#      evidence behind its diagnosis, what it intends to change and what it expects to observe (`diagnosis.json`). The
+#      host's evaluator answers about both principles for every development run a session is given, without a request
+#      (:func:`friday_agent.quality_feedback.by_rule_text`). And `library_scope.md` says, by the host's own record,
+#      where each entry of the library has run. It names no entry apart from the others and recommends none.
+ACTOR_HARNESS_VERSIONS = (1, 2, 3, 4, 5, 6, 7, 8)
 # The version of the quality principles each version of the harness tells (:data:`friday_agent.quality_principles.VERSIONS`).
-PRINCIPLES_OF_HARNESS = {4: 1, 5: 2, 6: 2, 7: 2}
+PRINCIPLES_OF_HARNESS = {4: 1, 5: 2, 6: 2, 7: 2, 8: 2}
+DIAGNOSIS_FILE = "diagnosis.json"
+LIBRARY_SCOPE_FILE = "library_scope.md"
+PILOT_PHASES = ("first", "challenge")
 # Version 7: what the bullet on the library says after its sentence on the catalog. General: it names no function and no task.
 FUNCTIONS_SENTENCE = (
     "A file of the library may also define functions that are no entry of the catalog. The package and your\n"
@@ -174,6 +187,87 @@ def sixth_text(text: str) -> str:
 
     text = cycle_three._after_line(text, f"- `{EVIDENCE_DIR}/`: one digest", cycle_three.actor_given(EVIDENCE_DIR))
     return cycle_three.actor_expectations(text)
+
+
+def _swap(text: str, old: str, new: str) -> str:
+    """``text`` with its one ``old`` replaced; ``ValueError`` when it does not hold exactly one, so that a changed text is noticed."""
+    if text.count(old) != 1:
+        raise ValueError(f"version 8 of the Actor's harness changes a sentence the text holds {text.count(old)} times: {old[:70]!r}")
+    return text.replace(old, new)
+
+
+def diagnosis_text(evidence_dir: str = EVIDENCE_DIR) -> str:
+    """Version 8: what a session is asked before the last revision of a first program, in the user's terms."""
+    return f"""## Before this last revision
+
+This is the last revision this code is given from this start. Before you change the code, write
+`/work/out/{DIAGNOSIS_FILE}`, one JSON object:
+
+- `evidence`: the specific evidence behind your diagnosis, a list of at least one `{{"run": a run of
+  `{evidence_dir}/`, "steps": [the first and the last control step of a stretch of its record], "shows": what that
+  stretch shows}}`.
+- `diagnosis`: what you conclude went wrong, in a sentence or two.
+- `change`: what you intend to change.
+- `expect`: what the record of the changed code would show if your diagnosis is right.
+
+The host puts the file on record before the changed code runs.
+"""
+
+
+def eighth_text(text: str, *, pilot: Mapping[str, Any], second: bool, adaptation: bool) -> str:
+    """What version 8 of the Actor's harness changes in a text of version 7 (framework 0.41.0). Every change is of one sentence the text holds once.
+
+    ``pilot``: ``phase`` (``first``: until a version of the first program completes the task and meets both
+    principles from its one start; ``challenge``: after it), ``revision`` and ``revisions`` (which revision of how
+    many this session is; 0 for the session that writes the first program), ``diagnosis`` (the last revision of a
+    first program) and ``library_scope`` (whether `library_scope.md` is in the workspace).
+    """
+    import re
+
+    phase, number, limit = pilot["phase"], int(pilot["revision"]), int(pilot["revisions"])
+    if phase not in PILOT_PHASES:
+        raise ValueError(f"the phase of a session of version 8 is one of {PILOT_PHASES}")
+    text = _swap(text, "All the sessions of this preparation together may use ", "This session may use ")
+    if pilot.get("library_scope"):
+        text = _swap(text, f"- `{EXAMPLES_DIR}/`: `tools.py`, one example", f"- `{LIBRARY_SCOPE_FILE}`: for each entry the library holds beside the common file, where it has run so far, by the\n  host's own record of the runs. It is made the same way for every entry.\n- `{EXAMPLES_DIR}/`: `tools.py`, one example")
+    if not second:
+        text = _swap(text, "The runs that count start from other starts of the\nsame task: ", "The first run of what you hand over starts from this start. Later runs start from other starts of the\nsame task: ")
+        found = re.findall(r"3\. \*\*Run\.\*\* The frozen code runs once from each of \d+ starts of this task\. During an episode nothing calls you\n   or any other model\.", text)
+        if len(found) != 1:
+            raise ValueError("version 8 of the Actor's harness changes the sentence on the run of a first program, which the text does not hold once")
+        return text.replace(found[0], f"""3. **Run.** The frozen code runs once from the start you are shown. During an episode nothing calls you or any
+   other model.
+4. **What follows.** When that run completes the task and meets both requirements, the code stays as it is and is
+   then run from other starts and scenes of this task. When it does not, a session like this one is given the public
+   record of the run and what the host's evaluator answered about each requirement, and may revise the code. At most
+   {limit} revision(s) follow, each run from the same start.""")
+    text = _swap(
+        text,
+        "How a run met the\n  requirements is told where a session asked, and nowhere else.\n- `quality.md`: what the host's evaluator answered when a session asked whether a run met one of the user's two\n  principles; a run and a principle that are not listed were not asked about.",
+        "\n- `quality.md`: what the host's evaluator answered about each of these runs, for each of the user's two principles.",
+    )
+    if adaptation:
+        return text
+    if phase == "first":
+        later = re.findall(r"The runs that count start\nfrom other starts, and at some of them things may stand where they stood in none of those \d+\.", text)
+        if len(later) != 1:
+            raise ValueError("version 8 of the Actor's harness changes the sentence on the runs that follow a revision, which the text does not hold once")
+        text = text.replace(later[0], "Later runs start from other starts,\nand at some of them things may stand where they stood in none of these.")
+        told = (
+            f"No run of this code has yet both completed the task and met both requirements; `feedback.md` and `quality.md` say\nwhat held in each run. This is revision {number} of at most {limit}. What you hand over runs once from the same start as\n"
+            "those runs. When that run completes the task and meets both requirements, the code stays as it is and is then run\nfrom other starts and scenes of this task."
+        )
+    else:
+        told = (
+            f"A version of this code completed the task and met both requirements from its first start, and has since been run\nfrom other starts or scenes. This is revision {number} of at most {limit} after that. What you hand over is run again from\n"
+            "the starts of the runs you are given, the first start among them."
+        )
+    text = _swap(text, "\n\n## Requirements given by the user", f"\n\n{told}\n\n## Requirements given by the user")
+    if pilot.get("diagnosis"):
+        text = _swap(text, "## How what you hand over is used", diagnosis_text() + "\n## How what you hand over is used")
+    return text
+
+
 CATALOG_SENTENCE = "Inspect the supplied skill catalog, which may be empty, and decide which entries, if any, to register."
 GUARANTEE = "You receive no target-task execution feedback during preparation. Your submission will be frozen before its first scored run."
 QUALITY_BY_PHASE = (
@@ -717,6 +811,10 @@ def actor_harness(version: int) -> dict[str, Any]:
         fifth = {"fifth": True}
     if version >= 7:
         fifth["seventh"] = True
+    if version >= 8:
+        from friday_agent import quality_feedback
+
+        own["asking"] = quality_feedback.by_rule_text()
     new_task = friday_text(
         common=common_text(observation=("<file>",), guarantee=version >= 4, **values, **own), package_files=("<file>",), examples={"<task>": "<instruction>"}, notes=("<notes>",),
         perception="<perception>", harness=version,
@@ -732,6 +830,15 @@ def actor_harness(version: int) -> dict[str, Any]:
         )
 
     digest = lambda text: hashlib.sha256(text.encode("utf-8")).hexdigest()  # noqa: E731
+    if version >= 8:
+        # Version 8: the texts as a session of each kind reads them, on stand-in numbers.
+        seventh_revised = revised
+
+        def revised(**more: Any) -> str:  # noqa: F811 - the same texts, with what version 8 changes
+            adaptation = "adaptation" in more
+            return eighth_text(seventh_revised(**more), pilot={"phase": "first", "revision": 0, "revisions": 0, "diagnosis": not adaptation, "library_scope": True}, second=True, adaptation=adaptation)
+
+        new_task = eighth_text(new_task, pilot={"phase": "first", "revision": 0, "revisions": 0, "library_scope": True}, second=False, adaptation=False)
     told = {
         "version": version,
         "system": {"new_task": SYSTEM_4_NEW_TASK if version >= 4 else SYSTEM["friday"], "revision": SYSTEM_SECOND["friday"]},
@@ -762,6 +869,11 @@ def actor_harness(version: int) -> dict[str, Any]:
 
         told["functions_sentence"] = FUNCTIONS_SENTENCE.format(common=COMMON_FILE)
         told["adaptation_record"] = {"file": ADAPTATION_FILE, "statuses": list(LOCAL_STATUSES)}
+    if version >= 8:
+        told["challenge_revision_text_sha256"] = digest(eighth_text(seventh_revised(), pilot={"phase": "challenge", "revision": 0, "revisions": 0, "library_scope": True}, second=True, adaptation=False))
+        told["diagnosis"] = {"file": DIAGNOSIS_FILE, "text_sha256": digest(diagnosis_text())}
+        told["library_scope_file"] = LIBRARY_SCOPE_FILE
+        told["answers_about_quality"] = "by rule, for every development run a session is given"
     return told
 
 
@@ -955,8 +1067,13 @@ def prepare(
     quality_requests: int | None = None,
     quality_answers: str | None = None,
     trajectory_cache: Path | str | None = None,
+    pilot: Mapping[str, Any] | None = None,
 ) -> dict[str, Any]:
     """Write the workspace of one preparation session and the host's record of what it was handed.
+
+    ``pilot`` (version 8 of the Actor's harness, framework 0.41.0; :func:`eighth_text`): the phase of the session, which
+    revision of how many it is, whether it writes its diagnosis before the last revision, and, as ``library_scope``,
+    the text of `library_scope.md` (the host's record of where each entry of the library has run), when there is one.
 
     ``trajectory_cache`` (version 6 of the Actor's harness, framework 0.37.0): the host's directory of exported public
     records (:func:`friday_agent.cycle_three.export_runs`), from which a second preparation is given the whole record
@@ -1006,8 +1123,11 @@ def prepare(
     fifth = actor_harness >= 5 and method == "friday"
     sixth = actor_harness >= 6 and method == "friday" and second is not None
     seventh = actor_harness >= 7 and method == "friday"
+    eighth = actor_harness >= 8 and method == "friday"
     if fifth != (quality_requests is not None) or (quality_answers is not None and not fifth):
         raise ValueError("version 5 of the Actor's harness, and no other, says how many requests about quality a hand-over may make")
+    if eighth != (pilot is not None):
+        raise ValueError("version 8 of the Actor's harness, and no other, is told the phase of its session and which revision it is (`pilot`)")
     principles: bool | int = PRINCIPLES_OF_HARNESS[actor_harness] if fourth else False
     asking = None
     if fifth:
@@ -1017,6 +1137,11 @@ def prepare(
             runs="none yet: no run of this task is on record" if second is None else f"those of `{EVIDENCE_DIR}/`",
             next_runs="the runs the host makes with what you hand over, until a later session of your role is opened", limit=int(quality_requests),
         )
+    if eighth:
+        # Version 8: the evaluator answers about both principles for every development run, without a request.
+        if int(quality_requests) != 0:
+            raise ValueError("version 8 of the Actor's harness is told the answers about quality by rule: a hand-over makes no request (`quality_requests` 0)")
+        asking = quality_feedback.by_rule_text()
     if fourth and task_requirements:
         raise ValueError("version 4 of the Actor's harness tells the quality principles and the task's preferences: it is given no requirement line of a task's own")
     if preferences and not fourth:
@@ -1165,6 +1290,12 @@ def prepare(
         told.update(release=release, monitor_required=False, skill_model=False, hands_over=list(ASPIRE_OUT))
     if second is not None:
         text = as_second(text, runs_before=len(second["evidence"]))
+    if eighth:
+        scope_text = pilot.get("library_scope")
+        text = eighth_text(text, pilot={**pilot, "library_scope": scope_text is not None}, second=second is not None, adaptation=second is not None and second.get("adaptation") is not None)
+        if scope_text is not None:
+            (workspace / LIBRARY_SCOPE_FILE).write_text(scope_text, encoding="utf-8")
+        told["pilot"] = {"phase": pilot["phase"], "revision": int(pilot["revision"]), "revisions": int(pilot["revisions"]), "diagnosis": bool(pilot.get("diagnosis")), "library_scope": scope_text is not None}
     if fifth:
         told["quality_requests_at_a_hand_over"] = int(quality_requests)
     if sixth:
@@ -1243,6 +1374,10 @@ def main(arguments: list[str] | None = None) -> int:
     parser.add_argument("--trajectory-cache", type=Path, help="with --actor-harness 6, a second preparation: the host's directory of exported public records, by the name of each run")
     parser.add_argument("--quality-requests", type=int, help="with --actor-harness 5: how many requests about quality a hand-over may make")
     parser.add_argument("--quality-answers", type=Path, help="with --actor-harness 5, a second preparation: a text file with the answers on record about the runs the session is given")
+    parser.add_argument("--pilot-phase", choices=PILOT_PHASES, help="with --actor-harness 8: the phase of the session (a first program, or a revision after it first completed the task)")
+    parser.add_argument("--revision", help="with --actor-harness 8: K:N, which revision of how many this session is (0:N for the session that writes the first program)")
+    parser.add_argument("--diagnosis", action="store_true", help="with --actor-harness 8: the last revision of a first program, before which the session writes its diagnosis")
+    parser.add_argument("--library-scope", type=Path, help="with --actor-harness 8: a text file with the host's record of where each entry of the library has run")
     parser.add_argument("--package-of-examples", help="friday: the label of the package the examples were handed over with, when --package is another version of the library")
     options = parser.parse_args(arguments)
     campaign = load_campaign(options.campaign)
@@ -1372,6 +1507,10 @@ def main(arguments: list[str] | None = None) -> int:
         quality_requests=options.quality_requests,
         quality_answers=None if options.quality_answers is None else options.quality_answers.read_text(encoding="utf-8"),
         trajectory_cache=options.trajectory_cache,
+        pilot=None if options.pilot_phase is None else {
+            "phase": options.pilot_phase, "revision": int(options.revision.split(":")[0]), "revisions": int(options.revision.split(":")[1]), "diagnosis": options.diagnosis,
+            "library_scope": None if options.library_scope is None else options.library_scope.read_text(encoding="utf-8"),
+        },
     )
     print(json.dumps({key: told[key] for key in ("session", "method", "workspace", "hands_over")} | {"files": len(told["files"]), "bytes": sum(entry["bytes"] for entry in told["files"])}, indent=1))
     return 0

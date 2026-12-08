@@ -1276,6 +1276,12 @@ def case_start(host_only: Path, label: str, name: str, *, groups: Sequence[str])
         start.update(
             scene_variant=Path(situation["scene"]), scene_variant_sha256=situation["scene_sha256"], scene_variant_label=case["situation"]
         )
+        if Path(situation["scene"]).suffix == ".npy":
+            # Framework 0.41.0: a file of saved starts is restored by a plan that restores saved states, whatever the mode of the
+            # plan the case is run under. A task whose native starts are placed for a seed (``init_mode`` ``seeded``) can so be
+            # run from a start the host set up: the simulator is seeded with the case's seed and reset as for the native start,
+            # and the row of the file is restored after it. For a plan that restores saved states this changes nothing.
+            start["init_mode"] = "saved"
     if situation.get("perturbation") is not None:
         start.update(
             perturbation=Path(situation["perturbation"]),

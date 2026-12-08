@@ -350,6 +350,39 @@ FAMILY_PLANS = (
 )
 
 
+# Framework 0.41.0 (the user's instruction of 2026-12-03, PROJECT.md D97: "Borrow the LIBERO-90 task pool and native
+# initial-state setup used by ASPIRE. ... Use the development initial-state pool for learning and preserve seeds 1-50 for
+# sealed evaluation."). Every task of a pool has a look-only plan of its own, so that which of them a sequence of learning
+# tasks takes is its registration's and not the code's. The setup is the pinned release's own for this benchmark
+# (`.claude/skills/iterative-debugging/SKILL.md`): things are placed for a seed (``init_mode`` ``seeded``), the seeds
+# 51 to 65 are the development starts, 66 to 80 a pool the release keeps for a check on unseen starts, and 1 to 50 the
+# held-out ones, which no plan of a pool starts from. The plan of a task starts from the first development seed.
+POOLS: Mapping[str, Mapping[str, Any]] = {
+    "libero_90": {"prefix": "l90", "init_mode": "seeded", "development_seeds": (51, 65), "unseen_check_seeds": (66, 80), "held_out_seeds": (1, 50)},
+}
+
+
+def pool_tasks(suite: str) -> list[tuple[int, str]]:
+    """The tasks of a pool, each with its number: the benchmark's own definition files of the suite, in the order of their names.
+
+    That order is the order of the benchmark's own list of the suite (the host's check of a sequence compares the two
+    through upstream's registry before anything is drawn). Empty when the checkout holds no such suite.
+    """
+    if suite not in POOLS:
+        raise ValueError(f"{suite} is no registered pool of tasks")
+    directory = aspire_root() / "third_party" / "LIBERO-PRO" / "libero" / "libero" / "bddl_files" / suite
+    return list(enumerate(sorted(path.stem for path in directory.glob("*.bddl")))) if directory.is_dir() else []
+
+
+def pool_plan_name(suite: str, task_id: int) -> str:
+    return f"{POOLS[suite]['prefix']}-{int(task_id):02d}"
+
+
+def pool_seeds(suite: str, group: str = "development_seeds") -> tuple[int, ...]:
+    first, last = POOLS[suite][group]
+    return tuple(range(first, last + 1))
+
+
 HOST_PLANS_VARIABLE = "FRIDAY_HOST_PLANS"
 
 
@@ -540,6 +573,15 @@ def plans() -> dict[str, EpisodePlan]:
         ),
     )
     told = {plan.name: plan for plan in listed}
+    for suite, pool in POOLS.items():
+        # Framework 0.41.0: the look-only plan of every task of a pool, from its first development seed.
+        for task_id, task_name in pool_tasks(suite):
+            name = pool_plan_name(suite, task_id)
+            told[name] = EpisodePlan(
+                name=name, purpose="development_collection", suite=suite, task_id=task_id, task_name=task_name, init_mode=pool["init_mode"], seed=pool["development_seeds"][0],
+                program=own / "look_only.py", program_sha256="b590c1ecb0cb74a212d8e6742bd5fdad12173a878334885187a39f5734c32495", step_budget=2000, wall_clock_s=1800.0,
+                note=f"a task of the pool {suite} (framework 0.41.0), placed for the first development seed of the pool: the operator's look-only program, collection_only, nothing attempted",
+            )
     return {**told, **_host_plans(told)}
 
 

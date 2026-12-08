@@ -169,6 +169,15 @@ budget:
     a_diagnostic_registers: [trigger, question, allowance_tokens]
     before_a_draw: the_trigger_that_fired_is_recorded
     a_formal_repeat_is_charged_to: the_formal_plan
+  # Framework 0.41.0 (the user's instruction of 2026-12-03, PROJECT.md D97: "There is no new token ceiling for this scoped
+  # three-task pilot. The task, revision, trial and candidate limits above bound the work."): an account of its own on the
+  # same ledger. A session started under it is recorded with everything it used and charged to the account; the cumulative
+  # authorization, the working plan and the diagnostic reserve above are neither drawn on nor consulted for it.
+  scoped_accounts:
+    - name: pilot-35
+      date: "2026-12-03"
+      ceiling_tokens: null
+      bounded_by: "three tasks; one initial program and up to three revisions; up to two questions of the Proposer and two revisions after them; zero to three candidates of the Curator with one repair"
   counting: cache_reads_excluded   # the convention of plan v0.8.1
   keep_full_usage: true            # complete usage records are kept beside the counted number
   covers: [rehearsal, offline_analysis, revisions, all_experimental_roles, subcalls, retries, final_report]
@@ -668,6 +677,19 @@ development_clock:
       date: '2026-12-03'
       hours: 72
       development_episodes: 4
+      starts_at: earlier_of_first_actor_session_or_development_reset_after_readiness_checkpoint
+      preparation_counts: false
+      waiting_counts_once_started: true
+      previous_clock_preserved: true
+      charges_and_history_retained: true
+    # The user's instruction of 2026-12-03 (about 18:50 CST, PROJECT.md D97): a pilot of three tasks that starts with an empty
+    # learned library, registered apart from every earlier round. The development clock counts it as its thirty-fifth
+    # round. The user set no window and no token ceiling: the hours and the episodes are the operator's safety limits.
+    # Every earlier window and charge stays in the ledger as it is.
+    - round: 35
+      date: '2026-12-03'
+      hours: 336
+      development_episodes: 240
       starts_at: earlier_of_first_actor_session_or_development_reset_after_readiness_checkpoint
       preparation_counts: false
       waiting_counts_once_started: true

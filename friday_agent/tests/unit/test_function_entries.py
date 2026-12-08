@@ -377,7 +377,7 @@ def test_a_session_is_stopped_while_the_registered_safety_is_left_of_what_formal
 
     def margin(room, **registered):
         made = cycle_on(tmp_path / f"m{room}-{len(registered)}", registered={"allowances_tokens": {"actor": 700_000, "curator_return": 700_000}}, terms=registered or None)
-        made.ledger = lambda: SimpleNamespace(room_tokens=lambda: room)
+        made.ledger = lambda: SimpleNamespace(room_tokens=lambda account=None: room, scopes={})
         return made.stop_margin("curator_return")
 
     # while more than the safety is left beside the allowance, a session may use its allowance, as before
