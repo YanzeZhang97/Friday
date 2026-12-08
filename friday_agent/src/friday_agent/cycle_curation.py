@@ -940,7 +940,9 @@ class Curation(Core):
         known = {key: {"open": not entry.get("withdrawn"), "callable": entry.get("callable")} for key, entry in entries.items() if entry["task"] != self.task}
         names_now = sorted({*skill_package.shared_entries(candidate_dir), *library.package_functions(candidate_dir)})
         round_ = book.get("round")
-        frozen = None if (first_of_round or round_ is None) else {"names": round_["names"], "ranking": round_["ranking_as_handed"]}
+        # Framework 0.42.4: with the names and the ranking, the note each candidate of the round was put forward from.
+        frozen = None if (first_of_round or round_ is None) else {"names": round_["names"], "ranking": round_["ranking_as_handed"],
+                                                                  "from_notes": {entry["name"]: entry["from_note"] for entry in entries.values() if entry["task"] == self.task and entry.get("from_note")}}
         refusals = cycle_four.candidates_refusals(handed, records=opened["records"], callable_names=names_now, known=known, limit=self.pilot_terms()["candidates"], frozen=frozen,
                                                   **({"late": True, "notes": [note["id"] for note in frontier["notes"] if not note.get("nominated_as")]} if late else {}))
         if refusals:

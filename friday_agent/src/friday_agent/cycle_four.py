@@ -407,6 +407,10 @@ def candidates_refusals(handed: Any, *, records: Sequence[str], callable_names: 
     ``late`` (framework 0.42.2): a hand-over after the first of a round may add, after the candidates the first froze,
     ideas without code; the first hand-over of a round may put forward one of ``notes`` (the IDs of the dated notes
     that are not yet put forward) with ``from_note``, and may name the code of an earlier idea in ``implements``.
+
+    Framework 0.42.4: a candidate the first hand-over put forward from a note is repeated in a later hand-over as it
+    was, with its ``from_note`` (``frozen["from_notes"]``, by name). 0.42.2 and 0.42.3 refused it there, although the
+    same check holds the candidates of a round to what the first hand-over froze.
     """
     if not isinstance(handed, Mapping):
         return []
@@ -432,7 +436,12 @@ def candidates_refusals(handed: Any, *, records: Sequence[str], callable_names: 
             found += [f"{name}: `records` names `{run}`, which is no run you were given" for run in named if run not in records]
         if "callable" not in item or not (item["callable"] is None or item["callable"] in callable_names):
             found.append(f"{name}: `callable` is the name of a function or of a skill of `/work/out/package/`, or null for an idea without code")
-        if "from_note" in item and (not late or frozen is not None or item["from_note"] not in notes or [other.get("from_note") for other in listed].count(item["from_note"]) != 1):
+        if "from_note" in item and frozen is not None and late and index < len(listed) - len(added):
+            # A candidate of the round, repeated: it carries the note the first hand-over put it forward from, or no word of it.
+            was = (frozen.get("from_notes") or {}).get(item.get("name"))
+            if item["from_note"] != was:
+                found.append(f"{name}: `from_note` stays as your first hand-over of this round gave it" + (f" (`{was}`)" if was else ": it named none"))
+        elif "from_note" in item and (not late or frozen is not None or item["from_note"] not in notes or [other.get("from_note") for other in listed].count(item["from_note"]) != 1):
             found.append(f"{name}: `from_note` is the ID of a dated note of `{FRONTIER_FILE}` that has not been put forward, named once, in the first hand-over of a round: {sorted(notes)}")
     found += [f"candidate {len(listed) - len(added) + index + 1}: a candidate added after the first hand-over of a round is an idea without code (`\"callable\": null`)" for index, item in enumerate(added) if item.get("callable") is not None]
     given = handed.get("implements")

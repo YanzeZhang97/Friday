@@ -550,3 +550,19 @@ def test_a_narrowing_is_told_with_the_entry_of_the_frontier_it_is_about():
              "narrowings": [{"task": "t03", "session": "0303", "restriction": "Trust its report only after the hand has settled.", "shows": "executed_not_verified", "records": ["x1", "x2"]}]}
     text = cycle_four.frontier_text({"t01-c1": entry}, languages={"t01": "x"})
     assert "- narrowed by a claim of scope after `t03` (session 0303): Trust its report only after the hand has settled. The records it rests on: `x1`, `x2`." in text
+
+
+# ----------------------------------------------------------------------------------- framework 0.42.4: a candidate put forward from a note, repeated
+def test_a_candidate_put_forward_from_a_note_is_repeated_as_it_was_in_a_later_hand_over_of_its_round():
+    first = _handed(candidates=[_candidate("from-a-note", **{"from_note": "t01-n1"})], ranking=["from-a-note"])
+    check = lambda handed, **more: cycle_four.candidates_refusals(handed, records=["r1"], callable_names=["hold_steady"], known={}, late=True, **more)  # noqa: E731
+    assert check(first, notes=["t01-n1"]) == []                                      # the first hand-over of the round: the note is open
+    frozen = {"names": ["from-a-note"], "ranking": ["from-a-note"], "from_notes": {"from-a-note": "t01-n1"}}
+    assert check(first, frozen=frozen, notes=[]) == []                               # a return repeats it as it was: the note is put forward by now, and that is no refusal
+    assert check(_handed(candidates=[_candidate("from-a-note")], ranking=["from-a-note"]), frozen=frozen, notes=[]) == []      # or says no word of the note
+    assert any("stays as your first hand-over of this round gave it (`t01-n1`)" in line for line in check(_handed(candidates=[_candidate("from-a-note", **{"from_note": "t01-n2"})], ranking=["from-a-note"]), frozen=frozen, notes=["t01-n2"]))
+    plain = {"names": ["steady-hold", "rest-check"], "ranking": ["steady-hold"], "from_notes": {}}
+    assert any("it named none" in line for line in check(_handed(candidates=[_candidate(**{"from_note": "t01-n1"}), _candidate("rest-check", kind="check", callable=None)]), frozen=plain, notes=["t01-n1"]))
+    # An idea added after the first hand-over of a round is put forward from no note: a note is put forward in a first hand-over.
+    later = _handed(candidates=[_candidate("from-a-note", **{"from_note": "t01-n1"}), _candidate("added-late", callable=None, **{"from_note": "t01-n2"})], ranking=["from-a-note"])
+    assert any("in the first hand-over of a round" in line for line in check(later, frozen=frozen, notes=["t01-n2"]))

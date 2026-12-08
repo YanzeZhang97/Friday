@@ -1771,8 +1771,14 @@ functions. A record shows of a function whether the same code ran
 narrowed by a claim alone is listed as ``narrowed``, and the claim is kept
 with its entry of the frontier.
 
+Version 0.42.4 (2026-12-04) corrects one defect of 0.42.2 (PROJECT.md D101):
+a hand-over after the first of a round was refused when it repeated, as it
+was, a candidate the first hand-over had put forward from a dated note. The
+note it came from is frozen with the candidate
+(:func:`friday_agent.cycle_four.candidates_refusals`, ``frozen["from_notes"]``).
+
 """
 
-FRAMEWORK_VERSION = "0.42.3"
+FRAMEWORK_VERSION = "0.42.4"
 
 __all__ = ["FRAMEWORK_VERSION"]
