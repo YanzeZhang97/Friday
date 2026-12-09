@@ -8,6 +8,7 @@ the Actor's harness). What 0.31.0 adds is tested in `test_cycle_rules.py`."""
 
 from __future__ import annotations
 
+import hashlib
 import json
 from pathlib import Path
 
@@ -281,6 +282,33 @@ def test_the_runs_of_trials_are_handed_on_under_names_of_the_host_and_none_of_th
     assert learning_cycle.leaks(work, words) == ["evidence/d02.json: 'the place is fixed relative to the plate'"]
     (work / "observation" / "cheese-in-the-way.txt").write_text("a look")
     assert "observation/cheese-in-the-way.txt (its name): 'cheese-in-the-way'" in learning_cycle.leaks(work, words)
+
+
+def test_a_copy_of_what_the_role_wrote_itself_is_not_looked_into_and_its_name_still_is(tmp_path):
+    """Framework 0.46.1: a file that is a copy, to the byte, of what the role of the workspace handed over is no leak of another role's words.
+
+    The first task of the sequence of round 40: a Proposer that was given the frozen program put a question of the
+    Actor's ``expectations.json`` into its proposal, word for word, and the Actor's own file was then taken for a
+    leak of the proposal (the sentence here is made up).
+    """
+    sentence = "Does an episode count as complete when the lid is shut at the end?"
+    own = json.dumps({"questions": [sentence]}).encode()
+    work = tmp_path / "work"
+    for folder in ("previous", "out"):
+        (work / folder).mkdir(parents=True)
+        (work / folder / "expectations.json").write_bytes(own)
+    digest = hashlib.sha256(own).hexdigest()
+
+    # Without the digests the sentence is found where it stands, as before.
+    assert learning_cycle.leaks(work, [sentence]) == [f"out/expectations.json: {sentence!r}", f"previous/expectations.json: {sentence!r}"]
+    assert learning_cycle.leaks(work, [sentence], but=[digest]) == []
+    # The same words in a file the host wrote, or in a file that is no longer the copy, are found.
+    (work / "feedback.md").write_text(f"- {sentence}\n")
+    (work / "out" / "expectations.json").write_bytes(own + b"\n")
+    assert learning_cycle.leaks(work, [sentence], but=[digest]) == [f"feedback.md: {sentence!r}", f"out/expectations.json: {sentence!r}"]
+    # The name of a file is looked at whatever the file holds.
+    (work / "previous" / "expectations.json").rename(work / "previous" / "cheese-in-the-way.json")
+    assert learning_cycle.leaks(work, ["cheese-in-the-way"], but=[digest]) == ["previous/cheese-in-the-way.json (its name): 'cheese-in-the-way'"]
 
 
 # ---------------------------------------------------------------------------------- the Actor's harness

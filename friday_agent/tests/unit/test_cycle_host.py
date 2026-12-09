@@ -1035,3 +1035,64 @@ def test_the_regression_cases_of_a_publication_are_under_one_label_or_from_the_c
     assert comparisons({"tasks": {"drawer": ["g1"]}, "cases": None}, "catalog")[1:] == [{"kind": "regression", "task": "drawer", "start": "g1", "cases": "dev-drawer", "how": "episode"}]
     with pytest.raises(Refused, match="names a label for the task `nowhere`"):
         comparisons({"tasks": {"drawer": ["v-one"]}, "cases": {"nowhere": "validation"}}, "unknown")
+
+
+# ----------------------------------------------------------------------------- the words of another role in the Actor's own file (0.46.1)
+def test_the_actors_own_file_is_no_leak_of_a_proposal_that_quotes_it(tmp_path):
+    """Framework 0.46.1: the words of another role may be in no file of an Actor's workspace but a copy of what the Actor handed over.
+
+    The first task of the sequence of round 40. The Proposer of a cycle of the fifth version is given the frozen
+    program; one put a question of the Actor's ``expectations.json`` into its proposal word for word, and the
+    preparation of the revision after that proposal's trials was refused for the Actor's own file (the sentence
+    here is made up). What is sealed is looked for in every file as before.
+    """
+    from friday_agent import development
+
+    made = cycle(tmp_path)
+    sentence = "Does an episode count as complete when the lid is shut at the end but the monitor did not declare it?"
+    state = {"sessions": {"actor": ["0001", "0002"], "proposer": ["0003"], "curator": []}}
+    handed = made.out_dir("0002")
+    handed.mkdir(parents=True)
+    (handed / "expectations.json").write_text(json.dumps({"questions": [sentence]}))
+    (handed / "program.py").write_text("def run(model, options):\n    return None\n")
+    own = made.handed_over_by_the_actor(state, "0002")
+    assert len(own) == 2 and own == made.handed_over_by_the_actor(state)       # a session that handed nothing over adds nothing; the part is one of the sessions
+    earlier = made.out_dir("0900")
+    earlier.mkdir(parents=True)
+    (earlier / "notes.md").write_text("the part of an earlier cycle\n")
+    assert len(made.handed_over_by_the_actor(state, "0900")) == 3             # the part a session is opened for, of whichever cycle
+
+    def workspace(session: str) -> Path:
+        work = development._workspace(made.where(), session)
+        for folder in ("previous", "out"):
+            (work / folder).mkdir(parents=True)
+            for path in handed.iterdir():
+                (work / folder / path.name).write_bytes(path.read_bytes())
+        (made.dev / session).mkdir(parents=True, exist_ok=True)
+        return work
+
+    # The Proposer put the Actor's sentence into its proposal: the copies of the Actor's own file are no leak of it.
+    work = workspace("0004")
+    made.stop_on_leaks("0004", ["the sealed goal"], who="the Actor", others=[sentence], own=own)
+    assert work.is_dir() and not (made.cycle / "cycle.jsonl").exists()
+    # As 0.46.0 read it, and as a caller that names no file of the role still does: the same workspace is refused, and removed.
+    with pytest.raises(Refused, match="previous/expectations.json"):
+        made.stop_on_leaks("0004", [], who="the Actor", others=[sentence])
+    assert not work.exists() and not (made.dev / "0004").exists()
+    # The sentence in a file the host wrote is a leak, whoever wrote the sentence first.
+    work = workspace("0005")
+    (work / "feedback.md").write_text(f"- {sentence}\n")
+    with pytest.raises(Refused, match="feedback.md"):
+        made.stop_on_leaks("0005", [], who="the Actor", others=[sentence], own=own)
+    assert not work.exists()
+    # A file that is no longer the copy is looked into.
+    work = workspace("0006")
+    (work / "out" / "expectations.json").write_text(json.dumps({"questions": [sentence, "another"]}))
+    with pytest.raises(Refused, match="out/expectations.json"):
+        made.stop_on_leaks("0006", [], who="the Actor", others=[sentence], own=own)
+    # What is sealed is looked for in every file, the Actor's own copies too.
+    workspace("0007")
+    with pytest.raises(Refused, match="previous/expectations.json"):
+        made.stop_on_leaks("0007", ["count as complete"], who="the Actor", others=[sentence], own=own)
+    refused = [entry for entry in made.log().entries() if entry["step"] == "launch_refused"]
+    assert [entry["session"] for entry in refused] == ["0004", "0005", "0006", "0007"]

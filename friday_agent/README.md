@@ -8398,6 +8398,67 @@ records: "Please record compatibility and behavioral evidence separately. A comp
 behavior marked unverified, so a later Actor can decide whether to try it." Both are what this version does under the term, and
 nothing of it was changed for the commit.
 
+## An Actor's own file is no leak of a proposal that quotes it, 2026-12-08 (framework 0.46.1, uncommitted)
+
+One fault of the host, found by the first task of the three-task loop of round 40 when it reached the Actor's revision after the
+Proposer's trials (PROJECT.md D119 and D120; `docs/agents/agent-b.md` B-0208). The user decided on 2026-12-08 (read 10:42 CST),
+asked with four options, to adopt the correction as 0.46.1 in the middle of the loop ("Adopt fix as 0.46.1 (Recommended)"): the
+tested candidate is frozen beside 0.46.0, an addendum of each registration names the new digest of the host's logic, and what ran
+on 0.46.0 stays as it was recorded.
+
+- **The fault.** Before a session of the Actor starts, `Core.stop_on_leaks` searches its workspace for the words of the other
+  roles: the question, the explanations, the expectations, the reason and the trial names of every proposal of the cycle
+  (`learning_cycle.proposal_words`), and why another role asked about quality. A text is found wherever it stands, in any
+  file. Since 0.43.1 a Proposer of the fifth version is given the frozen program of the task with its declaration and its
+  expectations. One Proposer session put a question the Actor had written in its own `expectations.json` into its proposal,
+  word for word, among the questions no scene could ask. The Actor's revision after the trials of the next proposal is given
+  the files of its own program (`previous/`); the search found the sentence in `previous/expectations.json`, removed the
+  workspace and refused the preparation (`launch_refused`). It would have refused every time: both texts are on record. Nothing
+  ran and nothing was counted, and the state of the cycle did not change. No earlier cycle met this: a text is found only when
+  a whole field of a proposal stands in a file of the workspace, and no Proposer had copied a whole sentence of an Actor's
+  before.
+- **The correction.** The words of another role are looked for in every file of an Actor's workspace but a copy, to the byte,
+  of a file the Actor handed over itself: `Core.handed_over_by_the_actor` gives the SHA-256 of every file the Actor's sessions
+  of the cycle handed over and of the files of the part the session is opened for (which may be of an earlier cycle), and
+  `learning_cycle.leaks` takes them as `but`. Such a file was written before the proposal and tells the Actor nothing it did
+  not write. The exemption is by file, not by text: the same sentence in a file the host writes, or in a file that differs
+  from the Actor's by one byte, is found as before, and so is the name of every file. What is sealed, and what a registration
+  keeps from every Actor's workspace, is looked for in every file, the Actor's own included (`forbidden`); only the words of
+  other roles go the new way (`others`, `own`). A caller that names no file of the role is answered as before.
+- **What did not change.** No text of any role, no tool, no scoring, no evaluator, no verdict, no rule by which a candidate is
+  verified, and nothing an episode runs. The search of a Proposer's or a Curator's workspace is what it was.
+
+Checks, all on the CPU, with no model session and no episode: two unit tests (`tests/unit/test_learning_cycle.py`,
+`tests/unit/test_cycle_host.py`: the copy is passed, the same words elsewhere and a changed copy are found, a sealed word in the
+copy is found, the name is looked at); the whole suite in a clean environment, 5292 passed and 1 skipped (2026-12-08 06:24:46 to
+06:31:30 CST; the skipped test asks for the client on the path and passes with it), ruff clean on the changed files; the files of
+the refused case read without writing the run root: as 0.46.0 reads them the one hit the driver refused for, by this version
+none, and the same sentence in a file of the host is found; and a rehearsal of the refused step on a scratch copy of the records
+it reads (copies only, no link into the run root), by the operator's own launcher with the run root, the ledger and the
+configuration directory overridden: the frozen 0.46.0 gives the refusal of the real root word for word, this tree with a scratch
+addendum prepares the session, and the real run root was not written. Not run: the CPU acceptance walks of 0.45.0 and 0.46.0.
+Their fixtures link the public record of a look-only reset of 2026-11-28, which is no longer in the run root's public directory
+(it is in the trajectory archive, `docs/trajectory-archive/episodes-2026-11-30.csv`); the parts of that chain that need no walk
+passed on this tree. The user was told so when asked. One thing is left as it is: the reasons of quality requests are searched
+for in a Proposer's and a Curator's workspace in every file, so a role's own sentence that another role repeated word for word in
+such a reason could be taken for a leak there; no cycle has met it.
+
+**Dated note, 2026-12-08 (the frozen copy, and the loop).** The sources, tests and configuration were copied to the host-side
+snapshot `framework-0.46.1-own-words` and to a read-only run tree (10:43:18 CST), with the tree as the checks ran on it. The
+operator's environment of round 40 names that run tree from then on; an arm frozen under 0.46.0 runs from the tree of 0.46.0, as
+the operator's episode launcher has done since round 39. The first addendum of the sequence's registration and of the first
+task's cycle names the new digest (10:43:57 CST); the refused step was then taken (10:44 CST). Not committed: the user has not
+asked for a commit of it.
+
+**Dated note, 2026-12-09 (the commit).** The three-task loop of round 40 ended on this version (2026-12-08 23:52:56 CST). The user
+read the report and answered (2026-12-09, read 01:04 CST; registered in PROJECT.md as D122 with the commit that follows the
+records of the round): "Commit Round 40 locally. Commit frozen framework 0.46.1 and the Round 40 records in separate local commits.
+Keep host-only evaluation data in its existing location. Put the deployment changes in a subsequent commit so we can identify both
+the version that ran Round 40 and the version tested for migration." The version is committed locally as the earlier ones were:
+`friday_agent/{src,tests,configs,pyproject.toml}` file for file from its host-side snapshot (the snapshot checked against its
+digests, the working tree and the committed files checked against the same list), with this file as it stands. The title above
+keeps the word "uncommitted" as it was written. Nothing of the version was changed for the commit.
+
 ## Operating a round: what an operator needs (as of 0.10.0, 2026-11-15)
 
 Written so that a second operator can continue the work (the user's word of 2026-11-15: Agent B
@@ -9015,6 +9076,17 @@ is listed here. Numbers are kept so that earlier references stay readable.
     not exist, a wrong type or a missing key is still found at the call, in the episode; a program is
     documented but not checked; the language is upstream's and was not widened (`isinstance` is still
     not given).
+
+15. **A monitor's own top-level name `result` is replaced by the loader -- found 2026-12-08, not corrected in 0.46.1.**
+    `isolation.loading.load_monitor_function` runs a monitor's source with the line `result = monitor` after it, because
+    upstream's executor returns the value of that name. The line takes effect before the monitor is ever called, so a
+    function, a variable or a class the source itself binds to the top-level name `result` is the monitor function from then
+    on. No text a role reads says the name is taken, and the static check of a hand-over (four positional arguments) does not
+    see it. Met once, in the first run of the first task of round 40: a monitor's helper of that name was called with five
+    arguments, every check raised `TypeError`, and the monitor never judged; the Actor found it in the public record of the
+    run and removed the helper in its next revision. Of 207 hand-overs of an Actor on the host that is the only monitor with
+    the name. A program is not affected (its entry point is called before the name is bound). Left for the next version by
+    the user's choice of 2026-12-08 among four options.
 
 ## Not in this version
 

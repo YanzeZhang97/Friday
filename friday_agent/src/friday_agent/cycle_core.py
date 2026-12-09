@@ -2353,7 +2353,11 @@ echo "$(date '+%T') {name} done"
             # Framework 0.43.0: a run of a Curator's check is handed to a revision under the host's name for it. The name the run
             # has on the host, and the name of the check, say what the Curator was verifying: neither is in the workspace.
             own_words = sorted({name for run in handed_runs if state["runs"][run]["kind"] == "check" for name in (run, *[check for check, result in ((state.get("curation") or {}).get("results") or {}).items() if any(item.get("name") == run for item in result.get("runs") or ())])})
-        self.stop_on_leaks(session, [*self.proposal_texts(state), *self.request_words(but="actor"), *self.sealed_words(), *(self.reg().get("words_no_actor_workspace_may_hold") or ()), *own_words], who="the Actor")
+        # Framework 0.46.1: the words of another role may be in no file of the workspace but a copy, to the byte, of a file the Actor
+        # itself handed over. A Proposer is given the frozen program and may put a sentence of the Actor's own into its proposal; the
+        # Actor's file was then taken for a leak of the proposal, and no revision after that proposal's trials could be prepared.
+        self.stop_on_leaks(session, [*self.sealed_words(), *(self.reg().get("words_no_actor_workspace_may_hold") or ()), *own_words], who="the Actor",
+                           others=[*self.proposal_texts(state), *self.request_words(but="actor")], own=self.handed_over_by_the_actor(state, part))
         self.log().add("trigger", chosen_by="rule", evidence=handed_runs, role="actor", trigger=step["trigger"], session=session, corrects=corrects, package=label, actor_harness=harness, **({"task": name, "part": part, "looks": sorted(looks)} if self.second else {}),
                        **({"called_by": [run for run in handed_runs if run in said and "beside" not in said[run]], "handed_as": dict(names),
                            "kept_beside_for_comparison": {run: told["beside"] for run, told in said.items() if "beside" in told}} if said else {}))
@@ -2461,15 +2465,35 @@ echo "$(date '+%T') {name} done"
             told += ["--unavailable-tools", str(path)]
         return told
 
-    def stop_on_leaks(self, session: str, forbidden: Sequence[str], *, who: str, outside: Sequence[str] = (), allowed_below: str = "package/") -> None:
+    def handed_over_by_the_actor(self, state: Mapping[str, Any], part: str | None = None) -> list[str]:
+        """The SHA-256 of every file the Actor's sessions of this cycle handed over, and of the files of ``part`` (framework 0.46.1).
+
+        What the Actor wrote itself: a copy of such a file in a workspace of the Actor tells it nothing of another role,
+        whatever another role wrote afterwards (:meth:`stop_on_leaks`). ``part``: the session whose hand-over a session
+        is opened for, which may be of an earlier cycle.
+        """
+        sessions = {*((state.get("sessions") or {}).get("actor") or ()), *([part] if part else [])}
+        found: set[str] = set()
+        for session in sorted(sessions):
+            directory = self.out_dir(str(session))
+            if directory.is_dir():
+                found |= {hashlib.sha256(path.read_bytes()).hexdigest() for path in directory.rglob("*") if path.is_file()}
+        return sorted(found)
+
+    def stop_on_leaks(self, session: str, forbidden: Sequence[str], *, who: str, outside: Sequence[str] = (), allowed_below: str = "package/",
+                      others: Sequence[str] = (), own: Sequence[str] = ()) -> None:
         """Scan the workspace of a prepared session; on a hit remove it and what the host recorded of it, and refuse.
 
         ``forbidden`` may be in no file; ``outside`` may be in no file except those below ``allowed_below`` (the
         released package may cite the names of the records its claims rest on; no record itself is in a workspace).
+        ``others`` (framework 0.46.1): the words of other roles, which may be in no file but a copy, to the byte, of
+        a file the role of the workspace handed over itself (``own``: the SHA-256 of each such file). Without ``own``
+        they are looked for in every file, as ``forbidden`` is.
         """
         workspace = development._workspace(self.where(), session)
         found = learning_cycle.leaks(workspace, forbidden)
         found += [hit for hit in learning_cycle.leaks(workspace, outside) if not hit.startswith(allowed_below)]
+        found += learning_cycle.leaks(workspace, others, but=own)
         if found:
             shutil.rmtree(workspace)
             shutil.rmtree(self.dev / session, ignore_errors=True)

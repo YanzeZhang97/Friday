@@ -942,19 +942,25 @@ def proposal_words(proposal: Mapping[str, Any]) -> list[str]:
     return sorted({text.strip() for text in words if isinstance(text, str) and len(text.strip()) >= 4})
 
 
-def leaks(workspace: Path | str, forbidden: Sequence[str]) -> list[str]:
+def leaks(workspace: Path | str, forbidden: Sequence[str], *, but: Sequence[str] = ()) -> list[str]:
     """The files of a workspace that hold one of the ``forbidden`` texts, with the text found. Read as bytes.
 
     The check before a session starts: of an Actor's workspace against the words of the Proposer
     (:func:`proposal_words`), and of every role's workspace against what is sealed (the follow-up goal, the names
     only the host uses). Case is ignored; a text shorter than four characters is not looked for.
+
+    ``but`` (framework 0.46.1): the SHA-256 of files whose content is not looked into, because they are copies, to
+    the byte, of what the role of the workspace wrote itself. The name of such a file is looked at as any other.
     """
     needles = [(text, text.lower().encode("utf-8")) for text in forbidden if isinstance(text, str) and len(text.strip()) >= 4]
+    own = set(but)
     found: list[str] = []
     root = Path(workspace)
     for path in sorted(item for item in root.rglob("*") if item.is_file()):
-        data = path.read_bytes().lower()
-        found += [f"{path.relative_to(root)}: {text!r}" for text, needle in needles if needle in data]
+        raw = path.read_bytes()
+        if not (own and hashlib.sha256(raw).hexdigest() in own):
+            data = raw.lower()
+            found += [f"{path.relative_to(root)}: {text!r}" for text, needle in needles if needle in data]
         found += [f"{path.relative_to(root)} (its name): {text!r}" for text, needle in needles if needle in str(path.relative_to(root)).lower().encode("utf-8")]
     return found
 

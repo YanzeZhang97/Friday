@@ -2115,8 +2115,30 @@ verified changed. A cycle whose registration names neither term is told what
 it was told and plans what it planned, but for the one name every source is
 now given.
 
+Version 0.46.1 (2026-12-08) corrects one fault of the host that the first
+task of the second sequence of the fifth version met. Before a session of the
+Actor starts, its workspace is searched for the words of the other roles: the
+question, the explanations, the expectations, the reason and the trial names
+of every proposal, and why another role asked about quality. A Proposer of
+the fifth version is given the frozen program of the task. One put a question
+the Actor had written in its own ``expectations.json`` into its proposal,
+word for word, as a question no scene could ask; the Actor's revision after
+that proposal's trials is given the files of its own program, the search
+found the sentence in the Actor's own file, and the preparation was refused
+every time it was asked for, so that no revision after a counterexample could
+be opened. The words of another role are now looked for in every file of an
+Actor's workspace but a copy, to the byte, of a file the Actor's own sessions
+of the cycle handed over, or of the part the session is opened for
+(``Core.handed_over_by_the_actor``; ``learning_cycle.leaks`` with ``but``).
+Such a file tells the Actor nothing it did not write. The same words in any
+other file, or in a file that differs from the Actor's by one byte, are found
+as before, the name of every file is looked at as before, and what is sealed
+and what a registration keeps from every Actor's workspace is looked for in
+every file, the Actor's own included. No text of any role, no scoring, no
+evaluator, no verdict and no rule by which a candidate is verified changed.
+
 """
 
-FRAMEWORK_VERSION = "0.46.0"
+FRAMEWORK_VERSION = "0.46.1"
 
 __all__ = ["FRAMEWORK_VERSION"]
