@@ -1,3 +1,26 @@
+# Friday
+
+A robot manipulation agent on NVlabs ASPIRE v1 and LIBERO. Offline model sessions write programs; the host
+runs a frozen program with no model call during an episode; a host-side evaluator keeps the ground truth.
+`PROJECT.md` (in Chinese) is the project's entry: goals, decisions and the current state.
+
+## Run the system
+
+`deploy/` is the single entry point for installing and running the system of round 40 (the three services
+and the episode process) from a clone of this repository:
+
+```bash
+deploy/friday help
+```
+
+- [Deploying Friday](deploy/README.md): install, start, check and stop the services, CPU acceptance, the
+  reference episode, what is kept outside Git.
+- [The harness](friday_agent/README.md): the framework version by version, and how a round is operated.
+- [Hand-over from UIC to GCP, 2026-12-09](deploy/HANDOFF.md).
+
+What follows is the project's first subproject, a ManiSkill simulation in Docker (2026-10). It is kept as
+it was written and is not needed to run the system above.
+
 # Friday simulation
 
 Headless **ManiSkill 3 + Fetch**, isolated from the future host-side agent. The single

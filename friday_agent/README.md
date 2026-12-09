@@ -8459,6 +8459,22 @@ the version that ran Round 40 and the version tested for migration." The version
 digests, the working tree and the committed files checked against the same list), with this file as it stands. The title above
 keeps the word "uncommitted" as it was written. Nothing of the version was changed for the commit.
 
+## Deploying the system on another machine, 2026-12-09
+
+Framework 0.46.1 is unchanged by this. From 2026-12-09 the repository holds a deployment layer in `deploy/`
+(the user's instruction of that day, PROJECT.md D122: "Make Friday the single deployment entry point. Someone
+starting with a clone of Friday should be able to install the pinned dependencies, including the required ASPIRE
+components, and follow the repository instructions to run the system."): `deploy/friday` installs ASPIRE at the
+pinned commit with its four environments, starts, checks and stops the three services of round 40 (SAM3, PyRoki,
+Friday's motion service), runs the CPU acceptance of a checkout, and runs one known episode of round 40 against
+what the host recorded of it. `deploy/README.md` is its guide and `deploy/HANDOFF.md` the hand-over from UIC to
+GCP. The section below describes how a round was operated at UIC, with the operator's own scripts and paths; on
+another machine `deploy/friday py` and `deploy/friday dev` give the same two environments (a module on the CPU;
+`friday_agent.development` with the rendering environment).
+
+A review of two faults of the host that round 40 recorded, with what is confirmed and what is recommended and
+nothing implemented, is in `records/2026-12-09-round-40-closeout/harness-review.md`.
+
 ## Operating a round: what an operator needs (as of 0.10.0, 2026-11-15)
 
 Written so that a second operator can continue the work (the user's word of 2026-11-15: Agent B

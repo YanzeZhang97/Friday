@@ -1,0 +1,250 @@
+#!/usr/bin/env bash
+# Friday's deployment entry point. Everything that installs, starts, checks and stops the system of
+# round 40 goes through this file; deploy/README.md is the guide.
+#
+#   deploy/friday help
+set -euo pipefail
+HERE=$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)
+# shellcheck source=lib/common.sh
+. "$HERE/lib/common.sh"
+# shellcheck source=lib/services.sh
+. "$HERE/lib/services.sh"
+# shellcheck source=lib/install.sh
+. "$HERE/lib/install.sh"
+
+usage() {
+  cat <<'TEXT'
+deploy/friday COMMAND
+
+  env                              the settings in force, and where they come from
+  install [STEP ...]               uv python aspire libero sam3 pyroki motion assets   (all when none is named)
+  weights verify|fetch             the weights of SAM3 in the Hugging Face cache
+  doctor [--gpu] [--weights quick|full|skip] [--must-not-contain PATH ...]
+                                   whether the installation resolves to the pinned things (CPU, nothing is started)
+
+  start  [SERVICE ...]             sam3 pyroki motion   (all when none is named)
+  stop   [SERVICE ...]
+  status [SERVICE ...]
+  check  [SERVICE ...]             one real request through the client an episode uses
+  print  [SERVICE ...]             the command line a service is started with; nothing is started
+  logs SERVICE [LINES]
+
+  suite [PYTEST ARGUMENT ...]      the framework's test suite, in a cleared environment (CPU)
+  accept-cpu [--with-pyroki]       the CPU acceptance: doctor, suite, the reference's bundle when one is unpacked
+  py MODULE [ARGUMENT ...]         a module of the framework on the CPU, in the environment of the episode process
+  dev COMMAND [ARGUMENT ...]       friday_agent.development with the rendering environment and the run root,
+                                   configuration directory and ledger of the settings
+
+  reference unpack FILE            unpack the reference (a .tar.gz kept outside Git) and make its run root
+  reference plan                   its plan and bundle hash against what UIC recorded (CPU, nothing is run)
+  reference run [NAME]             run the known episode (GPU, the three services), then score and compare it
+  reference score RUN              score a run of the reference's run root with the registered evaluator (CPU)
+  reference compare RUN            the task outcome and both quality answers against the reference
+TEXT
+}
+
+libero_env() {  # the cleared environment of a CPU process in the episode's environment
+  local -a told=(env -i "HOME=$HOME" "PATH=$(runtime_path)" CUDA_VISIBLE_DEVICES= "LIBERO_CONFIG_PATH=$FRIDAY_ASPIRE_DIR/.libero"
+                 MUJOCO_GL=egl TORCH_FORCE_NO_WEIGHTS_ONLY_LOAD=1 "PYTHONPATH=$FRIDAY_SRC")
+  [ -z "$FRIDAY_HOST_PLANS" ] || told+=("FRIDAY_HOST_PLANS=$FRIDAY_HOST_PLANS")
+  printf '%s\0' "${told[@]}"
+}
+
+run_py() {  # run_py MODULE ARGS...
+  [ -x "$PY_LIBERO" ] || die "the libero environment is not installed ($PY_LIBERO)"
+  local -a prefix; mapfile -d '' prefix < <(libero_env)
+  local module=$1; shift
+  "${prefix[@]}" "$PY_LIBERO" -B -m "$module" "$@"
+}
+
+run_dev() {  # run_dev ROOT CONFIG LEDGER COMMAND ARGS...: friday_agent.development as an episode is run
+  [ -x "$PY_LIBERO" ] || die "the libero environment is not installed ($PY_LIBERO)"
+  local root=$1 config=$2 ledger=$3 command=$4; shift 4
+  local -a told=(env -i "HOME=$HOME" "PATH=$(runtime_path)" "LIBERO_CONFIG_PATH=$FRIDAY_ASPIRE_DIR/.libero" TORCH_FORCE_NO_WEIGHTS_ONLY_LOAD=1
+                 MUJOCO_GL=egl PYOPENGL_PLATFORM=egl EGL_PLATFORM=device "CUDA_VISIBLE_DEVICES=$FRIDAY_RENDER_GPU" "MUJOCO_EGL_DEVICE_ID=$FRIDAY_RENDER_GPU"
+                 "CAP_HARNESS_SAM3_URL=$FRIDAY_SAM3_URL" "FRIDAY_MOTION_URL=$FRIDAY_MOTION_URL" "PYTHONPATH=$FRIDAY_SRC")
+  [ -z "$FRIDAY_HOST_PLANS" ] || told+=("FRIDAY_HOST_PLANS=$FRIDAY_HOST_PLANS")
+  if [ "$FRIDAY_PYROKI_URL" = "$FRIDAY_PYROKI_URL_OF_THE_RUNNER" ]; then
+    told+=("$PY_LIBERO" -B -m friday_agent.development)
+  else
+    # The runner of framework 0.46.1 asks PyRoki at a constant address; another one is given to it by
+    # deploy/lib/dev_entry.py, which changes nothing else.
+    told+=("FRIDAY_PYROKI_URL=$FRIDAY_PYROKI_URL" "$PY_LIBERO" -B "$HERE/lib/dev_entry.py")
+  fi
+  "${told[@]}" "$command" --run-root "$root" --config-dir "$config" --ledger "$ledger" "$@"
+}
+
+run_suite() {
+  [ -x "$PY_LIBERO" ] || die "the libero environment is not installed ($PY_LIBERO)"
+  local basetemp=$FRIDAY_STATE_DIR/pytest/$(date +%Y%m%d-%H%M%S)
+  mkdir -p "$FRIDAY_STATE_DIR/pytest"
+  say "suite: $FRIDAY_FRAMEWORK_TREE with $PY_LIBERO (cleared environment, CPU; started $(date '+%F %T %Z'))"
+  ( cd "$FRIDAY_FRAMEWORK_TREE" && env -i "HOME=$HOME" "PATH=$(runtime_path)" CUDA_VISIBLE_DEVICES= "$PY_LIBERO" -m pytest -q -p no:cacheprovider --basetemp="$basetemp" "$@" )
+}
+
+run_doctor() {
+  export_settings
+  "$(host_python)" -B "$HERE/checks/doctor.py" --output "$FRIDAY_STATE_DIR/doctor.json" "$@"
+}
+
+# --- the reference episode ------------------------------------------------------------------------
+reference_paths() {
+  [ -f "$FRIDAY_REFERENCE_DIR/current" ] || die "no reference is unpacked (deploy/friday reference unpack FILE)"
+  REF_NAME=$(cat "$FRIDAY_REFERENCE_DIR/current")
+  REF_HOME=$FRIDAY_REFERENCE_DIR/$REF_NAME
+  REF_BUNDLE=$REF_HOME/bundle
+  REF_ROOT=$REF_HOME/root
+  REF_CONFIG=$REF_HOME/config
+  REF_LEDGER=$REF_HOME/ledger.jsonl
+  [ -f "$REF_BUNDLE/reference.json" ] || die "the unpacked reference has no reference.json: $REF_BUNDLE"
+}
+
+reference_field() {  # reference_field KEY...: a value of reference.json
+  "$(host_python)" - "$REF_BUNDLE/reference.json" "$@" <<'PY'
+import json, sys
+value = json.load(open(sys.argv[1]))
+for key in sys.argv[2:]:
+    value = value[key]
+print(value)
+PY
+}
+
+reference_unpack() {
+  local file=${1:-} work name
+  [ -f "$file" ] || die "reference unpack FILE: the .tar.gz of the reference (README, 'The reference episode')"
+  if [ -f "$file.sha256" ]; then
+    ( cd "$(dirname "$file")" && sha256sum -c --quiet "$(basename "$file").sha256" ) || die "reference: $file does not have the SHA-256 written beside it"
+    say "reference: the SHA-256 of $(basename "$file") is the one written beside it"
+  else
+    say "reference: no $file.sha256 beside the file; its SHA-256 is $(sha256sum "$file" | cut -d' ' -f1): compare it with the one you were given"
+  fi
+  mkdir -p "$FRIDAY_REFERENCE_DIR"
+  work=$(mktemp -d "$FRIDAY_REFERENCE_DIR/unpack.XXXXXX")
+  tar -xzf "$file" -C "$work"
+  name=$(ls "$work")
+  [ "$(printf '%s\n' "$name" | wc -l)" = 1 ] && [ -f "$work/$name/reference.json" ] || die "reference: $file is not a reference (one folder with reference.json)"
+  ( cd "$work/$name" && sha256sum -c --quiet SHA256SUMS ) || die "reference: a file of $name does not have the SHA-256 its SHA256SUMS lists"
+  [ ! -e "$FRIDAY_REFERENCE_DIR/$name" ] || die "reference: $FRIDAY_REFERENCE_DIR/$name exists already. Remove it to unpack again (its runs are in it)."
+  mkdir -p "$FRIDAY_REFERENCE_DIR/$name/config"
+  mv "$work/$name" "$FRIDAY_REFERENCE_DIR/$name/bundle"
+  rmdir "$work"
+  cp -a "$FRIDAY_REFERENCE_DIR/$name/bundle/run-root" "$FRIDAY_REFERENCE_DIR/$name/root"
+  chmod -R go-rwx "$FRIDAY_REFERENCE_DIR/$name"
+  printf '%s' "$name" > "$FRIDAY_REFERENCE_DIR/current"
+  say "reference: $name unpacked. Its run root is $FRIDAY_REFERENCE_DIR/$name/root (a run root of its own, with a ledger of its own)."
+}
+
+reference_plan() {
+  reference_paths
+  local -a prefix; mapfile -d '' prefix < <(libero_env)
+  "${prefix[@]}" "$PY_LIBERO" -B "$HERE/checks/reference_bundle.py" --reference "$REF_BUNDLE/reference.json" --run-root "$REF_ROOT" --config-dir "$REF_CONFIG" --ledger "$REF_LEDGER"
+}
+
+reference_score() {
+  reference_paths
+  local run=$1 placed
+  placed=$REF_BUNDLE/$(reference_field episode placed_file)
+  [ -f "$REF_ROOT/host_only/$run/summary.json" ] || die "reference: no run $run on record in $REF_ROOT"
+  run_py friday_agent.handling "$REF_ROOT/host_only/$run" "$REF_ROOT/public/$run" --reference "$REF_ROOT/host_only/handling_reference.v4.json" \
+    --evaluation-version "$(reference_field episode evaluation_version)" --placed "$placed" > /dev/null
+  [ -e "$REF_ROOT/host_only/$run/completion.json" ] || run_py friday_agent.completion_score "$REF_ROOT/host_only/$run" "$REF_ROOT/public/$run" > /dev/null
+  say "reference: $run scored (handling.v8.json, completion.json in $REF_ROOT/host_only/$run)"
+}
+
+reference_compare() {
+  reference_paths
+  local -a prefix; mapfile -d '' prefix < <(libero_env)
+  "${prefix[@]}" "$PY_LIBERO" -B "$HERE/checks/reference_compare.py" --bundle "$REF_BUNDLE" --run-root "$REF_ROOT" --run "$1"
+}
+
+reference_run() {
+  reference_paths
+  local name=${1:-ref-$(hostname -s | tr -cs 'A-Za-z0-9' '-' | sed 's/^-*//; s/-*$//')-$(date +%Y%m%d-%H%M%S)} service
+  case "$name" in *[!A-Za-z0-9.-]*|'') die "reference: a run is named by letters, digits, '-' and '.': '$name'";; esac
+  [ ! -e "$REF_ROOT/host_only/$name" ] || die "reference: a run named $name is on record already"
+  for service in "${SERVICES[@]}"; do
+    service_define "$service"
+    listening "$S_HOST" "$S_PORT" || die "reference: the $service service does not listen on port $S_PORT (deploy/friday start)"
+  done
+  say "reference: $REF_NAME as run $name, rendering on GPU $FRIDAY_RENDER_GPU ($(gpu_line "$FRIDAY_RENDER_GPU" || true)); started $(date '+%F %T %Z')"
+  mkdir -p "$FRIDAY_LOG_DIR"
+  local -a arguments=(--session "$(reference_field episode session)" --plan "$(reference_field episode plan)" --cases "$(reference_field episode cases)"
+                      --case "$(reference_field episode case)" --name "$name" --ordering "$(reference_field episode ordering)" --record-shared-calls --launch)
+  run_dev "$REF_ROOT" "$REF_CONFIG" "$REF_LEDGER" "$(reference_field episode command)" "${arguments[@]}" > "$FRIDAY_LOG_DIR/reference-$name.out" 2>&1 \
+    || { tail -n 30 "$FRIDAY_LOG_DIR/reference-$name.out" >&2; die "reference: the episode did not run to its end (the end of its output is above; all of it: $FRIDAY_LOG_DIR/reference-$name.out)"; }
+  [ -f "$REF_ROOT/host_only/$name/summary.json" ] || { tail -n 30 "$FRIDAY_LOG_DIR/reference-$name.out" >&2; die "reference: the episode left no record (it was refused before the reset: the reasons are above)"; }
+  say "reference: the episode ended $(date '+%F %T %Z'); new run ID: $name"
+  reference_score "$name"
+  reference_compare "$name"
+}
+
+accept_cpu() {
+  local with_pyroki=0 failed=0 log
+  [ "${1:-}" != --with-pyroki ] || with_pyroki=1
+  mkdir -p "$FRIDAY_STATE_DIR/acceptance"
+  log=$FRIDAY_STATE_DIR/acceptance/accept-cpu-$(date +%Y%m%d-%H%M%S).log
+  {
+    say "=== CPU acceptance of $(git -C "$FRIDAY_REPO" rev-parse HEAD 2>/dev/null || echo 'no git checkout') at $(date '+%F %T %Z') on $(hostname -s)"
+    say "=== working tree: $(git -C "$FRIDAY_REPO" status --porcelain --untracked-files=no 2>/dev/null | wc -l) tracked files differ from that commit"
+    say "=== 1. doctor"
+    run_doctor || failed=1
+    say "=== 2. the framework's test suite"
+    run_suite || failed=1
+    if [ -f "$FRIDAY_REFERENCE_DIR/current" ]; then
+      say "=== 3. the reference's plan and bundle hash"
+      reference_plan || failed=1
+    else
+      say "=== 3. the reference's plan and bundle hash: skipped, no reference is unpacked (deploy/friday reference unpack FILE)"
+    fi
+    if [ "$with_pyroki" = 1 ]; then
+      say "=== 4. the PyRoki service: start, one real request, stop (CPU)"
+      local was_running=0
+      service_define pyroki
+      if tmux has-session -t "=$S_SESSION" 2>/dev/null; then was_running=1; fi
+      if service_start pyroki && service_check pyroki; then :; else failed=1; fi
+      if [ "$was_running" = 1 ]; then say "pyroki: it was running before this acceptance and is left running"; else service_stop pyroki || failed=1; fi
+    else
+      say "=== 4. the PyRoki service: skipped (give --with-pyroki to start it, ask it and stop it)"
+    fi
+    say "=== CPU acceptance $( [ "$failed" = 0 ] && echo PASSED || echo FAILED ) at $(date '+%F %T %Z')"
+  } 2>&1 | tee "$log"
+  say "the log: $log"
+  grep -q '^=== CPU acceptance PASSED' "$log"
+}
+
+main() {
+  local command=${1:-help}; [ $# -eq 0 ] || shift
+  case "$command" in help|-h|--help) usage; return 0;; esac
+  load_config
+  local service
+  case "$command" in
+    env) print_settings; say "pins: $FRIDAY_DEPLOY_DIR/pins/pins.env" ;;
+    install) install_steps "$@" ;;
+    weights)
+      case "${1:-verify}" in verify) weights_verify full;; fetch) weights_fetch;; *) die "weights verify|fetch";; esac ;;
+    doctor) run_doctor "$@" ;;
+    start|stop|status|check|print)
+      local failed=0
+      local -a named; mapfile -t named < <(service_list "$@")
+      for service in "${named[@]}"; do "service_$command" "$service" || failed=1; done
+      return "$failed" ;;
+    logs) service_define "${1:?logs SERVICE [LINES]}"; tail -n "${2:-40}" "$S_LOG" ;;
+    suite) run_suite "$@" ;;
+    accept-cpu) accept_cpu "$@" ;;
+    py) [ $# -ge 1 ] || die "py MODULE [ARGUMENT ...]"; run_py "$@" ;;
+    dev) [ $# -ge 1 ] || die "dev COMMAND [ARGUMENT ...]"; run_dev "$FRIDAY_RUN_ROOT" "$FRIDAY_CLAUDE_CONFIG_DIR" "$FRIDAY_LEDGER" "$@" ;;
+    reference)
+      local what=${1:-}; [ $# -eq 0 ] || shift
+      case "$what" in
+        unpack) reference_unpack "$@" ;;
+        plan) reference_plan ;;
+        run) reference_run "$@" ;;
+        score) reference_score "${1:?reference score RUN}" ;;
+        compare) reference_compare "${1:?reference compare RUN}" ;;
+        *) die "reference unpack FILE | plan | run [NAME] | score RUN | compare RUN" ;;
+      esac ;;
+    *) usage >&2; die "no such command: $command" ;;
+  esac
+}
+
+main "$@"

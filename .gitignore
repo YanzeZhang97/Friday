@@ -4,3 +4,6 @@ __pycache__/
 data/
 outputs/
 .pytest_cache/
+
+# Friday deployment settings of this machine (deploy/config.example.env is the template)
+deploy/config.env
