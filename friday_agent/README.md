@@ -8475,6 +8475,284 @@ another machine `deploy/friday py` and `deploy/friday dev` give the same two env
 A review of two faults of the host that round 40 recorded, with what is confirmed and what is recommended and
 nothing implemented, is in `records/2026-12-09-round-40-closeout/harness-review.md`.
 
+## A revision's predictions read at the starts they name, and reported to the review, 2026-12-09 (framework 0.47.0, uncommitted)
+
+The first change made on the GCP host, on the branch `dev/gcp-harness`, after the migration was verified there on the frozen
+0.46.1. It follows two instructions of the user of 2026-12-09. The first: "Start by reproducing the `same` / `some_starts`
+issue on frozen 0.46.1. Then fix how the host checks an Actor's prediction that a measured behavior will stay the same at
+particular development starts after a revision. The Actor should be able to identify those starts before the retest. Judge
+the prediction against the matched before-and-after records for the starts it actually named. An unrelated unchanged start
+cannot establish the prediction, and a missing pair should remain unverified. Choose the implementation after inspecting the
+existing harness." The second, after the user's review of the first version of this change, agreed with the named starts and
+gave five items, each quoted below where it is answered. It is the first of the two faults of
+`records/2026-12-09-round-40-closeout/harness-review.md` (section 1). The second (the output limit of session 0155) is a
+separate item of work and is not touched.
+
+**The fault, reproduced.** After a revision the Actor says what it expects of its change (`expectations.json`): a measure, a
+direction against the code before, and whether that holds at `every_start` or at `some_starts`, with a condition in words.
+The host ran the code before and after from the same starts and, for `some_starts`, read only the pairs in which the measure
+differs (`learning_cycle.expectation_results`). An expectation of `same` is false of every such pair, so it was read as
+`not_as_expected` (one pair differs) or as `condition_not_met_by_any_run` (none does), and never as met. Both readings were
+triggers of the Proposer, and a Proposer called on the first was told that a skill had ended otherwise than its declaration
+predicted, of records in which none had. The session was told no name of a start its change would be run from, and the host
+could not read the words of its condition. Reproduced on the frozen copy of 0.46.1 at the rule and through its own driver
+(the walks below): with d51 unchanged and d52 changed the Proposer is called on `contradicted_prediction`, and the one thing
+the trigger lists is the expectation, as in the first two tasks of round 40; with d51 changed and d52 unchanged the reading
+and the trigger are the same, so the two cases were not told apart; with no pair at d51, or with both starts unchanged, it is
+an `untested_assumption`.
+
+What a cycle registered with version 10 of the Actor's harness does, by the five items of the second instruction:
+
+1. **The gate** ("Keep this opt-in as `actor_harness: 10` with `cycle_harness: 5`. Preserve the prompts, readings, and
+   recorded decisions of cycles registered under earlier versions."). Version 10 is a version of the Actor's harness
+   (`transfer_round.ACTOR_HARNESS_VERSIONS`), registered with the fifth version of the cycle's harness and with no earlier
+   one. A sequence takes `actor_harness: 10` as a term of its registration and writes it into the registration of each
+   task's cycle (`sequence.actor_harness_term`; 9 without the term, and any other pairing is refused); the opening of a cycle
+   refuses 10 beside an earlier `cycle_harness` (`Cycle.open_cycle`); the take of a session accepts 9 or 10 with the fifth.
+   Everything below follows that one term (`FiveCore.named_starts`). A cycle registered with an earlier version is told the
+   texts it was told (the digests of every text of versions 1 to 9 are those of the frozen 0.46.1), is read by the rule of
+   0.46.1 (`expectation_results` without `named`, `proposer_triggers` without `predictions_reported`), and its record has the
+   entries and the keys it had.
+2. **Named starts, exact counts, and when to follow up.**
+   - *The names are shown before the retest.* When a revision is prepared the host plans the starts the changed code will be
+     run from, by the rule the take plans the retest by and with nothing of the plan put on record
+     (`FiveCore.retest_planned`), and gives the session `retest.md` (`transfer_round.retest_text`): those starts under the
+     names `pairs.md` gives them, each with the runs of `evidence/` that began from it.
+   - *`same` at `some_starts` names at least one of them* ("require it to name at least one eligible start before the
+     retest. Show the available names. If it omits them, use its existing correction opportunity and say exactly what it
+     needs to supply. `every_start` already defines its scope."). A hand-over that leaves the names out is refused at the
+     take, before any run, in words that say what to add and list the names (`learning_cycle.expectation_refusals`); a name
+     that was not shown, a name twice, and names beside `every_start` are refused the same way. The session's one existing
+     correction is told the refusal and is given `retest.md` again. The names are on record with the revision before any run
+     of it (`revision_recorded`).
+   - *The session chooses what to predict* ("Let the Actor choose a prediction that tests its diagnosis. ... It need not
+     predict identical episode length."). The text of a revision says: "Choose the expectations that test your diagnosis:
+     what your change was made to alter, and what it must leave as it was. Of a start your change should leave alone you
+     need not predict that the episode keeps its length." It also says what is read of every run in any case (whether the
+     task was completed at its end, what the evaluator answers about the two principles, each step that ended otherwise than
+     its skill's declaration predicts), and that `execution_attempts` `same` says that a start takes as many attempts as
+     before. No measure was added to the form.
+   - *`same` is exact, and the counts are on record* ("keep `same` exact and record the actual counts"). Every start of an
+     expectation is read by itself (`expectation_results` with `named`): its entry (`at`) holds the two values of the measure
+     and the names of the two runs, and reads `as_expected` or `not_as_expected` by comparing the two numbers as they are.
+     No tolerance is applied, and no analyzer decides whether two trajectories are equivalent.
+   - *A prediction the runs do not show is reported, and opens nothing by itself* ("Make that finding available in the
+     ordinary review. That discrepancy alone should neither open an extra Proposer pass nor consume a question."). The entry
+     of the reading (`expectations_read`) holds the lines the review will be told (`reported_to_the_review`); the rule of the
+     triggers raises nothing from a prediction (`proposer_triggers` with `predictions_reported`); and the session that
+     reviews the result in any case is told them (item 5). Beside a start that is not as predicted the reading carries what
+     the existing records of the same two runs hold (`FiveCore.pairs_beside`): whether each completed the task, whether the
+     planner chose the same plans, the execution attempts, what the evaluator answered about the two principles, and the
+     signs of a counterexample in the run of the changed code.
+   - *Independent evidence keeps its route* ("Keep independent evidence actionable, such as repeated failed attempts, a
+     contradicted skill effect, or a quality violation. Use the existing records for this distinction."). Nothing of it
+     changed. A run of a retest that did not complete the task, in which a step was judged otherwise than `as_predicted`, or
+     about which a principle was answered `violated`, is a counterexample (`learning_cycle.counterexample_signs`) and goes
+     back to the Actor while a revision of the challenge is left; with none left it stays on record and the Proposer is
+     called on it (`contradicted_prediction`, `task_not_completed`). A question the Actor left and the notes of the code that
+     runs are listed as before.
+3. **A named start without both runs** ("Have the host tell the Proposer which named start lacks a comparison and which side
+   is missing. If `d51` has an original run but no revised run, record the prediction there as untested. A missing pair alone
+   should neither consume a question nor automatically schedule a run. If the Actor named two starts and only one has a
+   usable pair, preserve the finding for that start and mark the other untested."). Such a start is read `untested`, with the
+   side or sides that are missing, the run of the other side, and the runs that were made and are not valid
+   (`FiveCore.retest_sides`). What is found at another start of the same expectation stands. The expectation as a whole is
+   `not_as_expected` when a start shows otherwise, `no_matched_run_at_a_named_start` when none does and one is untested, and
+   `as_expected` when every start shows it. An untested start raises no trigger and uses no question, and no run is planned
+   for it beyond the one registered repeat of a run that was not valid.
+4. **The starts an Actor is shown** ("`retest.md` may name development starts for which this Actor has already been given a
+   run or a look. The host's ordinary start becomes visible when its run is handed over. Keep sealed starts and other
+   undisclosed starts outside the Actor's materials."). `retest.md` lists a start of the plan only when the session is handed
+   a run from it or has the look at it under the start's own name (`FiveCore.retest_listed`). A start of a Proposer's trial
+   is listed under the name the host gave the trial, never under the registered name of the case behind it. The start the
+   host drew for its own run is listed once a run from it is handed to the session, and not before. What was told, and which
+   planned starts were not, is on record (`starts_told` with `not_told`; `retest/<session>.json` in the cycle's directory),
+   and the take is refused as a step when the rule no longer plans a run from a start that was told.
+5. **What the Proposer is told** ("If a revision prediction misses, report what the Actor predicted, at which start, and what
+   was measured. Reserve 'a skill ended otherwise than its declaration predicted' for an actual discrepancy between a
+   skill's predicted effect and the execution evidence. If both happened, report both."). After the reason it is called,
+   whatever that reason is, a session of the task's own is told the predictions of the last revision that the matched runs do
+   not show or could not test (`learning_cycle.PREDICTIONS_TOLD`, `prediction_lines`), a line for each: what was predicted,
+   at which starts, the two values and the two runs at each, what the records hold beside a start that is not as predicted,
+   or which run of a start is missing. The paragraph says that these are predictions of a session about its own change, not
+   what a skill's declaration predicts of a step, and that none of them is the reason of the call.
+   `contradicted_prediction` names runs in which a skill's step was judged otherwise than as predicted and nothing else; a
+   session called on it reads the sentence about the skill and, beside it, the predictions. What was told is on record with
+   the trigger (`predictions_told`). `current/expectations.md` and the Curator's `history.md` tell every expectation start by
+   start.
+
+What did not change: an expectation of `fewer` or `more` at `some_starts` that names no start is read by the pairs in which
+its measure differs, and when no such pair is on record its condition is an `untested_assumption` as before (PROJECT.md D72:
+no start by itself is read for it); one at `every_start` is read by every pair. The tools, the scoring, the evaluator, the
+verdicts, the rule by which a candidate is verified, and what an episode runs. The evaluator of round 40 and the frozen
+reference were read and not written.
+
+Choices of the implementation, each the user's to change:
+
+1. **Every prediction the runs do not show is reported and is no trigger**, of any measure and by any amount: forty control
+   steps more at a named start, or a count of candidates that did not fall, are told like one step more. The instruction asks
+   for no tolerance and no analyzer, so the host does not grade a discrepancy; what makes a result actionable is what the
+   records hold independently of the prediction.
+2. **No measure of completion or of quality was added to the form.** Whether the task was completed and what the evaluator
+   answers are read for every run by the rules they were read by, and a run that falls short is a counterexample whatever
+   was predicted. `execution_attempts` `same` is the measure for "at the first attempt, as before".
+3. **`fewer` and `more` may name starts; `same` at `some_starts` has to.** Names beside `every_start` are refused, with the
+   correction, since `every_start` already says its scope.
+4. **A condition in words that no run met stays an untested assumption** (D72) where the expectation names no start, since
+   the host has no start to report it at.
+5. **The lines are told at every session of the Proposer until the next revision**, and to no session that answers a request
+   of the Curator. The Curator's history tells the counts and the runs of each start, without the clause about what the
+   records hold beside them.
+6. **The texts say that `same` is exact without an example of counts.** The examples of the instruction are in the checks of
+   the host and in no text a role reads.
+7. **The review of round 40 recommended a first rule that needs no names** (`same` is met when at least one matched pair is
+   unchanged). It is not implemented: by the first instruction an unchanged start the session did not name establishes
+   nothing.
+
+Checks, all on the CPU of the GCP host, with no model session, no episode, no service and no GPU:
+
+- **Unit tests, written first.** `tests/unit/test_named_starts.py` (25 tests) and one test of the opening of a cycle in
+  `tests/unit/test_cycle_host.py`: the rule with and without names, each start by itself, exact counts, a start without both
+  runs, the form and its refusals, the triggers and the fixed rule of the next step, what the review is told, the texts (the
+  digests of every text of versions 1 to 9 are those of the frozen 0.46.1; version 10 changes the text of a revision and no
+  other), `retest.md`, the plan the host tells against the plan the take makes, the Proposer's `current/expectations.md`, the
+  Curator's history, the term of a sequence and the gate at the opening. Run against the source of the frozen copy of
+  0.46.1, 24 of the 26 fail and 2 pass (the two hold of 0.46.1 as well: the digests of the texts of versions 1 to 9, and that
+  a session of an earlier version is asked for no start). Three older tests that said version 9 is the last version of the
+  Actor's harness say 10.
+- **The whole suite** in the cleared environment (`deploy/friday suite`): 5318 passed and 1 skipped (2026-12-09 21:40:32 to
+  21:46:46 UTC; the skipped test asks for the model client on the path).
+- **ruff** clean on the changed files.
+- **Acceptance walks through the normal driver**: 36 walks, 94 checks, all passed (scripts, scratch roots and results on the
+  host under `~/friday-runs/gcp-checks/2026-12-09-named-starts/`, outside Git; `ACCEPTANCE.md` there is the list). Every step
+  is taken by `python -m friday_agent.cycle_host` in a process of its own, in the cleared CPU environment the deployment
+  layer gives a module. The frozen copy of 0.46.1 ran its walks from its own tree (code hash `156707ac87d0...`), this version
+  from the working tree (code hash `7475f98195fd...`, the same before the first walk and after the last).
+  - *The end-to-end walk.* A sequence registered with `cycle_harness: 5` and `actor_harness: 10` is opened by the sequence's
+    own driver (`python -m friday_agent.sequence`: the draw of the first task, a cold library), which writes the registration
+    of the first task's cycle. The cycle's driver then takes: the first program of the task, its run from the first start and
+    the host's run from its ordinary start; a Proposer's challenge (one question of the task: a trial and its control, from
+    two further registered cases); the trial's run, which does not complete the task; the Actor's revision, prepared with
+    `retest.md`, which names two starts in two expectations (`control_steps` `same`, `execution_attempts` `same`); the retest
+    from the four starts; the reading; the Proposer's ordinary review, which proposes to stop; and the Curator's session as
+    prepared. Six variants of the retest: the partially matched two-start case (one named start one control step longer,
+    the other without a valid run of the changed code after its one repeat); every prediction held; one step more and
+    nothing else; a named start from which the task is not completed; a principle answered `violated` at a named start with
+    the same count; and, with one revision allowed, one step more beside a step judged `deviated`.
+  - *What it shows.* In the partially matched case the finding at the matched start stands with its two counts, the other
+    start is untested with the missing side and the runs that were not valid, the questions of the task used are what they
+    were before the reading, no run is planned, nothing goes back to the Actor, and the next step, its trigger, the step
+    after the review and the number of questions used are those of the variant in which every prediction held. The same holds
+    of one step more by itself. The review is told both, and the Curator's history has them. A run that does not complete
+    the task, and a principle answered `violated`, go back to the Actor by the rule of every retest and use no question; with
+    no revision left the Proposer is called on the skill's discrepancy, on the run, and is told the missed prediction beside
+    it. The same records read as 0.46.1 read them would call the Proposer on `contradicted_prediction` for the expectation
+    alone.
+  - *The walks of one cycle* (a cycle registered directly, `rehearsal: true`): the cases of the table below; the form (no
+    name, a name that was not shown, two names, the correction); a question the Actor left; notes of the revision; a second
+    expectation, at every start, that the runs do not show; a revised run that does not complete the task; a principle
+    answered `violated`; a step judged `deviated`; a start told that the rule no longer plans (refused as a step); a revision
+    before the first program is frozen. The changed tree with version 9 registered gives, walk for walk, the reading, the
+    triggers, the next step, the driver's steps, the entries of the record in their order, the keys of the entry of the
+    reading, the Proposer's reason and `current/expectations.md`, and the Actor's `task.md` (to the byte) of the frozen
+    0.46.1.
+
+  With the Actor predicting `control_steps` `same` at d51:
+
+  | the matched runs | frozen 0.46.1 (the condition in words) | 0.47.0, version 10 (d51 named) |
+  |---|---|---|
+  | d51 the same, d52 changed | `not_as_expected`; the Proposer is called on `contradicted_prediction`, whose one item is the expectation | `as_expected` at d51, both counts on record; the ordinary review, told nothing of it |
+  | d51 one control step longer, d52 changed | (not walked) | `not_as_expected` at d51, both counts on record; the same next step as the line above; the review is told the prediction |
+  | d51 forty control steps longer, d52 the same | the same reading and the same trigger as the first line | `not_as_expected` at d51, both counts on record; the ordinary review, told the prediction |
+  | no valid run of the changed code from d51, d52 the same | `condition_not_met_by_any_run`; `untested_assumption` | untested at d51, the run of the changed code missing; the ordinary review, told so; no trigger, no run |
+  | d51 and d52 the same | `condition_not_met_by_any_run`; `untested_assumption` | `as_expected` at d51; the ordinary review, told nothing of it |
+
+- **The report fails when a result is wrong.** Run on copies of the results in which one value was altered (a question
+  counted, a run planned, a pass opened, a trigger listed, another digest of a text of version 9, the name of a start in a
+  file the host wrote, the sentence about a skill in a review), it failed each time.
+- **Intact.** The frozen copy of 0.46.1 (`~/friday-runs/run-trees/framework-0.46.1`, read-only) and the unpacked reference of
+  the migration were read and copied from, and not written: the copy's code hash is the pinned one; `deploy/friday reference
+  plan` with the frozen tree, on a copy of the reference's run root, passes every identity (and with this tree differs in the
+  bundle, the code hash and the version, and in nothing else); the bundle's checksums hold. The records of round 40 in
+  `records/2026-12-09-round-40-closeout/` and the folder `deploy/` are unchanged.
+
+What the checks do not show:
+
+- **No model session ran.** How an Actor uses `retest.md` and the names, what it chooses to predict, and how a Proposer reads
+  the paragraph about the predictions, is not known. The sessions of the walks are stand-ins: the hand-over of the
+  reference's session 0199 as the first program, that program with one comment line added as the revision, and expectations
+  and proposals written by the walk.
+- **No episode ran, and no simulator.** The runs of the walks are stand-ins: the driver's own batch step is taken, the
+  episode is planned by the framework, and in the place of running it the walk writes the records a run leaves, from a copy of
+  the one real record this host holds (the reference episode, 750 control steps), as it is or with further control steps at
+  its end. A run that is not valid is a summary with a reason. A principle answered `violated` is the evaluator's file with
+  another verdict written by hand, and a step judged `deviated` is the planner's row with that word written by hand: no
+  evaluator and no planner said so. The trial and its control of the end-to-end walk name cases of the catalog, so that no
+  scene is set up; the adapter of the simulator is a stand-in file that is never asked.
+- **The sequence of the end-to-end walk is a rehearsal** (`rehearsal: true`), with a cold library made by the framework's own
+  functions and seeds found by trying. It is opened and its first task's cycle is registered; no further step of a sequence
+  is taken (no curation is run, no second task is drawn).
+- **The logged pairs of round 40 were not replayed**: the cycle records of round 40 are host-only at UIC and are not on this
+  host. The walks reproduce the case with stand-in records.
+- **A correcting session is handed the runs it is called for, and not the run of the first start again** (as in 0.46.1: a run
+  is handed to the Actor once). Its `retest.md` then lists the first start by the look it is given.
+- **The deployment pins describe round 40.** `deploy/pins/pins.env` names version 0.46.1 and its code hash, so on this tree
+  `deploy/friday doctor` fails the one row about the framework's source (46 of its 47 rows pass) and `deploy/friday reference
+  plan` reports another bundle, as they should; with `FRIDAY_FRAMEWORK_TREE` naming the frozen copy both pass. The pins are
+  not changed here. How they are handled when this version is frozen is the user's decision. A proposal (one pin for each
+  frozen version, the doctor reading the pin of the version a tree says it is, the reference checked on the tree of its own
+  version) was tried on a scratch copy of `deploy/` and is kept on the host beside the acceptance (`pins-proposal/`).
+
+Not committed, not pushed, and no experiment registered: the second instruction says "stop for review before committing or
+launching a formal experiment". No entry of `PROJECT.md` or of an agent's log was written for this version; those are written
+with the commit, at the user's word.
+
+**Dated note, 2026-12-09 (the approval; one fingerprint for each frozen version; the acceptance in two parts; the commit).** The
+user read the report of this version and answered (2026-12-09): "I approve all five harness changes on `dev/gcp-harness`. Please
+proceed with CPU acceptance and the freeze of 0.47.0 on GCP." The answer states the five items again as they are implemented
+above, among them "Keep the numerical acceptance examples host-side" (choice 6 above). Nothing of the version's source was
+changed after the review: the fingerprint of `src/friday_agent` is the one the walks above ran on, `7475f98195fd...`. The title
+above keeps the word "uncommitted" as it was written.
+
+*The deployment* ("please retain a separate code fingerprint for each frozen version. Preserve the existing 0.46.1 fingerprint
+and register the final 0.47.0 fingerprint. `doctor` should check each tree against its own version and flag an edited tree or
+an unregistered version."). `deploy/pins/pins.env` holds one line for each frozen version (`PIN_FRAMEWORK_CODE_HASH_0_46_1`,
+unchanged in its value, and `PIN_FRAMEWORK_CODE_HASH_0_47_0`); the single pair `PIN_FRAMEWORK_VERSION` /
+`PIN_FRAMEWORK_CODE_HASH` is gone, and no version is "the" version of the deployment. `deploy/checks/doctor.py` judges the tree
+it is given by the line of the version the tree says it is: a registered frozen version passes; a tree whose code differs from
+the fingerprint of its version fails as an edited tree; a version without a line fails as an unregistered version. Tried on
+four trees: this one and the frozen copy of 0.46.1 pass with every row; a copy of this one with one line added, and a copy that
+says it is 0.48.0, fail that one row, each by its name. This replaces the last item of "What the checks do not show" above,
+which described the pins before this note; and where the item "Intact" says that the folder `deploy/` is unchanged, that held
+until this note.
+
+*The acceptance* ("Please finish the CPU acceptance entry point so one invocation checks both of the following and prints the
+version and result for each": "Run the framework checks and test suite on 0.47.0." and "Use the frozen 0.46.1 tree to verify the
+existing reference episode’s plan and bundle hash against its original recorded values. For this acceptance, the reference check
+must actually run and pass."). `deploy/friday accept-cpu` has two parts and ends with the version and the result of each: the
+framework, on the tree `FRIDAY_FRAMEWORK_TREE` names (the doctor, then the suite), and the reference, on the frozen copy of the
+version the reference itself records (`reference.json`, `identity.framework_version`; the copy is `framework-<version>` in
+`FRIDAY_FROZEN_TREES`, by default `~/friday-runs/run-trees`). The reference's part is no longer skipped: with no reference
+unpacked, or without the frozen copy, it is reported as not run and the acceptance fails. Every command of the reference
+(`plan`, `run`, `score`, `compare`) runs from that frozen copy, so that the bundle of the reference and the evaluator of round
+40 that scores it stay those of 0.46.1 whatever the checkout's own tree becomes; the evaluator, the reference's bundle and its
+recorded values were not changed. Tried on the CPU: `reference plan` on a copy of the unpacked reference holds every comparison
+from the frozen copy while the working tree is 0.47.0; `reference score` and `reference compare` of the run of the migration,
+on that copy, give the files and the answers that run had; the acceptance fails, and says which part and why, without the
+frozen copy, with no reference unpacked, and on a tree with one line added. `reference run` from the frozen copy beside a newer
+working tree was not run: it needs the GPU and the services, and no run was asked for. `deploy/README.md` ("CPU acceptance",
+"Framework versions and frozen bundles") is the guide.
+
+*The commit* ("Once CPU acceptance passes, commit the reviewed changes locally on `dev/gcp-harness` and archive the frozen
+0.47.0 tree from that commit. Verify that the archived source matches the fingerprint that passed acceptance."). The version,
+the change of `deploy/` and this file as it stands are one local commit on `dev/gcp-harness`, which is also the commit that
+registers the fingerprint of 0.47.0. The read-only copy of the version is made from that commit by `git archive`, as the copy
+of 0.46.1 was. The hash of the commit, the result of the acceptance that preceded it and the check of the copy are in the
+message that handed the commit to the user: a commit cannot name itself, and results are told in chat. Not pushed, and no
+experiment registered ("Please stop after that hand-over and leave the commit local. I’ll review the results before authorizing
+registration or launch of a formal experiment."). No entry of `PROJECT.md` or of an agent's log was written on this host: the
+user has not asked for one, and the two logs are those of the operators at UIC.
+
 ## Operating a round: what an operator needs (as of 0.10.0, 2026-11-15)
 
 Written so that a second operator can continue the work (the user's word of 2026-11-15: Agent B
@@ -9103,6 +9381,21 @@ is listed here. Numbers are kept so that earlier references stay readable.
     run and removed the helper in its next revision. Of 207 hand-overs of an Actor on the host that is the only monitor with
     the name. A program is not affected (its entry point is called before the name is bound). Left for the next version by
     the user's choice of 2026-12-08 among four options.
+
+16. **Two sentences a Proposer read fitted an expectation of the last revision loosely -- found 2026-12-09, corrected in 0.47.0 for a cycle of version 10 of the Actor's harness.**
+    A Proposer called on `contradicted_prediction` is told "In a run on record a skill ended otherwise than its declaration
+    predicted (the planner's rows say which)" (`learning_cycle.py`, the sentences of the triggers). Up to 0.46.1 it read that
+    also where the one thing the trigger rested on was an expectation of the last revision that the matched runs did not
+    show: no planner row says anything of it (the walk on the frozen 0.46.1 shows the sentence for the case of round 40). And
+    among the facts a Proposer is told beside a review is that "the session that last revised the code expected a change
+    under a condition no matched run met" (`cycle_three.py`), which is what the first version of the change of 2026-12-09
+    would have told of a start an expectation names from which the two runs are not both on record. In a cycle of version 10
+    neither is told of a prediction: the trigger names only runs in which a skill's step was judged otherwise than as
+    predicted, and a prediction the matched runs do not show or could not test is told as what it is, with the start, the
+    two values and the runs (the section of 0.47.0 above, item 5). What stays: a cycle registered with an earlier version
+    reads the two sentences as before, since its texts are kept to the byte; and in a cycle of version 10 the second
+    sentence is still what is told of an expectation of `fewer` or `more` at some starts that names no start and whose
+    condition no matched run met, which it fits.
 
 ## Not in this version
 

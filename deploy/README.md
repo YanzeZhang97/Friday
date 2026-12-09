@@ -7,8 +7,10 @@ repository alone. One entry point does everything:
 deploy/friday help
 ```
 
-Nothing here changes the framework, the evaluator or what a role is told. `friday_agent/src` is the
-source of framework 0.46.1 as it ran round 40 (commit `886f7f9`); the deployment layer is this folder.
+Nothing here changes the framework, the evaluator or what a role is told. The deployment layer is this
+folder. `friday_agent/src` is the source of the newest frozen version of the framework (0.47.0); round 40
+ran on 0.46.1 (commit `886f7f9`), which is kept as a frozen copy beside it ("Framework versions and frozen
+bundles" below says which versions are registered and how a tree is checked against its own).
 
 ## What runs
 
@@ -81,8 +83,9 @@ What is pinned, and where:
   held at UIC during round 40; the doctor compares an installation with them, package by package.
 - The cuRobo environment is not locked upstream (its bootstrap installs the newest FastAPI, Warp
   and so on). `pins/freeze-curobo.txt` is the environment of round 40 and is what is installed.
-- The framework: `PIN_FRAMEWORK_CODE_HASH` is the hash of `friday_agent/src/friday_agent` for
-  0.46.1, the hash every frozen bundle of round 40 counts.
+- The framework: one fingerprint for each frozen version, `PIN_FRAMEWORK_CODE_HASH_<version>` (the
+  hash of `friday_agent/src/friday_agent` at the commit that froze it). `PIN_FRAMEWORK_CODE_HASH_0_46_1`
+  is the hash every frozen bundle of round 40 counts. See "Framework versions and frozen bundles".
 
 An existing checkout of ASPIRE with its environments can be used as it is by naming it in
 `FRIDAY_ASPIRE_DIR`: `install aspire` then only verifies it, and no step installs into a checkout the
@@ -162,28 +165,58 @@ cycle's driver writes test the three default ports on `127.0.0.1`; that is a kno
 ## CPU acceptance
 
 ```bash
-deploy/friday accept-cpu                 # doctor, the framework's test suite, the reference's bundle
+deploy/friday accept-cpu                 # the framework's tree, and the reference on its frozen tree
 deploy/friday accept-cpu --with-pyroki   # the same, and: start PyRoki, one real IK request, stop it
 ```
 
 It needs no GPU, no model and no running service. It is the acceptance of a checkout, and the first
-thing to run after a change to the harness:
+thing to run after a change to the harness. One invocation checks two things, each on the tree of its
+own version, and ends with the version and the result of each:
+
+```
+=== results
+framework <version>: PASS
+    tree          <FRIDAY_FRAMEWORK_TREE>
+    fingerprint   <hash> (the one registered for this version)
+    doctor        <n> passed, 0 failed, 0 notes
+    suite         <n> passed, 1 skipped in <seconds>
+reference <version>: PASS
+    tree          <FRIDAY_FROZEN_TREES>/framework-<version>
+    fingerprint   <hash>
+    plan, bundle  17 of 17 comparisons with what was recorded hold; bundle hash <hash>
+=== CPU acceptance PASSED at <time>
+```
+
+**The framework** is the tree `FRIDAY_FRAMEWORK_TREE` names (the checkout's own `friday_agent` by default):
 
 1. `doctor`: the checkout of ASPIRE, the four environments package by package, the entry points
-   of the three services, the hash of the framework's code and of ASPIRE's, the weights, and
-   bubblewrap. `--must-not-contain PATH` also fails when anything of the installation resolves to
-   that path (used at UIC to show independence of the checkout round 40 ran on).
-2. `suite`: `python -m pytest -q` in `friday_agent/`, in a cleared environment with the libero
-   environment's interpreter. Framework 0.46.1: 5292 passed, 1 skipped; the skipped test needs the
-   model client (`claude`) on the path and passes when `FRIDAY_EXTRA_PATH` names its directory.
-   One more test is skipped (5291 passed, 2 skipped) when ASPIRE is not at its default place
-   beside the clone: `tests/unit/test_release.py` compares the framework's copy of the arm with
-   cuRobo's files at `../ASPIRE-v1`. The doctor makes that comparison wherever ASPIRE is.
-3. `reference plan`, when a reference is unpacked: the plan of the known episode and the hash of the
-   bundle it would run under, against what UIC recorded. Equal hashes mean this checkout, this
-   ASPIRE and these environments would run the same program, library, monitor, tools and code.
+   of the three services, the hash of ASPIRE's code, the weights, bubblewrap, and the framework's
+   tree against the fingerprint registered for the version it says it is. A tree that was edited
+   since its version was frozen fails, and so does a version no fingerprint is registered for (the
+   working tree while a new version is being developed: the row fails until the version is frozen).
+   `--must-not-contain PATH` also fails when anything of the installation resolves to that path
+   (used at UIC to show independence of the checkout round 40 ran on).
+2. `suite`: `python -m pytest -q` in the tree, in a cleared environment with the libero
+   environment's interpreter. Framework 0.47.0: 5318 passed, 1 skipped. Framework 0.46.1: 5292
+   passed, 1 skipped. The skipped test needs the model client (`claude`) on the path and passes
+   when `FRIDAY_EXTRA_PATH` names its directory. One more test is skipped when ASPIRE is not at
+   its default place beside the clone: `tests/unit/test_release.py` compares the framework's copy
+   of the arm with cuRobo's files at `../ASPIRE-v1`. The doctor makes that comparison wherever
+   ASPIRE is.
 
-The same suite alone: `deploy/friday suite` (pytest arguments are passed on, e.g.
+**The reference** is checked on the frozen tree of the version it was frozen under, whatever
+`FRIDAY_FRAMEWORK_TREE` names:
+
+3. `reference plan`: the plan of the known episode and the hash of the bundle it would run under,
+   against what UIC recorded. Equal hashes mean this frozen tree, this ASPIRE and these
+   environments would run the same program, library, monitor, tools and code. The reference names
+   its version (`reference.json`, `identity.framework_version`: 0.46.1), and the tree is
+   `$FRIDAY_FROZEN_TREES/framework-<that version>`. This part is not skipped: when no reference is
+   unpacked, or the frozen tree is not on the machine, it is reported as `NOT RUN` and the
+   acceptance fails.
+
+The log of an acceptance is kept in `$FRIDAY_STATE_DIR/acceptance/`. The same suite alone:
+`deploy/friday suite` (pytest arguments are passed on, e.g.
 `deploy/friday suite tests/unit/test_learning_cycle.py -q`).
 
 ## The reference episode
@@ -196,6 +229,7 @@ note, `deploy/HANDOFF.md`).
 
 ```bash
 deploy/friday reference unpack /path/to/friday-reference-<name>.tar.gz
+ls ~/friday-runs/run-trees/framework-0.46.1  # the frozen tree the reference runs from (see below)
 deploy/friday reference plan                 # CPU: the bundle hash and the identity against the reference
 deploy/friday start && deploy/friday check   # the three services
 deploy/friday reference run                  # GPU: runs it, scores it, compares it; prints the new run ID
@@ -204,6 +238,19 @@ deploy/friday reference run                  # GPU: runs it, scores it, compares
 `unpack` checks the archive and every file in it, and makes a run root of the reference's own
 under `$FRIDAY_REFERENCE_DIR` (default `$FRIDAY_STATE_DIR/reference`), with a new, empty ledger of
 its own: the reference run is no run of a campaign and touches no campaign's records.
+
+`plan`, `run`, `score` and `compare` run the framework from the frozen copy of the version the
+reference was frozen under (0.46.1: `$FRIDAY_FROZEN_TREES/framework-0.46.1`, by default
+`~/friday-runs/run-trees/framework-0.46.1`), not from `FRIDAY_FRAMEWORK_TREE`: the reference's
+bundle, and the evaluator of round 40 that scores it, stay those of 0.46.1 while the checkout's own
+tree moves on. Each refuses when that copy is not on the machine ("Framework versions and frozen
+bundles" says how to make it). `plan` writes one file of the run root again, with the bytes it had
+(`host_only/dev/<session>/assembled/reuse_record.json`); the unpacked `bundle/` is never written.
+The motion service is started by `deploy/friday start` from `FRIDAY_FRAMEWORK_TREE`: to run the
+reference with the service of its own version too, start it with
+`FRIDAY_FRAMEWORK_TREE=~/friday-runs/run-trees/framework-0.46.1 deploy/friday start motion`.
+`reference run` from the frozen copy beside a newer working tree has not been exercised on a GPU
+(the run of the migration was made while the checkout's tree was 0.46.1 itself).
 `run` is `friday_agent.development episode --session S --plan P --cases C --case X --name NAME
 --ordering guided --record-shared-calls --launch`, the command of every run of round 40, with the
 values of the reference; then the registered scoring (`friday_agent.handling` with evaluation
@@ -244,17 +291,47 @@ If they differ, look first at `deploy/friday doctor --gpu`, the services' logs a
 ## Framework versions and frozen bundles
 
 The identity of a frozen bundle counts the hash of the framework's code (`versions.tree_hash` of
-`friday_agent/src/friday_agent`) and of ASPIRE's. A bundle frozen under 0.46.1 therefore runs only
-on source that is 0.46.1 byte for byte, whatever the working tree has become since. Before the
-harness is changed, keep a copy of the tree that the records of round 40 can run on:
+`friday_agent/src/friday_agent`) and of ASPIRE's. A bundle frozen under a version therefore runs only
+on source that is that version byte for byte, whatever the working tree has become since.
+
+`pins/pins.env` registers one fingerprint for each frozen version, and none is "the" version of the
+deployment:
+
+| Version | Commit | Fingerprint (`PIN_FRAMEWORK_CODE_HASH_<version>`) | What is frozen under it |
+|---|---|---|---|
+| 0.46.1 | `886f7f9` | `156707ac87d0542ae83973edceb0fce84be90971a13944491ed6b33ea27a195a` | round 40; the reference episode |
+| 0.47.0 | the commit that registers it | `7475f98195fd34082de20c2e5f5271d4adaf72f83033d313007023e44ddd4dac` | nothing yet (2026-12-09) |
+
+`deploy/friday doctor` judges the tree it is given (`FRIDAY_FRAMEWORK_TREE`) against the fingerprint
+of the version that tree says it is, and prints the version and the hash it found:
+
+- `PASS ... a registered frozen version`: the code is that version byte for byte;
+- `FAIL ... an edited tree`: the version is registered and the code differs from its fingerprint;
+- `FAIL ... an unregistered version`: no fingerprint of that version is registered.
+
+So the doctor says the same of the frozen copy of 0.46.1 and of the tree of 0.47.0, and a working
+tree that is being changed fails that one row until its version is frozen.
+
+Each frozen version is kept as a read-only copy made from its commit, `framework-<version>` in
+`$FRIDAY_FROZEN_TREES` (default `~/friday-runs/run-trees`). The copy of 0.46.1 is what every
+`reference` command runs from:
 
 ```bash
 mkdir -p ~/friday-runs/run-trees/framework-0.46.1
 git archive 886f7f9 friday_agent | tar -x -C ~/friday-runs/run-trees/framework-0.46.1 --strip-components=1
-FRIDAY_FRAMEWORK_TREE=~/friday-runs/run-trees/framework-0.46.1 deploy/friday reference plan
+chmod -R a-w ~/friday-runs/run-trees/framework-0.46.1
+FRIDAY_FRAMEWORK_TREE=~/friday-runs/run-trees/framework-0.46.1 deploy/friday doctor   # 0.46.1, registered
 ```
 
-`FRIDAY_FRAMEWORK_TREE` names the tree a command runs from; the doctor reports its hash.
+To freeze a new version: finish the change (the version's paragraph in `__init__.py`, the tests);
+run `deploy/friday doctor`, whose failing row prints the fingerprint of the tree; add the line
+`PIN_FRAMEWORK_CODE_HASH_<version>=<that fingerprint>` to `pins/pins.env` (a line is never changed
+afterwards); run `deploy/friday accept-cpu`; commit; make the copy from that commit as above; and
+run the doctor on the copy, which has to print the fingerprint that passed the acceptance. The
+fingerprint counts only `friday_agent/src/friday_agent`, so the line can be in the commit that
+freezes the version.
+
+`FRIDAY_FRAMEWORK_TREE` names the tree a command other than `reference` runs from.
 
 ## Running the framework
 

@@ -928,6 +928,9 @@ class Core(FiveCore):
             # Framework 0.41.0: each of the questions of a task is the Proposer's own choice, so the review of a success is offered at every pass.
             second_pass=state["passes"] >= 1 and not self.fourth, revised_skills=state.get("revised_skills", []), expectations=state.get("expectations") or (),
             questions=[item["question"] for item in state.get("questions") or ()], review=self.second, review_first=self.third,
+            # Framework 0.47.0: in a cycle whose Actor is registered with version 10 of its harness, what the matched runs show of a prediction of
+            # the last revision is reported to the session that reviews the result and is no trigger.
+            **({"predictions_reported": True} if self.named_starts else {}),
         )
         shared = sorted(skill_package.shared_entries(self.published_dir(state)))
         curator = {} if state.get("curation_closed") else learning_cycle.curator_triggers(
@@ -1573,9 +1576,20 @@ class Core(FiveCore):
         if results is None:
             return None
         lines = ["# What was expected of the last revision", "", "What the session that last revised the code said it expected, and what the matched runs (`pairs.md`) show of it by a fixed rule.", ""]
+        if any("at" in item for item in results):
+            # Framework 0.47.0: every start an expectation was read at is told by itself, with the two values that were measured.
+            lines[2:3] = ["What the session that last revised the code said it expected, and what the matched runs (`pairs.md`) show of it by a fixed rule.",
+                          "Each start an expectation was read at is told by itself, with the two values of the measure. A value is compared as it is, and",
+                          "no tolerance is applied. A start that is untested has no run planned for it."]
         for item in results:
             when = "every start" if item["applies"] == "every_start" else f"some starts ({item.get('condition')})"
-            lines.append(f"- skill `{item['skill']}`: {item['what']} Expected: `{item['measure']}` {item['direction']}, at {when}. The matched runs: `{item['status']}`" + (f" (starts {', '.join(item['starts'])})." if item["starts"] else "."))
+            if item.get("named"):
+                when = "the starts " + ", ".join(f"`{start}`" for start in item["named"]) + f" ({item.get('condition')})"
+            line = f"- skill `{item['skill']}`: {item['what']} Expected: `{item['measure']}` {item['direction']}, at {when}. The matched runs: `{item['status']}`"
+            if "at" in item:
+                lines += [line + ".", *[f"  - {sentence}" for sentence in learning_cycle.prediction_account(item)]]
+            else:
+                lines.append(line + (f" (starts {', '.join(item['starts'])})." if item["starts"] else "."))
         for item in state.get("questions") or ():
             lines.append(f"- question the session left: {item['question']} (it would change: {item['would_change']})")
         return "\n".join([*lines, ""])
@@ -1631,6 +1645,12 @@ class Core(FiveCore):
             # Framework 0.43.0: the questions of a task as the fifth version tells them, in the place of the fourth's; a session
             # that answers a request of the Curator is told that how to answer is its choice.
             more["fifth"] = {**(more.pop("fourth", None) or {}), "retries": self.five_terms()["pair_retries"]}
+        # Framework 0.47.0 (the user, 2026-12-09: "If a revision prediction misses, report what the Actor predicted, at which start, and what
+        # was measured."): what the matched runs do not show of the predictions of the last revision, or could not test, told after the
+        # reason of the call whatever it is. A session that answers a request of the Curator is told none of it.
+        predictions = learning_cycle.prediction_lines(state.get("expectations") or ()) if self.named_starts and request is None else []
+        if predictions:
+            more["predictions"] = predictions
         handed = learning_cycle.prepare_proposer(
             workspace=development._workspace(places, session), session_dir=development._session_dir(places, session), session=session,
             language=registered["learning_task"]["language"], operations=self.operations(),
@@ -1650,7 +1670,8 @@ class Core(FiveCore):
             # Framework 0.32.0: the comparison of the library's documented scope with what the task registered and the planner selected.
             traces=self.traces(state, [run for run in records]) if registered.get("scope_comparison") else None, **more,
         )
-        self.log().add("trigger", chosen_by="rule", evidence=step.get("records") or step.get("checks") or [], role="proposer", trigger=step["trigger"], session=session, corrects=corrects)
+        self.log().add("trigger", chosen_by="rule", evidence=step.get("records") or step.get("checks") or [], role="proposer", trigger=step["trigger"], session=session, corrects=corrects,
+                       **({"predictions_told": predictions, "predictions_are": "facts the session is told beside the reason it is called; none of them is that reason"} if predictions else {}))
         state["sessions"]["proposer"].append(session)
         state["open_session"] = {"role": "proposer", "session": session, "trigger": step["trigger"], "check": (step.get("checks") or [None])[0], "selectable": selectable}
         self.save(state)
@@ -2167,11 +2188,29 @@ echo "$(date '+%T') {name} done"
         handed = state.get("expectations_handed")
         if handed is not None and state.get("tests_unseen"):
             pairs = self.pairs(state)
-            state["expectations"] = learning_cycle.expectation_results(handed, pairs)
+            # Framework 0.47.0: what a session of version 10 of the Actor's harness expected at the starts it named is read at the matched
+            # runs of those starts and at no other. A cycle of an earlier version is read as it was, and its record is what it was.
+            # Every start is read by itself, with its two counts; a start without both runs is untested there, with the side that is missing.
+            # What the records hold beside a pair (the signs of the run of the changed code, the answers about the principles) is carried
+            # with the reading; nothing is judged anew, and no run is planned for a start that is untested.
+            named = self.named_starts
+            if named:
+                state["expectations"] = learning_cycle.expectation_results(handed, self.pairs_beside(state, pairs), named=True, sides=self.retest_sides(state))
+            else:
+                state["expectations"] = learning_cycle.expectation_results(handed, pairs)
             state["questions"] = list(handed.get("questions") or ())
             state["expectations_handed"] = None
-            self.log().add("expectations_read", chosen_by="rule", evidence=[pair["revised"] for pair in pairs], results=[{key: item[key] for key in ("skill", "measure", "direction", "applies", "status")} for item in state["expectations"]],
-                           pairs=[{key: pair[key] for key in ("start", "parent", "revised", "same_execution", "differs")} for pair in pairs])
+            more = {}
+            if named:
+                more = {"read_by": "every start by itself: an expectation that names starts at the matched runs of those starts and at no other, one that names none as before framework 0.47.0; "
+                                   "the two values of the measure are compared as they are, and a named start without both runs is untested there",
+                        "reported_to_the_review": learning_cycle.prediction_lines(state["expectations"]),
+                        "opens": "nothing by itself: a prediction the matched runs do not show, or could not test, is told to the session that reviews the result; the signs of a run and the questions "
+                                 "a session left are read by the rules they were read by"}
+            self.log().add("expectations_read", chosen_by="rule", evidence=[pair["revised"] for pair in pairs],
+                           results=[{key: item[key] for key in ("skill", "measure", "direction", "applies", "status", *(("starts", "otherwise", "at") if named else ()), *(("named", "unmatched") if "named" in item else ()))}
+                                    for item in state["expectations"]],
+                           pairs=[{key: pair[key] for key in ("start", "parent", "revised", "same_execution", "differs")} for pair in pairs], **more)
 
     # ------------------------------------------------------------------------------- the Actor
     def proposal_texts(self, state: Mapping[str, Any]) -> list[str]:
@@ -2337,6 +2376,20 @@ echo "$(date '+%T') {name} done"
             command += ["--comparable", str(comparable_file)]
             for other_name, other_run in sorted(comparable["others"].items()):
                 command += ["--comparable-run", f"{other_name}:{other_run}"]
+        retest = None
+        if harness >= 10 and not adaptation:
+            # Framework 0.47.0 (the user's instruction of 2026-12-09: "The Actor should be able to identify those starts before the retest."):
+            # the starts the take of this session plans its runs from, by the rule the take plans them by, are told by name before the session
+            # runs. A start the session is given no run from and no look at is not told. Nothing of the plan is put on record here but this.
+            planned = self.retest_planned(state, handed_runs, five=five)
+            retest = self.retest_listed(state, planned, names, sorted(looks))
+            (self.cycle / "retest").mkdir(exist_ok=True)
+            retest_file = self.cycle / "retest" / f"{session}.json"
+            retest_file.write_text(json.dumps(retest, indent=1, sort_keys=True), encoding="utf-8")
+            command += ["--retest", str(retest_file)]
+            self.log().add("starts_told", chosen_by="rule", evidence=list(handed_runs), session=session, part=part, starts=retest, planned=[handed for handed, _cases, _case in planned],
+                           not_told=sorted({handed for handed, _cases, _case in planned} - set(retest)),
+                           what="the session is told by name the starts what it hands over is run from again, each with the runs it is handed from it; a start it is given no run from and no look at is not told")
         if adaptation:
             command += ["--adaptation", str(text)]
         if corrects:
@@ -2369,7 +2422,8 @@ echo "$(date '+%T') {name} done"
                                  **({"corrects": corrects, "diagnosis": "--diagnosis" in command} if self.fourth else {}),
                                  **({"five": five, "comparable": sorted(comparable["others"].values()) if comparable is not None else [], "names": dict(names),
                                      "called_by": [run for run in handed_runs if run in said and "beside" not in said[run]],
-                                     "beside": {run: told["beside"] for run, told in said.items() if "beside" in told}} if (self.fifth and not adaptation) else {})}
+                                     "beside": {run: told["beside"] for run, told in said.items() if "beside" in told}} if (self.fifth and not adaptation) else {}),
+                                 **({"retest": retest} if retest is not None else {})}
         self.save(state)
         return {"session": session, "trigger": step["trigger"], "task": name, "package": label, "handed_runs": names, "prepared": done.stdout[done.stdout.find("{"):][:600]}
 
@@ -2404,7 +2458,8 @@ echo "$(date '+%T') {name} done"
         if self.fourth != (harness >= 8):
             raise Refused("the fourth version of the cycle's harness (`cycle_harness: 4`) is registered with version 8 of the Actor's harness or a later one, and those versions with no other: the three roles are told the same of a sequence of tasks")
         if self.fifth != (harness >= 9):
-            raise Refused("the fifth version of the cycle's harness (`cycle_harness: 5`) is registered with version 9 of the Actor's harness, and that version with no other: a revision may be given runs of other frozen code from the same scene")
+            # Framework 0.47.0: version 10 of the Actor's harness is version 9 with the starts of a revision told by name; it goes with the fifth version too.
+            raise Refused("the fifth version of the cycle's harness (`cycle_harness: 5`) is registered with version 9 of the Actor's harness or with version 10, and those versions with no other: a revision may be given runs of other frozen code from the same scene")
         now = quality_principles.record(PRINCIPLES_OF_HARNESS[harness])
         if named.get("version") != now["version"] or named.get("sha256") != now["sha256"]:
             raise Refused(
@@ -2539,6 +2594,13 @@ echo "$(date '+%T') {name} done"
         revised: list[str] = []
         handed_expectations = None
         known = {(opened.get("names") or {}).get(run) or state["runs"][run]["handed_as"]: run for run in opened["handed_runs"]}      # framework 0.43.3: under the name each was handed by
+        # Framework 0.47.0: the starts the session was told its change is run from (`retest.md`). They are starts of the plan this take
+        # makes: the host checks that before anything of the hand-over is put on record, so that no expectation names a start no run is made from.
+        told_starts = opened.get("retest") if int(opened.get("harness", 1)) >= 10 and opened["trigger"] != "adaptation_to_a_candidate" else None
+        if told_starts is not None:
+            now_planned = {handed for handed, _cases, _case in self.retest_planned(state, opened["handed_runs"], five=opened.get("five"))}
+            if not set(told_starts) <= now_planned:
+                raise Refused(f"session {session} was told its change is run from {sorted(told_starts)}, and the rule plans the runs from {sorted(now_planned)} now: the state changed while the session was open")
         if not refusals:
             before, after = self.declared(part), self.declared(session)
             revised = sorted(skill for skill in after if before.get(skill) != after[skill])
@@ -2546,7 +2608,8 @@ echo "$(date '+%T') {name} done"
                 revised = sorted(skill for skill, entry in after.items() if skill_package.SHARED not in entry)
             if opened.get("harness", 1) >= 3 and not adaptation:
                 handed_expectations, unread = learning_cycle.read_hand_over(out, learning_cycle.EXPECTATIONS_FILE)
-                refusals = unread or learning_cycle.expectation_refusals(handed_expectations, revised_skills=revised if runs_changed else [], **({"said": True, "runs": sorted(known)} if self.second else {}))
+                refusals = unread or learning_cycle.expectation_refusals(handed_expectations, revised_skills=revised if runs_changed else [], **({"said": True, "runs": sorted(known)} if self.second else {}),
+                                                                         **({"starts": sorted(told_starts)} if told_starts is not None else {}))
                 if self.third and not refusals:
                     # Framework 0.37.0: which observation changed a decision, which run and stretch of it shows it, what remains uncertain.
                     from friday_agent import cycle_three
@@ -2645,7 +2708,7 @@ echo "$(date '+%T') {name} done"
                     # development runs of the code ("which changes followed from the Proposer's trial and which came from other evidence").
                     followed_from={"trials_of_the_proposer": of_a_trial, "other_development_runs": [run for run in cited if run not in of_a_trial],
                                    "handed_trials": [run for run in opened["handed_runs"] if state["runs"][run]["kind"] == "trial"]},
-                    changes=[{key: item.get(key) for key in ("skill", "what", "evidence", "predicts", "measure", "direction", "applies", "condition")} for item in (handed_expectations or {}).get("expectations") or ()],
+                    changes=[{key: item.get(key) for key in ("skill", "what", "evidence", "predicts", "measure", "direction", "applies", "condition", *(("starts",) if told_starts is not None else ()))} for item in (handed_expectations or {}).get("expectations") or ()],
                     program=adapter_record.program_changes((part_out / "program.py").read_text(encoding="utf-8"), (out / "program.py").read_text(encoding="utf-8")), before_any_run_of_it=True,
                 )
             state["parts_before"].append(state["part"])
@@ -2654,8 +2717,7 @@ echo "$(date '+%T') {name} done"
             state["revised_since_curation"] = sorted({*state["revised_since_curation"], self.task})
             state["unseen"], state["tests_unseen"] = [], []
             state["expectations"], state["questions"], state["expectations_handed"] = None, [], handed_expectations
-            tests = [(case, state["trials"][case]["cases"], state["trials"][case]["case"]) for case in state.get("pass_trials") or () if state["trials"][case]["task"] == self.task]
-            tests += [(case, registered["cases"][self.task][case]["cases"], case) for case in registered["revision_tests"]["plain_starts"]]
+            tests = self.plain_tests(state)      # framework 0.47.0: the rule as it was, in one place for the take and for what a session is told before it
             parent = state["parts_before"][-1]
             if self.fifth:
                 # Framework 0.43.0: the failing start and the starts the version before had completed ("Preserve the original result

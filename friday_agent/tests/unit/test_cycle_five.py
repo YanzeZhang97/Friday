@@ -29,7 +29,7 @@ def _curator(trigger: str = cycle_four.CURATOR_TRIGGER, **more) -> str:
 
 # ----------------------------------------------------------------------------------- the versions and the texts
 def test_version_9_of_the_actors_harness_changes_no_text_of_version_8():
-    assert ACTOR_HARNESS_VERSIONS[-1] == 9 and PRINCIPLES_OF_HARNESS[9] == PRINCIPLES_OF_HARNESS[8] and NEUTRAL_OF_HARNESS[9] == NEUTRAL_OF_HARNESS[8]
+    assert ACTOR_HARNESS_VERSIONS[-2:] == (9, 10) and PRINCIPLES_OF_HARNESS[9] == PRINCIPLES_OF_HARNESS[8] and NEUTRAL_OF_HARNESS[9] == NEUTRAL_OF_HARNESS[8]      # framework 0.47.0 added version 10 (test_named_starts.py)
     eighth, ninth = actor_harness(8), actor_harness(9)
     for key in ("new_task_text_sha256", "revision_text_sha256", "adaptation_text_sha256", "challenge_revision_text_sha256"):
         assert eighth[key] == ninth[key]
@@ -37,7 +37,7 @@ def test_version_9_of_the_actors_harness_changes_no_text_of_version_8():
     # Framework 0.45.0: a revision or an adaptation is handed the host's record of the calls of its runs into the library.
     assert ninth["shared_calls"] == {"file": cycle_five.CALLS_FILE, "bullet_sha256": hashlib.sha256(cycle_five.actor_calls(evidence=EVIDENCE_DIR).encode("utf-8")).hexdigest(), "given_to": ["a revision", "an adaptation"]}
     with pytest.raises(ValueError, match="versions"):
-        actor_harness(10)
+        actor_harness(11)
 
 
 def test_the_proposer_is_given_no_table_of_offsets_and_asks_for_a_relation_without_coordinates():

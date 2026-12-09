@@ -130,6 +130,10 @@ class Cycle(Curation):
         registered = self.reg()
         if (self.cycle / "state.json").exists():
             raise Refused("this cycle is open: its state is on record")
+        if int(registered.get("actor_harness", 3)) >= 10 and not self.fifth:
+            # Framework 0.47.0 (the user, 2026-12-09: "Keep this opt-in as `actor_harness: 10` with `cycle_harness: 5`."): what version 10
+            # tells a revision and how its predictions are read belong to the fifth version of the cycle's harness, and to no earlier one.
+            raise Refused("version 10 of the Actor's harness (`actor_harness: 10`) is registered with the fifth version of the cycle's harness (`cycle_harness: 5`) and with no earlier one: this cycle is not opened")
         self.placed()   # evaluation version 8: what each task places is in order before anything is opened
         start = registered["start"]
         state = {

@@ -6,6 +6,11 @@ For the checkout of ASPIRE, each of the four environments, the framework's sourc
 PASS or FAIL with what was found. It is run by any Python 3.10 or later with the standard library only;
 what an environment holds is asked of that environment's own interpreter.
 
+The framework's tree (``FRIDAY_FRAMEWORK_TREE``) is judged against the fingerprint registered for the version
+the tree says it is (``pins/pins.env``, one ``PIN_FRAMEWORK_CODE_HASH_<version>`` a frozen version): it passes
+when its code is that version byte for byte, and fails as an edited tree when the code differs, or as an
+unregistered version when no fingerprint of that version is registered.
+
 ``--must-not-contain PATH`` names a directory this installation has to be independent of (another checkout
 of ASPIRE, another home directory): the search path of every environment, its path files, the records of its
 editable and direct installations, its ``pyvenv.cfg`` and LIBERO's configuration are searched for it, and
@@ -120,6 +125,25 @@ def probe(python: Path, modules: list[str], *, extra: str = "", environment: dic
     return {"error": (done.stderr or done.stdout)[-1500:]}
 
 
+FINGERPRINT = "PIN_FRAMEWORK_CODE_HASH_"
+
+
+def registered_fingerprints() -> dict[str, str]:
+    """The frozen versions of the framework this deployment registers (pins.env): the version, and the hash of its code."""
+    found = {name.removeprefix(FINGERPRINT).replace("_", "."): value for name, value in os.environ.items() if name.startswith(FINGERPRINT) and value}
+    return dict(sorted(found.items(), key=lambda item: [(0, int(part), "") if part.isdigit() else (1, 0, part) for part in item[0].split(".")]))
+
+
+def framework_state(version: str, code_hash: str, registered: dict[str, str]) -> tuple[str, str]:
+    """A tree against the fingerprint of the version it says it is: ``frozen``, ``edited`` or ``unregistered``, and what to print."""
+    fingerprint = registered.get(version)
+    if fingerprint is None:
+        return "unregistered", f"{version} {code_hash}: an unregistered version (pins/pins.env holds no fingerprint of {version}; registered: {', '.join(registered) or 'none'})"
+    if fingerprint != code_hash:
+        return "edited", f"{version} {code_hash}: an edited tree (the fingerprint registered for {version} is {fingerprint})"
+    return "frozen", f"{version} {code_hash}"
+
+
 def under(path: str | None, *roots: Path) -> bool:
     if not path:
         return False
@@ -218,10 +242,14 @@ def main() -> int:
         row(not outside, f"{name}: every editable installation is inside this checkout of ASPIRE", json.dumps(outside or editable)[:600])
 
     libero = seen.get("libero")
+    framework: dict | None = None
     if libero and "identity" in libero:
         identity = libero["identity"]
-        row(identity["framework"]["version"] == setting("PIN_FRAMEWORK_VERSION") and identity["framework"]["code_hash"] == setting("PIN_FRAMEWORK_CODE_HASH"),
-            "the framework's source is the pinned version, by the hash of its code", f"{identity['framework']['version']} {identity['framework']['code_hash']}")
+        # One fingerprint a frozen version: the tree is judged by the one of the version it says it is, so that the doctor says the same of
+        # a frozen tree whichever version it holds, and fails for a tree that was edited or whose version is not registered.
+        state, told = framework_state(identity["framework"]["version"], identity["framework"]["code_hash"], registered_fingerprints())
+        framework = {"version": identity["framework"]["version"], "code_hash": identity["framework"]["code_hash"], "state": state, "tree": str(tree)}
+        row(state == "frozen", "the framework's source is a registered frozen version, by the fingerprint of the version it says it is", told)
         row(identity["upstream_code"]["code_hash"] == setting("PIN_ASPIRE_CODE_HASH"), "the code of cap_harness is the pinned one, by its hash", identity["upstream_code"]["code_hash"])
         row(not libero["refusals"], "the framework accepts the checkout of ASPIRE (it refuses an episode on any other)", ", ".join(libero["refusals"]) or "no refusal")
         packages = {"mujoco": "MUJOCO", "robosuite": "ROBOSUITE", "libero": "LIBERO", "numpy": "NUMPY", "cap-harness": "CAP_HARNESS", "torch": "TORCH"}
@@ -325,7 +353,7 @@ def main() -> int:
     print(f"doctor: {sum(item['ok'] is True for item in ROWS)} passed, {len(failed)} failed, {sum(item['ok'] is None for item in ROWS)} notes")
     if options.output:
         options.output.parent.mkdir(parents=True, exist_ok=True)
-        options.output.write_text(json.dumps({"rows": ROWS, "identity": (libero or {}).get("identity")}, indent=1, default=str), encoding="utf-8")
+        options.output.write_text(json.dumps({"rows": ROWS, "identity": (libero or {}).get("identity"), "framework": framework}, indent=1, default=str), encoding="utf-8")
     return 1 if failed else 0
 
 

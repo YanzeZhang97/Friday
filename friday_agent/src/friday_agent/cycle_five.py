@@ -4,7 +4,8 @@ The user's instruction of 2026-12-05 (PROJECT.md D110; in full in ``docs/agents/
 three-task pilot: "For each gap, identify where the workflow breaks down and make the smallest change needed. Where an
 existing mechanism already supports the desired behavior, demonstrate it in CPU acceptance."
 
-Everything here is behind one registration, ``cycle_harness: 5`` with ``actor_harness: 9``. A cycle that does not name it
+Everything here is behind one registration, ``cycle_harness: 5`` with ``actor_harness: 9`` (since framework 0.47.0 also
+with ``actor_harness: 10``, which tells a revision the starts its change is run from). A cycle that does not name it
 runs as before, and every text of an earlier version is what it was. This module holds the texts the fifth version adds,
 the static checks of what a role hands over under them, and the fixed rules the host applies. It runs nothing and opens
 no session.

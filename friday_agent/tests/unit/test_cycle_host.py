@@ -985,6 +985,22 @@ def test_a_cycle_is_not_opened_when_what_its_tasks_place_is_not_in_order(tmp_pat
         placing(tmp_path, scoring=scoring).open_cycle()
 
 
+def test_version_10_of_the_actors_harness_is_registered_with_the_fifth_version_of_the_cycles_harness_and_no_earlier_one(tmp_path):
+    # Framework 0.47.0 (the user, 2026-12-09: "Keep this opt-in as `actor_harness: 10` with `cycle_harness: 5`."): a cycle that registers the
+    # one without the other is not opened, so that no cycle of an earlier version of the cycle's harness is read by the rule of version 10.
+    for number, more in enumerate(({"actor_harness": 10}, {"actor_harness": 10, "cycle_harness": 4}, {"actor_harness": 10, "cycle_harness": 3})):
+        made = placing(tmp_path / str(number), **more)
+        with pytest.raises(Refused, match="is registered with the fifth version of the cycle's harness"):
+            made.open_cycle()
+        assert not (made.cycle / "state.json").exists()
+    # The rule refuses nothing else: an earlier version of the Actor's harness with any version of the cycle's, and version 10 with the fifth,
+    # go on to the rest of the opening (which this small registration does not carry further).
+    for number, more in enumerate(({"actor_harness": 9, "cycle_harness": 3}, {"actor_harness": 9, "cycle_harness": 5}, {"actor_harness": 10, "cycle_harness": 5}, {})):
+        with pytest.raises(Exception) as raised:
+            placing(tmp_path / f"on-{number}", **more).open_cycle()
+        assert "is registered with the fifth version of the cycle's harness" not in str(raised.value)
+
+
 def test_what_the_tasks_place_can_be_read_from_the_command_line_without_the_guard_of_a_step(tmp_path, capsys):
     path = registration(tmp_path, scoring=PLACING, plans=PLANS)        # no digest of the host and no rehearsal: a step that changes something is refused
     places = ["--registration", str(path), "--run-root", str(tmp_path / "root"), "--config-dir", str(tmp_path / "config"), "--ledger", str(tmp_path / "ledger.jsonl")]

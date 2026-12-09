@@ -30,12 +30,16 @@ deploy/friday COMMAND
   logs SERVICE [LINES]
 
   suite [PYTEST ARGUMENT ...]      the framework's test suite, in a cleared environment (CPU)
-  accept-cpu [--with-pyroki]       the CPU acceptance: doctor, suite, the reference's bundle when one is unpacked
+  accept-cpu [--with-pyroki]       the CPU acceptance, with the version and the result of each of its two parts:
+                                   the framework's tree (doctor, suite), and the reference's plan and bundle hash
+                                   on the frozen tree of the version the reference was frozen under
   py MODULE [ARGUMENT ...]         a module of the framework on the CPU, in the environment of the episode process
   dev COMMAND [ARGUMENT ...]       friday_agent.development with the rendering environment and the run root,
                                    configuration directory and ledger of the settings
 
   reference unpack FILE            unpack the reference (a .tar.gz kept outside Git) and make its run root
+                                   (the commands below run from the frozen copy of the framework version the
+                                   reference was frozen under, FRIDAY_FROZEN_TREES/framework-<version>)
   reference plan                   its plan and bundle hash against what UIC recorded (CPU, nothing is run)
   reference run [NAME]             run the known episode (GPU, the three services), then score and compare it
   reference score RUN              score a run of the reference's run root with the registered evaluator (CPU)
@@ -97,6 +101,15 @@ reference_paths() {
   REF_CONFIG=$REF_HOME/config
   REF_LEDGER=$REF_HOME/ledger.jsonl
   [ -f "$REF_BUNDLE/reference.json" ] || die "the unpacked reference has no reference.json: $REF_BUNDLE"
+  # A frozen bundle runs only on the framework version it was frozen with. The reference names that version, and
+  # every command of the reference runs from the frozen copy of it, whatever the checkout's own tree has become.
+  REF_VERSION=$(reference_field identity framework_version)
+  REF_TREE=$FRIDAY_FROZEN_TREES/framework-$REF_VERSION
+}
+
+reference_tree() {  # the paths, and that the frozen tree is there. A caller then says: local FRIDAY_SRC=$REF_TREE/src
+  reference_paths
+  [ -f "$REF_TREE/src/friday_agent/__init__.py" ] || die "the reference is frozen under framework $REF_VERSION and runs only on that version: no frozen copy of it at $REF_TREE (README, 'Framework versions and frozen bundles')"
 }
 
 reference_field() {  # reference_field KEY...: a value of reference.json
@@ -135,13 +148,14 @@ reference_unpack() {
 }
 
 reference_plan() {
-  reference_paths
+  reference_tree; local FRIDAY_SRC=$REF_TREE/src
+  say "reference: $REF_NAME, frozen under framework $REF_VERSION; planned on the frozen tree $REF_TREE"
   local -a prefix; mapfile -d '' prefix < <(libero_env)
   "${prefix[@]}" "$PY_LIBERO" -B "$HERE/checks/reference_bundle.py" --reference "$REF_BUNDLE/reference.json" --run-root "$REF_ROOT" --config-dir "$REF_CONFIG" --ledger "$REF_LEDGER"
 }
 
 reference_score() {
-  reference_paths
+  reference_tree; local FRIDAY_SRC=$REF_TREE/src
   local run=$1 placed
   placed=$REF_BUNDLE/$(reference_field episode placed_file)
   [ -f "$REF_ROOT/host_only/$run/summary.json" ] || die "reference: no run $run on record in $REF_ROOT"
@@ -152,13 +166,13 @@ reference_score() {
 }
 
 reference_compare() {
-  reference_paths
+  reference_tree; local FRIDAY_SRC=$REF_TREE/src
   local -a prefix; mapfile -d '' prefix < <(libero_env)
   "${prefix[@]}" "$PY_LIBERO" -B "$HERE/checks/reference_compare.py" --bundle "$REF_BUNDLE" --run-root "$REF_ROOT" --run "$1"
 }
 
 reference_run() {
-  reference_paths
+  reference_tree; local FRIDAY_SRC=$REF_TREE/src
   local name=${1:-ref-$(hostname -s | tr -cs 'A-Za-z0-9' '-' | sed 's/^-*//; s/-*$//')-$(date +%Y%m%d-%H%M%S)} service
   case "$name" in *[!A-Za-z0-9.-]*|'') die "reference: a run is named by letters, digits, '-' and '.': '$name'";; esac
   [ ! -e "$REF_ROOT/host_only/$name" ] || die "reference: a run named $name is on record already"
@@ -166,7 +180,7 @@ reference_run() {
     service_define "$service"
     listening "$S_HOST" "$S_PORT" || die "reference: the $service service does not listen on port $S_PORT (deploy/friday start)"
   done
-  say "reference: $REF_NAME as run $name, rendering on GPU $FRIDAY_RENDER_GPU ($(gpu_line "$FRIDAY_RENDER_GPU" || true)); started $(date '+%F %T %Z')"
+  say "reference: $REF_NAME as run $name, from the frozen tree of framework $REF_VERSION ($REF_TREE), rendering on GPU $FRIDAY_RENDER_GPU ($(gpu_line "$FRIDAY_RENDER_GPU" || true)); started $(date '+%F %T %Z')"
   mkdir -p "$FRIDAY_LOG_DIR"
   local -a arguments=(--session "$(reference_field episode session)" --plan "$(reference_field episode plan)" --cases "$(reference_field episode cases)"
                       --case "$(reference_field episode case)" --name "$name" --ordering "$(reference_field episode ordering)" --record-shared-calls --launch)
@@ -178,36 +192,89 @@ reference_run() {
   reference_compare "$name"
 }
 
+accept_framework_told() {  # accept_framework_told DOCTOR.JSON MARKER: "VERSION FINGERPRINT STATE" of the tree the doctor just judged
+  local json=$1 marker=$2
+  [ -f "$json" ] && [ "$json" -nt "$marker" ] || { printf 'unknown unknown unknown\n'; return 0; }
+  "$(host_python)" - "$json" <<'PY'
+import json, sys
+told = json.load(open(sys.argv[1])).get("framework") or {}
+print(told.get("version", "unknown"), told.get("code_hash", "unknown"), told.get("state", "unknown"))
+PY
+}
+
 accept_cpu() {
-  local with_pyroki=0 failed=0 log
+  local with_pyroki=0 stamp log parts
   [ "${1:-}" != --with-pyroki ] || with_pyroki=1
   mkdir -p "$FRIDAY_STATE_DIR/acceptance"
-  log=$FRIDAY_STATE_DIR/acceptance/accept-cpu-$(date +%Y%m%d-%H%M%S).log
+  stamp=$(date +%Y%m%d-%H%M%S)
+  log=$FRIDAY_STATE_DIR/acceptance/accept-cpu-$stamp.log
+  parts=$(mktemp -d "$FRIDAY_STATE_DIR/acceptance/accept-cpu-$stamp.XXXXXX")
   {
+    local framework=PASS reference=PASS pyroki=PASS
     say "=== CPU acceptance of $(git -C "$FRIDAY_REPO" rev-parse HEAD 2>/dev/null || echo 'no git checkout') at $(date '+%F %T %Z') on $(hostname -s)"
     say "=== working tree: $(git -C "$FRIDAY_REPO" status --porcelain --untracked-files=no 2>/dev/null | wc -l) tracked files differ from that commit"
-    say "=== 1. doctor"
-    run_doctor || failed=1
-    say "=== 2. the framework's test suite"
-    run_suite || failed=1
-    if [ -f "$FRIDAY_REFERENCE_DIR/current" ]; then
-      say "=== 3. the reference's plan and bundle hash"
-      reference_plan || failed=1
-    else
-      say "=== 3. the reference's plan and bundle hash: skipped, no reference is unpacked (deploy/friday reference unpack FILE)"
-    fi
+
+    # ---- the framework: the tree FRIDAY_FRAMEWORK_TREE names, against the fingerprint of the version it says it is
+    say "=== 1. the framework ($FRIDAY_FRAMEWORK_TREE): doctor"
+    : > "$parts/before-doctor"
+    run_doctor 2>&1 | tee "$parts/doctor" || framework=FAIL
+    say "=== 2. the framework ($FRIDAY_FRAMEWORK_TREE): its test suite"
+    run_suite 2>&1 | tee "$parts/suite" || framework=FAIL
+
+    # ---- the reference: the frozen tree of the version it was frozen under. It is not skipped: a reference that is
+    #      not unpacked, or whose frozen tree is not on this machine, is a part that did not run, and the acceptance fails.
+    say "=== 3. the reference: its plan and bundle hash against what was recorded, on the frozen tree of the version it was frozen under"
+    reference_plan 2>&1 | tee "$parts/reference" || reference=FAIL
+
     if [ "$with_pyroki" = 1 ]; then
       say "=== 4. the PyRoki service: start, one real request, stop (CPU)"
       local was_running=0
       service_define pyroki
       if tmux has-session -t "=$S_SESSION" 2>/dev/null; then was_running=1; fi
-      if service_start pyroki && service_check pyroki; then :; else failed=1; fi
-      if [ "$was_running" = 1 ]; then say "pyroki: it was running before this acceptance and is left running"; else service_stop pyroki || failed=1; fi
+      if service_start pyroki && service_check pyroki; then :; else pyroki=FAIL; fi
+      if [ "$was_running" = 1 ]; then say "pyroki: it was running before this acceptance and is left running"; else service_stop pyroki || pyroki=FAIL; fi
     else
       say "=== 4. the PyRoki service: skipped (give --with-pyroki to start it, ask it and stop it)"
     fi
-    say "=== CPU acceptance $( [ "$failed" = 0 ] && echo PASSED || echo FAILED ) at $(date '+%F %T %Z')"
+
+    # ---- the version and the result of each part
+    local version fingerprint state found rows held recorded tree bundle why
+    read -r version fingerprint state < <(accept_framework_told "$FRIDAY_STATE_DIR/doctor.json" "$parts/before-doctor") || true
+    version=${version:-unknown}; fingerprint=${fingerprint:-unknown}
+    case "$state" in
+      frozen) state='the one registered for this version' ;;
+      edited) state='AN EDITED TREE: not the one registered for this version' ;;
+      unregistered) state='AN UNREGISTERED VERSION: none is registered for it' ;;
+      *) state='the doctor did not reach the framework' ;;
+    esac
+    say "=== results"
+    say "framework $version: $framework"
+    say "    tree          $FRIDAY_FRAMEWORK_TREE"
+    say "    fingerprint   $fingerprint ($state)"
+    say "    doctor        $(grep -E '^doctor: [0-9]+ passed' "$parts/doctor" | tail -n 1 | sed 's/^doctor: //' | grep . || echo 'no result')"
+    say "    suite         $(grep -E '^[0-9]+ [a-z]+(, [0-9]+ [a-z]+)* in [0-9.]+s' "$parts/suite" | tail -n 1 | grep . || echo 'no result')"
+    recorded=$( (reference_paths 2>/dev/null && printf '%s' "$REF_VERSION") || true )
+    tree=$( (reference_paths 2>/dev/null && printf '%s' "$REF_TREE") || true )
+    rows=$(grep -cE '^(PASS|FAIL) ' "$parts/reference" || true)
+    held=$(grep -cE '^PASS ' "$parts/reference" || true)
+    found=$(sed -n 's/^\(PASS\|FAIL\) framework_code_hash: \([0-9a-f]*\).*/\2/p' "$parts/reference" | head -n 1)
+    bundle=$(sed -n 's/^\(PASS\|FAIL\) bundle_hash: \([0-9a-f]*\).*/\2/p' "$parts/reference" | head -n 1)
+    if [ "$rows" = 0 ]; then
+      # Nothing was compared: say so and why, and never let it read as a pass.
+      reference=FAIL
+      why=$( (grep -E '^friday: ' "$parts/reference" | tail -n 1 | sed 's/^friday: //' | grep .) || tail -n 1 "$parts/reference" )
+      say "reference ${recorded:-(none unpacked)}: $reference (NOT RUN)"
+      say "    why           ${why:-the check left no output}"
+    else
+      say "reference ${recorded:-unknown}: $reference"
+      say "    tree          ${tree:-unknown}"
+      say "    fingerprint   ${found:-unknown}"
+      say "    plan, bundle  $held of $rows comparisons with what was recorded hold; bundle hash ${bundle:-unknown}"
+    fi
+    [ "$with_pyroki" = 0 ] || say "pyroki: $pyroki"
+    say "=== CPU acceptance $( [ "$framework$reference$pyroki" = PASSPASSPASS ] && echo PASSED || echo FAILED ) at $(date '+%F %T %Z')"
   } 2>&1 | tee "$log"
+  rm -f "$parts/before-doctor" "$parts/doctor" "$parts/suite" "$parts/reference"; rmdir "$parts" 2>/dev/null || true
   say "the log: $log"
   grep -q '^=== CPU acceptance PASSED' "$log"
 }

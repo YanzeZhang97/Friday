@@ -322,6 +322,21 @@ def reason_words(handed: Mapping[str, Any]) -> list[str]:
 
 
 # ----------------------------------------------------------------------------------- the sequence on the host
+def actor_harness_term(registered: Mapping[str, Any], harness: int) -> int:
+    """The version of the Actor's harness a sequence registers the cycles of its tasks with (framework 0.47.0).
+
+    A sequence of the fifth version of the cycle's harness may register its Actor with version 10 of its harness
+    (``actor_harness: 10``), which tells a revision by name the starts its change is run from and reads an expectation
+    at the starts it names. Without the term the version is what it was: 9 with the fifth version of the cycle's
+    harness, 8 with the fourth. The term is one of the registration itself: no addendum adds it to a sequence that is
+    open, so the tasks of one sequence are told alike.
+    """
+    actor = int(registered.get("actor_harness", 9 if harness == 5 else 8))
+    if actor not in ((9, 10) if harness == 5 else (8,)):
+        raise Refused("a sequence of the fifth version of the cycle's harness registers its Actor with version 9 of the Actor's harness or with version 10 (`actor_harness`), and one of the fourth version with version 8")
+    return actor
+
+
 class Sequence:
     """One sequence of learning tasks on the host: its registration, its state, its record, and the steps between the tasks."""
 
@@ -488,11 +503,12 @@ class Sequence:
             start = cycle_five.draw_ordinary(sorted(sheet["starts"]), first=sheet["first_start"], seed=int(drawn["seed"]) + number)
             five = {"late": {"revisions": int((terms["pilot"].get("late") or {}).get("revisions", cycle_five.LATE_REVISIONS))},
                     "ordinary": {"start": start, "seed": int(drawn["seed"]), "task_number": number, "rule": "friday_agent.cycle_five.draw_ordinary: from the registered development starts other than the first, in the order of their names, by a digest of the registered seed and the number of the task"}}
+        actor = actor_harness_term(registered, harness)
         told = {
             "entry": "registration", "round": registered["round"], "by": self.by, "registered_at": time.strftime("%F %T %Z"), "framework_version": friday_agent.FRAMEWORK_VERSION,
             "what": f"task {number} of the sequence {self.tag}: one cycle of the {'fifth' if registered.get('cycle_harness') == 5 else 'fourth'} version of the cycle's harness, from the first program of a task that was never prepared to the Curator's decision",
             "instructions": list(registered["instructions"]), "sequence": {"registration": self.registration.name, "task_number": number, "of": int(registered.get("tasks", TASKS)), "chosen_by": coming["chosen_by"]},
-            "tag": tag, "cycle_dir": f"{registered['dir']}-{tag}", "library_dir": registered["library_dir"], "cycle_harness": harness, "actor_harness": 9 if harness == 5 else 8,
+            "tag": tag, "cycle_dir": f"{registered['dir']}-{tag}", "library_dir": registered["library_dir"], "cycle_harness": harness, "actor_harness": actor,
             "quality_principles": dict(registered["quality_principles"]), "quality_feedback": {"requests_at_a_hand_over": 0, "answers": "by rule, for every development run", "told_to_a_role": "the primary reading (evaluation version 8)", "kept_on_the_host": "the sensitivity reading"},
             "learning_task": {"name": name, "suite": registered["suite"], "task_id": sheet["task_id"], "plan": sheet["plan"], "language": sheet["language"], "preferences": [], "starts_with": "no part: the task was never prepared"},
             "tasks": tasks, "plans": plans, "cases": cases,

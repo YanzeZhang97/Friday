@@ -166,6 +166,117 @@ class FiveCore:
             self.log().add("ordinary_handled", chosen_by="rule", evidence=[run], start=ordinary["start"], valid=True, part=state["part"], library=state["published"],
                            what="from the ordinary start the frozen program completed the task, every step ended as its skill predicts, and no principle was answered `violated`")
 
+    # ------------------------------------------------------------------------------- the starts a revision is run from, told before it (framework 0.47.0)
+    @property
+    def named_starts(self) -> bool:
+        """Whether the Actor of the cycle is told by name the starts a revision is run from, and its expectations are read at the starts they name (framework 0.47.0, version 10 of the Actor's harness)."""
+        return int(self.reg().get("actor_harness", 3)) >= 10
+
+    def plain_tests(self, state: Mapping[str, Any]) -> list[tuple[str, str, str]]:
+        """The starts every version of the cycle's harness runs a revision from: the trials of the pass, then the starts the registration names. Each ``(the name a role reads, the cases, the case)``."""
+        tests = [(case, state["trials"][case]["cases"], state["trials"][case]["case"]) for case in state.get("pass_trials") or () if state["trials"][case]["task"] == self.task]
+        return tests + [(case, self.reg()["cases"][self.task][case]["cases"], case) for case in self.reg()["revision_tests"]["plain_starts"]]
+
+    def ordinary_retest_plan(self, state: Mapping[str, Any], five: str | None, tests: Sequence[tuple[str, str, str]]) -> tuple[list[tuple[str, str, str]], dict[str, Any] | None]:
+        """What the rule of the ordinary start makes of the starts of a revision, and what it decided; nothing is put on record (framework 0.47.0).
+
+        The rule is that of :meth:`ordinary_retest`, which puts its decision on record when the revision is taken.
+        Returned with the starts: None where no ordinary start is on record, or ``{"start", "cases", "among", "made",
+        "limit", "decision"}``, the decision being ``late`` (a revision after a counterexample found late: the starts
+        as its own rule names them), ``not_made`` (the registered number of further runs is used: the start is left
+        out) or ``planned`` (the start is among the starts, added where nothing else named it).
+        """
+        ordinary = ((state.get("pilot") or {}).get("ordinary")) or None
+        if not ordinary:
+            return list(tests), None
+        start = ordinary["start"]
+        cases = self.reg()["cases"][self.task][start]["cases"]
+        limit = self.five_terms()["ordinary_reruns"]
+        told, among = list(tests), any((listed, case) == (cases, start) for _handed, listed, case in tests)
+        made = sum(1 for rerun in ordinary.get("reruns") or () if not rerun.get("late"))
+        decided = {"start": start, "cases": cases, "among": among, "made": made, "limit": limit}
+        if five == "late":
+            return told, {**decided, "decision": "late"}
+        if made >= limit:
+            return [test for test in told if (test[1], test[2]) != (cases, start)], {**decided, "decision": "not_made"}
+        if not among:
+            told.append((start, cases, start))
+        return told, {**decided, "decision": "planned"}
+
+    def retest_planned(self, state: Mapping[str, Any], handed_runs: Sequence[str], *, five: str | None) -> list[tuple[str, str, str]]:
+        """The starts the take of a revision plans its runs from, worked out before the session is opened; nothing is put on record (framework 0.47.0).
+
+        The same rules in the same order as the take (``Core.actor_take``): the trials of the pass and the registered
+        starts; in a cycle of the fifth version every start of a run the session is handed, or every start the
+        program has run from (:meth:`five_tests`), and the ordinary start as its rule has it (:meth:`ordinary_retest_plan`).
+        The program that is revised is the one that runs now.
+        """
+        tests = self.plain_tests(state)
+        if self.fifth:
+            tests = self.five_tests(state, {"handed_runs": list(handed_runs), "five": five}, tests, parent=state["part"])
+            tests = self.ordinary_retest_plan(state, five, tests)[0]
+        return tests
+
+    def retest_listed(self, state: Mapping[str, Any], planned: Sequence[tuple[str, str, str]], names: Mapping[str, str], looks: Sequence[str] = ()) -> dict[str, list[str]]:
+        """Of the starts a revision is run from, those its session can name: the name of each to the names its runs from it have in the workspace (framework 0.47.0).
+
+        A start is listed where the session is handed a run from it (``names``: the run to the name it is handed by),
+        or where the session is given the look at it under the start's own name (``looks``). A start the session is
+        given nothing from is not told: the host's own run from the ordinary start is one, until a run from it is
+        handed. Two starts of one name are told as one, with the runs of both.
+        """
+        listed: dict[str, list[str]] = {}
+        for handed, cases, case in planned:
+            runs = [name for run, name in names.items() if (state["runs"][run]["cases"], state["runs"][run]["case"]) == (cases, case)]
+            if runs or handed in looks:
+                listed[handed] = sorted({*listed.get(handed, ()), *runs})
+        return listed
+
+    def retest_sides(self, state: Mapping[str, Any]) -> dict[str, dict[str, Any]]:
+        """Of each start the revision that runs now was run from: the valid run of the code before the change and of the changed code, and the runs that were made and are not valid (framework 0.47.0).
+
+        The user (2026-12-09): "Have the host tell the Proposer which named start lacks a comparison and which side is
+        missing." By the name a role reads the start under: ``original`` and ``revised``, the newest valid run of each
+        side with the published version (None where none is on record), and ``not_valid``, by side, the runs of a side
+        without a valid run that were made and are not valid. Read from the state; nothing is written and no run is planned.
+        """
+        before = state.get("parts_before") or []
+        if not before or state.get("part") is None:
+            return {}
+        parent, part, label = before[-1], state["part"], self.published_label(state)
+        starts: dict[str, tuple[Any, Any]] = {}
+        for info in state["runs"].values():
+            if info["task"] == self.task and info["session"] == part and info.get("kind") == "test" and info.get("cases") is not None:
+                starts.setdefault(info.get("handed_case") or info["case"], (info["cases"], info["case"]))
+        found: dict[str, dict[str, Any]] = {}
+        for name, where in starts.items():
+            entry: dict[str, Any] = {"original": None, "revised": None}
+            tried: dict[str, list[str]] = {}
+            for run, info in state["runs"].items():
+                if info["task"] != self.task or (info.get("cases"), info.get("case")) != where or info.get("package") != label or info["session"] not in (parent, part):
+                    continue
+                side = "original" if info["session"] == parent else "revised"
+                if info["valid"]:
+                    entry[side] = run
+                else:
+                    tried.setdefault(side, []).append(run)
+            missing = {side: runs for side, runs in tried.items() if entry[side] is None}
+            if missing:
+                entry["not_valid"] = missing
+            found[name] = entry
+        return found
+
+    def pairs_beside(self, state: Mapping[str, Any], pairs: Sequence[Mapping[str, Any]]) -> list[dict[str, Any]]:
+        """Matched pairs with what the records hold beside their measures: the signs of a counterexample in the run of the changed code, and what the principles were answered for the two runs (framework 0.47.0).
+
+        The user (2026-12-09): "Keep independent evidence actionable, such as repeated failed attempts, a contradicted
+        skill effect, or a quality violation. Use the existing records for this distinction." The signs are those
+        every development run is read by (:meth:`signs_of`); nothing is judged anew, and the pairs a role is given
+        side by side are left as they are.
+        """
+        answers = (state.get("quality") or {}).get("answers") or {}
+        return [{**pair, "signs": self.signs_of(state, pair["revised"]), "answers": [dict(answers.get(pair["parent"]) or {}), dict(answers.get(pair["revised"]) or {})]} for pair in pairs]
+
     def ordinary_retest(self, state: dict[str, Any], session: str, opened: Mapping[str, Any], tests: Sequence[tuple[str, str, str]], *, parent: str) -> list[tuple[str, str, str]]:
         """The starts a revision made while the Proposer's questions are put is run from, with the ordinary start among them (framework 0.43.2; CPU).
 
@@ -175,17 +286,19 @@ class FiveCore:
         like the others of the revision, so a sign in it goes back to the Actor while a revision is left, with the
         challenge that prompted the change. A revision after a counterexample found late is run from every start the
         version before it had run from, the ordinary start among them, by its own rule.
+
+        Framework 0.47.0: what the rule decides is worked out by :meth:`ordinary_retest_plan`, which the host also asks before
+        the session is opened; this method puts the decision on record. The starts and the records are what they were.
         """
         book = self.five_book(state)
         ordinary = book["ordinary"]
-        if not ordinary:
-            return list(tests)
-        start = ordinary["start"]
-        cases = self.reg()["cases"][self.task][start]["cases"]
-        reruns, limit = ordinary.setdefault("reruns", []), self.five_terms()["ordinary_reruns"]
-        told, among = list(tests), any((listed, case) == (cases, start) for _handed, listed, case in tests)
+        told, decided = self.ordinary_retest_plan(state, opened.get("five"), tests)
+        if decided is None:
+            return told
+        start, among, made, limit = decided["start"], decided["among"], decided["made"], decided["limit"]
+        reruns = ordinary.setdefault("reruns", [])
         name = f"{self.tag}-{start}-{session}"
-        if opened.get("five") == "late":
+        if decided["decision"] == "late":
             # A revision after a counterexample found late: its own rule names every start the version before it had run from. Where the
             # ordinary start is among them the run is the host's check of this version as well, and counts as none of the further runs.
             if among:
@@ -194,15 +307,11 @@ class FiveCore:
                                activity=cycle_five.ACTIVITIES[2], selected_by="the host, by the registered rule", chosen_for_a_question_of_a_role=False,
                                what="a revision after a counterexample found late is run from every start the version before it had run from: its run from the ordinary start is the host's own check of the version that runs")
             return told
-        made = sum(1 for rerun in reruns if not rerun.get("late"))
-        if made >= limit:
+        if decided["decision"] == "not_made":
             # The registered number of further runs is used: the start is left out, whatever else names it.
-            told = [test for test in told if (test[1], test[2]) != (cases, start)]
             self.log().add("ordinary_rerun_not_made", chosen_by="rule", evidence=[], start=start, program=session, further_runs_made=made, at_most=limit,
                            what="the registered number of further runs from the ordinary start is used: this revision is not run from it")
             return told
-        if not among:
-            told.append((start, cases, start))
         reruns.append({"program": session, "parent": parent, "planned": name, "added_by_this_rule": not among, "read": False})
         self.log().add("ordinary_rerun_planned", chosen_by="rule", evidence=[], start=start, run=name, program=session, revises=parent, library=state["published"], n=made + 1, at_most=limit,
                        activity=cycle_five.ACTIVITIES[2], selected_by="the host, by the registered rule", chosen_for_a_question_of_a_role=False,

@@ -111,6 +111,18 @@ PROPOSER_TRIGGERS = (
 # version of this harness (``cycle_harness: 2``), when the code that runs now has runs on record and no other trigger holds.
 # What the Proposer may decide is said to it whatever called it (:data:`PROPOSER_LATITUDE`).
 REVIEW_TRIGGER = "review_after_success"
+# Framework 0.47.0 (the user, 2026-12-09: "If a revision prediction misses, report what the Actor predicted, at which start, and what was
+# measured. Reserve 'a skill ended otherwise than its declaration predicted' for an actual discrepancy between a skill's predicted effect
+# and the execution evidence. If both happened, report both. This lets the Proposer decide what deserves investigation from an accurate
+# account."): what a session of the Proposer is told, after the reason it is called, of the predictions of the last revision that the
+# matched runs do not show or could not test (:func:`prediction_lines`). In a cycle whose Actor is registered with version 10 of its harness.
+PREDICTIONS_TOLD = (
+    "\n\nBefore its change ran, the session that last revised the code said what it predicted the change would do. Of those\n"
+    "predictions the matched runs of the code before the change and after it do not show the following, or could not test\n"
+    "it. Each line says what was predicted, at which start, and what was measured; `current/expectations.md` has every\n"
+    "prediction, and `pairs.md` the runs side by side. These are predictions of a session about its own change, not what a\n"
+    "skill's declaration predicts of a step, and none of them is the reason you are called:\n\n"
+)
 PROPOSER_LATITUDE = (
     "Whatever called you, what to investigate is yours to choose: which claim about how far the success of the frozen code\n"
     "reaches, or about the quality of its runs, is worth testing; what observation would tell plausible explanations apart;\n"
@@ -316,10 +328,32 @@ def pairs_text(pairs: Sequence[Mapping[str, Any]], *, what: str = "the code befo
 
 # ----------------------------------------------------------------------------------- what a revision is expected to change
 EXPECTATIONS_FILE = "expectations.json"
+# Framework 0.47.0 (the user's instruction of 2026-12-09, after the review of round 40: "The Actor should be able to identify
+# those starts before the retest. Judge the prediction against the matched before-and-after records for the starts it actually
+# named. An unrelated unchanged start cannot establish the prediction, and a missing pair should remain unverified."): what the
+# matched runs show of an expectation that names its starts when the two runs from one of them are not both on record.
+UNVERIFIED = "no_matched_run_at_a_named_start"
+RETEST_FILE = "retest.md"      # what a revision of version 10 of the Actor's harness is given: the starts its change is run from, by name
+# The user's answer to the first acceptance (2026-12-09): "If `d51` has an original run but no revised run, record the prediction there as
+# untested. ... If the Actor named two starts and only one has a usable pair, preserve the finding for that start and mark the other
+# untested." What is read at one start of an expectation: `as_expected`, `not_as_expected`, or this word, with the side that is missing.
+UNTESTED = "untested"
+SIDES = ("original", "revised")      # the two runs from one start: the code before the change, and the changed code
+SIDE_WORDS = {"original": "the run of the code before the change", "revised": "the run of the changed code"}
+DIRECTION_WORDS = {"fewer": "fewer", "same": "the same", "more": "more"}
+SIGN_WORDS = {"task_not_completed": "the task was not completed at its end", "a_step_ended_otherwise_than_predicted": "a step ended otherwise than its skill's declaration predicts",
+              "a_principle_answered_violated": "a principle was answered `violated`"}
 
 
-def expectation_refusals(expectations: Any, *, revised_skills: Sequence[str], said: bool = False, runs: Sequence[str] = ()) -> list[str]:
+def expectation_refusals(expectations: Any, *, revised_skills: Sequence[str], said: bool = False, runs: Sequence[str] = (), starts: Sequence[str] | None = None) -> list[str]:
     """Why what an Actor says it expects of its revision cannot be taken, as texts about the file; empty when it can.
+
+    ``starts`` (version 10 of the Actor's harness, framework 0.47.0): the names of the starts the session was told its
+    change is run from (``retest.md``). An expectation at ``some_starts`` may then name the starts it is about
+    (``starts``, names of that list, each once), and one of the direction ``same`` has to: the matched runs can show
+    that a measure stayed the same only at a start that is named (:func:`expectation_results`). ``None`` is a session
+    of an earlier version, which is asked for no name and whose file is read as it was. A refusal about ``starts``
+    says what to write and lists the names that can be written: the session that corrects the hand-over is told it.
 
     ``said`` (version 5 of the Actor's harness, framework 0.33.0; the user: "Before retesting, record what the Actor
     changed, which evidence motivated the change, and what difference it predicts"): every expectation also names the
@@ -352,6 +386,24 @@ def expectation_refusals(expectations: Any, *, revised_skills: Sequence[str], sa
             found.append(f'{name}: `applies` is "every_start" or "some_starts"')
         elif item["applies"] == "some_starts" and (not isinstance(item.get("condition"), str) or not item["condition"].strip()):
             found.append(f"{name}: with `some_starts`, `condition` says which starts, in words")
+        if starts is not None:
+            # The user (2026-12-09): "Show the available names. If it omits them, use its existing correction opportunity and say exactly
+            # what it needs to supply." Every refusal about `starts` lists the names that can be written.
+            named = item.get("starts")
+            listed_names = ", ".join(f"`{start}`" for start in sorted(starts))
+            if named is not None and (not isinstance(named, list) or not all(isinstance(start, str) and start for start in named) or len(set(named)) != len(named)):
+                found.append(f"{name}: `starts` is a list of names of starts `{RETEST_FILE}` lists ({listed_names or 'it lists none'}), each once")
+            elif named and item.get("applies") == "every_start":
+                found.append(f'{name}: `starts` goes with `some_starts`: an expectation at `every_start` is read at every start, so leave `starts` out or write `"applies": "some_starts"`')
+            elif named:
+                found += [f"{name}: `starts` names `{start}`, which is no start `{RETEST_FILE}` lists (it lists {listed_names or 'none'})" for start in named if start not in starts]
+            elif item.get("applies") == "some_starts" and item.get("direction") == "same" and not starts:
+                found.append(f"{name}: `{RETEST_FILE}` lists no start, so an expectation of `same` at `some_starts` has no start it could name and cannot be read: state it at `every_start`, "
+                             "or state another expectation of this skill")
+            elif item.get("applies") == "some_starts" and item.get("direction") == "same":
+                found.append(f'{name}: with `"direction": "same"` and `"applies": "some_starts"`, add `"starts"`: a list of at least one of the names `{RETEST_FILE}` lists ({listed_names}), the starts at which '
+                             f"you predict that `{item.get('measure')}` stays the same. The expectation is read at the starts it names and at no other. If you predict it of every start, write "
+                             '`"applies": "every_start"` in its place')
         if said:
             evidence = item.get("evidence")
             if not isinstance(evidence, list) or not all(isinstance(run, str) for run in evidence):
@@ -368,7 +420,7 @@ def expectation_refusals(expectations: Any, *, revised_skills: Sequence[str], sa
     return found
 
 
-def expectation_results(expectations: Mapping[str, Any], pairs: Sequence[Mapping[str, Any]]) -> list[dict[str, Any]]:
+def expectation_results(expectations: Mapping[str, Any], pairs: Sequence[Mapping[str, Any]], *, named: bool = False, sides: Mapping[str, Mapping[str, Any]] | None = None) -> list[dict[str, Any]]:
     """What the matched runs show of each expectation of a revision. A fixed rule; no judgement of a role is read.
 
     For an expectation that ``applies`` to ``every_start``: ``as_expected`` when every matched pair shows the
@@ -377,6 +429,35 @@ def expectation_results(expectations: Mapping[str, Any], pairs: Sequence[Mapping
     or ``not_as_expected`` by the pairs that differ), and ``condition_not_met_by_any_run`` otherwise: the runs do
     not test it. So a revision whose runs execute exactly as before with less search answers an expectation of less
     search, and leaves open one that holds only under a condition no run met.
+
+    ``named`` (framework 0.47.0; the file of a session of version 10 of the Actor's harness, which was told the names
+    of the starts its change is run from): an expectation at ``some_starts`` that names starts (``starts``) is read at
+    the matched pairs of those starts and at no other. ``as_expected`` when every start it names has a matched pair
+    that shows the direction; ``not_as_expected`` when the pair of one of them shows otherwise, whatever the others
+    show; :data:`UNVERIFIED` when none shows otherwise and a start it names has no matched pair with both values of
+    the measure. A start it does not name shows nothing of it: one that stayed the same cannot establish it, and one
+    that changed cannot contradict it. The result then also tells ``named`` (the starts as the session named them),
+    ``unmatched`` (those without a matched pair) and ``otherwise`` (those whose pair shows otherwise); ``starts`` are
+    the named starts that were read. An expectation that names none is read by the rule above.
+
+    The rule above could not read ``same`` at ``some_starts`` as met: it looks at the pairs in which the measure
+    differs, and none of those shows ``same``. In the nine cycles of rounds 35, 39 and 40 twenty such expectations were
+    read, none as ``as_expected`` (``records/2026-12-09-round-40-closeout/harness-review.md``). Without ``named`` the
+    rule is what it was, for the file of a session that was told no name.
+
+    With ``named`` every result also tells ``at``, what was read at each start by itself, and ``otherwise`` (the
+    user, 2026-12-09: "keep `same` exact and record the actual counts"; "preserve the finding for that start and mark
+    the other untested"). One entry for each start an expectation names, in the order it names them; for an
+    expectation that names none, one for each pair the rule above read. A start with both values:
+    ``{"start", "reading": "as_expected" or "not_as_expected", "before", "after", "original", "revised"}`` (the two
+    values of the measure and the names of the two runs), with what the pair holds beside its measures of
+    ``completed``, ``execution_attempts``, ``same_plans``, ``signs`` (the signs of a counterexample in the run of the
+    changed code) and ``answers`` (what the principles were answered for the two runs). A named start without both
+    values: ``{"start", "reading": "untested", "missing", "original", "revised"}``, where ``missing`` are the
+    :data:`SIDES` whose value is not on record and the two names are those of the runs that are (None otherwise), with
+    ``not_valid`` when the host tells which runs were made and are not valid. ``sides``: by start, what the host
+    holds of the two runs from it (``original``, ``revised``, ``not_valid``); a named start it does not tell of has
+    neither. No tolerance is applied: a reading is the comparison of two numbers.
     """
     def shows(pair: Mapping[str, Any], measure: str, direction: str) -> bool | None:
         before, after = pair[measure]
@@ -389,15 +470,148 @@ def expectation_results(expectations: Mapping[str, Any], pairs: Sequence[Mapping
         measure, direction = item["measure"], item["direction"]
         seen = [(pair, shows(pair, measure, direction)) for pair in pairs]
         seen = [(pair, value) for pair, value in seen if value is not None]
+        chosen = [str(start) for start in item.get("starts") or ()] if named and item["applies"] == "some_starts" and isinstance(item.get("starts"), list) else []
+        if chosen:
+            shown: dict[str, list[tuple[Mapping[str, Any], bool]]] = {}
+            for pair, value in seen:
+                shown.setdefault(str(pair["start"]), []).append((pair, bool(value)))
+            used = [start for start in chosen if start in shown]
+            unmatched = [start for start in chosen if start not in shown]
+            otherwise = [start for start in used if not all(value for _pair, value in shown[start])]
+            status = "not_as_expected" if otherwise else UNVERIFIED if unmatched else "as_expected"
+            at = []
+            for start in chosen:
+                if start in shown:
+                    # Two pairs under one name are read as one start: the one that shows otherwise decides and is the one told.
+                    pair, value = next(((pair, value) for pair, value in shown[start] if not value), shown[start][0])
+                    at.append(_read_at(pair, measure, value))
+                    continue
+                valueless = next((pair for pair in pairs if str(pair["start"]) == start), None)
+                if valueless is not None:
+                    # A pair in which a run gives no value of the measure: the runs are named, and the value is what is missing.
+                    at.append({"start": start, "reading": UNTESTED, "missing": [side for side, value in zip(SIDES, valueless[measure]) if value is None], "original": valueless["parent"], "revised": valueless["revised"]})
+                    continue
+                known = (sides or {}).get(start) or {}
+                entry = {"start": start, "reading": UNTESTED, "missing": [side for side in SIDES if not known.get(side)], "original": known.get("original"), "revised": known.get("revised")}
+                if known.get("not_valid"):
+                    entry["not_valid"] = {side: list(runs) for side, runs in known["not_valid"].items()}
+                at.append(entry)
+            told.append({"skill": item["skill"], "what": item["what"], "measure": measure, "direction": direction, "applies": item["applies"], "condition": item.get("condition"), "status": status, "starts": used,
+                         "named": chosen, "unmatched": unmatched, "otherwise": otherwise, "at": at})
+            continue
         if item["applies"] == "every_start":
             status = "no_matched_run" if not seen else "as_expected" if all(value for _pair, value in seen) else "not_as_expected"
             used = [pair["start"] for pair, _value in seen]
+            looked = seen
         else:
             moved = [(pair, value) for pair, value in seen if measure in pair["differs"]]
             status = "condition_not_met_by_any_run" if not moved else "as_expected" if all(value for _pair, value in moved) else "not_as_expected"
             used = [pair["start"] for pair, _value in moved]
-        told.append({"skill": item["skill"], "what": item["what"], "measure": measure, "direction": direction, "applies": item["applies"], "condition": item.get("condition"), "status": status, "starts": used})
+            looked = moved
+        result = {"skill": item["skill"], "what": item["what"], "measure": measure, "direction": direction, "applies": item["applies"], "condition": item.get("condition"), "status": status, "starts": used}
+        if named:
+            # The pairs the rule read, each with its two counts; a cycle of an earlier version is told the keys it was told.
+            result.update(otherwise=[str(pair["start"]) for pair, value in looked if not value], at=[_read_at(pair, measure, bool(value)) for pair, value in looked])
+        told.append(result)
     return told
+
+
+def _read_at(pair: Mapping[str, Any], measure: str, shown: bool) -> dict[str, Any]:
+    """One start of an expectation with both values: the reading, the two counts, the two runs, and what the pair holds beside its measures."""
+    before, after = pair[measure]
+    entry = {"start": str(pair["start"]), "reading": "as_expected" if shown else "not_as_expected", "before": before, "after": after, "original": pair.get("parent"), "revised": pair.get("revised")}
+    for key in ("completed", "execution_attempts", "same_plans", "signs", "answers"):
+        if pair.get(key) is not None:
+            entry[key] = [dict(value) if isinstance(value, Mapping) else value for value in pair[key]] if isinstance(pair[key], (list, tuple)) else pair[key]
+    return entry
+
+
+def _difference(before: Any, after: Any) -> str:
+    if after == before:
+        return "the same"
+    return f"{abs(after - before):,} {'more' if after > before else 'fewer'}"
+
+
+def _beside(entry: Mapping[str, Any]) -> str:
+    """What the records hold beside the two counts of a start, from the same two runs; empty when the pair carries nothing of it."""
+    parts = []
+    completed = entry.get("completed")
+    if completed is not None and None not in completed:
+        parts.append({(True, True): "both completed the task", (False, False): "neither completed the task", (True, False): "the code before the change completed the task and the changed code did not",
+                      (False, True): "the code before the change did not complete the task and the changed code did"}[(bool(completed[0]), bool(completed[1]))])
+    if entry.get("same_plans") is not None:
+        parts.append("the planner chose the same plans" if entry["same_plans"] else "the plans the planner chose differ")
+    attempts = entry.get("execution_attempts")
+    if attempts is not None and None not in attempts:
+        parts.append(f"execution attempts {attempts[0]:,} and {attempts[1]:,}")
+    answers = entry.get("answers")
+    if answers and any(answers):
+        said = [", ".join(f"{principle} `{word}`" for principle, word in sorted(side.items())) or "nothing" for side in answers]
+        parts.append(f"the principles were answered {said[0]} before the change and {said[1]} after it")
+    if entry.get("signs") is not None:
+        parts.append("the run of the changed code shows no sign of a counterexample" if not entry["signs"] else "the run of the changed code shows: " + ", ".join(SIGN_WORDS.get(sign, sign) for sign in entry["signs"]))
+    return "Beside it, from the same two runs: " + "; ".join(parts) + "." if parts else ""
+
+
+def prediction_account(result: Mapping[str, Any]) -> list[str]:
+    """What was read at each start of one expectation, a sentence for each: the two counts and what they show, or which run is missing.
+
+    The user (2026-12-09): "If a revision prediction misses, report what the Actor predicted, at which start, and what
+    was measured." A start that does not show the prediction is told with what the same two runs hold beside the
+    counts ("Use the existing records for this distinction"): whether both completed the task, the plans, the
+    execution attempts, what the principles were answered, and the signs of a counterexample in the run of the changed
+    code. Empty for a reading of a cycle of an earlier version, which tells no start by itself.
+    """
+    told = []
+    for entry in result.get("at") or ():
+        if entry["reading"] == UNTESTED:
+            parts = []
+            for side in SIDES:
+                run, tried = entry.get(side), (entry.get("not_valid") or {}).get(side) or []
+                if side not in entry["missing"]:
+                    parts.append(f"{SIDE_WORDS[side]} is `{run}`")
+                elif run:
+                    parts.append(f"{SIDE_WORDS[side]} (`{run}`) gives no value of `{result['measure']}`")
+                else:
+                    parts.append(f"{SIDE_WORDS[side]} is not on record" + (f" ({', '.join(f'`{name}`' for name in tried)} {'was' if len(tried) == 1 else 'were'} not valid)" if tried else ""))
+            told.append(f"Untested at `{entry['start']}`: of the two runs from that start, " + "; ".join(parts) + ".")
+            continue
+        shown = entry["reading"] == "as_expected"
+        sentence = (f"Measured at `{entry['start']}`: {entry['before']:,} with the code before the change (`{entry['original']}`) and {entry['after']:,} with the changed code (`{entry['revised']}`), "
+                    f"{_difference(entry['before'], entry['after'])}: {'as predicted' if shown else 'not as predicted'}.")
+        told.append(sentence if shown or not _beside(entry) else f"{sentence} {_beside(entry)}")
+    return told
+
+
+def prediction_lines(results: Sequence[Mapping[str, Any]]) -> list[str]:
+    """The predictions of the last revision that the matched runs do not show or could not test, a line for each: what a review is told of them.
+
+    One line for an expectation read ``not_as_expected``, :data:`UNVERIFIED` or ``no_matched_run`` in a cycle that
+    reads every start by itself: what was predicted, at which start, and what was measured there. An expectation that
+    names its starts is told with every start it names, so that what was found at one stands beside another that is
+    untested; one that names none with the starts that show otherwise. Nothing for a prediction the runs show, nor
+    for one under a condition in words that no matched run met, which the records tell as an untested assumption as
+    they did (PROJECT.md D72). None of these lines is a trigger: :func:`proposer_triggers` with
+    ``predictions_reported`` raises nothing from them.
+    """
+    lines = []
+    for result in results:
+        if "at" not in result or result.get("status") not in ("not_as_expected", UNVERIFIED, "no_matched_run"):
+            continue
+        account = prediction_account(result)
+        if result.get("named"):
+            scope = ", ".join(f"`{start}`" for start in result["named"])
+        else:
+            scope = "every start" if result["applies"] == "every_start" else "some starts"
+            shown = [entry["start"] for entry in result["at"] if entry["reading"] == "as_expected"]
+            account = [sentence for sentence, entry in zip(account, result["at"]) if entry["reading"] != "as_expected"]
+            if shown:
+                account.append(f"At the other matched starts ({', '.join(f'`{start}`' for start in shown)}) the runs show it.")
+            if result["status"] == "no_matched_run":
+                account.append("Untested: no matched runs are on record.")
+        untested = result["status"] == "no_matched_run" or any(entry["reading"] == UNTESTED for entry in result["at"])
+        lines.append(f"- Predicted of `{result['skill']}`: `{result['measure']}` {DIRECTION_WORDS[result['direction']]} at {scope}. " + " ".join(account) + (" No run is planned to test it." if untested else ""))
+    return lines
 
 
 # ----------------------------------------------------------------------------------- scene operations
@@ -633,8 +847,14 @@ def proposer_text(
     second: bool = False,
     bounds: Mapping[str, Mapping[str, Sequence[Sequence[float]]]] | None = None,
     asking: str | None = None,
+    predictions: Sequence[str] = (),
 ) -> str:
     """The task of one Proposer session: the goal, what has been run, the operations, the budget and the hand-over.
+
+    ``predictions`` (framework 0.47.0, :data:`PREDICTIONS_TOLD`): the lines of :func:`prediction_lines`, told after
+    the reason the session is called, whatever that reason is. A session called because a skill ended otherwise than
+    its declaration predicted reads that sentence and these lines, each for what it is. Without a line the text is
+    what it was.
 
     ``second`` (framework 0.33.0, a cycle of the second version of this harness; the user's instruction of
     2026-11-29, PROJECT.md D82): the session is told that what to investigate is its choice whatever called it
@@ -691,6 +911,10 @@ def proposer_text(
             "to review that success."
         ),
     }[trigger]
+    if predictions:
+        if request is not None:
+            raise ValueError("what the last revision predicted is told to a session of a task's own, not to one that answers a request of the Curator")
+        why += PREDICTIONS_TOLD + "\n".join(predictions)
     if second and request is None:
         why += "\n\n" + PROPOSER_LATITUDE
     if (trigger == REVIEW_TRIGGER or bounds is not None or asking is not None) and not second:
@@ -2390,6 +2614,7 @@ def proposer_triggers(
     expectations: Sequence[Mapping[str, Any]] = (),
     review: bool = False,
     review_first: bool = False,
+    predictions_reported: bool = False,
 ) -> dict[str, list[str]]:
     """The Proposer's triggers that hold, from the records alone, each with the runs (or the source) it rests on.
 
@@ -2411,6 +2636,22 @@ def proposer_triggers(
     question of cost by themselves. ``questions`` (what the Actor says its records cannot settle, with what the
     answer would change) open a pass in the second pass as in the first.
 
+    ``predictions_reported`` (framework 0.47.0, a cycle whose Actor is registered with version 10 of its harness; the
+    user, 2026-12-09: "the step-count prediction was missed by one. Make that finding available in the ordinary
+    review. That discrepancy alone should neither open an extra Proposer pass nor consume a question. Keep
+    independent evidence actionable, such as repeated failed attempts, a contradicted skill effect, or a quality
+    violation. Use the existing records for this distinction"; "A missing pair alone should neither consume a
+    question nor automatically schedule a run"; "Reserve 'a skill ended otherwise than its declaration predicted'
+    for an actual discrepancy between a skill's predicted effect and the execution evidence"): what the matched runs
+    show of a prediction of the last revision is reported to the session that reviews the result
+    (:func:`prediction_lines`) and is no trigger. ``contradicted_prediction`` then names runs in which a skill ended
+    otherwise than its declaration predicted and nothing else, and a start an expectation names from which the two
+    runs are not both on record raises nothing. What the records hold independently of a prediction raises what it
+    raised: a run in which a skill ended otherwise than predicted, a run that did not complete the task, a skill the
+    revision changed that no run selected, a question the session left. An expectation under a condition in words
+    that no matched run met stays an untested assumption (PROJECT.md D72), since no start by itself is read for it.
+    Without the argument the rule is that of framework 0.46.1, for a cycle registered with an earlier version.
+
     ``review`` (framework 0.33.0, :data:`REVIEW_TRIGGER`): in the first pass, when the code that runs now has runs on
     record and nothing else holds, the Proposer is given the opportunity to review that success.
 
@@ -2425,7 +2666,8 @@ def proposer_triggers(
     if not runs_of_current_code:
         found["no_experience"] = []
     contradicted = [name for name in runs_of_current_code if traces[name].get("contradicted")]
-    contradicted += [f"an expectation of the last revision that the matched runs do not show: {item['what']}" for item in expectations if item.get("status") == "not_as_expected"]
+    if not predictions_reported:
+        contradicted += [f"an expectation of the last revision that the matched runs do not show: {item['what']}" for item in expectations if item.get("status") == "not_as_expected"]
     if contradicted:
         found["contradicted_prediction"] = contradicted
     not_completed = [name for name in runs_of_current_code if traces[name].get("completed") is False]
@@ -2575,6 +2817,9 @@ STEPS = (
     # Framework 0.46.0 (PROJECT.md D117): a Curator's candidate package read for the names it reads before it is taken (a static check, kept
     # apart from every reading of behaviour); and the decision whether the original side of a matched check cites a run on record.
     "compatibility_checked", "original_side_decided",
+    # Framework 0.47.0 (the user's instruction of 2026-12-09): the starts a revision of version 10 of the Actor's harness is told its
+    # change is run from, by name, before its session runs.
+    "starts_told",
 )
 
 
@@ -2834,8 +3079,12 @@ def prepare_proposer(
     also: Sequence[str] = (),
     fourth: Mapping[str, Any] | None = None,
     fifth: Mapping[str, Any] | None = None,
+    predictions: Sequence[str] = (),
 ) -> dict[str, Any]:
     """Write the workspace of one Proposer session and the host's record of what it was handed.
+
+    ``predictions`` (framework 0.47.0): the lines of :func:`prediction_lines` the text tells after the reason of the
+    call (:func:`proposer_text`); they are kept in the host's record of what the session was handed.
 
     ``fifth`` (framework 0.43.0, the fifth version of the cycle's harness; :mod:`friday_agent.cycle_five`): the session
     is told the scenes it may ask for by relations in the place of the scene operations and their table of offsets
@@ -2941,7 +3190,7 @@ def prepare_proposer(
         language=language, requirements=requirements, operations=operations, records=list(records), covered=covered, trigger=trigger,
         trials_left=trials_left, allowance_tokens=allowance_tokens, refusals=refusals, request=request,
         cases=None if cases is None else dict(selectable or {}), retained=retained, expectations=expectations is not None, scope=traces is not None, quality=quality,
-        second=second, bounds=bounds, asking=asking,
+        second=second, bounds=bounds, asking=asking, **({"predictions": list(predictions)} if predictions else {}),
     )
     if third:
         # Framework 0.37.0 (the third version of the cycle's harness): what a success has and has not tested, and the whole
@@ -2992,6 +3241,8 @@ def prepare_proposer(
     if fifth is not None:
         told.update(cycle_harness=5, fifth=dict(fifth), bounds=None, scene_requests="relations in words; no place, distance or bound of the host's is told",
                     source_given=source_given)      # framework 0.43.1: the files of the frozen program the session was given, each with its digest
+    if predictions:
+        told["predictions_told"] = list(predictions)      # framework 0.47.0: what the text told of the predictions of the last revision
     _private_json(session_dir / "handover.json", told)
     return told
 

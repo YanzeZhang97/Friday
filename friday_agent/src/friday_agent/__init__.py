@@ -2137,8 +2137,115 @@ and what a registration keeps from every Actor's workspace is looked for in
 every file, the Actor's own included. No text of any role, no scoring, no
 evaluator, no verdict and no rule by which a candidate is verified changed.
 
+Version 0.47.0 (2026-12-09) is the first change made on the GCP host, on the
+branch ``dev/gcp-harness``, after two instructions of the user of that day.
+The first: "fix how the host checks an Actor's prediction that a measured
+behavior will stay the same at particular development starts after a
+revision. The Actor should be able to identify those starts before the
+retest. Judge the prediction against the matched before-and-after records for
+the starts it actually named. An unrelated unchanged start cannot establish
+the prediction, and a missing pair should remain unverified." The second, on
+the first version of the change: "If a revision prediction misses, report
+what the Actor predicted, at which start, and what was measured. Reserve 'a
+skill ended otherwise than its declaration predicted' for an actual
+discrepancy between a skill's predicted effect and the execution evidence. If
+both happened, report both"; of a count of control steps missed by one, "Make
+that finding available in the ordinary review. That discrepancy alone should
+neither open an extra Proposer pass nor consume a question. Keep independent
+evidence actionable, such as repeated failed attempts, a contradicted skill
+effect, or a quality violation. Use the existing records for this
+distinction"; and of a named start without both runs, "A missing pair alone
+should neither consume a question nor automatically schedule a run."
+
+The review of round 40
+(``records/2026-12-09-round-40-closeout/harness-review.md``, section 1) found
+that an expectation of ``same`` at ``some_starts`` could not be read as met:
+the rule read only the matched pairs in which the measure differs, so that
+every reading of it was a trigger of the Proposer, and in round 40 that
+reading alone was what the Proposer's second pass was called on in two
+tasks. The session was told no name of a start its change would be run from,
+its condition was words the host could not read, and the Proposer that was
+called on it was told that a skill had ended otherwise than its declaration
+predicted, of records in which none had.
+
+In a cycle registered with version 10 of the Actor's harness
+(``actor_harness: 10``, which is registered with ``cycle_harness: 5`` and
+with no earlier version of the cycle's harness: a sequence refuses the term
+otherwise, and so does the opening of a cycle):
+
+- **The starts are told before the retest.** When a revision is prepared the
+  host plans, by the rule the take plans the retest by and without putting
+  anything on record of it, the starts the changed code will be run from
+  (:meth:`friday_agent.cycle_five_host.FiveCore.retest_planned`). The session
+  is given ``retest.md``: those starts under the names ``pairs.md`` gives
+  them, each with the runs of ``evidence/`` that began from it
+  (:func:`friday_agent.transfer_round.retest_text`). Only a start the
+  session is given a run from or a look at is told: the start the host drew
+  for its own run is told once a run from it is handed to the session. What
+  was told is on record (``starts_told``), and a hand-over is refused when
+  the rule no longer plans a run from a start that was told.
+- **An expectation names its starts.** An expectation at ``some_starts`` may
+  carry ``"starts"``, names of ``retest.md``; one of ``same`` at
+  ``some_starts`` names at least one. A hand-over that names none, or a name
+  that was not told, is refused before any run in words that say what to
+  supply and list the names
+  (:func:`friday_agent.learning_cycle.expectation_refusals`), and the
+  session's one existing correction is told them. The names are on record
+  with the revision before any run of it. The text of a revision says that
+  ``same`` is exact, and that a session chooses the expectations that test
+  its diagnosis: of a start its change should leave alone it need not predict
+  that the episode keeps its length.
+- **Each start is read by itself**
+  (:func:`friday_agent.learning_cycle.expectation_results` with ``named``).
+  At a start the two values of the measure go on record with the names of
+  the two runs: met when they show the direction, not met when they show
+  otherwise, the values compared as they are and without a tolerance; and
+  **untested** when the two runs are not both on record, with the side that
+  is missing, the run of the other side, and the runs that were made and are
+  not valid (:meth:`friday_agent.cycle_five_host.FiveCore.retest_sides`).
+  What is found at one start stands whatever another shows. An expectation is
+  ``as_expected`` when every start it names shows the direction,
+  ``not_as_expected`` when one shows otherwise, and
+  ``no_matched_run_at_a_named_start`` when none shows otherwise and one is
+  untested.
+- **A prediction is reported, and is no trigger**
+  (:func:`friday_agent.learning_cycle.prediction_lines`;
+  :func:`friday_agent.learning_cycle.proposer_triggers` with
+  ``predictions_reported``). What the matched runs do not show of a
+  prediction of the last revision, or could not test, is told to the session
+  that reviews the result, after the reason it is called: what was predicted,
+  at which start, the two values and the runs they are from, and, beside a
+  start that is not as predicted, what the existing records of the same two
+  runs hold: whether each completed the task, whether the planner chose the
+  same plans, the execution attempts, what the evaluator answered about the
+  two principles, and the signs of a counterexample in the run of the changed
+  code (:meth:`friday_agent.cycle_five_host.FiveCore.pairs_beside`). It opens
+  no pass by itself, uses no question of the task, and no run is planned for
+  an untested start. ``contradicted_prediction`` names runs in which a skill
+  ended otherwise than its declaration predicted and nothing else; when both
+  happened the session is told both. What the records hold independently of
+  a prediction is read by the rules it was read by: a run of a retest that
+  did not complete the task, in which a step ended otherwise than its skill
+  predicts, or about which a principle was answered ``violated`` is a
+  counterexample, and goes back to the Actor while a revision is left; a
+  question a session left and the notes of the code that runs are listed as
+  before.
+- The Proposer's ``current/expectations.md`` and the Curator's history tell
+  every expectation start by start, in the same words.
+
+An expectation of ``fewer`` or ``more`` at ``some_starts`` that names no
+start is read by the pairs in which its measure differs, as before, and when
+no such pair is on record its condition is an untested assumption, as before
+(PROJECT.md D72): no start by itself is read for it. One at ``every_start``
+is read by every pair. A cycle registered with an earlier version of the
+Actor's harness is told what it was told, is read by the rule of 0.46.1 and
+is recorded with the keys it had: the texts of versions 1 to 9 are what they
+were, to the byte, and so is what a Proposer and a Curator are told in such a
+cycle. No scoring, no evaluator, no verdict and no rule by which a candidate
+is verified changed.
+
 """
 
-FRAMEWORK_VERSION = "0.46.1"
+FRAMEWORK_VERSION = "0.47.0"
 
 __all__ = ["FRAMEWORK_VERSION"]

@@ -327,6 +327,21 @@ def pair_lines(pair: Mapping[str, Any], *, cycle: str) -> list[str]:
     return lines
 
 
+def expectation_line(result: Mapping[str, Any]) -> str:
+    """One expectation of a revision as the history tells it: what was expected, and what the matched runs show.
+
+    Framework 0.47.0: a reading that tells every start by itself (a cycle whose Actor is registered with version 10 of
+    its harness) is told with each start, its two counts and what they show, or which of its two runs is missing
+    (:func:`friday_agent.learning_cycle.prediction_account`). A reading of an earlier version is told as it was.
+    """
+    from friday_agent import learning_cycle
+
+    scope = result.get("applies") if not result.get("named") else f"at the starts {', '.join(result['named'])}"
+    line = f"  - It expected of `{result.get('skill')}`: `{result.get('measure')}` {result.get('direction')} ({scope}); the matched runs: `{result.get('status')}`."
+    account = [sentence.split(" Beside it, ")[0] for sentence in learning_cycle.prediction_account(result)]
+    return line + ("".join(f" {sentence}" for sentence in account) if account else "")
+
+
 def text(history: Mapping[str, Any], *, tasks: Mapping[str, str], pairs: bool = True, summaries: bool = True) -> str:
     """``history.md``: the structure of :func:`collect` as a text. ``tasks``: name to the instruction of each registered task."""
     lines = [
@@ -380,7 +395,7 @@ def text(history: Mapping[str, Any], *, tasks: Mapping[str, str], pairs: bool = 
         for said in revision["said"]:
             lines.append(f"  - It said of `{said.get('skill')}`: {said.get('what')} Motivated by: {', '.join(said.get('evidence') or ()) or 'no run named'}. It predicted: {said.get('predicts') or '-'}")
         for result in revision["expectations"]:
-            lines.append(f"  - It expected of `{result.get('skill')}`: `{result.get('measure')}` {result.get('direction')} ({result.get('applies')}); the matched runs: `{result.get('status')}`.")
+            lines.append(expectation_line(result))
     if pairs:
         lines += ["", "The matched runs of each revision, and of a candidate against the published version, are side by side in `pairs.md`."]
     lines += ["", "## The candidates of the library", ""]

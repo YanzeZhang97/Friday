@@ -171,15 +171,25 @@ EVIDENCE_DIR = "evidence"
 #      (`comparable.md`, `comparable/`; :data:`friday_agent.cycle_five.ACTOR_COMPARABLE`), with the control steps of the
 #      two told only where both completed the task and met both requirements. The bullet names nothing to change. A
 #      revision after a counterexample that was found late is told what every revision after the first freeze is told.
-ACTOR_HARNESS_VERSIONS = (1, 2, 3, 4, 5, 6, 7, 8, 9)
+#  10: framework 0.47.0 (the user's instruction of 2026-12-09, after the review of round 40), with the fifth version of the
+#      cycle's harness. Every text of version 9 as it is, but the paragraph of a revision on what it expects of its changes.
+#      A revision is told by name the starts what it hands over is run from again (`retest.md`, :func:`retest_text`), and
+#      an expectation at some starts names the starts it is about: the host reads it at the matched runs of those starts
+#      and at no other (:func:`friday_agent.learning_cycle.expectation_results`). Version 9 told it that such an
+#      expectation "is tested only by a pair of runs in which that measure differs", which no expectation of `same` can
+#      pass. The text of a new task and the text of an adaptation are those of version 9, to the byte. The paragraph
+#      also says that each start is read by itself, that `same` is exact and both numbers go on record, and that the
+#      session chooses the expectations that test its diagnosis and need not predict that an episode keeps its length
+#      (the user's answer of the same day to the first acceptance).
+ACTOR_HARNESS_VERSIONS = (1, 2, 3, 4, 5, 6, 7, 8, 9, 10)
 # The version of the quality principles each version of the harness tells (:data:`friday_agent.quality_principles.VERSIONS`).
-PRINCIPLES_OF_HARNESS = {4: 1, 5: 2, 6: 2, 7: 2, 8: 2, 9: 2}
+PRINCIPLES_OF_HARNESS = {4: 1, 5: 2, 6: 2, 7: 2, 8: 2, 9: 2, 10: 2}
 DIAGNOSIS_FILE = "diagnosis.json"
 LIBRARY_SCOPE_FILE = "library_scope.md"
 REUSE_FILE = "reuse.json"
 PILOT_PHASES = ("first", "challenge")
 # The version of the neutral materials each version of the harness gives (:data:`friday_agent.neutral_materials.VERSIONS`).
-NEUTRAL_OF_HARNESS = {4: 1, 5: 1, 6: 1, 7: 1, 8: 2, 9: 2}
+NEUTRAL_OF_HARNESS = {4: 1, 5: 1, 6: 1, 7: 1, 8: 2, 9: 2, 10: 2}
 # Framework 0.42.0 (the user's answer of 2026-12-04, PROJECT.md D98), before any session of version 8: the library a sequence
 # starts with holds no helper file, so the text of version 8 says nothing of one; `library_scope.md` tells every callable
 # entry with its version, what it depends on, where it came from and the evidence it has; and a part says in `reuse.json`
@@ -314,6 +324,13 @@ SYSTEM_4_NEW_TASK = (
 TITLE_4 = "# Preparation of a task"
 TOOLS_HEADING = "# Public tools of a program\n"
 EXPECTATIONS_FILE = "expectations.json"
+# Version 10 of the Actor's harness (framework 0.47.0): the file that names the starts a revision is run from again, and its line in
+# the list of what a revision is given.
+RETEST_FILE = "retest.md"
+RETEST_BULLET = (
+    f"- `{RETEST_FILE}`: the starts from which what you hand over is run again beside the code before your change, each under\n"
+    f"  the name `pairs.md` gives a start, with the runs of `{EVIDENCE_DIR}/` that began from it.\n"
+)
 LIBRARY_SENTENCE = "When preparing a new task, first consult the released skill library and decide which skills, if any, to register for the task."
 PROMPT = """Read /work/task.md first and follow it. The files it names are in /work.
 When /work/out holds what the task asks for, stop.
@@ -461,8 +478,14 @@ def second_text(
     asking: str | None = None,
     fifth: bool = False,
     seventh: bool = False,
+    named_starts: bool = False,
 ) -> str:
     """What both sessions of a second preparation are told alike: the task, the requirements, the looks, the earlier runs.
+
+    ``named_starts`` (version 10 of the Actor's harness, framework 0.47.0; a revision, with ``expectations``): the
+    session is given `retest.md`, which names the starts its change is run from again, and an expectation at some
+    starts names the starts it is about. The paragraph on expectations says how such an expectation is read, in the
+    place of the sentence of version 3 that it "is tested only by a pair of runs in which that measure differs".
 
     ``seventh`` (version 7 of the Actor's harness, framework 0.40.0): an adaptation says what its copy took over from
     the part's own code and what became of that code (`adaptation.json`).
@@ -492,6 +515,8 @@ def second_text(
     """
     if adaptation is not None and not development:
         raise ValueError("an adaptation to a candidate of the library is a revision between development runs")
+    if named_starts and (not expectations or adaptation is not None):
+        raise ValueError("an expectation names the starts it is about in a revision that says what it expects of its changes, and in no adaptation")
     history = (
         f"""This task has been run before. The code in `{PREVIOUS_DIR}/` is what runs now: it was frozen, and has since run
 once from each of {len(earlier_runs)} development starts. What those runs left is below. The runs that count start
@@ -507,6 +532,37 @@ start from other starts, and at some of them things stand where they stood in no
         "- `pairs.md`: matched runs side by side: the code before the last revision and the code after it, from the same\n"
         "  starts, with the planner's counters and the control steps of each. Made from the public records only.\n"
     )
+    if named_starts:
+        of_pairs += RETEST_BULLET
+    # Version 10: what an expectation at some starts names, and how the host reads it. Before it: the sentence of version 3.
+    form_of_starts, read_at_some = "", (
+        " An\n"
+        "  expectation that applies to some starts is tested only by a pair of runs in which that measure differs: when no\n"
+        "  such pair is on record, the condition you name is what remains to be tested."
+    )
+    if named_starts:
+        form_of_starts = f', "starts": with "some_starts", the names\n  of those starts as `{RETEST_FILE}` lists them'
+        # The user's answer to the first acceptance (2026-12-09): every start by itself ("preserve the finding for that start and mark the
+        # other untested"), `same` as it is ("keep `same` exact and record the actual counts"), and what to expect ("Let the Actor choose
+        # a prediction that tests its diagnosis. ... It need not predict identical episode length"). No tolerance is told, since none is applied,
+        # and no example of counts: the user's examples are in the host's checks and in no text a role reads ("Keep these examples host-side").
+        read_at_some = (
+            " An\n"
+            "  expectation that names starts is read at each start it names, by the two runs from that start, and at no other\n"
+            "  start. At a start it is met when the two runs show the direction, not met when they show otherwise, and untested\n"
+            "  when the two runs are not both on record; what is found at one start stands whatever another shows. An\n"
+            "  expectation of `same` at some starts names its starts: a start it does not name shows nothing of it. `same` is\n"
+            "  exact: a count one more or one less than the count before your change is not the same, and both go on record. An\n"
+            '  expectation of `fewer` or `more` at some starts that names none (`"starts": []`) is tested only by a pair of runs\n'
+            "  in which that measure differs: when no such pair is on record, the condition you name is what remains to be\n"
+            "  tested.\n"
+            "  Choose the expectations that test your diagnosis: what your change was made to alter, and what it must leave as\n"
+            "  it was. Of a start your change should leave alone you need not predict that the episode keeps its length. Every\n"
+            "  run of what you hand over is read in any case for whether the task was completed at its end and for what the\n"
+            "  evaluator answers about the two principles, and its record shows each step that ended otherwise than its skill's\n"
+            "  declaration predicts; an expectation of `execution_attempts` `same` at that start says that it takes as many attempts\n"
+            "  as before."
+        )
     said = "" if not fifth else (
         ' Each expectation also carries\n  `"evidence": [the names of the runs of `' + EVIDENCE_DIR + '/` that motivated the change, empty when none did]` and\n'
         '  `"predicts": what a record of the changed code would show that the record before it did not`. They are put on\n'
@@ -520,10 +576,8 @@ Write `/work/out/{EXPECTATIONS_FILE}`, one JSON object with two lists:
 - `expectations`: for each skill of the declaration that you added or changed, at least one
   `{{"skill": name, "what": what you changed and why, in a sentence, "measure": one of {list(MEASURES)},
   "direction": one of {list(DIRECTIONS)} against the code before your change, "applies": "every_start" or
-  "some_starts", "condition": with "some_starts", which starts, in words}}`. The host runs the code before your
-  change and the code after it from the same starts and puts the measure of the two runs side by side. An
-  expectation that applies to some starts is tested only by a pair of runs in which that measure differs: when no
-  such pair is on record, the condition you name is what remains to be tested.{said}
+  "some_starts", "condition": with "some_starts", which starts, in words{form_of_starts}}}`. The host runs the code before your
+  change and the code after it from the same starts and puts the measure of the two runs side by side.{read_at_some}{said}
 - `questions`: a list of `{{"question": something the records you were given cannot settle, "would_change": what of
   the code the answer would change}}`, empty when the records leave none.
 
@@ -805,6 +859,51 @@ form; whether the task is complete at the end is judged by the benchmark's own c
 """
 
 
+def retest_text(starts: Mapping[str, Sequence[str]]) -> str:
+    """``retest.md`` (version 10 of the Actor's harness, framework 0.47.0): the starts a revision is run from again, by name.
+
+    ``starts``: the name of each start, as ``pairs.md`` gives it, to the names of the runs of ``evidence/`` that began
+    from it; none for a start the session is given the look at (``observation/<name>/``) and no run from. The host
+    lists the starts by the rule it plans the runs of the hand-over by, and no start the session was given nothing
+    from. Nothing in the file says what a run showed.
+    """
+    lines = [
+        "# The starts your change is run from", "",
+        "When what you hand over changes the code that runs, the host runs it once from each start below, and the code before",
+        "your change from the same start where no run of it is on record. The two runs from a start are the matched runs of",
+        f"that start: the host reads what you expect of your change (`{EXPECTATIONS_FILE}`) by them, and a later session is given",
+        "them side by side in `pairs.md`, the start under the name it has here.", "",
+    ]
+    if not starts:
+        return "\n".join([*lines, "No start you were given a run from or a look at is one your change is run from: an expectation can name no start.", ""])
+    lines += [f"| start | runs of `{EVIDENCE_DIR}/` that began from it |", "|---|---|"]
+    for start in sorted(starts):
+        runs = ", ".join(f"`{run}`" for run in starts[start]) or f"none of those you are given; `{OBSERVATION_DIR}/{start}/` is the look at it"
+        lines.append(f"| `{start}` | {runs} |")
+    lines += ["", 'An expectation at `some_starts` names its starts by these names (`"starts"`). Only starts you were given a run from or a',
+              "look at are listed, and a start that is not listed cannot be named.", ""]
+    return "\n".join(lines)
+
+
+def retest_given(second: Mapping[str, Any] | None, *, actor_harness: int, method: str) -> str | None:
+    """The text of ``retest.md`` for a second preparation, or None where the session is given none; what does not go together is refused.
+
+    ``second["retest"]``: what :func:`retest_text` takes. It goes with a revision of version 10 of the Actor's
+    harness that says what it expects of its changes, and with no adaptation: the host reads no expectation of an
+    adaptation. A run it names is a run of ``second["evidence"]``; a start without one is the name of a look.
+    """
+    listed = None if second is None else second.get("retest")
+    if listed is None:
+        return None
+    if actor_harness < 10 or method != "friday" or second.get("adaptation") is not None or not second.get("expectations"):
+        raise ValueError("the starts its change is run from are told to a revision of version 10 of the Actor's harness, which says what it expects of its changes, and to no other session")
+    given, looks = set(second["evidence"]), set(second.get("looks") or ())
+    for start, runs in listed.items():
+        if not isinstance(runs, (list, tuple)) or not set(runs) <= given or (not runs and start not in looks):
+            raise ValueError(f"`{RETEST_FILE}` lists the start `{start}` with a run the session is given, or as the name of a look it is given")
+    return retest_text({str(start): [str(run) for run in runs] for start, runs in listed.items()})
+
+
 def as_second(text: str, *, runs_before: int) -> str:
     """A method's own text for a second preparation: the sentences that say the task has not run say what holds now."""
     changes = (
@@ -871,13 +970,15 @@ def actor_harness(version: int) -> dict[str, Any]:
             return eighth_text(seventh_revised(**more), pilot={"phase": "first", "revision": 0, "revisions": 0, "diagnosis": not adaptation, "library_scope": True, "reuse": True}, second=True, adaptation=adaptation)
 
         new_task = eighth_text(new_task, pilot={"phase": "first", "revision": 0, "revisions": 0, "library_scope": True, "reuse": True}, second=False, adaptation=False)
+    # Version 10: a revision names the starts an expectation is about; an adaptation is told what version 9 tells it.
+    named: dict[str, Any] = {"named_starts": True} if version >= 10 else {}
     told = {
         "version": version,
         "system": {"new_task": SYSTEM_4_NEW_TASK if version >= 4 else SYSTEM["friday"], "revision": SYSTEM_SECOND["friday"]},
         "prompt": PROMPT,
         "library_sentence": LIBRARY_SENTENCE if 2 <= version <= 3 else None,
         "new_task_text_sha256": digest(new_task),
-        "revision_text_sha256": digest(revised()),
+        "revision_text_sha256": digest(revised(**named)),
         "hands_over": list(FRIDAY_OUT),
     }
     if version >= 2:
@@ -902,7 +1003,7 @@ def actor_harness(version: int) -> dict[str, Any]:
         told["functions_sentence"] = FUNCTIONS_SENTENCE.format(common=COMMON_FILE)
         told["adaptation_record"] = {"file": ADAPTATION_FILE, "statuses": list(LOCAL_STATUSES)}
     if version >= 8:
-        told["challenge_revision_text_sha256"] = digest(eighth_text(seventh_revised(), pilot={"phase": "challenge", "revision": 0, "revisions": 0, "library_scope": True, "reuse": True}, second=True, adaptation=False))
+        told["challenge_revision_text_sha256"] = digest(eighth_text(seventh_revised(**named), pilot={"phase": "challenge", "revision": 0, "revisions": 0, "library_scope": True, "reuse": True}, second=True, adaptation=False))
         told["reuse_record"] = {"file": REUSE_FILE, "bullet_sha256": digest(REUSE_BULLET)}
         told["diagnosis"] = {"file": DIAGNOSIS_FILE, "text_sha256": digest(diagnosis_text())}
         told["library_scope_file"] = LIBRARY_SCOPE_FILE
@@ -915,6 +1016,17 @@ def actor_harness(version: int) -> dict[str, Any]:
                               "given": "only where the host has two runs of equal quality from the same start and scene, one of them by other frozen code"}
         # Framework 0.45.0 (PROJECT.md D115): the host's record of the calls into the functions of the library, for the runs a session is handed.
         told["shared_calls"] = {"file": cycle_five.CALLS_FILE, "bullet_sha256": digest(cycle_five.actor_calls(evidence=EVIDENCE_DIR)), "given_to": ["a revision", "an adaptation"]}
+    if version >= 10:
+        from friday_agent.learning_cycle import UNTESTED, UNVERIFIED
+
+        # Framework 0.47.0: the file that names the starts a revision is run from again (on stand-in names: a start with a run, and one the
+        # session has the look at alone), and the word of the host's rule for an expectation that names a start without matched runs.
+        # Also the words one start of an expectation is read by, that the two values are compared as they are, and what becomes of a
+        # prediction the matched runs do not show or could not test.
+        told["named_starts"] = {"file": RETEST_FILE, "given_to": ["a revision"], "unverified": UNVERIFIED,
+                                "file_text_sha256": digest(retest_text({"<start>": ["<run>"], "<look>": []})),
+                                "at_a_start": ["as_expected", "not_as_expected", UNTESTED], "tolerance": None,
+                                "a_prediction_the_runs_do_not_show_or_could_not_test": "reported to the session that reviews the result; no trigger, no question, no run"}
     return told
 
 
@@ -1204,6 +1316,10 @@ def prepare(
 
         (workspace / OBSERVATION_DIR).mkdir()
         looks = {name: write_observation(source, workspace / OBSERVATION_DIR / name) for name, source in second["looks"].items()}
+        # Version 10 (framework 0.47.0): a revision is told by name the starts its change is run from again, before it says what it expects.
+        retest = retest_given(second, actor_harness=actor_harness, method=method)
+        if retest is None and actor_harness >= 10 and method == "friday" and second.get("expectations") and second.get("adaptation") is None:
+            raise ValueError(f"a revision of version 10 of the Actor's harness is told the starts its change is run from (`retest`, written as `{RETEST_FILE}`)")
         common = second_text(
             language=language,
             limits=limits,
@@ -1222,7 +1338,10 @@ def prepare(
             asking=asking,
             fifth=fifth,
             seventh=seventh,
+            named_starts=retest is not None,
         )
+        if retest is not None:
+            (workspace / RETEST_FILE).write_text(retest, encoding="utf-8")
         if sixth:
             from friday_agent import cycle_three
 
@@ -1373,6 +1492,8 @@ def prepare(
                          "no_helper_file_in_the_library": cold, "reuse_record": bool(pilot.get("reuse"))}
     if fifth:
         told["quality_requests_at_a_hand_over"] = int(quality_requests)
+    if second is not None and second.get("retest") is not None:
+        told["retest_starts"] = {str(start): [str(run) for run in runs] for start, runs in second["retest"].items()}
     if sixth:
         told["trajectories_given"] = dict(second["records"])
     if seventh and second is not None and second.get("adaptation") is not None:
@@ -1462,6 +1583,7 @@ def main(arguments: list[str] | None = None) -> int:
     parser.add_argument("--comparable", type=Path, help="with --actor-harness 9, a revision: a text file that sets runs of other frozen code from the same start and scene beside the session's own")
     parser.add_argument("--comparable-run", action="append", default=[], help="with --comparable: NAME:RECORD, a run of other frozen code and the name it is given under (repeatable)")
     parser.add_argument("--shared-calls", type=Path, help="with --actor-harness 9, a revision or an adaptation: a text file with the host's record of the calls into the library, for the runs the session is given (framework 0.45.0)")
+    parser.add_argument("--retest", type=Path, help="with --actor-harness 10, a revision: a JSON object, the name of each start what is handed over is run from again to the names of the runs of --earlier-run that began from it (framework 0.47.0)")
     options = parser.parse_args(arguments)
     campaign = load_campaign(options.campaign)
     where = places(options.run_root, options.config_dir, options.ledger)
@@ -1567,6 +1689,8 @@ def main(arguments: list[str] | None = None) -> int:
             second["comparable"] = {"text": options.comparable.read_text(encoding="utf-8"), "records": dict(entry.split(":") for entry in options.comparable_run)}
         if options.shared_calls is not None:
             second["shared_calls"] = options.shared_calls.read_text(encoding="utf-8")
+        if options.retest is not None:
+            second["retest"] = json.loads(options.retest.read_text(encoding="utf-8"))
         if options.called or options.beside or options.again:
             from friday_agent import cycle_five
 
