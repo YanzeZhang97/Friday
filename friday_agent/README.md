@@ -8753,6 +8753,32 @@ experiment registered ("Please stop after that hand-over and leave the commit lo
 registration or launch of a formal experiment."). No entry of `PROJECT.md` or of an agent's log was written on this host: the
 user has not asked for one, and the two logs are those of the operators at UIC.
 
+## The learning loop from a clone, 2026-12-09 (no change of the framework; 0.47.0 as frozen)
+
+The user's instruction of 2026-12-09 (PROJECT.md D124; in full in `docs/agents/agent-b.md`, B-0216): "The goal is
+for a researcher to clone Friday on a supported machine, follow the README, and run the complete
+Actor–Proposer–Curator learning loop from an empty shared library. [...] Reuse the existing framework, evaluator,
+and deployment commands. [...] Preserve frozen 0.47.0 and its fingerprint."
+
+Nothing below `friday_agent/src` changed for it: the fingerprint of 0.47.0 is the registered one, and no text of a
+role, no check, no scoring and no rule of the library is another. What was added is in `deploy/`: the operator's
+part of a sequence of tasks, which from round 35 to round 40 was a set of scripts written for each round on the
+operator's machine (the registration of a sequence, the host's sheet of a task, the simulator's adapter behind a
+Proposer's scene request, the look, the launchers a batch calls, and the order of the host's steps). They are now
+versioned host-side tools behind one entry point, `deploy/friday campaign`, and **`deploy/CAMPAIGN.md` is the
+guide**: how a campaign's run state is made from nothing, what an operator supplies, the steps one at a time, and
+the CPU acceptance (`deploy/friday accept-loop`).
+
+Two sections of this file describe the same machinery from the framework's side and are still what holds: "A
+sequence of tasks that starts with an empty learned library" (the stages of a task, what enters the library, the
+steps between tasks) and the sections of the fifth version of the cycle's harness after it. "Operating a round"
+below describes the rounds of 2026-11 on the run root and the ledger of UIC, and is kept as it was written.
+
+What a new campaign meets of the frozen rules, and what is recommended for the next version, is in
+`deploy/CAMPAIGN.md` ("What the frozen framework fixes", "Open decisions"): the one campaign configuration the
+framework accepts (`friday_agent.campaign.validate_campaign`), the order of the ledger's rounds and the last of
+them, the accounts by name, who is recorded as the operator, and the addresses of the services.
+
 ## Operating a round: what an operator needs (as of 0.10.0, 2026-11-15)
 
 Written so that a second operator can continue the work (the user's word of 2026-11-15: Agent B

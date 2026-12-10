@@ -342,11 +342,27 @@ deploy/friday dev status --plan l90-34                   # friday_agent.developm
 ```
 
 `dev` is what the operator's `dev.sh` was at UIC (the rendering environment and the three paths);
-`py` is its `py.sh`/`step.sh` environment. A learning cycle is driven as `friday_agent/README.md`
-describes ("Operating a round"); its registered host scripts are written for each round and are
-host-side records, not part of this folder. Role sessions additionally need the model client
-(`claude`, with `node`) on `FRIDAY_EXTRA_PATH` and a login in `FRIDAY_CLAUDE_CONFIG_DIR`; that is
-not part of the migration check.
+`py` is its `py.sh`/`step.sh` environment. `FRIDAY_RUN_ROOT` and `FRIDAY_LEDGER` have no default
+(since 2026-12-09; until then the default was the run root and the ledger of the campaign of rounds
+1 to 40 at UIC, which `deploy/config.uic.env` now names): `dev` asks for them.
+
+## The learning loop
+
+The loop of the three roles over a sequence of tasks, from an empty shared library, is run through
+`deploy/friday campaign` (since 2026-12-09). **[CAMPAIGN.md](CAMPAIGN.md) is its guide**: what the
+operator supplies, how a campaign's run state is made from nothing, the registration of an
+experiment, the steps one at a time, a relative scene request, what the frozen framework fixes, and
+the CPU acceptance of all of it:
+
+```bash
+deploy/friday campaign help
+deploy/friday accept-loop --fixture <the fixture folder>     # CPU; stand-ins for the model, the simulator's runs and the looks
+```
+
+The host-side tools a campaign is driven with are versioned in `deploy/host/`. Until round 40 they
+were scripts written for each round on the operator's machine. Role sessions need the model client
+(`claude`) on `FRIDAY_EXTRA_PATH`, a login in `FRIDAY_CLAUDE_CONFIG_DIR` and `bwrap`; `doctor` says
+whether the first and the last are found, as notes. Neither is needed for the two CPU acceptances.
 
 ## What is not in Git
 
@@ -355,6 +371,10 @@ not part of the migration check.
 | The weights of SAM3 | Hugging Face (gated), or a copy of the cache folder; see above |
 | The reference episode (`friday-reference-*.tar.gz`) | the host that ran round 40; see `deploy/HANDOFF.md` |
 | Run roots, ledgers, sealed outcomes, raw trajectories | the host that ran them; they are never committed |
+| A campaign's directory (`FRIDAY_CAMPAIGN_DIR`): run root, ledger, launchers, logs | made by `deploy/friday campaign init`, outside the repository |
+| The evaluator's two host-side files | the unpacked reference, the fixture, or the run root of round 40; `CAMPAIGN.md` |
+| The fixture of `accept-loop` (`friday-loop-fixture-*`) | made from a run root by `deploy/checks/make_loop_fixture.py`; it holds host-side records |
+| The model client's login (`FRIDAY_CLAUDE_CONFIG_DIR`) | the operator; never read by these tools |
 | `deploy/config.env` | written per machine from `config.example.env` |
 
 ## Files
@@ -363,9 +383,14 @@ not part of the migration check.
 deploy/friday                  the entry point
 deploy/config.example.env      every setting, with its default
 deploy/config.uic.env          the settings that describe the installation round 40 ran on at UIC
-deploy/lib/                    common.sh (settings), install.sh, services.sh, dev_entry.py
+deploy/lib/                    common.sh (settings), install.sh, services.sh, campaign.sh, dev_entry.py
+deploy/host/                   the host's tools of a campaign: places.py, campaign_init.py, register.py, sheet.py,
+                               look.py, operate.py, addendum.py, scene_world_pool.py (the simulator's adapter)
+deploy/campaign.example.yaml   the configuration of an experiment, to fill in
 deploy/checks/                 doctor.py, check_sam3.py, check_pyroki.py, check_motion.py,
-                               reference_bundle.py, reference_compare.py
+                               reference_bundle.py, reference_compare.py,
+                               accept_loop.py, standin.py, make_loop_fixture.py (the CPU acceptance of the loop)
+deploy/CAMPAIGN.md             the guide to the learning loop
 deploy/pins/                   pins.env, freeze-{libero,sam3,pyroki,curobo}.txt
 deploy/HANDOFF.md              the hand-over from UIC to GCP (2026-12-09)
 ```

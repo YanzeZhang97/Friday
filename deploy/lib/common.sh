@@ -14,7 +14,7 @@ FRIDAY_SETTINGS=(
   FRIDAY_PYROKI_HOST FRIDAY_PYROKI_PORT FRIDAY_PYROKI_URL FRIDAY_PYROKI_SESSION
   FRIDAY_MOTION_HOST FRIDAY_MOTION_PORT FRIDAY_MOTION_URL FRIDAY_MOTION_GPU FRIDAY_MOTION_SESSION
   FRIDAY_RENDER_GPU FRIDAY_HF_HOME FRIDAY_ROBOT_DESCRIPTIONS_CACHE FRIDAY_WARP_OVERLAY
-  FRIDAY_START_TIMEOUT_S FRIDAY_REFERENCE_DIR FRIDAY_FROZEN_TREES
+  FRIDAY_START_TIMEOUT_S FRIDAY_REFERENCE_DIR FRIDAY_FROZEN_TREES FRIDAY_CAMPAIGN_DIR
 )
 
 die() { printf 'friday: %s\n' "$*" >&2; exit 1; }
@@ -48,8 +48,10 @@ load_config() {
   : "${FRIDAY_PROFILE:=$PIN_PROFILE}"
   # The pinned uv is kept in the state directory: a uv the machine already has is neither used nor replaced.
   : "${FRIDAY_UV:=$FRIDAY_STATE_DIR/bin/uv}"
-  : "${FRIDAY_RUN_ROOT:=$HOME/friday-runs/w0-libero}"
-  : "${FRIDAY_LEDGER:=$HOME/friday-runs/w0-rehearsal/host_only/ledger.jsonl}"
+  # The run root and the ledger of `deploy/friday dev`. No default: until 2026-12-09 the default was the run root and the
+  # ledger of one earlier campaign on one machine. A campaign has its own (`deploy/friday campaign dev`, CAMPAIGN.md).
+  : "${FRIDAY_RUN_ROOT:=}"
+  : "${FRIDAY_LEDGER:=}"
   : "${FRIDAY_CLAUDE_CONFIG_DIR:=$HOME/friday-runs/claude-config}"
   : "${FRIDAY_HOST_PLANS:=}"
   : "${FRIDAY_EXTRA_PATH:=}"
@@ -70,6 +72,8 @@ load_config() {
   : "${FRIDAY_REFERENCE_DIR:=$FRIDAY_STATE_DIR/reference}"
   # The read-only copies of the frozen versions: framework-<version> in this folder (README, "Framework versions and frozen bundles").
   : "${FRIDAY_FROZEN_TREES:=$HOME/friday-runs/run-trees}"
+  # The directory of the campaign the `campaign` commands work on (deploy/CAMPAIGN.md). No default: a campaign is named.
+  : "${FRIDAY_CAMPAIGN_DIR:=}"
 
   local index
   for name in FRIDAY_SAM3_GPU FRIDAY_MOTION_GPU FRIDAY_RENDER_GPU; do

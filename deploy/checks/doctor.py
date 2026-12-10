@@ -321,6 +321,16 @@ def main() -> int:
                     same = found == digest
                 row(same, f"sam3: {file} has the size{' and SHA-256' if options.weights == 'full' else ''} of round 40", f"{path.stat().st_size} bytes {found}")
 
+    # ------------------------------------------------------------------ what a campaign needs beside the installation (CAMPAIGN.md)
+    adapter = Path(setting("FRIDAY_DEPLOY_DIR")) / "host" / "scene_world_pool.py"
+    found = hashlib.sha256(adapter.read_bytes()).hexdigest() if adapter.is_file() else "missing"
+    row(found == setting("PIN_SCENE_ADAPTER_SHA256"), "campaign: the simulator's adapter behind a scene request is the one registered with every cycle of round 40", found)
+    search = ":".join(item for item in (setting("FRIDAY_EXTRA_PATH"), "/usr/bin:/bin") if item)
+    for name, what in (("bwrap", "the sandbox of a role's session and of a program"), ("claude", "the model client of a role's session")):
+        where = shutil.which(name, path=search)
+        # Not a failure of the installation: the acceptances need neither. A campaign with real sessions needs both.
+        row(True if where else None, f"campaign: `{name}` is on the path of the settings ({what})", where or f"not found on {search}: needed before a real session of a role, not for the CPU acceptances")
+
     # ------------------------------------------------------------------ independence of other places
     for place in forbidden:
         hits = []

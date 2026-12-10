@@ -1,0 +1,69 @@
+# The configuration of one experiment: a sequence of tasks that starts with an empty learned library.
+#
+# `deploy/friday campaign init` copies this file to <campaign>/experiment.yaml. The operator fills it in before
+# `campaign register`; what is registered from it is written once and then holds for the whole sequence.
+# The numbers below are the terms of the three-task loop of round 40 (UIC, 2026-12-08). They are a starting
+# point and no authorization: the tasks, the limits and the budget of a new experiment are the user's to set.
+
+tag: e41                        # short and unique in the run root: it prefixes every case, run and registration
+round: 41                       # the number the records call this experiment by
+by: "the operator"              # who registers; written into the registration, the sheets and the library's first version
+instructions:                   # where the authorization of this experiment is recorded, in sentences
+  - "FILL IN: who authorized this experiment, when, and where that is recorded"
+
+suite: libero_90                # a pool the framework registers (friday_agent.libero_episode.POOLS)
+tasks: 3
+cycle_harness: 5                # the fifth version of the cycle's harness
+actor_harness: 10               # 10: a revision's predictions are read at the starts it names (framework 0.47.0);
+                                # 9: the Actor's harness of round 40. Remove the line for the framework's default (9).
+identity_rule: named
+library_compatibility: true     # a shared library is checked for compatibility before it is taken (framework 0.46.0)
+matched_runs: cited             # the original side of a Curator's matched check may cite a run on record
+
+draw:                           # the seeds of the first task, of the scene of a shared instruction, of a task's ordinary start
+  text_file: null               # a file whose SHA-256 gives all three (the operator's verbatim copy of the instruction that
+                                # authorizes the experiment, written before anything of the pool is read for it), or:
+  seed: null
+  instance_seed: null
+  ordinary_seed: null
+
+starts:
+  seeds: [51, 52, 53, 54, 55]   # development seeds of the pool, registered as the starts a trial may begin from
+  first: 51                     # the one start of a first program
+
+ledger:                         # chosen among what the frozen campaign configuration names (deploy/CAMPAIGN.md,
+  account: pilot-35             # "What the frozen framework fixes"): the account without a token ceiling, bounded by the
+  clock_round: 35               # numbers of tasks, revisions, questions and candidates; the round of 336 hours and 240
+                                # development episodes from its first reset or Actor session
+
+tokens:
+  ceiling: null                 # recorded as the experiment's own ceiling; the frozen ledger cannot enforce one for this account
+  model: claude-opus-5-5
+  effort: xhigh
+
+tools_unavailable_on_this_host: # told to every role with the public tools: which of them nothing on this host answers
+  "the grasp-proposal service is unavailable on this host": [generate_grasps, select_grasp]
+  "this robot has one arm, and the planner for several arms is not deployed on this host": [move_synchronized, plan_synchronized_motion]
+
+export_workers: 8
+
+terms:
+  scene_operations: {max_offset_m: 0.3, max_operations: 2, max_trials_per_proposal: 2}
+  limits:
+    development_trials: 8
+    verification_trials: 2
+    sessions: {proposer: 16, actor: 40, curator: 12}      # the operator's guards, set so that none binds before a limit below does
+    actor_adaptation_sessions: 6
+    adaptation_evidence_runs: 6
+    returns_to_the_curator: 4
+    evaluator_runs_per_curator_session: 12
+    proposer_requests_per_curator_session: 1
+  pilot:
+    first: {revisions: 3}                                 # one initial program and up to three revisions from one start
+    challenge: {questions: 2, revisions: 2}               # up to two questions of the Proposer, two revisions after them
+    curator: {candidates: 3, repairs: 1}                  # zero to three ranked candidates, one repair
+  # The forecast of a session of each kind, and the allowance at which a running session is stopped: the operator's guard
+  # against a session that does not end, not a ceiling of the experiment.
+  estimates_tokens: {actor_new_task: 1000000, actor: 600000, actor_adaptation: 600000, proposer: 400000, curator: 900000, curator_return: 700000, correction: 250000, choice: 150000}
+  allowances_tokens: {actor_new_task: 2500000, actor: 1500000, actor_adaptation: 1500000, proposer: 1200000, curator: 2500000, curator_return: 2000000, correction: 1000000, choice: 600000}
+  wall_clock_s: {proposer: 3600, actor: 7200, curator: 7200, choice: 1800}

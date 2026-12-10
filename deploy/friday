@@ -11,6 +11,8 @@ HERE=$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)
 . "$HERE/lib/services.sh"
 # shellcheck source=lib/install.sh
 . "$HERE/lib/install.sh"
+# shellcheck source=lib/campaign.sh
+. "$HERE/lib/campaign.sh"
 
 usage() {
   cat <<'TEXT'
@@ -44,6 +46,14 @@ deploy/friday COMMAND
   reference run [NAME]             run the known episode (GPU, the three services), then score and compare it
   reference score RUN              score a run of the reference's run root with the registered evaluator (CPU)
   reference compare RUN            the task outcome and both quality answers against the reference
+
+  campaign COMMAND ...             the learning loop of the three roles from an empty shared library: its run state,
+                                   its registration, and its steps one at a time (deploy/friday campaign help;
+                                   deploy/CAMPAIGN.md)
+  accept-loop --fixture DIR        the CPU acceptance of the campaign entry point: a scratch campaign from nothing,
+                                   a relative scene request through the simulator's adapter, and the hand-off of a
+                                   released library into a second task, with stand-ins for the model sessions and
+                                   for the simulator's runs (deploy/CAMPAIGN.md, "CPU acceptance of the loop")
 TEXT
 }
 
@@ -279,6 +289,33 @@ accept_cpu() {
   grep -q '^=== CPU acceptance PASSED' "$log"
 }
 
+# --- the CPU acceptance of the campaign entry point ------------------------------------------------
+accept_loop() {
+  local fixture= keep=0
+  local -a clear=()
+  while [ $# -gt 0 ]; do
+    case "$1" in
+      --fixture) fixture=${2:-}; shift 2 ;;
+      --keep) keep=1; shift ;;
+      --must-not-contain) shift; while [ $# -gt 0 ] && [ "${1#--}" = "$1" ]; do clear+=("$1"); shift; done ;;
+      *) die "accept-loop --fixture DIR [--must-not-contain PATH ...] [--keep]" ;;
+    esac
+  done
+  [ -f "$fixture/manifest.json" ] || die "accept-loop: --fixture names the folder of the fixture, kept outside Git (deploy/CAMPAIGN.md, 'CPU acceptance of the loop')"
+  [ -x "$PY_LIBERO" ] || die "the libero environment is not installed ($PY_LIBERO)"
+  local scratch=$FRIDAY_STATE_DIR/accept-loop/$(date +%Y%m%d-%H%M%S)
+  mkdir -p "$scratch"
+  say "accept-loop: the checkout $FRIDAY_REPO at $(git -C "$FRIDAY_REPO" rev-parse HEAD 2>/dev/null || echo 'no commit (not a Git checkout)'), the framework tree $FRIDAY_FRAMEWORK_TREE ($(campaign_tree_version))"
+  say "accept-loop: a scratch campaign in $scratch, with stand-ins for the model sessions, the simulator's runs and the looks (CPU; started $(date '+%F %T %Z'))"
+  local status=0
+  ( export_settings
+    env CUDA_VISIBLE_DEVICES= "LIBERO_CONFIG_PATH=$FRIDAY_ASPIRE_DIR/.libero" MUJOCO_GL=egl TORCH_FORCE_NO_WEIGHTS_ONLY_LOAD=1 "PYTHONPATH=$FRIDAY_SRC" ${FRIDAY_CONFIG_FILE:+"FRIDAY_CONFIG=$FRIDAY_CONFIG_FILE"} \
+      "$PY_LIBERO" -B "$HERE/checks/accept_loop.py" --fixture "$fixture" --scratch "$scratch" --must-not-contain "${clear[@]}" 2> "$scratch/accept-loop.stderr" ) || status=$?
+  say "accept-loop: ended $(date '+%F %T %Z'); the result is in $scratch/accept-loop.json"
+  if [ "$status" = 0 ] && [ "$keep" = 0 ]; then rm -rf "$scratch/campaign" "$scratch/model-config" "$scratch/requests"; else say "accept-loop: the scratch campaign is kept: $scratch/campaign"; fi
+  return "$status"
+}
+
 main() {
   local command=${1:-help}; [ $# -eq 0 ] || shift
   case "$command" in help|-h|--help) usage; return 0;; esac
@@ -299,7 +336,11 @@ main() {
     suite) run_suite "$@" ;;
     accept-cpu) accept_cpu "$@" ;;
     py) [ $# -ge 1 ] || die "py MODULE [ARGUMENT ...]"; run_py "$@" ;;
-    dev) [ $# -ge 1 ] || die "dev COMMAND [ARGUMENT ...]"; run_dev "$FRIDAY_RUN_ROOT" "$FRIDAY_CLAUDE_CONFIG_DIR" "$FRIDAY_LEDGER" "$@" ;;
+    dev) [ $# -ge 1 ] || die "dev COMMAND [ARGUMENT ...]"
+         { [ -n "$FRIDAY_RUN_ROOT" ] && [ -n "$FRIDAY_LEDGER" ]; } || die "dev: FRIDAY_RUN_ROOT and FRIDAY_LEDGER name the run root and the ledger it works on (deploy/config.env); a campaign has its own: deploy/friday campaign dev"
+         run_dev "$FRIDAY_RUN_ROOT" "$FRIDAY_CLAUDE_CONFIG_DIR" "$FRIDAY_LEDGER" "$@" ;;
+    campaign) campaign_main "$@" ;;
+    accept-loop) accept_loop "$@" ;;
     reference)
       local what=${1:-}; [ $# -eq 0 ] || shift
       case "$what" in

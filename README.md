@@ -15,6 +15,9 @@ deploy/friday help
 
 - [Deploying Friday](deploy/README.md): install, start, check and stop the services, CPU acceptance, the
   reference episode, what is kept outside Git.
+- [Running the learning loop](deploy/CAMPAIGN.md): a campaign of the three roles from an empty shared
+  library, from its run state to the hand-off of a released library into the next task
+  (`deploy/friday campaign`), and its CPU acceptance.
 - [The harness](friday_agent/README.md): the framework version by version, and how a round is operated.
 - [Hand-over from UIC to GCP, 2026-12-09](deploy/HANDOFF.md).
 
