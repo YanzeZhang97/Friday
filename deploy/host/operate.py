@@ -2,6 +2,7 @@
 
     deploy/friday campaign status              where the sequence and the task that runs stand, and what is due
     deploy/friday campaign do                  take the step that is due, when it is a CPU step of the host
+    deploy/friday campaign close               close the cycle that has stopped and put the boundary after its task
     deploy/friday campaign looks [--launch]    the looks that are due             (GPU: resets and renderings)
     deploy/friday campaign runs [--launch]     the batch of runs that is due      (GPU and the three services)
     deploy/friday campaign session [--launch]  the session of a role that is prepared   (the model client)
@@ -15,8 +16,8 @@ with by hand at UIC: which step of the host answers which next step, in which or
 and what stands between two tasks. Every step of the host is a process of its own with the framework's own command line.
 
 `do` starts no model session, no run of the simulator and no rendering. When one of those is due it says so and stops; the
-operator starts it with `looks`, `runs` or `session`, each of which does nothing without `--launch`. Nothing here loops: one call,
-one step.
+operator starts it with `looks`, `runs` or `session`, each of which does nothing without `--launch`. `do` closes no cycle either:
+when the driver says `stop` it tells the reason, and `close` is the operator's step. Nothing here loops: one call, one step.
 
 Stand-ins. With FRIDAY_STANDIN=<file.py> in the environment, the three launches are made by that file in the place of the
 simulator, the services and the model (deploy/checks/standin.py, the CPU acceptance). Every record a stand-in leaves says that it
@@ -189,7 +190,11 @@ def due() -> dict[str, Any]:
         _, told = step(task, "next_step", quiet=True)
         if told.get("step") != "stop":
             return {"due": "cycle", "task": task["name"], "next": told, "what": f"the cycle of {task['name']}: {told.get('step')}" + (f" ({told.get('role')}, {told.get('trigger')})" if told.get("step") == "session" else "")}
-        return {"due": "host", "do": "boundary", "task": task["name"], "why": told.get("why"), "what": f"the cycle of {task['name']} has stopped ({'; '.join(told.get('why') or ())[:300]}): close it and put the boundary after the task"}
+        # A stop is the driver's word that nothing further is due in this cycle, with its reason. Some reasons end a task (the Curator's
+        # decision is settled; no runnable submission); others want the operator first (the host refused a step; a candidate awaits the
+        # user's approval; no session is left or affordable). Which it is, is read by the operator: `do` closes nothing by itself.
+        return {"due": "stopped", "task": task["name"], "why": told.get("why"), "next": told,
+                "what": f"the cycle of {task['name']} has stopped: {'; '.join(told.get('why') or ())[:400]}. Read the reason. `campaign close` closes the cycle and puts the boundary after the task; nothing else does."}
     if len(state["tasks"]) >= int(registered.get("tasks", 3)):
         return {"due": "done", "what": f"the sequence has its {len(state['tasks'])} tasks, each with its boundary: nothing is due"}
     return {"due": "host", "do": "choice", "what": "the boundary is on record and no task is next: prepare the session that chooses the next task"}
@@ -258,7 +263,7 @@ def do() -> int:
     told = due()
     print(f"due: {told['what']}")
     kind = told["due"]
-    if kind in ("register", "stop", "done"):
+    if kind in ("register", "stop", "done", "stopped"):
         return 0 if kind == "done" else 3
     if kind == "session":
         return take_session(told["pending"])
@@ -289,18 +294,6 @@ def do() -> int:
         if what == "open_cycle":
             code, answer = step(current_task(state), "open_cycle")
             print(json.dumps(answer, indent=1, default=str)[:1500])
-            return code
-        if what == "boundary":
-            task = current_task(state)
-            opened = cycle_state(task)
-            if not opened.get("closed"):
-                code, answer = step(task, "close_cycle")
-                print(json.dumps(answer, indent=1, default=str)[:1500])
-                if code != 0:
-                    return code
-            step(task, "activities")
-            code, answer = seq("boundary")
-            print(json.dumps(answer, indent=1, default=str)[:3000])
             return code
         if what == "choice":
             session = next_session()
@@ -336,6 +329,25 @@ def do() -> int:
         return code
     print(json.dumps({"the_driver_says": coming, "what": "no step of this command answers it: the operator reads the driver's reason and takes the step of friday_agent.cycle_host it calls for with `campaign step`"}, indent=1, default=str))
     return 3
+
+
+def close() -> int:
+    """Close the cycle of the task that runs and put the boundary after it: the operator's step, taken once the driver says `stop` and the reason was read."""
+    told = due()
+    if told["due"] != "stopped":
+        print(f"nothing is closed: the cycle of the task that runs has not stopped ({told['what']})")
+        return 3
+    task = current_task(sequence_state())
+    print(f"closing the cycle of {task['name']}, which stopped for: {'; '.join(told.get('why') or ())}")
+    if not (cycle_state(task) or {}).get("closed"):
+        code, answer = step(task, "close_cycle")
+        print(json.dumps(answer, indent=1, default=str)[:1500])
+        if code != 0:
+            return code
+    step(task, "activities")
+    code, answer = seq("boundary")
+    print(json.dumps(answer, indent=1, default=str)[:3000])
+    return code
 
 
 # ----------------------------------------------------------------------------------------- the three launches
@@ -526,13 +538,15 @@ def status() -> int:
 
 def main() -> int:
     if len(sys.argv) < 2:
-        raise SystemExit("operate status|do|looks|runs|session|seq|step|scene ...")
+        raise SystemExit("operate status|do|close|looks|runs|session|seq|step|scene ...")
     command, arguments = sys.argv[1], sys.argv[2:]
     P.record()
     if command == "status":
         return status()
     if command == "do":
         return do()
+    if command == "close":
+        return close()
     if command == "looks":
         return looks("--launch" in arguments)
     if command == "runs":

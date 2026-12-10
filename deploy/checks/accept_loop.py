@@ -354,10 +354,17 @@ def main() -> int:
     released = library / "L1" / "package" / "standin_shared.py"
     check(section, f"the host decides by its registered rule and releases the next version of the library: {settled.get('version')} ({settled.get('decision')})",
           code == 0 and settled.get("closed") is True and settled.get("version") == "L1" and released.is_file() and released.read_bytes() == (walk.host / "dev" / curator / "actor_out" / "package" / "standin_shared.py").read_bytes(), settled=settled)
+    status = walk.due()
     code, text = walk.do()
     state = walk.json(registered["dir"], "sequence.json")
-    check(section, "`campaign do` closes the cycle and puts the boundary after the task: the library stands at L0, L1 and the frontier is copied",
+    check(section, "the driver says the cycle has stopped, with its reason; `campaign do` closes nothing by itself (exit 3)",
+          status.get("due") == "stopped" and "settled" in status.get("what", "") and code == 3 and state["tasks"][0].get("boundary") is None, status=status, code=code)
+    code, text = walk.run("close")
+    state = walk.json(registered["dir"], "sequence.json")
+    check(section, "`campaign close` closes the cycle and puts the boundary after the task: the library stands at L0, L1 and the frontier is copied",
           code == 0 and state["tasks"][0].get("boundary") is not None and state["library"] == ["L0", "L1"] and state.get("next") is None, code=code, text=text[-500:])
+    code, text = walk.run("close")
+    check(section, "a second `campaign close` closes nothing", code == 3 and "nothing is closed" in text, code=code, text=text[-300:])
 
     # ------------------------------------------------------------------ 7. the hand-off into a second task
     section = "7. the hand-off into a second task"

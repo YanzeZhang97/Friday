@@ -103,6 +103,12 @@ when one of those is due it says which, and you start it yourself.
 Each of the three does nothing without `--launch` but say what it would start. After a launch, `campaign do` takes
 the result (the hand-over, the runs, the looks). Nothing loops by itself.
 
+    deploy/friday campaign close                         # the cycle the driver has stopped, and the boundary after its task
+
+`do` closes no cycle. When the driver says `stop` it gives a reason, and some reasons are no end of a task: the host
+refused a step, a candidate awaits the user's approval, no session is left or affordable. `close` is the operator's
+step once the reason is read; a closed cycle is not opened again.
+
 | The framework says | `campaign do` | Then you |
 |---|---|---|
 | the sequence is not open | opens it and draws the first task | |
@@ -113,7 +119,7 @@ the result (the hand-over, the runs, the looks). Nothing loops by itself.
 | a batch of runs | writes the script of the batch | `runs --launch`, then `do` takes the runs |
 | a look at a scene the host made | names it | `looks --launch`, then `do` takes it |
 | the host's decision, a recheck, a retest, the Curator's checks | `settle`, `recheck_plan`, `retest_plan`, `checks_plan` | |
-| the cycle has stopped | closes it and puts the boundary after the task | |
+| the cycle has stopped, with a reason | nothing: it tells the reason | read it; `campaign close` closes the cycle and puts the boundary after the task |
 | the boundary is on record | prepares the session that chooses the next task | `session --launch`, then `do` |
 
 What reaches a role is the framework's decision at each of these steps. A hand-over the framework's static check

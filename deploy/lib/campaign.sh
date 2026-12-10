@@ -16,8 +16,10 @@ deploy/friday campaign COMMAND          (FRIDAY_CAMPAIGN_DIR names the campaign'
 
  the loop, one step at a time
   status                           where the sequence and the task that runs stand, and what is due
-  do                               take the step that is due when it is a CPU step of the host (prepare, take, plan, settle, close,
-                                   boundary); otherwise say which of the three launches below is due. It never starts one of them.
+  do                               take the step that is due when it is a CPU step of the host (prepare, take, plan, settle);
+                                   otherwise say which of the three launches below is due. It never starts one of them, and it
+                                   closes no cycle.
+  close                            close the cycle the driver has stopped, and put the boundary after its task (read the reason first)
   looks [--launch]                 make the looks that are due (GPU: a reset and a rendering, no service)
   runs [--launch] [--detach]       run the batch of episodes that is due (GPU and the three services)
   session [--launch]               start the session of a role that is prepared (the model client; ask for authorization first)
@@ -145,7 +147,7 @@ campaign_main() {
     register) campaign_made; campaign_host register "$@" ;;
     sheet) campaign_made; campaign_host sheet "$@" ;;
     addendum) campaign_made; campaign_host addendum "$@" ;;
-    status|do|seq|step|scene|looks|runs|session) campaign_made; campaign_host operate "$command" "$@" ;;
+    status|do|close|seq|step|scene|looks|runs|session) campaign_made; campaign_host operate "$command" "$@" ;;
     look) campaign_made; campaign_look "$@" ;;
     dev) campaign_made; [ $# -ge 1 ] || die "campaign dev COMMAND [ARGUMENT ...]"; campaign_dev "$@" ;;
     score) campaign_made; campaign_score "$@" ;;
