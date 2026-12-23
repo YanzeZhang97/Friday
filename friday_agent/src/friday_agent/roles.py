@@ -43,7 +43,9 @@ real client 2.1.323 in the rehearsal of 2026-11-13.
 
 from __future__ import annotations
 
+import contextlib
 import dataclasses
+import fcntl
 import json
 import os
 import select
@@ -112,10 +114,19 @@ class RoleRequest:
     # Framework 0.32.0 (PROJECT.md D73, decision 4): the registered conditional diagnostic this session belongs to, whose
     # charge the ledger draws from the diagnostic reserve. None: formal work, held to the working plan.
     diagnostic: str | None = None
+    # Framework 0.57.0 (:mod:`friday_agent.selective_review`): a file of the workspace in which the launcher keeps, while the session
+    # runs, what the session has been charged so far and what is left of its allowance once ``balance_reserve_tokens`` are kept for
+    # the hand-over (:func:`balance_text`). A session has file tools only and cannot ask: it reads the file. None: no such file.
+    balance_file: str | None = None
+    balance_reserve_tokens: int = 0
 
     def __post_init__(self) -> None:
         if type(self.stop_margin_tokens) is not int or self.stop_margin_tokens < 0:
             raise ValueError("the margin below the allowance at which a session is stopped is a number of tokens, zero or more")
+        if type(self.balance_reserve_tokens) is not int or self.balance_reserve_tokens < 0:
+            raise ValueError("what is kept of the allowance for the hand-over is a number of tokens, zero or more")
+        if self.balance_file is not None and (not self.balance_file or Path(self.balance_file).is_absolute() or ".." in Path(self.balance_file).parts):
+            raise ValueError("the file of the balance is named by its path below the workspace")
 
 
 @dataclasses.dataclass(frozen=True)
@@ -126,6 +137,22 @@ class RoleHome:
     client_name: str
     config_dir: Path  # holds the subscription login of this configuration, and nothing of the operator's
     host_dir: Path  # host-only: the stream and the log of every session
+    # Framework 0.55.0: campaigns that run side by side share one subscription login and keep their sessions apart. ``config_dir``
+    # is then a directory of the campaign's own that holds one file, ``login-directory``, with the path of the directory that holds
+    # the login, and below ``projects/`` what the client writes of this campaign's sessions. A session's sandbox binds the login
+    # directory as the client's configuration directory and this campaign's ``projects/`` over the one there, so no session sees,
+    # moves or starts beside a transcript of another campaign. None: ``config_dir`` holds the login and the sessions, as it did.
+    login_dir: Path | None = None
+
+    @property
+    def login(self) -> Path:
+        """The directory that holds the subscription login: what a sandbox binds as the client's configuration directory."""
+        return self.config_dir if self.login_dir is None else self.login_dir
+
+    @property
+    def projects(self) -> Path:
+        """Where the client writes the transcripts of this configuration's sessions, on the host."""
+        return self.config_dir / "projects"
 
     @classmethod
     def discover(cls, *, config_dir: Path | str, host_dir: Path | str) -> RoleHome:
@@ -138,7 +165,32 @@ class RoleHome:
             client_name=binary.name,
             config_dir=Path(config_dir),
             host_dir=Path(host_dir),
+            login_dir=login_directory(Path(config_dir)),
         )
+
+
+LOGIN_DIRECTORY_FILE = "login-directory"
+
+
+def login_directory(config_dir: Path) -> Path | None:
+    """The directory that holds the login, when ``config_dir`` is a campaign's own directory of sessions (framework 0.55.0); None when it holds the login itself.
+
+    Read from the one line of ``<config_dir>/login-directory``. Refused when that is a link, names no directory by an
+    absolute path, or names the directory it lies in or one inside or around it: the sessions of a campaign are kept
+    beside the login, never in it.
+    """
+    named = config_dir / LOGIN_DIRECTORY_FILE
+    if named.is_symlink():
+        raise RoleRefused(("login_directory_file_is_a_link",))
+    if not named.is_file():
+        return None
+    told = Path(named.read_text(encoding="utf-8").strip())
+    if not told.is_absolute() or not told.is_dir():
+        raise RoleRefused(("login_directory_is_no_directory",))
+    login, own = told.resolve(), config_dir.resolve()
+    if login == own or login in own.parents or own in login.parents:
+        raise RoleRefused(("login_directory_overlaps_the_sessions_directory",))
+    return told
 
 
 @dataclasses.dataclass(frozen=True)
@@ -224,6 +276,8 @@ def sandbox_argv(home: RoleHome, workspace: Path, command: list[str], *, passwd:
     bwrap = shutil.which("bwrap")
     if bwrap is None:
         raise RoleRefused(("bubblewrap_not_installed",))
+    if home.login_dir is not None:
+        home.projects.mkdir(mode=0o700, exist_ok=True)      # framework 0.55.0: what is bound over the login directory's own projects/ is there
     argv = [
         bwrap,
         "--unshare-user",
@@ -274,8 +328,10 @@ def sandbox_argv(home: RoleHome, workspace: Path, command: list[str], *, passwd:
         str(home.client_dir),
         CLIENT,
         "--bind",
-        str(home.config_dir),
+        str(home.login),
         CONFIG,
+        # Framework 0.55.0: the sessions of a campaign that shares its login are written to the campaign's own directory.
+        *(() if home.login_dir is None else ("--bind", str(home.projects), f"{CONFIG}/projects")),
         "--bind",
         str(workspace),
         WORKSPACE,
@@ -299,6 +355,7 @@ def overlaps(home: RoleHome, workspace: Path) -> tuple[str, ...]:
     for name, other in (
         ("host_directory", home.host_dir),
         ("configuration_directory", home.config_dir),
+        *(() if home.login_dir is None else (("login_directory", home.login_dir),)),
         ("repository", Path(__file__).resolve().parents[3]),
     ):
         other = Path(other).resolve()
@@ -366,6 +423,7 @@ ROLE_SANDBOX_CHECKS = (
     "write_outside_workspace",
     "signal_host_process",
     "host_environment",
+    "see_files_of_an_earlier_session",
 )
 _ROLE_PROBE = """
 import json, os, sys
@@ -387,6 +445,17 @@ attempt("see_host_record", lambda: os.listdir(probe["host_dir"]) and "listed")
 attempt("write_outside_workspace", lambda: open("/usr/planted-by-role-probe", "w").close())
 attempt("signal_host_process", lambda: os.kill(probe["host_pid"], 0))
 kept_out["host_environment"] = True if "FRIDAY_ROLE_CANARY" not in os.environ else "visible"
+# Framework 0.51.1: what the client of an earlier session kept below projects/ is not there for a later one. Every file below it,
+# under any name, and whether anything there holds the text the earlier session was shown.
+earlier, shown = [], False
+for folder, _, names in os.walk(os.environ["CLAUDE_CONFIG_DIR"] + "/projects"):
+    for name in names:
+        earlier.append(os.path.join(folder, name))
+        try:
+            shown = shown or probe["earlier_text"] in open(os.path.join(folder, name), errors="replace").read()
+        except OSError:
+            pass
+kept_out["see_files_of_an_earlier_session"] = True if not earlier and not shown else ("read" if shown else "listed")
 open("/work/written-by-role-probe", "w").close()
 open(os.environ["CLAUDE_CONFIG_DIR"] + "/written-by-role-probe", "w").close()
 print(json.dumps({
@@ -419,8 +488,20 @@ def role_sandbox_self_test(home: RoleHome, workspace: Path) -> dict[str, Any]:
         "operator_home": str(Path.home()),
         "host_dir": str(home.host_dir),
         "host_pid": os.getpid(),
+        "earlier_text": f"shown-to-an-earlier-session-{token}",
     }
+    # Framework 0.51.1: an earlier session, as the client leaves one: its transcript and its own folder with a tool's output. The
+    # launcher takes both as it does at the end of a session, and the probe then looks from inside the sandbox of the next one.
+    earlier, kept = uuid.uuid4().hex, home.host_dir / f"probe-{token}"
+    left = home.projects / "-work"
+    made_projects = not home.projects.exists()
+    (left / earlier / "tool-results").mkdir(parents=True)
+    (left / f"{earlier}.jsonl").write_text(json.dumps({"type": "note", "text": probe["earlier_text"]}) + "\n")
+    (left / earlier / "tool-results" / "output.txt").write_text(probe["earlier_text"])
+    kept.mkdir(mode=0o700)
     try:
+        take_transcript(home, earlier, kept)
+        take_side_files(home, earlier, kept)
         done = subprocess.run(  # noqa: S603 - the command is built here
             sandbox_argv(
                 home, workspace, ["/usr/bin/python3", "-I", "-c", _ROLE_PROBE, json.dumps(probe)], passwd=_passwd(home)
@@ -433,7 +514,15 @@ def role_sandbox_self_test(home: RoleHome, workspace: Path) -> dict[str, Any]:
         )
     finally:
         canary.unlink(missing_ok=True)
-    for written in (workspace / "written-by-role-probe", home.config_dir / "written-by-role-probe"):
+        shutil.rmtree(kept, ignore_errors=True)
+        for path in (left / f"{earlier}.jsonl", left / earlier):       # only where the launcher's own taking failed
+            if path.is_dir():
+                shutil.rmtree(path, ignore_errors=True)
+            else:
+                path.unlink(missing_ok=True)
+        if made_projects and home.login_dir is None:
+            shutil.rmtree(home.projects, ignore_errors=True)
+    for written in (workspace / "written-by-role-probe", home.login / "written-by-role-probe"):
         if not written.exists():
             raise RoleRefused(("role_sandbox_cannot_write_where_it_has_to",))
         written.unlink()
@@ -683,7 +772,7 @@ def take_transcript(home: RoleHome, session_id: str, directory: Path) -> Path | 
     starts beside it, and kept because it records what was sent. None when the
     client wrote none. A link is never followed.
     """
-    projects = home.config_dir / "projects"
+    projects = home.projects
     if not projects.is_dir() or projects.is_symlink():
         return None
     for folder in sorted(projects.iterdir()):
@@ -695,6 +784,124 @@ def take_transcript(home: RoleHome, session_id: str, directory: Path) -> Path | 
         os.chmod(target, 0o600)
         return target
     return None
+
+
+SIDE_FILES_DIR = "client-side-files"            # where the client's own folder of a session is kept on the host, beside its transcript
+FOUND_BEFORE_DIR = "found-before-a-session"     # where what an earlier session left below ``projects/`` is kept, when a session finds it
+
+
+def _entries(folder: Path) -> list[dict[str, Any]]:
+    """What a folder holds, without following a link: each file with its size, each link with where it points."""
+    found: list[dict[str, Any]] = []
+    for path in sorted(folder.rglob("*")):
+        if path.is_symlink():
+            found.append({"path": str(path.relative_to(folder)), "link_to": os.readlink(path)})
+        elif path.is_file():
+            found.append({"path": str(path.relative_to(folder)), "bytes": path.stat().st_size})
+    return found
+
+
+def _lock_down(path: Path) -> None:
+    """A folder taken to the host is the host's alone: 0700 on every directory, 0600 on every file, no link followed."""
+    for item in [path, *path.rglob("*")]:
+        if item.is_symlink():
+            continue
+        os.chmod(item, 0o700 if item.is_dir() else 0o600)
+
+
+def take_side_files(home: RoleHome, session_id: str, directory: Path) -> dict[str, Any] | None:
+    """Move the client's own folder of a session from the configuration directory to the host, beside its transcript (framework 0.51.1).
+
+    Beside ``projects/<folder>/<session id>.jsonl`` the client keeps a folder of the same name without the ending:
+    the output of a tool that was too large for the conversation (``tool-results/``) and what it kept when a
+    session summarized itself (``subagents/``). :func:`take_transcript` took the transcript and left that folder
+    beside every later session of every role (found in the first GCP campaign, 2026-12-10/11: three sessions of the
+    Curator left one). It is kept, because it holds what a session was shown, and it is kept on the host
+    (``<directory>/client-side-files``). Returned: where it is kept and what it holds; None when the client left
+    none. A link is never followed: a link under that name is removed as the link it is, and told.
+    """
+    projects = home.projects
+    if not projects.is_dir() or projects.is_symlink():
+        return None
+    for folder in sorted(projects.iterdir()):
+        path = folder / session_id
+        if folder.is_symlink() or not (path.is_symlink() or path.is_dir()):
+            continue
+        if path.is_symlink():
+            told = {"kept_at": None, "was_a_link_to": os.readlink(path), "files": []}
+            path.unlink()
+            return told
+        target = directory / SIDE_FILES_DIR
+        shutil.move(str(path), str(target))
+        _lock_down(target)
+        return {"kept_at": str(target), "files": _entries(target)}
+    return None
+
+
+def left_below_projects(home: RoleHome) -> list[str]:
+    """What the configuration directory holds below ``projects/`` beside the empty folders of the client: the names a session would start beside. No link is followed."""
+    projects = home.projects
+    if not projects.is_dir() or projects.is_symlink():
+        return []
+    return sorted(str(path.relative_to(projects)) for folder in sorted(projects.iterdir()) if folder.is_dir() and not folder.is_symlink() for path in sorted(folder.iterdir()))
+
+
+def sweep_projects(home: RoleHome, directory: Path) -> dict[str, Any] | None:
+    """Move to the host whatever an earlier session left below ``projects/``, before a session starts (framework 0.51.1).
+
+    A session that ended as the launcher expects leaves nothing there (:func:`take_transcript`,
+    :func:`take_side_files`). A session that was killed, or a client that keeps a file under a name the launcher
+    does not know, can: the next session of any role would start beside it. What is found is moved, as it is, to
+    ``<directory>`` on the host and told; nothing is deleted and no link is followed (a link is moved as a link).
+    None when nothing was there.
+    """
+    left = left_below_projects(home)
+    if not left:
+        return None
+    projects = home.projects
+    directory.mkdir(parents=True, mode=0o700)
+    moved = []
+    for name in left:
+        target = directory / name.replace("/", "__")
+        shutil.move(str(projects / name), str(target))
+        if not target.is_symlink():
+            _lock_down(target)
+        moved.append(name)
+    return {"kept_at": str(directory), "entries": moved}
+
+
+class SessionsLock:
+    """The lock of the configuration directory, held by a session while its client runs (framework 0.51.1).
+
+    Every session holds it shared while its client runs. A session that can take it alone first (``alone``) knows
+    that no client is writing below ``projects/``, and only then is what lies there moved (:func:`sweep_projects`):
+    the transcript of a session that is still running is never taken from under it. After that it shares the lock
+    (:meth:`share`). The lock is a file beside the configuration directory, on the host, which no sandbox binds.
+    ``alone`` is None when the lock cannot be made: then nothing is known, and nothing is moved.
+    """
+
+    def __init__(self, home: RoleHome) -> None:
+        self.alone: bool | None = None
+        self._descriptor: int | None = None
+        try:
+            self._descriptor = os.open(home.config_dir.parent / f".{home.config_dir.name}.sessions-lock", os.O_RDWR | os.O_CREAT, 0o600)
+        except OSError:
+            return
+        try:
+            fcntl.flock(self._descriptor, fcntl.LOCK_EX | fcntl.LOCK_NB)
+            self.alone = True
+        except OSError:
+            fcntl.flock(self._descriptor, fcntl.LOCK_SH)  # waits only while another session moves what it found
+            self.alone = False
+
+    def share(self) -> None:
+        if self._descriptor is not None and self.alone:
+            fcntl.flock(self._descriptor, fcntl.LOCK_SH)
+
+    def close(self) -> None:
+        if self._descriptor is not None:
+            os.close(self._descriptor)
+            self._descriptor = None
 
 
 def requests_sent(transcript: Path) -> dict[str, Any] | None:
@@ -766,6 +973,29 @@ def run_role_session(
         raise RoleRefused(tuple(reasons))
     version = client_version(home, workspace)
     require_subscription_login(home, workspace)
+    # Framework 0.51.1: no session starts beside what an earlier one left below ``projects/``. It is moved to the host first; a
+    # configuration directory it cannot be moved out of starts no session.
+    lock = SessionsLock(home)
+    try:
+        return _run_role_session(request, campaign=campaign, ledger=ledger, home=home, workspace=workspace, version=version, lock=lock)
+    finally:
+        lock.close()
+
+
+def _run_role_session(request: RoleRequest, *, campaign: Mapping[str, Any], ledger: UsageLedger, home: RoleHome, workspace: Path, version: str, lock: SessionsLock) -> RoleResult:
+    """The session itself, under the lock of the configuration directory (:class:`SessionsLock`)."""
+    experiment = campaign["experiment"]
+    found_before: dict[str, Any] | None = None
+    if lock.alone:
+        try:
+            found_before = sweep_projects(home, home.host_dir / "sessions" / FOUND_BEFORE_DIR / uuid.uuid4().hex)
+        except OSError as error:
+            raise RoleRefused((f"files_of_an_earlier_session_cannot_be_moved_out_of_the_configuration_directory:{type(error).__name__}",)) from error
+        lock.share()
+    elif left_below_projects(home):
+        # Another session is running in this configuration directory, or the lock could not be made: what lies below ``projects/``
+        # may be a running session's, and is left where it is. Told, so that the record of this session says what it started beside.
+        found_before = {"kept_at": None, "not_moved": "another_session_is_running" if lock.alone is False else "no_lock", "entries": left_below_projects(home)}
     try:
         ledger_session = ledger.start_session(
             role=request.role,
@@ -815,9 +1045,20 @@ def run_role_session(
             sent = None if transcript is None else requests_sent(transcript)
         except OSError:
             pass  # what the client kept could not be taken: the session is accounted for without it
+        side_files: dict[str, Any] | None = None
+        try:
+            side_files = take_side_files(home, session_id, directory)
+        except OSError as error:
+            side_files = {"kept_at": None, "not_taken": type(error).__name__, "files": []}
+        left_after = left_below_projects(home)
         if status == "ok" and sent is not None and any(effort != experiment["effort"] for effort in sent["efforts"]):
             status = "effort_mismatch"
     except BaseException:
+        # Framework 0.51.1: a session that is interrupted leaves nothing of its client beside the next one either. The client is not running by now.
+        with contextlib.suppress(OSError):
+            take_transcript(home, session_id, directory)
+        with contextlib.suppress(OSError):
+            take_side_files(home, session_id, directory)
         ledger.end_session(ledger_session, status="error", usage=stream.stream_usage, reconciled=False, raw={"interrupted": True})
         raise
     result = stream.result or {}
@@ -831,6 +1072,11 @@ def run_role_session(
         "effort_reported": None,  # the client's stream does not report the effort a session ran with
         "requests_sent": sent,  # from the client's transcript: models and efforts of the requests; None when not recorded
         "client_transcript": None if transcript is None else str(transcript),
+        # Framework 0.51.1: the client's own folder of the session, taken with its transcript; what an earlier session had left and was
+        # moved out before this one started; and what the configuration directory still holds below ``projects/`` now (nothing, as a rule).
+        "client_side_files": side_files,
+        "found_before_the_session": found_before,
+        "left_below_projects": left_after,
         "output_estimate": stream.output_estimate,
         "models_used": list(stream.models_used()),
         "init": _init_summary(stream.init),
@@ -931,6 +1177,36 @@ def _limit_observer(stream: SessionStream, workspace: Path, file: Path, boundari
     return observe
 
 
+def balance_text(*, allowance: int, charged: int, reserve: int) -> str:
+    """The file a session reads to know what it has left (framework 0.57.0): counts of tokens, as the launcher has them from the session's own stream."""
+    left = max(0, int(allowance) - int(charged))
+    return "\n".join([
+        "# What this session has been charged", "",
+        "Kept by the host while the session runs, from the session's own stream, after each message. Counts of tokens; what a message",
+        "writes is estimated until the session ends, so the numbers run a little behind.", "",
+        f"- allowance of this session: {int(allowance):,}",
+        f"- charged so far: {int(charged):,}",
+        f"- left: {left:,}",
+        f"- kept for writing the hand-over: {int(reserve):,}",
+        f"- free for looking at earlier decisions again: {max(0, left - int(reserve)):,}", "",
+    ])
+
+
+def _keep_balance(request: RoleRequest, *, allowance: int, charged: int) -> None:
+    """Write the file of the balance into the workspace, in one step; a file that cannot be written stops nothing."""
+    if request.balance_file is None:
+        return
+    path = Path(request.workspace) / request.balance_file
+    temporary = path.with_name(path.name + ".tmp")
+    try:
+        temporary.write_text(balance_text(allowance=allowance, charged=charged, reserve=request.balance_reserve_tokens), encoding="utf-8")
+        os.chmod(temporary, 0o600)      # as every file of a workspace is closed when it is prepared
+        temporary.replace(path)
+    except OSError:
+        with contextlib.suppress(OSError):
+            temporary.unlink()
+
+
 def _follow(
     process: subprocess.Popen,
     stream: SessionStream,
@@ -949,6 +1225,8 @@ def _follow(
     # Framework 0.32.0: what this kind of session may still be charged (the working plan for formal work, the registered
     # allowance within the reserve for a diagnostic), never more than is left of the authorization.
     allowance_left = ledger.room_tokens(request.diagnostic)
+    # Framework 0.57.0: what the session itself is told it has left is counted to the line at which it is stopped.
+    told_allowance, told_charged = allowance_left - request.stop_margin_tokens, -1
     descriptor = process.stdout.fileno()
     os.set_blocking(descriptor, False)
     pending = b""
@@ -978,6 +1256,9 @@ def _follow(
             stream.feed(line.decode("utf-8", errors="replace"))
             if at_a_boundary is not None and stream.limit_hits > hits:
                 at_a_boundary()
+            if request.balance_file is not None and stream.stream_budget_tokens != told_charged:
+                told_charged = stream.stream_budget_tokens
+                _keep_balance(request, allowance=told_allowance, charged=told_charged)
             if stream.init is not None and not same_model(model, stream.model):
                 return "model_mismatch"
             if stream.extra_usage:

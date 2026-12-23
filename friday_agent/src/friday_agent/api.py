@@ -95,6 +95,7 @@ import dataclasses
 import functools
 import hashlib
 import inspect
+import time
 from collections.abc import Callable
 from typing import Any
 
@@ -102,6 +103,7 @@ import numpy as np
 from cap_harness.api import CapApi
 from cap_harness.contracts import ExecutionResult, MotionStrategy, PlanResult, PointCloud, Pose, StepResult, TaskContext, Trajectory
 from cap_harness.errors import ApiError, ErrorCode
+from cap_harness.libero.adapter import PRIMARY_ARM
 from cap_harness.registry import SHARED_PUBLIC_TOOL_NAMES, ToolRegistry, ToolSpec
 
 from friday_agent.adapters.libero_gated import (
@@ -112,9 +114,10 @@ from friday_agent.adapters.libero_gated import (
 )
 from friday_agent.isolation.loading import executor_names
 from friday_agent.isolation.planner import FRIDAY_TOOLS
+from friday_agent import motion_options
 from friday_agent import release as release_check
 from friday_agent.lifecycle import ActionScope, Refusal
-from friday_agent.motion import things_of
+from friday_agent.motion import ANGLE_STEP, NEAR_LENGTH, Request, Thing, cause_of, cover, request_of, things_of
 from friday_agent.public_feedback import refused_execution_result
 from friday_agent.tracking import ADVANCE_LAG_RAD, PACE_RAD, STALL_STEPS, WAIT_STEPS, brief, paced
 
@@ -244,7 +247,9 @@ _PLAN_NOTE = (
     "A planner that checks collisions is asked with `strategy=MotionStrategy(pose_planner=\"curobo-integrated\")`\n"
     "(or `MotionStrategy(ik_solver=\"pyroki\", trajectory_planner=\"curobo\")`), and whenever one of the three\n"
     "arguments below is given. Its scene is what the cameras show at this moment: every valid depth point of the\n"
-    "cameras whose pose is known in the base frame, with the points of the arm itself left out.\n\n"
+    "cameras whose pose is known in the base frame, less every point within 5 cm of the planner's model of the arm\n"
+    "where the plan starts, drawn with the fingers fully open, and of the spheres that cover what is `carried`; with\n"
+    "`start_joints`, less every point within 5 cm of that model where the arm is now as well.\n\n"
     "- `carried`: the things the hand holds during the motion, a list of at most 4: cylinders\n"
     "  `{\"shape\": \"cylinder\", \"bottom\": [x, y, z], \"top\": [x, y, z], \"radius\": r}` and spheres\n"
     "  `{\"shape\": \"sphere\", \"center\": [x, y, z], \"radius\": r}`, in metres in the base frame, where they are at\n"
@@ -252,8 +257,9 @@ _PLAN_NOTE = (
     "  scene along the whole path, and are not taken for an obstacle themselves. The robot model has room for 4\n"
     "  spheres: a cylinder is covered by the spheres that are left, which reach a little beyond it.\n"
     "- `absent`: things the frame shows that will not be there when the plan starts (for instance the thing that will\n"
-    "  have been picked up), in the same form. The points inside them are left out of the scene of this plan; the\n"
-    "  surface a cylinder stands on stays.\n"
+    "  have been picked up), in the same form. The points inside them, each widened by 1 cm, are left out of the scene\n"
+    "  of this plan. A cylinder is not widened past the end the call names `bottom`: the surface it stands on stays when\n"
+    "  that is its lower end. A sphere is widened on every side.\n"
     "- `hold_orientation=True`: the hand keeps the orientation of the goal along the path. A path on which the hand is\n"
     "  at some point more than 5 degrees away from both the orientation it started with and the goal's is refused.\n\n"
     "`diagnostics[\"motion\"]` of the answer carries the verdict, also when `ok` is `False`:\n\n"
@@ -266,11 +272,16 @@ _PLAN_NOTE = (
     "  `max_orientation_deviation_deg` (how far the hand's orientation is, at its worst point of the path, from the\n"
     "  nearer of the start's and the goal's).\n"
     "- `status` `refused`: the planner answered that it has no path, with `kind` (for instance `start_scene_collision`,\n"
-    "  `goal_scene_collision`, `goal_self_collision`, `plan_failed`, `no_result`, `orientation_not_held`,\n"
-    "  `goal_ik` when inverse kinematics found no configuration for the goal).\n"
+    "  `plan_failed`, `no_result`, `orientation_not_held`). For a goal in joint positions, and for a `Pose` with the\n"
+    "  second strategy above, whose joint positions inverse kinematics finds first, the planner is given one set of joint\n"
+    "  positions to reach: `goal_scene_collision` and `goal_self_collision` say that it is not free, `goal_ik` that\n"
+    "  inverse kinematics found none. For a `Pose` without that strategy the planner searches the joint positions itself:\n"
+    "  `no_result` says that it found none that are free of its scene, of the arm itself and within the joint limits, or\n"
+    "  found some after its first attempt and no way to them. `plan_failed` says that it had joint positions at the goal\n"
+    "  and found no path to them that is free.\n"
     "- `status` `unknown`: there is no answer about the motion, with `kind` (`timeout`, `unavailable`,\n"
-    "  `service_error`, `invalid_request`, `invalid_plan`, `empty_scene`, `not_configured`). This is not a refusal:\n"
-    "  nothing was found out, and the same request may be answered when it is asked again.\n\n"
+    "  `service_error`, `invalid_request`, `invalid_plan`, `empty_scene`, `not_configured`, `not_checked`).\n"
+    "  This is not a refusal: nothing was found out, and the same request may be answered when it is asked again.\n\n"
     "What a validation is not. It is a check against what the cameras show now: a surface no camera sees is not in\n"
     "the scene, and nothing is checked there. A carried thing is as large and as placed as the call says; the check\n"
     "says nothing about how firmly it is held. Whether the arm follows the path is seen when it is sent. A plan from\n"
@@ -298,8 +309,10 @@ _CHECK_NOTE = (
     "What is checked is every point at which the arm is asked to be when the path is sent: one point for each control\n"
     "step, no joint more than `step_limit_rad` (0.005 rad) from where it was at the point before, and the joint positions\n"
     "the path starts from. At each of them the arm, with what it carries, is checked against the scene the cameras show\n"
-    "at this moment (with the points of the arm itself left out), against itself and against its joint limits: the same\n"
-    "check the planner makes of the start and of the goal of a plan. Nothing is sent to the arm.\n\n"
+    "at this moment, against itself and against its joint limits: the same check the planner makes of the start and of\n"
+    "the goal of a plan. Left out of that scene is every point within 5 cm of the planner's model of the arm where the\n"
+    "path starts, drawn with the fingers fully open, and of the spheres that cover what is `carried`. Nothing is sent to\n"
+    "the arm.\n\n"
     "The answer is a `PlanResult`, and `diagnostics[\"motion\"]` carries the verdict, also when `ok` is `False`:\n\n"
     "- `status` `validated`: every point is free. `trajectory` is the path, at the control period; it is sent with\n"
     "  `execute_trajectory` like a path `plan_motion` issued, at most once, and from where the arm was when it was\n"
@@ -349,8 +362,11 @@ _RELEASE_CHECK_NOTE = (
     "- `support`: what the thing is put on, as regions in the same form (at most 4): every point the cameras show inside\n"
     "  one of them counts as the support. The thing may meet the support; nothing else may be met, and the hand may meet\n"
     "  nothing, the support included. Without `support` the thing may meet nothing either.\n\n"
-    "What is checked, against every point the cameras show at this moment (the arm's own points and those of the thing\n"
-    "left out where they are now):\n\n"
+    "What is checked, against the points the cameras show at this moment. Left out are those within 5 cm of the spheres\n"
+    "of the arm, the hand and the fingers where they are now, at the measured opening, and those inside the `carried`\n"
+    "shapes as the call gives them, each widened by 2 cm around it and beyond its top. A cylinder is not widened past the\n"
+    "end the call names `bottom`, whichever of its ends is the lower one; a sphere is widened on every side, also below. A\n"
+    "point within 5 cm of the arm, the hand or a finger is left out wherever it lies, also under the thing.\n\n"
     "1. The descent: at every control step of it (no joint more than 0.005 rad from the step before), the arm, the hand\n"
     "   and the fingers at the opening they are measured to have; and the thing, fixed to the hand, against everything\n"
     "   that is not its support. The first step at which the thing meets its support is told (`support_contact_at_point`);\n"
@@ -380,6 +396,10 @@ _RELEASE_CHECK_NOTE = (
     "  fingers take in the release window was not seen: hidden from every camera, or so near the arm or the thing as they\n"
     "  are now that a surface there was taken for theirs; `unseen_share` says how much), `empty_scene`, `invalid_request`,\n"
     "  `not_given` (inverse kinematics gave no answer). This is not a refusal: nothing was found out.\n\n"
+    "An answer that came to look at the scene also counts its points: `scene_points` (those the check was made against),\n"
+    "`robot_points_removed` (left out as within 5 cm of the arm), `carried_points_removed` (left out as inside the widened\n"
+    "`carried` shapes, and not already counted for the arm) and `support_points` (how many of `scene_points` lie in\n"
+    "`support`).\n\n"
     "What a check is not. It is made from what the cameras show now: a surface no camera sees is not in the scene.\n"
     "Outside the release window, space no camera saw is taken as free. The thing is as large and as placed as the call\n"
     "says, and is taken to move with the hand until the hand opens: how it hangs, turns or settles is not modelled. The\n"
@@ -450,6 +470,204 @@ _SEND_NOTE = (
 )
 
 
+# The texts of the options of the motion tools (:mod:`friday_agent.motion_options`), each added to the note of its tool only
+# under the value it belongs to.
+_LOCATED_NOTE = (
+    "Friday: what an answer tells beside `kind`, in the same words for `plan_motion`, `check_motion` and `check_release`,\n"
+    "in the diagnostics of the answer and in its row. The points and distances are the framework's own measure, from what\n"
+    "the cameras show, the description of the arm at its measured opening, and the shapes the call declares.\n\n"
+    "When the answer is not `validated`:\n\n"
+    "- `cause`: `scene_collision`, `self_collision`, `joint_limit`, `no_goal_configuration`, `no_path_found`,\n"
+    "  `orientation_not_held`, `start_not_free`, `not_observed`, `invalid_request`; `None` when no cause was given.\n"
+    "- `by`: who found it, `planner`, `release_check` or, for a look of the framework's own at a path, `second_look`; `None`\n"
+    "  when none of them did.\n"
+    "- `phase` (`transfer` on a path, `descent`, `opening` or `withdrawal` of a release), `at_point` (the control step of\n"
+    "  that phase, from 0; for an opening the control step of the descent it was asked at) and `at_fraction`.\n"
+    "- `part` (`arm`, `hand`, `left_finger`, `right_finger`, `carried[i]`: the thing `carried` names at index `i`), `gap_m`\n"
+    "  (how near it is to the scene there, negative inside) and `scene_point` (the point of the scene that is nearest to it,\n"
+    "  base frame). With `by` `planner` they are of the body that is nearest at the point the planner refused: the planner\n"
+    "  does not say which body it found, and has its own model of the scene.\n"
+    "- `nearest`: how near the `arm`, the `hand`, the `fingers` and what is `carried` are to the scene at that point, told up to\n"
+    f"  {release_check.TOLD_M} m; `also`: up to {release_check.ALSO} further bodies nearer than {release_check.CLEARANCE_M} m, each with its `gap_m` and its `scene_point`.\n"
+    "- `point_in`: where `scene_point` lies. `support`: inside the declared support; `outside_support_m`: how far outside it.\n"
+    f"  `under_carried_bottom_m`: how far below the declared `bottom` of a carried cylinder, when it is at most {release_check.BELOW_M} m below\n"
+    f"  it and within its radius and {release_check.CARRIED_PAD_M} m of its axis; `None` otherwise. `near_arm_as_seen`: whether it is within\n"
+    "  5 cm of the arm where the cameras see it.\n"
+    "- `carried_seen_below`, when the point is under a declared bottom, is geometry of what the cameras show there: `points`\n"
+    f"  (how many seen points under the bottom hang together, no gap wider than {release_check.LINK_M} m, with those seen inside the declared\n"
+    "  shape), `reaches_m` (how far below the bottom they reach), `contained` (whether they hang together with nothing else\n"
+    "  that is seen) and `free_before` (whether the cameras saw free space there in the last frame from before an action that\n"
+    "  began with the hand open, `None` when there is no such frame). It does not say whose the points are: a thing that\n"
+    "  stands there, or came there since, looks the same when the held one touches it or hides where they part. The points\n"
+    "  stay in the scene.\n\n"
+    "With every answer of the planner `planner_left_out` says how many points were left out: `absent`, before the scene was\n"
+    "sent to it, and of the scene that was sent `robot` (within 5 cm of its model of the arm) and `carried` (within 5 cm of\n"
+    "the spheres that cover the thing, and not already counted). The last two are the framework's own estimate, counted by\n"
+    "the planner's rule: the planner does not say what it left out.\n\n"
+    "`request_index` counts the requests to these three tools, from 0, those too that ended without an answer about the\n"
+    "motion (for instance `timeout`). An `invalid_request` has none and is not counted, nor is a request whose shapes\n"
+    "cannot be read or a `plan_motion` that asks for no check. `frame` is what the cameras showed: the control `step` and a\n"
+    "digest of the `depth` images. `request_digest` is the same for the same request in the same state: the same tool,\n"
+    "arguments and kind of start, the same measured opening and, when the start is where the arm is, the same measured\n"
+    "joint positions. Joint positions are rounded to 0.0001 rad for it and the numbers of an orientation to 0.0001,\n"
+    "positions and sizes to 0.1 mm and openings to 0.01.\n"
+    "`asked_before` (`index`, `status`, `cause`) is the last answer other than `unknown` that request had on this very\n"
+    "`frame`, and `near_same` (`index`, `frame`) the last on another frame that differs from it by at most 0.002 rad and\n"
+    "2 mm. Both are only told: every request is answered anew."
+)
+_LOCATED_PLAN_NOTE = (
+    "Friday: beside `kind` an answer of the planner that checks collisions tells `cause`, `by`, `part`, `gap_m`, `scene_point`,\n"
+    "`nearest`, `also`, `point_in`, `planner_left_out`, `request_index`, `request_digest`, `frame`, `asked_before` and\n"
+    "`near_same`, as described at `check_motion`. When the goal was not reached (`no_result`, `plan_failed`, or a goal that is not\n"
+    "free) `goal_probe` is a look at one configuration at the goal, the one inverse kinematics gives for a `Pose` or\n"
+    "the joint positions that were asked: the `part` that is nearest to the scene there, its `gap_m` and the `scene_point`.\n"
+    f"It is of that one configuration alone. A `gap_m` above {release_check.CLEARANCE_M} m is no statement that the goal is free, or that it can be\n"
+    "reached: the arm is not checked against itself there, and the planner has its own scene and its own configurations.\n"
+    "`None`: inverse kinematics gives no configuration."
+)
+_LOCATED_RELEASE_NOTE = (
+    "Friday: beside `kind` the answer tells `cause`, `by`, `at_point`, `nearest`, `also`, `point_in`, `carried_seen_below`,\n"
+    "`request_index`, `request_digest`, `frame`, `asked_before` and `near_same`, as described at `check_motion`, and `part` also when\n"
+    "the thing is what meets something. When nothing is refused: `least_gap_m`, how near a point of the scene that was checked\n"
+    f"against came to anything that was checked, told up to {release_check.TOLD_M} m, with `least_gap_part`, `least_gap_phase` and\n"
+    "`least_gap_at_point`. It is not the clearance of the release: the points that were left out, near the arm and inside the\n"
+    "widened shapes of the thing where it is seen, are not in it, nor is how near the thing came to `support`.\n"
+    "`support_points_not_under_carried`: how many of `support_points` do not lie under the thing, seen from straight above,\n"
+    "where the descent ends. `support` is the region the call names; that it is a support is not checked."
+)
+# Two shares of the largest opening, for the marks alone: no status depends on them. They are chosen and not measured.
+HAND_OPEN = 0.9  # the hand holds nothing when it is commanded and measured at least this open
+FINGERS_APART = 0.05  # fingers measured wider than they were commanded by more than this, 2 mm a finger, are told as stopped on something
+_GIVEN_START_KNOWS = (  # `{met}`: what a validation of the tool says; the thing of a release may come to rest on its `support`
+    "An answer with `start: given` is made from the frame of this moment for a start that was given, not measured. It\n"
+    "cannot know: how the thing will sit in the hand once it is taken and carried; what the arm and the thing, where they\n"
+    "are now, hide from the cameras; which joint configuration the arm will really arrive in; anything that moves, or is\n"
+    "moved by the arm, before the arm is there. `validated` here means: {met}.\n"
+    "It does not say what the same call answers from the measured state, in either direction: what is `validated` here can\n"
+    "be `refused` there, and what is `refused` here `validated` there. Such an answer carries nothing that can be sent: a\n"
+    "path or a release is sent as one that was checked only from an answer of the call without `start_joints`."
+)
+_GIVEN_START_COMMON = (
+    "- The arm's own points are left out where the cameras see the arm now (within 5 cm of it), and nothing is left out\n"
+    "  around the given start. `left_out_near_given_start` is how many of those points lie within 5 cm of the way that is\n"
+    "  asked about: what stands among them is not in the scene of this answer.\n"
+    "- `start_is_measured` says whether the given joint positions are, to 0.0001 rad, those the arm has now. The answer is\n"
+    "  one about a given start then too; the same call without `start_joints` is the question about where the arm is.\n"
+    "- `ok` is `False` and there is no `trajectory`, whatever the `status`: read `status` in the diagnostics.\n\n"
+)
+_GIVEN_PATH_NOTE = (
+    "Friday: this tool takes a start the arm is not at. With `start_joints` (7 joint positions) the path is asked from\n"
+    "there, with the hand open by `start_opening` (from 0 to 1, given with `start_joints` and only with it).\n\n"
+    "- `carried` is given where it is at that start; `absent` is a thing the frame shows that will not be there then: whatever\n"
+    "  stands inside it is left out with it (`absent_points_removed` counts the points).\n"
+    "- The planner is not asked (`planner_asked` is `False`). At the start and at every control step the framework looks at the\n"
+    "  arm (its spheres), the hand and the fingers (their collision shapes at that opening) and the `carried` shapes as they\n"
+    f"  are declared, against the points the cameras show: one nearer than {release_check.CLEARANCE_M} m is a refusal, `path_scene_collision` or\n"
+    "  `start_scene_collision`, with `part`, `gap_m` and `scene_point`. A joint limit is `path_joint_limit` or `start_joint_limit`.\n"
+    "- It is another check than the same call from where the arm is, and its answer can differ from that one's in both\n"
+    "  directions: the arm is not checked against itself (`self_collision` is `not_checked`); the planner's model of the arm\n"
+    "  and of what is carried is not used, so that points the planner leaves out are looked at here and the fingers are where\n"
+    "  `start_opening` puts them; and, as in a path the planner checks, space no camera saw is taken as free (`unseen_space`\n"
+    "  is `not_checked`).\n"
+    f"{_GIVEN_START_COMMON}{_GIVEN_START_KNOWS.format(met='the look met nothing in the scene of this answer')}"
+)
+_GIVEN_RELEASE_NOTE = (
+    "Friday: this tool takes a start the arm is not at. With `start_joints` (7 joint positions) the descent is asked from\n"
+    "there, with the hand open by `start_opening` (from 0 to 1, given with `start_joints` and only with it).\n\n"
+    "- `carried` is given where it is at that start, held; `absent` (only with `start_joints`) is the thing where the frame\n"
+    "  shows it now: the points within 1 cm of its shapes are left out, and none past the end a cylinder names `bottom`.\n"
+    "  Whatever stands inside them is left out with it (`absent_points_removed` counts the points). The space inside them\n"
+    "  counts as seen free where the share of unseen space is judged. The parts of the check and its answers are those of a\n"
+    "  release from where the arm is; `start_scene_collision` and `start_joint_limit` say that the given start itself is not\n"
+    "  free.\n"
+    f"{_GIVEN_START_COMMON}{_GIVEN_START_KNOWS.format(met='the check found nothing in the scene of this answer that it refuses')}"
+)
+_SECOND_LOOK_NOTE = (
+    "Friday: a second look at a path the planner validated. It is told beside the planner's answer and decides nothing: the\n"
+    "`status` and the `trajectory` are the planner's. When the look meets something the answer is still `validated`, `ok` is\n"
+    "`True`, and its `trajectory` is sent like any other: only `second_look` says what was met. Before the answer is given\n"
+    "the framework looks at the start and at every control step of the path itself, as `check_release` looks at a descent: at\n"
+    "the arm (its spheres) and at the hand and the fingers (their collision shapes at the opening that is measured now),\n"
+    "against the points the cameras show, less those within 5 cm of the arm where it is now, those inside the `carried`\n"
+    "shapes widened by 2 cm (not past the end a cylinder names `bottom`), and those of what is `absent`. A point nearer than\n"
+    f"{release_check.CLEARANCE_M} m counts as touched. The planner leaves out other points: it draws the fingers fully open, and leaves out 5 cm\n"
+    "around the spheres that cover what is `carried`, on every side. For a plan from `start_joints` the look starts there,\n"
+    "with the arm left out where it is now and nothing left out for `carried`.\n\n"
+    f"- Nothing is touched: `least_gap_hand_arm_m` is how near a point that was looked at came to the arm or the hand, told up\n"
+    f"  to {release_check.TOLD_M} m, with `least_gap_part` and `least_gap_at_point`. It is not the clearance of the motion: what is carried\n"
+    "  is not looked at, and the points that were left out are not in it, and a point under the declared bottom of what is\n"
+    "  carried, which may be of that thing, is.\n"
+    "- Something is: `second_look` says what was met first: `part`, `gap_m`, `scene_point`, `at_point` (the control step, `None`\n"
+    "  for the start), `at_fraction`, `left_out_by_planner` (whether the planner had left that point out of its scene: the\n"
+    "  framework's own estimate, by the planner's rule) and `point_in`, where the point lies in what the call declares, with\n"
+    f"  `under_carried_bottom_m` (how far under a declared `bottom`, when it is at most {release_check.BELOW_M} m; `None` otherwise). A point\n"
+    "  under the declared bottom of what the hand holds may be of that thing, which goes with the hand, or of another: the\n"
+    "  look does not know, and takes it to stay where it is seen. `carried_seen_below` then counts what is seen there.\n"
+    "  `point_in` also tells `near_arm_as_seen` (within 5 cm of the arm where the cameras see it); its `support` is `False` and\n"
+    "  its `outside_support_m` `None`, for a path names no support. `carried_seen_below` is geometry: `points` (how many seen\n"
+    "  points under the bottom hang together with those seen inside the declared shape), `reaches_m` (how far below the\n"
+    "  bottom), `contained` (whether they hang together with nothing else that is seen) and `free_before` (whether the cameras\n"
+    "  saw free space there in an earlier frame with the hand open; `None` unless such a frame is kept). None of them says\n"
+    "  whose the points are.\n"
+    "- `second_look` with `status` `unknown`: the look had no answer."
+)
+_HELD_NOTE = (
+    "Friday: marks about what the hand holds. They are told beside the answer of a question about where the arm is now and\n"
+    "decide nothing. What was declared is what a call named as `carried` in a path that was then sent; it counts from there\n"
+    "until the hand is fully open, and is kept in the hand's frame. A thing that was dropped counts until then too.\n\n"
+    "- `covers_held` `False`: the question names no `carried`, and there is a sign that the hand holds something. The answer\n"
+    "  is about the arm and the hand alone and says nothing about that thing. `held` tells the signs: `declared_before`,\n"
+    f"  `fingers_stopped_apart` (the fingers are measured more than {FINGERS_APART} of their largest opening wider than they were last\n"
+    "  commanded) and the measured `opening`.\n"
+    "- `carried_smaller_than_sent` (`outside_m`): what was declared reaches out of the `carried` of this question by that much,\n"
+    f"  told above {NEAR_LENGTH} m: it was larger, or was somewhere else in the hand.\n"
+    "- `absent_at_measured_start` (`points`): how many points the cameras show now were left out for `absent` alone, not near\n"
+    "  the arm and not near what is `carried`. What they are of is there now, and the answer says nothing about it."
+)
+_NOTHING_HELD_NOTE = (
+    "Friday: marks about what the hand holds, as described at `check_motion`: `carried_smaller_than_sent`, and `nothing_held`\n"
+    "when `carried` is declared and there is neither sign that the hand holds something: nothing was declared in a path that\n"
+    "was sent since the hand was last fully open, and the fingers are not stopped apart. A thin thing gives no sign of the\n"
+    "second kind. The answer is what it is without the mark."
+)
+# (option, value) -> the text it adds to the note of a tool.
+_OPTION_NOTES: dict[tuple[str, str], dict[str, str]] = {
+    ("answers", "located"): {"plan_motion": _LOCATED_PLAN_NOTE, "check_motion": _LOCATED_NOTE, "check_release": _LOCATED_RELEASE_NOTE},
+    ("path_second_look", "tell"): {"plan_motion": _SECOND_LOOK_NOTE, "check_motion": _SECOND_LOOK_NOTE},
+    ("held_undeclared", "mark"): {"plan_motion": _HELD_NOTE, "check_motion": _HELD_NOTE, "check_release": _NOTHING_HELD_NOTE},
+    ("given_start", "offered"): {"check_motion": _GIVEN_PATH_NOTE, "check_release": _GIVEN_RELEASE_NOTE},
+}
+# What an answer of `plan_motion` and `check_motion` has beyond today's entries under those options; its row has them too. The
+# row of `check_release` takes every entry of its answer.
+_OPTION_ENTRIES = (
+    "cause", "by", "part", "phase", "at_point", "at_fraction", "scene_point", "gap_m", "point_in", "nearest", "also", "carried_seen_below", "goal_probe",
+    "planner_left_out", "request_index", "request_digest", "frame", "asked_before", "near_same", "not_told",
+    "start", "start_is_measured", "planner_asked", "self_collision", "unseen_space", "left_out_near_given_start", "least_gap_m", "least_gap_part", "least_gap_at_point",
+    "least_gap_hand_arm_m", "second_look", "covers_held", "held", "carried_smaller_than_sent", "absent_at_measured_start", "nothing_held",
+)
+
+
+@dataclasses.dataclass
+class _About:
+    """One request to a tool that checks, as the options of the motion tools need it beside its answer: what was asked,
+    where the arm was, and the path that was looked at. Made only when an option is away from its default."""
+
+    tool: str
+    arm: str
+    form: Any  # what of the request is no measure
+    targets: list[Any]
+    began: float
+    given: np.ndarray | None = None  # the joint positions the path starts from, when they are not the measured ones
+    carried: tuple[Thing, ...] = ()
+    absent: tuple[Thing, ...] = ()
+    support: tuple[Thing, ...] = ()
+    observation: Any = None
+    points: np.ndarray | None = None  # the control steps of a path that was asked about
+    opening: float | None = None  # the opening the hand is taken to have at a given start
+    looked: bool = False  # answered by the framework's own look, with nothing asked of the planner
+    readable: bool = True  # whether the arguments are of the form of a request
+
+
 # The pace of a path that was checked (framework 0.19.1). Upstream sends one waypoint of a planner's path per control
 # step and then waits at the last one until the arm has arrived: that reaches the end of a path and does not follow
 # it. The arm of this benchmark turns a joint by about 0.008 rad in a control step whatever it is asked (the largest
@@ -516,6 +734,15 @@ class FridayApi(CapApi):
         self._releases: dict[str, dict[str, Any]] = {}
         self._released: set[str] = set()
         self._panda: release_check.Panda | None = None
+        # The options of the motion tools the episode runs under (:mod:`friday_agent.motion_options`); None at the defaults.
+        self._checks = adapter.motion_checks
+        self._located = self._checks is not None and motion_options.value(self._checks, "answers") == "located"
+        self._second_look = self._checks is not None and motion_options.value(self._checks, "path_second_look") == "tell"
+        self._marks_held = self._checks is not None and motion_options.value(self._checks, "held_undeclared") == "mark"
+        self._declared: dict[str, tuple[Thing, ...]] = {}  # what a path that was issued was asked with as `carried`, in the hand's frame, by its digest
+        self._sent_as_held: list[tuple[Thing, ...]] = []  # and that of the paths that were sent since the hand was last fully open
+        self._requests: list[tuple[Request, dict[str, Any], str, str | None]] = []  # (request, frame, status, cause), in their order
+        self._before_the_hand_closed: Any = None  # the last observation with the hand open
         super().__init__(adapter, **options)
 
     def _own_episode(self) -> None:
@@ -542,6 +769,9 @@ class FridayApi(CapApi):
                 refused = refused_execution_result(refusal, details={"action": name, "action_completed": False})
                 self._told_action(name, refused, steps=0, completed=False)
                 return refused
+        if (self._located or self._marks_held) and self._hand_is_open():
+            self._before_the_hand_closed = self._gated.latest_observation
+            self._sent_as_held.clear()
         sent_before = lifecycle.sent_steps
         asked_before = len(self._gated.monitor_requests)
         tracked_before = len(self._gated.tracked)
@@ -696,15 +926,21 @@ class FridayApi(CapApi):
             "goal": "pose" if isinstance(goal, Pose) else "joints",
             "start": "measured" if start_joints is None else "given",
         }
+        about = self._about("plan_motion", arm, [goal], given=start_joints, carried=carried, absent=absent, form=[strategy, hold_orientation], cloud=target_point_cloud)
         if strategy is None:
             strategy = CHECKED_STRATEGY
         elif not checked:
             return self._told_plan(
                 asked,
                 self._no_plan(ErrorCode.INVALID_REQUEST, "`carried`, `absent` and `hold_orientation` are for a planner that checks collisions: leave `strategy` out or pass one that names it", "invalid_request"),
+                about,
             )
+        if not isinstance(goal, Pose) and strategy.trajectory_planner != "curobo":
+            # `curobo-integrated` names a planner of poses: upstream takes joint positions past it, to its straight line
+            # that nothing checks. The same planner is asked for them under the name it has for joint positions.
+            strategy = dataclasses.replace(strategy, trajectory_planner="curobo")
         if named and self._motion is None:
-            return self._told_plan(asked, self._no_plan(ErrorCode.UNSUPPORTED, "this episode has no planner that checks collisions", "not_configured"))
+            return self._told_plan(asked, self._no_plan(ErrorCode.UNSUPPORTED, "this episode has no planner that checks collisions", "not_configured"), about)
         try:
             if self._motion is not None:
                 # A plan that starts elsewhere is told where the arm was when the scene was seen: its points are left
@@ -715,8 +951,8 @@ class FridayApi(CapApi):
             else:
                 result = CapApi.plan_motion(self, goal, start_joints, arm=arm, strategy=strategy, target_point_cloud=target_point_cloud)
         except ValueError as error:  # a thing that is not of the form: told before anything is asked
-            return self._told_plan(asked, self._no_plan(ErrorCode.INVALID_REQUEST, str(error), "invalid_request"))
-        return self._told_plan(asked, self._paced(self._with_verdict(result), start_joints))
+            return self._told_plan(asked, self._no_plan(ErrorCode.INVALID_REQUEST, str(error), "invalid_request"), about)
+        return self._told_plan(asked, self._paced(self._with_verdict(result), start_joints), about)
 
     # ------------------------------------------------------------------ a path a program proposes (framework 0.23.0)
     def check_motion(self, path: Any, *, arm: str = "primary", carried: list | None = None, absent: list | None = None) -> PlanResult:
@@ -728,18 +964,19 @@ class FridayApi(CapApi):
             "absent": len(absent) if isinstance(absent, list | tuple) else 0,
             "start": "measured",
         }
+        about = self._about("check_motion", arm, targets, carried=carried, absent=absent)
         if self._motion is None:
-            return self._told_check(asked, self._no_plan(ErrorCode.UNSUPPORTED, "this episode has no planner that checks collisions", "not_configured"))
+            return self._told_check(asked, self._no_plan(ErrorCode.UNSUPPORTED, "this episode has no planner that checks collisions", "not_configured"), about)
         refused = functools.partial(self._no_plan, ErrorCode.INVALID_REQUEST, kind="invalid_request")
         if not 1 <= len(targets) <= MAX_CHECK_TARGETS:
-            return self._told_check(asked, refused(f"a path that is checked has from 1 to {MAX_CHECK_TARGETS} targets"))
+            return self._told_check(asked, refused(f"a path that is checked has from 1 to {MAX_CHECK_TARGETS} targets"), about)
         try:
             arm = self._resolve_arm(arm)
         except Exception as error:  # noqa: BLE001 - an arm this robot does not have
-            return self._told_check(asked, refused(str(error)))
+            return self._told_check(asked, refused(str(error)), about)
         state = self.get_robot_state()
         if arm not in state.joint_positions:
-            return self._told_check(asked, refused(f"robot state has no arm {arm!r}"))
+            return self._told_check(asked, refused(f"robot state has no arm {arm!r}"), about)
         start = np.asarray(state.joint_positions[arm], dtype=np.float64)
         way: list[np.ndarray] = []
         previous = start
@@ -755,7 +992,7 @@ class FridayApi(CapApi):
                         kinds = {ErrorCode.UNSUPPORTED: "not_configured", ErrorCode.INVALID_REQUEST: "invalid_request", ErrorCode.NOT_FOUND: "invalid_request", ErrorCode.PROVIDER_UNAVAILABLE: "unavailable"}
                         told = {"status": "unknown", "kind": kinds.get(code, "not_given"), "at_target": index}
                         error = ApiError(code=code or ErrorCode.PLANNING_FAILED, message=f"inverse kinematics gave no answer for target {index}", details={"motion": told})
-                    return self._told_check(asked, PlanResult(ok=False, error=error, diagnostics={"motion": told}))
+                    return self._told_check(asked, PlanResult(ok=False, error=error, diagnostics={"motion": told}), about)
                 joints = np.asarray(solved.joint_positions, dtype=np.float64)
             else:
                 try:
@@ -763,12 +1000,14 @@ class FridayApi(CapApi):
                 except (TypeError, ValueError):
                     joints = np.zeros(0)
             if joints.shape != start.shape or not bool(np.all(np.isfinite(joints))):
-                return self._told_check(asked, refused(f"target {index} of a path is a Pose or the {len(start)} joint positions of the arm"))
+                return self._told_check(asked, refused(f"target {index} of a path is a Pose or the {len(start)} joint positions of the arm"), about)
             way.append(joints)
             previous = joints
         points, source = paced(np.stack(way), start)
         if len(points) > MAX_CHECK_POINTS:
-            return self._told_check(asked, refused(f"a path that is checked is sent in at most {MAX_CHECK_POINTS} control steps; this one takes {len(points)}"))
+            return self._told_check(asked, refused(f"a path that is checked is sent in at most {MAX_CHECK_POINTS} control steps; this one takes {len(points)}"), about)
+        if about is not None:
+            about.points = points
         ends = [k for k in range(len(points)) if k == len(points) - 1 or source[k + 1] != source[k]]
         checker = self._trajectory_planning_providers.get("curobo") if isinstance(getattr(self, "_trajectory_planning_providers", None), dict) else None
         checker = checker if checker is not None else self._motion  # the recorded client, so that the call is a row like every call of a service
@@ -776,9 +1015,9 @@ class FridayApi(CapApi):
             with self._motion.extended(carried=carried, absent=absent):
                 told = dict(checker.check_path(state, points, arm=arm, scene=self._planning_scene(target_point_cloud=None), context=self._planning_context(state), pieces=ends))
         except ValueError as error:  # a thing that is not of the form: told before anything is asked
-            return self._told_check(asked, refused(str(error)))
+            return self._told_check(asked, refused(str(error)), about)
         except Exception as error:  # noqa: BLE001 - like upstream's plan: a failure of the provider is an answer that is none
-            return self._told_check(asked, self._no_plan(ErrorCode.PLANNING_FAILED, f"the check failed: {type(error).__name__}", "not_given"))
+            return self._told_check(asked, self._no_plan(ErrorCode.PLANNING_FAILED, f"the check failed: {type(error).__name__}", "not_given"), about)
         told.update(waypoints=int(len(points)), step_limit_rad=CHECKED_STEP_RAD)
         told.pop("points", None)
         if told.get("status") == "validated":
@@ -794,20 +1033,23 @@ class FridayApi(CapApi):
                 embodiment=state.embodiment,
             )
             told["duration_s"] = round(float(len(points) * trajectory.dt_s), 3)
-            return self._told_check(asked, PlanResult(ok=True, trajectory=trajectory, diagnostics={"motion": told}))
+            return self._told_check(asked, PlanResult(ok=True, trajectory=trajectory, diagnostics={"motion": told}), about)
         if type(told.get("first_infeasible_point")) is int:
             told["at_fraction"] = round((told["first_infeasible_point"] + 1) / len(points), 4)
         code = ErrorCode.PLANNING_FAILED if told.get("status") == "refused" else ErrorCode.PROVIDER_UNAVAILABLE
         words = "the path is not free" if told.get("status") == "refused" else "there is no answer about the path"
-        return self._told_check(asked, PlanResult(ok=False, error=ApiError(code=code, message=f"{words} ({told.get('kind')})", details={"motion": told}), diagnostics={"motion": told}))
+        return self._told_check(asked, PlanResult(ok=False, error=ApiError(code=code, message=f"{words} ({told.get('kind')})", details={"motion": told}), diagnostics={"motion": told}), about)
 
-    def _told_check(self, asked: dict[str, Any], result: PlanResult) -> PlanResult:
+    def _told_check(self, asked: dict[str, Any], result: PlanResult, about: _About | None = None) -> PlanResult:
         """Write the row of one check of a proposed path, and remember the trajectory it validated."""
+        result = self._under_the_options(result, "motion", about)
         verdict = result.diagnostics["motion"]
         row: dict[str, Any] = {**asked, "status": verdict["status"], "kind": verdict.get("kind"), "ok": result.ok}
         for name in ("waypoints", "step_limit_rad", "duration_s", "hand_travel_m", "max_line_deviation_m", "max_orientation_deviation_deg", "absent_points_removed", "first_infeasible_point", "infeasible_points", "at_fraction", "at_target"):
             if name in verdict:
                 row[name] = verdict[name]
+        if about is not None:
+            row.update({name: verdict[name] for name in _OPTION_ENTRIES if name in verdict})
         trajectory = result.trajectory
         if result.ok and isinstance(trajectory, Trajectory):
             digest = _waypoints_sha256(trajectory)
@@ -855,11 +1097,12 @@ class FridayApi(CapApi):
             "support": len(support) if isinstance(support, list | tuple) else 0,
             "start": "measured",
         }
+        about = self._about("check_release", arm, [*down, *away], carried=carried, support=support, form=len(down))
 
         def no_answer(code: ErrorCode, message: str, told: dict[str, Any] | None = None) -> PlanResult:
             told = told if told is not None else {"status": "unknown", "kind": "invalid_request"}
             error = ApiError(code=code, message=message, details={"release": told})
-            return self._told_release(asked, PlanResult(ok=False, error=error, diagnostics={"release": told}), None)
+            return self._told_release(asked, PlanResult(ok=False, error=error, diagnostics={"release": told}), None, about)
 
         if not 1 <= len(down) <= MAX_CHECK_TARGETS or not 1 <= len(away) <= MAX_CHECK_TARGETS:
             return no_answer(ErrorCode.INVALID_REQUEST, f"the descent and the withdrawal of a release have from 1 to {MAX_CHECK_TARGETS} targets each")
@@ -889,10 +1132,15 @@ class FridayApi(CapApi):
             return no_answer(error.code, error.message, told)
         if self._panda is None:
             self._panda = release_check.Panda()
+        more = {}
+        if about is not None:
+            about.observation = observation
+            if self._located:
+                more = {"describe": True, "before": self._eyes_before(state.base_frame)}
         try:
             verdict = release_check.check(
                 start=start, descent=np.stack(way_down), withdrawal=np.stack(way_out), opening=float(state.gripper_positions[arm]),
-                carried=held, support=under, eyes=release_check.eyes_of(observation, state.base_frame), panda=self._panda,
+                carried=held, support=under, eyes=release_check.eyes_of(observation, state.base_frame), panda=self._panda, **more,
             )
         except Exception as raised:  # noqa: BLE001 - like a provider that failed: an answer that is none
             return no_answer(ErrorCode.PLANNING_FAILED, f"the check failed: {type(raised).__name__}", {"status": "unknown", "kind": "not_given"})
@@ -913,10 +1161,111 @@ class FridayApi(CapApi):
             embodiment=state.embodiment,
         )
         verdict["duration_s"] = round(float(len(plan["descent"]) * trajectory.dt_s), 3)
-        return self._told_release(asked, PlanResult(ok=True, trajectory=trajectory, diagnostics={"release": verdict}), plan)
+        return self._told_release(asked, PlanResult(ok=True, trajectory=trajectory, diagnostics={"release": verdict}), plan, about)
 
-    def _told_release(self, asked: dict[str, Any], result: PlanResult, plan: dict[str, Any] | None) -> PlanResult:
+    # ------------------------------------------------------------------ a question from a given start (1.0.1)
+    def _nothing_to_send(self, key: str, verdict: dict[str, Any], code: ErrorCode | None = None, message: str | None = None) -> PlanResult:
+        """The answer about a given start. It is never ``ok``: an answer that is has to hold a trajectory, and this one has
+        none, so that no tool that sends has anything of it to take."""
+        if message is None:
+            words = {"validated": "nothing that is seen forbids it; an answer about a given start holds nothing that can be sent", "refused": f"it is not free ({verdict.get('kind')})"}
+            message = words.get(verdict["status"], f"there is no answer ({verdict.get('kind')})")
+        if code is None:
+            code = {"validated": ErrorCode.UNSUPPORTED, "refused": ErrorCode.PLANNING_FAILED}.get(verdict["status"], ErrorCode.PROVIDER_UNAVAILABLE)
+        return PlanResult(ok=False, error=ApiError(code=code, message=message, details={key: verdict}), diagnostics={key: verdict})
+
+    def _from_a_given_start(self, tool: str, paths: list[list[Any]], *, arm: str, carried: Any, absent: Any, support: Any, start_joints: Any, start_opening: Any) -> PlanResult:
+        """``check_motion`` or ``check_release`` asked about a start the arm is not at. Read and answered here from beginning to
+        end: nothing is asked of the planner, no trajectory is made, and nothing is remembered as issued."""
+        self._own_episode()
+        key = "release" if tool == "check_release" else "motion"
+        names = ("descent", "withdrawal") if key == "release" else ("path",)
+        count = {"descent_targets": len(paths[0]), "withdrawal_targets": len(paths[1])} if key == "release" else {"targets": len(paths[0])}
+        lists = {"carried": carried, "support": support} if key == "release" else {"carried": carried, "absent": absent}
+        asked = {**count, **{name: len(given) if isinstance(given, list | tuple) else 0 for name, given in lists.items()}, "start": "given"}
+        about = self._about(tool, arm, [target for path in paths for target in path], given=start_joints, carried=carried, absent=absent, support=support, form=[len(path) for path in paths])
+        told_as = functools.partial(self._told_release, plan=None, about=about) if key == "release" else functools.partial(self._told_check, about=about)
+        always: dict[str, Any] = {"start": "given"}
+
+        def answer(verdict: dict[str, Any], code: ErrorCode | None = None, message: str | None = None) -> PlanResult:
+            return told_as(asked, self._nothing_to_send(key, {**verdict, **always}, code, message))
+
+        def refused(message: str) -> PlanResult:
+            return answer({"status": "unknown", "kind": "invalid_request"}, ErrorCode.INVALID_REQUEST, message)
+
+        if not all(1 <= len(path) <= MAX_CHECK_TARGETS for path in paths):
+            return refused(f"{' and '.join(names)}: from 1 to {MAX_CHECK_TARGETS} targets each")
+        if start_joints is None or start_opening is None:
+            return refused("a question about a given start names both `start_joints` and `start_opening`" + (", and `absent` belongs to such a question" if key == "release" else ""))
+        try:
+            held, gone, under = things_of(carried, "carried"), things_of(absent, "absent"), things_of(support, "support")
+            arm = self._resolve_arm(arm)
+            start = np.asarray(start_joints, dtype=np.float64)
+            opening = float("nan") if isinstance(start_opening, bool) else float(start_opening)
+        except Exception as error:  # noqa: BLE001 - a thing that is not of the form, an arm this robot does not have
+            return refused(str(error))
+        observation = self.get_observation()
+        state = observation.robot_state
+        if arm not in state.joint_positions:
+            return refused(f"robot state has no arm {arm!r}")
+        measured, seen_opening = np.asarray(state.joint_positions[arm], dtype=np.float64), float(state.gripper_positions[arm])
+        if start.shape != measured.shape or not bool(np.all(np.isfinite(start))):
+            return refused(f"`start_joints` is the {len(measured)} joint positions of the arm")
+        always["start_is_measured"] = bool(np.abs(start - measured).max() <= ANGLE_STEP)
+        if not 0.0 <= opening <= 1.0:
+            return refused("`start_opening` is a number from 0 to 1")
+        if key == "release" and not held:
+            return refused("a release lets go of something: `carried` says what the hand would hold")
+        if about is not None:
+            about.observation, about.opening, about.looked = observation, opening, True
+        ways: list[np.ndarray] = []
+        previous = start
+        for name, path in zip(names, paths, strict=True):
+            way, told, error = self._joints_of(path, previous, arm)
+            if way is None:
+                assert told is not None and error is not None
+                return answer({**told, **({"of": name} if key == "release" else {})}, error.code, error.message)
+            ways.append(np.stack(way))
+            previous = way[-1]
+        if self._panda is None:
+            self._panda = release_check.Panda()
+        eyes = release_check.eyes_of(observation, state.base_frame)
+        try:
+            if key == "release":
+                verdict = release_check.check(start=start, descent=ways[0], withdrawal=ways[1], opening=opening, carried=held, support=under, eyes=eyes, panda=self._panda,
+                                              seen=(measured, seen_opening), absent=gone, **({"describe": True} if self._located else {}))
+            else:
+                verdict = self._looked_from(start, opening, ways[0], measured, seen_opening, held, gone, eyes, about)
+        except Exception as raised:  # noqa: BLE001 - like a provider that failed: an answer that is none
+            return answer({"status": "unknown", "kind": "not_given"}, ErrorCode.PLANNING_FAILED, f"the check failed: {type(raised).__name__}")
+        message = verdict.pop("message", None)
+        return answer(verdict, ErrorCode.INVALID_REQUEST if verdict.get("kind") == "invalid_request" else None, message)
+
+    def _looked_from(self, start: np.ndarray, opening: float, way: np.ndarray, measured: np.ndarray, seen_opening: float, held: tuple[Thing, ...], gone: tuple[Thing, ...], eyes: list[Any], about: _About | None) -> dict[str, Any]:
+        """The framework's own look at a path from a given start: the arm, the hand and what is held, and the joint limits."""
+        assert self._panda is not None
+        points, _ = paced(way, start)
+        if len(points) > MAX_CHECK_POINTS:
+            return {"status": "unknown", "kind": "invalid_request", "message": f"a path that is checked is sent in at most {MAX_CHECK_POINTS} control steps; this one takes {len(points)}"}
+        if about is not None:
+            about.points = points
+        told: dict[str, Any] = {"planner_asked": False, "self_collision": "not_checked", "unseen_space": "not_checked", "waypoints": int(len(points)), "step_limit_rad": CHECKED_STEP_RAD}
+        if self._panda.beyond_limits(start) is not None:
+            return {"status": "refused", "kind": "start_joint_limit", **told}
+        beyond = self._panda.beyond_limits(points)
+        if beyond is not None:
+            return {"status": "refused", "kind": "path_joint_limit", "first_infeasible_point": beyond, "at_fraction": round((beyond + 1) / len(points), 4), **told}
+        around = release_check.seen_around(eyes, panda=self._panda, joints=measured, opening=seen_opening, start=start, carried=held, absent=gone)
+        if around is None:
+            return {"status": "unknown", "kind": "empty_scene", **told}
+        way_of_all = [(np.concatenate([start[None], points]), opening * release_check.FINGER_TRAVEL_M, around.held)]
+        told["absent_points_removed"] = int((around.gone & ~around.own).sum())
+        told["left_out_near_given_start"] = release_check.near_the_way(around.cloud[around.own & ~around.gone], self._panda, way_of_all)
+        return {**release_check.look(around, start=start, points=points, opening=opening, holding=True, describe=self._located), **told}
+
+    def _told_release(self, asked: dict[str, Any], result: PlanResult, plan: dict[str, Any] | None, about: _About | None = None) -> PlanResult:
         """Write the row of one check of a release, and remember what it validated."""
+        result = self._under_the_options(result, "release", about)
         verdict = result.diagnostics["release"]
         row: dict[str, Any] = {**asked, "ok": result.ok, **{name: value for name, value in verdict.items() if name != "message"}}
         trajectory = result.trajectory
@@ -927,8 +1276,205 @@ class FridayApi(CapApi):
             self._issued[digest] = "issued"
             self._proposed.add(digest)
             self._releases[digest] = {"window": np.asarray(plan["descent"][first : last + 1], dtype=np.float64), "first": int(first), "withdrawal": np.asarray(plan["withdrawal"], dtype=np.float64), "opening": float(plan["opening"])}
+        if about is not None and self._located:
+            row["wall_ms"] = int(round((time.perf_counter() - about.began) * 1000.0))
         self._gated.record_event("release_check", row)
         return result
+
+    # ------------------------------------------------------------------ the options of the motion tools (1.0.1)
+    def _about(self, tool: str, arm: str, targets: list[Any], *, form: Any = None, cloud: Any = None, given: Any = None, carried: Any = None, absent: Any = None, support: Any = None) -> _About | None:
+        """What the options need of a request beside its answer; None at the defaults, where nothing is read or kept of it: an
+        argument is handed over as the program gave it, and what is taken from it is taken here, after the options were looked at."""
+        if self._checks is None:
+            return None
+        about = _About(tool=tool, arm=arm, form=form, targets=targets, began=time.perf_counter())
+        if self._motion is not None:
+            self._motion.scene_points = None  # of the request before this one
+        try:
+            about.arm = self._resolve_arm(arm)
+            if tool == "plan_motion":
+                about.form = [*form, _points_sha256(cloud) if isinstance(cloud, PointCloud) else None]
+            about.carried, about.absent, about.support = things_of(carried, "carried"), things_of(absent, "absent"), things_of(support, "support")
+            about.given = None if given is None else np.asarray(given, dtype=np.float64).reshape(-1)
+        except Exception:  # noqa: BLE001 - a thing that is not of the form, an arm this robot does not have: the tool tells the reason
+            about.readable = False
+        return about
+
+    def _under_the_options(self, result: PlanResult, key: str, about: _About | None) -> PlanResult:
+        """``result`` with what the options add to an answer. They tell and decide nothing: the status, whether the answer
+        is ``ok`` and what it holds to be sent are what they were."""
+        if about is None:
+            return result
+        verdict = dict(result.diagnostics[key])
+        was = verdict["status"]
+        if self._second_look and was == "validated" and about.tool != "check_release" and not about.looked:
+            verdict.update(self._looked_again(about, result.trajectory))
+        if self._marks_held and about.readable and not about.looked and verdict.get("kind") != "invalid_request":
+            verdict.update(self._told_of_the_held(about, result))
+        if self._located:
+            verdict.update(self._told_more(about, verdict))
+        if verdict["status"] != was:
+            raise RuntimeError("an option of the motion tools tells of an answer and does not decide it")
+        error = result.error
+        if error is not None:
+            error = ApiError(code=error.code, message=error.message, recoverable=error.recoverable, details={**dict(error.details), key: verdict})
+        return dataclasses.replace(result, error=error, diagnostics={**result.diagnostics, key: verdict})
+
+    def _looked_again(self, about: _About, trajectory: Trajectory) -> dict[str, Any]:
+        """The Host's second look at a path the planner validated (`motion.path_second_look`): the look of a release's descent
+        (:func:`friday_agent.release.look`) at the arm and the hand, at every control step the path is sent in. What it
+        found is returned to be told beside the planner's answer, which stands."""
+        try:
+            if not about.readable:
+                raise ValueError("the request cannot be read")
+            if about.observation is None:
+                about.observation = self.get_observation()
+            state = about.observation.robot_state
+            measured, opening = np.asarray(state.joint_positions[about.arm], dtype=np.float64), float(state.gripper_positions[about.arm])
+            start = measured if about.given is None else about.given
+            if self._panda is None:
+                self._panda = release_check.Panda()
+            around = release_check.seen_around(release_check.eyes_of(about.observation, state.base_frame), panda=self._panda, joints=measured, opening=opening, start=about.given,
+                                               carried=about.carried, absent=about.absent, before=self._eyes_before(state.base_frame))
+            if around is None:
+                return {"second_look": {"status": "unknown", "kind": "empty_scene"}}
+            found = release_check.look(around, start=start, points=np.asarray(trajectory.joint_positions, dtype=np.float64), opening=opening, describe=self._located, placed=True)
+            if found["status"] == "validated":
+                return {"least_gap_hand_arm_m": found["least_gap_m"], "least_gap_part": found["least_gap_part"], "least_gap_at_point": found["least_gap_at_point"]}
+            left_out = release_check.left_out_by_the_planner([found["scene_point"]], self._panda, [start] if about.given is None else [start, measured], cover(about.carried))
+            told = {name: value for name, value in found.items() if name not in ("status", "kind", "first_infeasible_point")}
+            return {"second_look": {**told, "at_point": found.get("first_infeasible_point"), "left_out_by_planner": bool(np.any(left_out))}}
+        except Exception as raised:  # noqa: BLE001 - what is told of an answer does not take the answer away
+            return {"second_look": {"status": "unknown", "kind": type(raised).__name__}}
+
+    def _told_of_the_held(self, about: _About, result: PlanResult) -> dict[str, Any]:
+        """What `motion.held_undeclared: mark` adds: whether the question covers what the hand is known or seen to hold. The
+        signs are the program's own declaration in a path that was sent, and where the fingers stopped."""
+        try:
+            if about.observation is None:
+                about.observation = self.get_observation()
+            state = about.observation.robot_state
+            measured, opening = np.asarray(state.joint_positions[about.arm], dtype=np.float64), float(state.gripper_positions[about.arm])
+            if self._panda is None:
+                self._panda = release_check.Panda()
+            if self._hand_is_open():
+                self._sent_as_held.clear()
+            now = release_check.in_the_hand(self._panda, measured if about.given is None else about.given, about.carried)
+            if result.ok and now and isinstance(result.trajectory, Trajectory):
+                self._declared[str(_waypoints_sha256(result.trajectory))] = now
+            if about.given is not None:
+                return {}
+            apart = opening - float(self._commanded_gripper_positions.get(about.arm, opening)) > FINGERS_APART
+            told: dict[str, Any] = {}
+            if not now and (self._sent_as_held or apart):
+                told.update(covers_held=False, held={"declared_before": bool(self._sent_as_held), "fingers_stopped_apart": apart, "opening": round(opening, 3)})
+            if now and self._sent_as_held:
+                outside = max(release_check.reach_out(sent, now) for sent in self._sent_as_held)
+                if outside > NEAR_LENGTH:
+                    told["carried_smaller_than_sent"] = {"outside_m": round(outside, 4)}
+            if about.tool == "check_release" and now and not self._sent_as_held and not apart:
+                told["nothing_held"] = True
+            if about.tool != "check_release" and about.absent:
+                taken = release_check.taken_as_absent(release_check.eyes_of(about.observation, state.base_frame), self._panda, measured, opening, carried=about.carried, absent=about.absent)
+                if taken:
+                    told["absent_at_measured_start"] = {"points": taken}
+            return told
+        except Exception as raised:  # noqa: BLE001 - what is told of an answer does not take the answer away
+            return {"held": {"not_told": type(raised).__name__}}
+
+    def _hand_is_open(self) -> bool:
+        """Whether the hand is commanded open and measured open: it holds nothing."""
+        measured = float(self.get_robot_state().gripper_positions[PRIMARY_ARM])
+        return measured >= HAND_OPEN and float(self._commanded_gripper_positions.get(PRIMARY_ARM, measured)) >= HAND_OPEN
+
+    def _eyes_before(self, frame: str) -> list[release_check.Eye] | None:
+        """The cameras of the last observation with the hand open; None when the episode has none."""
+        return None if self._before_the_hand_closed is None else release_check.eyes_of(self._before_the_hand_closed, frame)
+
+    def _told_more(self, about: _About, verdict: dict[str, Any]) -> dict[str, Any]:
+        """What `motion.answers: located` adds to an answer. It is told of the verdict and takes no part in it: when it
+        cannot be made, the answer says so (`not_told`) and stays what it is."""
+        status, kind = verdict["status"], verdict.get("kind")
+        told: dict[str, Any] = {}
+        if status != "validated":
+            cause = cause_of(kind)
+            found = status == "refused" or cause == "not_observed"
+            told.update(cause=cause, by=None if not found or kind == "goal_ik" else "release_check" if about.tool == "check_release" else "second_look" if about.looked else "planner")
+        if about.tool == "check_release":
+            if status == "refused" and verdict.get("phase") == "opening":
+                told["at_fraction"] = round((verdict["at_descent_point"] + 1) / verdict["descent_points"], 4)
+            elif type(verdict.get("first_infeasible_point")) is int:
+                told["at_point"] = verdict["first_infeasible_point"]
+        elif type(verdict.get("first_infeasible_point")) is int:
+            told.update(phase="transfer", at_point=verdict["first_infeasible_point"])
+        if not about.readable or (status == "unknown" and kind == "invalid_request"):
+            return told
+        try:
+            if about.observation is None:
+                about.observation = self.get_observation()
+            if about.tool != "check_release" and not about.looked:
+                told.update(self._told_of_the_planner(about, verdict))
+            told.update(self._told_of_the_request(about, status, told.get("cause")))
+        except Exception as raised:  # noqa: BLE001 - what is told of an answer does not take the answer away
+            told["not_told"] = type(raised).__name__
+        return told
+
+    def _told_of_the_planner(self, about: _About, verdict: dict[str, Any]) -> dict[str, Any]:
+        """What the planner left out of its scene, and what is near where it refused: the Host's own measure."""
+        state = about.observation.robot_state
+        measured, opening = np.asarray(state.joint_positions[about.arm], dtype=np.float64), float(state.gripper_positions[about.arm])
+        if self._panda is None:
+            self._panda = release_check.Panda()
+        told: dict[str, Any] = {}
+        sent = None if self._motion is None else self._motion.scene_points
+        if sent is not None:
+            starts = [measured] if about.given is None else [about.given, measured]
+            robot, thing = release_check.left_out_by_the_planner(sent, self._panda, starts, cover(about.carried))
+            told["planner_left_out"] = {"robot": int(robot.sum()), "carried": int((thing & ~robot).sum()), "absent": int(verdict.get("absent_points_removed") or 0)}
+        if verdict["status"] != "refused":
+            return told
+        kind = str(verdict.get("kind"))
+        nowhere = kind.endswith(("self_collision", "cspace", "joint_limit")) or kind in ("goal_ik", "orientation_not_held")  # no point of the scene is met
+        at_the_goal = about.tool == "plan_motion" and (kind.startswith("goal_") or kind in ("no_result", "plan_failed"))
+        if nowhere and not (at_the_goal and kind != "goal_ik"):
+            return told
+        around = release_check.seen_around(release_check.eyes_of(about.observation, state.base_frame), panda=self._panda, joints=measured, opening=opening, start=about.given,
+                                           carried=about.carried, absent=about.absent, before=self._eyes_before(state.base_frame))
+        held_m = opening * release_check.FINGER_TRAVEL_M
+        start = measured if about.given is None else about.given
+        if at_the_goal:
+            goal = about.targets[0]
+            if isinstance(goal, Pose):
+                solved = self.solve_ik(goal, start, arm=about.arm)
+                goal = solved.joint_positions if solved.ok else None
+            probe = None if goal is None or around is None else around.at(np.asarray(goal, dtype=np.float64), held_m)
+            told["goal_probe"] = None if probe is None else {name: probe[name] for name in ("part", "gap_m", "scene_point")}
+        elif around is not None and (kind.startswith("start_") or about.points is not None):
+            at = verdict.get("first_infeasible_point")
+            told.update(around.at(start if type(at) is not int else about.points[at], held_m))
+        return told
+
+    def _told_of_the_request(self, about: _About, status: str, cause: str | None) -> dict[str, Any]:
+        """Which request this was, on which frame, and whether it was asked before. Told only: every request is answered."""
+        state = about.observation.robot_state
+        depth = hashlib.sha256()
+        for eye in release_check.eyes_of(about.observation, state.base_frame):
+            depth.update(eye.name.encode("utf-8") + np.ascontiguousarray(eye.depth_m).tobytes())
+        frame = {"step": int(self._gated.steps_elapsed), "depth": depth.hexdigest()[:16]}
+        start = state.joint_positions[about.arm] if about.given is None else about.given
+        asked = request_of(about.tool, [about.form, about.arm, "measured" if about.given is None else "given", self._checks], joints=[start], targets=about.targets,
+                           things={"carried": about.carried, "absent": about.absent, "support": about.support}, openings=[float(state.gripper_positions[about.arm]), *([] if about.opening is None else [about.opening])])
+        told: dict[str, Any] = {"request_index": len(self._requests), "request_digest": asked.digest(), "frame": frame}
+        for index in range(len(self._requests) - 1, -1, -1):
+            other, seen, answered, why = self._requests[index]
+            if answered == "unknown":
+                continue
+            if seen == frame and "asked_before" not in told and other.digest() == told["request_digest"]:
+                told["asked_before"] = {"index": index, "status": answered, "cause": why}
+            elif seen != frame and "near_same" not in told and other.near(asked):
+                told["near_same"] = {"index": index, "frame": seen}
+        self._requests.append((asked, frame, status, cause))
+        return told
 
     def register_tools(self, registry: ToolRegistry) -> ToolRegistry:
         """Upstream's public tools, and those that are Friday's: the check of a proposed path (framework 0.23.0), the
@@ -984,7 +1530,10 @@ class FridayApi(CapApi):
 
     @staticmethod
     def _with_verdict(result: PlanResult) -> PlanResult:
-        """``result`` with a verdict also where upstream answered before the planner was asked."""
+        """``result`` with a verdict also where upstream answered before the planner was asked. A path that no planner
+        checked is no answer to a request for one that is: it is not handed on, whatever made it."""
+        if result.ok and not (isinstance(result.trajectory, Trajectory) and result.trajectory.collision_aware):
+            return FridayApi._no_plan(ErrorCode.PROVIDER_UNAVAILABLE, "no planner that checks collisions checked this path", "not_checked")
         if isinstance(result.diagnostics.get("motion"), dict):
             return result
         if result.ok:
@@ -1001,13 +1550,16 @@ class FridayApi(CapApi):
             error = ApiError(code=error.code, message=error.message, recoverable=error.recoverable, details={**dict(error.details), "motion": told})
         return dataclasses.replace(result, error=error, diagnostics={**result.diagnostics, "motion": told})
 
-    def _told_plan(self, asked: dict[str, Any], result: PlanResult) -> PlanResult:
+    def _told_plan(self, asked: dict[str, Any], result: PlanResult, about: _About | None = None) -> PlanResult:
         """Write the row of one request to the planner that checks collisions, and remember the trajectory it issued."""
+        result = self._under_the_options(result, "motion", about)
         verdict = result.diagnostics["motion"]
         row: dict[str, Any] = {**asked, "status": verdict["status"], "kind": verdict.get("kind"), "ok": result.ok}
         for name in ("waypoints", "planned_waypoints", "step_limit_rad", "duration_s", "max_orientation_deviation_deg", "absent_points_removed", "robot_points_removed_as_seen", "start_state_feasible", "goal_state_feasible"):
             if name in verdict:
                 row[name] = verdict[name]
+        if about is not None:
+            row.update({name: verdict[name] for name in _OPTION_ENTRIES if name in verdict})
         trajectory = result.trajectory
         if result.ok and isinstance(trajectory, Trajectory):
             digest = _waypoints_sha256(trajectory)
@@ -1028,6 +1580,10 @@ def _targets_of(path: Any) -> list[Any]:
             return [path]  # one configuration, written as a list of numbers
         return list(path)
     return [path]
+
+
+def _points_sha256(cloud: PointCloud) -> str:
+    return hashlib.sha256(np.ascontiguousarray(cloud.points, dtype=np.float64).tobytes()).hexdigest()[:16]
 
 
 def _waypoints_sha256(trajectory: Any) -> str | None:
@@ -1094,6 +1650,8 @@ def _send_tool(*notes: str) -> Callable[..., Any]:
                 self._sending_proposed = False
                 self._sending_released = False
         steps = self._lifecycle.sent_steps - before
+        if steps and digest in self._declared:
+            self._sent_as_held.append(self._declared[digest])
         code = result.error.code if result.error is not None else None
         outcome = "completed" if result.ok else "cancelled" if code is ErrorCode.CANCELLED else "episode_ended" if result.truncated else "failed"
         told = {**row, "outcome": outcome, "steps": steps, "waypoints_not_sent": None if row["waypoints"] is None else max(0, row["waypoints"] - steps)}
@@ -1275,9 +1833,46 @@ del _name
 UpstreamLoopsApi.execute_trajectory = _send_tool()
 
 
+def _check_motion_from(self: FridayApi, path: Any, *, arm: str = "primary", carried: list | None = None, absent: list | None = None, start_joints: Any = None, start_opening: float | None = None) -> PlanResult:
+    if start_joints is None and start_opening is None:
+        return FridayApi.check_motion(self, path, arm=arm, carried=carried, absent=absent)
+    return self._from_a_given_start("check_motion", [_targets_of(path)], arm=arm, carried=carried, absent=absent, support=None, start_joints=start_joints, start_opening=start_opening)
+
+
+def _check_release_from(self: FridayApi, descent: Any, withdrawal: Any, *, carried: list | None = None, support: list | None = None, arm: str = "primary", start_joints: Any = None, start_opening: float | None = None, absent: list | None = None) -> PlanResult:
+    if start_joints is None and start_opening is None and absent is None:
+        return FridayApi.check_release(self, descent, withdrawal, carried=carried, support=support, arm=arm)
+    return self._from_a_given_start("check_release", [_targets_of(descent), _targets_of(withdrawal)], arm=arm, carried=carried, absent=absent, support=support, start_joints=start_joints, start_opening=start_opening)
+
+
+@functools.lru_cache(maxsize=None)
+def _class_under(checks: motion_options.Carried) -> type[FridayApi]:
+    """:class:`FridayApi` with what the options ``checks`` change of a tool as a program sees it: its text and its arguments."""
+
+    def told(name: str, own: Callable[..., Any], notes: list[str]) -> Callable[..., Any]:
+        @functools.wraps(own)
+        def tool(self: FridayApi, *args: Any, **kwargs: Any) -> Any:
+            return own(self, *args, **kwargs)
+
+        tool.__doc__ = "\n\n".join((inspect.getdoc(getattr(FridayApi, name)) or "", *notes))
+        return tool
+
+    changed = {}
+    taking = {"check_motion": _check_motion_from, "check_release": _check_release_from} if motion_options.value(checks, "given_start") == "offered" else {}
+    for name in ("plan_motion", "check_motion", "check_release"):
+        notes = [_OPTION_NOTES[pair][name] for pair in checks if name in _OPTION_NOTES.get(pair, {})]
+        if notes:
+            changed[name] = told(name, taking.get(name, getattr(FridayApi, name)), notes)
+    return type("FridayApi", (FridayApi,), {"__doc__": FridayApi.__doc__, "__module__": FridayApi.__module__, **changed})
+
+
 def api_class(adapter: GatedLiberoAdapter) -> type[FridayApi]:
-    """The API of an episode on ``adapter``: :class:`FridayApi`, or the tools of framework 0.33.1 on an adapter without tracking."""
-    return FridayApi if getattr(adapter, "tracking", True) else UpstreamLoopsApi
+    """The API of an episode on ``adapter``: :class:`FridayApi`, with the texts of the options of the motion tools when the
+    adapter has any, or the tools of framework 0.33.1 on an adapter without tracking."""
+    if not getattr(adapter, "tracking", True):
+        return UpstreamLoopsApi
+    checks = getattr(adapter, "motion_checks", None)
+    return FridayApi if checks is None else _class_under(checks)
 
 
 def public_tool_specs(adapter: GatedLiberoAdapter) -> tuple[ToolSpec, ...]:

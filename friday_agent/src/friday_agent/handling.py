@@ -176,12 +176,57 @@ With no tip of the registered size, version 8 is version 5 for a thing that ends
 carrier and version 7 for a flat thing, effect for effect. It uses the registered reference of version 4 and adds no
 reference value, takes the placed thing as a registration of its own, writes ``handling.v8.json`` and touches no
 earlier file: every recorded evaluation stays what it was.
+
+Version 9 (framework 0.59.5; the user's instruction of 2026-12-20): version 8's reading with two of its measurements
+corrected. No rule, no reference value and no requirement changes: what counts as a tilt, a topple, a displacement, a
+drop, a release and a final placement is what version 8 says, against the registered reference of version 4.
+
+* **The tilt of a thing is measured against gravity** (correction ``orientation``). Versions 2 to 8 read the tilt of a
+  standing thing, and whether a handled thing ends upright, as the angle between the thing's own z axis now and at the
+  start. That is the tip of a thing only when its z axis stood upright at the start. Six kinds of things of LIBERO-90
+  stand on their own y axis (alphabet soup, tomato sauce, ketchup, milk, orange juice, salad dressing): a turn about
+  the vertical in the hand, set down upright, read as a topple of the size of the turn (89 degrees on a can that stood
+  0.4 degrees from the vertical), and a fall about the thing's own z axis read as nothing. Version 9 follows the
+  direction of the thing's own frame that pointed straight up at the reference pose
+  (:func:`friday_agent.disturbance.tilt_against_gravity`): the tilt is the angle between where that direction points
+  now and the vertical. It is the measurement the tip of a release has had since version 8 (:func:`tip_from`), now
+  used wherever a tilt is read: standing, handled, at the end, and during a descent. The reference pose is what it
+  was: the start, and for a thing the host moved the pose the host left it in. A thing whose z axis stood upright at
+  the start reads as before; a thing that leaned at the start and is turned about the vertical has not tipped (the z
+  axis of a leaning thing swings when it is turned); a flat thing that is registered as one is read flat against
+  gravity by its registered normal from its first handling phase on, as before.
+* **A thing is inside the part that carries it when the goal's own conjunct says so** (correction ``containment``).
+  Versions 6 and 8 took "the benchmark's goal holds" for "the thing is inside the part". For a goal of one conjunct
+  that is the same. A goal of several ("put the chocolate pudding in the top drawer of the cabinet and close it")
+  holds only when the drawer has arrived, so a thing that rode in the drawer all the way was measured in the world for
+  nearly all of the way and read as displaced by as far as the drawer went. Version 9 reads the conjuncts of the goal
+  one by one from the simulator's states of the host's record, by the benchmark's own predicates
+  (:mod:`friday_agent.goal_parts`), and the thing is inside when the conjuncts ``in`` that name it hold. Everything
+  else of the carrier is version 6's: the part's movement over a control step is taken out of the thing's position
+  when the thing was inside at both ends of that step, and only then. So a thing that rides with the part has not
+  moved, one that slides in it has moved by how far it slid, one that stays where it was in the world while the part
+  moves under it has moved by as much as the part did, and a thing that enters or leaves the part is measured in the
+  world over that step. The replay is checked against the record: the thing is where the record has it and the
+  conjunction of the replayed conjuncts is the reward of the record, at every step. Where the goal differs at any
+  step, what the replay says of the conjunct is not relied on: the thing is *undecided*
+  (``inside_not_reproduced``).
+
+Each correction can be left out (:func:`score_handling_v9`, ``corrections``), so that what one of them changes in a
+record can be told apart from what the other does; the registered version 9 has both, and only that reading is ever
+written. Version 8's own verdict over the same record is told beside it (``version_8``), so a run scored by version 9
+has both readings on record. It uses the registered reference of version 4 and the registration of the placed thing
+as version 8 has it, writes ``handling.v9.json`` and touches no earlier file: every recorded evaluation stays what it
+was.
 """
 
 from __future__ import annotations
 
 import argparse
 import json
+import os
+import sys
+import time
+import traceback
 from collections.abc import Mapping, Sequence
 from pathlib import Path
 from typing import Any
@@ -193,6 +238,8 @@ from friday_agent.host_record import HOST_RECORD
 from friday_agent.motion_score import motion_series
 
 HANDLING_FILE = "handling.v4.json"
+# The versions that are given the thing a task places and tell its final placement apart from its handling quality (8, and 9 since framework 0.59.5).
+PLACED_VERSIONS = (8, 9)
 # A reading of the gripper's opening that changes by less than this share of ``grasp_opening_change`` over a control
 # step is flat: a finger that has opened creeps towards its stop for many steps, and that is not still opening.
 FLAT_SHARE = 0.05
@@ -397,7 +444,7 @@ def primary_outcome(score: Mapping[str, Any], *, goal_at_end: bool, moved: str) 
     quality and the primary outcome by the second registered reading of the same record, in which the tip of the
     release is measured and reaching the registered angle is by itself no effect; the final placement is one.
     """
-    placed = score.get("placed") if score.get("evaluation_version") == 8 else None
+    placed = score.get("placed") if score.get("evaluation_version") in PLACED_VERSIONS else None
     if placed is not None and placed["thing"] != moved:
         raise ValueError(f"the primary outcome is asked of {moved!r}, and {placed['thing']!r} was registered as placed")
     flat = (score.get("flat") or {}).get("thing") == moved or (placed is not None and placed["ends"] == "flat")
@@ -493,7 +540,8 @@ def _unnamed_v5(told: Mapping[str, Any], pose: Mapping[str, Any], shown_at: Sequ
 
 
 def _named_v5(
-    told: Mapping[str, Any], pose: Mapping[str, Any], index: int, found: Sequence[Mapping[str, Any]], reference: Mapping[str, Any], dt: float | None, openings: Mapping[int, float]
+    told: Mapping[str, Any], pose: Mapping[str, Any], index: int, found: Sequence[Mapping[str, Any]], reference: Mapping[str, Any], dt: float | None, openings: Mapping[int, float],
+    against_gravity: bool = False,
 ) -> dict[str, Any]:
     """Version 5's reading of a thing the host moved: version 4's rules over the part before and the part after the change."""
     whole = told["version_4"]
@@ -507,7 +555,7 @@ def _named_v5(
         if key == earlier.BEFORE_HOST_CHANGE and len(cut["public_steps"]) < 2:
             parts[key] = None  # a single sample has nothing to be measured against
             continue
-        measured = earlier._measured_v3(cut, reference, dt, openings)
+        measured = earlier._measured_v3(cut, reference, dt, openings, against_gravity=against_gravity)
         phases = _phases(measured, found, reference) if "relative_position" in cut else []
         parts[key] = {**_object_v4(measured, phases, reference, dt, cut), "from_step": cut["public_steps"][0], "to_step": cut["public_steps"][-1]}
     before, after = parts[earlier.BEFORE_HOST_CHANGE], parts[earlier.AFTER_HOST_CHANGE]
@@ -548,6 +596,7 @@ def score_handling_v5(
     write: bool = True,
     _standing: Mapping[str, Sequence[Any]] | None = None,
     _flat: Mapping[str, Sequence[float]] | None = None,
+    _against_gravity: bool = False,
 ) -> dict[str, Any]:
     """Version 5's evaluation of one episode: version 4's with the host's own changes taken apart.
 
@@ -557,7 +606,9 @@ def score_handling_v5(
     other file is touched.
 
     ``_standing`` is version 6's: by thing, the positions its standing displacement is measured at. ``_flat`` is
-    version 7's: by thing, its flatness against gravity at every public control step.
+    version 7's: by thing, its flatness against gravity at every public control step. ``_against_gravity`` is version
+    9's: the tilt of every thing is measured against gravity from its reference pose
+    (:func:`friday_agent.disturbance.tilt_against_gravity`), where the versions before it follow the thing's own z axis.
     """
     missing = [name for name in REFERENCE_FIELDS_V4 if name not in reference]
     if missing:
@@ -590,14 +641,14 @@ def score_handling_v5(
     cuts = {name: earlier._first_sample_after(poses[name], change, settle_steps) for name, change in by_object.items()}
     objects: dict[str, dict[str, Any]] = {}
     for name, pose in poses.items():
-        told = earlier._measured_v3(pose, reference, dt, openings)
+        told = earlier._measured_v3(pose, reference, dt, openings, against_gravity=_against_gravity)
         phases = _phases(told, found, reference) if "relative_position" in pose else []
         told["version_4"] = _object_v4(told, phases, reference, dt, pose)
         objects[name] = told
     shown_at = sorted(set(cuts.values()))  # every thing has the same control steps: a sample index is the same step for all
     for name, told in objects.items():
         if name in cuts:
-            told["version_5"] = _named_v5(told, poses[name], cuts[name], found, reference, dt, openings)
+            told["version_5"] = _named_v5(told, poses[name], cuts[name], found, reference, dt, openings, _against_gravity)
         else:
             told["version_5"] = _unnamed_v5(told, poses[name], shown_at, reference)
 
@@ -993,6 +1044,7 @@ def score_handling_v8(
     slide: Sequence[float] | None = None,
     inside: Sequence[bool] | None = None,
     write: bool = True,
+    _against_gravity: bool = False,
 ) -> dict[str, Any]:
     """Version 8's evaluation of one episode: the thing the task places, with a tip after its release scored apart from its final placement.
 
@@ -1003,7 +1055,7 @@ def score_handling_v8(
     version 4: its tilt reference is the angle of a tip, its settling of a release the time after the fingers have
     opened in which a tip is one. ``changes`` are the host's own changes as for version 5. ``handling.v8.json`` beside
     the host's record when ``write``; no other file is touched, and versions 5 and 4 over the same record are told
-    beside it.
+    beside it. ``_against_gravity`` is version 9's (:func:`score_handling_v9`): the tilt of every thing against gravity.
     """
     if placed is not None:
         problems = _placed_problems(placed)
@@ -1016,7 +1068,7 @@ def score_handling_v8(
     thing = None if placed is None else placed["thing"]
     if placed is not None and thing not in poses:
         raise ValueError(f"the placed thing names {thing!r}, which is not an object of the record")
-    plain = score_handling_v5(host_directory, public_directory, reference, changes, write=False)
+    plain = score_handling_v5(host_directory, public_directory, reference, changes, write=False, _against_gravity=_against_gravity)
     told_placed: dict[str, Any] | None = None
     standing: dict[str, Any] = {}
     flatness = None
@@ -1045,7 +1097,10 @@ def score_handling_v8(
             normals = np.stack([_in_world(quaternion, placed["normal_xyz"]) for quaternion in poses[thing]["quaternion_xyzw"]])
             flatness = np.degrees(np.arccos(np.clip(np.abs(normals[:, 2]), 0.0, 1.0)))
     if standing or flatness is not None:
-        read = score_handling_v5(host_directory, public_directory, reference, changes, write=False, _standing=standing or None, _flat=None if flatness is None else {thing: flatness})
+        read = score_handling_v5(
+            host_directory, public_directory, reference, changes, write=False, _standing=standing or None, _flat=None if flatness is None else {thing: flatness},
+            _against_gravity=_against_gravity,
+        )
     else:
         read = plain
     # The release of every thing a grasp held: from the last step before the fingers begin to open to the end of its settling.
@@ -1153,6 +1208,204 @@ def score_handling_v8(
     return score
 
 
+# ------------------------------------------------------------------------------- version 9
+HANDLING_FILE_V9 = "handling.v9.json"
+ORIENTATION, CONTAINMENT = "orientation", "containment"
+CORRECTIONS = (ORIENTATION, CONTAINMENT)
+CORRECTED = {
+    ORIENTATION: "the tilt of every thing is measured against gravity from its reference pose, where version 8 followed the thing's own z axis",
+    CONTAINMENT: "a thing is inside its registered carrier when the conjuncts `in` of the benchmark's goal that name it hold, where version 8 asked for the whole goal",
+}
+# How a registration of version 9 may say that the thing is inside the part. A carrier registered for version 8 names the first, and version 9
+# reads it by its own rule all the same (that is the correction); a sheet written for version 9 names the second.
+INSIDE_WHEN_V9 = (*INSIDE_WHEN, "the_goals_own_conjunct_holds")
+INSIDE_NOT_REPRODUCED = "inside_not_reproduced"
+_JUDGED_V8 = (*_JUDGED, "released_flat_and_stable", "loss_of_control", "sensitivity")
+
+
+def _as_version_8_reads_it(placed: Mapping[str, Any] | None) -> dict[str, Any] | None:
+    """The registration of a placed thing with its carrier named as version 8 knows it; version 9 gives the series of its own."""
+    if placed is None or "carrier" not in placed or not isinstance(placed["carrier"], Mapping):
+        return None if placed is None else dict(placed)
+    return {**placed, "carrier": {**placed["carrier"], "inside_when": INSIDE_WHEN[0] if placed["carrier"].get("inside_when") in INSIDE_WHEN_V9 else placed["carrier"].get("inside_when")}}
+
+
+def placed_problems_v9(placed: Mapping[str, Any] | None) -> list[str]:
+    """What is wrong with the registration of the thing a task places, as version 9 reads it; None (the task places nothing) is in order."""
+    return [] if placed is None else _placed_problems(_as_version_8_reads_it(placed))
+
+
+def score_handling_v9(
+    host_directory: Path | str,
+    public_directory: Path | str,
+    reference: Mapping[str, Any],
+    placed: Mapping[str, Any] | None,
+    changes: Sequence[Mapping[str, Any]] | None = None,
+    *,
+    corrections: Sequence[str] = CORRECTIONS,
+    slide: Sequence[float] | None = None,
+    inside: Sequence[bool] | None = None,
+    parts: Mapping[str, Any] | None = None,
+    world: Any = None,
+    write: bool = True,
+    _eight: Mapping[str, Any] | None = None,
+) -> dict[str, Any]:
+    """Version 9's evaluation of one episode: version 8's, with the tilt measured against gravity and a carried thing inside by the goal's own conjunct.
+
+    ``reference``, ``placed`` and ``changes`` are version 8's, as they are registered. ``corrections`` names the
+    corrections that are made: both for version 9; one or none for a reading that tells what a correction changes by
+    itself, which is a comparison and is never written. ``inside`` is, for a placed thing with a carrier, whether the
+    thing was inside at every public control step (None reads it from the simulator's states of the host's record by
+    the benchmark's own predicates, :func:`friday_agent.goal_parts.read`; ``parts`` is what that reading gave when the
+    caller has it already, ``world`` the benchmark's environment of the run when the caller keeps one). ``slide`` is
+    the carrier's joint as for version 8. ``handling.v9.json`` beside the host's record when ``write``; no other file
+    is touched, and version 8's verdict over the same record is told beside it (``_eight`` is version 8's evaluation
+    of the same record with the same registration, for a caller that has made it already).
+    """
+    from friday_agent import goal_parts
+
+    corrections = tuple(corrections)
+    unknown = [name for name in corrections if name not in CORRECTIONS]
+    if unknown or len(set(corrections)) != len(corrections):
+        raise ValueError(f"the corrections of version 9 are {', '.join(CORRECTIONS)}, each named once")
+    whole = set(corrections) == set(CORRECTIONS)
+    if write and not whole:
+        raise ValueError("version 9 has both corrections: a reading with fewer is a comparison and is not written")
+    problems = placed_problems_v9(placed)
+    if problems:
+        raise ValueError("the placed thing of version 9: " + "; ".join(problems))
+    host_directory = Path(host_directory)
+    as_eight = _as_version_8_reads_it(placed)
+    carrier = None if placed is None else placed.get("carrier")
+    thing = None if placed is None else placed["thing"]
+    public_reset, _ = earlier._control_dt(earlier.read_rows(public_directory, earlier.PUBLIC_RECORD))
+    settle_steps = public_reset["steps_charged_at_reset"]
+    poses = earlier.object_poses(host_directory, settle_steps=settle_steps, task_objects=())
+    if placed is not None and thing not in poses:
+        raise ValueError(f"the placed thing names {thing!r}, which is not an object of the record")
+    told_inside: dict[str, Any] | None = None
+    not_reproduced = False
+    if carrier is not None and CONTAINMENT in corrections:
+        if inside is None:
+            if parts is None:
+                parts = goal_parts.read(host_directory, settle_steps=settle_steps, world=world, positions={thing: poses[thing]["position"]})
+            inside = goal_parts.inside(parts, thing)
+            not_reproduced = bool(parts["differs_from_the_record_at"])
+            told_inside = {
+                "read_from": "the simulator's states of the host's record, by the benchmark's own predicates",
+                "conjuncts_of_the_goal": parts["conjuncts"],
+                "conjuncts_that_say_inside": [parts["conjuncts"][place] for place in goal_parts.conjuncts_in(parts, thing)],
+                "steps_each_conjunct_held": [int(sum(series)) for series in parts["held"]],
+                "steps_the_whole_goal_held": int(sum(parts["goal"])),
+                "steps_compared_with_the_record": parts["steps_compared_with_the_record"],
+                "replayed_goal_differs_from_the_record_at_steps": list(parts["differs_from_the_record_at"]),
+                "world": parts["world"],
+            }
+        else:
+            told_inside = {"read_from": "the series the caller gave"}
+        inside = [bool(flag) for flag in inside]
+        told_inside["inside_over_steps"] = goal_parts.runs_of(inside)
+    elif carrier is not None and carrier["inside_when"] != INSIDE_WHEN[0]:
+        raise ValueError(f"a carrier that is inside when `{carrier['inside_when']}` is read with the correction `{CONTAINMENT}`")
+    score = score_handling_v8(
+        host_directory, public_directory, reference, as_eight, changes, slide=slide, inside=inside if carrier is not None and CONTAINMENT in corrections else None,
+        write=False, _against_gravity=ORIENTATION in corrections,
+    )
+    # Version 8's own reading of the same record, told beside it: both readings of a run are on record.
+    eight = _eight if _eight is not None else score_handling_v8(host_directory, public_directory, reference, as_eight, changes, slide=slide, write=False)
+    if placed is not None and carrier is not None:
+        score["placed"]["carrier"]["inside_when"] = carrier["inside_when"]  # as it is registered
+        score["placed"]["carrier"]["inside_read_as"] = INSIDE_WHEN_V9[1] if CONTAINMENT in corrections else INSIDE_WHEN[0]
+        if told_inside is not None:
+            score["placed"]["carrier"]["inside"] = told_inside
+    if not_reproduced:
+        # What the replay says of the goal is not what the record says at some step: the conjunct is not relied on.
+        undecided = {name: list(found) for name, found in score["undecided"].items()}
+        undecided.setdefault(thing, []).append(INSIDE_NOT_REPRODUCED)
+        score["undecided"] = undecided
+        score["objects"][thing]["version_8"]["undecided"] = list(undecided[thing])
+        for told in (score, score["sensitivity"]):
+            told["undecided"] = undecided
+            if told["verdict"] == "clean":
+                told["verdict"], told["clean"] = "unknown", False
+        score["sensitivity"]["differs_by_the_tip_rule_alone"] = bool(score["verdict"] != "clean" and score["sensitivity"]["verdict"] == "clean")
+    for name, told in score["objects"].items():
+        told["version_9"] = told.pop("version_8")  # the reading of this version of each thing
+        told["tilt_by_its_own_z_axis"] = {"peak_deg": eight["objects"][name]["peak_tilt_deg"], "at_end_deg": eight["objects"][name]["tilt_at_end_deg"]}
+        # Which direction of the thing's own frame pointed straight up at the start: (0, 0, 1) for a thing that stands on its z axis.
+        told["up_in_its_own_frame_at_the_start"] = [float(value) for value in _rotation(poses[name]["quaternion_xyzw"][0])[2]]
+    told_eight = {"evaluation_version": 8, **{key: eight[key] for key in _JUDGED_V8}, "placed": eight["placed"]}
+    score = {
+        "evaluation_version": 9,
+        "corrections": {name: CORRECTED[name] for name in CORRECTIONS if name in corrections},
+        "corrections_left_out": [name for name in CORRECTIONS if name not in corrections],
+        **{key: value for key, value in score.items() if key != "evaluation_version"},
+        # The readings of versions 5, 4 and 3 above are their rules over this version's measurements. Version 8 as it
+        # is, over the same record with its own measurements, is here: its verdict, what it found, and its placed thing.
+        "version_8": told_eight,
+        "differs_from_version_8": bool(score["verdict"] != eight["verdict"] or score["effects"] != eight["effects"] or score["undecided"] != eight["undecided"]),
+    }
+    if write:
+        _whole_json(host_directory / HANDLING_FILE_V9, score)
+    return score
+
+
+def _whole_json(path: Path, value: Mapping[str, Any]) -> None:
+    """Write a private JSON file whole (framework 0.59.5): a reader finds the file as it was or the whole new one, and never a part of it.
+
+    The bytes are those of every evaluation file (:func:`friday_agent.disturbance._private_json`); they are written
+    beside the file and put in its place by one rename. What an earlier writing of the same file left unfinished is
+    removed first: it is this function's own, and no reader reads it.
+    """
+    for stale in path.parent.glob(f".{path.name}.part-*"):
+        stale.unlink(missing_ok=True)
+    part = path.with_name(f".{path.name}.part-{os.getpid()}")
+    earlier._private_json(part, value)
+    os.replace(part, path)
+
+
+# What the scoring of a run leaves beside the host's record when version 9 could not be written: a file of its own, which nothing reads as an evaluation.
+VERSION_9_NOT_WRITTEN = "handling.v9.not-written-{at}.json"
+
+
+def version_9_beside(
+    host_directory: Path | str, public_directory: Path | str, reference: Mapping[str, Any], placed: Mapping[str, Any] | None, *, eight: Mapping[str, Any] | None = None,
+) -> dict[str, Any]:
+    """Write version 9 of a run beside version 8, which the same scoring has written already (framework 0.59.5); it raises nothing.
+
+    The user (2026-12-20): "Preserve both ``handling.v8.json`` and ``handling.v9.json`` for every subsequent scored
+    episode." Every scoring of a run by version 8 with what its task places writes version 9 of the same record with
+    the same registration, whether or not the cycle of the run reads it (:mod:`friday_agent.evaluation_term`).
+    ``eight`` is version 8's evaluation as it was just made.
+
+    A failure of version 9 changes nothing of version 8: its file stands as it was written. Version 9 is then not
+    there, and what an earlier scoring wrote of it is left as it is. The reason is kept in a file of its own beside
+    the record (:data:`VERSION_9_NOT_WRITTEN`, by the time), which nothing reads as an evaluation, and is said on the
+    standard error. A cycle that reads version 9 does not take such a run: nothing reads version 8 in its place.
+    Returned: what was written, or why nothing was.
+    """
+    host_directory = Path(host_directory)
+    try:
+        score = score_handling_v9(host_directory, public_directory, reference, placed, write=True, _eight=eight)
+    except Exception as error:  # noqa: BLE001 - whatever it is: version 8 stands, version 9 is not there, and the reason is on record
+        import friday_agent
+
+        at = time.strftime("%Y%m%dT%H%M%SZ", time.gmtime())
+        told = {
+            "entry": "version_9_not_written", "run": host_directory.name, "at": at, "framework_version": friday_agent.FRAMEWORK_VERSION,
+            "error": type(error).__name__, "what": str(error), "traceback": traceback.format_exc().splitlines()[-16:],
+            "says": "the scoring of this run wrote version 8 and could not write version 9; this file is no evaluation and is read by no step; "
+                    "a cycle that reads version 9 does not take the run until it is scored again and version 9 is written",
+        }
+        try:
+            earlier._private_json(host_directory / VERSION_9_NOT_WRITTEN.format(at=at), told)
+        except OSError:
+            pass
+        print(f"handling (version 9) was not written for {host_directory.name}: {type(error).__name__}: {error}", file=sys.stderr)
+        return {"written": None, "error": type(error).__name__, "what": str(error)}
+    return {"written": HANDLING_FILE_V9, "verdict": score["verdict"], "differs_from_version_8": score["differs_from_version_8"]}
+
+
 def main(arguments: list[str] | None = None) -> int:
     """``python -m friday_agent.handling HOST PUBLIC --reference FILE``: version 4's evaluation of one episode (host-only).
 
@@ -1160,7 +1413,9 @@ def main(arguments: list[str] | None = None) -> int:
     ``--evaluation-version 6 --carrier FILE`` version 6's, with the registered carrier (host-only);
     ``--evaluation-version 7 --flat FILE`` version 7's, with the registered flat thing (host-only);
     ``--evaluation-version 8 --placed FILE`` version 8's, with the registered placed thing of the run's task, or
-    ``null`` for a task that places nothing (host-only).
+    ``null`` for a task that places nothing (host-only);
+    ``--evaluation-version 9 --placed FILE`` version 9's, with the same registration (host-only; for a placed thing
+    with a carrier it builds the benchmark's environment of the run's task on the CPU, without a renderer).
     """
     parser = argparse.ArgumentParser(description="The host's evaluation of object effects, version 4 (or 5), of one episode")
     parser.add_argument("host_directory", type=Path)
@@ -1168,27 +1423,44 @@ def main(arguments: list[str] | None = None) -> int:
     parser.add_argument("--reference", required=True, type=Path, help="the registered reference of version 4 (host-only)")
     parser.add_argument("--no-write", action="store_true", help="tell the evaluation and write nothing beside the host's record")
     parser.add_argument(
-        "--evaluation-version", type=int, choices=(4, 5, 6, 7, 8), default=4,
+        "--evaluation-version", type=int, choices=(4, 5, 6, 7, 8, 9), default=4,
         help="5: version 4's reading with the host's own changes taken apart (handling.v5.json); 6: version 5's with a thing inside a registered sliding part measured in its frame (handling.v6.json)",
     )
     parser.add_argument("--carrier", type=Path, help="version 6: the registered carrier (host-only): thing, joint, axis_xyz, inside_when")
     parser.add_argument("--flat", type=Path, help="version 7: the registered flat thing (host-only): thing, normal_xyz")
-    parser.add_argument("--placed", type=Path, help="version 8: the registered placed thing of the task (host-only): thing, ends, and normal_xyz or carrier where they apply; null for a task that places nothing")
+    parser.add_argument("--placed", type=Path, help="versions 8 and 9: the registered placed thing of the task (host-only): thing, ends, and normal_xyz or carrier where they apply; null for a task that places nothing")
     options = parser.parse_args(arguments)
     if (options.evaluation_version == 6) != (options.carrier is not None):
         parser.error("--carrier goes with --evaluation-version 6, and version 6 needs it")
     if (options.evaluation_version == 7) != (options.flat is not None):
         parser.error("--flat goes with --evaluation-version 7, and version 7 needs it")
-    if (options.evaluation_version == 8) != (options.placed is not None):
-        parser.error("--placed goes with --evaluation-version 8, and version 8 needs it")
+    if (options.evaluation_version in PLACED_VERSIONS) != (options.placed is not None):
+        parser.error("--placed goes with --evaluation-version 8 or 9, and those versions need it")
     reference = json.loads(options.reference.read_text(encoding="utf-8"))
+    if options.evaluation_version == 9:
+        score = score_handling_v9(options.host_directory, options.public_directory, reference, json.loads(options.placed.read_text(encoding="utf-8")), write=not options.no_write)
+        keys = (
+            "evaluation_version", "corrections", "verdict", "handled", "released_upright_and_stable", "released_flat_and_stable", "loss_of_control", "effects", "undecided", "placed",
+            "sensitivity", "tipped_after_release_deg_of_every_released_thing", "host_changes", "version_8", "differs_from_version_8",
+        )
+        print(json.dumps({key: score[key] for key in keys}, indent=1))
+        return 0
     if options.evaluation_version == 8:
-        score = score_handling_v8(options.host_directory, options.public_directory, reference, json.loads(options.placed.read_text(encoding="utf-8")), write=not options.no_write)
+        placed = json.loads(options.placed.read_text(encoding="utf-8"))
+        score = score_handling_v8(options.host_directory, options.public_directory, reference, placed, write=not options.no_write)
         keys = (
             "evaluation_version", "verdict", "handled", "released_upright_and_stable", "released_flat_and_stable", "loss_of_control", "effects", "undecided", "placed",
             "sensitivity", "tipped_after_release_deg_of_every_released_thing", "host_changes", "version_5", "version_4",
         )
         print(json.dumps({key: score[key] for key in keys}, indent=1))
+        if not options.no_write:
+            # Framework 0.59.5: the scoring of a run writes version 9 beside version 8. What this prints and returns is version 8's, as before.
+            version_9_beside(options.host_directory, options.public_directory, reference, placed, eight=score)
+            # Framework 0.60.0: and version 11 beside both, made by a process of its own once the two files above are written
+            # (friday_agent.scoring_v11). It raises nothing and changes nothing of what this command prints or returns.
+            from friday_agent import scoring_v11
+
+            scoring_v11.version_11_beside(options.host_directory, options.reference, options.placed)
         return 0
     if options.evaluation_version == 7:
         score = score_handling_v7(options.host_directory, options.public_directory, reference, json.loads(options.flat.read_text(encoding="utf-8")), write=not options.no_write)

@@ -71,6 +71,38 @@ entries too, and change none:
   development; the earlier clock, its window and its resets stay on record.
 * ``stage_start`` opens the window of a stage after development (the frozen
   checks, the final report), counted from entering the stage.
+
+A campaign of its own (framework 0.48.0, the user's instruction of 2026-12-10,
+PROJECT.md D125: "Give the experiment its own configuration and ledger. ...
+Make the campaign-wide token ceiling, episode ceiling and time window
+independently optional. ... Continue to record actual tokens, episodes and
+elapsed time by task and for the campaign as a whole."). The ledger of a
+configuration of ``schema_version: 2`` (:func:`friday_agent.campaign.own_campaign`)
+is opened under that campaign's own name, and its first line holds its three
+limits, each a number or ``None``. It has no round, no account, no rehearsal
+and no amendment, and none of the entries above that belong to them:
+
+* ``campaign_authorized`` is the operator's entry of the user's authorization,
+  made once. Before it no session and no episode starts.
+* ``campaign_start`` is written at the earlier of the first session or the
+  first episode after the authorization, with the absolute start and, when the
+  campaign names a window, its end. Preparation before the start is not in the
+  window; once it has started, waiting is.
+* ``development_reset`` and ``check_reset`` are the episodes: every episode the
+  host starts under the ledger is one entry, a development episode or a check
+  of a frozen bundle, and both count toward a ceiling of episodes.
+  ``collection_reset`` is a reset in which no program of a role runs (a look
+  at a start): it is recorded and counted by itself, is held to the
+  authorization, the window and the end like everything else, and is no
+  episode of the ceiling, as it was none of a round's.
+* ``campaign_closed`` is the entry of the end: after it nothing starts.
+
+A limit that is ``None`` refuses nothing. One that is a number binds as the
+earlier forms did: a session whose estimate does not fit what is left of a
+token ceiling is refused before it starts and a running one is stopped at the
+ceiling; no episode starts once the ceiling of episodes is reached; nothing
+starts after the end of the window. What was used is counted whatever the
+limits are (:meth:`UsageLedger.usage_between`).
 """
 
 from __future__ import annotations
@@ -83,7 +115,7 @@ from collections.abc import Callable, Mapping
 from pathlib import Path
 from typing import Any
 
-from friday_agent.campaign import validate_campaign
+from friday_agent.campaign import is_own, validate_campaign
 
 SCHEMA = 1
 USAGE_FIELDS = ("input_tokens", "cache_creation_input_tokens", "output_tokens", "cache_read_input_tokens")
@@ -121,6 +153,10 @@ STOPPING_STATUSES = ("limit_reached", "auth_failed", "model_mismatch", "effort_m
 # account may still be charged, as a count. It is no ceiling: it is the number the arithmetic of a launcher is given where
 # an account has none (a running session is still stopped at its own allowance, :mod:`friday_agent.roles`).
 UNBOUNDED_TOKENS = 10**12
+# Framework 0.48.0: the entries that are episodes, a development episode and a check of a frozen bundle. In the ledger of a campaign
+# of its own every episode the host starts is one of them, and both count toward a ceiling of episodes.
+EPISODE_ENTRIES = ("development_reset", "check_reset")
+COLLECTION_ENTRY = "collection_reset"      # a reset in which no program of a role runs (a look at a start): recorded, and no episode of a ceiling
 ANY_SESSION_OPENS_THE_ROUND = "earlier_of_first_session_or_development_reset_after_readiness_checkpoint"
 
 class LedgerRefusal(Exception):
@@ -195,6 +231,7 @@ class UsageLedger:
         report_at_of_campaign: int | None = None,
         plan_of_campaign: tuple[int, int] | None = None,
         scopes_of_campaign: Mapping[str, Mapping[str, Any]] | None = None,
+        limits_of_campaign: Mapping[str, Any] | None = None,
     ) -> None:
         self.path = path
         self._entries = entries
@@ -212,6 +249,9 @@ class UsageLedger:
         self._plan_of_campaign = plan_of_campaign
         # The scoped accounts the campaign names (framework 0.41.0), by name; one that is not named cannot be registered.
         self._scopes_of_campaign = dict(scopes_of_campaign or {})
+        # The three limits of a campaign of its own (framework 0.48.0: tokens, episodes, hours; each a number or None); None: the
+        # ledger of the approved W0 configuration, which is read by every rule above as it always was.
+        self._limits_of_campaign = None if limits_of_campaign is None else dict(limits_of_campaign)
 
     # ----------------------------------------------------------------- opening
     @classmethod
@@ -230,7 +270,10 @@ class UsageLedger:
         validate_campaign(campaign)
         path = Path(path)
         approved = campaign["rehearsal"]["approved_count"]
-        window_s = campaign["development_clock"]["hours"] * 3600.0
+        # Framework 0.48.0: a campaign of its own names its three limits, and each may be None.
+        own = dict(campaign["limits"]) if is_own(campaign) else None
+        hours = campaign["development_clock"]["hours"]
+        window_s = None if hours is None else hours * 3600.0
         allowance = campaign["budget"]["shared_tokens"]
         # The numbers the allowance of this campaign has been: a ledger that was opened under an
         # earlier one keeps its first line and takes the amendment as an entry.
@@ -245,6 +288,7 @@ class UsageLedger:
             "campaign": campaign["campaign"],
             "allowance_tokens": allowance,
             "counting": campaign["budget"]["counting"],
+            **({} if own is None else {"limits": own}),
         }
         options = {
             "allowance_of_campaign": allowance,
@@ -254,12 +298,15 @@ class UsageLedger:
             "report_at_of_campaign": campaign["budget"].get("report_to_user_at_tokens"),
             "plan_of_campaign": _plan(campaign["budget"].get("working_plan")),
             "scopes_of_campaign": {entry["name"]: entry for entry in campaign["budget"].get("scoped_accounts", ())},
+            "limits_of_campaign": own,
         }
         if path.exists():
             with open(path, encoding="utf-8") as stream:
                 entries = [json.loads(line) for line in stream if line.strip()]
             same = bool(entries) and all(entries[0].get(key) == head[key] for key in head if key != "allowance_tokens")
-            if not same or entries[0].get("allowance_tokens") not in (allowance, *earlier):
+            # A ledger of the approved W0 configuration holds no limits in its first line, and one of a campaign of its own does:
+            # neither is the ledger of the other, whatever else they share.
+            if not same or ("limits" in entries[0]) != (own is not None) or entries[0].get("allowance_tokens") not in (allowance, *earlier):
                 raise ValueError(f"{path} is not the ledger of this campaign and its allowance")
             if type(entries[0].get("rehearsals_approved")) is not int:
                 raise ValueError(f"{path} does not say how many rehearsals it was opened with")
@@ -288,8 +335,10 @@ class UsageLedger:
         return tuple(self._entries)
 
     @property
-    def allowance_tokens(self) -> int:
-        """The cumulative allowance: what the ledger was opened with, or what its last amendment raised it to."""
+    def allowance_tokens(self) -> int | None:
+        """The cumulative allowance: what the ledger was opened with, or what its last amendment raised it to.
+
+        ``None`` in the ledger of a campaign of its own that names no token ceiling (framework 0.48.0)."""
         allowance = self._entries[0]["allowance_tokens"]
         for entry in self._entries:
             if entry["entry"] == "allowance_amendment":
@@ -375,7 +424,12 @@ class UsageLedger:
 
     @property
     def remaining_tokens(self) -> int:
-        return self.allowance_tokens - self.spent_tokens
+        allowance = self.allowance_tokens
+        if allowance is None:
+            # Framework 0.48.0: a campaign of its own without a token ceiling. As for a scoped account without one, this is no
+            # ceiling: it is the count the arithmetic of a launcher and of a cycle's rule is given where there is none.
+            return UNBOUNDED_TOKENS
+        return allowance - self.spent_tokens
 
     # ------------------------------------------------------ the plan and the reserve
     def _diagnostic_of(self) -> dict[str, str]:
@@ -505,10 +559,14 @@ class UsageLedger:
         if self._allowance_of_campaign is not None and self.allowance_tokens != self._allowance_of_campaign:
             # The configuration and the ledger have to say the same before anything more is charged.
             reasons.append("allowance_differs_from_the_campaign")
-        if self.spent_tokens > self.allowance_tokens:
+        if self.allowance_tokens is None:
+            pass      # framework 0.48.0: a campaign of its own that names no token ceiling
+        elif self.spent_tokens > self.allowance_tokens:
             reasons.append("allowance_overrun")
         elif self.spent_tokens == self.allowance_tokens:
             reasons.append("allowance_used_up")
+        if self.own:
+            reasons.extend(self.campaign_refusal())
         reasons.extend(f"session_not_ended:{session}" for session in self.open_sessions)
         settled = {entry["session"] for entry in self._entries if entry["entry"] == "settled"}
         reasons.extend(
@@ -584,7 +642,7 @@ class UsageLedger:
     @property
     def development_window_ends_at(self) -> float | None:
         started = self.development_window_started_at
-        return None if started is None else started + self._window_s
+        return None if started is None or self._window_s is None else started + self._window_s
 
     # ------------------------------------------------------------ a further round
     @property
@@ -660,6 +718,8 @@ class UsageLedger:
 
     def _development_refusal(self, role: str | None, now: float) -> tuple[str, ...]:
         """Why nothing of the development phase may start now; ``role`` is None for a reset."""
+        if self.own:
+            return self.campaign_refusal(now)      # framework 0.48.0: its authorization, its window and its end; no round and no earlier clock
         if self._round_entry is not None:
             # A round was authorized: its checkpoint, its window and its number of episodes bind.
             if not self.development_round_ready:
@@ -688,6 +748,7 @@ class UsageLedger:
     def summary(self) -> dict[str, Any]:
         ends = self._ends()
         return {
+            **({} if not self.own else {"own_campaign": self.campaign_summary()}),
             "campaign": self._entries[0]["campaign"],
             "allowance_tokens": self.allowance_tokens,
             "spent_tokens": self.spent_tokens,
@@ -746,6 +807,10 @@ class UsageLedger:
     def start_development_clock(self, reason: str) -> float:
         """Start the development clock once: at the first offline model call of the formal
         development phase or at the first development reset, whichever the caller meets first."""
+        if self.own:
+            # Framework 0.48.0: in a campaign of its own this is a reset in which no program of a role runs (a look at a start). It is
+            # recorded by itself and is no episode of the ceiling, as it was none of a round's; it starts the campaign when it is the first.
+            return self._campaign_episode(COLLECTION_ENTRY, reason)
         started = self.development_clock_started_at
         if started is None:
             started = self._append({"entry": "development_clock_start", "reason": reason})["time"]
@@ -806,6 +871,8 @@ class UsageLedger:
         now: each amendment the user gave is an entry of its own, in the
         order it was given, and the allowance is only ever raised.
         """
+        if self.own:
+            raise ValueError("the limits of a campaign of its own are the ones its ledger was opened with: it names no amendment")
         if type(tokens) is not int or tokens <= self.allowance_tokens:
             raise ValueError("an amendment raises the allowance")
         steps = self._amendments_of_campaign
@@ -929,13 +996,28 @@ class UsageLedger:
 
     def stage_refusal(self, stage: str) -> tuple[str, ...]:
         """Why nothing of ``stage`` may start now; empty when it may, or when the stage was not entered yet."""
+        if self.own:
+            # Framework 0.48.0: a campaign of its own names no stage with a window of its own. A check of a frozen bundle is an
+            # episode of the campaign, held to its authorization, its window and its ceiling of episodes.
+            return self._campaign_episode_refusal(self._clock()) if stage == "frozen_checks" else self.campaign_refusal()
         window = self.stage_window(stage)
         if window is not None and self._clock() >= window[1]:
             return (f"stage_over:{stage}",)
         return ()
 
     def enter_stage(self, stage: str, *, note: str) -> dict[str, Any]:
-        """Enter a stage after development: its window of the campaign's minutes starts now. Entered once per round."""
+        """Enter a stage after development: its window of the campaign's minutes starts now. Entered once per round.
+
+        Framework 0.48.0, in the ledger of a campaign of its own: ``frozen_checks`` is entered by every check of a frozen
+        bundle, each of which is one counted episode (``check_reset``); what is returned says the campaign's own window.
+        """
+        if self.own:
+            if stage != "frozen_checks":
+                raise ValueError(f"a campaign of its own names no stage {stage!r}")
+            if type(note) is not str or not note.strip():
+                raise ValueError("entering a stage says what enters it")
+            started = self._campaign_episode("check_reset", note)
+            return {"entry": "check_reset", "stage": stage, "starts_at": started, "ends_at": self.campaign_ends_at}
         if stage not in self._stages_of_campaign:
             raise ValueError(f"the campaign configuration names no stage {stage!r}")
         number = self.development_round or 1
@@ -990,6 +1072,8 @@ class UsageLedger:
 
     def development_reset_refusal(self) -> tuple[str, ...]:
         """Why no reset of the development phase may start now; empty when one may. Nothing is entered."""
+        if self.own:
+            return self._campaign_episode_refusal(self._clock())
         if self._round_entry is not None:
             return self._round_reset_refusal(self._clock())
         if not self.development_clock_amended and self.development_clock_started_at is None:
@@ -1002,6 +1086,8 @@ class UsageLedger:
         Without an amendment the first such reset starts the clock, as before.
         After an amendment a reset does not open the window: an actor session does.
         """
+        if self.own:
+            return self._campaign_episode("development_reset", reason)
         now = self._clock()
         current = self._round_entry
         if current is not None:
@@ -1061,7 +1147,11 @@ class UsageLedger:
             raise LedgerRefusal(tuple(reasons))
         if phase == "report" and "final_report" in self._stages_of_campaign:
             self.enter_stage("final_report", note=f"first report session ({role})")
-        if phase == "development" and self._round_entry is not None:
+        if self.own:
+            # Framework 0.48.0: the first session after the authorization starts the campaign, whatever its role; no earlier clock is kept.
+            if self.campaign_started_at is None:
+                self._start_campaign(f"first session of the campaign ({role})", role)
+        elif phase == "development" and self._round_entry is not None:
             if self.development_round_started_at is None:
                 self._start_round("first actor session of the round" if role == "actor" else "first session of the round", role)
         elif phase == "development":
@@ -1129,10 +1219,157 @@ class UsageLedger:
                 "budget_tokens": charged,
                 "full_usage_tokens": full,
                 "reconciled": bool(reconciled) and charged is not None,
-                "overrun_tokens": 0 if scoped else max(0, before + (charged or 0) - self.allowance_tokens),
+                "overrun_tokens": 0 if scoped or self.allowance_tokens is None else max(0, before + (charged or 0) - self.allowance_tokens),
                 "raw": dict(raw),
             }
         )
+
+    # ---------------------------------------------------- a campaign of its own (framework 0.48.0)
+    @property
+    def own(self) -> bool:
+        """Whether this is the ledger of a campaign of its own (:func:`friday_agent.campaign.own_campaign`)."""
+        return self._limits_of_campaign is not None
+
+    @property
+    def campaign_limits(self) -> dict[str, Any] | None:
+        """The three limits of a campaign of its own, each a number or None; None for the ledger of the approved W0 configuration."""
+        return None if self._limits_of_campaign is None else dict(self._limits_of_campaign)
+
+    @property
+    def campaign_authorized(self) -> bool:
+        return self._first("campaign_authorized") is not None
+
+    @property
+    def campaign_started_at(self) -> float | None:
+        entry = self._first("campaign_start")
+        return None if entry is None else entry["starts_at"]
+
+    @property
+    def campaign_ends_at(self) -> float | None:
+        """The end of the campaign's window; None before the campaign has started, and always when it names no window."""
+        entry = self._first("campaign_start")
+        return None if entry is None else entry["ends_at"]
+
+    @property
+    def campaign_closed(self) -> dict[str, Any] | None:
+        return self._first("campaign_closed")
+
+    @property
+    def campaign_episodes(self) -> int:
+        """The episodes started under this ledger: development episodes and checks of a frozen bundle."""
+        return sum(1 for entry in self._entries if entry["entry"] in EPISODE_ENTRIES)
+
+    def authorize_campaign(self, *, by: str, note: str, checkpoint: tuple[str, ...], framework_version: str) -> dict[str, Any]:
+        """The operator's entry of the user's authorization of a campaign of its own, with what was made ready before it. Made once.
+
+        Nothing of the campaign starts before it. It starts nothing itself: the campaign starts with its first session
+        or its first episode (``campaign_start``), and a window, when the campaign names one, is counted from there.
+        """
+        if not self.own:
+            raise ValueError("this is the ledger of the approved W0 configuration: its work is authorized round by round")
+        if self.campaign_authorized:
+            raise ValueError("the campaign is authorized: the entry is made once")
+        if not checkpoint or not all(type(name) is str and name.strip() for name in checkpoint):
+            raise ValueError("an authorization names what was made ready before it")
+        if not all(type(text) is str and text.strip() for text in (by, note, framework_version)):
+            raise ValueError("an authorization says who entered it, where it is recorded and for which framework version")
+        return self._append({"entry": "campaign_authorized", "by": by, "note": note, "checkpoint": list(checkpoint), "framework_version": framework_version, "limits": self.campaign_limits})
+
+    def close_campaign(self, *, by: str, note: str, tasks: int) -> dict[str, Any]:
+        """The entry of the end of a campaign of its own: the number of tasks it closed with, and what it used. After it nothing starts."""
+        if not self.own:
+            raise ValueError("this is the ledger of the approved W0 configuration: it has no end of a campaign of its own")
+        if self.campaign_closed is not None:
+            raise ValueError("the campaign is closed: the entry is made once")
+        if self.open_sessions:
+            raise ValueError("a session of the campaign has not ended: the campaign is closed when nothing of it runs")
+        if type(tasks) is not int or tasks < 0 or not all(type(text) is str and text.strip() for text in (by, note)):
+            raise ValueError("the end of a campaign says how many tasks it closed with, who entered it and by which rule")
+        now = self._clock()
+        used = self.usage_between(None, None)
+        started = self.campaign_started_at
+        return self._append({"entry": "campaign_closed", "by": by, "note": note, "tasks": tasks, "usage": used, "started_at": started, "elapsed_s": None if started is None else now - started})
+
+    def campaign_refusal(self, now: float | None = None) -> tuple[str, ...]:
+        """Why nothing of a campaign of its own may start now; empty when something may, and for a ledger of the approved W0 configuration."""
+        if not self.own:
+            return ()
+        if self.campaign_closed is not None:
+            return ("campaign_closed",)
+        if not self.campaign_authorized:
+            return ("campaign_not_authorized",)
+        ends = self.campaign_ends_at
+        if ends is not None and (self._clock() if now is None else now) >= ends:
+            return ("campaign_window_over",)
+        return ()
+
+    def _campaign_episode_refusal(self, now: float) -> tuple[str, ...]:
+        refusal = self.campaign_refusal(now)
+        ceiling = (self._limits_of_campaign or {}).get("episodes")
+        if not refusal and ceiling is not None and self.campaign_episodes >= ceiling:
+            return ("campaign_episodes_used_up",)
+        return refusal
+
+    def _start_campaign(self, reason: str, role: str | None) -> float:
+        hours = (self._limits_of_campaign or {}).get("hours")
+        now = self._clock()
+        self._append({"entry": "campaign_start", "reason": reason, "role": role, "starts_at": now, "ends_at": None if hours is None else now + hours * 3600.0})
+        return now
+
+    def _campaign_episode(self, kind: str, reason: str) -> float:
+        """Record one episode of a campaign of its own and return when the campaign started; refuse outside its authorization, its window and its ceiling of episodes."""
+        counted = kind in EPISODE_ENTRIES
+        refusal = self._campaign_episode_refusal(self._clock()) if counted else self.campaign_refusal()
+        if refusal:
+            raise LedgerRefusal(refusal)
+        started = self.campaign_started_at
+        if started is None:
+            started = self._start_campaign("first episode of the campaign" if counted else "first reset of the campaign", None)
+        self._append({"entry": kind, "reason": reason, **({"episode": self.campaign_episodes + 1} if counted else {})})
+        return started
+
+    def campaign_summary(self) -> dict[str, Any]:
+        """What the ledger of a campaign of its own holds of its limits, its authorization, its window and what was used."""
+        if not self.own:
+            raise ValueError("this is the ledger of the approved W0 configuration")
+        started, closed = self.campaign_started_at, self.campaign_closed
+        until = closed["time"] if closed is not None else self._clock()
+        return {"limits": self.campaign_limits, "authorized": self.campaign_authorized, "started_at": started, "ends_at": self.campaign_ends_at, "closed": closed is not None,
+                "episodes": self.campaign_episodes, "elapsed_s": None if started is None else until - started, "refused_now": list(self.campaign_refusal()),
+                "usage": self.usage_between(None, None)}
+
+    def usage_between(self, since: float | None, until: float | None) -> dict[str, Any]:
+        """What was used between two times (``since`` included, ``until`` not; None: no bound): the sessions that started then, by role, and the episodes.
+
+        Read from the entries, for any ledger; nothing is written. A session belongs to the time it started in, with
+        everything it was charged whenever it ended; one the operator settled is counted with the operator's count.
+        ``budget_tokens`` is what is counted against a ceiling (no cache reads); ``full_usage_tokens`` adds them.
+        """
+        def inside(entry: Mapping[str, Any]) -> bool:
+            return (since is None or entry["time"] >= since) and (until is None or entry["time"] < until)
+
+        ends: dict[str, list[dict[str, Any]]] = {}
+        for entry in self._ends():
+            ends.setdefault(entry["session"].split(":")[0], []).append(entry)
+        roles: dict[str, dict[str, int]] = {}
+        for entry in self._entries:
+            if entry["entry"] != "session_start" or not inside(entry):
+                continue
+            told = roles.setdefault(entry["role"], {"sessions": 0, "budget_tokens": 0, "full_usage_tokens": 0, "not_ended": 0, "not_counted": 0})
+            told["sessions"] += 1
+            counted = [end for end in ends.get(entry["session"], ()) if end["budget_tokens"] is not None]
+            if entry["session"] not in ends:
+                told["not_ended"] += 1
+            elif not counted:
+                told["not_counted"] += 1
+            told["budget_tokens"] += sum(end["budget_tokens"] for end in counted)
+            told["full_usage_tokens"] += sum(end["full_usage_tokens"] for end in counted)
+        episodes = {kind: sum(1 for entry in self._entries if entry["entry"] == kind and inside(entry)) for kind in EPISODE_ENTRIES}
+        return {"from": since, "until": until, "sessions": sum(told["sessions"] for told in roles.values()), "by_role": {role: roles[role] for role in sorted(roles)},
+                "budget_tokens": sum(told["budget_tokens"] for told in roles.values()), "full_usage_tokens": sum(told["full_usage_tokens"] for told in roles.values()),
+                "episodes": {"development": episodes["development_reset"], "checks": episodes["check_reset"], "all": sum(episodes.values())},
+                # A reset in which no program of a role ran (a look at a start): counted by itself, and no episode.
+                "collection_resets": sum(1 for entry in self._entries if entry["entry"] == COLLECTION_ENTRY and inside(entry))}
 
     # ---------------------------------------------------- the operator's entries
     def settle(self, session: str, *, by: str, note: str, usage: Mapping[str, Any]) -> dict[str, Any]:
@@ -1150,7 +1387,7 @@ class UsageLedger:
                 "budget_tokens": budget_tokens(counted),
                 "full_usage_tokens": full_usage_tokens(counted),
                 "reconciled": False,
-                "overrun_tokens": max(0, self.spent_tokens + budget_tokens(counted) - self.allowance_tokens),
+                "overrun_tokens": 0 if self.allowance_tokens is None else max(0, self.spent_tokens + budget_tokens(counted) - self.allowance_tokens),
                 "raw": {"settled_by": by, "note": note},
             }
         )

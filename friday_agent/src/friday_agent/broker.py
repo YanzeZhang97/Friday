@@ -439,6 +439,7 @@ def serve_program(
     on_note: Callable[[dict[str, Any]], None] | None = None,
     shared: Sequence[tuple[str, int]] | None = None,
     on_shared: Callable[[dict[str, Any]], None] | None = None,
+    handed: str | None = None,
 ) -> ProgramOutcome:
     """Run ``source`` in the program worker and serve its tool calls until it ends.
 
@@ -462,6 +463,11 @@ def serve_program(
     not of the watch's form is dropped, like an origin that is not of the
     worker's form. Without ``shared`` nothing is asked of the worker, and such
     a row breaks the protocol.
+
+    ``handed`` (framework 1.0.1): what the Host hands the planner of this run
+    at its start, beside the program (:func:`friday_agent.isolation.planner.with_handed`),
+    as its JSON text. The source is the bundle's, byte for byte; without
+    ``handed`` the request is what it was.
     """
     served: list[str] = []
     unsendable: list[str] = []
@@ -482,6 +488,7 @@ def serve_program(
                 "tools": [(spec.name, spec.layer, spec.capability) for spec in specs],
                 **({"planner": True} if planner else {}),
                 **({"shared": [(str(name), int(line)) for name, line in shared]} if shared is not None else {}),
+                **({"handed": handed} if handed is not None else {}),  # 1.0.1: what the Host hands the planner at the start, as its JSON text
             },
             min(deadline, time.monotonic() + limits.send_s),
         )

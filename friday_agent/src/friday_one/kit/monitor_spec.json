@@ -1,0 +1,12 @@
+{
+ "name": "<your monitor's name>",
+ "required_inputs": ["<an input name>"],
+ "feature_pipeline": [],
+ "target_binding": {},
+ "validity_and_freshness": {"max_age_s": "<your number>"},
+ "window_and_conditions": {},
+ "check_schedule": {"every_n_steps": "<your number>", "deadline_s": null, "confirm_hold_steps": null},
+ "progress_window_steps": "<your number>",
+ "recovery_map": {},
+ "citations": {"check_schedule.every_n_steps": "<a run you hold, or a frame of one: run:<name>@<step>>"}
+}

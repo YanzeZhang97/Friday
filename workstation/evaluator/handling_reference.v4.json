@@ -1,0 +1,27 @@
+{
+ "tilt_toppled_deg": 45.0,
+ "toppled_consecutive_steps": 5,
+ "tilt_disturbed_deg": 15.0,
+ "height_below_start_m": 0.05,
+ "displaced_m": 0.02,
+ "rest_speed_m_s": 0.01,
+ "rest_window_steps": 10,
+ "uncontrolled_descent_m": 0.02,
+ "carried_slip_m_per_step": 0.002,
+ "carried_turn_deg_per_step": 2.0,
+ "carried_reach_m": 0.25,
+ "lifted_m": 0.005,
+ "task_objects": [],
+ "released_separation_m": 0.02,
+ "released_opening": 0.1,
+ "evaluation_version": 4,
+ "grasp_opening_change": 0.1,
+ "held_steps_min": 5,
+ "release_settle_steps": 20,
+ "source": "Agent B, registered 2026-11-25 13:18:30 CST on the user's instruction of 2026-11-25 (PROJECT.md D69: 'Register the revised quality rule before collection ... Determine handling phases from the observed trajectory'; framework 0.29.0, evaluation version 4, friday_agent.handling), before any version 4 evaluation of any episode on record was computed and before any reset of a start of the three-condition comparison. Every value of disturbance_reference.v3.json is kept unchanged (its sha256 is in `kept_from`), the tilt reference of a standing thing among them. The three new values: `grasp_opening_change` 0.1 is `released_opening`, a tenth of the gripper's largest opening (a closing or an opening of the fingers is a change of at least that); `held_steps_min` 5 is a quarter of a second of control steps moving with the hand; `release_settle_steps` 20 is one second of control steps, twice the rest window, in which a thing just let go may come to rest before it is a standing thing again. They were chosen knowing the version 3 evaluations of the ten runs of round 19 (peak tilts of the bowl and which runs were clean) and nothing of when in a run a tilt happened relative to the closing or opening of the fingers; no version 4 result of any run was seen before they were fixed.",
+ "kept_from": {
+  "file": "disturbance_reference.v3.json",
+  "sha256": "fe257b2c24bc4d81f2dee0c71a7f02110c18fadc52b917de0d466d9ad769b6b1"
+ },
+ "registered_by": "Agent B"
+}

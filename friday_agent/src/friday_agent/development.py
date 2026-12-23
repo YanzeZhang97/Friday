@@ -74,15 +74,14 @@ from collections.abc import Mapping, Sequence
 from pathlib import Path
 from typing import Any
 
-from cap_harness import runtime as upstream_runtime
 
 from friday_agent import FRAMEWORK_VERSION
 from friday_agent import evidence as evidence_digests
 from friday_agent.features import FeatureLimits
-from friday_agent import replay
+from friday_agent import motion_options, replay
 from friday_agent import reuse_round, skill_package
 from friday_agent.geometry_stats import GEOMETRY_SCHEMA
-from friday_agent.isolation.loading import SOURCE_FILE, executor_names, undefined_names
+from friday_agent.isolation.loading import SOURCE_FILE, check_tree, executor_names, undefined_names
 from friday_agent.ledger import STAGES, LedgerRefusal, UsageLedger
 from friday_agent.libero_episode import (
     DEFAULT_MOTION_URL,
@@ -90,6 +89,7 @@ from friday_agent.libero_episode import (
     DEFAULT_SAM3_URL,
     EpisodePlan,
     PlanRefused,
+    grasp_url_of,
     plans,
     run_plan,
 )
@@ -1533,8 +1533,9 @@ def run_actor(
 def program_refusal(source: str, tool_names: Sequence[str]) -> str | None:
     """Why ``source`` cannot run as a program, or None. Nothing of it is executed.
 
-    The checks are the ones upstream's executor makes before it runs a
-    program -- it parses, its validator walks the tree, it compiles -- and the
+    The checks are the ones the executor makes before it runs a program --
+    it parses, the validation walks the tree (upstream's with Friday's,
+    :func:`friday_agent.isolation.loading.check_tree`), it compiles -- and the
     one Friday makes for monitors: a name the source reads that neither it
     nor the executor nor the tools give would fail wherever it is reached.
     The text is about the source only, so it can go back to its writer.
@@ -1543,7 +1544,7 @@ def program_refusal(source: str, tool_names: Sequence[str]) -> str | None:
         return "program rejected: the program is empty"
     try:
         tree = ast.parse(source, mode="exec")
-        upstream_runtime._ProgramValidator().visit(tree)
+        check_tree(tree)
         compile(tree, SOURCE_FILE, "exec")
     except (SyntaxError, ValueError, RecursionError, MemoryError) as error:
         return f"program rejected: {error}"
@@ -1871,6 +1872,7 @@ def freeze_bundle(
         **({"motion_backend": ran.get("motion_backend")} if ran.get("motion_backend") is not None else {}),
         # How the motions of the frozen episode were sent, when not by the default (framework 0.36.0): a check names the same.
         **({"motion_execution": ran.get("motion_execution")} if ran.get("motion_execution") is not None else {}),
+        **({"motion_checks": ran["motion_checks"]} if ran.get("motion_checks") else {}),  # the options of the motion tools away from their default
         # The skill package the frozen program was assembled with, by its label and the digest of its manifest.
         # With a shared package also the digest of its entries of the declaration (framework 0.14.0): two bundles that
         # name the same two digests run the same shared implementation and the same shared model.
@@ -1998,6 +2000,9 @@ def check_plan(
     if frozen.get("motion_execution") != plan.motion_execution:
         # Framework 0.36.0: a bundle runs in a check under the executor and the tools it was frozen with.
         raise ValueError(f"the bundle was frozen with motion_execution {frozen.get('motion_execution')} and the check names {plan.motion_execution}: no check is planned")
+    differs = motion_options.differences(frozen.get("motion_checks"), plan.motion_checks)
+    if differs is not None:
+        raise ValueError(f"the bundle was frozen with {differs}: no check is planned")
     expected = frozen["bundle_hash"]
     if plan.planned:
         expected = (frozen.get("bundle_hash_by_ordering") or {}).get(ordering)
@@ -2865,6 +2870,7 @@ def main(arguments: list[str] | None = None) -> int:
                 sam3_url=os.environ.get("CAP_HARNESS_SAM3_URL", DEFAULT_SAM3_URL),
                 pyroki_url=DEFAULT_PYROKI_URL,
                 motion_url=motion_url,
+                grasp_url=grasp_url_of(os.environ),
                 ledger=ledger,
                 feature_limits=FeatureLimits.of_campaign(campaign),
                 **({"record_shared_calls": True} if options.record_shared_calls else {}),
@@ -2919,6 +2925,7 @@ def main(arguments: list[str] | None = None) -> int:
             sam3_url=os.environ.get("CAP_HARNESS_SAM3_URL", DEFAULT_SAM3_URL),
             pyroki_url=DEFAULT_PYROKI_URL,
             motion_url=motion_url,
+            grasp_url=grasp_url_of(os.environ),
             ledger=ledger,
             feature_limits=FeatureLimits.of_campaign(campaign),
             **({"record_shared_calls": True} if options.record_shared_calls else {}),

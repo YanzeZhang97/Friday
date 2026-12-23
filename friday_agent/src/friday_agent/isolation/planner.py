@@ -117,6 +117,29 @@ step of a sequence is validated before its turn. Without the entry, or with
 ``{"version": 1}``, a search is what it was, row for row, also for a model
 that declares ``validate``.
 
+Evidence at a binding (framework 1.0.1; apart from the bounds, the policy and
+the ordering). A model may hand over ``evidence``: for each skill the records
+of its executed steps, each with the binding it was executed for (its numbers
+and its labels) and whether the step went as predicted. The planner then
+scores a sequence by its steps: the estimate is the product, over the steps,
+of how far each is trusted to go as predicted for its binding (``step_score``)
+and of what an advisory condition that fails or is unknown takes from it.
+What an effect predicted is not weighed again where a later condition or the
+goal reads it: the step's own factor says that its effects come true. A step
+executed in this episode is a record like the others, and a binding that has
+just failed is scored last, never at nothing: nothing learned excludes a
+candidate. The same model, start and evidence give the same episode. Without
+the entry a search is what it was, row for row.
+
+An instance of a schema (framework 1.0.1; :mod:`.instance`). A skill may be
+``wired``: its functions read the facts of the task through the wiring of its
+ports and its parameters as known values, what they predict about a port is a
+prediction about the fact it is wired to, and the rows tell the facts of the
+task (with the ``port`` a fact was read by). Its bindings are recorded with
+``ports`` and with its parameters among the ``parameters``; its functions, and
+the history, hold the binding as its generator made it, and its key is made
+from that. A skill without the entry is run as it was, row for row.
+
 The module imports nothing of Friday outside this package and runs in the
 program worker. The rows it hands to ``note`` are plain data.
 """
@@ -132,6 +155,8 @@ from dataclasses import asdict, dataclass, fields
 from typing import Any
 
 import numpy as np
+
+from . import instance
 
 STATUSES = ("holds", "fails", "unknown")
 KINDS = ("required", "advisory")
@@ -298,6 +323,227 @@ def reliability(support: Any, counterexamples: Any) -> float:
     return (favourable + 1) / (favourable + against + 2)
 
 
+# --------------------------------------------------------------------------- evidence at a binding (1.0.1)
+# A record is ``(context, y)``: the binding a step was executed for, as its numbers and its labels by the path of each
+# leaf, and whether the claim came out true (1) or not (0). For a binding ``x`` the claim is ``Beta(a, b)`` with
+#
+#     w_i = rho + (1 - rho) * k(x, x_i)
+#     a = weight * mean + sum w_i y_i          b = weight * (1 - mean) + sum w_i (1 - y_i)
+#
+# ``(mean, weight)`` is the prior (``(0.5, 2)``: one record for and one against, as in :func:`reliability`); ``rho`` is
+# what a record counts whatever its binding; ``k`` says how near two bindings are: 0 when a role or a label differs,
+# else 1 minus the largest difference of a number in units of that number's width, never below 0. The width of a
+# number is ``factor`` times the range the records themselves cover, at least 1 % of the value and at least 0.001: a
+# number that never varied supports its own value and nothing else. With ``rho = 1`` and the prior ``(0.5, 2)`` the
+# mean is :func:`reliability`. Nothing here reads a clock, a random number or a file.
+EVIDENCE_FORM = 1
+EVIDENCE_PRIOR = (0.5, 2.0)
+EVIDENCE_ROWS = 64  # records of one skill a model hands over at most
+FLOOR_SHARE = 0.01  # a number's width is at least this share of its value
+FLOOR = 0.001  # and at least this much
+EPSILON = 0.02  # what is left of a step's score for a binding that has just failed in the episode
+
+
+def _leaves(value: Any, path: str, numbers: dict[str, float], labels: dict[str, Any]) -> None:
+    if isinstance(value, Mapping):
+        for name in sorted(value, key=str):
+            _leaves(value[name], f"{path}.{name}" if path else str(name), numbers, labels)
+    elif isinstance(value, list | tuple):
+        for index, item in enumerate(value):
+            _leaves(item, f"{path}[{index}]", numbers, labels)
+    elif isinstance(value, bool) or value is None or isinstance(value, str):
+        labels[path] = value
+    elif isinstance(value, int | float) and math.isfinite(value):
+        numbers[path] = float(value)
+    else:
+        labels[path] = repr(value)
+
+
+def binding_context(binding: Any) -> tuple[dict[str, float], dict[str, Any]]:
+    """The numbers and the labels of a binding's roles and parameters, by the path of each leaf (its ``evidence`` text is
+    no part of it), and, for a step of a schema's instance, its ``ports`` as labels: which facts of its task the
+    instance was wired to is part of where the step was tried. A context (the pair, or ``{"numbers", "labels"}``) is
+    returned as it is. A binding without ``ports`` reads as it did."""
+    if isinstance(binding, list | tuple) and len(binding) == 2 and isinstance(binding[0], Mapping) and isinstance(binding[1], Mapping):
+        return dict(binding[0]), dict(binding[1])
+    if isinstance(binding, Mapping) and set(binding) == {"numbers", "labels"}:
+        return dict(binding["numbers"] or {}), dict(binding["labels"] or {})
+    numbers: dict[str, float] = {}
+    labels: dict[str, Any] = {}
+    if isinstance(binding, Mapping):
+        _leaves({"roles": binding.get("roles") or {}, "parameters": binding.get("parameters") or {}}, "", numbers, labels)
+        if isinstance(binding.get("ports"), Mapping):
+            _leaves({"ports": dict(binding["ports"])}, "", numbers, labels)
+    return numbers, labels
+
+
+def covered_ranges(contexts: Any) -> dict[str, float]:
+    """The range each number covers over ``contexts``."""
+    low: dict[str, float] = {}
+    high: dict[str, float] = {}
+    for numbers, _labels in contexts:
+        for name, value in numbers.items():
+            low[name] = min(low.get(name, value), value)
+            high[name] = max(high.get(name, value), value)
+    return {name: high[name] - low[name] for name in low}
+
+
+def number_width(a: float, b: float, covered: float = 0.0, factor: float = 1.0) -> float:
+    return max(factor * covered, FLOOR_SHARE * max(abs(a), abs(b)), FLOOR)
+
+
+def nearness(x: Any, y: Any, covered: Mapping[str, float] | None = None, factor: float = 1.0) -> float:
+    """How near two contexts are, from 0 to 1. ``covered``: the range of each number over the records (none: the floor alone)."""
+    if x[1] != y[1] or x[0].keys() != y[0].keys():
+        return 0.0
+    worst = 0.0
+    for name, value in x[0].items():
+        other = y[0][name]
+        worst = max(worst, abs(value - other) / number_width(value, other, (covered or {}).get(name, 0.0), factor))
+        if worst >= 1.0:
+            return 0.0
+    return 1.0 - worst
+
+
+def posterior(records: Any, x: Any = None, *, prior: Any = EVIDENCE_PRIOR, rho: float = 1.0, factor: float = 1.0) -> dict[str, float]:
+    """``Beta(a, b)`` of a claim at the context ``x`` (none: every record counts whole) from ``records`` (``(context, y)``):
+    ``a``, ``b``, ``mean``, ``sd``; the weighted records for and against (``support``, ``against``), those near alone
+    (``near_support``, ``near_against``), all of them (``all_support``, ``all_against``) and the nearest (``nearest``)."""
+    records = list(records)
+    covered = covered_ranges(item[0] for item in records) if x is not None else {}
+    told = {"support": 0.0, "against": 0.0, "near_support": 0.0, "near_against": 0.0, "all_support": 0.0, "all_against": 0.0, "nearest": 0.0}
+    for context, y in records:
+        k = 1.0 if x is None else nearness(x, context, covered, factor)
+        weight = 1.0 if x is None else rho + (1.0 - rho) * k
+        which = ("support", "near_support", "all_support") if y else ("against", "near_against", "all_against")
+        told[which[0]] += weight
+        told[which[1]] += k
+        told[which[2]] += 1.0
+        told["nearest"] = max(told["nearest"], k)
+    mean, weight = float(prior[0]), float(prior[1])
+    a = weight * mean + told["support"]
+    b = weight * (1.0 - mean) + told["against"]
+    total = a + b
+    told.update(a=a, b=b, mean=a / total, sd=math.sqrt(a * b / (total * total * (total + 1.0))))
+    return told
+
+
+def evidence_digest(entry: Any) -> str:
+    """The SHA-256 of the evidence a model hands over, as the planner and the Host both take it."""
+    return hashlib.sha256(json.dumps(entry, sort_keys=True, separators=(",", ":")).encode()).hexdigest()
+
+
+HANDED_FORM = 1  # what the Host hands the planner at the start of a run, beside the program (1.0.1)
+
+
+def handed_digest(part: Any) -> str:
+    """The SHA-256 of what the Host hands the planner at the start of a run, as the planner and the Host both take it."""
+    return hashlib.sha256(json.dumps(part, sort_keys=True, separators=(",", ":")).encode()).hexdigest()
+
+
+def with_handed(model: Any, handed: Any) -> tuple[dict[str, Any], dict[str, Any]]:
+    """``model`` as the planner reads it once the Host has handed ``handed`` at the start of the run, and what the
+    ``start`` row says of it (``{"form", "sha256", "claims", "evidence"}``).
+
+    ``handed`` (its JSON text, or the mapping): ``{"form": 1, "claims": {"<skill>": {"conditions": {"<name>": [for,
+    against]}, "effects": {...}}}, "evidence": <as a model's entry ``evidence``, or null>}``. The two numbers of a
+    named claim take the place of the model's ``support`` and ``counterexamples``, and the entry ``evidence``, where
+    the key is there, the place of the model's. Nothing else of the model is read or changed: the program, its
+    functions, its bounds and its options are what the bundle holds. ``ValueError`` says what is wrong.
+    """
+    if type(handed) is str:
+        handed = json.loads(handed)
+    if not isinstance(handed, Mapping) or type(handed.get("form")) is not int or handed.get("form") != HANDED_FORM or set(handed) - {"form", "claims", "evidence"}:
+        raise ValueError(f"what a run is handed at its start is a mapping of form {HANDED_FORM} with `claims` and `evidence` at most")
+    if not isinstance(model, Mapping):
+        raise ValueError("what a run is handed at its start is applied to a skill model given as a mapping")
+    told = dict(model)
+    claims = handed.get("claims")
+    counted = 0
+    if claims is not None:
+        if not isinstance(claims, Mapping):
+            raise ValueError("what a run is handed at its start: `claims` is a mapping by skill")
+        skills: list[Any] = []
+        for entry in model.get("skills") or ():
+            mine = claims.get(entry.get("name")) if isinstance(entry, Mapping) else None
+            if isinstance(mine, Mapping):
+                entry = dict(entry)
+                for key in ("conditions", "effects"):
+                    numbers = mine.get(key)
+                    if not isinstance(numbers, Mapping) or not isinstance(entry.get(key), list | tuple):
+                        continue
+                    items: list[Any] = []
+                    for item in entry[key]:
+                        pair = numbers.get(item.get("name")) if isinstance(item, Mapping) else None
+                        if pair is not None:
+                            if not isinstance(pair, list | tuple) or len(pair) != 2 or any(type(number) is not int or number < 0 for number in pair):
+                                raise ValueError("what a run is handed at its start: a claim is given two counts, for and against")
+                            item = {**item, "support": pair[0], "counterexamples": pair[1]}
+                            counted += 1
+                        items.append(item)
+                    entry[key] = items
+            skills.append(entry)
+        told["skills"] = skills
+    if "evidence" in handed:
+        told["evidence"] = handed["evidence"]
+    return told, {"form": HANDED_FORM, "sha256": handed_digest(handed), "claims": counted, "evidence": handed.get("evidence") is not None}
+
+
+def read_evidence(entry: Any) -> dict[str, Any] | None:
+    """The evidence a model hands over (``EVIDENCE_FORM``), checked; None when it hands none. ``ValueError`` says what is wrong."""
+    if entry is None:
+        return None
+    if not isinstance(entry, Mapping) or type(entry.get("form")) is not int or entry.get("form") != EVIDENCE_FORM:
+        raise ValueError(f"skill model: `evidence` is a mapping of form {EVIDENCE_FORM}")
+    if set(entry) - {"form", "prior", "rho", "width", "z", "epsilon", "rows"}:
+        raise ValueError("skill model: `evidence` has: form, prior, rho, width, z, epsilon, rows")
+    prior = entry.get("prior", EVIDENCE_PRIOR)
+    if not (isinstance(prior, list | tuple) and len(prior) == 2 and all(type(item) in (int, float) for item in prior) and 0.0 < prior[0] < 1.0 and prior[1] > 0.0):
+        raise ValueError("skill model: evidence.prior is a mean between 0 and 1 and a positive weight")
+    told: dict[str, Any] = {"form": EVIDENCE_FORM, "prior": (float(prior[0]), float(prior[1]))}
+    for name, default, low, high in (("rho", 1.0, 0.0, 1.0), ("width", 1.0, 0.0, 100.0), ("z", 0.0, -3.0, 3.0), ("epsilon", EPSILON, 0.0, 1.0)):
+        value = entry.get(name, default)
+        if type(value) not in (int, float) or not low <= value <= high or (name in ("width", "epsilon") and value <= 0.0):
+            raise ValueError(f"skill model: evidence.{name} is a number from {low} to {high}")
+        told[name] = float(value)
+    rows = entry.get("rows", {})
+    if not isinstance(rows, Mapping):
+        raise ValueError("skill model: evidence.rows maps a skill to its records")
+    told["rows"] = {}
+    for skill, listed in rows.items():
+        if type(skill) is not str or not isinstance(listed, list | tuple) or len(listed) > EVIDENCE_ROWS:
+            raise ValueError(f"skill model: evidence.rows maps the name of a skill to at most {EVIDENCE_ROWS} records")
+        records = []
+        for item in listed:
+            if not (isinstance(item, list | tuple) and len(item) == 3 and isinstance(item[0], Mapping) and isinstance(item[1], Mapping) and type(item[2]) is int and item[2] in (0, 1)):
+                raise ValueError(f"skill model: a record of evidence.rows.{skill} is [numbers, labels, 0 or 1]")
+            if not all(type(name) is str and type(value) in (int, float) and math.isfinite(value) for name, value in item[0].items()):
+                raise ValueError(f"skill model: the numbers of a record of evidence.rows.{skill} are finite numbers by name")
+            records.append(((dict(item[0]), dict(item[1])), item[2]))
+        told["rows"][skill] = records
+    told["sha256"] = evidence_digest(entry)
+    return told
+
+
+def step_score(evidence: Mapping[str, Any], skill: str, binding: Any, episode: Any = (), failed: Any = ()) -> dict[str, float]:
+    """What a step of ``skill`` with ``binding`` multiplies the estimate of its sequence by (``q``), and what it rests on.
+
+    ``evidence``: :func:`read_evidence`. ``episode``: ``(binding, 1 or 0)`` of the steps of this skill executed in this
+    episode, records like the others. ``failed``: the bindings of this skill that failed since the scene last changed:
+    the nearer ``binding`` is to one of them (within the floor of each number), the less is left of its score, down to
+    ``epsilon`` of it. ``q`` is the mean of the posterior moved by ``z`` standard deviations, between ``epsilon`` and 1,
+    times that; it is never 0.
+    """
+    x = binding_context(binding)
+    records = [*evidence["rows"].get(skill, ()), *((binding_context(done), y) for done, y in episode)]
+    told = posterior(records, x, prior=evidence["prior"], rho=evidence["rho"], factor=evidence["width"])
+    epsilon = evidence["epsilon"]
+    again = max((nearness(x, binding_context(item)) for item in failed), default=0.0)
+    bound = min(1.0, max(epsilon, told["mean"] + evidence["z"] * told["sd"]))
+    told.update(again=again, q=bound * (1.0 - (1.0 - epsilon) * again))
+    return told
+
+
 # ----------------------------------------------------------------------------------- facts
 class Facts:
     """The facts of one moment by name: observed in this episode, or predicted by a step of a sequence under search.
@@ -307,11 +553,12 @@ class Facts:
     ``predicted`` (``None``: not known); ``evidence`` is the text it came with.
     """
 
-    __slots__ = ("_records", "_reads")
+    __slots__ = ("_records", "_reads", "_wired")
 
-    def __init__(self, records: Mapping[str, Mapping[str, Any]] | None = None) -> None:
+    def __init__(self, records: Mapping[str, Mapping[str, Any]] | None = None, wired: Mapping[str, Any] | None = None) -> None:
         self._records = dict(records or {})
         self._reads: set[str] | None = None
+        self._wired = wired  # the instance whose view of a task's facts these are (:mod:`.instance`); None: the facts themselves
 
     def _touch(self, name: Any) -> Mapping[str, Any] | None:
         if self._reads is not None and isinstance(name, str):
@@ -345,6 +592,11 @@ def _overlaid(facts: Facts, predicted: Mapping[str, Mapping[str, Any] | None]) -
         else:
             records[name] = record
     return Facts(records)
+
+
+def _given(skill: _Skill, binding: Mapping[str, Any]) -> dict[str, Any]:
+    """A copy of ``binding`` as the functions of ``skill`` are called with it: whole, or, for an instance of a schema, as its generator made it."""
+    return copy.deepcopy(dict(binding) if skill.wired is None else instance.given(binding, skill.wired))
 
 
 def _fingerprint(record: Mapping[str, Any] | None) -> str:
@@ -455,6 +707,7 @@ class _Skill:
     cost_steps: float
     pool: bool = False  # its generator returns a whole bounded pool and the planner restricts a pass (0.18.0)
     validate: Callable[..., Any] | None = None  # says whether the motions of a step are validated (0.19.0, search policy 2)
+    wired: Mapping[str, Any] | None = None  # the instance of a schema this skill is (1.0.1): :mod:`.instance`
 
 
 @dataclass(frozen=True)
@@ -464,6 +717,7 @@ class _Model:
     finish: Callable[..., Any] | None
     skills: tuple[_Skill, ...]
     conclude: Callable[..., Any] | None = None  # the model's own account at the end of an episode (0.12.0)
+    evidence: Mapping[str, Any] | None = None  # the records of its skills' steps with their bindings (1.0.1): :func:`read_evidence`
 
 
 def _count(value: Any) -> int:
@@ -548,6 +802,7 @@ def read_model(mapping: Any) -> _Model:
                 cost_steps=float(cost),
                 pool=pool,
                 validate=_function(entry.get("validate"), f"{name}.validate", optional=True),
+                wired=instance.read_wired(entry.get("wired"), f"{name}.wired"),
             )
         )
     if len({skill.name for skill in skills}) != len(skills):
@@ -558,6 +813,7 @@ def read_model(mapping: Any) -> _Model:
         finish=_function(mapping.get("finish"), "finish", optional=True),
         skills=tuple(skills),
         conclude=_function(mapping.get("conclude"), "conclude", optional=True),
+        evidence=read_evidence(mapping.get("evidence")),
     )
 
 
@@ -681,8 +937,10 @@ class Planner:
         *,
         gate: ToolGate | None = None,
         note: Callable[[dict[str, Any]], None] | None = None,
+        handed: Mapping[str, Any] | None = None,
     ) -> None:
         self.model = read_model(model)
+        self.handed = None if handed is None else dict(handed)  # what `with_handed` says of what the Host handed at the start (1.0.1)
         ordering = options.get("ordering") if isinstance(options, Mapping) else None
         if ordering not in ORDERINGS:
             raise ValueError(f"the ordering of a search is one of: {', '.join(ORDERINGS)}")
@@ -709,9 +967,15 @@ class Planner:
         self.failed: set[tuple[tuple[str, str], ...]] = set()  # the sequences, with their bindings, that failed in this episode
         self.failed_skill: str | None = None  # the skill of the last executed step, when it failed or deviated
         self.in_episode: dict[str, list[int]] = {}  # per skill: steps of this episode that did, and did not, do what was predicted
+        # A model with evidence (1.0.1): per skill, the steps of this episode with their bindings, and the bindings that
+        # failed since the scene last changed.
+        self.evidence = self.model.evidence
+        self.episode_steps: dict[str, list[tuple[Any, int]]] = {}
+        self.episode_failed: dict[str, list[Any]] = {}
         self.plans: list[list[str]] = []
         self._order = 0
         self._focused: set[str] = set()  # facts asked for since the last executed step
+        self._goal_in_focus = False  # whether the last focused look of a search showed the goal
         self._generated: dict[tuple[str, int], list[tuple[dict[str, str], list[dict[str, Any]], str | None]]] = {}
         # A model with a pool (0.18.0): what the calls of its generators returned and cost, told in the pass that made them.
         self._pools = any(skill.pool for skill in self.model.skills)
@@ -761,7 +1025,11 @@ class Planner:
             told.append(
                 {"fact": name, "source": "unknown" if record is None else record["source"], "by": None if record is None else record.get("by")}
             )
-        return value, told, error
+        return value, told if facts._wired is None else instance.reads(told, facts._wired), error
+
+    def _seen(self, skill: _Skill, facts: Facts) -> Facts:
+        """``facts`` as the functions of ``skill`` read them: themselves, or, for an instance of a schema, its view of them."""
+        return facts if skill.wired is None else Facts(instance.view(facts._records, skill.wired), skill.wired)
 
     def tell(self, row: dict[str, Any]) -> None:
         self._note(row)
@@ -823,7 +1091,7 @@ class Planner:
                 return (found[:limit] if skill.pool else found), error
         self.counters["generator_calls"] += 1
         before = dict(self.gate.planning)
-        value, reads, error = self._read("search", skill.candidates, facts, asked, copy.deepcopy(self.history))
+        value, reads, error = self._read("search", skill.candidates, self._seen(skill, facts), asked, copy.deepcopy(self.history))
         snapshot = {read["fact"]: _fingerprint(facts._records.get(read["fact"])) for read in reads}
         found: list[dict[str, Any]] = []
         seen: set[str] = set()
@@ -848,9 +1116,16 @@ class Planner:
                 # A candidate the generator made and turned down: recorded with its reason, never considered.
                 turned_down += 1
                 if len(rejected) < LISTED:
-                    rejected.append({"binding": {"roles": binding["roles"], "parameters": binding["parameters"]}, "why": _text(item.get("rejected"))})
+                    kept = {"roles": binding["roles"], "parameters": binding["parameters"]}
+                    rejected.append({"binding": kept if skill.wired is None else instance.recorded(kept, skill.wired), "why": _text(item.get("rejected"))})
                 continue
             key = key_of(skill.name, binding)
+            if skill.wired is not None:
+                taken = sorted(set(binding["parameters"]) & set(skill.wired["parameters"]))
+                if taken:  # one name for two values: which of them the step ran with could not be told from its binding
+                    error = error or f"a candidate has a parameter named {', '.join(taken)}, which is a parameter of the skill's schema: it is left out"
+                    continue
+                binding = instance.recorded(binding, skill.wired)
             if key in seen:
                 continue
             if skill.pool and len(found) >= asked:
@@ -899,13 +1174,15 @@ class Planner:
         rows: list[dict[str, Any]] = []
         factor = 1.0
         excluded: str | None = None
+        seen = self._seen(skill, facts)
         for condition in skill.conditions:
             self.counters["condition_evaluations"] += 1
-            value, reads, error = self._read("search", condition.check, facts, copy.deepcopy(dict(binding)))
+            value, reads, error = self._read("search", condition.check, seen, _given(skill, binding))
             status, evidence = ("unknown", f"the check raised {error}") if error is not None else _status(value)
             if status == "holds":
                 resting = [facts._records[read["fact"]]["reliability"] for read in reads if read["source"] == "predicted"]
-                weight = min(resting, default=1.0)
+                # With evidence (1.0.1) the factor of the step that predicted a fact says that its effects come true: not weighed again.
+                weight = 1.0 if self.evidence is not None else min(resting, default=1.0)
             elif status == "fails":
                 weight = 1.0 - condition.reliability
                 if condition.kind == "required" and excluded is None:
@@ -932,11 +1209,15 @@ class Planner:
     def _predicted(self, skill: _Skill, facts: Facts, binding: Mapping[str, Any], step: str) -> tuple[dict[str, Any], list[str]]:
         predicted: dict[str, Any] = {}
         problems: list[str] = []
+        seen = self._seen(skill, facts)
         for effect in skill.effects:
-            value, error = self._call("search", effect.predict, facts, copy.deepcopy(dict(binding)))
+            value, error = self._call("search", effect.predict, seen, _given(skill, binding))
             if error is not None or not isinstance(value, Mapping):
                 problems.append(f"{effect.name}: {error or 'the prediction is no mapping of facts'}")
                 continue
+            if skill.wired is not None:
+                value, loose = instance.predicted(value, skill.wired)
+                problems.extend(f"{effect.name}: {problem}" for problem in loose)
             for name, content in value.items():
                 if type(name) is not str or not name:
                     continue
@@ -1024,6 +1305,11 @@ class Planner:
                             predicted, problems = self._predicted(skill, node.facts, binding, step_id)
                             after = _overlaid(node.facts, predicted)
                             status, evidence, resting, reads = self._goal(after)
+                            if self.evidence is not None:
+                                score = step_score(self.evidence, skill.name, binding, self.episode_steps.get(skill.name, ()), self.episode_failed.get(skill.name, ()))
+                                factor *= score["q"]
+                                resting = 1.0
+                                row["score"] = {name: round(score[name], 4) for name in ("q", "mean", "sd", "support", "against", "nearest", "again")}
                             estimate = node.estimate * factor
                             step = {
                                 "id": step_id,
@@ -1157,7 +1443,7 @@ class Planner:
             return None, None
         self.counters["validations"] += 1
         before = dict(self.gate.planning)
-        value, reads, error = self._read("validate", skill.validate, facts, copy.deepcopy(step["binding"]))
+        value, reads, error = self._read("validate", skill.validate, self._seen(skill, facts), _given(skill, step["binding"]))
         motions: Any = None
         if error is not None:
             status, evidence = "unknown", f"`validate` raised {error}"
@@ -1254,7 +1540,9 @@ class Planner:
 
         Looking comes before acting: an unknown about the present state is settled by an observation where one
         can settle it, not by a preparation. The same facts are not asked for twice before a step is executed.
+        When the second look shows the goal, nothing is searched for: no node, and the facts that show it.
         """
+        self._goal_in_focus = False
         while True:
             chosen, named = self.search(facts)
             focus = [name for name in named if name not in self._focused]
@@ -1263,6 +1551,9 @@ class Planner:
             self.counters["focus_observations"] += 1
             self._focused.update(focus)
             facts = self.observe(facts, focus)
+            if self._goal(facts)[0] == "holds":
+                self._goal_in_focus = True
+                return None, facts
 
     # ---- one executed step
     def execute(self, node: _Node, facts: Facts) -> tuple[str, Facts]:
@@ -1274,7 +1565,8 @@ class Planner:
         self._focused.clear()
         self._validated.clear()  # the scene is another one after a step: everything is validated again (search policy 2)
         self.tell({"kind": "step_start", "index": index, "skill": skill.name, "key": step["key"], "binding": binding})
-        value, error = self._call("execute", skill.execute, facts, copy.deepcopy(binding))
+        before = self._seen(skill, facts)  # what `execute` and the two checks read, through the wiring of an instance
+        value, error = self._call("execute", skill.execute, before, _given(skill, binding))
         if error is not None:
             status, evidence, reason = "failed", f"`execute` raised {error}", None
         elif isinstance(value, Mapping) and value.get("status") in EXECUTION_STATUSES:
@@ -1282,6 +1574,7 @@ class Planner:
         else:
             status, evidence, reason = "done", "`execute` returned no status: taken as done, the checks decide", None
         after = self.observe(facts, None)
+        now = self._seen(skill, after)
 
         effects: list[dict[str, Any]] = []
         for name, record in step["predicted"].items():
@@ -1304,12 +1597,12 @@ class Planner:
             )
         completion: dict[str, Any] | None = None
         if skill.completion is not None:
-            judged, failure = self._call("check", skill.completion, facts, after, copy.deepcopy(binding))
+            judged, failure = self._call("check", skill.completion, before, now, _given(skill, binding))
             told_status, told_evidence = ("unknown", f"the check raised {failure}") if failure is not None else _status(judged)
             completion = {"status": told_status, "evidence": told_evidence}
         deviations: list[dict[str, Any]] = []
         if skill.deviation is not None:
-            judged, failure = self._call("check", skill.deviation, facts, after, copy.deepcopy(binding))
+            judged, failure = self._call("check", skill.deviation, before, now, _given(skill, binding))
             if failure is not None:
                 deviations.append({"what": "the deviation check raised", "evidence": failure})
             elif isinstance(judged, list | tuple):
@@ -1344,7 +1637,7 @@ class Planner:
             {
                 "skill": skill.name,
                 "key": step["key"],
-                "binding": copy.deepcopy(binding),
+                "binding": _given(skill, binding),
                 "execution": status,
                 "reason": reason if isinstance(reason, str) else None,
                 "judgement": judgement,
@@ -1355,12 +1648,18 @@ class Planner:
             self.failed.add(node.identity)
             self.failed_skill = skill.name
             record[1] += 1
+            if self.evidence is not None:
+                self.episode_steps.setdefault(skill.name, []).append((copy.deepcopy(binding), 0))
+                self.episode_failed.setdefault(skill.name, []).append(copy.deepcopy(binding))
         else:
             # The scene is another one now: what failed before this step says nothing about it.
             self.failed.clear()
             self.failed_skill = None
+            self.episode_failed.clear()
             if judgement == "as_predicted":
                 record[0] += 1
+                if self.evidence is not None:
+                    self.episode_steps.setdefault(skill.name, []).append((copy.deepcopy(binding), 1))
         self.tell(
             {
                 "kind": "step",
@@ -1387,6 +1686,13 @@ class Planner:
                 "ordering": self.ordering,
                 "bounds": bounds.to_mapping(),
                 **({"search_policy": self.policy.to_mapping()} if self.policy.version >= 2 else {}),
+                **(
+                    {"evidence": {**{name: self.evidence[name] for name in ("form", "rho", "width", "z", "epsilon", "sha256")}, "prior": list(self.evidence["prior"]),
+                                  "rows": {name: len(records) for name, records in self.evidence["rows"].items()}}}
+                    if self.evidence is not None
+                    else {}
+                ),
+                **({"handed": dict(self.handed)} if self.handed is not None else {}),
                 "skills": [
                     {
                         "name": skill.name,
@@ -1422,6 +1728,8 @@ class Planner:
                 why = f"the bound on executed steps is reached ({bounds.max_execution_attempts})"
                 break
             node, facts = self.plan(facts)
+            if self._goal_in_focus:
+                continue  # observed after a focused look: the goal is asked at the top of the loop, as after any observation
             if node is None:
                 why = self._no_plan_why or "no sequence within the bounds is predicted to reach the goal"
                 break
@@ -1463,6 +1771,12 @@ def run_skill_model(
     *,
     gate: ToolGate | None = None,
     note: Callable[[dict[str, Any]], None] | None = None,
+    handed: Any = None,
 ) -> dict[str, Any]:
-    """Run one episode of ``model`` under ``options`` (``ordering``, ``bounds`` and, since 0.19.0, optionally ``policy``); the result is a short summary."""
-    return Planner(model, options, gate=gate, note=note).run()
+    """Run one episode of ``model`` under ``options`` (``ordering``, ``bounds`` and, since 0.19.0, optionally ``policy``); the result is a short summary.
+
+    ``handed`` (1.0.1): what the Host hands at the start of this run beside the program (:func:`with_handed`); None: the model as the program holds it."""
+    if handed is None:
+        return Planner(model, options, gate=gate, note=note).run()
+    model, told = with_handed(model, handed)
+    return Planner(model, options, gate=gate, note=note, handed=told).run()

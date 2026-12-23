@@ -7,3 +7,8 @@ outputs/
 
 # Friday deployment settings of this machine (deploy/config.example.env is the template)
 deploy/config.env
+
+# Private workstation settings and local experiment records
+workstation/*.local.json
+workstation/login/
+workstation/runs/

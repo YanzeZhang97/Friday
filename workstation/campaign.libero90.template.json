@@ -1,0 +1,653 @@
+{
+  "schema": 1,
+  "name": "friday-1.0.1-libero90",
+  "tag": "f101ws90",
+  "rehearsal": false,
+  "framework": {
+    "version": "1.0.1rc1",
+    "code_hash": "ca96e1a36b3d5607c985724e0462bc9bd3b099bc74e1f62ef13212974b07358c"
+  },
+  "tree": "/REPLACE_WITH_CAMPAIGN_DIR/trees/framework-1.0.1rc1",
+  "pool": "libero_90",
+  "tasks": [
+    "libero_90/58",
+    "libero_90/10",
+    "libero_90/42",
+    "libero_90/1",
+    "libero_90/72",
+    "libero_90/66",
+    "libero_90/15",
+    "libero_90/26",
+    "libero_90/40",
+    "libero_90/32",
+    "libero_90/45",
+    "libero_90/47",
+    "libero_90/67",
+    "libero_90/19",
+    "libero_90/59",
+    "libero_90/55",
+    "libero_90/62",
+    "libero_90/70",
+    "libero_90/51",
+    "libero_90/56",
+    "libero_90/49",
+    "libero_90/85",
+    "libero_90/79",
+    "libero_90/63",
+    "libero_90/33",
+    "libero_90/8",
+    "libero_90/37",
+    "libero_90/71",
+    "libero_90/30",
+    "libero_90/43",
+    "libero_90/61",
+    "libero_90/41",
+    "libero_90/39",
+    "libero_90/88",
+    "libero_90/46",
+    "libero_90/77",
+    "libero_90/12",
+    "libero_90/36",
+    "libero_90/23",
+    "libero_90/18",
+    "libero_90/65",
+    "libero_90/68",
+    "libero_90/52",
+    "libero_90/7",
+    "libero_90/34",
+    "libero_90/73",
+    "libero_90/2",
+    "libero_90/16",
+    "libero_90/38",
+    "libero_90/50",
+    "libero_90/22",
+    "libero_90/78",
+    "libero_90/24",
+    "libero_90/5",
+    "libero_90/6",
+    "libero_90/60",
+    "libero_90/48",
+    "libero_90/82",
+    "libero_90/9",
+    "libero_90/83",
+    "libero_90/21",
+    "libero_90/74",
+    "libero_90/44",
+    "libero_90/20",
+    "libero_90/0",
+    "libero_90/86",
+    "libero_90/57",
+    "libero_90/84",
+    "libero_90/53",
+    "libero_90/89",
+    "libero_90/25",
+    "libero_90/76",
+    "libero_90/64",
+    "libero_90/29",
+    "libero_90/27",
+    "libero_90/80",
+    "libero_90/87",
+    "libero_90/4",
+    "libero_90/54",
+    "libero_90/75",
+    "libero_90/11",
+    "libero_90/69",
+    "libero_90/13",
+    "libero_90/17",
+    "libero_90/28",
+    "libero_90/31",
+    "libero_90/35",
+    "libero_90/3",
+    "libero_90/14",
+    "libero_90/81"
+  ],
+  "task_definitions": {
+    "libero_90/58": {
+      "language": "pick up the ketchup and put it in the tray",
+      "definition_sha256": "9d765199eb93e1d52a043171a322ca369369566056fab904d6ebfba1d01bc3a5"
+    },
+    "libero_90/10": {
+      "language": "put the black bowl on top of the cabinet",
+      "definition_sha256": "ccfdf462b617303e43c1d194f03cc667be03dd705a92bfc689938c5952f538fa"
+    },
+    "libero_90/42": {
+      "language": "put the frying pan under the cabinet shelf",
+      "definition_sha256": "a414dbc0ca297d07c9f609dc63948e312e1f977bf2e85344cb54ad8c957bda2b"
+    },
+    "libero_90/1": {
+      "language": "close the top drawer of the cabinet and put the black bowl on top of it",
+      "definition_sha256": "da9fc4fcf5523a989a547b61450c0809926e710af0c37341b15593930e42f8d9"
+    },
+    "libero_90/72": {
+      "language": "put the white mug on the plate",
+      "definition_sha256": "7b1f805dc9b6abe3793655026bd4bb14b24f4596c65506f561a3a7057abf3771"
+    },
+    "libero_90/66": {
+      "language": "put the red mug on the right plate",
+      "definition_sha256": "25041096f0d0ec68a44ddd0aab85bbe12ff8a67abd73249460acbb1f2c153329"
+    },
+    "libero_90/15": {
+      "language": "put the middle black bowl on top of the cabinet",
+      "definition_sha256": "7d42a8806524b08fa90f67e31e3c80a339f0ecba7a7d6cb378612a6b4648705e"
+    },
+    "libero_90/26": {
+      "language": "put the wine bottle in the bottom drawer of the cabinet",
+      "definition_sha256": "70fd15c43ee8f9c92e2e832e64a8afd118d9cba43b7817572750b03b6cba06fc"
+    },
+    "libero_90/40": {
+      "language": "put the frying pan on the cabinet shelf",
+      "definition_sha256": "6c779772e772fae0f2a1e3b6fc48536ea165295021635c27962d2a8bba7becc2"
+    },
+    "libero_90/32": {
+      "language": "put the ketchup in the top drawer of the cabinet",
+      "definition_sha256": "6ac925726b1963919995df27483c5e5ba72877b5de52f7e40c6c47ce382d0a1c"
+    },
+    "libero_90/45": {
+      "language": "turn on the stove and put the frying pan on it",
+      "definition_sha256": "83bdf9dec9795fec4d378c0914184bb2e09fa4dbd8038edfee75844040676087"
+    },
+    "libero_90/47": {
+      "language": "pick up the cream cheese box and put it in the basket",
+      "definition_sha256": "750d8ec117142214ab2910df68290258be0b516adadc753a02297267028ea9dd"
+    },
+    "libero_90/67": {
+      "language": "put the white mug on the left plate",
+      "definition_sha256": "4ea39c7b56d60c046e8034d209b8fbd2e734ec4f525a214c031e42ee3683a5a4"
+    },
+    "libero_90/19": {
+      "language": "put the moka pot on the stove",
+      "definition_sha256": "d94a21d1fb32f76c08050242581c692486ae12956ae2de3dd96dd4d7d656fcd6"
+    },
+    "libero_90/59": {
+      "language": "pick up the tomato sauce and put it in the tray",
+      "definition_sha256": "7580a3282b33142c441a3a4f906e7f88415a9a734b3ef14e59e22f3a8d7d3315"
+    },
+    "libero_90/55": {
+      "language": "pick up the alphabet soup and put it in the tray",
+      "definition_sha256": "3af51e28930dc08a6e728d1f68ce2583251bb326cf8dea2295127b2819a29891"
+    },
+    "libero_90/62": {
+      "language": "pick up the salad dressing and put it in the tray",
+      "definition_sha256": "ddd537c6a69f8ad765ac5cfbae8fbadcb3e13cc8746d8cfe6c28659aae7228d5"
+    },
+    "libero_90/70": {
+      "language": "put the chocolate pudding to the right of the plate",
+      "definition_sha256": "b6dfb0380bcb6291fb45274a04ce1dba222f737d2284b1fb36463f5920420bcb"
+    },
+    "libero_90/51": {
+      "language": "pick up the butter and put it in the basket",
+      "definition_sha256": "8d580df5f2bf9796b22f0bfa1f06b1c9b63643cffcff67e534cca56c5dd330b5"
+    },
+    "libero_90/56": {
+      "language": "pick up the butter and put it in the tray",
+      "definition_sha256": "9ec972d564151ee40d8b5b5fc1bd7acf62a3256d42c8d49e671c1d6caece7827"
+    },
+    "libero_90/49": {
+      "language": "pick up the tomato sauce and put it in the basket",
+      "definition_sha256": "cce015229a021baf1124562dd5efbc5bc65195926ecce34254c9da5728690816"
+    },
+    "libero_90/85": {
+      "language": "pick up the white mug and place it to the right compartment of the caddy",
+      "definition_sha256": "7723f0144dc82eac22dd095eaeff9ca5e1ec701f5a629a7be4e5176cb5f7bf8d"
+    },
+    "libero_90/79": {
+      "language": "pick up the book and place it in the left compartment of the caddy",
+      "definition_sha256": "a09ebd472eab1cddf4050711d54789994ce0dbc58a11b03654b6699129093611"
+    },
+    "libero_90/63": {
+      "language": "stack the left bowl on the right bowl and place them in the tray",
+      "definition_sha256": "a92734858c6df932338de4f6d70d0bab628b8ac6588ec22fd3b3d56d01c67d56"
+    },
+    "libero_90/33": {
+      "language": "close the microwave",
+      "definition_sha256": "97df87deffb264990bcb06b877deaace02d296c01de7cc5c312c7bfc30da3b00"
+    },
+    "libero_90/8": {
+      "language": "open the top drawer of the cabinet and put the bowl in it",
+      "definition_sha256": "642afeac021a9e8d20256da9fcd8a2f34ca2dd4df89a4d67c90b9facf46e4e97"
+    },
+    "libero_90/37": {
+      "language": "put the white bowl to the right of the plate",
+      "definition_sha256": "ab81d511d4ea256154fa759b9e09e10c5209642a1048c44996a09cb0daea6296"
+    },
+    "libero_90/71": {
+      "language": "put the red mug on the plate",
+      "definition_sha256": "07c3ace6506306dbf58c8f5043c8a4fbe52cc99b3f010cc07c081026a040e658"
+    },
+    "libero_90/30": {
+      "language": "put the black bowl on the plate",
+      "definition_sha256": "858a18579b18d23aca74f0c1042841c0ae9117f4952eb42be6260b4e46052b50"
+    },
+    "libero_90/43": {
+      "language": "put the white bowl on top of the cabinet",
+      "definition_sha256": "a595358c840e6dca31d2d914726bb49d58944252ae868796bd603345a444b627"
+    },
+    "libero_90/61": {
+      "language": "pick up the chocolate pudding and put it in the tray",
+      "definition_sha256": "766f93639728bc0be416df897e5ebe7143196ea8eff8b35301cc05a753824a54"
+    },
+    "libero_90/41": {
+      "language": "put the frying pan on top of the cabinet",
+      "definition_sha256": "dab7ed3a0f17e0f619a50130a247a706af0903402c9876ea5957f8cc90964bb5"
+    },
+    "libero_90/39": {
+      "language": "turn off the stove",
+      "definition_sha256": "f8853af24d192d8416cba268ad3b95ad697cb92a06922bad5f1e4a6d5646c4f3"
+    },
+    "libero_90/88": {
+      "language": "pick up the book on the right and place it on the cabinet shelf",
+      "definition_sha256": "bae10bd25c00e92750c7bbc68470ba506a94c31cc2d25785262402793875ab04"
+    },
+    "libero_90/46": {
+      "language": "pick up the alphabet soup and put it in the basket",
+      "definition_sha256": "99ae5af0f77aca18d2eab39e4b302a9af59ae86766b8e7dc528c08a75fa12515"
+    },
+    "libero_90/77": {
+      "language": "pick up the book and place it in the back compartment of the caddy",
+      "definition_sha256": "128e625a43bc1b9e2c611befc99c9dbfec29cf06c310609550c88c52b2509a1e"
+    },
+    "libero_90/12": {
+      "language": "put the black bowl at the back on the plate",
+      "definition_sha256": "2737aa69961170f8da85c221b5cb4a5d07c83df2c9fa6a96abddf04d4897680b"
+    },
+    "libero_90/36": {
+      "language": "put the white bowl on the plate",
+      "definition_sha256": "dc9b9db1cfc513b0ce88fa40c0406ccb6b4dbf42543404b88319e94f0f34c6ee"
+    },
+    "libero_90/23": {
+      "language": "close the bottom drawer of the cabinet and open the top drawer",
+      "definition_sha256": "18b09520ca3a22695c469c6537dc94ef58bbb2326b0d870e22ac7b1daf4f8f49"
+    },
+    "libero_90/18": {
+      "language": "put the frying pan on the stove",
+      "definition_sha256": "f54f8550e4058af1ed72aa0a0a41a4ae8d8d5cacbf453085130b0a279c7f8d55"
+    },
+    "libero_90/65": {
+      "language": "put the red mug on the left plate",
+      "definition_sha256": "31b8c105f80a531465e4651d3d000fab366835d3634bfdf9cb4af0fe54e4e76c"
+    },
+    "libero_90/68": {
+      "language": "put the yellow and white mug on the right plate",
+      "definition_sha256": "a24811b2fb2350bf02ad2105395a2f62d102949cab39edfe9e6183b06e4e6409"
+    },
+    "libero_90/52": {
+      "language": "pick up the milk and put it in the basket",
+      "definition_sha256": "db1d192adbf1ccfc2360bd3fbcd6382f6927ffa88011d2f72e186e7c4e52d089"
+    },
+    "libero_90/7": {
+      "language": "open the top drawer of the cabinet",
+      "definition_sha256": "d4f8f86fec0d4fe418f8c063792d07d179a71f06fb799dc5132ca06896e16ac1"
+    },
+    "libero_90/34": {
+      "language": "put the yellow and white mug to the front of the white mug",
+      "definition_sha256": "d766b419c796848db2c93b46b9388770d8a2597730623ccab02a37853a6538d6"
+    },
+    "libero_90/73": {
+      "language": "pick up the book and place it in the front compartment of the caddy",
+      "definition_sha256": "9fd25c1eb92bd285325d639bdc5920e4ca38b2e39b346e46202dbe6eca7dd37b"
+    },
+    "libero_90/2": {
+      "language": "put the black bowl in the top drawer of the cabinet",
+      "definition_sha256": "ffca5a60db6d6fe14aedb8ec9d4fe75363d49f28b686c9d55acda312450cb19a"
+    },
+    "libero_90/16": {
+      "language": "stack the black bowl at the front on the black bowl in the middle",
+      "definition_sha256": "381cf12788739624b2037b3cabca34b8efdd7c6397bf38c1af7056caf49d38b7"
+    },
+    "libero_90/38": {
+      "language": "put the right moka pot on the stove",
+      "definition_sha256": "e301f416142994ebfb993f2da8d623dc48e68c74a3a9aae10ea29fc8f6c8858c"
+    },
+    "libero_90/50": {
+      "language": "pick up the alphabet soup and put it in the basket",
+      "definition_sha256": "2cebb752ffc9d2f2a06c3b257cbfc652df42905a12f597d7304f93bfdb42f50b"
+    },
+    "libero_90/22": {
+      "language": "close the bottom drawer of the cabinet",
+      "definition_sha256": "625d60f5028da5944f596df6a10b19d4cff3df2d5721650da671612e58f21527"
+    },
+    "libero_90/78": {
+      "language": "pick up the book and place it in the front compartment of the caddy",
+      "definition_sha256": "36918ffce6dc6365de0e9b1c889f7d62f18709c2b3ab1c15cd83e518291d894f"
+    },
+    "libero_90/24": {
+      "language": "put the black bowl in the bottom drawer of the cabinet",
+      "definition_sha256": "ef4d7e68ed3a7c84141fdc881233d1981b0ddfa0ec35e06ff762e4f161599dc0"
+    },
+    "libero_90/5": {
+      "language": "put the chocolate pudding in the top drawer of the cabinet and close it",
+      "definition_sha256": "f6438ca7aa12c288cc491844c5af26e06777a85c1a9ec7a65f62fbf14f9bf838"
+    },
+    "libero_90/6": {
+      "language": "open the bottom drawer of the cabinet",
+      "definition_sha256": "26453b960c3c071a731e13d1447c31dd4dc939a8852030edad5e90d0ee465e0e"
+    },
+    "libero_90/60": {
+      "language": "pick up the black bowl on the left and put it in the tray",
+      "definition_sha256": "55a2869f06068a66279aa4434c9d97907301e763b394dd20e49e03f216636396"
+    },
+    "libero_90/48": {
+      "language": "pick up the ketchup and put it in the basket",
+      "definition_sha256": "4dda6bfe902c85a12e8bf54295f212d857d30fbadd43e7579a14c4b31f078121"
+    },
+    "libero_90/82": {
+      "language": "pick up the book and place it in the left compartment of the caddy",
+      "definition_sha256": "6634a1c13651a4958442c58879c25e1ece3ffdb9cfba2d7fe233d7d95f9c35ed"
+    },
+    "libero_90/9": {
+      "language": "put the black bowl on the plate",
+      "definition_sha256": "9875b091f27560f75e556353e204e8fb27526e3ee9449c02ef1b127115055450"
+    },
+    "libero_90/83": {
+      "language": "pick up the book and place it in the right compartment of the caddy",
+      "definition_sha256": "63d362bdf1fbca21132b30fccc7a29846aa81f3811c6b6b258818501595f89ec"
+    },
+    "libero_90/21": {
+      "language": "turn on the stove and put the frying pan on it",
+      "definition_sha256": "f478f7d636e36ff4f6a689a43e01d9b9310429a7e3c5e7c397cbea766e81c125"
+    },
+    "libero_90/74": {
+      "language": "pick up the book and place it in the left compartment of the caddy",
+      "definition_sha256": "7a46821e87185877e6bf9f2128f56842cb2bb58e3822f0b0a9650d4b78250ae4"
+    },
+    "libero_90/44": {
+      "language": "turn on the stove",
+      "definition_sha256": "e258902172935538f45757dfad6e5c25b2313138555cbf79e6119a4024948d13"
+    },
+    "libero_90/20": {
+      "language": "turn on the stove",
+      "definition_sha256": "b081c85eec6ba5ede60bcb773e33cef284bd7befc96d4bbeeff48764d6fe16d6"
+    },
+    "libero_90/0": {
+      "language": "close the top drawer of the cabinet",
+      "definition_sha256": "a0824cbe6b3146c00984f5a01307a3e39aac9ddc434ee4ff040b5536a0c48bbc"
+    },
+    "libero_90/86": {
+      "language": "pick up the book in the middle and place it on the cabinet shelf",
+      "definition_sha256": "b17612a9a5fb0314c5aadb297cf8936d8e36ae6d97840e2d7fd8622399321323"
+    },
+    "libero_90/57": {
+      "language": "pick up the cream cheese and put it in the tray",
+      "definition_sha256": "394de660979995c9dd1131bdbfa5fb25eb824828e60dee25a5b80c3cbfd5155a"
+    },
+    "libero_90/84": {
+      "language": "pick up the red mug and place it to the right compartment of the caddy",
+      "definition_sha256": "67ac86171a2ffc17064e839487189a8d28b0e33b7896ff39d82ce3bfe02ada3e"
+    },
+    "libero_90/53": {
+      "language": "pick up the orange juice and put it in the basket",
+      "definition_sha256": "a8429485e725b7ba764f1fa17618880c0b0be9257ae931af5a8b3c9dcbbe5497"
+    },
+    "libero_90/89": {
+      "language": "pick up the book on the right and place it under the cabinet shelf",
+      "definition_sha256": "bd51b8a8e9f681d834c9e879de4fbe408ba20d265ff7d1b95968e574d357a59c"
+    },
+    "libero_90/25": {
+      "language": "put the black bowl on top of the cabinet",
+      "definition_sha256": "d03064c6e26a4ad51a1d3f53b1f068a1cfefc83440c0abbda0bda47b3b657edb"
+    },
+    "libero_90/76": {
+      "language": "pick up the yellow and white mug and place it to the right of the caddy",
+      "definition_sha256": "46fe1a53f826f4e7e67a02695578aee431e07847fe12b50ef78e300167551fe4"
+    },
+    "libero_90/64": {
+      "language": "stack the right bowl on the left bowl and place them in the tray",
+      "definition_sha256": "b410e4cdb62e59d3f87a8e06490c0193f57b51d7f792a976bca62a6f206b9bb5"
+    },
+    "libero_90/29": {
+      "language": "put the black bowl in the top drawer of the cabinet",
+      "definition_sha256": "df10ccf402c0fdb47f50cf77c295e3014d5283504048c9da5089dd5af08f13ee"
+    },
+    "libero_90/27": {
+      "language": "put the wine bottle on the wine rack",
+      "definition_sha256": "a5a1a379b1c9511105218c72417b1b4d76ece5119ef08cefcd51facfb2f1b108"
+    },
+    "libero_90/80": {
+      "language": "pick up the book and place it in the right compartment of the caddy",
+      "definition_sha256": "5d3f98f9daa18ea19d7d27372641882eedb7fb28287f25a8ae22d61333efb5b4"
+    },
+    "libero_90/87": {
+      "language": "pick up the book on the left and place it on top of the shelf",
+      "definition_sha256": "cc32019a35c3bf065ea454992d3b16e0c2d6d9882e1e762ff41ebe4f5728f2da"
+    },
+    "libero_90/4": {
+      "language": "put the butter at the front in the top drawer of the cabinet and close it",
+      "definition_sha256": "af0684ddb06f1b9b1f151db3bea2d390e3b8b8eed1f2529b2e82d58c5e227709"
+    },
+    "libero_90/54": {
+      "language": "pick up the tomato sauce and put it in the basket",
+      "definition_sha256": "741bf27d071004a840596227ae19d030f5a8439c6262909957daa7a971ea49e2"
+    },
+    "libero_90/75": {
+      "language": "pick up the book and place it in the right compartment of the caddy",
+      "definition_sha256": "4a4ce354be7b6123b80a2d28a21d055cfd775c2841b94e205c32ae83a2902e67"
+    },
+    "libero_90/11": {
+      "language": "open the top drawer of the cabinet",
+      "definition_sha256": "f720fe5676043a9f543a02165f656e97ad2f4f82483a576a938d69b4ae404f26"
+    },
+    "libero_90/69": {
+      "language": "put the chocolate pudding to the left of the plate",
+      "definition_sha256": "6dedd8a22eba99fc31669d830fb4251190976d9236030db2142e966ba42668fd"
+    },
+    "libero_90/13": {
+      "language": "put the black bowl at the front on the plate",
+      "definition_sha256": "6cae8e15ca524c067b2eeae02e95400a5f14ad5152e358d4acaeb355f23d0d54"
+    },
+    "libero_90/17": {
+      "language": "stack the black bowl in the middle on the black bowl at the front",
+      "definition_sha256": "5ec3417a41a4a98764a111ac11e10bb1bf36d108d04c16bc2c173ad6e9e8dc6d"
+    },
+    "libero_90/28": {
+      "language": "close the top drawer of the cabinet",
+      "definition_sha256": "8a3a63e58724927992d314ce99b7308c4a80401d4f2bf832bbd6fb1b836b162f"
+    },
+    "libero_90/31": {
+      "language": "put the black bowl on top of the cabinet",
+      "definition_sha256": "c43bc716d0015fd88243bd979290cf7509e1fa1ab9c5c4482329eb34b69220b0"
+    },
+    "libero_90/35": {
+      "language": "open the microwave",
+      "definition_sha256": "af12c019cde75245f2d301c2519dca670818f6827ad412853777ec9389874f2f"
+    },
+    "libero_90/3": {
+      "language": "put the butter at the back in the top drawer of the cabinet and close it",
+      "definition_sha256": "3d00910a47feefbe351a02442c03c9d66cf62a1dc89f4b653fd0250b90f7fa88"
+    },
+    "libero_90/14": {
+      "language": "put the black bowl in the middle on the plate",
+      "definition_sha256": "a8e33d394ddf23f9707937db18d1a42a43e882989ce36e7cbf95d63dc2bc5645"
+    },
+    "libero_90/81": {
+      "language": "pick up the book and place it in the front compartment of the caddy",
+      "definition_sha256": "61fca3149420ce78e29520e085aae8edead8f4b555c5424a7ae6a9b6cf9a4b9d"
+    }
+  },
+  "chosen_by": "list",
+  "model": "claude-opus-5-5",
+  "effort": "xhigh",
+  "evaluation_version": 13,
+  "services": {
+    "sam3": "http://127.0.0.1:8994",
+    "pyroki": "http://127.0.0.1:8996",
+    "motion": "http://127.0.0.1:8998"
+  },
+  "login_config": null,
+  "inline_wait_s": 240,
+  "episode_parallelism": 1,
+  "seeds": {
+    "first": 51,
+    "ordinary": 53,
+    "trials": [
+      51,
+      52,
+      53,
+      54,
+      55
+    ],
+    "pool": [
+      56,
+      57,
+      58,
+      59,
+      60,
+      61,
+      62,
+      63,
+      64,
+      65
+    ],
+    "final_fresh": [
+      66,
+      67,
+      68,
+      69,
+      70
+    ]
+  },
+  "budgets": {
+    "first": {
+      "runs": 1,
+      "revisions": 3
+    },
+    "challenge": {
+      "questions": 2,
+      "trials_per_question": 2,
+      "retests_of_an_open_question": 1,
+      "revisions": 2,
+      "late_revisions": 1
+    },
+    "episode": {
+      "max_steps": 4500,
+      "max_seconds": 1800
+    },
+    "turns_per_task": {
+      "actor": 40,
+      "proposer": 16,
+      "curator": 12
+    },
+    "turn_tokens": {
+      "actor": 2500000,
+      "proposer": 1200000,
+      "curator": 2500000
+    },
+    "turn_wall_clock_s": {
+      "actor": 7200,
+      "proposer": 3600,
+      "curator": 7200
+    },
+    "campaign": {
+      "tokens": null,
+      "episodes": null,
+      "hours": null
+    },
+    "stage_tokens": {
+      "actor_develop": 7000000,
+      "actor_challenge_revision": 1500000,
+      "proposer_question": 1200000,
+      "curator_round": 2500000
+    }
+  },
+  "quotas": {
+    "first": {
+      "practice_runs": 8,
+      "control_steps": 30000,
+      "observation_queries": 60
+    },
+    "per_revision": {
+      "practice_runs": 3,
+      "control_steps": 10000,
+      "observation_queries": 20
+    },
+    "challenge_revision": {
+      "practice_runs": 4,
+      "control_steps": 12000,
+      "observation_queries": 30
+    },
+    "proposer_question": {
+      "observation_queries": 30,
+      "scene_checks": 8
+    },
+    "curator": {
+      "tasks_for_verified": 2,
+      "working_starts": 3,
+      "confirmation_starts": 3,
+      "n_ind": 2,
+      "episodes_per_round": 24,
+      "episodes_carry_max": 48,
+      "regression_pairs": 12,
+      "repairs_at_confirmation": 1,
+      "actor_adaptation_sessions": 0,
+      "sweeps": 0,
+      "record": "lean"
+    }
+  },
+  "session": {
+    "resume_if_idle_below_s": 3000,
+    "resume_if_context_at_most": 80000,
+    "turns_without_progress": 3,
+    "seal_hits_per_conversation": 3,
+    "tool_text_tokens": 8000,
+    "images_per_call": 2
+  },
+  "usage": {
+    "hold_seven_day_pct": 98,
+    "at_seven_day_line": "finish_turn",
+    "hold_five_hour_pct": 80,
+    "first_reading": "probe"
+  },
+  "disk": {
+    "floor_gb": 1000
+  },
+  "methods": {
+    "actor.frame_lists": "spans",
+    "actor.plan_diagnosis": "recorded_and_replayed",
+    "actor.probe_program": "offered",
+    "actor.run_history": "steps",
+    "curator.call_check": "proven",
+    "curator.candidates": "listed",
+    "curator.confirmation_floor": 1,
+    "curator.credit": "exercised",
+    "curator.disabled_run": "on_record",
+    "curator.disabled_undetermined": "no_outcome",
+    "curator.exploration": "floor",
+    "curator.failure_cause": "told",
+    "curator.gate_end": "raised",
+    "curator.library_use": "shown",
+    "curator.reopen": "events",
+    "curator.replay": "told",
+    "curator.rerun": "unread",
+    "curator.shown_ground": "resolved",
+    "curator.similarity": "structure",
+    "curator.skill_episodes": "reserve",
+    "curator.skill_form": "ports",
+    "curator.unresolved_tasks": "read",
+    "infra.checkpoints": 5,
+    "infra.depth_archive": "integers",
+    "infra.draw_salt": "paired-contrast-1",
+    "inquiry.question": "investigate",
+    "inquiry.repair": "record",
+    "library.final_control": "changed",
+    "library.handed": "pinned",
+    "library.overlaps": "on_request",
+    "library.retrieval": "structured",
+    "outcome.evaluation": "kept",
+    "outcome.kept_program": "last",
+    "proposer.change_rule": "must_come",
+    "proposer.coverage_account": "claims",
+    "proposer.failures_account": "all",
+    "proposer.history_account": "full",
+    "proposer.pacing": "after_repair",
+    "proposer.revision_account": "full",
+    "proposer.scene_account": "full",
+    "proposer.scene_forms": [
+      "aside",
+      "over",
+      "opening",
+      "sight",
+      "at_lift"
+    ],
+    "transfer.adoption": "protected",
+    "transfer.completion": "allowance"
+  }
+}

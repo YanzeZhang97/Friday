@@ -32,16 +32,23 @@ of the host, and it does not say whether a task succeeded or whether an
 event was right. It is a way in: the exports and the records hold the
 detail, and a digest names the control step of everything it tells, so
 that the detail can be looked up where it is needed and nowhere else.
+
+Framework 0.59.3: :func:`write_digests` has the digests of its episodes made side by side, by a few processes
+(:class:`friday_agent.side_by_side.Ahead`), and takes each when its turn comes. A digest is made of one episode's
+record and of nothing else, so the files it writes are the files it wrote; :func:`write_digests_in_turn` is the code
+of 0.59.2, kept to compare with.
 """
 
 from __future__ import annotations
 
+import contextlib
 import json
 import re
-from collections.abc import Mapping, Sequence
+from collections.abc import Callable, Iterator, Mapping, Sequence
 from pathlib import Path
 from typing import Any
 
+from friday_agent import side_by_side
 from friday_agent.providers import public_row
 from friday_agent.recording import PUBLIC_RECORD
 from friday_agent.rows import read_rows
@@ -260,7 +267,8 @@ def _motion(told: Mapping[str, Any]) -> dict[str, Any] | None:
     issued it, whether it was checked at all, and how it ended. ``actions`` (framework 0.21.2): every action that was
     asked, the control steps it sent, how it ended and whether what it sent was a path that planner issued. ``checks``
     (framework 0.23.0): every check of a path a program proposed, with its verdict. Each entry restates named fields of
-    one public row.
+    one public row. An answer about a start the arm was not at (`motion.given_start`, 1.0.1) says so, in ``checks`` and in
+    ``release_checks``, and is counted apart: no path and no release was validated by it.
     """
     validations: list[dict[str, Any]] = []
     for row in told["planner"]:
@@ -291,8 +299,12 @@ def _motion(told: Mapping[str, Any]) -> dict[str, Any] | None:
         for row in told.get("motion") or ()
         if row.get("event") == "motion_execution"
     ]
+
+    def of_a_given_start(row: Mapping[str, Any]) -> dict[str, Any]:
+        return {name: row.get(name) for name in ("start", "start_is_measured", "ok") if name in row} if row.get("start") == "given" else {}
+
     checks = [
-        {"at_step": row.get("step_index"), **{name: row.get(name) for name in ("status", "kind", "targets", "carried", "absent", "waypoints", "duration_s", "hand_travel_m", "max_line_deviation_m", "max_orientation_deviation_deg", "first_infeasible_point", "at_fraction", "at_target") if name in row}}
+        {"at_step": row.get("step_index"), **of_a_given_start(row), **{name: row.get(name) for name in ("status", "kind", "targets", "carried", "absent", "waypoints", "duration_s", "hand_travel_m", "max_line_deviation_m", "max_orientation_deviation_deg", "first_infeasible_point", "at_fraction", "at_target") if name in row}}
         for row in told.get("motion") or ()
         if row.get("event") == "motion_check"
     ]
@@ -304,7 +316,7 @@ def _motion(told: Mapping[str, Any]) -> dict[str, Any] | None:
         if row.get("event") == "action_execution"
     ]
     releases = [
-        {"at_step": row.get("step_index"), **{name: row.get(name) for name in ("status", "phase", "kind", "part", "gap_m", "on_support", "at_opening", "at_descent_point", "first_infeasible_point", "at_fraction", "at_target", "descent_points", "withdrawal_points", "support_contact_at_fraction", "release_window", "opening_from", "clearance_m", "unseen_share", "carried", "support") if name in row}}
+        {"at_step": row.get("step_index"), **of_a_given_start(row), **{name: row.get(name) for name in ("status", "phase", "kind", "part", "gap_m", "on_support", "at_opening", "at_descent_point", "first_infeasible_point", "at_fraction", "at_target", "descent_points", "withdrawal_points", "support_contact_at_fraction", "release_window", "opening_from", "clearance_m", "unseen_share", "carried", "support") if name in row}}
         for row in told.get("motion") or ()
         if row.get("event") == "release_check"
     ]
@@ -321,6 +333,10 @@ def _motion(told: Mapping[str, Any]) -> dict[str, Any] | None:
         for row in rows:
             found[str(row.get(name))] = found.get(str(row.get(name)), 0) + 1
         return dict(sorted(found.items()))
+
+    def by_status(name: str, rows: list[dict[str, Any]]) -> dict[str, dict[str, int]]:
+        asked_there = [row for row in rows if row.get("start") == "given"]
+        return {f"{name}_by_status": counted([row for row in rows if row.get("start") != "given"], "status"), **({f"{name}_from_a_given_start_by_status": counted(asked_there, "status")} if asked_there else {})}
 
     return {
         "validations": validations[: 2 * LISTED],
@@ -353,9 +369,9 @@ def _motion(told: Mapping[str, Any]) -> dict[str, Any] | None:
         # Framework 0.21.2. An episode recorded before it has no such rows and its digest is what it was.
         **({"actions": actions[: 8 * LISTED], "actions_omitted": max(0, len(actions) - 8 * LISTED)} if actions else {}),
         # Framework 0.23.0. An episode in which no path was proposed for a check has no such rows and no such entry.
-        **({"checks": checks[: 4 * LISTED], "checks_by_status": counted(checks, "status")} if checks else {}),
+        **({"checks": checks[: 4 * LISTED], **by_status("checks", checks)} if checks else {}),
         # Framework 0.35.0. An episode in which no release was checked has no such rows and no such entries.
-        **({"release_checks": releases[: 4 * LISTED], "release_checks_by_status": counted(releases, "status")} if releases else {}),
+        **({"release_checks": releases[: 4 * LISTED], **by_status("release_checks", releases)} if releases else {}),
         **({"release_executions": released[: 4 * LISTED]} if released else {}),
     }
 
@@ -502,44 +518,77 @@ def write_digests(
     program, skill model and monitor. ``executed`` names skills: for each,
     ``executed-<skill>.csv`` lists every execution of it in these episodes
     (:func:`executed_rows`), one line each, in the order of the index.
+
+    Framework 0.59.3: the digests are made side by side and each is taken when the turn of its episode comes, so the
+    files are written in the order they were, and an episode that cannot be read stops the writing where it stopped
+    it (the files of the episodes before it are there, its own and the index are not).
     """
+    return _write_digests(directory, sources, executed, _side_by_side)
+
+
+def write_digests_in_turn(
+    directory: Path | str,
+    sources: Mapping[str, Path | str] | Sequence[tuple[str, Path | str]],
+    *,
+    executed: Sequence[str] = (),
+) -> list[str]:
+    """:func:`write_digests` as 0.59.2 ran it: every digest is made where its turn comes, in this process."""
+    return _write_digests(directory, sources, executed, lambda _items: contextlib.nullcontext(evidence_digest))
+
+
+@contextlib.contextmanager
+def _side_by_side(items: Sequence[Any]) -> Iterator[Callable[[Any], dict[str, Any]]]:
+    """The digests of the episodes of ``items``, begun in a few processes; what is given tells the digest of one source when it is asked."""
+    # What can be handed to a process: a record named by its path. Anything else is read where its turn comes, as it was.
+    named = [item[1] for item in items if isinstance(item, tuple) and len(item) == 2 and isinstance(item[1], str | Path)]
+    with side_by_side.Ahead(evidence_digest, named) as ahead:
+        yield lambda source: ahead.of(source) if isinstance(source, str | Path) else evidence_digest(source)
+
+
+def _write_digests(
+    directory: Path | str,
+    sources: Mapping[str, Path | str] | Sequence[tuple[str, Path | str]],
+    executed: Sequence[str],
+    begin: Callable[[Sequence[Any]], contextlib.AbstractContextManager[Callable[[Any], dict[str, Any]]]],
+) -> list[str]:
     if any(type(skill) is not str or _SKILL.fullmatch(skill) is None for skill in executed):
         raise ValueError("a skill whose executions are listed is named by lower-case letters, digits and '_'")
     directory = Path(directory)
     directory.mkdir(parents=True, exist_ok=True)
     items = list(sources.items()) if isinstance(sources, Mapping) else list(sources)
-    lines = [
-        "# The episodes at a glance",
-        "",
-        "Made from the public records of the episodes: one line for each, with the sequences the planner chose, how",
-        "each executed skill was judged, the revisions, how the planner and the episode ended, what the monitor raised",
-        "and asked for, and what the model said of the episode at its end when it gave an account. It restates rows of",
-        "the records. It is not a judgement of the host, and it does not say whether a task succeeded or whether an",
-        "event was right. `<episode>.json` here has the same episode step by step, each entry with its control step;",
-        "the full record of an episode is where you were told the episodes are.",
-        "",
-        "Episodes with the same letter under *bundle* ran the same program, skill model and monitor, unchanged.",
-        "",
-        "| episode | bundle | control steps | ended by | declaration | sequences chosen | executed skills as judged | revisions | the planner ended | events: checks, first to last step | asked at step | own account |",
-        "| --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |",
-    ]
-    written: list[str] = []
-    letters: dict[str, str] = {}
-    listed: list[tuple[str, str, Path]] = []
-    for name, source in items:
-        if not isinstance(name, str) or not name or not all(part.isalnum() for part in name.replace("_", "-").split("-")):
-            raise ValueError("an episode of a digest is named by letters, digits, '-' and '_'")
-        digest = evidence_digest(source)
-        bundle = digest["bundle_hash"]
-        letter = "-" if bundle is None else letters.setdefault(bundle, chr(ord("A") + len(letters)) if len(letters) < 26 else bundle[:8])
-        (directory / f"{name}.json").write_text(json.dumps(digest, indent=1, sort_keys=True) + "\n", encoding="utf-8")
-        written.append(f"{name}.json")
-        lines.append(_line(name, letter, digest))
-        listed.append((name, letter, Path(source)))
-    lines.append("")
-    (directory / INDEX_FILE).write_text("\n".join(lines), encoding="utf-8")
-    written.append(INDEX_FILE)
-    for skill in executed:
-        (directory / f"{EXECUTED_PREFIX}{skill}.csv").write_text(_executed_table(skill, listed), encoding="utf-8")
-        written.append(f"{EXECUTED_PREFIX}{skill}.csv")
-    return written
+    with begin(items) as digest_of:
+        lines = [
+            "# The episodes at a glance",
+            "",
+            "Made from the public records of the episodes: one line for each, with the sequences the planner chose, how",
+            "each executed skill was judged, the revisions, how the planner and the episode ended, what the monitor raised",
+            "and asked for, and what the model said of the episode at its end when it gave an account. It restates rows of",
+            "the records. It is not a judgement of the host, and it does not say whether a task succeeded or whether an",
+            "event was right. `<episode>.json` here has the same episode step by step, each entry with its control step;",
+            "the full record of an episode is where you were told the episodes are.",
+            "",
+            "Episodes with the same letter under *bundle* ran the same program, skill model and monitor, unchanged.",
+            "",
+            "| episode | bundle | control steps | ended by | declaration | sequences chosen | executed skills as judged | revisions | the planner ended | events: checks, first to last step | asked at step | own account |",
+            "| --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |",
+        ]
+        written: list[str] = []
+        letters: dict[str, str] = {}
+        listed: list[tuple[str, str, Path]] = []
+        for name, source in items:
+            if not isinstance(name, str) or not name or not all(part.isalnum() for part in name.replace("_", "-").split("-")):
+                raise ValueError("an episode of a digest is named by letters, digits, '-' and '_'")
+            digest = digest_of(source)
+            bundle = digest["bundle_hash"]
+            letter = "-" if bundle is None else letters.setdefault(bundle, chr(ord("A") + len(letters)) if len(letters) < 26 else bundle[:8])
+            (directory / f"{name}.json").write_text(json.dumps(digest, indent=1, sort_keys=True) + "\n", encoding="utf-8")
+            written.append(f"{name}.json")
+            lines.append(_line(name, letter, digest))
+            listed.append((name, letter, Path(source)))
+        lines.append("")
+        (directory / INDEX_FILE).write_text("\n".join(lines), encoding="utf-8")
+        written.append(INDEX_FILE)
+        for skill in executed:
+            (directory / f"{EXECUTED_PREFIX}{skill}.csv").write_text(_executed_table(skill, listed), encoding="utf-8")
+            written.append(f"{EXECUTED_PREFIX}{skill}.csv")
+        return written

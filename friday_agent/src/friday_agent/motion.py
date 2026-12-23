@@ -45,6 +45,7 @@ from __future__ import annotations
 
 import contextlib
 import dataclasses
+import hashlib
 import json
 import math
 import re
@@ -249,6 +250,69 @@ def verdict(result: PlanResult) -> dict[str, Any]:
     return {"status": "unknown", "kind": kind}
 
 
+_CAUSES = {
+    "goal_ik": "no_goal_configuration", "plan_failed": "no_path_found", "orientation_not_held": "orientation_not_held",
+    "unobserved": "not_observed", "empty_scene": "not_observed", "invalid_request": "invalid_request",
+}
+_CAUSES_BY_END = {"scene_collision": "scene_collision", "self_collision": "self_collision", "joint_limit": "joint_limit", "cspace": "joint_limit"}
+
+
+def cause_of(kind: Any) -> str | None:
+    """The cause of a refusal, or of an answer that is none, in the one vocabulary of the three checks; from its ``kind``.
+
+    None for a kind that names no cause: a planner that said none, a service that gave no answer, and `no_result`, which the
+    planner answers both when it found no joint positions at the goal and when it found some and no way to them.
+    """
+    if not isinstance(kind, str):
+        return None
+    if kind in _CAUSES:
+        return _CAUSES[kind]
+    if kind.startswith("start_"):
+        return "start_not_free"
+    return next((cause for end, cause in _CAUSES_BY_END.items() if kind.endswith(end)), None)
+
+
+ANGLE_STEP, LENGTH_STEP, OPENING_STEP = 1e-4, 1e-4, 0.01  # two requests are the same one when they agree after rounding to this (rad, m, a share)
+NEAR_ANGLE, NEAR_LENGTH = 2e-3, 2e-3  # and nearly the same when no number of theirs is farther apart than this
+
+
+@dataclasses.dataclass(frozen=True)
+class Request:
+    """A request to a tool that checks, as it is compared with another: its form, and its numbers by what they measure."""
+
+    form: str
+    angles: tuple[float, ...] = ()
+    lengths: tuple[float, ...] = ()
+    openings: tuple[float, ...] = ()
+
+    def digest(self) -> str:
+        steps = [[round(value / step) for value in values] for values, step in ((self.angles, ANGLE_STEP), (self.lengths, LENGTH_STEP), (self.openings, OPENING_STEP))]
+        return hashlib.sha256(json.dumps([self.form, *steps]).encode("utf-8")).hexdigest()[:16]
+
+    def near(self, other: Request) -> bool:
+        pairs = ((self.angles, other.angles, NEAR_ANGLE), (self.lengths, other.lengths, NEAR_LENGTH), (self.openings, other.openings, OPENING_STEP))
+        return self.form == other.form and all(len(a) == len(b) and all(abs(x - y) <= step for x, y in zip(a, b, strict=True)) for a, b, step in pairs)
+
+
+def request_of(tool: str, form: Any, *, joints: Sequence[Any] = (), targets: Sequence[Any] = (), things: Mapping[str, Sequence[Thing]] | None = None, openings: Sequence[float] = ()) -> Request:
+    """The request ``tool`` was asked: ``form`` is everything of it that is not a measure; ``joints`` configurations, ``targets``
+    poses and configurations in their order, ``things`` the declared shapes by the name of their argument."""
+    angles, lengths, kinds = [float(value) for configuration in joints for value in np.asarray(configuration, dtype=np.float64).reshape(-1)], [], []
+    for target in targets:
+        if isinstance(target, Pose):
+            lengths += [float(value) for value in target.position]
+            angles += [float(value) for value in target.quaternion_wxyz]
+            kinds.append("pose")
+        else:
+            angles += [float(value) for value in np.asarray(target, dtype=np.float64).reshape(-1)]
+            kinds.append("joints")
+    shapes = {}
+    for name, given in (things or {}).items():
+        shapes[name] = [thing.shape for thing in given]
+        lengths += [value for thing in given for value in (*thing.a, *thing.b, thing.radius)]
+    return Request(form=json.dumps([tool, form, kinds, shapes], sort_keys=True, default=str), angles=tuple(angles), lengths=tuple(lengths), openings=tuple(float(value) for value in openings))
+
+
 class _EmptyScene(Exception):
     """Nothing of the scene is left after the things taken to be absent were left out."""
 
@@ -302,6 +366,9 @@ class MotionProvider(CuRoboProvider):
         self._observed: dict[str, list[float]] | None = None
         self._removed = 0
         self._sent: dict[str, Any] | None = None
+        # The points of the scene of the last request, before the service leaves any out: read for what an answer tells of
+        # them (the option `motion.answers`), never sent.
+        self.scene_points: np.ndarray | None = None
         # A registered fault of the interface for this episode, or None (:mod:`friday_agent.interface_fault`): host-only,
         # set by the host that builds the episode. Without one every request is sent.
         self.fault: Any = None
@@ -359,6 +426,7 @@ class MotionProvider(CuRoboProvider):
             if len(kept) == 0:
                 raise _EmptyScene
             scene = dataclasses.replace(scene, point_cloud=PointCloud(points=kept, frame=scene.point_cloud.frame))
+        self.scene_points = None if scene is None else scene.point_cloud.points
         payload = super()._base_payload(state, context, scene)
         spheres = cover(self._carried)
         if len(spheres):

@@ -35,6 +35,7 @@ from __future__ import annotations
 
 import ast
 import contextlib
+import copy
 import hashlib
 import json
 import os
@@ -45,7 +46,7 @@ from collections.abc import Iterator, Mapping, Sequence
 from pathlib import Path
 from typing import Any
 
-from friday_agent import FRAMEWORK_VERSION, skill_package
+from friday_agent import FRAMEWORK_VERSION, read_once, skill_package
 
 RELEASE_FILE = "release.json"
 PACKAGE_DIR = "package"
@@ -136,7 +137,7 @@ def bound_names_now() -> bool:
     return _BOUND_NAMES
 
 
-def _identity(package_dir: Path | str, roots: Sequence[str]) -> tuple[dict[str, str], list[str], dict[str, Any]]:
+def _identity_anew(package_dir: Path | str, roots: Sequence[str]) -> tuple[dict[str, str], list[str], dict[str, Any]]:
     """What the identity of code of a package covers, from the functions it starts at (``roots``). Static.
 
     Returns the source of every function reached (a function is reached when a function already reached reads its
@@ -225,7 +226,7 @@ def _identity(package_dir: Path | str, roots: Sequence[str]) -> tuple[dict[str, 
     return dict(sorted(reached.items())), sorted(ast.dump(node) for _path, node in counted), told
 
 
-def implementation_sha256(package_dir: Path | str, skill: str) -> str:
+def _implementation_sha256_anew(package_dir: Path | str, skill: str) -> str:
     """The identity of the implementation of one shared skill of a package. Static: nothing is run.
 
     It covers the entry of the skill in the package's ``skill_model.json``, the source of every function of the
@@ -236,12 +237,12 @@ def implementation_sha256(package_dir: Path | str, skill: str) -> str:
     shares no skill of that name.
     """
     entry = skill_package.shared_entries(package_dir)[skill]
-    reached, top, _review = _identity(package_dir, _entry_functions(entry))
+    reached, top, _review = _identity_anew(package_dir, _entry_functions(entry))
     told = {"entry": entry, "functions": reached, "top_level": top}
     return hashlib.sha256(json.dumps(told, sort_keys=True, ensure_ascii=False).encode("utf-8")).hexdigest()
 
 
-def package_functions(package_dir: Path | str) -> dict[str, dict[str, str]]:
+def _package_functions_anew(package_dir: Path | str) -> dict[str, dict[str, str]]:
     """Every function a package defines at the top level of a file, with the file that holds it and that file's digest."""
     found: dict[str, dict[str, str]] = {}
     for file in skill_package.load_package(package_dir).files:
@@ -251,16 +252,16 @@ def package_functions(package_dir: Path | str) -> dict[str, dict[str, str]]:
     return found
 
 
-def function_sha256(package_dir: Path | str, function: str) -> str:
+def _function_sha256_anew(package_dir: Path | str, function: str) -> str:
     """The identity of one function of a package that is no shared skill (framework 0.39.0). Static.
 
     The same rule as for a shared skill, begun at the function itself: its source, the source of every function of
     the package it reaches, and the statements at the top level that count for them. ``KeyError`` when the package
     defines no function of that name.
     """
-    if function not in package_functions(package_dir):
+    if function not in _package_functions_anew(package_dir):
         raise KeyError(function)
-    reached, top, _review = _identity(package_dir, [function])
+    reached, top, _review = _identity_anew(package_dir, [function])
     told = {"function": function, "functions": reached, "top_level": top}
     return hashlib.sha256(json.dumps(told, sort_keys=True, ensure_ascii=False).encode("utf-8")).hexdigest()
 
@@ -297,7 +298,29 @@ def reaches(package_dir: Path | str, name: str) -> list[str]:
 DYNAMIC_NAMES = frozenset({"globals", "locals", "vars", "dir", "eval", "exec", "compile", "getattr", "setattr", "delattr", "__dict__", "__globals__", "__builtins__", "__import__", "__getattribute__", "f_globals", "f_locals"})
 
 
-def named_in(program: str, declaration: Any = None) -> set[str]:
+def _identifiers_in_anew(program: str) -> set[str]:
+    """Every identifier a program's source holds: what it reads, binds, defines or calls, an argument, an attribute, a keyword of a call, an imported name. Static.
+
+    No text is among them (framework 0.53.0). A text that spells a name is a value: a key a program keeps a number
+    under, a word it compares with. It reaches a name only through one of the identifiers of :data:`DYNAMIC_NAMES`,
+    and a source that holds such an identifier is read as reaching everything, by that identifier.
+    """
+    found: set[str] = set()
+    for node in ast.walk(ast.parse(program)):
+        if isinstance(node, ast.Name):
+            found.add(node.id)
+        elif isinstance(node, ast.Attribute):
+            found.add(node.attr)
+        elif isinstance(node, ast.keyword | ast.arg) and node.arg:
+            found.add(node.arg)
+        elif isinstance(node, ast.FunctionDef | ast.AsyncFunctionDef | ast.ClassDef):
+            found.add(node.name)
+        elif isinstance(node, ast.alias):
+            found |= {node.name.split(".")[0], *([node.asname] if node.asname else [])}
+    return found
+
+
+def _named_in_anew(program: str, declaration: Any = None) -> set[str]:
     """Every name a program's source holds, however it uses it, and every text of its declaration. Static.
 
     An identifier that is read, bound, defined or called, an argument, an attribute, a keyword of a call, and a text that could be a name.
@@ -334,20 +357,24 @@ def named_in(program: str, declaration: Any = None) -> set[str]:
     return found
 
 
-def may_take(package_dir: Path | str, program: str, declaration: Any = None) -> dict[str, str]:
+def _may_take_anew(package_dir: Path | str, program: str, declaration: Any = None) -> dict[str, str]:
     """What a program may take from a package, by name, each with the identity of its code in that package (framework 0.44.0). Static, and on the safe side.
 
     A function or a shared skill of the package is taken when the program's source or its declaration names it
     (:func:`named_in`), whether or not a call by that name is found; its identity covers what it reaches inside
     the package (:func:`entry_identity`). A name the package binds at the top level of a file to something else is
-    taken the same way, with the statements that bind it. A source that holds one of :data:`DYNAMIC_NAMES` may reach
-    any of them, and takes them all. A statement at the top level of a file that is neither a function nor an
+    taken the same way, with the statements that bind it. A source that holds one of :data:`DYNAMIC_NAMES` as an
+    identifier (:func:`identifiers_in`) may reach any of them, and takes them all. Framework 0.53.0: a text that
+    spells such a name is no use of it. 0.44.0 read the texts too, so a program that keeps a value under a key
+    spelled like one of them was read as taking every name of the library, every addition to the library stood as a
+    change behind that program, and none of its runs made a start eligible afterwards. A text that spells a name of
+    the package still takes that name, as before. A statement at the top level of a file that is neither a function nor an
     assignment of a literal runs when the package is loaded, whoever names what: all such statements count, under
     one key. Two packages in which this is the same put the same code behind the program; an addition that the
     program does not name leaves it as it was. What is not here the program cannot reach by a name.
     """
-    names = named_in(program, declaration)
-    functions, shared = package_functions(package_dir), skill_package.shared_entries(package_dir)
+    names = _named_in_anew(program, declaration)
+    functions, shared = _package_functions_anew(package_dir), skill_package.shared_entries(package_dir)
     bound: dict[str, list[str]] = {}
     at_load: list[str] = []
     for file in skill_package.load_package(package_dir).files:
@@ -360,9 +387,9 @@ def may_take(package_dir: Path | str, program: str, declaration: Any = None) -> 
                 plain = {item.id for item in ast.walk(node) if isinstance(item, ast.Name) and isinstance(item.ctx, ast.Store)} | ({node.name} if isinstance(node, ast.AsyncFunctionDef | ast.ClassDef) else set())
             for name in plain:
                 bound.setdefault(name, []).append(ast.dump(node))
-    everything = bool(names & DYNAMIC_NAMES)
+    everything = bool(_identifiers_in_anew(program) & DYNAMIC_NAMES)
     digest = lambda dumped: hashlib.sha256(json.dumps(dumped, ensure_ascii=False).encode("utf-8")).hexdigest()  # noqa: E731
-    told = {name: entry_identity(package_dir, name) for name in sorted({*functions, *shared}) if everything or name in names}
+    told = {name: _entry_identity_anew(package_dir, name) for name in sorted({*functions, *shared}) if everything or name in names}
     told.update({f"{name} (a name the package binds)": digest(dumped) for name, dumped in sorted(bound.items()) if (everything or name in names) and name not in told})
     if at_load:
         told["(statements that run when the package is loaded)"] = digest(sorted(at_load))
@@ -381,6 +408,315 @@ def same_code(first_dir: Path | str, second_dir: Path | str) -> bool:
     first, second = (skill_package.load_package(directory) for directory in (first_dir, second_dir))
     code = [{file.path: hashlib.sha256(file.text.encode("utf-8")).hexdigest() for file in package.files} for package in (first, second)]
     return code[0] == code[1] and skill_package.shared_entries(first_dir) == skill_package.shared_entries(second_dir)
+
+
+# ----------------------------------------------------------------------------------- the same readings, each file read once (framework 0.59.2)
+# The functions above whose names end in ``_anew`` are the rule as 0.39.0 to 0.53.0 wrote it: each loads the package and parses its files when it is
+# called. They stay as they are, and they are what the functions below are held to. A step of the host asks them thousands of times about the
+# same few packages (0.59.1, one workspace of a Curator at the fifteenth task of a campaign: 13,141 loads of a package and 26,790 parsings of
+# the library's file, 484 of the step's 873 seconds). Below, a package is loaded once while its directory stands as it was read
+# (:mod:`friday_agent.read_once`), a file is parsed once for the bytes it holds, and what was computed of a package is kept under the paths and
+# the digests of its files, in their order, with the rule of the identity it was computed under. Every public function returns what its
+# ``_anew`` twin returns and raises what it raises; with ``FRIDAY_READ_ONCE=0`` the twin itself runs, and with ``FRIDAY_READ_ONCE=check`` both
+# run and a difference is an error. Nothing is kept between two processes.
+
+
+class _Top:
+    """One statement at the top level of a file of a package, with what the readings of this module take of it. It is told from every other by itself, as a node of a syntax tree is."""
+
+    __slots__ = ("function", "_dump", "_node", "names", "ids", "plain", "lineno", "binds")
+
+    def __init__(self, node: ast.stmt) -> None:
+        self.function: str | None = node.name if isinstance(node, ast.FunctionDef) else None
+        # The statement written out (``ast.dump``). One that cannot be written out (an expression nested deeper than the interpreter follows)
+        # is kept as it is, and asking for it raises what writing it out raises, where the rule as it was written would have raised it.
+        self._node: ast.stmt | None = None
+        try:
+            self._dump: str | None = ast.dump(node)
+        except Exception:  # noqa: BLE001
+            self._dump, self._node = None, node
+        walked = [item.id for item in ast.walk(node) if isinstance(item, ast.Name)]
+        self.names: frozenset[str] = frozenset(walked)                 # :func:`_names`
+        self.ids: tuple[str, ...] = tuple(walked)                       # the same, in the order a walk of the node meets them
+        self.lineno: int = node.lineno
+        self.plain: frozenset[str] | None = None
+        self.binds: frozenset[str] = frozenset()
+        if self.function is None:
+            plain = _plain(node)
+            self.plain = None if plain is None else frozenset(plain)
+            # What :func:`may_take` reads a statement that is no assignment of a literal as binding.
+            self.binds = frozenset({item.id for item in ast.walk(node) if isinstance(item, ast.Name) and isinstance(item.ctx, ast.Store)} | ({node.name} if isinstance(node, ast.AsyncFunctionDef | ast.ClassDef) else set()))
+
+    @property
+    def dump(self) -> str:
+        return self._dump if self._dump is not None else ast.dump(self._node)  # type: ignore[arg-type]
+
+
+class _Static:
+    """What is read of the files of one package without running anything: its functions, where each is defined, its other statements, and what was computed from them."""
+
+    def __init__(self, package: skill_package.Package) -> None:
+        self.functions: dict[str, _Top] = {}
+        self.where: dict[str, str] = {}
+        self.file_sha256: dict[str, str] = {file.path: file.sha256 for file in package.files}
+        self.statements: dict[str, list[_Top]] = {}
+        for file in package.files:
+            self.statements[file.path] = []
+            for top in _tops(file):
+                if top.function is not None:
+                    if top.function not in self.functions:
+                        self.functions[top.function], self.where[top.function] = top, file.path
+                else:
+                    self.statements[file.path].append(top)
+        self.identities: dict[tuple[Any, ...], tuple[dict[str, str], list[str], dict[str, Any]]] = {}
+        self.digests: dict[tuple[Any, ...], str] = {}
+
+    def identity(self, roots: Sequence[str]) -> tuple[dict[str, str], list[str], dict[str, Any]]:
+        """:func:`_identity_anew`, of the statements as they were read once. The steps are the same, in the same order."""
+        key = (tuple(roots), _OWN_LITERALS, _BOUND_NAMES)
+        if key not in self.identities:
+            self.identities[key] = self._identity(roots)
+        reached, top, told = self.identities[key]
+        return dict(reached), list(top), copy.deepcopy(told)
+
+    def _identity(self, roots: Sequence[str]) -> tuple[dict[str, str], list[str], dict[str, Any]]:
+        functions, where, statements = self.functions, self.where, self.statements
+        reached: dict[str, str] = {}
+
+        def reach(names: Sequence[str]) -> None:
+            waiting = [name for name in names if name in functions]
+            while waiting:
+                name = waiting.pop()
+                if name in reached:
+                    continue
+                reached[name] = functions[name].dump
+                waiting += [item for item in functions[name].ids if item in functions and item not in reached]
+
+        reach(roots)
+        weighed = (lambda node: bool(node.plain)) if _OWN_LITERALS == "named" else (lambda node: False)
+        through: set[str] = set()
+        while True:
+            home = {where[name] for name in reached}
+            counted: list[tuple[str, _Top]] = [(path, node) for path, nodes in statements.items() if path in home for node in nodes if not weighed(node)]
+            needed: set[str] = set()
+            for name in reached:
+                needed |= functions[name].names
+            for _path, node in counted:
+                needed |= node.names
+            review: list[dict[str, Any]] = []
+            left = [(path, node) for path, nodes in statements.items() for node in nodes if path not in home or weighed(node)]
+            changed = True
+            while changed:
+                changed = False
+                for item in list(left):
+                    path, node = item
+                    bound = node.plain
+                    if bound is not None and not (bound & needed):
+                        continue
+                    if path not in home:
+                        review.append({"file": path, "line": node.lineno, "kind": "uncertain" if bound is None else "depends_on",
+                                       "why": "a statement that is not an assignment of a literal to names: what it does to the rest of the package is not read" if bound is None
+                                       else f"it binds {', '.join(sorted(bound & needed))}, which the code reached names"})
+                    left.remove(item)
+                    counted.append(item)
+                    needed |= node.names
+                    changed = True
+            more = sorted({name for _path, node in counted for name in node.names if name in functions and name not in reached}) if _BOUND_NAMES else []
+            if not more:
+                break
+            through |= set(more)
+            reach(more)
+        told = {
+            "files_with_a_function_reached": sorted(home), "files_with_none": sorted(set(statements) - home),
+            "statements_counted": len(counted), "statements_left_out": len(left), "left_out_by_file": {path: sum(1 for other, _node in left if other == path) for path in sorted(set(statements) - home)},
+            **({"rule_for_literals_of_a_function_s_own_file": "named", "left_out_of_files_with_a_function_reached": {path: sum(1 for other, _node in left if other == path) for path in sorted(home) if any(other == path for other, _node in left)}} if _OWN_LITERALS == "named" else {}),
+            "counted_from_files_with_no_function_reached": sorted(review, key=lambda item: (item["file"], item["line"])),
+            "functions_named_by_a_counted_statement_and_not_reached": sorted({name for _path, node in counted for name in node.names if name in functions and name not in reached}),
+            **({"functions_reached_through_a_counted_statement": sorted(through)} if _BOUND_NAMES else {}),
+        }
+        return dict(sorted(reached.items())), sorted(node.dump for _path, node in counted), told
+
+
+_PACKAGES = read_once.Kept()                                # by the directory of a package: the package as :func:`friday_agent.skill_package.load_package` read it
+_TOPS: dict[str, list[_Top]] = {}                           # by the digest of a file's bytes: its statements at the top level
+_STATICS: dict[tuple[tuple[str, str], ...], _Static] = {}   # by the files of a package, each by its path and its digest, in their order
+_SOURCES: dict[str, tuple[frozenset[str], frozenset[str]]] = {}   # by the digest of a program's source: what :func:`named_in` and :func:`identifiers_in` find in it
+
+
+def _tops(file: skill_package.PackageFile) -> list[_Top]:
+    if file.sha256 not in _TOPS:
+        _TOPS[file.sha256] = [_Top(node) for node in ast.parse(file.text).body]
+    return _TOPS[file.sha256]
+
+
+def _static(package_dir: Path | str) -> _Static:
+    """The package of a directory, loaded as :func:`friday_agent.skill_package.load_package` loads it (and refused as it refuses it), with what is read of its files."""
+    directory = os.fspath(package_dir)
+    package = _PACKAGES.get(directory, lambda: read_once.directory_signature(directory), lambda: skill_package.load_package(directory))
+    key = tuple((file.path, file.sha256) for file in package.files)
+    if key not in _STATICS:
+        _STATICS[key] = _Static(package)
+    return _STATICS[key]
+
+
+def _held(what: str, once: Any, anew: Any) -> Any:
+    if once != anew:
+        raise read_once.Stale(f"{what}: what was computed from files read once is not what the rule computes when it reads them anew")
+    return once
+
+
+def _identity(package_dir: Path | str, roots: Sequence[str]) -> tuple[dict[str, str], list[str], dict[str, Any]]:
+    """What the identity of code of a package covers, from the functions it starts at (:func:`_identity_anew`, which says the rule)."""
+    if read_once.OFF:
+        return _identity_anew(package_dir, roots)
+    told = _static(package_dir).identity(roots)
+    return _held("_identity", told, _identity_anew(package_dir, roots)) if read_once.CHECK else told
+
+
+def implementation_sha256(package_dir: Path | str, skill: str) -> str:
+    """The identity of the implementation of one shared skill of a package. Static: nothing is run.
+
+    It covers the entry of the skill in the package's ``skill_model.json``, the source of every function of the
+    package reached from the functions the entry names (a function is reached when a function already reached reads
+    its name), and the statements at the top level of the package that are not functions and that the skill depends
+    on or may depend on (:func:`_identity_anew`: all of them in a file that holds a function reached, so that a
+    changed constant is a changed implementation). Comments and layout are not part of it. ``KeyError`` when the
+    package shares no skill of that name.
+    """
+    if read_once.OFF:
+        return _implementation_sha256_anew(package_dir, skill)
+    entry = skill_package.shared_entries(package_dir)[skill]
+    roots = _entry_functions(entry)       # before the package is loaded, as the rule has it: what an entry that cannot be read raises comes first
+    static = _static(package_dir)
+    key = ("implementation", json.dumps(entry, sort_keys=True, ensure_ascii=False), _OWN_LITERALS, _BOUND_NAMES)
+    if key not in static.digests:
+        reached, top, _review = static.identity(roots)
+        told = {"entry": entry, "functions": reached, "top_level": top}
+        static.digests[key] = hashlib.sha256(json.dumps(told, sort_keys=True, ensure_ascii=False).encode("utf-8")).hexdigest()
+    return _held("implementation_sha256", static.digests[key], _implementation_sha256_anew(package_dir, skill)) if read_once.CHECK else static.digests[key]
+
+
+def package_functions(package_dir: Path | str) -> dict[str, dict[str, str]]:
+    """Every function a package defines at the top level of a file, with the file that holds it and that file's digest."""
+    if read_once.OFF:
+        return _package_functions_anew(package_dir)
+    static = _static(package_dir)
+    found = {name: {"file": static.where[name], "file_sha256": static.file_sha256[static.where[name]]} for name in static.functions}
+    return _held("package_functions", found, _package_functions_anew(package_dir)) if read_once.CHECK else found
+
+
+def function_sha256(package_dir: Path | str, function: str) -> str:
+    """The identity of one function of a package that is no shared skill (framework 0.39.0). Static.
+
+    The same rule as for a shared skill, begun at the function itself: its source, the source of every function of
+    the package it reaches, and the statements at the top level that count for them. ``KeyError`` when the package
+    defines no function of that name.
+    """
+    if read_once.OFF:
+        return _function_sha256_anew(package_dir, function)
+    static = _static(package_dir)
+    if function not in static.functions:
+        raise KeyError(function)
+    key = ("function", function, _OWN_LITERALS, _BOUND_NAMES)
+    if key not in static.digests:
+        reached, top, _review = static.identity([function])
+        told = {"function": function, "functions": reached, "top_level": top}
+        static.digests[key] = hashlib.sha256(json.dumps(told, sort_keys=True, ensure_ascii=False).encode("utf-8")).hexdigest()
+    return _held("function_sha256", static.digests[key], _function_sha256_anew(package_dir, function)) if read_once.CHECK else static.digests[key]
+
+
+def _source(program: str) -> tuple[frozenset[str], frozenset[str]]:
+    """What :func:`_named_in_anew` (without a declaration) and :func:`_identifiers_in_anew` find in a program's source, by the digest of the source."""
+    key = hashlib.sha256(program.encode("utf-8", "surrogatepass")).hexdigest()
+    if key not in _SOURCES:
+        _SOURCES[key] = (frozenset(_named_in_anew(program)), frozenset(_identifiers_in_anew(program)))
+    return _SOURCES[key]
+
+
+def identifiers_in(program: str) -> set[str]:
+    """Every identifier a program's source holds: what it reads, binds, defines or calls, an argument, an attribute, a keyword of a call, an imported name. Static.
+
+    No text is among them (framework 0.53.0). A text that spells a name is a value: a key a program keeps a number
+    under, a word it compares with. It reaches a name only through one of the identifiers of :data:`DYNAMIC_NAMES`,
+    and a source that holds such an identifier is read as reaching everything, by that identifier.
+    """
+    if read_once.OFF or not isinstance(program, str):
+        return _identifiers_in_anew(program)
+    found = set(_source(program)[1])
+    return _held("identifiers_in", found, _identifiers_in_anew(program)) if read_once.CHECK else found
+
+
+def named_in(program: str, declaration: Any = None) -> set[str]:
+    """Every name a program's source holds, however it uses it, and every text of its declaration. Static.
+
+    An identifier that is read, bound, defined or called, an argument, an attribute, a keyword of a call, and a text that could be a name.
+    A function that is reached through another name (``check = f`` and then ``check(x)``), kept in a list, passed on
+    or looked up by a text is named somewhere in the source that does so: this reads names, and no call.
+    """
+    if read_once.OFF or not isinstance(program, str):
+        return _named_in_anew(program, declaration)
+    found = set(_source(program)[0])
+
+    def texts(value: Any) -> None:
+        if isinstance(value, str):
+            found.add(value)
+        elif isinstance(value, Mapping):
+            for key, item in value.items():
+                texts(key)
+                texts(item)
+        elif isinstance(value, list | tuple):
+            for item in value:
+                texts(item)
+
+    texts(declaration)
+    return _held("named_in", found, _named_in_anew(program, declaration)) if read_once.CHECK else found
+
+
+def _entry_identity_anew(package_dir: Path | str, name: str) -> str:
+    if name in skill_package.shared_entries(package_dir):
+        return _implementation_sha256_anew(package_dir, name)
+    return _function_sha256_anew(package_dir, name)
+
+
+def may_take(package_dir: Path | str, program: str, declaration: Any = None) -> dict[str, str]:
+    """What a program may take from a package, by name, each with the identity of its code in that package (framework 0.44.0). Static, and on the safe side.
+
+    A function or a shared skill of the package is taken when the program's source or its declaration names it
+    (:func:`named_in`), whether or not a call by that name is found; its identity covers what it reaches inside
+    the package (:func:`entry_identity`). A name the package binds at the top level of a file to something else is
+    taken the same way, with the statements that bind it. A source that holds one of :data:`DYNAMIC_NAMES` as an
+    identifier (:func:`identifiers_in`) may reach any of them, and takes them all. Framework 0.53.0: a text that
+    spells such a name is no use of it. 0.44.0 read the texts too, so a program that keeps a value under a key
+    spelled like one of them was read as taking every name of the library, every addition to the library stood as a
+    change behind that program, and none of its runs made a start eligible afterwards. A text that spells a name of
+    the package still takes that name, as before. A statement at the top level of a file that is neither a function nor an
+    assignment of a literal runs when the package is loaded, whoever names what: all such statements count, under
+    one key. Two packages in which this is the same put the same code behind the program; an addition that the
+    program does not name leaves it as it was. What is not here the program cannot reach by a name.
+    (:func:`_may_take_anew` is the rule as it was written; this reads the package once.)
+    """
+    if read_once.OFF or not isinstance(program, str):
+        return _may_take_anew(package_dir, program, declaration)
+    names = named_in(program, declaration)
+    functions, shared = package_functions(package_dir), skill_package.shared_entries(package_dir)
+    static = _static(package_dir)
+    bound: dict[str, list[str]] = {}
+    at_load: list[str] = []
+    for nodes in static.statements.values():
+        for node in nodes:
+            plain = node.plain
+            if plain is None:
+                at_load.append(node.dump)
+                plain = node.binds
+            for name in plain:
+                bound.setdefault(name, []).append(node.dump)
+    everything = bool(identifiers_in(program) & DYNAMIC_NAMES)
+    digest = lambda dumped: hashlib.sha256(json.dumps(dumped, ensure_ascii=False).encode("utf-8")).hexdigest()  # noqa: E731
+    told = {name: entry_identity(package_dir, name) for name in sorted({*functions, *shared}) if everything or name in names}
+    told.update({f"{name} (a name the package binds)": digest(dumped) for name, dumped in sorted(bound.items()) if (everything or name in names) and name not in told})
+    if at_load:
+        told["(statements that run when the package is loaded)"] = digest(sorted(at_load))
+    return _held("may_take", told, _may_take_anew(package_dir, program, declaration)) if read_once.CHECK else told
 
 
 # ----------------------------------------------------------------------------------- the trace of one record

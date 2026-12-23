@@ -1,0 +1,8 @@
+{
+ "epsilon_q": 0.002,
+ "joint": "wooden_cabinet_1_middle_level",
+ "sign": -1,
+ "source": "Agent A, 2026-11-13, before the first development reset. Joint: slide joint middle_level of the cabinet asset (LIBERO-PRO 47aaa80, wooden_cabinet.xml), named in the compiled model with the object's name as prefix, as the smoke's joint table shows for the microwave; to be confirmed against the joint table of the first drawer reset. Sign: the asset's open range is negative, so opening is a decreasing joint value. epsilon_q 0.002 m of net change within the window and window_steps 20 (one second of simulated time at 20 Hz) are Agent A's provisional choices (D21), not measured values and not a completion threshold; the user may replace them before the first monitored episode, as a new version.",
+ "unit": "m",
+ "window_steps": 20
+}

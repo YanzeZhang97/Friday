@@ -8,7 +8,42 @@ deploy/friday help
 ```
 
 Nothing here changes the framework, the evaluator or what a role is told. The deployment layer is this
-folder. `friday_agent/src` is the source of the newest frozen version of the framework (0.47.0); round 40
+folder. `friday_agent/src` is the source of the newest version of the framework (0.59.4, which adds to what a session of the
+Curator is told when it corrects a refused hand-over, under a term a registration has to hold, and changes nothing else
+(`friday_agent/README.md`, "What a Curator is told when it corrects a refused hand-over"); `pins/pins.env` holds its
+fingerprint, and no campaign goes on under it or is given its term before the user's word
+(`operator/framework-switch/README-0.59.4.md`); 0.59.3, which changes how long an episode
+takes to record and how long the host takes to prepare a workspace, and nothing else (`friday_agent/README.md`, "How long an
+episode takes to record and a workspace to prepare"); 0.59.2, which changes how long the steps of the
+host take and nothing else (`friday_agent/README.md`, "How long the host takes"); 0.59.1, an operational correction of how the
+runs of the recheck of a revised candidate are launched (`deploy/CAMPAIGN.md`, "When a campaign goes on under a later version");
+0.59.0, under which a host that runs a
+grasp-proposal service names it and every episode is given its provider (`deploy/CAMPAIGN.md`, "The grasp-proposal service");
+0.58.0, under which a sequence carries
+`function_scopes` to its cycles, a comparison may name what the library holds already (`shared_already: true`), a look settles
+a question on what it read of every skill the question concerns and an open question is kept (`look_evidence: true`), and an
+addendum may raise what a session may use for the tasks registered after it; 0.57.0, under which a Curator chooses by a
+fixed rule which earlier decisions it looks at again, behind the registered term `selective_review: true`, which goes with
+`evidence_across_tasks: true`; 0.56.0, which opens a Curator's decision
+about a skill of a task's own again on what another task's own skill showed since, behind the registered term
+`evidence_across_tasks: true`, and tells reuse three ways from the raw records of the runs: component reuse, direct planner
+reuse, and effect and quality; 0.55.0, which lets campaigns run side by
+side on one list of tasks from several suites: `libero_10` and `libero_goal` are pools, several suites joined by `+` are one
+pool whose task numbers say their suite, `task_list` names the tasks of a sequence and the first one, a campaign may keep its
+sessions in a directory of its own beside a shared login, and a frozen bundle is checked on SafeLIBERO by a plan of its own;
+0.54.0, which puts a draft of the four
+files of a hand-over into the `/work/out` of the session that prepares a task, behind `actor_harness: 11`, and can give
+that session a starter of the operator's that is no part of the library, behind `actor_starter: 1`; 0.53.0, which has a Curator compare
+skills of two tasks part by part and gives it one account of what its round verified, behind the registered term
+`whole_skills: true`, and corrects for every cycle which starts of an earlier task are eligible; 0.52.0, which gives a
+Proposer the history of the campaign's questions, an account of how the host realises a scene and one change during an
+episode, behind the registered term `proposer_harness: 2`; 0.51.1, which is 0.51.0 with an
+operational correction of the role launcher: what the model client leaves beside a session's transcript goes to the
+host with it; and 0.51.0: a campaign of its
+own, counted by a stated rule, with a Curator that may keep the library after a verification, and may say with its
+one repair that the library is kept if the repair still fails; the host carries the candidates and the ranking of a
+round forward, and a refused hand-over of the Curator or of the Proposer is corrected by the role's next session:
+`CAMPAIGN.md`); round 40
 ran on 0.46.1 (commit `886f7f9`), which is kept as a frozen copy beside it ("Framework versions and frozen
 bundles" below says which versions are registered and how a tree is checked against its own).
 
@@ -197,8 +232,26 @@ reference <version>: PASS
    `--must-not-contain PATH` also fails when anything of the installation resolves to that path
    (used at UIC to show independence of the checkout round 40 ran on).
 2. `suite`: `python -m pytest -q` in the tree, in a cleared environment with the libero
-   environment's interpreter. Framework 0.47.0: 5318 passed, 1 skipped. Framework 0.46.1: 5292
-   passed, 1 skipped. The skipped test needs the model client (`claude`) on the path and passes
+   environment's interpreter. Framework 0.54.0 changes what the session that prepares a task starts from, behind two terms a
+   registration names. The unit tests were run for it (`tests/unit`: 5300 passed, 1 skipped), `accept-campaign --part start`
+   walks both terms through the entry point, `accept-loop` walks version 11 of the Actor's harness, and `accept-campaign --part
+   skills` walks a campaign of version 10; the contract tests and the other parts of `accept-campaign` were not run again.
+   Framework 0.53.0 changes what a Curator hands over and is given, behind a term a registration
+   names, and one reading of a program for every cycle; the suite was not run again for it (the same instruction of the user,
+   quoted below): the tests of the changed paths pass (`tests/unit/test_skill_account.py`, `test_shared_calls.py`,
+   `test_library.py`, `test_cycle_four.py`, `test_kept_back.py`, `test_cycle_five_host.py`, `test_cycle_five.py`,
+   `test_sequence.py`, `test_learning_cycle.py`, `test_cycle_host.py`, `test_consolidation.py`, `test_function_entries.py`,
+   `test_neutral_materials.py`, `test_question_history.py`: 322 passed), `accept-campaign --part skills` walks the term through
+   the entry point, and `accept-loop` and `accept-campaign --part keeping` walk a cycle with and without it.
+   Framework 0.52.0 changes what a Proposer is given and how a scene is realised, behind a term a
+   registration names, and the suite was not run again for it (the same instruction of the user, quoted next): the tests of the
+   changed paths pass (`tests/unit/test_question_history.py`, `test_cycle_five.py`, `test_cycle_five_host.py`,
+   `test_learning_cycle.py`, `test_sequence.py`, `test_cycle_host.py`: 197 passed), and `accept-loop` walks the term through the
+   entry point. Framework 0.51.1 changes the role launcher only, and the suite was not run again for it (the user,
+   2026-12-11: "Exercise the changed paths through their normal entry points and reuse prior acceptance evidence for unchanged
+   behavior. A full-suite rerun is unnecessary."): the tests of the launcher and of the rehearsal that calls its probe
+   (`tests/unit/test_roles.py`, `tests/unit/test_rehearsal.py`) pass. Framework 0.51.0: 5388 passed (with the model client on the path of the settings, so none skipped). Framework 0.50.0: 5375 passed, 1 skipped. Framework 0.49.0: 5369 passed, 1 skipped. Framework 0.48.0: 5355 passed, 1 skipped. Framework 0.47.0: 5318 passed,
+   1 skipped. Framework 0.46.1: 5292 passed, 1 skipped. The skipped test needs the model client (`claude`) on the path and passes
    when `FRIDAY_EXTRA_PATH` names its directory. One more test is skipped when ASPIRE is not at
    its default place beside the clone: `tests/unit/test_release.py` compares the framework's copy
    of the arm with cuRobo's files at `../ASPIRE-v1`. The doctor makes that comparison wherever
@@ -300,7 +353,23 @@ deployment:
 | Version | Commit | Fingerprint (`PIN_FRAMEWORK_CODE_HASH_<version>`) | What is frozen under it |
 |---|---|---|---|
 | 0.46.1 | `886f7f9` | `156707ac87d0542ae83973edceb0fce84be90971a13944491ed6b33ea27a195a` | round 40; the reference episode |
-| 0.47.0 | the commit that registers it | `7475f98195fd34082de20c2e5f5271d4adaf72f83033d313007023e44ddd4dac` | nothing yet (2026-12-09) |
+| 0.47.0 | `d02c52f` | `7475f98195fd34082de20c2e5f5271d4adaf72f83033d313007023e44ddd4dac` | nothing yet (2026-12-09) |
+| 0.48.0 | `1ac9701` | `67cc3a61e9d3b3c725d3ae2e66a4f55c160e442fe3e2861eb26c24edff710779` | nothing yet; accepted by the user as the baseline that passed on GCP, and kept as a frozen copy (2026-12-10) |
+| 0.49.0 | `7d05446` | `f14a2499a0ca62f138bd6ae9b4c0cb6bfb5af8daba72b8429a480bd2067ee058` | nothing yet; accepted by the user and kept as a frozen copy (2026-12-10) |
+| 0.50.0 | `fa21e70` | `d3a41e4de0692f7a24a4e35cead51c60089a8ae74b56c25ff21c2cdbf2b851c2` | the first task of the five-task campaign `libero90-5-tasks` of Round 41 on GCP, which was closed after that task (2026-12-10; `CAMPAIGN.md`, "What a round froze is carried forward, and a refused hand-over is corrected") |
+| 0.51.0 | `1a30ec0` | `57ea22fd7725956430fc6ab09a5691bf7f1e05f188e5d477846e4ab6407bf524` | the three-task campaign `libero90-3-tasks` of Round 41 on GCP, run to its close (2026-12-10/11); its baseline is the tag `gcp-round-1-harness` (`operator/gcp-round-1/`) |
+| 0.51.1 | `3a6ee7f` | `59447d74c2d75eadc2636fef39a3d7abe2ada221ad1d42ce541833babcc53dca` | nothing yet (2026-12-11); operational: the role launcher takes what the client leaves beside a transcript |
+| 0.52.0 | `0881164` | `e563b2a9d3abeb8bb959b004e6ed530f276483d70e9bc986751304faca22b648` | nothing yet (2026-12-11); `proposer_harness: 2`: the history of the questions, placements by outline, a change during an episode. It waits for the user's review; no frozen copy is made before it |
+| 0.53.0 | `7338a61` | `b48a7a58236a2b9d49906727b1d6233d7e20cf89d43e08adc5072109fe21defa` | nothing yet (2026-12-11); `whole_skills: true`: skills of two tasks compared part by part, one account of what a round verified; and, for every cycle, a text that spells a name is no use of it. It waits for the user's review; no frozen copy is made before it |
+| 0.54.0 | the commit that registers it | `e0881d1543ffb06eda24df2b1b02d6ed8fb3571e400902bc42d143462b86ad1f` | nothing yet (2026-12-11); `actor_harness: 11`: a draft of the four files in the `/work/out` of the session that prepares a task; `actor_starter: 1`: the operator's starter beside the library, recorded apart from it (no function of it has run on the simulator). It waits for the user's review; no frozen copy is made before it |
+| 0.55.0 | the commit that registers it | `694918ab01c6c93d35257e3a2c7f28edf2dc7f829bf54c46322df1e8cb5d3cf8` | the three-arm experiment of 2026-12-12 (`deploy/operator/exp5`): pools `libero_10`, `libero_goal` and their union (`libero_10+libero_goal`, task number = 1000 x the suite's place + the benchmark's id); `task_list` (a listed sequence with its first task, `count_by: task_ids`); a campaign's own session directory beside a shared login (`login-directory`); SafeLIBERO plans (`ssp|sob|sgo|slo-<i|ii>-NN`) for the check of a frozen bundle. A read-only copy is made for each arm from the commit |
+| 0.56.0 | the commit that registers it | `5fe426543f61e852613f324ca0c21299f76ee7483dddccd3a517d65a02b2b175` | no campaign yet (2026-12-14); `evidence_across_tasks: true`: a Curator's decision about a skill of a task's own is open again on what another task's own skill showed since, whatever it is called, and `local_skills.md` sets the skills of every task side by side (the host names no pair, no candidate and no conclusion); `campaign addendum write "WHAT" --term evidence_across_tasks` gives the term to a sequence that is open; `campaign step reuse_account DIR` writes the account of reuse (component reuse, direct planner reuse, effect and quality) outside every workspace. It was walked on a copy of one arm's archive at an earlier checkpoint, at another path; a read-only copy is made from the commit when the user has it committed |
+| 0.57.0 | the commit that registers it | `c4ac2ad19963b39e852792d20a6645487b83132bcdfdb1389ecec30c396ddabc` | no campaign yet (2026-12-14); `selective_review: true`, which goes with `evidence_across_tasks: true`: which earlier decisions a Curator looks at again is its own choice, by a fixed rule. It answers for the skills that await a decision as before, is given what is new once (`local_skills.md`), the earlier decisions with their reasons as an archive to search (`decisions/`) and what it has left while it runs (`balance.md`), and hands over the questions it raised and the looks it took (`reconsideration`); a decision no completed look names stands as it was (the host compares no two skills and names no pair and no candidate); `campaign addendum write "WHAT" --term evidence_across_tasks --term selective_review` gives both terms to a sequence that is open. It was walked on a copy of one arm's archive at an earlier checkpoint, at another path; a read-only copy is made from the commit when the user has it committed |
+| 0.58.0 | the commit that registers it | `5d9e5215d678efde706ee94f5119bd05dbcdaa26d3e3136c637121f623dfd0e5` | no campaign yet (2026-12-14); three switches a sequence carries to every cycle: `function_scopes: true` (of 0.42.3, which no campaign could set), `shared_already: true` (goes with `whole_skills: true`: a comparison that decides `smaller_part` may name a component the library holds, for which nothing is put forward and the host records what its record of calls shows), `look_evidence: true` (goes with `selective_review: true` and `function_scopes: true`: a look settles a question on what it read of every skill the question concerns, a question no look settled is kept for a later session, the index names the conditions a declaration states); `campaign addendum write "WHAT" --term function_scopes --term shared_already --term look_evidence` gives them to a sequence that is open, and `--limits FILE` raises what a session may use and how many a task may open for the tasks registered after it; `campaign forecast` reads what a campaign used against those numbers (deploy/CAMPAIGN.md, "The forecast, and what can be raised"). CPU acceptance: `accept-campaign --part evidence` |
+| 0.59.0 | the commit that registers it | `0ca33747fbdf960518239da4e5383b05cb788e6b3cee4b79d3389d44324b8135` | no campaign yet (2026-12-14); a host names a grasp-proposal service (`FRIDAY_GRASP_URL`) and every episode is given its provider of `generate_grasps`, is refused while it is silent and records every call; `campaign register` holds the experiment's `tools_unavailable_on_this_host` to that setting. A host that names none runs as under 0.58.0 |
+| 0.59.1 | the commit that registers it | `291495a0686f044729c4c43bbd3c5062da743ec2769e484ac5a51318d17b161d` | the sequential campaign `friday-90` of 2026-12-14 (`deploy/operator/friday90`) from 2026-12-15 on: it was registered under 0.59.0, whose frozen copy stays beside this one because the arms frozen under 0.59.0 run from it. Operational: a run of the recheck of a revised candidate is launched as the run it rechecks was (a development episode of the frozen arm from a development case, the launcher's check from a validation or spare case); a recheck planned before is given that form when its batch is written again, and its first script is kept |
+| 0.59.2 | the commit that registers it | `3394a56ef505b2fa857082517ec5c64d81e656035dd39560d2f4fa356bd3ff35` | the two sequential campaigns (`friday-90` of 2026-12-14 and the second, independent one of 2026-12-15), at the user's word of 2026-12-18: each goes on under it from a boundary between two of its tasks, the first between its tasks 16 and 17 (2026-12-18 05:22 UTC), the second from its pause after 15 tasks, and the frozen copies of 0.59.0 and 0.59.1 stay beside it (`CAMPAIGN.md`, "When a campaign goes on under a later version" and "Going back to an earlier version"; `operator/framework-switch/README.md` has the record). It changes how long the steps of the host take and nothing else: a file of a skill package is read and parsed once a process, one reading of the catalog of the cases answers one question about the eligible starts, the public record of a run is read once for all the functions asked about, and a step writes what it wrote under 0.59.1. `FRIDAY_READ_ONCE` is no setting of a campaign: `deploy/friday` gives a step the settings it names in an environment it clears first (`lib/common.sh`, `FRIDAY_SETTINGS`; `lib/campaign.sh`, `campaign_env`), and this name is not among them, so no step of a campaign is given it. It serves a test or a replay that starts a step itself, and it governs what a process keeps between two readings (`=0` reads that anew, `=check` reads it anew beside what is kept and stops at a difference), not the one reading of the catalog for one question nor the name of a file below a workspace that is made once. A campaign is taken back by the frozen copy of the earlier version, not by this switch |
+| 0.59.3 | the commit that registers it | `61871fd462eae4ff392ce9152789c67004fdcc3eecb83388f36d9b9050123d31` | the two sequential campaigns (`friday-90` of 2026-12-14 and the second, independent one of 2026-12-15), at the user's word of 2026-12-18, one after the other: the first goes on under it from a boundary between two of its tasks, and the second stays under what it runs until the first has shown under it, with its own episodes and preparations, what the replays showed, and then goes on under it from a boundary of its own; the frozen copies of 0.59.0, 0.59.1 and 0.59.2 stay beside it (`CAMPAIGN.md`, "When a campaign goes on under a later version" and "Going back to an earlier version"; `operator/framework-switch/README-0.59.3.md` has what was checked before, and the record). It changes how long an episode takes to record and how long the host takes to prepare a workspace, and nothing else: the large arrays of one row of a record are compressed by at most four threads of the writer and the archive is written entry by entry as before; the files of a workspace are looked into for the texts it may not hold by at most eight threads, and the closing of the workspace reads every file again for its digest, as it did; the digests and the timelines of the runs on record are made by at most eight processes that live only as long as the preparation. A record, a workspace and the record of a hand-over are byte for byte what 0.59.2 writes from the same input. `FRIDAY_RECORD_WORKERS` and `FRIDAY_HOST_WORKERS` (`=0`: the code of 0.59.2) are no settings of a campaign, for the reason given for `FRIDAY_READ_ONCE`; they serve a test or a replay that starts a process itself |
 
 `deploy/friday doctor` judges the tree it is given (`FRIDAY_FRAMEWORK_TREE`) against the fingerprint
 of the version that tree says it is, and prints the version and the hash it found:
@@ -309,7 +378,7 @@ of the version that tree says it is, and prints the version and the hash it foun
 - `FAIL ... an edited tree`: the version is registered and the code differs from its fingerprint;
 - `FAIL ... an unregistered version`: no fingerprint of that version is registered.
 
-So the doctor says the same of the frozen copy of 0.46.1 and of the tree of 0.47.0, and a working
+So the doctor says the same of the frozen copies of 0.46.1 and 0.48.0 to 0.51.0 and of the tree of 0.55.0, and a working
 tree that is being changed fails that one row until its version is frozen.
 
 Each frozen version is kept as a read-only copy made from its commit, `framework-<version>` in
@@ -331,6 +400,17 @@ run the doctor on the copy, which has to print the fingerprint that passed the a
 fingerprint counts only `friday_agent/src/friday_agent`, so the line can be in the commit that
 freezes the version.
 
+On GCP the copy of 0.48.0 was made that way from `1ac9701` on 2026-12-10, once the user had accepted
+that version: `framework-0.48.0`, every file identical to the commit's, read-only, with the fingerprint
+of the table. The copy of 0.49.0 was made the same way from `7d05446` on 2026-12-10, once the user had accepted
+it: `framework-0.49.0`, 1263 files, each identical to the commit's, none writable, with the fingerprint of the
+table (the doctor on the copy: 49 passed, 0 failed). The copy of 0.50.0 was made from `fa21e70`, the commit that
+registers it, after the CPU acceptance had passed at that commit, as the user asked in the same word that asked for
+the version (`PROJECT.md` D127): `framework-0.50.0`, 1265 files, each identical to the commit's, none writable (the
+doctor on the copy: 49 passed, 0 failed). The copy of 0.51.0 is made from the commit that registers it, after the
+checks the user asked for with the version have passed on that source (`PROJECT.md` D128): the full suite once, the
+affected part of the campaign acceptance, and the replay of the interrupted task's records through `campaign do`.
+
 `FRIDAY_FRAMEWORK_TREE` names the tree a command other than `reference` runs from.
 
 ## Running the framework
@@ -342,11 +422,28 @@ deploy/friday dev status --plan l90-34                   # friday_agent.developm
 ```
 
 `dev` is what the operator's `dev.sh` was at UIC (the rendering environment and the three paths);
-`py` is its `py.sh`/`step.sh` environment. A learning cycle is driven as `friday_agent/README.md`
-describes ("Operating a round"); its registered host scripts are written for each round and are
-host-side records, not part of this folder. Role sessions additionally need the model client
-(`claude`, with `node`) on `FRIDAY_EXTRA_PATH` and a login in `FRIDAY_CLAUDE_CONFIG_DIR`; that is
-not part of the migration check.
+`py` is its `py.sh`/`step.sh` environment. `FRIDAY_RUN_ROOT` and `FRIDAY_LEDGER` have no default
+(since 2026-12-09; until then the default was the run root and the ledger of the campaign of rounds
+1 to 40 at UIC, which `deploy/config.uic.env` now names): `dev` asks for them.
+
+## The learning loop
+
+The loop of the three roles over a sequence of tasks, from an empty shared library, is run through
+`deploy/friday campaign` (since 2026-12-09). **[CAMPAIGN.md](CAMPAIGN.md) is its guide**: what the
+operator supplies, how a campaign's run state is made from nothing, the registration of an
+experiment, the steps one at a time, a relative scene request, what the frozen framework fixes, and
+the CPU acceptance of all of it:
+
+```bash
+deploy/friday campaign help
+deploy/friday accept-loop --fixture <the fixture folder>     # CPU; stand-ins for the model, the simulator's runs and the looks
+deploy/friday accept-campaign --fixture <the fixture folder> # CPU, the same stand-ins: 18 tasks on one library, the close, the limits, the counting rule, task 26 to 27, keeping the library
+```
+
+The host-side tools a campaign is driven with are versioned in `deploy/host/`. Until round 40 they
+were scripts written for each round on the operator's machine. Role sessions need the model client
+(`claude`) on `FRIDAY_EXTRA_PATH`, a login in `FRIDAY_CLAUDE_CONFIG_DIR` and `bwrap`; `doctor` says
+whether the first and the last are found, as notes. Neither is needed for the CPU acceptances.
 
 ## What is not in Git
 
@@ -355,6 +452,10 @@ not part of the migration check.
 | The weights of SAM3 | Hugging Face (gated), or a copy of the cache folder; see above |
 | The reference episode (`friday-reference-*.tar.gz`) | the host that ran round 40; see `deploy/HANDOFF.md` |
 | Run roots, ledgers, sealed outcomes, raw trajectories | the host that ran them; they are never committed |
+| A campaign's directory (`FRIDAY_CAMPAIGN_DIR`): run root, ledger, launchers, logs | made by `deploy/friday campaign init`, outside the repository |
+| The evaluator's two host-side files | the unpacked reference, the fixture, or the run root of round 40; `CAMPAIGN.md` |
+| The fixture of `accept-loop` (`friday-loop-fixture-*`) | made from a run root by `deploy/checks/make_loop_fixture.py`; it holds host-side records |
+| The model client's login (`FRIDAY_CLAUDE_CONFIG_DIR`) | the operator; never read by these tools |
 | `deploy/config.env` | written per machine from `config.example.env` |
 
 ## Files
@@ -363,9 +464,22 @@ not part of the migration check.
 deploy/friday                  the entry point
 deploy/config.example.env      every setting, with its default
 deploy/config.uic.env          the settings that describe the installation round 40 ran on at UIC
-deploy/lib/                    common.sh (settings), install.sh, services.sh, dev_entry.py
+deploy/config.gcp.env          the settings the first GCP campaign (libero90-3-tasks) ran with, kept as a record
+deploy/lib/                    common.sh (settings), install.sh, services.sh, campaign.sh, dev_entry.py
+deploy/host/                   the host's tools of a campaign: places.py, campaign_init.py, register.py, sheet.py,
+                               look.py, operate.py, addendum.py, scene_world_pool.py (the simulator's adapter)
+deploy/campaign.example.yaml   the configuration of an experiment, to fill in
 deploy/checks/                 doctor.py, check_sam3.py, check_pyroki.py, check_motion.py,
-                               reference_bundle.py, reference_compare.py
+                               reference_bundle.py, reference_compare.py,
+                               accept_loop.py, accept_campaign.py, standin.py, make_loop_fixture.py (the CPU acceptances
+                               of the loop and of a campaign of its own)
+deploy/operator/gcp-round-1/   the operator's own tools of the first GCP campaign, as they were used (baseline
+                               gcp-round-1-harness): its driver, its read-only checks, the check of the baseline
+deploy/operator/framework-switch/
+                               the tools the campaigns of 2026-12-14 and 2026-12-15 were taken to framework 0.59.2 with, as
+                               they were used: the change of a campaign's frozen framework at a boundary, the rehearsal of
+                               the way back, the fast-forward of a checkout that campaigns run from, and the record
+deploy/CAMPAIGN.md             the guide to the learning loop
 deploy/pins/                   pins.env, freeze-{libero,sam3,pyroki,curobo}.txt
 deploy/HANDOFF.md              the hand-over from UIC to GCP (2026-12-09)
 ```

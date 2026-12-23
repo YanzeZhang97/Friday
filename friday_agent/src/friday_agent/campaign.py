@@ -43,6 +43,7 @@ of the role launcher and the usage ledger.
 
 from __future__ import annotations
 
+import copy
 import math
 import re
 from collections.abc import Mapping
@@ -2977,15 +2978,122 @@ def _check_batch(batch: Any, campaign: Mapping[str, Any]) -> None:
 
 
 # ------------------------------------------------------------------------------ entry
+# ---------------------------------------------------------------- a campaign of its own (framework 0.48.0)
+# The user (2026-12-10, PROJECT.md D125): "Give the experiment its own configuration and ledger. ... Choose the implementation that
+# lets a new experiment use its own registration, name, run root and ledger, independently of W0 round 35 and the `pilot-35`
+# account. Preserve the historical W0 registrations and records. Make the campaign-wide token ceiling, episode ceiling and time
+# window independently optional. ... Keep the evaluator and role-access boundaries as registered."
+#
+# A campaign of its own is one small file: its name, the configuration whose registered sections it keeps, its three limits (each a
+# number or left unset), and where it is recorded. Everything else is not written again and cannot differ: the model and the roles,
+# the access route, what a monitor may use, the bounds of a search and the limits of an episode are the approved W0 values, taken
+# from this module when the file is read. It has no round, no account, no rehearsal and no amendment: those belong to W0's own
+# ledger, which this form neither reads nor writes.
+OWN_SCHEMA = 2
+OWN_TERMS_OF = "w0-first-drawer"
+OWN_LIMITS = ("tokens", "episodes", "hours")
+OWN_SOURCE = ("schema_version", "campaign", "terms_of", "limits", "recorded")
+OWN_KEPT = ("implementation", "experiment", "access", "monitoring", "skill_search", "episode_limits")
+OWN_DERIVED = ("budget", "rehearsal", "development_clock", "after_development")
+OWN_STARTS_AT = "earlier_of_first_session_or_episode_after_authorization"
+OWN_NAME_LENGTH = 64
+
+
+def is_own(campaign: Any) -> bool:
+    """Whether a configuration is a campaign of its own (``schema_version: 2``), in the form of its file or as it is used."""
+    return isinstance(campaign, Mapping) and type(campaign.get("schema_version")) is int and campaign["schema_version"] == OWN_SCHEMA
+
+
+def own_source_problems(source: Any) -> list[str]:
+    """Why a file is not the configuration of a campaign of its own, as sentences; empty when it is."""
+    if not isinstance(source, Mapping):
+        return ["the campaign configuration must be a mapping"]
+    found = [f"the campaign configuration has no part {name}" for name in OWN_SOURCE if name not in source]
+    found += [f"{name} is not an entry of a campaign of its own: its file holds {', '.join(OWN_SOURCE)} and nothing else (what it keeps of {OWN_TERMS_OF} is not written again)"
+              for name in source if name not in OWN_SOURCE]
+    if "schema_version" in source and not is_own(source):
+        found.append(f"schema_version is {_shown(source['schema_version'])}; a campaign of its own says {OWN_SCHEMA}")
+    name = source.get("campaign")
+    if "campaign" in source and (type(name) is not str or not _NAME.fullmatch(name) or len(name) > OWN_NAME_LENGTH):
+        found.append(f"campaign must be a name of letters, digits, '_', '.' and '-' of at most {OWN_NAME_LENGTH} characters, it is {_shown(name)}")
+    elif name == APPROVED_W0["campaign"]:
+        found.append(f"campaign is {_shown(name)}: that is the name of the approved W0 configuration, whose ledger and registrations a campaign of its own does not share")
+    if "terms_of" in source and (type(source["terms_of"]) is not str or source["terms_of"] != OWN_TERMS_OF):
+        found.append(f"terms_of is {_shown(source['terms_of'])}; the registered sections a campaign of its own keeps are those of {_shown(OWN_TERMS_OF)}")
+    limits = source.get("limits")
+    if "limits" in source:
+        if not isinstance(limits, Mapping):
+            found.append(f"limits must be a mapping, it is {_shown(limits)}")
+        else:
+            found += [f"limits.{key} is missing: each of {', '.join(OWN_LIMITS)} is a number, or null for no limit" for key in OWN_LIMITS if key not in limits]
+            found += [f"limits.{key} is not a limit of a campaign: {', '.join(OWN_LIMITS)}" for key in limits if key not in OWN_LIMITS]
+            for key in ("tokens", "episodes"):
+                if limits.get(key) is not None and (type(limits[key]) is not int or limits[key] <= 0):
+                    found.append(f"limits.{key} must be a whole number above zero, or null for no limit; it is {_shown(limits[key])}")
+            hours = limits.get("hours")
+            if hours is not None and (type(hours) not in (int, float) or not 0 < hours < float("inf")):
+                found.append(f"limits.hours must be a number of hours above zero, or null for no limit; it is {_shown(hours)}")
+    if "recorded" in source:
+        found += _recorded_problems(source["recorded"])
+    return found
+
+
+def own_campaign(source: Mapping[str, Any]) -> dict[str, Any]:
+    """The configuration of a campaign of its own as the framework uses it, from what its file holds.
+
+    The sections it keeps are copies of the approved W0 values. What is derived says the three limits where the ledger
+    and the launcher read them: the token ceiling as the allowance (``None``: none), the window and the ceiling of the
+    episodes as the clock. No round, no account, no amendment, no working plan, no rehearsal and no stage is named.
+    """
+    problems = own_source_problems(source)
+    if problems:
+        raise ValueError("not the configuration of a campaign of its own: " + "; ".join(problems))
+    limits = {key: source["limits"][key] for key in OWN_LIMITS}
+    return {
+        "schema_version": OWN_SCHEMA,
+        "campaign": source["campaign"],
+        "terms_of": OWN_TERMS_OF,
+        "limits": limits,
+        **{name: copy.deepcopy(APPROVED_W0[name]) for name in OWN_KEPT},
+        "budget": {"shared_tokens": limits["tokens"], "counting": APPROVED_W0["budget"]["counting"], "keep_full_usage": APPROVED_W0["budget"]["keep_full_usage"],
+                   "per_session_caps": APPROVED_W0["budget"]["per_session_caps"]},
+        "rehearsal": {"approved_count": 0},
+        "development_clock": {"hours": limits["hours"], "development_episodes": limits["episodes"], "starts_at": OWN_STARTS_AT},
+        "after_development": {},
+        "recorded": {key: (list(value) if isinstance(value, list) else value) for key, value in source["recorded"].items()},
+    }
+
+
+def _validate_own(campaign: Mapping[str, Any]) -> None:
+    source = {name: campaign[name] for name in OWN_SOURCE if name in campaign}
+    problems = own_source_problems(source)
+    if not problems:
+        expected = own_campaign(source)
+        problems += [f"the campaign configuration has no part {name}" for name in expected if name not in campaign]
+        problems += [f"{name} is not an entry of a campaign of its own" for name in campaign if name not in expected]
+        for name in (*OWN_KEPT, *OWN_DERIVED):
+            if name in campaign:
+                problems += [line.replace("the approved W0 value is", "a campaign of its own holds") for line in _differences(expected[name], campaign[name], name)]
+    if problems:
+        raise ValueError(f"not the configuration of a campaign of its own, which `schema_version: {OWN_SCHEMA}` says it is: " + "; ".join(problems))
+
+
 def validate_campaign(campaign: Mapping[str, Any]) -> None:
-    """Raise ``ValueError`` unless ``campaign`` is the approved W0 configuration with a well-formed batch.
+    """Raise ``ValueError`` unless ``campaign`` is the approved W0 configuration with a well-formed batch, or a campaign of its own.
 
     The decided sections must equal :data:`APPROVED_W0` in every entry, value
     and type; the refusal names every difference. A batch field may be open
     (``None``); a field that is filled must have the declared form.
+
+    Framework 0.48.0: a configuration that says ``schema_version: 2`` is a campaign of its own (:func:`own_campaign`).
+    It is accepted when it is exactly what its own name, limits and record give: the sections it keeps equal the
+    approved W0 values in every entry, and nothing else is in it.
     """
     if not isinstance(campaign, Mapping):
         raise ValueError("the campaign configuration must be a mapping")
+    if is_own(campaign):
+        _validate_own(campaign)
+        return
     problems = [f"the campaign configuration has no part {name}" for name in TOP_LEVEL if name not in campaign]
     problems.extend(
         f"{name} is not an entry of the approved W0 configuration" for name in campaign if name not in TOP_LEVEL
@@ -3001,14 +3109,22 @@ def validate_campaign(campaign: Mapping[str, Any]) -> None:
 
 
 def load_campaign(path: Path | str) -> dict[str, Any]:
-    """Read one campaign configuration and check it."""
+    """Read one campaign configuration and check it.
+
+    Framework 0.48.0: the file of a campaign of its own holds its name, its limits and its record
+    (:data:`OWN_SOURCE`); what is returned is the configuration as the framework uses it (:func:`own_campaign`).
+    """
     campaign = yaml.safe_load(Path(path).read_text(encoding="utf-8"))
+    if is_own(campaign):
+        campaign = own_campaign(campaign)
     validate_campaign(campaign)
     return campaign
 
 
 def unfilled_batch_fields(campaign: Mapping[str, Any]) -> tuple[str, ...]:
     """The fields of the batch that are open, in the order of :data:`BATCH_FIELDS`."""
+    if is_own(campaign):
+        raise ValueError("a campaign of its own names no batch: its work is registered with its sequence of tasks")
     batch = campaign["batch"]
     return tuple(name for name in BATCH_FIELDS if batch.get(name) is None)
 

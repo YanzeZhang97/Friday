@@ -184,7 +184,7 @@ def _gated(gate: planner.ToolGate, name: str, tool: Any):
     return gated
 
 
-def _planner_entry(channel: Channel, gate: planner.ToolGate):
+def _planner_entry(channel: Channel, gate: planner.ToolGate, handed: Any = None):
     started: list[bool] = []
 
     def note(row: dict[str, Any]) -> None:
@@ -198,6 +198,8 @@ def _planner_entry(channel: Channel, gate: planner.ToolGate):
         if started:
             raise RuntimeError("the planner is the entry of the episode: it runs once")
         started.append(True)
+        if handed is not None:  # 1.0.1: what the Host handed at the start of this run, beside the program
+            return planner.run_skill_model(model, options, gate=gate, note=note, handed=handed)
         return planner.run_skill_model(model, options, gate=gate, note=note)
 
     return run_skill_model
@@ -213,7 +215,7 @@ def serve_program(channel: Channel) -> None:
         tool = _stand_in(channel, name)
         registry.add(name, tool if gate is None else _gated(gate, name, tool), layer=layer, capability=capability, public=True)
     if gate is not None:
-        registry.add(planner.ENTRY_POINT, _planner_entry(channel, gate), layer="friday", capability="planning", public=True)
+        registry.add(planner.ENTRY_POINT, _planner_entry(channel, gate, request.get("handed")), layer="friday", capability="planning", public=True)
     watching = None
     if type(request.get("shared")) in (list, tuple):
         # Framework 0.44.0: the host asked for the passive record of the program's calls into the functions of its skill library

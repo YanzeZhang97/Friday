@@ -35,7 +35,7 @@ from __future__ import annotations
 import json
 import os
 import shutil
-from collections.abc import Mapping, Sequence
+from collections.abc import Callable, Mapping, Sequence
 from concurrent.futures import ProcessPoolExecutor
 from pathlib import Path
 from typing import Any
@@ -431,44 +431,77 @@ def runs_given(by_task: Mapping[str, Any], results: Sequence[Mapping[str, Any]],
     return runs
 
 
-def comparison_refusals(curation: Any, *, tasks: Mapping[str, Mapping[str, Any]]) -> list[str]:
+def _asked(facts: dict[str, Any] | None, refusal: str, make: Callable[[], Sequence[tuple[str, str, Any, bool]]]) -> None:
+    """Framework 0.59.4 (:func:`friday_agent.correction_account.asked`): of a refusal that was made, what the check asked of each field it read. Nothing without ``facts``."""
+    if facts is not None:
+        from friday_agent import correction_account
+
+        correction_account.asked(facts, refusal, make)
+
+
+def comparison_refusals(curation: Any, *, tasks: Mapping[str, Mapping[str, Any]], facts: dict[str, Any] | None = None) -> list[str]:
     """Why what a hand-over of the Curator adds in this version is not in form.
 
     ``tasks``: for each task the session was given, ``files`` (the files below ``tasks/<name>/``, as paths from the
     workspace) and ``runs`` (the runs of the task it was given, each with its last control step or None).
+
+    ``facts`` (framework 0.59.4; :mod:`friday_agent.correction_account`; the user, 2026-12-19: "Where several fields are
+    currently checked together, identify which individual requirement failed whenever the existing validator can establish
+    that deterministically"): a mapping the caller keeps. Where a refusal is made for the form of what was read, what was
+    asked of each field, the form of what the hand-over holds there and whether that met it are put there (``fields``), each
+    by the comparison the refusal was made on. The refusals are the same with it and without it, word for word, and no form
+    is taken that was not taken before.
     """
     if not isinstance(curation, Mapping):
         return []
+    if facts is not None:      # the words of what a check asks and the reading of a form: read by the lines below only where a refusal is put on record
+        from friday_agent.correction_account import FILLED_LIST, OBJECT, SOME, TEXT, WHOLE, held, one_of
     refusals: list[str] = []
     with_runs = sorted(name for name, task in tasks.items() if task.get("runs"))
     comparison = curation.get("comparison")
     if len(with_runs) >= 2:
         if not isinstance(comparison, Mapping):
-            return ["`comparison`: at least two tasks have runs on record; select two and compare their own code and stretches of their runs"]
+            refusals.append("`comparison`: at least two tasks have runs on record; select two and compare their own code and stretches of their runs")
+            _asked(facts, refusals[-1], lambda: [("comparison", OBJECT, held(curation, "comparison"), False)])
+            return refusals
         pair = comparison.get("tasks")
         if not isinstance(pair, list) or len(pair) != 2 or len(set(pair)) != 2 or any(name not in with_runs for name in pair):
             refusals.append(f"`comparison.tasks`: two different tasks with runs on record, of {with_runs}")
+            _asked(facts, refusals[-1], lambda pair=pair: [
+                ("comparison.tasks", "a list of two items", held(comparison, "tasks"), isinstance(pair, list) and len(pair) == 2),
+                *([("comparison.tasks", "two items that differ", held(comparison, "tasks"), len(set(pair)) == 2)] if isinstance(pair, list) and len(pair) == 2 else []),
+                *([(f"comparison.tasks[{at}]", f"one of {with_runs}", one_of(name), name in with_runs) for at, name in enumerate(pair)] if isinstance(pair, list) else [])])
             pair = []
         for field in ("behaviour", "carries_across", "from_observation", "caller_supplies", "differences"):
             if not _text(comparison.get(field)):
                 refusals.append(f"`comparison.{field}` is a text")
+                _asked(facts, refusals[-1], lambda field=field: [(f"comparison.{field}", TEXT, held(comparison, field), False)])
         finding = comparison.get("finding")
         if finding not in FINDINGS:
             refusals.append(f"`comparison.finding` is one of {list(FINDINGS)}")
+            _asked(facts, refusals[-1], lambda: [("comparison.finding", f"one of {list(FINDINGS)}", one_of(held(comparison, "finding")), False)])
         elif finding == "cause_undetermined" and not _text(comparison.get("open")):
             refusals.append("`comparison.open`: with the finding `cause_undetermined`, the explanations the records leave open")
+            _asked(facts, refusals[-1], lambda: [("comparison.open", TEXT, held(comparison, "open"), False)])
         elif finding == "insufficient_evidence" and not _text(comparison.get("lacking")):
             refusals.append("`comparison.lacking`: with the finding `insufficient_evidence`, what evidence is lacking and what record would supply it")
+            _asked(facts, refusals[-1], lambda: [("comparison.lacking", TEXT, held(comparison, "lacking"), False)])
         code = comparison.get("code") if isinstance(comparison.get("code"), list) else []
         stretches = comparison.get("intervals") if isinstance(comparison.get("intervals"), list) else []
         for index, item in enumerate(code, 1):
             if not isinstance(item, Mapping) or item.get("task") not in tasks or not isinstance(item.get("functions"), list) or not item.get("functions"):
                 refusals.append(f"`comparison.code` {index}: `{{\"task\": a task you were given, \"file\": ..., \"functions\": [at least one name]}}`")
+                _asked(facts, refusals[-1], lambda index=index, item=item: [(f"comparison.code[{index - 1}]", OBJECT, item, False)] if not isinstance(item, Mapping) else [
+                    (f"comparison.code[{index - 1}].task", "a task you were given", one_of(held(item, "task")), item.get("task") in tasks),
+                    (f"comparison.code[{index - 1}].functions", FILLED_LIST, held(item, "functions"), isinstance(item.get("functions"), list) and bool(item.get("functions")))])
             elif item.get("file") not in tasks[item["task"]]["files"]:
                 refusals.append(f"`comparison.code` {index}: `{item.get('file')}` is not a file below `tasks/{item['task']}/` that you were given")
         for index, item in enumerate(stretches, 1):
             if not isinstance(item, Mapping) or item.get("task") not in tasks or not _text(item.get("shows")):
                 refusals.append(f"`comparison.intervals` {index}: `{{\"task\": a task you were given, \"run\": ..., \"from_step\": n, \"to_step\": m, \"shows\": text}}`")
+                _asked(facts, refusals[-1], lambda index=index, item=item: [(f"comparison.intervals[{index - 1}]", OBJECT, item, False)] if not isinstance(item, Mapping) else [
+                    (f"comparison.intervals[{index - 1}].task", "a task you were given", one_of(held(item, "task")), item.get("task") in tasks),
+                    (f"comparison.intervals[{index - 1}].shows", TEXT, held(item, "shows"), _text(item.get("shows")))])
             else:
                 refusals += _stretch(item, tasks[item["task"]]["runs"], f"`comparison.intervals` {index}")
         for name in pair:
@@ -480,30 +513,43 @@ def comparison_refusals(curation: Any, *, tasks: Mapping[str, Mapping[str, Any]]
         if isinstance(entry, Mapping) and entry.get("change") in ("added", "changed"):
             if entry.get("kind") not in KINDS:
                 refusals.append(f"entry {index} (`{entry.get('skill')}`): `kind` is one of {list(KINDS)}")
+                _asked(facts, refusals[-1], lambda index=index, entry=entry: [(f"entries[{index - 1}].kind", f"one of {list(KINDS)}", one_of(held(entry, "kind")), False)])
             returns = entry.get("returns")
             if not isinstance(returns, Mapping) or any(not _text(returns.get(field)) for field in RETURNS):
                 refusals.append(f"entry {index} (`{entry.get('skill')}`): `returns` says what state it returns on each of {list(RETURNS)}")
+                _asked(facts, refusals[-1], lambda index=index, entry=entry, returns=returns: [(f"entries[{index - 1}].returns", OBJECT, held(entry, "returns"), False)] if not isinstance(returns, Mapping) else [
+                    (f"entries[{index - 1}].returns.{field}", TEXT, held(returns, field), _text(returns.get(field))) for field in RETURNS])
     for index, item in enumerate(curation.get("considered") or (), 1):
         if isinstance(item, Mapping) and item.get("disposition") == "keep_local":
             name, ground = f"considered {index} (`{item.get('task')}`/`{item.get('skill')}`)", item.get("ground")
+            at = f"considered[{index - 1}]"
             if ground not in GROUNDS:
                 refusals.append(f"{name}: to keep it local, `ground` is one of {list(GROUNDS)}")
+                _asked(facts, refusals[-1], lambda at=at, item=item: [(f"{at}.ground", f"one of {list(GROUNDS)}", one_of(held(item, "ground")), False)])
             elif ground == "difference" and (not _text(item.get("difference")) or not item.get("records")):
                 refusals.append(f"{name}: to keep it local, say what `difference` in the records supports that, and name the runs (`records`)")
+                _asked(facts, refusals[-1], lambda at=at, item=item: [(f"{at}.difference", TEXT, held(item, "difference"), _text(item.get("difference"))), (f"{at}.records", SOME, held(item, "records"), bool(item.get("records")))])
             elif ground == "cause_undetermined" and (not _text(item.get("divergence")) or not _text(item.get("open")) or not item.get("records")):
                 refusals.append(f"{name}: with the ground `cause_undetermined`, say what the records show going differently (`divergence`), name the runs that show it (`records`) and the explanations the records leave open (`open`)")
+                _asked(facts, refusals[-1], lambda at=at, item=item: [(f"{at}.divergence", TEXT, held(item, "divergence"), _text(item.get("divergence"))), (f"{at}.records", SOME, held(item, "records"), bool(item.get("records"))),
+                                                                       (f"{at}.open", TEXT, held(item, "open"), _text(item.get("open")))])
             elif ground == "insufficient_evidence" and not _text(item.get("lacking")):
                 refusals.append(f"{name}: with the ground `insufficient_evidence`, say what evidence is lacking and what record would supply it (`lacking`)")
+                _asked(facts, refusals[-1], lambda at=at, item=item: [(f"{at}.lacking", TEXT, held(item, "lacking"), False)])
     for index, verdict in enumerate(curation.get("verdicts") or (), 1):
         if not isinstance(verdict, Mapping):
             continue
         cause = verdict.get("cause")
         if cause not in CAUSES:
             refusals.append(f"verdict {index} (`{verdict.get('check')}`): `cause` is one of {list(CAUSES)}")
+            _asked(facts, refusals[-1], lambda index=index, verdict=verdict: [(f"verdicts[{index - 1}].cause", f"one of {list(CAUSES)}", one_of(held(verdict, "cause")), False)])
         elif cause != "none":
             divergence = verdict.get("divergence")
             if not isinstance(divergence, Mapping) or not _text(divergence.get("run")) or type(divergence.get("step")) is not int:
                 refusals.append(f"verdict {index} (`{verdict.get('check')}`): with the cause `{cause}`, `divergence` names the run and the control step")
+                _asked(facts, refusals[-1], lambda index=index, verdict=verdict, divergence=divergence: [(f"verdicts[{index - 1}].divergence", OBJECT, held(verdict, "divergence"), False)] if not isinstance(divergence, Mapping) else [
+                    (f"verdicts[{index - 1}].divergence.run", TEXT, held(divergence, "run"), _text(divergence.get("run"))),
+                    (f"verdicts[{index - 1}].divergence.step", WHOLE, held(divergence, "step"), type(divergence.get("step")) is int)])
     return refusals
 
 
@@ -527,6 +573,26 @@ def timeline(rows: Sequence[Mapping[str, Any]]) -> list[dict[str, Any]]:
                 "completion": str((planner.get("completion") or {}).get("status") or ""),
             })
     return found
+
+
+def timeline_of(public: str) -> list[dict[str, Any]]:
+    """:func:`timeline` of the public record in one directory (a function of the module, of one record and of nothing else, so that a process can be given it)."""
+    from friday_agent.rows import read_rows
+
+    return timeline(read_rows(Path(public), "record"))
+
+
+def timelines(records: Mapping[str, Path | str]) -> dict[str, list[dict[str, Any]]]:
+    """:func:`timeline` of each public record of ``records`` (the name a run is given under to its directory), in the order given.
+
+    Framework 0.59.3: 0.59.2 read and parsed the records one after another where this is called; here they are read by
+    a few processes side by side (:class:`friday_agent.side_by_side.Ahead`) and each timeline is taken when the turn of
+    its run comes. A record that cannot be read raises what it raised, at its turn.
+    """
+    from friday_agent import side_by_side
+
+    with side_by_side.Ahead(timeline_of, [str(path) for path in records.values()]) as ahead:
+        return {name: ahead.of(str(path)) for name, path in records.items()}
 
 
 def last_step(rows: Sequence[Mapping[str, Any]]) -> int:

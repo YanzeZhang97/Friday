@@ -37,7 +37,8 @@ from friday_agent import study as study_rules
 from friday_agent.cycle_core import CODE_FILES, Refused
 from friday_agent.cycle_curation import Curation
 
-READ_ONLY = ("status", "next_step", "host_check", "read", "compare", "host_record_now", "branch", "fence", "stop_margin", "boundaries", "comparison_tally", "principles", "placed", "activities")
+# Framework 0.56.0: `reuse_account` reads the raw records of the runs and changes nothing of the cycle (:mod:`friday_agent.reuse_account`).
+READ_ONLY = ("status", "next_step", "host_check", "read", "compare", "host_record_now", "branch", "fence", "stop_margin", "boundaries", "comparison_tally", "principles", "placed", "activities", "reuse_account")
 
 
 def host_record(*, scripts: Sequence[Path | str] = (), world: Path | str | None = None) -> dict[str, Any]:
@@ -117,12 +118,20 @@ class Cycle(Curation):
         from friday_agent.transfer_round import actor_harness
 
         registered = self.reg()
+        actor = actor_harness(int(registered.get("actor_harness", 3)))
+        if self.actor_starter is not None:
+            # Framework 0.54.0: the operator's starter is frozen with the harness of the cycle, by its digest, and is told as no part of the library.
+            from friday_agent import actor_start
+
+            actor = {**actor, "starter": actor_start.starter_record(self.actor_starter)}
         return learning_cycle.harness_record(
-            campaign=self.campaign(), actor=actor_harness(int(registered.get("actor_harness", 3))), operations=self.operations(), limits=registered["limits"],
+            campaign=self.campaign(), actor=actor, operations=self.operations(), limits=registered["limits"],
             criteria=registered["scoring"]["criteria"], host=self.host_record_now(),
             quality=self.principles() is not None, scope=bool(registered.get("scope_comparison")),
             **({"second": True, "requests": self.requests_limit()} if self.second else {}), **({"third": True} if self.third else {}), **({"fourth": True} if self.fourth else {}),
             **({"fifth": True} if self.fifth else {}),
+            # Framework 0.59.4 (the user, 2026-12-19): a cycle opened under `correction_account` has the term in its frozen harness, and so another digest of it.
+            **({"correction_account": True} if self.correction_account else {}),
         )
 
     def open_cycle(self) -> dict[str, Any]:
@@ -134,6 +143,12 @@ class Cycle(Curation):
             # Framework 0.47.0 (the user, 2026-12-09: "Keep this opt-in as `actor_harness: 10` with `cycle_harness: 5`."): what version 10
             # tells a revision and how its predictions are read belong to the fifth version of the cycle's harness, and to no earlier one.
             raise Refused("version 10 of the Actor's harness (`actor_harness: 10`) is registered with the fifth version of the cycle's harness (`cycle_harness: 5`) and with no earlier one: this cycle is not opened")
+        if self.actor_starter is not None:
+            # Framework 0.54.0: the starter goes with the version of the Actor's harness whose text tells a session of it.
+            from friday_agent import actor_start
+
+            if self.actor_starter not in actor_start.STARTER_VERSIONS or int(registered.get("actor_harness", 3)) < actor_start.HARNESS:
+                raise Refused(f"`{actor_start.TERM}` names a version of the operator's starter ({list(actor_start.STARTER_VERSIONS)}) and goes with version {actor_start.HARNESS} of the Actor's harness: this cycle is not opened")
         self.placed()   # evaluation version 8: what each task places is in order before anything is opened
         start = registered["start"]
         state = {
@@ -220,6 +235,7 @@ class Cycle(Curation):
             "--method", "friday", "--session", session, "--plan", task["plan"], "--observation", looks[self.pilot_terms()["start"] if self.fourth else sorted(looks)[0]]["look"], "--runs", str(len(registered["baseline"]["cases"])),
             "--allowance-tokens", str(registered["allowances_tokens"]["actor_new_task"]), "--repair-sessions", "1", "--package", label, "--constructed-starts",
             *self.harness_arguments(int(registered.get("actor_harness", 3)), task, label=label, state=state),
+            *(["--starter", str(self.actor_starter)] if self.actor_starter is not None else []),      # framework 0.54.0: given beside the library, to this session and to its correction
         ]
         if corrects:
             command += ["--corrects", corrects, "--refusals", str(self.cycle / "hand-overs" / f"{corrects}.refusals.json")]
@@ -245,7 +261,8 @@ class Cycle(Curation):
         opened = state["open_session"]
         if opened["session"] != session or opened["trigger"] != "new_task":
             raise Refused(f"session {session} is not the open new-task session")
-        refusals = self.hand_over_check(session, registered["learning_task"]["plan"])
+        # Framework 0.54.0: a hand-over whose program is still the draft its `out` was given is no submission, and is told as that before anything is checked.
+        refusals = self.draft_refusals(session) or self.hand_over_check(session, registered["learning_task"]["plan"])
         if self.fourth and not refusals:
             # Framework 0.42.0: what the first program says it takes from the library it was given, when that library offers something.
             refusals = self.reuse_take(state, session, opened["package"])
@@ -268,6 +285,8 @@ class Cycle(Curation):
             return {"session": session, "refusals": refusals}
         registered_skills = sorted(self.declared(session))
         self.log().add("actor_hand_over", chosen_by=f"actor:{session}", changed=["a new part"], declaration_changed=registered_skills, what="the first part of the learning task, prepared without a run")
+        # Framework 0.54.0: which functions of the first program are the operator's starter's (nothing where none is registered).
+        self.starter_recorded(session, {"program.py": (self.out_dir(session) / "program.py").read_text(encoding="utf-8")}, of="the first program of the task", chosen_by=f"actor:{session}")
         state["part"], state["open_session"] = session, None
         state["snapshots"]["first_part"] = session
         state.pop("last_refused", None)
@@ -951,7 +970,7 @@ class Cycle(Curation):
                 groups.setdefault(info["task"], {}).setdefault(part, {})[run] = self.primary(run, info["task"])
                 named[run] = f"task {info['task']}, {part.replace('_', ' ')}"
         told: dict[str, Any] = {
-            "readings": {"primary": "evaluation version 8", "sensitivity": SENSITIVITY_READING},
+            "readings": {"primary": f"evaluation version {self.evaluation()['version'] or 8}", "sensitivity": SENSITIVITY_READING},
             "by_task": {task: {part: study_rules.paired_readings(runs) for part, runs in parts.items()} for task, parts in groups.items()},
         }
         every: dict[str, dict[str, Any]] = {run: outcome for parts in groups.values() for runs in parts.values() for run, outcome in runs.items()}

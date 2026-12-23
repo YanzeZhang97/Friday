@@ -35,7 +35,7 @@ from pathlib import Path
 from typing import Any
 
 import friday_agent
-from friday_agent import development, learning_cycle, library, quality_feedback, shared_round, skill_package, skill_round
+from friday_agent import development, evaluation_term, learning_cycle, library, quality_feedback, read_once, shared_round, skill_package, skill_round
 from friday_agent import study as study_rules
 from friday_agent.cycle_five_host import FiveCore
 from friday_agent.rows import read_rows
@@ -49,7 +49,44 @@ REGISTRATION_FILE = "registration.json"  # the host's record beside a registered
 # Framework 0.42.2 adds two (the user, 2026-12-04, PROJECT.md D99): `identity_rule` (:data:`friday_agent.library.IDENTITY_RULES`) and
 # `late_ideas` (a return may add ideas without code; dated notes; the nomination of a note).
 # Framework 0.42.3 adds one (the user, 2026-12-04, PROJECT.md D100): `function_scopes`, a claim of scope about a function entry.
-ADDENDUM_TERMS = ("revision_after_checks", "return_to_the_curator", "recovered_hand_overs", "stop_safety_tokens", "identity_rule", "late_ideas", "function_scopes")
+# Framework 0.56.0 adds one (the user, 2026-12-14; :mod:`friday_agent.across_tasks`): `evidence_across_tasks`, under which what another task's own
+# skill showed since a decision brings that decision back. It changes no rule by which a hand-over is taken or a candidate verified, so a
+# cycle that is open may be given it.
+# Framework 0.57.0 adds one (the user, 2026-12-14; :mod:`friday_agent.selective_review`): `selective_review`, which goes with `evidence_across_tasks`. Which
+# earlier decisions a Curator looks at again is then its own choice by a fixed rule. It changes no rule by which a candidate is verified, so a cycle
+# that is open may be given it; a session that is open when it is given was prepared without it and is taken without it.
+# Framework 0.58.0 adds two (the user, 2026-12-14, after the blind validation of framework 0.57.0). `shared_already` (:mod:`friday_agent.skill_account`): a
+# comparison of two tasks' skills may name, as the smaller part they share, what the published library holds already. It refuses nothing that was taken
+# before, so a cycle that is open may be given it. `look_evidence` (:mod:`friday_agent.look_evidence`), which goes with `selective_review`: a look settles
+# a question only on what it read of every task it concerns, and a question that is not settled is kept for a later session. A session that is open
+# when it is given was prepared without it and is taken without it.
+# Framework 0.59.4 adds one (the user, 2026-12-18; :mod:`friday_agent.correction_account`): `correction_account`, which goes with `carry_forward`. A session
+# that corrects a refused hand-over of the Curator is given the host's account of the correction so far. It changes no check and no limit: every
+# hand-over is taken or refused as before, so a cycle that is open may be given it, in the middle of a correction as well. It is read when a
+# hand-over is refused and when the session that corrects it is prepared; a hand-over refused before it held is told with its refusals alone.
+# Framework 0.59.5 adds none. `evaluation_version_9` (:mod:`friday_agent.evaluation_term`) is a term a cycle holds in its own text from its registration, or
+# does not hold: the evaluation its steps read is fixed when it is registered, and an addendum that names the term is refused like any term that is not
+# listed here. Framework 0.60.0 adds none either: `evaluation_version_11` is a term of the same kind (a cycle registered under it reads evaluation version 11).
+ADDENDUM_TERMS = ("revision_after_checks", "return_to_the_curator", "recovered_hand_overs", "stop_safety_tokens", "identity_rule", "late_ideas", "function_scopes", "evidence_across_tasks",
+                  "selective_review", "shared_already", "look_evidence", "correction_account")
+
+
+def load_named_campaign(file: Path | str, named: Mapping[str, Any]) -> dict[str, Any] | None:
+    """The campaign configuration a registration names (framework 0.48.0), or None when the file is not that configuration.
+
+    ``named``: the ``campaign_configuration`` of a registration: the file, its SHA-256, the name of the campaign and its
+    three limits. The file is read as it stands now: one that was edited since the registration, or another
+    campaign's, is not loaded, so no step of a cycle opens a ledger under terms other than the registered ones.
+    """
+    from friday_agent.campaign import load_campaign
+
+    path = Path(file)
+    if not path.is_file() or hashlib.sha256(path.read_bytes()).hexdigest() != named.get("sha256"):
+        return None
+    loaded = load_campaign(path)
+    if loaded.get("campaign") != named.get("name") or loaded.get("limits") != named.get("limits"):
+        return None
+    return loaded
 
 
 class Refused(Exception):
@@ -85,6 +122,36 @@ def _functions_of(source: str) -> list[str]:
     return [node.name for node in ast.walk(ast.parse(source)) if isinstance(node, ast.FunctionDef | ast.AsyncFunctionDef)]
 
 
+# What :func:`friday_agent.skill_package.function_record` reads of a row of a run's public record (it reads no other key of a row).
+FUNCTION_ROW_KEYS = ("record", "phase", "call_index", "event", "planner", "by", "tool", "step_index")
+
+
+def function_rows(rows: Sequence[Mapping[str, Any]]) -> list[Mapping[str, Any]]:
+    """The rows of a run's public record as :func:`friday_agent.skill_package.function_record` reads them (framework 0.59.2).
+
+    That function reads a row in two ways. A control step counts for the call that sent it: ``record`` is ``step``,
+    the phase is not ``hold`` and the index of the call is an integer. A row of the planner (``event`` is
+    ``skill_search``) and the origin of a call (``event`` is ``call_origin``) are read in their order. Every other
+    row is nothing to it, and of a row it reads the keys of ``FUNCTION_ROW_KEYS`` alone. What is returned holds, in
+    the order of the record, every row of the planner and every origin of a call with those keys, and for every
+    control step that counts and is neither of the two a row that says only that it is a step of its call (one
+    object for all the steps of a call: nothing writes to a row). The function returns for these rows what it
+    returns for the record, whatever function it is asked about. The record of a run is some megabytes, most of it
+    the observations of its control steps; what is kept of it here is a small part.
+    """
+    kept: list[Mapping[str, Any]] = []
+    steps: dict[int, dict[str, Any]] = {}
+    for row in rows:
+        if row.get("event") in ("skill_search", "call_origin"):
+            kept.append({key: row[key] for key in FUNCTION_ROW_KEYS if key in row})
+        elif row.get("record") == "step" and row.get("phase") != "hold" and type(row.get("call_index")) is int:
+            index = row["call_index"]
+            if index not in steps:
+                steps[index] = {"record": "step", "call_index": index}
+            kept.append(steps[index])
+    return kept
+
+
 class Core(FiveCore):
     """The places, the registration and the state of one cycle, and the steps up to the Actor's hand-over.
 
@@ -110,6 +177,14 @@ class Core(FiveCore):
         self.campaign_file = Path(campaign_file) if campaign_file else Path(friday_agent.__file__).resolve().parents[2] / "configs" / "campaign-w0.yaml"
         self.by = by
         registered = self.reg()
+        # Framework 0.48.0 (the user, 2026-12-10, PROJECT.md D125: "its own registration, name, run root and ledger"): a cycle of a
+        # campaign of its own names the configuration its ledger belongs to (`campaign_configuration`) and who registered it. It is
+        # read from the registration and from no default: the approved W0 file is what a registration without the term means.
+        named = registered.get("campaign_configuration")
+        if named is not None:
+            if campaign_file is None:
+                self.campaign_file = Path(named["file"])
+            self.by = str(registered.get("by") or by)
         self.tag: str = registered["tag"]
         self.task: str = registered["learning_task"]["name"]
         self.cycle = self.host / registered["cycle_dir"]
@@ -134,7 +209,13 @@ class Core(FiveCore):
     def campaign(self) -> dict[str, Any]:
         from friday_agent.campaign import load_campaign
 
-        return load_campaign(self.campaign_file)
+        named = self.reg().get("campaign_configuration")
+        if named is None:
+            return load_campaign(self.campaign_file)
+        loaded = load_named_campaign(self.campaign_file, named)
+        if loaded is None:
+            raise Refused(f"the campaign configuration {self.campaign_file} is not the one this cycle was registered with (`campaign_configuration`: its file, its digest, its name and its limits)")
+        return loaded
 
     def ledger(self) -> Any:
         from friday_agent.ledger import UsageLedger
@@ -226,6 +307,101 @@ class Core(FiveCore):
     def library_compatibility(self) -> bool:
         """Whether a Curator is given what every program has (``api.md``) and its candidate is checked for the names it reads before it is taken (framework 0.46.0; the user, 2026-12-07, PROJECT.md D117; :mod:`friday_agent.compatibility`)."""
         return self.fourth and self.reg().get("library_compatibility") is True
+
+    @property
+    def keep_after_verification(self) -> bool:
+        """Whether the hand-over that states the outcome of a round's verification may keep the library as it was (framework 0.49.0; the user, 2026-12-10, PROJECT.md D126; :mod:`friday_agent.kept_back`)."""
+        from friday_agent import kept_back
+
+        return self.fifth and self.reg().get(kept_back.TERM) is True
+
+    @property
+    def keep_if_repair_fails(self) -> bool:
+        """Whether the hand-over that makes the one repair of a round may say that the library is kept as it was if the repair still fails (framework 0.50.0; the user, 2026-12-10, PROJECT.md D127; :mod:`friday_agent.repair_fallback`). It goes with :attr:`keep_after_verification`."""
+        from friday_agent import repair_fallback
+
+        return self.keep_after_verification and self.reg().get(repair_fallback.TERM) is True
+
+    @property
+    def carry_forward(self) -> bool:
+        """Whether the host carries a round's frozen candidates and ranking forward, and the fixed rule names the session a refused hand-over of the Curator or the Proposer is corrected by (framework 0.51.0; the user, 2026-12-10, PROJECT.md D128; :mod:`friday_agent.carried_forward`)."""
+        from friday_agent import carried_forward
+
+        return self.fifth and self.reg().get(carried_forward.TERM) is True
+
+    @property
+    def whole_skills(self) -> bool:
+        """Whether a Curator compares skills of two tasks part by part and is given the host's account of the item its round verified (framework 0.53.0; the user, 2026-12-11; :mod:`friday_agent.skill_account`)."""
+        from friday_agent import skill_account
+
+        return self.fifth and self.reg().get(skill_account.TERM) is True
+
+    @property
+    def evidence_across_tasks(self) -> bool:
+        """Whether what another task's own skill showed since a decision brings that decision back, and a Curator is given the skills of every task's own side by side (framework 0.56.0; the user, 2026-12-14; :mod:`friday_agent.across_tasks`)."""
+        from friday_agent import across_tasks
+
+        return self.fifth and self.reg().get(across_tasks.TERM) is True
+
+    @property
+    def selective_review(self) -> bool:
+        """Whether a Curator chooses by a fixed rule which earlier decisions it looks at again, and is given what is new once and the earlier decisions as an archive (framework 0.57.0; the user, 2026-12-14; :mod:`friday_agent.selective_review`)."""
+        from friday_agent import selective_review
+
+        return self.evidence_across_tasks and self.reg().get(selective_review.TERM) is True
+
+    @property
+    def shared_already(self) -> bool:
+        """Whether a comparison of two tasks' skills may name, as the smaller part they share, what the published library holds already (framework 0.58.0; the user, 2026-12-14; :data:`friday_agent.skill_account.ALREADY_TERM`). It goes with :attr:`whole_skills`."""
+        from friday_agent import skill_account
+
+        return self.whole_skills and self.reg().get(skill_account.ALREADY_TERM) is True
+
+    @property
+    def look_evidence(self) -> bool:
+        """Whether a look settles a question only on what it read of every task it concerns, and a question that is not settled is kept for a later session (framework 0.58.0; the user, 2026-12-14; :mod:`friday_agent.look_evidence`). It goes with :attr:`selective_review`."""
+        from friday_agent import look_evidence
+
+        return self.selective_review and self.reg().get(look_evidence.TERM) is True
+
+    @property
+    def correction_account(self) -> bool:
+        """Whether a session that corrects a refused hand-over of the Curator is given the host's account of the correction so far: what its refusals read together, what the checks of the next stage find in the same files, and what the hand-overs before it were refused for (framework 0.59.4; the user, 2026-12-18; :mod:`friday_agent.correction_account`). It goes with :attr:`carry_forward`, under which the fixed rule names the session a refused hand-over is corrected by."""
+        from friday_agent import correction_account
+
+        return self.carry_forward and self.reg().get(correction_account.TERM) is True
+
+    @property
+    def actor_starter(self) -> int | None:
+        """The version of the operator's starter the session that prepares a task is given beside the library, or None (framework 0.54.0; the user, 2026-12-11; :mod:`friday_agent.actor_start`)."""
+        from friday_agent import actor_start
+
+        return self.reg().get(actor_start.TERM)
+
+    def draft_refusals(self, session: str) -> list[str]:
+        """Why what a session that prepares a task handed over is no submission: its ``program.py`` is still the draft its ``out`` was given (framework 0.54.0). Static; empty under an earlier version of the Actor's harness."""
+        from friday_agent import actor_start
+        from friday_agent.transfer_round import NEUTRAL_OF_HARNESS
+
+        harness = int(self.reg().get("actor_harness", 3))
+        return actor_start.refusals(self.out_dir(session), NEUTRAL_OF_HARNESS[harness]) if harness >= actor_start.HARNESS else []
+
+    def starter_recorded(self, session: str, sources: Mapping[str, str], *, of: str, chosen_by: str) -> dict[str, Any] | None:
+        """Put on record which functions of some code that was handed over are the operator's starter's (framework 0.54.0). None where no starter is registered.
+
+        ``of``: what the code is (the program of a part; the code a Curator hands over for the library). The record
+        is the host's reading of the source (:func:`friday_agent.actor_start.taken`): it says where code came from,
+        so that what the operator supplied is told apart from what a session wrote and from what a library learned.
+        """
+        from friday_agent import actor_start
+
+        version = self.actor_starter
+        if version is None:
+            return None
+        told = actor_start.taken(sources, version)
+        self.log().add("starter_recorded", chosen_by=chosen_by, session=session, of=of, starter=told["starter"], identical=told["identical"], changed=told["changed"], not_found=told["not_found"],
+                       lines_read=told["lines_read"], lines_of_identical_functions=told["lines_of_identical_functions"], files_not_read=told["files_not_read"], rule=told["rule"])
+        return told
 
     def api_text(self) -> str:
         """``api.md`` as a session that prepares the task of this cycle is given it: the names of the language and the public tools, with what this host cannot answer (CPU; nothing is built or reset).
@@ -330,7 +506,7 @@ class Core(FiveCore):
         if not told["valid"]:
             return None
         registered = self.reg()["scoring"]
-        scored = json.loads((self.host / run / registered.get("evaluation_file", "handling.v4.json")).read_text(encoding="utf-8"))
+        scored = json.loads(self.evaluation_of(run)[0].read_text(encoding="utf-8"))
         return quality_feedback.readings(scored, goal_at_end=bool(told["goal_at_end"]), moved=registered["moved_thing"][task])
 
     def quality_answer(self, state: dict[str, Any], run: str, principle: int, *, asked_by: str, request: int | None = None) -> str:
@@ -489,6 +665,45 @@ class Core(FiveCore):
             raise Refused(f"the host's evaluation of {run} is not complete: whether the task was completed is not on record")
         return evaluation["task_success"]
 
+    def evaluation(self, registered: Mapping[str, Any] | None = None) -> dict[str, Any]:
+        """The evaluation the steps of this cycle read, as its registration names it: ``file``, ``version`` and whether the cycle holds the term (framework 0.59.5).
+
+        :func:`friday_agent.evaluation_term.registered`. A registration whose term and file do not agree is refused.
+        Framework 0.60.0: under the term ``evaluation_version_11`` the version is 11 and the file ``handling.v11.json``.
+        """
+        try:
+            return evaluation_term.registered(self.reg() if registered is None else registered)
+        except ValueError as error:
+            raise Refused(str(error)) from None
+
+    def evaluation_of(self, run: str, registered: Mapping[str, Any] | None = None) -> tuple[Path, int | None]:
+        """The file one run's evaluation is read from, and its version: the evaluation of the cycle that made and scored the run (framework 0.59.5).
+
+        A run of this cycle is read from the file this cycle's registration names, and from no other. In a cycle
+        registered under the term ``evaluation_version_9`` a run of an earlier task that the registration holds as
+        history is read from the file the cycle that made it registered: the verdicts this cycle carries of it are
+        that cycle's (:meth:`answers_carry`), and no run is read by two evaluators. When the cycle that made such a
+        run is not on record its evaluation is not read. A cycle without the term reads every run from its own
+        registered file, as every version before read it: the cycles of one sequence then name one file.
+
+        Framework 0.60.0: the same holds under the term ``evaluation_version_11``. Such a cycle reads its own runs by
+        version 11 and a run of an earlier task by the evaluation of the cycle that made it, which is version 8, 9 or
+        11 as that cycle was registered.
+        """
+        registered = self.reg() if registered is None else registered
+        own = self.evaluation(registered)
+        if own["term"] and run in (registered.get("history") or {}):
+            for cycle in self.earlier_cycles():
+                if (cycle["state"].get("runs") or {}).get(run, {}).get("kind") not in (None, "history"):
+                    path = self.host / f"registration-{cycle['tag']}.json"
+                    try:
+                        earlier = evaluation_term.registered(json.loads(path.read_text(encoding="utf-8")))
+                    except (OSError, ValueError) as error:
+                        raise Refused(f"{run} is a run of the cycle {cycle['tag']}, whose registration is not read ({error}): its evaluation is not read") from None
+                    return self.host / run / earlier["file"], earlier["version"]
+            raise Refused(f"{run} is a run of an earlier task, and the cycle that made it is not on record: its evaluation is not read")
+        return self.host / run / own["file"], own["version"]
+
     def placed(self) -> dict[str, Any] | None:
         """By plan, the thing its task places (None for a task that places nothing); None when the registration names none.
 
@@ -504,8 +719,12 @@ class Core(FiveCore):
         scoring = registered["scoring"]
         if "placed" not in scoring:
             return None
-        if scoring.get("evaluation_file") != handling.HANDLING_FILE_V8:
-            raise Refused(f"what each task places is read by evaluation version 8: the registered evaluation file is {handling.HANDLING_FILE_V8}")
+        # Framework 0.59.5: a cycle registered under the term `evaluation_version_9` reads version 9, which is given the same registration of a placed thing.
+        # Framework 0.60.0: so is version 11, in a cycle registered under the term `evaluation_version_11`; it reads it for its side reading alone.
+        ninth = self.evaluation(registered)["version"] in (9, 11)
+        if self.evaluation(registered)["version"] not in (*handling.PLACED_VERSIONS, 11):
+            raise Refused(f"what each task places is read by evaluation version 8 ({handling.HANDLING_FILE_V8}), or by version 9 in a cycle registered under the term "
+                          f"`{evaluation_term.TERM}` ({handling.HANDLING_FILE_V9}): the registered evaluation file is {scoring.get('evaluation_file')}")
         plans = registered.get("plans") or {}
         named = dict(scoring["placed"])
         for task in plans:
@@ -523,7 +742,7 @@ class Core(FiveCore):
         for task, plan, told in tasks:
             if plan is None:
                 raise Refused(f"`scoring.placed` names {task}, which has no plan")
-            problems = handling.placed_problems(told)
+            problems = handling.placed_problems_v9(told) if ninth else handling.placed_problems(told)
             if problems:
                 raise Refused(f"what {task} places: " + "; ".join(problems))
             if told is not None and told["thing"] != scoring["moved_thing"].get(task):
@@ -571,13 +790,16 @@ class Core(FiveCore):
         """
         from friday_agent.handling import SENSITIVITY_READING, placed_as_registered, primary_outcome
 
-        registered = self.reg()["scoring"]
+        whole = self.reg()
+        registered = whole["scoring"]
         summary = json.loads((self.host / run / "summary.json").read_text(encoding="utf-8"))
-        file = self.host / run / registered.get("evaluation_file", "handling.v4.json")
+        file, version = self.evaluation_of(run, whole)
         if not file.is_file():
             raise Refused(f"{run} has no evaluation of the registered version ({file.name}): it is scored before it is read")
-        scored = json.loads(file.read_text(encoding="utf-8"))
-        if "placed" in registered and (scored.get("evaluation_version") != 8 or placed_as_registered(scored) != self.placed_of(task)):
+        if version == 11:
+            return self.primary_of_version_11(run, task, file, summary)
+        scored = self.version_9_of(run, file) if version == 9 else json.loads(file.read_text(encoding="utf-8"))
+        if "placed" in registered and (scored.get("evaluation_version") != (9 if version == 9 else 8) or placed_as_registered(scored) != self.placed_of(task)):
             raise Refused(f"{run} was not scored with what its task places ({task}): its evaluation is not read")
         if "placed" in registered and (scored.get("sensitivity") or {}).get("reading") != SENSITIVITY_READING:
             raise Refused(f"{run} has no sensitivity reading beside the primary one ({file.name}): it is scored again before it is read")
@@ -589,9 +811,61 @@ class Core(FiveCore):
             told = primary_outcome(scored, goal_at_end=goal, moved=moved)
         return {**told, "valid": not summary["invalid_reasons"], "ok": bool(told["primary"]) if not summary["invalid_reasons"] else None}
 
+    def version_9_of(self, run: str, file: Path) -> dict[str, Any]:
+        """An evaluation of version 9 as it is on record: read whole, or refused by the run's name (framework 0.59.5).
+
+        One that is cut short, is of another version or leaves a correction out is no evaluation of version 9. No step
+        reads version 8 of the run in its place: the run is scored again (``score.sh RUN PLACED``) before it is read.
+        """
+        try:
+            scored = json.loads(file.read_text(encoding="utf-8"))
+        except ValueError:
+            raise Refused(f"the evaluation of {run} ({file.name}) is not whole: it is scored again before it is read") from None
+        found = evaluation_term.problems_of_version_9(scored)
+        if found:
+            raise Refused(f"the evaluation of {run} ({file.name}) is not one of version 9 ({'; '.join(found)}): it is scored again before it is read")
+        return scored
+
+    def version_11_of(self, run: str, file: Path) -> dict[str, Any]:
+        """An evaluation of version 11 as the scoring of a run left it: read whole, or refused by the run's name (framework 0.60.0).
+
+        One that is cut short, is of another version, lacks an answer, or was not written by the scoring of a run is no
+        evaluation a cycle reads. No step reads version 8 or 9 of the run in its place: the run is scored again
+        (``score.sh RUN PLACED``) before it is read.
+        """
+        try:
+            scored = json.loads(file.read_text(encoding="utf-8"))
+        except ValueError:
+            raise Refused(f"the evaluation of {run} ({file.name}) is not whole: it is scored again before it is read") from None
+        found = evaluation_term.problems_of_version_11(scored)
+        if found:
+            raise Refused(f"the evaluation of {run} ({file.name}) is not one of version 11 ({'; '.join(found)}): it is scored again before it is read")
+        return scored
+
+    def primary_of_version_11(self, run: str, task: str, file: Path, summary: Mapping[str, Any]) -> dict[str, Any]:
+        """The primary outcome of a run read by evaluation version 11 (framework 0.60.0): host-only, told to no role, with the keys :meth:`primary` tells.
+
+        Version 11 holds its own goal and its own placements: principle 1 met is the final placement, principle 2 met
+        the handling quality, and both the primary outcome, whatever the task moves. An answer that is
+        ``undetermined`` is not met. The second registered reading of the same record is told under ``sensitivity``.
+        An evaluation that was made with another placed thing than the task's, or whose goal is not the one the
+        host's own evaluation of the run has, is refused by the run's name.
+        """
+        from friday_agent import handling_contact_v11
+        from friday_agent.handling import placed_as_registered
+
+        scored = self.version_11_of(run, file)
+        if "placed" in self.reg()["scoring"] and placed_as_registered(scored) != self.placed_of(task):
+            raise Refused(f"{run} was not scored with what its task places ({task}): its evaluation is not read")
+        try:
+            told = handling_contact_v11.primary_outcome(scored, goal_at_end=self.completed(run))
+        except ValueError as error:
+            raise Refused(f"the evaluation of {run} ({file.name}) is not read: {error}") from None
+        return {**told, "valid": not summary["invalid_reasons"], "ok": bool(told["primary"]) if not summary["invalid_reasons"] else None}
+
     def release_tip(self, run: str) -> float | None:
         """Host-only, for the host's report alone: how far the placed thing of a run tipped at its release, as its evaluation measured it."""
-        scored = json.loads((self.host / run / self.reg()["scoring"].get("evaluation_file", "handling.v4.json")).read_text(encoding="utf-8"))
+        scored = json.loads(self.evaluation_of(run)[0].read_text(encoding="utf-8"))
         return (scored.get("placed") or {}).get("tipped_after_release_deg")
 
     def trace(self, run: str, info: Mapping[str, Any]) -> dict[str, Any]:
@@ -654,7 +928,9 @@ class Core(FiveCore):
             return told
         summary = json.loads((self.host / run / "summary.json").read_text(encoding="utf-8"))
         source = Path(summary["plan"]["program"]).read_text(encoding="utf-8")
-        record = skill_package.function_record(read_rows(self.public / run, "record"), source, function)
+        record = skill_package.function_record(self.function_rows_of(run), source, function)
+        if read_once.CHECK and record != skill_package.function_record(read_rows(self.public / run, "record"), source, function):
+            raise read_once.Stale(f"what is kept of the public record of {run} tells another thing of `{function}` than the record read anew")
         part = f"{skill_package.PART_PACKAGE}{defined['file']}"
         of_the_package = record["by_part"].get(part, 0)
         told.update(
@@ -668,6 +944,33 @@ class Core(FiveCore):
             # No frame of the package's file (or frames of another definition among them): nothing is claimed for the package's function.
             told.update(tool_calls=0, control_steps=0, by_tool={}, first_step=None, last_step=None, under=[])
         return told
+
+    def function_rows_of(self, run: str) -> Sequence[Mapping[str, Any]]:
+        """What the public record of a run holds for a question about a function, read once for the length of a step (framework 0.59.2).
+
+        0.59.1 read the whole record of a run once more for every function of its package that was asked about, so
+        that a step read the records of the runs as many times over as the library had functions. The record of a
+        run that was taken is not written again: the answers about a run are kept for the length of a step on that
+        ground since 0.45.0 (:meth:`function_use`), and the host's record of its calls since 0.44.0
+        (``calls_record``). What is kept here is what :func:`function_rows` leaves of the record, and it is given
+        again only while the file stands as it stood when it was read
+        (:func:`friday_agent.read_once.file_signature`); a file that was written while it was read is not kept.
+        ``FRIDAY_READ_ONCE=0`` reads the whole record at every call, as 0.59.1 did, and ``FRIDAY_READ_ONCE=check``
+        reads it anew beside what is kept and stops at an answer that differs (:meth:`_function_use`).
+        """
+        if read_once.OFF:
+            return read_rows(self.public / run, "record")
+        kept = self.__dict__.setdefault("_function_rows_read", {})
+        path = self.public / run / "record.jsonl"
+        signature = read_once.file_signature(path)
+        found = kept.get(run)
+        if found is None or found[0] != signature:
+            rows = function_rows(read_rows(self.public / run, "record"))
+            if read_once.file_signature(path) != signature:
+                kept.pop(run, None)
+                return rows
+            found = kept[run] = (signature, rows)
+        return found[1]
 
     def with_functions(self, state: Mapping[str, Any], traces: Mapping[str, Mapping[str, Any]], functions: Sequence[str]) -> dict[str, dict[str, Any]]:
         """``traces`` with what each run shows of the named functions of its package (framework 0.39.0): the identity of each
@@ -768,6 +1071,39 @@ class Core(FiveCore):
         """The decisions of Curators about the skills of the tasks' own, by ``task/skill`` (kept with the library)."""
         path = self.library / "considered.json"
         return json.loads(path.read_text(encoding="utf-8")) if path.is_file() else {}
+
+    def decisions_read(self, state: Mapping[str, Any]) -> dict[str, dict[str, Any]]:
+        """The decisions on record as the fixed rule reads them (framework 0.56.0; :mod:`friday_agent.across_tasks`).
+
+        In a cycle that brings a decision back on what other tasks showed, each decision is read with what it was made
+        on of the other tasks' own skills. One made under the term carries that. One made before it does not: it is
+        read from the records its session was given (those of the tasks and those returned to it, which together are
+        what its round closed on), where the host still holds that session's hand-over and those runs, and is told as
+        read so (``across_read_from``); where it does not, the decision is read without it, and every skill of
+        another task's own counts as new to it. Nothing is written. Without the term: :meth:`decisions`.
+        """
+        decisions = self.decisions()
+        if not self.evidence_across_tasks:
+            return decisions
+        from friday_agent import across_tasks
+
+        given: dict[str, list[dict[str, Any]] | None] = {}
+        for key, decision in decisions.items():
+            if across_tasks.FIELD in decision:
+                continue
+            session = str(decision.get("session") or "")
+            if session not in given:
+                handed = self.dev / session / "handover.json"
+                told = json.loads(handed.read_text(encoding="utf-8")) if session.isalnum() and handed.is_file() else {}
+                # What a round closes on is what its last session was given: the records of the tasks and, apart from them, the runs that were returned to it.
+                records, returned = told.get("records"), told.get("returned_records")
+                named = [*[run for listed in (records.values() if isinstance(records, Mapping) else ()) for run in listed], *(returned if isinstance(returned, Mapping) else ())]
+                runs = [run for run in dict.fromkeys(named) if run in state["runs"] and state["runs"][run]["valid"]]
+                given[session] = learning_cycle.local_skills(self.traces(state, runs)) if runs else None
+            if given[session] is not None:
+                decision[across_tasks.FIELD] = across_tasks.horizon(given[session], key.split("/", 1)[0])
+                decision["across_read_from"] = f"the records session {session} was given"
+        return decisions
 
     # ------------------------------------------------------------------------------- the fixed rule
     def tokens_left(self) -> int:
@@ -934,7 +1270,11 @@ class Core(FiveCore):
         )
         shared = sorted(skill_package.shared_entries(self.published_dir(state)))
         curator = {} if state.get("curation_closed") else learning_cycle.curator_triggers(
-            traces=told, revised_since_curation=state["revised_since_curation"], shared=shared, decisions=self.decisions(),
+            traces=told, revised_since_curation=state["revised_since_curation"], shared=shared, decisions=self.decisions_read(state),
+            # Framework 0.56.0: where the registration says so, what another task's own skill showed since a decision is a trigger as well.
+            **({"across": True} if self.evidence_across_tasks else {}),
+            # Framework 0.57.0: where the registration says so, such a decision awaits nothing: whether the session looks at it again is its choice.
+            **({"selective": True} if self.selective_review else {}),
         )
         if state.get("continuation") and state.get("curation") is None and not state.get("curation_closed"):
             # Framework 0.38.0: a cycle that continues from a hand-over of the Curator calls the Curator on it, first of all its
@@ -1023,7 +1363,29 @@ class Core(FiveCore):
             # Framework 0.43.2 (PROJECT.md D112): the session the rule calls corrects the cases of the hand-over that named a case that is not eligible,
             # and nothing else of it. The step says so, and that it counts as none of the role's corrections.
             step = {**step, "corrects": refused["session"], "corrects_the_cases_alone": True, "counts_as_a_correction": False}
-        return step
+        return self.correction_named(state, step)
+
+    def correction_named(self, state: Mapping[str, Any], step: dict[str, Any]) -> dict[str, Any]:
+        """The step, with the session its session corrects where the registration says so (framework 0.51.0; :func:`friday_agent.carried_forward.corrects`).
+
+        The fixed rule calls the Curator or the Proposer again after a hand-over the host refused, on the estimate of
+        a correction, and before 0.51.0 it did not say which hand-over the session corrects: a driver that takes the
+        step as it is told prepared a session that was given neither the refused hand-over nor the reason. The step
+        now names it, when the session is called on the trigger the refused one was opened on.
+        """
+        if not self.carry_forward or step.get("step") != "session":
+            return step
+        from friday_agent import carried_forward
+
+        refused = state.get("last_refused") or {}
+        trigger = None
+        if refused.get("session") and refused.get("role") in carried_forward.ROLES:
+            try:
+                trigger = self.handover(refused["session"]).get("trigger")
+            except (OSError, ValueError):
+                trigger = None
+        named = carried_forward.corrects(step, refused=refused, refused_trigger=trigger, open_session=state.get("open_session"))
+        return step if named is None else {**step, "corrects": named}
 
     # ------------------------------------------------------------------------------- the fourth version of the harness (framework 0.41.0)
     def pilot_state(self, state: Mapping[str, Any], found: dict[str, Any]) -> None:
@@ -1154,14 +1516,26 @@ class Core(FiveCore):
         reading = cycle_four.trial_reading(predicted=predicted, completed=bool(told["completed"]), answers=answers, executed={name: entry.get("executed", 0) for name, entry in told["skills"].items()},
                                            exercises=question["exercises"], signs=signs)
         reading.update(run=run, trial=trial["name"], handed_as=info.get("handed_case"), kind=trial["kind"], program=info["session"], library=info["package"])
+        unmade = False
+        if self.fifth and trial.get("during"):
+            # Framework 0.52.0: a trial that asked for a change during the episode. Whether the host made it is read from the host's summary of the
+            # run. When its moment never came nothing was changed: the prediction, which was made for the changed scene, is not read, and the
+            # question stays open. What the run itself shows (a sign of a counterexample) is read as of any run.
+            made = (self.run_facts(run).get("change") or {}).get("made")
+            reading["change_made"] = made
+            if made is not True:
+                unmade = True
+                reading.update(prediction_held=None, question_open=True)
         question["readings"].append(reading)
         cases = [item for item in question["readings"] if item["kind"] == "case"] or question["readings"]
         latest = {item["trial"]: item for item in cases}
         question["open"] = bool(latest) and all(item["question_open"] for item in latest.values())
-        self.log().add("trial_read", chosen_by="rule", evidence=[run], question=question["name"], proposer=question["session"], **{key: reading.get(key) for key in ("trial", "kind", "program", "library", "prediction_held", "counterexample", "signs", "exercised", "question_open", "differs_in")})
+        self.log().add("trial_read", chosen_by="rule", evidence=[run], question=question["name"], proposer=question["session"], **{key: reading.get(key) for key in ("trial", "kind", "program", "library", "prediction_held", "counterexample", "signs", "exercised", "question_open", "differs_in")},
+                       **({"change_made": reading["change_made"]} if "change_made" in reading else {}))
         if reading["question_open"]:
             self.log().add("question_open", chosen_by="rule", evidence=[run], question=question["name"], proposer=question["session"], observed=signs, exercises=question["exercises"],
-                           what="the code failed before any skill the question is about was executed: the failure is on record as a counterexample, and the question is still open")
+                           what="the moment of the change the trial asked for never came in this run, and nothing was changed: what the question asks about is untested, and the question is still open" if unmade else
+                                "the code failed before any skill the question is about was executed: the failure is on record as a counterexample, and the question is still open")
         return reading
 
     def judge_tests(self, state: dict[str, Any]) -> None:
@@ -1645,6 +2019,9 @@ class Core(FiveCore):
             # Framework 0.43.0: the questions of a task as the fifth version tells them, in the place of the fourth's; a session
             # that answers a request of the Curator is told that how to answer is its choice.
             more["fifth"] = {**(more.pop("fourth", None) or {}), "retries": self.five_terms()["pair_retries"]}
+            if self.proposer_harness == 2:
+                # Framework 0.52.0: how the host realises a placement, as registered, and the history of the campaign's questions up to this session.
+                more["fifth"].update(scene_account=self.scene_account(), history=self.question_history(state))
         # Framework 0.47.0 (the user, 2026-12-09: "If a revision prediction misses, report what the Actor predicted, at which start, and what
         # was measured."): what the matched runs do not show of the predictions of the last revision, or could not test, told after the
         # reason of the call whatever it is. A session that answers a request of the Curator is told none of it.
@@ -1669,6 +2046,8 @@ class Core(FiveCore):
             selectable=selectable, retained=retained, expectations=self.expectations_text(state), pairs=self.pairs(state),
             # Framework 0.32.0: the comparison of the library's documented scope with what the task registered and the planner selected.
             traces=self.traces(state, [run for run in records]) if registered.get("scope_comparison") else None, **more,
+            # Framework 0.51.0 (PROJECT.md D128): where the registration says so, the session that corrects a refused proposal is given that proposal beside the refusals.
+            **({"refused": self.out_dir(corrects) / learning_cycle.PROPOSAL_FILE} if (self.carry_forward and corrects and refusals and (self.out_dir(corrects) / learning_cycle.PROPOSAL_FILE).is_file()) else {}),
         )
         self.log().add("trigger", chosen_by="rule", evidence=step.get("records") or step.get("checks") or [], role="proposer", trigger=step["trigger"], session=session, corrects=corrects,
                        **({"predictions_told": predictions, "predictions_are": "facts the session is told beside the reason it is called; none of them is that reason"} if predictions else {}))
@@ -1713,6 +2092,11 @@ class Core(FiveCore):
             # Framework 0.43.0: a scene is asked for by relations (`placements`), which the fifth version checks; what the earlier
             # versions check of a proposal they are given without them, and a paired test as the trial it is.
             five = [text for trial in handed.get("trials") or () for text in cycle_five.trial_refusals(trial, self.operations())]
+            if self.proposer_harness == 2:
+                # Framework 0.52.0: what the proposal rests on, and no change during the episode in a paired test (its two scenes are compared by a look before anything runs).
+                five += cycle_five.basis_refusals(handed)
+                if handed.get("means") == cycle_five.PAIRED and any(isinstance(trial, Mapping) and "during" in trial for trial in handed.get("trials") or ()):
+                    five.append("a paired test takes no `during`: for a change during the episode, propose a trial of the kind `case` and, where a control helps, a second trial of the kind `control`")
             read = cycle_five.without_placements(handed)
         refusals = unread or [*five, *learning_cycle.proposal_refusals(read, operations=self.operations(), records=list(records), trials_left=left, cases=opened.get("selectable"))]
         if self.third:
@@ -1835,12 +2219,18 @@ class Core(FiveCore):
                 entry.update(task=self.task, cases=already["cases"], case=already["case"], words=words(trial), scene=scene, scene_of_the_trial=True, start=trial["start"], operations=trial.get("placements") or [])
             else:
                 situations[neutral] = {"variation": words(trial), "intent": f"a trial of the learning cycle {self.tag}, chosen by the Proposer (session {session})", "scene": None if scene is None else scene["file"]}
+                if self.fifth and trial.get("during"):
+                    # Framework 0.52.0: the one change the trial asks the host to make during the episode is registered with the case, as a
+                    # perturbation of :mod:`friday_agent.perturbation`, before anything runs. The file is the host's.
+                    situations[neutral]["perturbation"] = str(self.during_file(label, neutral, trial["during"], session=session, spec=realised[trial["name"]]["during_spec"]))
                 # Framework 0.41.0: a scene the host set up on a start that is placed for a seed is restored after the seeded reset of
                 # that start's own seed (the file holds one row, which every seed restores), so that what the seed places beside the
                 # saved state stands as at the native start. Before, such a scene was run with seed 1 whatever its start.
                 seeded = self.fourth and scene is not None
                 cases[neutral] = {"situation": neutral, "seed": 1 if (scene is not None and not seeded) else development_starts[trial["start"]]["native_seed"], "group": "development"}
                 entry.update(task=self.task, cases=label, case=neutral, words=words(trial), scene=scene, scene_of_the_trial=True, start=trial["start"], operations=(trial.get("placements") if self.fifth else trial.get("operations")) or [])
+                if self.fifth and trial.get("during"):
+                    entry["during"] = dict(trial["during"])
             state["trials"][neutral] = entry
         if cases:
             self.register_cases(label, situations, cases, f"the learning cycle {self.tag}: the trials of the Proposer's session {session}, set up by the host from its proposal ({self.cycle.name}/feasibility/{label}.json)")
@@ -1914,7 +2304,8 @@ class Core(FiveCore):
 # GPU=<index> for the rendering device. Not edited while it runs.
 T={self.tools}
 R={self.root}
-ports() {{ for port in 8114 8116 8118; do if ! (exec 3<>/dev/tcp/127.0.0.1/$port) 2>/dev/null; then echo "$(date '+%T') stopped: nothing answers on port $port"; exit 3; fi; done; }}
+# Framework 0.55.0: the ports the three services of this campaign listen on are the ones the operator's file $T/service-ports names (one line), and 8114 8116 8118 where there is no such file.
+ports() {{ for port in $(cat "$T/service-ports" 2>/dev/null || echo 8114 8116 8118); do if ! (exec 3<>/dev/tcp/127.0.0.1/$port) 2>/dev/null; then echo "$(date '+%T') stopped: nothing answers on port $port"; exit 3; fi; done; }}
 one() {{  # one NAME SESSION PLAN CASES CASE     a development episode of a session's hand-over
   if [ -e "$R/host_only/$1/summary.json" ]; then echo "$(date '+%T') skip $1: it is on record"; return; fi
   ports; echo "$(date '+%T') start $1 (session $2, $5)"
@@ -1937,9 +2328,41 @@ echo "$(date '+%T') {name} done"
         os.chmod(path, 0o700)
         return str(path)
 
+    def recheck_how(self, task: str, cases: str, case: str) -> str:
+        """How a run of the recheck of a revised candidate is launched (framework 0.59.1): as the run it rechecks was.
+
+        A run of a Curator's check starts from a development case and is a development episode of its arm. The
+        launcher's check of a frozen bundle starts from a validation or a spare case and from no other
+        (:func:`friday_agent.development.check_plan`), so the form 0.37.0 gave every run of the recheck was refused
+        from a development case before anything ran. From a development case the revised candidate, frozen apart
+        under its own label as before, runs as a development episode of the arm that was frozen for it; the bundle a
+        run ran is compared with the frozen one when the run is taken, in either form (:meth:`runs_take`). From any
+        other case, and from one the registry does not hold, the form is the check it was.
+        """
+        start = self.start_of(task, cases, case)
+        return "episode" if start is not None and start["group"] == "development" else "check"
+
     def batch(self, name: str) -> dict[str, Any]:
         """Write the script of the runs that are due (``to_run`` of the state)."""
         state, registered = self.load(), self.reg()
+        # Framework 0.59.1: a run of a recheck that an earlier version planned as a check of a frozen bundle from a development case, which
+        # the launcher refuses before anything runs. It is launched as :meth:`recheck_how` says, the record of the cycle says so once, and
+        # a script that was written for it before is kept beside the new one.
+        corrected = [run for run in state["to_run"] if run.get("kind") == "recheck" and run["how"] == "check" and self.recheck_how(run["task"], run["cases"], run["case"]) == "episode"]
+        if corrected:
+            for run in corrected:
+                run["how"] = "episode"
+            written = self.cycle / "batches" / f"{name}.sh"
+            kept = None
+            if written.is_file():
+                kept = written.with_name(f"{name}.sh.as-first-written")
+                if not kept.exists():
+                    kept.write_bytes(written.read_bytes())
+                    os.chmod(kept, 0o400)
+            self.log().add("recheck_launch_corrected", chosen_by="host", evidence=[run["of"] for run in corrected], runs=[run["name"] for run in corrected], batch=name, script_kept=None if kept is None else kept.name,
+                           what="the runs of a recheck were planned as checks of a frozen bundle from development cases, which the launcher starts from a validation or spare case and from no other: "
+                                "none of them ran. Each is launched as a development episode of the arm that was frozen for it, from the same case; the bundle it runs is compared with the frozen one when the run is taken")
+            self.save(state)
         lines = []
         for run in state["to_run"]:
             plan = registered["plans"][run["task"]]
@@ -1957,6 +2380,18 @@ echo "$(date '+%T') {name} done"
         state, registered = self.load(), self.reg()
         again = int((registered.get("retry") or {}).get("invalid_runs", 1))
         evaluation = registered["scoring"].get("evaluation_file", "handling.v4.json")
+        if self.evaluation(registered)["version"] == 9:
+            # Framework 0.59.5: before anything of the batch is entered. An evaluation of version 9 that is on record and is not whole, or is not one
+            # of version 9, is refused by the run's name here, so that nothing of the batch is in the record or the state of the cycle when the step
+            # is refused: the run is scored again and the step is taken as if for the first time. (A run that has no such file yet is left, as ever.)
+            for run in state["to_run"]:
+                if (self.host / run["name"] / "summary.json").is_file() and (self.host / run["name"] / evaluation).is_file():
+                    self.version_9_of(run["name"], self.host / run["name"] / evaluation)
+        if self.evaluation(registered)["version"] == 11:
+            # Framework 0.60.0: the same of an evaluation of version 11, before anything of the batch is entered.
+            for run in state["to_run"]:
+                if (self.host / run["name"] / "summary.json").is_file() and (self.host / run["name"] / evaluation).is_file():
+                    self.version_11_of(run["name"], self.host / run["name"] / evaluation)
         log = self.log()
         taken, left = [], []
         for run in state["to_run"]:
@@ -2660,6 +3095,9 @@ echo "$(date '+%T') {name} done"
                         self.five_left_as_is(state, session, why="its revision and the one correction of it were refused by the static check: the program stays as it is")
             self.save(state)
             return {"session": session, "refusals": refusals, "changed": changed}
+        if own and not adaptation and (out / "program.py").is_file():
+            # Framework 0.54.0: where the code of a revision came from, as far as the operator's starter goes (nothing where none is registered).
+            self.starter_recorded(session, {"program.py": (out / "program.py").read_text(encoding="utf-8")}, of="the program of a revision of the task's own part", chosen_by=f"actor:{session}")
         if handed_diagnosis is not None:
             self.log().add("diagnosis_recorded", chosen_by=f"actor:{session}", evidence=sorted({known[item["run"]] for item in handed_diagnosis["evidence"]}), session=session, parent=state["part"],
                            diagnosis=handed_diagnosis["diagnosis"], change=handed_diagnosis["change"], expect=handed_diagnosis["expect"],

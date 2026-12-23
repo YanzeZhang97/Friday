@@ -75,6 +75,11 @@ COARSE_M = 0.005  # a first look is taken at one point to a cell of this size
 FINE_BELOW_M = 0.02  # and the whole scene is looked at where the first look finds something nearer than this
 LIMIT_MARGIN_RAD = 1e-3
 HAND_KINDS = ("hand", "left_finger", "right_finger")
+WHOLE = ("arm", *HAND_KINDS)
+# Of what an answer tells of the held thing where it is seen lower than it was declared, and of nothing that is decided:
+LINK_M = 0.004  # seen points nearer to one another than this hang together
+BELOW_M = CARRIED_PAD_M  # how far below a declared bottom seen points are looked at for it
+ALSO = 3  # how many further bodies nearer than the clearance a refusal names
 
 
 # ----------------------------------------------------------------------------- the arm, by the planner's description
@@ -338,6 +343,291 @@ def _unknown(kind: str, **more: Any) -> dict[str, Any]:
     return {"status": "unknown", "kind": kind, **more}
 
 
+# ----------------------------------------------------------------------------- one body, and the scene around it
+def left_out(cloud: np.ndarray, panda: Panda, joints: np.ndarray, opening_m: float) -> tuple[np.ndarray, np.ndarray]:
+    """The spheres of the arm where it is seen, and which points of ``cloud`` are left out as its own: those within
+    :data:`ROBOT_PAD_M` of one."""
+    arm_now = panda.spheres(joints, opening_m)
+    return arm_now, _Scene(cloud).within(arm_now, panda.radii + ROBOT_PAD_M)
+
+
+def body_gap(panda: Panda, scene: _Scene, configuration: np.ndarray, opening_m: float, parts: Sequence[str]) -> tuple[float, str, np.ndarray | None]:
+    """How near the named parts of the arm, at a configuration, are to the nearest point of the scene: the gap,
+    the part, and that point. The links of the arm are their spheres; the hand and the fingers their hulls."""
+    frames = panda.frames(configuration, opening_m)
+    best: tuple[float, str, np.ndarray | None] = (TOLD_M, "", None)
+    if "arm" in parts:
+        centres = panda.spheres(configuration, opening_m, frames)[panda.of_the_arm]
+        gap, nearest = scene.nearest(centres, panda.radii[panda.of_the_arm])
+        worst = int(np.argmin(gap))
+        if gap[worst] < best[0]:
+            best = (float(gap[worst]), "arm", scene.points[nearest[worst]])
+    for part in parts:
+        hull = panda.hulls.get(part)
+        if hull is None:
+            continue
+        frame = frames[hull.link]
+        gap, point = scene.gap(frame[:3, :3] @ hull.centre + frame[:3, 3], hull.reach, lambda some, hull=hull, frame=frame: hull.gap((some - frame[:3, 3]) @ frame[:3, :3]))
+        if gap < best[0]:
+            best = (gap, part, point)
+    return best
+
+
+class Held:
+    """What the hand carries, fixed to it. Where the hand has gone, the scene is looked at from the thing: a point of
+    the scene is carried back to where it would be had the hand not moved, and measured against the thing as given."""
+
+    def __init__(self, panda: Panda, joints: np.ndarray, things: Sequence[Thing]) -> None:
+        self.things = tuple(things)
+        self._panda, self._hand_then = panda, panda.hand(joints)
+        self._heart, self._girth = _bound(self.things)
+
+    def gap(self, some: _Scene, configuration: np.ndarray, only: Sequence[Thing] | None = None) -> tuple[float, np.ndarray | None]:
+        """How near the thing, with the hand at ``configuration``, is to the nearest point of ``some``; and that point."""
+        back = self._hand_then @ np.linalg.inv(self._panda.hand(configuration))
+        there = np.linalg.inv(back)
+        things = self.things if only is None else only
+        return some.gap(self._heart @ there[:3, :3].T + there[:3, 3], self._girth, lambda points: gap_to(points @ back[:3, :3].T + back[:3, 3], things))
+
+    def over(self, points: np.ndarray, configuration: np.ndarray) -> np.ndarray:
+        """Which of ``points`` are under or over the thing, seen from straight above, with the hand at ``configuration``."""
+        there = self._panda.hand(configuration) @ np.linalg.inv(self._hand_then)
+        points = np.asarray(points, dtype=np.float64).reshape(-1, 3)[:, :2]
+        found = np.zeros(len(points), dtype=bool)
+        for thing in self.things:
+            a, b = ((there[:3, :3] @ np.asarray(end) + there[:3, 3])[:2] for end in (thing.a, thing.b))
+            way = b - a
+            along = np.clip((points - a) @ way / max(float(way @ way), 1e-12), 0.0, 1.0)
+            found |= np.linalg.norm(points - a - np.outer(along, way), axis=1) <= thing.radius
+        return found
+
+    def within(self, points: np.ndarray, configuration: np.ndarray, reach: float) -> np.ndarray:
+        """Which of ``points`` are nearer than ``reach`` to the thing, with the hand at ``configuration``."""
+        back = self._hand_then @ np.linalg.inv(self._panda.hand(configuration))
+        return gap_to(points @ back[:3, :3].T + back[:3, 3], self.things) <= reach
+
+
+def in_the_hand(panda: Panda, joints: np.ndarray, things: Sequence[Thing]) -> tuple[Thing, ...]:
+    """``things``, declared in the base frame with the arm at ``joints``, in the frame of the hand."""
+    back = np.linalg.inv(panda.hand(joints))
+    ends = [[back[:3, :3] @ np.asarray(end, dtype=np.float64) + back[:3, 3] for end in (thing.a, thing.b)] for thing in things]
+    return tuple(Thing(thing.shape, tuple(map(float, a)), tuple(map(float, b)), thing.radius) for thing, (a, b) in zip(things, ends, strict=True))
+
+
+def reach_out(of: Sequence[Thing], beyond: Sequence[Thing]) -> float:
+    """How far the shapes ``of`` reach out of the shapes ``beyond``, metres: 0 when these hold them all. Looked at on points
+    of their surfaces, twenty-four around, five along an axis and three across an end."""
+    turn = np.arange(24) * (2 * np.pi / 24)
+    points = []
+    for thing in of:
+        a, b = np.asarray(thing.a, dtype=np.float64), np.asarray(thing.b, dtype=np.float64)
+        axis = (b - a) / thing.length if thing.shape != "sphere" else np.array([0.0, 0.0, 1.0])
+        side = np.cross(axis, np.eye(3)[int(np.argmin(np.abs(axis)))])
+        side /= np.linalg.norm(side)
+        ring = np.outer(np.cos(turn), side) + np.outer(np.sin(turn), np.cross(axis, side))
+        if thing.shape == "sphere":
+            points += [a + thing.radius * (np.cos(up) * ring + np.sin(up) * axis) for up in np.linspace(-np.pi / 2, np.pi / 2, 9)]
+        else:
+            points += [a + share * (b - a) + thing.radius * ring for share in np.linspace(0.0, 1.0, 5)] + [end + share * thing.radius * ring for end in (a, b) for share in (0.0, 0.5)]
+    return max(0.0, float(gap_to(np.concatenate(points), beyond).max()))
+
+
+def taken_as_absent(eyes: Sequence[Eye], panda: Panda, joints: np.ndarray, opening: float, *, carried: Sequence[Thing], absent: Sequence[Thing]) -> int:
+    """How many seen points ``absent`` takes out of a scene that neither the arm where it is seen nor ``carried``, widened as
+    the check of a release widens it, accounts for."""
+    seen_points = [eye.points() for eye in eyes]
+    cloud = _thinned(np.concatenate(seen_points) if seen_points else np.zeros((0, 3)))
+    if not len(cloud):
+        return 0
+    return int((inside(cloud, absent) & ~left_out(cloud, panda, joints, float(opening) * FINGER_TRAVEL_M)[1] & ~inside(cloud, carried, margin=CARRIED_PAD_M)).sum())
+
+
+# ----------------------------------------------------------------------------- what an answer tells beyond its verdict
+def under_bottom(points: Any, things: Sequence[Thing]) -> np.ndarray:
+    """How far each point lies below the declared bottom of a cylinder of ``things`` (within :data:`BELOW_M` of it, and
+    within its radius and :data:`CARRIED_PAD_M` of its axis); NaN where it does not."""
+    points = np.asarray(points, dtype=np.float64).reshape(-1, 3)
+    found = np.full(len(points), np.nan)
+    for thing in things:
+        if thing.shape != "cylinder":
+            continue
+        a, b = np.asarray(thing.a), np.asarray(thing.b)
+        axis = (b - a) / thing.length
+        along = (points - a) @ axis
+        here = (along < 0.0) & (along >= -BELOW_M) & (np.linalg.norm(points - a - np.outer(along, axis), axis=1) <= thing.radius + CARRIED_PAD_M)
+        found = np.where(here & np.isnan(found), -along, found)
+    return found
+
+
+def seen_below(cloud: np.ndarray, own: np.ndarray, thing_now: np.ndarray, carried: Sequence[Thing], before: Sequence[Eye] | None) -> dict[str, Any]:
+    """The seen points under a declared bottom that hang together with the points inside the declared shapes, counted and
+    measured. Told only: they stay in the scene and the shapes stay as they were declared. Whose they are is not known: a
+    thing that stands there and is touched, or is seen as touched, hangs together with the held one in the same way.
+
+    ``contained``: no other seen point is within :data:`LINK_M` of them. ``free_before``: every one of them lies where the
+    cameras of ``before``, a frame from before the hand closed, saw free space; None without such a frame.
+    """
+    from scipy.spatial import cKDTree
+
+    below = under_bottom(cloud, carried)
+    index = np.nonzero(~np.isnan(below) & ~own & ~thing_now)[0]
+    grown = np.zeros(len(cloud), dtype=bool)
+    seeds = cloud[thing_now & ~own]
+    if len(index) and len(seeds):
+        candidates = cloud[index]
+        tree = cKDTree(candidates)
+        near, _ = cKDTree(seeds).query(candidates, k=1, distance_upper_bound=LINK_M)
+        taken = np.isfinite(near)
+        frontier = np.nonzero(taken)[0]
+        while len(frontier):
+            around = tree.query_ball_point(candidates[frontier], LINK_M)
+            reached = np.unique(np.concatenate([np.asarray(some, dtype=np.int64) for some in around]))
+            frontier = reached[~taken[reached]]
+            taken[frontier] = True
+        grown[index[taken]] = True
+    told: dict[str, Any] = {"points": int(grown.sum()), "contained": False, "free_before": None, "reaches_m": 0.0}
+    if grown.any():
+        rest = cloud[~own & ~thing_now & ~grown]
+        told["contained"] = not len(rest) or not bool(np.isfinite(cKDTree(rest).query(cloud[grown], k=1, distance_upper_bound=LINK_M)[0]).any())
+        told["reaches_m"] = round(float(below[grown].max()), 4)
+        if before is not None:
+            free = np.zeros(int(grown.sum()), dtype=bool)
+            for eye in before:
+                free |= eye.saw(cloud[grown])[1]
+            told["free_before"] = bool(free.all())
+    return told
+
+
+class Told:
+    """What an answer tells of one configuration beyond its verdict: how near each body is there, and where the point
+    lies that is too near. Built from the scene a check was made against; nothing here decides."""
+
+    def __init__(self, *, panda: Panda, cloud: np.ndarray, own: np.ndarray, thing_now: np.ndarray, arm_now: np.ndarray, scene: _Scene, around: _Scene,
+                 held: Held | None, gone: np.ndarray | None = None, carried_seen: Sequence[Thing] = (), support: Sequence[Thing] = (), before: Sequence[Eye] | None = None) -> None:
+        self.panda, self.cloud, self.own, self.thing_now, self.arm_now = panda, cloud, own, thing_now, arm_now
+        self.gone = np.zeros(len(cloud), dtype=bool) if gone is None else gone  # what was declared absent
+        self.scene, self.around, self.held, self.carried_seen, self.support, self.before = scene, around, held, tuple(carried_seen), tuple(support), before
+
+    def bodies(self, configuration: np.ndarray, opening_m: float, *, holding: bool = True) -> list[tuple[float, str, np.ndarray | None]]:
+        """Every body at a configuration: how near the scene is to it, its name, and the nearest point."""
+        found = [(gap, part, point) for part in WHOLE for gap, _, point in [body_gap(self.panda, self.scene, configuration, opening_m, (part,))]]
+        if holding and self.held is not None:
+            found += [(gap, f"carried[{index}]", point) for index, thing in enumerate(self.held.things) for gap, point in [self.held.gap(self.around, configuration, (thing,))]]
+        return found
+
+    def point_in(self, point: np.ndarray) -> dict[str, Any]:
+        """Where a point of the scene lies, by what the call declared and the frame shows; with ``carried_seen_below`` when it
+        is under a declared bottom."""
+        place = np.asarray(point, dtype=np.float64).reshape(1, 3)
+        in_support = bool(self.support) and bool(inside(place, self.support, margin=0.0)[0])
+        below = float(under_bottom(place, self.carried_seen)[0]) if self.carried_seen else float("nan")
+        told: dict[str, Any] = {
+            "support": in_support,
+            "outside_support_m": round(max(0.0, float(gap_to(place, self.support)[0])), 4) if self.support and not in_support else None,
+            "under_carried_bottom_m": None if np.isnan(below) else round(below, 4),
+            "near_arm_as_seen": bool(((np.linalg.norm(self.arm_now - place, axis=1) - self.panda.radii) <= ROBOT_PAD_M).any()),
+        }
+        if np.isnan(below):
+            return {"point_in": told}
+        return {"point_in": told, "carried_seen_below": seen_below(self.cloud, self.own, self.thing_now, self.carried_seen, self.before)}
+
+    def at(self, configuration: np.ndarray, opening_m: float, *, part: str | None = None, holding: bool = True) -> dict[str, Any]:
+        """What is told of a configuration: ``part`` (the nearest body when none is named) with its gap and its point, how
+        near every body is, and which others are nearer than the clearance."""
+        found = sorted(self.bodies(configuration, opening_m, holding=holding), key=lambda body: body[0])
+        named = {name: gap for gap, name, _ in found}
+        things = [gap for name, gap in named.items() if name.startswith("carried")]
+        nearest = {"arm": named["arm"], "hand": named["hand"], "fingers": min(named["left_finger"], named["right_finger"]), "carried": min(things) if things else None}
+        first = next((body for body in found if part is None or body[1] == part or (part == "carried" and body[1].startswith("carried"))), found[0])
+        told: dict[str, Any] = {"part": first[1] if first[2] is not None else None, "gap_m": round(first[0], 4), "scene_point": None if first[2] is None else _point(first[2])}
+        told["nearest"] = {name: None if gap is None else round(gap, 4) for name, gap in nearest.items()}
+        told["also"] = [{"part": name, "gap_m": round(gap, 4), "scene_point": _point(point)} for gap, name, point in found if name != first[1] and gap < CLEARANCE_M and point is not None][:ALSO]
+        return {**told, **(self.point_in(first[2]) if first[2] is not None else {})}
+
+
+def seen_around(eyes: Sequence[Eye], *, panda: Panda, joints: np.ndarray, opening: float, start: np.ndarray | None = None, carried: Sequence[Thing] = (),
+                absent: Sequence[Thing] = (), before: Sequence[Eye] | None = None) -> Told | None:
+    """What a frame shows around the arm for a question about a path: the scene as the check of a release has it, less what
+    is declared ``absent``. None when nothing is left of it.
+
+    ``joints`` and ``opening`` are the arm where it is seen: its own points are left out there. ``start`` is given for a path
+    that begins elsewhere. ``carried`` is then declared at that start, where the frame does not show it: nothing is left out for it.
+    """
+    seen_points = [eye.points() for eye in eyes]
+    cloud = _thinned(np.concatenate(seen_points) if seen_points else np.zeros((0, 3)))
+    if not len(cloud):
+        return None
+    shown = tuple(carried) if start is None else ()
+    arm_now, own = left_out(cloud, panda, joints, float(opening) * FINGER_TRAVEL_M)
+    thing_now = inside(cloud, shown, margin=CARRIED_PAD_M)
+    gone = inside(cloud, absent)
+    kept = cloud[~(own | thing_now | gone)]
+    if not len(kept):
+        return None
+    scene = _Scene(kept)
+    held = Held(panda, joints if start is None else start, carried) if carried else None
+    return Told(panda=panda, cloud=cloud, own=own, thing_now=thing_now, arm_now=arm_now, scene=scene, around=scene, held=held, gone=gone, carried_seen=shown, before=before)
+
+
+def near_the_way(points: np.ndarray, panda: Panda, ways: Sequence[tuple[np.ndarray, float, Held | None]]) -> int:
+    """How many of ``points`` lie within :data:`ROBOT_PAD_M` of the arm, the hand or what it holds, anywhere on ``ways``: each a
+    row of configurations with the opening the fingers have there and the thing that is held. Every fourth step is looked at."""
+    from scipy.spatial import cKDTree
+
+    points = np.asarray(points, dtype=np.float64).reshape(-1, 3)
+    near = np.zeros(len(points), dtype=bool)
+    if not len(points):
+        return 0
+    for way, opening_m, held in ways:
+        steps = [*way[::4], way[-1]]
+        centres = np.stack([panda.spheres(configuration, opening_m) for configuration in steps])
+        for radius in np.unique(panda.radii):
+            distance, _ = cKDTree(centres[:, panda.radii == radius].reshape(-1, 3)).query(points, k=1, distance_upper_bound=float(radius) + ROBOT_PAD_M)
+            near |= np.isfinite(distance)
+        for configuration in steps if held is not None else ():
+            near |= held.within(points, configuration, ROBOT_PAD_M)
+    return int(near.sum())
+
+
+def look(around: Told, *, start: np.ndarray, points: np.ndarray, opening: float, holding: bool = False, describe: bool = False, placed: bool = False) -> dict[str, Any]:
+    """The look of a release's descent (:func:`check`, its first part) at any path: the arm and the hand with the fingers at
+    ``opening``, and with ``holding`` the thing, at the start and at every control step, against the same scene with the same
+    clearance. ``validated`` with how near the scene came, or ``refused`` at the first step at which something is too near;
+    ``placed`` adds where that point lies in what is declared, ``describe`` that and everything else that is told of a refusal.
+
+    It does not look at the arm against itself, at joint limits, or at whether the space was seen.
+    """
+    opening_m = float(opening) * FINGER_TRAVEL_M
+    least: tuple[float, str | None, int | None] = (TOLD_M, None, None)
+    for step, configuration in enumerate([np.asarray(start, dtype=np.float64), *np.asarray(points, dtype=np.float64)]):
+        bodies = [body_gap(around.panda, around.scene, configuration, opening_m, WHOLE)]
+        if holding and around.held is not None:
+            bodies += [(gap, f"carried[{index}]", point) for index, thing in enumerate(around.held.things) for gap, point in [around.held.gap(around.around, configuration, (thing,))]]
+        for gap, part, point in bodies:
+            if gap < CLEARANCE_M:
+                where = {} if step == 0 else {"first_infeasible_point": step - 1, "at_fraction": round(step / len(points), 4)}
+                told = {"status": "refused", "kind": "start_scene_collision" if step == 0 else "path_scene_collision", **where, "part": part, "gap_m": round(gap, 4), "scene_point": _point(point)}
+                if describe:
+                    return {**told, **around.at(configuration, opening_m, part=part, holding=holding)}
+                return {**told, **around.point_in(point)} if placed else told
+            if gap < least[0]:
+                least = (gap, part, step - 1)
+    return {"status": "validated", "least_gap_m": round(least[0], 4), "least_gap_part": least[1], "least_gap_at_point": None if least[2] is None or least[2] < 0 else least[2]}
+
+
+def left_out_by_the_planner(points: Any, panda: Panda, starts: Sequence[np.ndarray], spheres: np.ndarray) -> tuple[np.ndarray, np.ndarray]:
+    """Which of ``points`` the planning service leaves out of its scene as the arm's, and which as the carried thing's: those
+    within :data:`ROBOT_PAD_M` of its model of the arm at each of ``starts``, whose fingers are fully open, and of the
+    ``spheres`` (x, y, z, r) that cover the thing. The service's rule computed here; it is not asked."""
+    points = np.asarray(points, dtype=np.float64).reshape(-1, 3)
+    scene = _Scene(points)
+    arm = np.zeros(len(points), dtype=bool)
+    for joints in starts:
+        arm |= scene.within(panda.spheres(joints), panda.radii + ROBOT_PAD_M)
+    spheres = np.asarray(spheres, dtype=np.float64).reshape(-1, 4)
+    return arm, scene.within(spheres[:, :3], spheres[:, 3] + ROBOT_PAD_M)
+
+
 # ----------------------------------------------------------------------------- the check
 def check(
     *,
@@ -349,6 +639,10 @@ def check(
     support: Sequence[Thing] = (),
     eyes: Sequence[Eye],
     panda: Panda | None = None,
+    describe: bool = False,
+    before: Sequence[Eye] | None = None,
+    seen: tuple[Any, float] | None = None,
+    absent: Sequence[Thing] = (),
 ) -> dict[str, Any]:
     """Whether a thing can be put down and let go of: the descent with it, the opening of the fingers, the retreat.
 
@@ -360,7 +654,17 @@ def check(
     Returns the verdict as a plain mapping (``status``, with what belongs to it) and, under ``_plan``, what a caller
     needs to send what was checked: the paced descent, the indices of the window, and the waypoints of the retreat.
     Nothing moves.
+
+    With ``describe`` the answer tells more of the same verdict (:class:`Told`): where a refusal is and what is near
+    there, how near the nearest thing came when nothing is refused. ``before`` are the cameras of a frame from before
+    the hand closed, if there is one: read for what is told of the thing and for nothing else.
+
+    ``seen`` makes it a question about a start the arm is not at: the joint positions and the opening at which the cameras
+    see the arm, while ``start`` and ``opening`` are those of the question. The arm's own points are left out where it is
+    seen and nowhere else, ``absent`` is the thing where the frame shows it, and ``carried`` is where it would be at that
+    start. Such an answer has ``start: given`` and never a ``_plan``: there is nothing in it to send.
     """
+    given = seen is not None
     panda = panda if panda is not None else Panda()
     measured = np.asarray(start, dtype=np.float64).reshape(-1)
     down = np.asarray(descent, dtype=np.float64)
@@ -374,11 +678,18 @@ def check(
         return _unknown("invalid_request", message="a release lets go of something: `carried` says what the hand holds")
     if not np.isfinite(opening) or not 0.0 <= float(opening) <= 1.0:
         return _unknown("invalid_request", message="the opening of the gripper is a number from 0 to 1")
+    if absent and not given:
+        return _unknown("invalid_request", message="`absent` belongs to a question about a given start: what the hand holds now is `carried`")
     held_m = float(opening) * FINGER_TRAVEL_M
+    seen_at, seen_m = (np.asarray(seen[0], dtype=np.float64).reshape(-1), float(seen[1]) * FINGER_TRAVEL_M) if seen is not None else (measured, held_m)
     points, source = paced(down, measured)
     if len(points) > MAX_POINTS:
         return _unknown("invalid_request", message=f"a descent that is checked is sent in at most {MAX_POINTS} control steps; this one takes {len(points)}")
     told: dict[str, Any] = {"descent_points": int(len(points)), "opening_from": round(float(opening), 3), "opening_to": 1.0, "carried": len(carried), "support": len(support)}
+    if given:
+        told["start"] = "given"
+        if panda.beyond_limits(measured) is not None:
+            return _refusal("descent", "start_joint_limit", **told)
     beyond = panda.beyond_limits(np.concatenate([points, away]))
     if beyond is not None:
         phase = "descent" if beyond < len(points) else "withdrawal"
@@ -389,11 +700,10 @@ def check(
     cloud = _thinned(np.concatenate(seen_points) if seen_points else np.zeros((0, 3)))
     if not len(cloud):
         return _unknown("empty_scene", **told)
-    arm_now = panda.spheres(measured, held_m)
-    own = _Scene(cloud).within(arm_now, panda.radii + ROBOT_PAD_M)
-    thing_now = inside(cloud, carried, margin=CARRIED_PAD_M)
+    arm_now, own = left_out(cloud, panda, seen_at, seen_m)
+    thing_now = inside(cloud, absent) if given else inside(cloud, carried, margin=CARRIED_PAD_M)
     kept = cloud[~(own | thing_now)]
-    told.update(scene_points=int(len(kept)), robot_points_removed=int(own.sum()), carried_points_removed=int((thing_now & ~own).sum()))
+    told.update(scene_points=int(len(kept)), robot_points_removed=int(own.sum()), **{"absent_points_removed" if given else "carried_points_removed": int((thing_now & ~own).sum())})
     if not len(kept):
         return _unknown("empty_scene", **told)
     on_support = inside(kept, support, margin=0.0) if support else np.zeros(len(kept), dtype=bool)
@@ -401,55 +711,44 @@ def check(
     scene, around, under = _Scene(kept), _Scene(kept[~on_support]), _Scene(kept[on_support])
     resting = {tuple(point) for point in np.round(kept[on_support], 6)} if support else set()
 
-    def body_against(configuration: np.ndarray, opening_m: float, parts: Sequence[str]) -> tuple[float, str, np.ndarray | None]:
-        """How near the named parts of the arm, at a configuration, are to the nearest point of the scene: the gap,
-        the part, and that point. The links of the arm are their spheres; the hand and the fingers their hulls."""
-        frames = panda.frames(configuration, opening_m)
-        best: tuple[float, str, np.ndarray | None] = (TOLD_M, "", None)
-        if "arm" in parts:
-            centres = panda.spheres(configuration, opening_m, frames)[panda.of_the_arm]
-            gap, nearest = scene.nearest(centres, panda.radii[panda.of_the_arm])
-            worst = int(np.argmin(gap))
-            if gap[worst] < best[0]:
-                best = (float(gap[worst]), "arm", scene.points[nearest[worst]])
-        for part in parts:
-            hull = panda.hulls.get(part)
-            if hull is None:
-                continue
-            frame = frames[hull.link]
-            gap, point = scene.gap(frame[:3, :3] @ hull.centre + frame[:3, 3], hull.reach, lambda some, hull=hull, frame=frame: hull.gap((some - frame[:3, 3]) @ frame[:3, :3]))
-            if gap < best[0]:
-                best = (gap, part, point)
-        return best
-
     def touched(gap: float, part: str, point: np.ndarray | None) -> dict[str, Any]:
         return {"part": part, "gap_m": round(gap, 4), "scene_point": _point(point), "on_support": tuple(np.round(point, 6)) in resting}
 
-    # What is carried is fixed to the hand. Where the hand has gone, the scene is looked at from the thing: a point of
-    # the scene is carried back to where it would be had the hand not moved, and measured against the thing as given.
-    hand_then = panda.hand(measured)
-    heart, girth = _bound(carried)
+    thing = Held(panda, measured, carried)
+    more = Told(panda=panda, cloud=cloud, own=own, thing_now=thing_now, arm_now=arm_now, scene=scene, around=around, held=thing, carried_seen=() if given else carried, support=support, before=before) if describe else None
 
-    def thing_against(some: _Scene, configuration: np.ndarray) -> tuple[float, np.ndarray | None]:
-        """How near the thing, with the hand at ``configuration``, is to the nearest point of ``some``; and that point."""
-        back = hand_then @ np.linalg.inv(panda.hand(configuration))
-        there = np.linalg.inv(back)
-        return some.gap(heart @ there[:3, :3].T + there[:3, 3], girth, lambda points: gap_to(points @ back[:3, :3].T + back[:3, 3], carried))
+    def said(verdict: dict[str, Any], configuration: np.ndarray, opening_m: float, at_point: int | None, *, part: str, holding: bool = True) -> dict[str, Any]:
+        """The refusal as it is or, when more is to be told, with what is near where it is refused."""
+        return verdict if more is None else {**verdict, "at_point": at_point, **more.at(configuration, opening_m, part=part, holding=holding)}
+
+    least: tuple[float, str | None, str | None, int | None] = (TOLD_M, None, None, None)
+    if describe:
+        told["support_points_not_under_carried"] = int((~thing.over(kept[on_support], points[-1])).sum())
+
+    if given:
+        # Where the arm is seen its own points are left out, and what stands there with them: said, when the way comes near it.
+        ways = [(np.concatenate([measured[None], points]), held_m, thing), (np.concatenate([points[-1:], paced(away, points[-1])[0]]), FINGER_TRAVEL_M, None)]
+        told["left_out_near_given_start"] = near_the_way(cloud[own & ~thing_now], panda, ways)
+        gap, part, point = body_gap(panda, scene, measured, held_m, WHOLE)
+        beside, met = thing.gap(around, measured)
+        if min(gap, beside) < CLEARANCE_M:
+            first = touched(gap, part, point) if gap < CLEARANCE_M else touched(beside, "carried", met)
+            return said(_refusal("descent", "start_scene_collision", **told, **first), measured, held_m, None, part=first["part"])
 
     # 1. The descent, holding the thing.
-    whole = ("arm", *HAND_KINDS)
     clear = {"descent": TOLD_M, "carried": TOLD_M, "opening": TOLD_M, "withdrawal": TOLD_M}
     contact: int | None = None
     for step, configuration in enumerate(points):
-        gap, part, point = body_against(configuration, held_m, whole)
+        gap, part, point = body_gap(panda, scene, configuration, held_m, WHOLE)
         if gap < CLEARANCE_M:
-            return _refusal("descent", "hand_scene_collision", **told, first_infeasible_point=step, at_fraction=round((step + 1) / len(points), 4), **touched(gap, part, point))
+            return said(_refusal("descent", "hand_scene_collision", **told, first_infeasible_point=step, at_fraction=round((step + 1) / len(points), 4), **touched(gap, part, point)), configuration, held_m, step, part=part)
         clear["descent"] = min(clear["descent"], gap)
-        beside, met = thing_against(around, configuration)
+        beside, met = thing.gap(around, configuration)
         if beside < CLEARANCE_M:
-            return _refusal("descent", "carried_scene_collision", **told, first_infeasible_point=step, at_fraction=round((step + 1) / len(points), 4), gap_m=round(beside, 4), scene_point=_point(met))
+            return said(_refusal("descent", "carried_scene_collision", **told, first_infeasible_point=step, at_fraction=round((step + 1) / len(points), 4), gap_m=round(beside, 4), scene_point=_point(met)), configuration, held_m, step, part="carried")
         clear["carried"] = min(clear["carried"], beside)
-        if contact is None and len(under.points) and thing_against(under, configuration)[0] < CLEARANCE_M:
+        least = min(least, (gap, part, "descent", step), (beside, "carried", "descent", step), key=lambda one: one[0])
+        if contact is None and len(under.points) and thing.gap(under, configuration)[0] < CLEARANCE_M:
             contact = step
     last = len(points) - 1
     first = last if contact is None else contact
@@ -464,19 +763,21 @@ def check(
     for index in starts:
         configuration = points[index]
         for opened in openings:
-            gap, part, point = body_against(configuration, float(opened), HAND_KINDS[1:])
+            gap, part, point = body_gap(panda, scene, configuration, float(opened), HAND_KINDS[1:])
             if gap < CLEARANCE_M:
-                return _refusal("opening", "finger_scene_collision", **told, at_descent_point=index, at_opening=round(float(opened / FINGER_TRAVEL_M), 3), **touched(gap, part, point))
+                return said(_refusal("opening", "finger_scene_collision", **told, at_descent_point=index, at_opening=round(float(opened / FINGER_TRAVEL_M), 3), **touched(gap, part, point)), configuration, float(opened), index, part=part, holding=False)
             clear["opening"] = min(clear["opening"], gap)
+            least = min(least, (gap, part, "opening", index), key=lambda one: one[0])
         retreat, _ = paced(away, configuration)
         if len(retreat) > MAX_POINTS:
             return _unknown("invalid_request", **told, message=f"a withdrawal that is checked is sent in at most {MAX_POINTS} control steps; this one takes {len(retreat)}")
         retreat_points = max(retreat_points, len(retreat))
         for step, target in enumerate(retreat if index in retreats else ()):
-            gap, part, point = body_against(target, FINGER_TRAVEL_M, whole)
+            gap, part, point = body_gap(panda, scene, target, FINGER_TRAVEL_M, WHOLE)
             if gap < CLEARANCE_M:
-                return _refusal("withdrawal", "hand_scene_collision", **told, at_descent_point=index, first_infeasible_point=step, at_fraction=round((step + 1) / len(retreat), 4), **touched(gap, part, point))
+                return said(_refusal("withdrawal", "hand_scene_collision", **told, at_descent_point=index, first_infeasible_point=step, at_fraction=round((step + 1) / len(retreat), 4), **touched(gap, part, point)), target, FINGER_TRAVEL_M, step, part=part, holding=False)
             clear["withdrawal"] = min(clear["withdrawal"], gap)
+            least = min(least, (gap, part, "withdrawal", step), key=lambda one: one[0])
         # Was the space the hand and the fingers take here seen? Held as they are, and fully open: the corners of their hulls.
         for opened in (held_m, FINGER_TRAVEL_M):
             frames = panda.frames(configuration, opened)
@@ -489,14 +790,20 @@ def check(
                 free |= beyond
             # Space the arm or the thing took when the scene was seen is free once they have left it.
             reach = (np.linalg.norm(samples[:, None, :] - arm_now[None, :, :], axis=2) - panda.radii[None, :]).min(axis=1)
-            taken = (reach <= OCCUPIED_PAD_M) | inside(samples, carried, margin=0.0)
+            stood = absent if given else carried  # the thing where the frame shows it
+            taken = (reach <= OCCUPIED_PAD_M) | inside(samples, stood, margin=0.0)
             # Nearer to them than their points were left out: a surface there would have been taken for theirs, so
             # only a ray that went on beyond the place says it is free.
-            shell = ((reach <= ROBOT_PAD_M) | inside(samples, carried, margin=CARRIED_PAD_M)) & ~taken
+            shell = ((reach <= ROBOT_PAD_M) | inside(samples, stood, margin=CARRIED_PAD_M)) & ~taken
             unseen += int((~taken & np.where(shell, ~free, ~known)).sum())
             total += len(samples)
     share = unseen / total if total else 1.0
     told.update(withdrawal_points=int(retreat_points), unseen_share=round(share, 3), clearance_m={name: round(value, 4) for name, value in clear.items()})
+    if describe:
+        gap, part, phase, at = least
+        told.update(least_gap_m=round(gap, 4), least_gap_part=part or None, least_gap_phase=phase if part else None, least_gap_at_point=at if part else None)
+    if given:
+        return _unknown("unobserved", **told) if share > UNSEEN_SHARE else {"status": "validated", **told}
     plan = {"descent": points, "source": source, "window": (first, last), "withdrawal": away.copy(), "opening": float(opening)}
     if share > UNSEEN_SHARE:
         return {**_unknown("unobserved", **told), "_plan": plan}

@@ -41,7 +41,7 @@ TOOLS_WITH_AN_EXAMPLE = tuple(tool for _function, tools in FAMILIES.values() for
 TOOLS_WITHOUT_AN_EXAMPLE: Mapping[str, str] = {
     "segment_points": "answers like segment_text, from points of the image in place of words",
     "localize_object": "one call for what regions_named and points_under show in two",
-    "generate_grasps": "no provider of grasp proposals is deployed on this host, and choosing a grasp is the Actor's",
+    "generate_grasps": "the examples were run where no provider of grasp proposals was deployed (an episode is given one where the host names it, framework 0.59.0), and choosing a grasp is the Actor's",
     "select_grasp": "as generate_grasps",
     "go_home": "answers like the other tools that send control steps (how_it_ended)",
     "step": "one control step; api.md says what it answers",

@@ -117,6 +117,27 @@ A version 3 result is written to ``disturbance.v3.json`` (and
 ``disturbance.v3.attributed.json``); it rewrites no file of version 1 or 2,
 and a version 2 reference is evaluated exactly as it was: **no score on
 record changes**.
+
+**The tilt against gravity** (framework 0.59.5; the user's instruction of
+2026-12-20). ``tilt_t`` above is the angle between the thing's own z axis now
+and at the start. That is how far the thing has tipped only when its z axis
+stood upright at the start. Six kinds of things of the benchmark stand on
+their own y axis (alphabet soup, tomato sauce, ketchup, milk, orange juice,
+salad dressing): their z axis is horizontal, so a turn about the vertical
+swings it by the angle of the turn and reads as a tilt of that size, and a
+fall about that axis leaves it where it was and reads as none.
+:func:`tilt_against_gravity` asks nothing of the thing's own frame: the
+direction of that frame that pointed straight up at the reference pose (the
+first sample of what is measured: the start, or where the host left the
+thing) is followed, and the tilt at a sample is the angle between where that
+direction points there and the vertical. A turn about the vertical is no
+tilt, whatever axis the thing stands on and however it leaned at the start; a
+thing whose z axis stood upright at the start reads as before. It is the
+measurement the tip of a release has had since evaluation version 8
+(:func:`friday_agent.handling.tip_from`). Versions 1 to 8 read ``tilt_t`` as
+they did: the measurement is asked for by name (``against_gravity``), by
+evaluation version 9 of :mod:`friday_agent.handling` alone, and no reference
+value changes.
 """
 
 from __future__ import annotations
@@ -228,6 +249,30 @@ def _vertical_axis(quaternion: np.ndarray) -> np.ndarray:
     return np.array([2.0 * (x * z + w * y), 2.0 * (y * z - w * x), 1.0 - 2.0 * (x * x + y * y)])
 
 
+def _rotation(quaternion: Sequence[float]) -> np.ndarray:
+    """The rotation of a thing's own frame into the world, from a quaternion in (x, y, z, w)."""
+    x, y, z, w = np.asarray(quaternion, dtype=np.float64) / np.linalg.norm(quaternion)
+    return np.array([
+        [1 - 2 * (y * y + z * z), 2 * (x * y - z * w), 2 * (x * z + y * w)],
+        [2 * (x * y + z * w), 1 - 2 * (x * x + z * z), 2 * (y * z - x * w)],
+        [2 * (x * z - y * w), 2 * (y * z + x * w), 1 - 2 * (x * x + y * y)],
+    ])
+
+
+def tilt_against_gravity(quaternions: Sequence[Sequence[float]]) -> np.ndarray:
+    """How far a thing has tipped at every sample against how it was at the first one, in degrees, against gravity.
+
+    The direction of the thing's own frame that pointed straight up at the
+    first sample is followed: the tilt at a sample is the angle between where
+    that direction points there and the vertical. Nothing is asked of the
+    thing's own frame or of its shape, and a turn about the vertical is no
+    tilt (framework 0.59.5).
+    """
+    up_in_the_thing = _rotation(quaternions[0])[2]  # the vertical in the thing's own frame: the third row of the rotation
+    cosines = np.array([float((_rotation(quaternion) @ up_in_the_thing)[2]) for quaternion in quaternions])
+    return np.degrees(np.arccos(np.clip(cosines, -1.0, 1.0)))
+
+
 def _first(flags: Sequence[bool], steps: Sequence[int], *, run: int = 1) -> int | None:
     """The public step that starts the first run of ``run`` consecutive true flags."""
     count = 0
@@ -314,12 +359,15 @@ def _largest_fall(height: np.ndarray, flags: Sequence[bool]) -> tuple[float, int
     return best, best_peak, best_trough
 
 
-def _measured_v2(pose: Mapping[str, Any], reference: Mapping[str, Any], dt: float | None) -> dict[str, Any]:
+def _measured_v2(pose: Mapping[str, Any], reference: Mapping[str, Any], dt: float | None, *, against_gravity: bool = False) -> dict[str, Any]:
     steps = pose["public_steps"]
     count = len(steps)
     positions = np.stack(pose["position"])
-    axes = np.stack([_vertical_axis(quaternion) for quaternion in pose["quaternion_xyzw"]])
-    tilt = np.degrees(np.arccos(np.clip(axes @ axes[0], -1.0, 1.0)))
+    if against_gravity:  # framework 0.59.5, asked for by evaluation version 9 alone
+        tilt = tilt_against_gravity(pose["quaternion_xyzw"])
+    else:
+        axes = np.stack([_vertical_axis(quaternion) for quaternion in pose["quaternion_xyzw"]])
+        tilt = np.degrees(np.arccos(np.clip(axes @ axes[0], -1.0, 1.0)))
     displacement = np.linalg.norm(positions - positions[0], axis=1)
     height = positions[:, 2]
     below_start = height[0] - height
@@ -580,10 +628,10 @@ def _release_v3(
 
 
 def _measured_v3(
-    pose: Mapping[str, Any], reference: Mapping[str, Any], dt: float | None, openings: Mapping[int, float]
+    pose: Mapping[str, Any], reference: Mapping[str, Any], dt: float | None, openings: Mapping[int, float], *, against_gravity: bool = False
 ) -> dict[str, Any]:
     """Version 2's measurement of one object, with whether the hand let go of it; placed stably needs the release."""
-    told = _measured_v2(pose, reference, dt)
+    told = _measured_v2(pose, reference, dt, against_gravity=against_gravity)
     release = _release_v3(pose, told, reference, openings)
     relocation = told["relocation"]
     relocation["release"] = release

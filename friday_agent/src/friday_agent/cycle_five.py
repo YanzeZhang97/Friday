@@ -60,6 +60,7 @@ No text of this module names a task, a thing or a skill.
 
 from __future__ import annotations
 
+import dataclasses
 import hashlib
 import itertools
 import json
@@ -111,6 +112,40 @@ APART_M = (0.18, 0.21, 0.24, 0.27, 0.30)
 BETWEEN = (0.5, 0.4, 0.6, 0.3, 0.7)
 TRIED_AT_MOST = 25       # scenes the host tries for one request before it says that it cannot set the scene up
 _OK = quality_feedback.ANSWERS[0]
+# Framework 0.52.0: the second version of what a Proposer is given (``proposer_harness: 2`` of a registration; the user's instruction of
+# 2026-12-11, in full in ``docs/agents/agent-gcp.md``, GCP-0007). "Give the Proposer an accurate account of the scene operations available
+# to it. ... It can then choose a native start, a changed initial scene, an intervention during execution, or stop. It also decides whether a
+# control would help." Three things, all behind that one term; a cycle that does not name it is told, checked and set up as before.
+#
+# 1. A placement is realised by the outline of a thing (the host's adapter, ``place``), and the Proposer is told how. What was found in the
+#    first GCP campaign: the questions it left unanswered, and the proposals it refused before them, were stopped by the host's own rules and
+#    not by the scene. A place beside a thing was a distance between two centres whatever the size of either (a thing that is long in one
+#    direction was set inside the thing it was to stand beside); the centre of a fixture was the origin of its model, which need not be the
+#    middle of the surface a thing is set on; and a thing could be set only where the movable things themselves start (nothing could stand
+#    beside a fixture at the edge). The Proposer was told one sentence, and a later session of the same task, told nothing, asked for the
+#    same scene again. The cases and the numbers are in the operator's report, outside Git.
+# 2. A scene that is not set up is told with what did not hold (:func:`refusal_account`), in the words of the rules the Proposer was told.
+#    This sets aside one sentence of 0.43.0 ("tells one sentence when it cannot"; "The reasons ... stay in the host's record"): the places
+#    the host tried and its numbers still stay there, the kind of reason does not.
+# 3. A trial may carry one change the host makes during the episode (``during``), which reaches the primitives of
+#    :mod:`friday_agent.perturbation` (:func:`during_spec`). The frozen code is told nothing of it.
+#
+# The Proposer still asks for no coordinate and is given none of the host's.
+PROPOSER_HARNESS_VERSIONS = (1, 2)
+IN_PLACE = "in_place"                              # a placement that turns a thing where it stands
+NEAR_GAP_M = (0.01, 0.02, 0.03, 0.05, 0.08)        # the gaps the host tries for `near`, smallest first: between the thing and what it would first meet
+APART_GAP_M = (0.10, 0.14, 0.18)                   # and for `apart`
+GAP_CM = (0.5, 40.0)                               # the gap a placement may name itself
+TURN_DEG = 180.0                                   # a turn about the vertical is at most this, either way
+DIRECTIONS = {"left": (0.0, 1.0), "right": (0.0, -1.0), "toward_robot": (-1.0, 0.0), "away_from_robot": (1.0, 0.0)}     # the robot's frame: x away from it, y to its left
+SHIFT_CM = (1.0, 15.0)                             # how far a thing may be shifted during an episode
+HAND_WITHIN_CM = (3.0, 30.0)                       # "the hand within N cm of a thing"
+HAND_TRAVELLED_CM = (5.0, 60.0)                    # "the hand N cm from where it started"
+CARRIED_CM = (5.0, 40.0)                           # "carried N cm from where it stood"
+LIFTED_M = 0.05                                    # "raised": this far above where it stood at the start
+DURING_FORMS = ("shift", "slip")
+WHEN_FORMS = ("hand_within_cm", "lifted", "hand_travelled_cm")
+BASIS_FIELDS = ("established", "seen", "uncertain")
 
 # ----------------------------------------------------------------------------------- the texts
 SCENES_SECTION = """## The scenes you may ask for
@@ -136,6 +171,119 @@ Things a placement may set: {things}. Things a relation may name: {references}. 
 rest, and nothing else is moved by the host. Where exactly the thing comes to stand is the host's to settle, and it
 keeps the scene a valid start of this task. When it cannot set a scene up as asked it says so, and says nothing
 else: a scene that is not set up uses none of the trials that are left.
+"""
+
+SCENES_SECTION_2 = """## The scenes you may ask for
+
+A trial begins from one of the development starts ({starts}): starts of this task as the benchmark has them.
+`starts/` holds what the public tools gave at a reset of each, before any action: the two camera images, the height
+grid made from the depth image, the calibration the tools report, and the robot's own state. You may browse them as
+you like: a look uses none of your trials and no placement. What you know of a scene is what such observations show,
+together with the records of the runs and `history/`. The host gives you no coordinate of its own and takes none.
+
+Before an episode the host may set things for you, by at most {operations} placement(s) for a trial, applied in the
+order you give them. A trial without a placement runs from the start as it is. The host works with the outline of a
+thing: the box, with its sides along the robot's two table directions (away from the robot, and to its left), that
+holds every part of the thing as seen from above, a handle included. A placement is one of:
+
+- `{{"place": T, "relation": "on", "of": R}}`: T is lowered onto R until it touches it. Where R is a surface of a
+  fixture ({surfaces}), over the middle of that surface; where R is a fixture that has one such surface, over that
+  surface; otherwise over R's centre of mass. T's own centre of mass goes over that place, so a thing with a handle
+  stands with its body there.
+- `{{"place": T, "relation": "left_of", "right_of", "in_front_of" or "behind", "of": R, "distance": "near" or
+  "apart"}}`: T stands on the table beside R as seen from the robot (`in_front_of`: between R and the robot;
+  `behind`: beyond R), in line with the middle of R's outline. The host brings T toward R from that side until T,
+  coming down from above, would first meet R or anything else, and sets it back from there by a gap. `near`: a gap
+  of {near} cm, the first of these at which the scene stands. `apart`: {apart} cm, the first at which it stands. In
+  the place of `distance` you may give `"gap_cm": N` ({gap_low:g} to {gap_high:g}): that gap is tried and no other.
+- `{{"place": T, "relation": "between", "of": [A, B]}}`: T stands on the table with the middle of its outline on
+  the straight line between the middles of the outlines of A and B: half way, or at the first of {between} of the
+  way from A to B at which the scene stands.
+- `{{"place": T, "relation": "in_place", "turn_deg": N}}`: T stays where it stands and is turned.
+
+Every placement may carry `"turn_deg": N` (-{turn:g} to {turn:g}): T is turned about the vertical by N degrees from
+how it stands at the start, counter-clockwise as seen from above, and is then set. Without it T keeps the turn it
+has at the start.
+
+Things a placement may set: {things}. Things a relation may name: {references}. A fixture is not moved, and the
+host moves nothing but the things you name.
+
+What the host checks. It lowers the thing from above to its first contact and lets the scene come to rest without
+the robot. It then stands behind the scene when all of this holds: the thing that was set stands no more tipped
+than at the start, at rest, where it was set; it rests on the table and touches nothing else, or, for `on`, rests
+on R; the middle of its outline lies within the part of the table the host uses for this task, which is the box
+around the outlines of every thing and fixture of the task at the development starts, widened by {margin:g} cm on
+each side; no other thing moved while the scene came to rest; and the task is not already complete. The host does
+not check whether the robot can reach or see the thing there: that is part of what a trial shows. Where the thing
+came to stand is shown by the records of the run from the scene and, in a paired test, by the look at the scene
+before anything runs.
+
+When the host cannot set a scene up it tells you which of these did not hold, and at how many of the places it
+tried. A scene that is not set up uses none of the trials that are left.
+"""
+
+DURING_SECTION = """## A change during the episode
+
+A trial may also carry `during`: one thing the host does to the scene, once, while the frozen code runs. Nothing
+tells the code or its monitor. They learn of it only through what the cameras and the gripper show afterwards, as
+they would on a robot when a thing is knocked or slips. `during` is one of:
+
+- `{{"shift": T, "direction": "left", "right", "toward_robot" or "away_from_robot", "by_cm": N, "when": W}}`: T is
+  moved by N cm ({shift_low:g} to {shift_high:g}) in that direction as seen from the robot, keeping its height and
+  its turn, and is left at rest. It is moved only while it stands at rest at the height it had at the start of the
+  episode: a thing that is held, or that has been set on something higher or lower, is not shifted. W names the
+  moment, one of:
+  - `{{"hand_within_cm": N, "of": R}}`: the first moment the robot's hand (the point between its fingers) is
+    within N cm ({within_low:g} to {within_high:g}), in a straight line through space, of the thing R. The host
+    measures to the one point its model keeps for R, which lies in or at R's body and is not its surface and not
+    always its middle; over a tall thing the height counts. Choose N with room. R may be T itself: the thing the
+    hand is coming for moves as the hand arrives. R may be another thing: T then moves while the hand is busy
+    elsewhere.
+  - `{{"lifted": X}}`: the first moment the thing X has been raised {lifted:g} cm above where it stood at the start
+    of the episode. X is not T.
+  - `{{"hand_travelled_cm": N}}`: the first moment the hand is N cm ({travelled_low:g} to {travelled_high:g}), in a
+    straight line through space, from where it was at the start of the episode.
+- `{{"slip": T, "after_carried_cm": N}}`: once T has been raised {lifted:g} cm and is N cm ({carried_low:g} to
+  {carried_high:g}), along the table, from where it stood at the start, it is taken out of whatever carries it and
+  set at rest straight below where it then is, at the height and the turn it had at the start. The host does not
+  look at what lies below it there: choose N so that T is then still over the surface it started on.
+
+T, X and R are things a placement may set: {things}.
+
+What the host checks before the run, and what it does not. Of a shift it checks one thing on its simulator: that
+T, moved that far from where it stands in the scene of the trial, would stand by the checks of a placement, with
+everything else where the scene has it. By the time of the change other things, and the robot, may be elsewhere,
+and that is not checked. Of a slip nothing is checked. The change is made once, at the first moment its condition
+holds and, for a shift, T stands at rest. When that moment never comes in a run, nothing is changed: the record of
+the trial says so, and what your question asks about is then untested, not answered.
+
+The host's record keeps what it moved and at which step, and the evaluator is given it: what the host moved is told
+apart from what the robot did, and only the robot's handling afterwards is judged by the two requirements.
+
+A trial with `during` may carry placements as well. A paired test takes no `during`: for a change during the
+episode, propose a trial of the kind `case` and, where a control helps you read it, a second trial of the kind
+`control` from the same start without the change. Whether a control helps is yours to decide.
+"""
+
+HISTORY_SECTION = """## What earlier questions found
+
+`history/questions.md` holds every question a Proposer session of this campaign put before this session: those of
+the tasks before this one, then those of this task (`history/questions.json` holds the same as data). For each
+question: its words; the scene or the change during the episode that was asked for; what the host set up or did;
+which version of the code ran; the run; what the run showed; whether the task was completed; what the evaluator
+answered about each requirement; and what any later version of the code did from the same scene. Where a scene was
+not set up, a change never came, or a run ended before the behaviour in question, the entry says so, and that
+behaviour is untested. Of this task you also have the records themselves (`records/`). Of the tasks before it you
+are given no record: the history is what you have of them.
+
+The host ranks nothing in the history and compares nothing for you. What is alike, what is hard, and what is worth a
+run now are yours to judge, from what the trials established and from what this code has been seen doing. A start as
+it is may be the best question of a late task; the first task may already warrant a change during the episode.
+
+`/work/out/proposal.json` also carries `basis`, one object, whatever you decide:
+`{{"established": what earlier trials established that bears on this decision (name the questions of the history or
+the runs), "seen": what the code that runs now has been seen doing in the runs on record, "uncertain": what remains
+uncertain, and why that is, or is not, worth a run now}}`.
 """
 
 PROPOSER_SECTION = """## The questions of this task
@@ -252,6 +400,15 @@ MEANS_NEW = (
 )
 TRIALS_OLD = '`{{"name": ..., "start": ..., "operations": [...], "kind": "case" or "control"}}`'
 TRIALS_NEW = '`{{"name": ..., "start": ..., "placements": [...], "kind": "case" or "control"}}`'
+TRIALS_DURING = '`{{"name": ..., "start": ..., "placements": [...], "during": {{...}} (may be left out), "kind": "case" or "control"}}`'      # framework 0.52.0
+QUALIFICATION_STATUS_OLD = (
+    "- `pair/status.md`: what the host says of each scene: that it is set up, or that it could not set it up as asked. It\n"
+    "  says nothing else of a scene.\n"
+)
+QUALIFICATION_STATUS_NEW = (
+    "- `pair/status.md`: what the host says of each scene: that it is set up, or that it could not set it up as asked,\n"
+    "  with which of its checks did not hold.\n"
+)
 CASE_OLD = "names it in place of a start and operations:"
 CASE_NEW = "names it in place of a start and placements:"
 UNEXPRESSED_OLD = "questions worth a trial that the operations above cannot set up"
@@ -497,7 +654,8 @@ READINGS_NEW = (
 )
 RUN_REFUSAL = "`consolidation` of `{task}`: `run` names the run of that copy your reading of its caller is made in, one of {runs}"
 # Framework 0.45.0 (PROJECT.md D115, finding 4), told only where the registration lets a claim of scope be about a function (`function_scopes`,
-# which a sequence of tasks does not carry): what the fourth version says there, and what a cycle of the fifth version says in its place.
+# which a sequence of tasks did not carry until framework 0.58.0 and carries since, :data:`friday_agent.sequence.SEQUENCE_ADDENDUM_TERMS`): what the fourth version
+# says there, and what a cycle of the fifth version says in its place.
 SCOPE_FUNCTION_OLD = "    Of a function, a record shows one thing: whether the same code ran, by a tool call made with it on the call stack.\n"
 SCOPE_FUNCTION_NEW = (
     "    Of a function, a record shows one thing: whether the same code ran. The host reads it from its record of the run's\n"
@@ -728,12 +886,33 @@ def _swap(text: str, old: str, new: str, *, what: str) -> str:
     return text.replace(old, new)
 
 
-def scenes_text(operations: Any) -> str:
-    """What a Proposer of the fifth version is told of the scenes it may ask for: the looks, the relations, and one sentence on a refusal. No number of the host's."""
+def _cm(values: Sequence[float]) -> str:
+    return ", ".join(f"{100.0 * float(value):g}" for value in values)
+
+
+def scenes_text(operations: Any, *, ladder: Mapping[str, Sequence[float]] | None = None, margin_m: float | None = None) -> str:
+    """What a Proposer of the fifth version is told of the scenes it may ask for: the looks, the relations, and what it is told of a scene that is not set up.
+
+    With the first account of the scene operations: one sentence on a refusal, and no number of the host's. With the
+    second (framework 0.52.0): how a placement is realised by the outline of a thing, the gaps the host tries
+    (``ladder``, as registered), what it checks, the part of the table it uses (``margin_m``), and, where the
+    registration gives it, a change during the episode.
+    """
     things = ", ".join(f'"{name}"' for name in operations.movable)
     references = ", ".join(f'"{name}"' for name in operations.references)
     starts = ", ".join(f"`{name}`" for name in operations.starts)
-    return SCENES_SECTION.format(starts=starts, operations=operations.max_operations, things=things, references=references)
+    if getattr(operations, "account", 1) != 2:
+        return SCENES_SECTION.format(starts=starts, operations=operations.max_operations, things=things, references=references)
+    ladder = dict(ladder or {})
+    surfaces = ", ".join(f'"{name}"' for name in operations.surfaces) or "this task has none"
+    text = SCENES_SECTION_2.format(
+        starts=starts, operations=operations.max_operations, things=things, references=", ".join(f'"{name}"' for name in (*operations.references, *operations.surfaces)), surfaces=surfaces,
+        near=_cm(ladder.get("near_gap_m") or NEAR_GAP_M), apart=_cm(ladder.get("apart_gap_m") or APART_GAP_M), gap_low=GAP_CM[0], gap_high=GAP_CM[1], turn=TURN_DEG,
+        between=", ".join(f"{float(value):g}" for value in (ladder.get("between") or BETWEEN)[1:]), margin=100.0 * float(0.10 if margin_m is None else margin_m))
+    if operations.during:
+        text += "\n" + DURING_SECTION.format(shift_low=SHIFT_CM[0], shift_high=SHIFT_CM[1], within_low=HAND_WITHIN_CM[0], within_high=HAND_WITHIN_CM[1], lifted=100.0 * LIFTED_M,
+                                             travelled_low=HAND_TRAVELLED_CM[0], travelled_high=HAND_TRAVELLED_CM[1], carried_low=CARRIED_CM[0], carried_high=CARRIED_CM[1], things=things)
+    return text
 
 
 def _materials(text: str) -> str:
@@ -759,8 +938,9 @@ def proposer_text(text: str, told: Mapping[str, Any], *, operations: Any) -> str
     if cycle_four.PROPOSER_SIGN_OLD in text:
         text = cycle_four._swap(text, cycle_four.PROPOSER_SIGN_OLD, cycle_four.PROPOSER_SIGN_NEW, what="the sentence on an answer `violated`")
     text = cycle_four._swap(text, cycle_four.PROPOSER_QUERY_OLD, cycle_four.PROPOSER_QUERY_NEW, what="the sentence on a question to the evaluator")
-    text = _swap(text, learning_cycle.operations_text(operations), scenes_text(operations), what="the section on the scene operations")
-    text = _swap(text, TRIALS_OLD.format(), TRIALS_NEW.format(), what="the form of a trial")
+    account = told.get("scene_account") or {}
+    text = _swap(text, learning_cycle.operations_text(operations), scenes_text(operations, **account), what="the section on the scene operations")
+    text = _swap(text, TRIALS_OLD.format(), (TRIALS_DURING if getattr(operations, "during", False) else TRIALS_NEW).format(), what="the form of a trial")
     text = _swap(text, CASE_OLD, CASE_NEW, what="the sentence on a case of the catalog")
     text = _swap(text, UNEXPRESSED_OLD, UNEXPRESSED_NEW, what="the sentence on questions that cannot be expressed")
     text = _swap(text, MEANS_OLD, MEANS_NEW, what="the sentence on the kinds of a trial")
@@ -772,10 +952,12 @@ def proposer_text(text: str, told: Mapping[str, Any], *, operations: Any) -> str
     if told.get("retest_only"):
         section = _swap(section, QUESTION_NUMBER_OLD.format(questions=int(told["questions"]), number=int(told["number"])), QUESTION_NUMBER_NONE_LEFT.format(questions=int(told["questions"])), what="the sentence that numbers a question")
     section += PAIR_SECTION.format(retries=int(told.get("retries", PAIR_RETRIES)), reselections=int(told.get("reselections", RESELECTIONS))) + "\n" + COMPARISON_SECTION + "\n"
+    if told.get("history"):
+        section = HISTORY_SECTION.format() + "\n" + section      # framework 0.52.0: what earlier questions found, before the questions of this task
     return cycle_four._before(text, "## How your proposal is used", section, what="the questions of a task")
 
 
-def request_text(text: str, *, operations: Any, retries: int = PAIR_RETRIES, reselections: int = RESELECTIONS) -> str:
+def request_text(text: str, *, operations: Any, retries: int = PAIR_RETRIES, reselections: int = RESELECTIONS, scene_account: Mapping[str, Any] | None = None, history: bool = False) -> str:
     """The text of a Proposer session that answers a request of the Curator, with what the fifth version changes: the scenes, that how to answer is its choice, and what of its runs may reach the Actor.
 
     The sentences on the evaluator's answers and on the means are those a task's own question is told, so that one text
@@ -785,8 +967,8 @@ def request_text(text: str, *, operations: Any, retries: int = PAIR_RETRIES, res
 
     text = _materials(text)
     text = cycle_four._swap(text, cycle_four.PROPOSER_QUERY_OLD, cycle_four.PROPOSER_QUERY_NEW, what="the sentence on a question to the evaluator")
-    text = _swap(text, learning_cycle.operations_text(operations), scenes_text(operations), what="the section on the scene operations")
-    text = _swap(text, TRIALS_OLD.format(), TRIALS_NEW.format(), what="the form of a trial")
+    text = _swap(text, learning_cycle.operations_text(operations), scenes_text(operations, **(scene_account or {})), what="the section on the scene operations")
+    text = _swap(text, TRIALS_OLD.format(), (TRIALS_DURING if getattr(operations, "during", False) else TRIALS_NEW).format(), what="the form of a trial")
     text = _swap(text, CASE_OLD, CASE_NEW, what="the sentence on a case of the catalog")
     if UNEXPRESSED_OLD in text:
         text = _swap(text, UNEXPRESSED_OLD, UNEXPRESSED_NEW, what="the sentence on questions that cannot be expressed")
@@ -794,12 +976,18 @@ def request_text(text: str, *, operations: Any, retries: int = PAIR_RETRIES, res
     text = _swap(text, "`means`: one of ['existing_record', 'evaluator_query', 'trial', 'control', 'stop'].", f"`means`: one of {list(MEANS)}.", what="the list of means")
     text = _swap(text, REQUEST_ACTOR_OLD, REQUEST_ACTOR_NEW, what="the sentence on the Actor")
     block = "## How you answer the request\n\n" + REQUEST_ANSWER.format(means=list(MEANS)) + "\n" + PAIR_SECTION.format(retries=retries, reselections=reselections) + "\n"
+    if history:
+        block = HISTORY_SECTION.format() + "\n" + block
     return cycle_four._before(text, "## How your proposal is used", block, what="how a request is answered")
 
 
-def qualification_text(*, left: int, allowance_tokens: int, operations: Any) -> str:
+def qualification_text(*, left: int, allowance_tokens: int, operations: Any, scene_account: Mapping[str, Any] | None = None) -> str:
     """The task of the session that says of each scene of its pair whether it shows its condition; the form of a placement is told again, for the one further attempt."""
-    return QUALIFICATION_TEXT.format(file=PAIR_FILE, left=int(left), allowance=int(allowance_tokens), scenes=scenes_text(operations))
+    text = QUALIFICATION_TEXT.format(file=PAIR_FILE, left=int(left), allowance=int(allowance_tokens), scenes=scenes_text(dataclasses.replace(operations, during=False) if getattr(operations, "during", False) else operations, **(scene_account or {})))
+    if getattr(operations, "account", 1) == 2:
+        # Framework 0.52.0: what the host says of a scene it could not set up is what did not hold, and the session is told so.
+        text = _swap(text, QUALIFICATION_STATUS_OLD, QUALIFICATION_STATUS_NEW, what="the sentence on `pair/status.md`")
+    return text
 
 
 def reselection_text(*, allowance_tokens: int, operations: Any) -> str:
@@ -877,8 +1065,118 @@ def _text(value: Any) -> bool:
     return isinstance(value, str) and bool(value.strip())
 
 
+def _within(value: Any, bounds: Sequence[float]) -> bool:
+    return isinstance(value, (int, float)) and not isinstance(value, bool) and bounds[0] <= value <= bounds[1]
+
+
+def placement_refusals_2(placement: Any, operations: Any) -> list[str]:
+    """Why one placement is not one the host can be asked for under the second account of the scene operations (framework 0.52.0); empty when it is. Static."""
+    relations = (*RELATIONS, IN_PLACE)
+    if not isinstance(placement, Mapping) or placement.get("relation") not in relations:
+        return [f"a placement is a mapping whose `relation` is one of {list(relations)}"]
+    relation = placement["relation"]
+    beside = relation not in ("on", "between", IN_PLACE)
+    fields = ("place", "relation", "turn_deg") if relation == IN_PLACE else ("place", "relation", "of", "turn_deg", *(("distance", "gap_cm") if beside else ()))
+    found = [f"`{key}` is not a field of a placement `{relation}`: a placement gives no coordinate" for key in sorted(set(placement) - set(fields))]
+    if placement.get("place") not in operations.movable:
+        found.append(f"`place` is one of {list(operations.movable)}")
+    if "turn_deg" in placement and not _within(placement["turn_deg"], (-TURN_DEG, TURN_DEG)):
+        found.append(f"`turn_deg` is a number from -{TURN_DEG:g} to {TURN_DEG:g}")
+    if relation == IN_PLACE:
+        return found if "turn_deg" in placement else [*found, "a placement `in_place` gives `turn_deg`: it turns the thing where it stands, and does nothing else"]
+    of, named = placement.get("of"), (*operations.references, *(operations.surfaces if relation == "on" else ()))
+    if relation == "between":
+        if not (isinstance(of, list) and len(of) == 2 and all(name in operations.references for name in of) and of[0] != of[1] and placement.get("place") not in of):
+            found.append(f"with `between`, `of` is two different things of {list(operations.references)}, neither the thing that is set")
+        return found
+    if of not in named:
+        found.append(f"`of` is one of {list(named)}")
+    elif of == placement.get("place"):
+        found.append("`of` names the thing that is set: a relation is to another thing")
+    if beside:
+        if ("distance" in placement) == ("gap_cm" in placement):
+            found.append(f"a placement beside a thing gives `distance`, one of {list(DISTANCES)}, or `gap_cm`, and not both")
+        elif "distance" in placement and placement["distance"] not in DISTANCES:
+            found.append(f"`distance` is one of {list(DISTANCES)}")
+        elif "gap_cm" in placement and not _within(placement["gap_cm"], GAP_CM):
+            found.append(f"`gap_cm` is a number from {GAP_CM[0]:g} to {GAP_CM[1]:g}")
+    return found
+
+
+def during_refusals(during: Any, operations: Any) -> list[str]:
+    """Why the change a trial asks the host to make during the episode is not one of the registered forms (framework 0.52.0); empty when it is. Static."""
+    form = next((name for name in DURING_FORMS if isinstance(during, Mapping) and name in during), None)
+    if form is None or sum(name in during for name in DURING_FORMS) != 1:
+        return [f"`during` is one change, a mapping with one of {list(DURING_FORMS)}"]
+    movable = list(operations.movable)
+    if form == "slip":
+        found = [f"`{key}` is not a field of a slip" for key in sorted(set(during) - {"slip", "after_carried_cm"})]
+        if during["slip"] not in movable:
+            found.append(f"`slip` names one of {movable}")
+        if not _within(during.get("after_carried_cm"), CARRIED_CM):
+            found.append(f"`after_carried_cm` is a number from {CARRIED_CM[0]:g} to {CARRIED_CM[1]:g}")
+        return found
+    found = [f"`{key}` is not a field of a shift" for key in sorted(set(during) - {"shift", "direction", "by_cm", "when"})]
+    if during["shift"] not in movable:
+        found.append(f"`shift` names one of {movable}")
+    if during.get("direction") not in DIRECTIONS:
+        found.append(f"`direction` is one of {list(DIRECTIONS)}")
+    if not _within(during.get("by_cm"), SHIFT_CM):
+        found.append(f"`by_cm` is a number from {SHIFT_CM[0]:g} to {SHIFT_CM[1]:g}")
+    when = during.get("when")
+    moment = next((name for name in WHEN_FORMS if isinstance(when, Mapping) and name in when), None)
+    if moment is None or sum(name in when for name in WHEN_FORMS) != 1:
+        return [*found, f"`when` names the moment, a mapping with one of {list(WHEN_FORMS)}"]
+    if moment == "hand_within_cm":
+        found += [f"`{key}` is not a field of that moment" for key in sorted(set(when) - {"hand_within_cm", "of"})]
+        if not _within(when["hand_within_cm"], HAND_WITHIN_CM):
+            found.append(f"`hand_within_cm` is a number from {HAND_WITHIN_CM[0]:g} to {HAND_WITHIN_CM[1]:g}")
+        if when.get("of") not in movable:
+            found.append(f"`of`, the thing the hand comes near, is one of {movable}")
+    elif moment == "lifted":
+        found += [f"`{key}` is not a field of that moment" for key in sorted(set(when) - {"lifted"})]
+        if when["lifted"] not in movable or when["lifted"] == during["shift"]:
+            found.append(f"`lifted` names one of {movable} other than the thing that is shifted: a thing that is taken up does not stand")
+    else:
+        found += [f"`{key}` is not a field of that moment" for key in sorted(set(when) - {"hand_travelled_cm"})]
+        if not _within(when["hand_travelled_cm"], HAND_TRAVELLED_CM):
+            found.append(f"`hand_travelled_cm` is a number from {HAND_TRAVELLED_CM[0]:g} to {HAND_TRAVELLED_CM[1]:g}")
+    return found
+
+
+def during_spec(during: Mapping[str, Any], *, simulator_name: Any, note: str) -> dict[str, Any]:
+    """The registered perturbation (:mod:`friday_agent.perturbation`) that makes the change a trial asked for: the mapping its file holds. Host side.
+
+    ``simulator_name``: from the public name of a thing to the name the simulator has for it (the host's adapter). The
+    directions are the robot's (x away from it, y to its left), which are the simulator's table directions.
+    """
+    if "slip" in during:
+        return {"kind": "carried_object_set_down", "object": simulator_name(during["slip"]), "lifted_m": LIFTED_M, "moved_m": round(float(during["after_carried_cm"]) / 100.0, 4), "offset_xy": [0.0, 0.0], "note": note}
+    along, by = DIRECTIONS[during["direction"]], float(during["by_cm"]) / 100.0
+    told = {"object": simulator_name(during["shift"]), "offset_xy": [round(along[0] * by, 4), round(along[1] * by, 4)], "note": note}
+    when = during["when"]
+    if "hand_within_cm" in when:
+        return {"kind": "standing_object_shifted_on_approach", **told, "approached": simulator_name(when["of"]), "within_m": round(float(when["hand_within_cm"]) / 100.0, 4)}
+    if "lifted" in when:
+        return {"kind": "standing_object_shifted_after_lift", **told, "lifted": simulator_name(when["lifted"]), "lifted_m": LIFTED_M, "also": []}
+    return {"kind": "standing_object_shifted_in_motion", **told, "after_hand_travel_m": round(float(when["hand_travelled_cm"]) / 100.0, 4)}
+
+
+def basis_refusals(handed: Any) -> list[str]:
+    """Why a proposal does not say what it rests on (framework 0.52.0, where the session is given the history of the questions); empty when it does. Static."""
+    if not isinstance(handed, Mapping):
+        return []
+    basis = handed.get("basis")
+    if not isinstance(basis, Mapping) or set(basis) != set(BASIS_FIELDS) or not all(_text(basis[key]) for key in BASIS_FIELDS):
+        return ['`basis`: one object, `{"established": what earlier trials established that bears on this decision, "seen": what the code that runs now has been seen doing, '
+                '"uncertain": what remains uncertain and why that is, or is not, worth a run now}`, each a sentence or more']
+    return []
+
+
 def placement_refusals(placement: Any, operations: Any) -> list[str]:
     """Why one placement is not a relation the host can be asked for; empty when it is. Static."""
+    if getattr(operations, "account", 1) == 2:
+        return placement_refusals_2(placement, operations)
     if not isinstance(placement, Mapping) or placement.get("relation") not in RELATIONS:
         return [f"a placement is a mapping whose `relation` is one of {list(RELATIONS)}"]
     relation = placement["relation"]
@@ -913,6 +1211,14 @@ def trial_refusals(trial: Any, operations: Any) -> list[str]:
     if "operations" in trial:
         found.append(f"trial `{name}`: a scene is asked for by `placements`, relations without coordinates; `operations` is not a field of a trial")
     placements = trial.get("placements", [])
+    if "during" in trial:
+        # Framework 0.52.0: one change the host makes during the episode, where the registration gives it.
+        if not getattr(operations, "during", False):
+            found.append(f"trial `{name}`: `during` is not a field of a trial here: nothing changes during an episode")
+        elif "case" in trial:
+            found.append(f"trial `{name}`: a case of the catalog is run as it is registered, without a change during the episode")
+        else:
+            found += [f"trial `{name}`, `during`: {text}" for text in during_refusals(trial["during"], operations)]
     if "case" in trial:
         return [*found, f"trial `{name}`: a case of the catalog is run as it is registered, without a placement"] if placements else found
     if not isinstance(placements, list) or len(placements) > operations.max_operations:
@@ -927,7 +1233,8 @@ def without_placements(proposal: Mapping[str, Any]) -> dict[str, Any]:
     trials = proposal.get("trials")
     told = dict(proposal)
     if isinstance(trials, list):
-        told["trials"] = [{key: value for key, value in trial.items() if key != "placements"} if isinstance(trial, Mapping) else trial for trial in trials]
+        told["trials"] = [{key: value for key, value in trial.items() if key not in ("placements", "during")} if isinstance(trial, Mapping) else trial for trial in trials]
+    told.pop("basis", None)       # framework 0.52.0: what a proposal rests on is the fifth version's field, checked by :func:`basis_refusals`
     if told.get("means") == PAIRED:
         told["means"] = "trial"
     return told
@@ -953,12 +1260,15 @@ def request_refusals(handed: Any, *, records: Mapping[str, int | None]) -> list[
 
 def scene_words(trial: Mapping[str, Any]) -> str:
     """One line on the scene of a trial of the fifth version, in the words the trial was asked in: no place of the host's."""
+    # Framework 0.52.0: a change the host was asked to make during the episode is told with the scene, as it was asked for. Whether its moment
+    # came in a run is told with that run.
+    during = "" if not trial.get("during") else "; during the episode the host was to make one change, once, of which the code is told nothing, as asked: " + json.dumps(trial["during"], ensure_ascii=False)
     if not trial.get("placements"):
-        return "a development start of the benchmark, as it is"
+        return "a development start of the benchmark, as it is" + during
     # Framework 0.43.1: what the host did is told as it is. It moved the things that are named, and nothing else; a move can
     # change more relations than the one that was asked for.
     moved = ", ".join(f"`{name}`" for name in dict.fromkeys(str(placement.get("place")) for placement in trial["placements"]))
-    return f"a copy of a development start in which the host moved {moved} before the episode and nothing else, as asked: " + json.dumps(trial["placements"], ensure_ascii=False)
+    return f"a copy of a development start in which the host moved {moved} before the episode and nothing else, as asked: " + json.dumps(trial["placements"], ensure_ascii=False) + during
 
 
 def coarse_refusal(name: str) -> str:
@@ -1005,6 +1315,90 @@ def realise_relational(world: Any, trial: Mapping[str, Any], *, ladder: Mapping[
     return {"refusals": [coarse_refusal(str(trial.get("name")))], "placed": {}, "facts": {}, "operations": [], "tried": tried}
 
 
+def _candidates_2(placement: Mapping[str, Any], ladder: Mapping[str, Sequence[float]]) -> list[dict[str, Any]]:
+    """The placements by outline the host's adapter is given for one placement, in the order they are tried (framework 0.52.0; host-side)."""
+    relation, thing = placement["relation"], placement["place"]
+    turn = {"turn_deg": float(placement["turn_deg"])} if "turn_deg" in placement else {}
+    if relation == IN_PLACE:
+        return [{"op": "turn", "thing": thing, **turn}]
+    if relation == "on":
+        return [{"op": "on", "thing": thing, "of": placement["of"], **turn}]
+    if relation == "between":
+        return [{"op": "between", "thing": thing, "of": list(placement["of"]), "fraction": float(fraction), **turn} for fraction in ladder.get("between") or BETWEEN]
+    if "gap_cm" in placement:
+        gaps: Sequence[float] = (float(placement["gap_cm"]) / 100.0,)
+    else:
+        gaps = ladder.get(f"{placement['distance']}_gap_m") or (NEAR_GAP_M if placement["distance"] == "near" else APART_GAP_M)
+    return [{"op": "beside", "thing": thing, "of": placement["of"], "direction": relation, "gap_m": round(float(gap), 4), **turn} for gap in gaps]
+
+
+def standing_refusals(asked: Mapping[str, Any], realised: Mapping[str, Any]) -> list[str]:
+    """Why the host cannot stand behind a scene it set by outline: the checks of :func:`friday_agent.learning_cycle.feasibility_refusals`, and what the thing touches where it does not rest alone."""
+    from friday_agent import learning_cycle
+
+    found = learning_cycle.feasibility_refusals(asked, realised)
+    for operation in asked.get("operations") or ():
+        touches = (realised["facts"]["things"].get(operation["thing"]) or {}).get("touches") or ()
+        if touches:
+            found.append(f"trial `{asked.get('name')}`: the {operation['thing']} touches the {' and the '.join(touches)} there")
+    return found
+
+
+def refusal_account(name: str, tried: Sequence[Mapping[str, Any]], *, what: str = "this scene") -> list[str]:
+    """What a role is told when the host cannot set a scene up, under the second account (framework 0.52.0): the sentence it always was told, and which checks did not hold at how many of the places tried. No place and no number of the host's simulator."""
+    reasons: dict[str, int] = {}
+    for attempt in tried:
+        for said in dict.fromkeys(attempt["refusals"]):
+            reason = said.split(": ", 1)[1] if ": " in said else said
+            reasons[reason] = reasons.get(reason, 0) + 1
+    places = f"{len(tried)} place" + ("" if len(tried) == 1 else "s")
+    held = "; ".join(f"at {count} of them, {reason}" for reason, count in reasons.items())
+    return [f"trial `{name}`: the host could not set {what} up as asked. It tried {places}: {held}."]
+
+
+def realise_placed(world: Any, trial: Mapping[str, Any], *, ladder: Mapping[str, Sequence[float]] | None = None, at_most: int = TRIED_AT_MOST) -> dict[str, Any]:
+    """Set up the scene of one trial by the outlines of its things, in the host's simulator, and say whether the host can stand behind it (framework 0.52.0).
+
+    What :func:`realise_relational` does, with the adapter's ``place`` in the place of its centres and offsets, and
+    with what did not hold told to the role (:func:`refusal_account`). ``state``: the scene that stands, as the
+    simulator has it. A trial that asks for a shift during the episode has one more check, made after the scene stands
+    and leaving it as it is: that the thing, moved that far from where it stands in the scene, would stand by the
+    same checks (``shift``).
+    """
+    ladder = dict(ladder or {})
+    listed = [_candidates_2(placement, ladder) for placement in trial.get("placements") or ()]
+    tried: list[dict[str, Any]] = []
+
+    def attempt(operations: Sequence[Mapping[str, Any]]) -> tuple[dict[str, Any], list[str]]:
+        world.restore(trial["start"])
+        placed = {}
+        for operation in operations:
+            placed[operation["thing"]] = [round(float(value), 4) for value in world.place(operation)["xy"]]
+        world.settle()
+        realised = {"placed": placed, "facts": world.facts()}
+        return realised, list(dict.fromkeys(standing_refusals({"name": trial.get("name"), "operations": list(operations)}, realised)))
+
+    stands: dict[str, Any] | None = None
+    for operations in itertools.islice(itertools.product(*listed), at_most):
+        realised, refusals = attempt(operations)
+        tried.append({"operations": list(operations), "refusals": refusals})
+        if not refusals:
+            stands = {"placed": realised["placed"], "facts": realised["facts"], "operations": list(operations), "state": world.state() if hasattr(world, "state") else None}
+            break
+    if stands is None:
+        return {"refusals": refusal_account(str(trial.get("name")), tried), "placed": {}, "facts": {}, "operations": [], "tried": tried}
+    during = trial.get("during") or {}
+    shift = None
+    if "shift" in during:
+        along, by = DIRECTIONS[during["direction"]], float(during["by_cm"]) / 100.0
+        moved = {"op": "shift", "thing": during["shift"], "offset_m": [round(along[0] * by, 4), round(along[1] * by, 4)]}
+        realised, refusals = attempt([*stands["operations"], moved])
+        shift = {"operation": moved, "refusals": refusals, "facts": realised["facts"]}
+        if refusals:
+            return {"refusals": refusal_account(str(trial.get("name")), [{"refusals": refusals}], what="the change during the episode"), "placed": {}, "facts": {}, "operations": [], "tried": tried, "shift": shift}
+    return {"refusals": [], **stands, "tried": tried, **({"shift": shift} if shift else {})}
+
+
 def words_of(handed: Any) -> list[str]:
     """The texts of the fifth version's fields of a hand-over of the Proposer that reach no other role: what it wrote of a pair, of its scenes and of two runs from the same scene.
 
@@ -1026,6 +1420,8 @@ def words_of(handed: Any) -> list[str]:
     if isinstance(handed.get("observed"), Mapping):        # framework 0.43.2: what a session saw at the one reselection of its pair
         words += [said.get(key) for said in handed["observed"].values() if isinstance(said, Mapping) for key in ("saw", "missing")]
     words.append(handed.get("none"))
+    if isinstance(handed.get("basis"), Mapping):           # framework 0.52.0: what a proposal rests on, in its session's words
+        words += [handed["basis"].get(key) for key in BASIS_FIELDS]
     return sorted({text.strip() for text in words if isinstance(text, str) and len(text.strip()) >= 12})
 
 

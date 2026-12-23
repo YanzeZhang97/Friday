@@ -56,6 +56,17 @@ def readings(score: Mapping[str, Any], *, goal_at_end: bool, moved: str | None) 
     """
     from friday_agent.handling import primary_outcome
 
+    if score.get("evaluation_version") in (10, 11):
+        # Framework 0.60.0 (:mod:`friday_agent.handling_contact`, :mod:`friday_agent.handling_contact_v11`): an evaluation read from
+        # contacts holds its own goal and its own placements, and its two answers for each reading are its own; ``moved`` is not asked of it.
+        if score["evaluation_version"] == 10:
+            from friday_agent.handling_contact import readings as by_contact
+        else:
+            from friday_agent.handling_contact_v11 import readings as by_contact
+
+        if bool(goal_at_end) != bool(score["goal"]["at_the_end"]):
+            raise ValueError(f"the evaluation of version {score['evaluation_version']} and the caller differ on whether the goal held at the end")
+        return by_contact(score)
     if moved is None:
         final = bool(goal_at_end)
     else:

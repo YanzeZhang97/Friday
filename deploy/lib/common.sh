@@ -14,7 +14,9 @@ FRIDAY_SETTINGS=(
   FRIDAY_PYROKI_HOST FRIDAY_PYROKI_PORT FRIDAY_PYROKI_URL FRIDAY_PYROKI_SESSION
   FRIDAY_MOTION_HOST FRIDAY_MOTION_PORT FRIDAY_MOTION_URL FRIDAY_MOTION_GPU FRIDAY_MOTION_SESSION
   FRIDAY_RENDER_GPU FRIDAY_HF_HOME FRIDAY_ROBOT_DESCRIPTIONS_CACHE FRIDAY_WARP_OVERLAY
-  FRIDAY_START_TIMEOUT_S FRIDAY_REFERENCE_DIR FRIDAY_FROZEN_TREES
+  FRIDAY_START_TIMEOUT_S FRIDAY_REFERENCE_DIR FRIDAY_FROZEN_TREES FRIDAY_CAMPAIGN_DIR
+  FRIDAY_LIBERO_CONFIG_PATH FRIDAY_LIBERO_OVERLAY FRIDAY_SAFELIBERO_LIBERO FRIDAY_GPU_GATE
+  FRIDAY_GRASP_URL
 )
 
 die() { printf 'friday: %s\n' "$*" >&2; exit 1; }
@@ -48,8 +50,10 @@ load_config() {
   : "${FRIDAY_PROFILE:=$PIN_PROFILE}"
   # The pinned uv is kept in the state directory: a uv the machine already has is neither used nor replaced.
   : "${FRIDAY_UV:=$FRIDAY_STATE_DIR/bin/uv}"
-  : "${FRIDAY_RUN_ROOT:=$HOME/friday-runs/w0-libero}"
-  : "${FRIDAY_LEDGER:=$HOME/friday-runs/w0-rehearsal/host_only/ledger.jsonl}"
+  # The run root and the ledger of `deploy/friday dev`. No default: until 2026-12-09 the default was the run root and the
+  # ledger of one earlier campaign on one machine. A campaign has its own (`deploy/friday campaign dev`, CAMPAIGN.md).
+  : "${FRIDAY_RUN_ROOT:=}"
+  : "${FRIDAY_LEDGER:=}"
   : "${FRIDAY_CLAUDE_CONFIG_DIR:=$HOME/friday-runs/claude-config}"
   : "${FRIDAY_HOST_PLANS:=}"
   : "${FRIDAY_EXTRA_PATH:=}"
@@ -70,6 +74,21 @@ load_config() {
   : "${FRIDAY_REFERENCE_DIR:=$FRIDAY_STATE_DIR/reference}"
   # The read-only copies of the frozen versions: framework-<version> in this folder (README, "Framework versions and frozen bundles").
   : "${FRIDAY_FROZEN_TREES:=$HOME/friday-runs/run-trees}"
+  # The directory of the campaign the `campaign` commands work on (deploy/CAMPAIGN.md). No default: a campaign is named.
+  : "${FRIDAY_CAMPAIGN_DIR:=}"
+  # Framework 0.55.0: the benchmark an episode is built on. The default is the pinned release's own (LIBERO-PRO). For a check of a
+  # frozen bundle on SafeLIBERO (deploy/safelibero/README.md) a configuration names the benchmark's own path file, the overlay that
+  # makes it the package `libero` of the episode's process, and the release's folder of the benchmark, whose plans then exist.
+  : "${FRIDAY_LIBERO_CONFIG_PATH:=$FRIDAY_ASPIRE_DIR/.libero}"
+  : "${FRIDAY_LIBERO_OVERLAY:=}"
+  : "${FRIDAY_SAFELIBERO_LIBERO:=}"
+  # Framework 0.55.0: a program of the operator's that is run before an episode or a check starts on the GPU (`dev episode|check
+  # ... --launch`), with the command and the run root: it returns when the GPU has room, and keeps its own record of the wait.
+  : "${FRIDAY_GPU_GATE:=}"
+  # Framework 0.59.0: the address of a grasp-proposal service (Contact-GraspNet) that runs on this host. No default and nothing here
+  # starts or stops one: a host that names it gives every episode a provider of `generate_grasps`, and an episode is refused while
+  # the service is silent; a host that names none runs every episode as before, and its campaigns tell the roles so.
+  : "${FRIDAY_GRASP_URL:=}"
 
   local index
   for name in FRIDAY_SAM3_GPU FRIDAY_MOTION_GPU FRIDAY_RENDER_GPU; do

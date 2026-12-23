@@ -42,6 +42,12 @@ a development reset immediately before the reset. With a monitor the episode
 is ``monitored``, and the perception its declaration asks for is bounded by
 the campaign's limits.
 
+A plan of purpose ``development_practice`` (framework 1.0.0rc1) runs what an
+actor handed over as a ``development_revision`` does, under the same refusals
+and the same entry in the ledger (a development reset, before the reset). It
+is the actor's own run of its program, which no evaluator reads for the actor:
+what is done with its record is the caller's (:mod:`friday_one.episodes`).
+
 After a development episode the host measures it against the motion
 reference (:mod:`friday_agent.motion_score`). That measurement, like the
 evaluation, is the host's.
@@ -56,6 +62,7 @@ would be run and starts nothing; ``--launch`` runs it.
 from __future__ import annotations
 
 import argparse
+import ast
 import dataclasses
 import hashlib
 import importlib.metadata
@@ -73,7 +80,7 @@ from pathlib import Path
 from typing import Any
 from urllib.parse import urlparse
 
-from friday_agent import FRAMEWORK_VERSION, shared_calls
+from friday_agent import FRAMEWORK_VERSION, motion_options, shared_calls
 from friday_agent.broker import ProcessLimits
 from friday_agent.host_record import HOST_RECORD, DiskHostSink, evaluate_run
 from friday_agent.lifecycle import LifecycleLimits
@@ -86,17 +93,23 @@ from friday_agent.perturbation import Perturbation, load_spec
 from friday_agent.providers import RecordedProvider
 from friday_agent.recording import PUBLIC_RECORD, TIMING_FILE, DiskPublicRecorder, TimedPublicRecorder
 from friday_agent.rows import read_rows
-from friday_agent.isolation.planner import ORDERINGS, Bounds, SearchPolicy
+from friday_agent.isolation.planner import ORDERINGS, Bounds, SearchPolicy, handed_digest
 from friday_agent.run import PLANNER_EVENT, RunRefused, run_episode
 from friday_agent.skill_model import compose
 from friday_agent.versions import framework_version, upstream_version
 
-PURPOSES = ("deployment_smoke", "host_preflight", "development_collection", "development_revision", "frozen_check")
-DEVELOPMENT = ("development_collection", "development_revision")
+PURPOSES = ("deployment_smoke", "host_preflight", "development_collection", "development_revision", "frozen_check", "development_practice")
+DEVELOPMENT = ("development_collection", "development_revision", "development_practice")
+# The development episodes that run an actor's hand-over and are entered in the ledger as a development reset (1.0.0rc1).
+_RESETS_OF_A_HAND_OVER = ("development_revision", "development_practice")
 _MONITOR_FIELDS = ("monitor_spec", "monitor_spec_sha256", "monitor_source", "monitor_source_sha256")
 INIT_MODES = ("saved", "seeded")
 DEFAULT_SAM3_URL = "http://127.0.0.1:8114"
 DEFAULT_PYROKI_URL = "http://127.0.0.1:8116"
+# Framework 0.59.0: the grasp-proposal service. It has no default address: a host that runs it names it in this variable
+# (the deployment's setting of the same name), and an episode of a host that names none is given no provider of it.
+GRASP_VARIABLE = "FRIDAY_GRASP_URL"
+GRASP_BACKEND = "contact-graspnet"  # upstream's name of the backend `generate_grasps` asks unless a program names another
 # The planner that checks collisions (framework 0.19.0): Friday's motion service on ASPIRE v1's cuRobo provider.
 DEFAULT_MOTION_URL = "http://127.0.0.1:8118"
 MOTION_BACKENDS = ("curobo",)
@@ -239,8 +252,14 @@ class EpisodePlan:
     # given the tools of framework 0.33.1 with their documentation of that time, as in every episode before 0.34.0.
     # It is configuration of the run, like the planner that checks collisions, and not part of the bundle.
     motion_execution: str | None = None
+    # The options of the motion tools that are away from their default (:mod:`friday_agent.motion_options`), or None. They
+    # change what a tool answers and what its text says, so they are part of what a bundle is: a freeze and a run name the same.
+    motion_checks: tuple[tuple[str, str], ...] | None = None
 
     def __post_init__(self) -> None:
+        object.__setattr__(self, "motion_checks", motion_options.canonical(self.motion_checks))
+        if self.motion_checks is not None and self.motion_execution is not None:
+            raise ValueError("the options of the motion tools are of the tools a program is given by default: a plan that names motion_execution names none")
         if self.purpose not in PURPOSES:
             raise ValueError(f"purpose must be one of {PURPOSES}")
         if self.motion_execution is not None and self.motion_execution not in MOTION_EXECUTIONS:
@@ -329,7 +348,8 @@ class EpisodePlan:
         told = dataclasses.asdict(self)
         for name in ("program", "monitor_spec", "monitor_source", "skill_model", "scene_variant", "perturbation", "interface_fault", "constructed_definition"):
             told[name] = None if told[name] is None else str(told[name])
-        return told
+        checks = told.pop("motion_checks")
+        return told if checks is None else {**told, "motion_checks": dict(checks)}
 
 
 def aspire_root() -> Path:
@@ -359,28 +379,157 @@ FAMILY_PLANS = (
 # held-out ones, which no plan of a pool starts from. The plan of a task starts from the first development seed.
 POOLS: Mapping[str, Mapping[str, Any]] = {
     "libero_90": {"prefix": "l90", "init_mode": "seeded", "development_seeds": (51, 65), "unseen_check_seeds": (66, 80), "held_out_seeds": (1, 50)},
+    # Framework 0.55.0: two more suites of the pinned release, with the release's own setup. Their tasks have the numbers the
+    # benchmark's own list of the suite gives them (``order``), which is not the order of the names of their definition files.
+    "libero_10": {"prefix": "l10", "init_mode": "seeded", "development_seeds": (51, 65), "unseen_check_seeds": (66, 80), "held_out_seeds": (1, 50), "order": "benchmark"},
+    "libero_goal": {"prefix": "lgo", "init_mode": "seeded", "development_seeds": (51, 65), "unseen_check_seeds": (66, 80), "held_out_seeds": (1, 50), "order": "benchmark"},
 }
+# Framework 0.55.0: a pool of several suites. A sequence may take its tasks from more than one suite: its registration then names
+# them joined by ``+`` (``libero_10+libero_goal``), in the order that numbers them. A task of such a pool has a number of its own
+# in the pool, which says its suite and its number there: ``UNION_STEP`` times the place of its suite in the name (from 1), plus
+# the benchmark's number of the task in that suite. Task 4 of the first suite is 1004 and task 4 of the second is 2004; the two are
+# never one. A pool of one suite keeps the benchmark's numbers.
+UNION_SEPARATOR = "+"
+UNION_STEP = 1000
+POOL_TERMS = ("init_mode", "development_seeds", "unseen_check_seeds", "held_out_seeds")
+
+
+def pool_members(suite: str) -> tuple[str, ...]:
+    """The suites a pool is made of: the suite itself, or the suites its name joins (framework 0.55.0). Refused when one is no registered pool or is named twice."""
+    members = tuple(str(suite).split(UNION_SEPARATOR))
+    if not all(member in POOLS for member in members) or len(set(members)) != len(members):
+        raise ValueError(f"{suite} is no registered pool of tasks: a pool is one of {', '.join(POOLS)}, or several of them joined by '{UNION_SEPARATOR}', each once")
+    return members
+
+
+def is_pool(suite: Any) -> bool:
+    try:
+        pool_members(suite)
+    except ValueError:
+        return False
+    return True
+
+
+def pool_terms(suite: str) -> dict[str, Any]:
+    """The setup every suite of a pool shares: how a start is placed and which seeds are whose. Refused when the suites of a pool differ in it."""
+    members = pool_members(suite)
+    told = {key: POOLS[members[0]][key] for key in POOL_TERMS}
+    if any({key: POOLS[member][key] for key in POOL_TERMS} != told for member in members):
+        raise ValueError(f"the suites of {suite} are not set up alike: one pool has one setup of its starts")
+    return {**told, "prefixes": tuple(POOLS[member]["prefix"] for member in members)}
+
+
+def pool_id(suite: str, member: str, task_id: int) -> int:
+    """The number a task has in a pool: the benchmark's own in a pool of one suite, and one that says its suite in a pool of several."""
+    members = pool_members(suite)
+    if member not in members:
+        raise ValueError(f"{member} is no suite of the pool {suite}")
+    if isinstance(task_id, bool) or not isinstance(task_id, int) or not 0 <= task_id < UNION_STEP:
+        raise ValueError(f"a task of a suite is numbered from 0 and below {UNION_STEP}")
+    return task_id if len(members) == 1 else UNION_STEP * (members.index(member) + 1) + task_id
+
+
+def pool_member(suite: str, number: int) -> tuple[str, int]:
+    """The suite and the benchmark's number of the task a pool numbers ``number`` (:func:`pool_id`)."""
+    members = pool_members(suite)
+    if len(members) == 1:
+        return members[0], int(number)
+    place, task_id = divmod(int(number), UNION_STEP)
+    if not 1 <= place <= len(members):
+        raise ValueError(f"{number} is no task of the pool {suite}")
+    return members[place - 1], task_id
+
+
+def _libero_root() -> Path:
+    return aspire_root() / "third_party" / "LIBERO-PRO" / "libero" / "libero"
+
+
+def benchmark_order(map_file: Path, suite: str) -> list[str]:
+    """The names of a suite's tasks in the order of the benchmark's own list (``libero_suite_task_map.py``), read as text: nothing of the benchmark is imported."""
+    for node in ast.parse(map_file.read_text(encoding="utf-8")).body:
+        if isinstance(node, ast.Assign) and any(isinstance(target, ast.Name) and target.id == "libero_task_map" for target in node.targets):
+            return [str(name) for name in ast.literal_eval(node.value).get(suite, [])]
+    raise ValueError(f"{map_file} holds no list of the benchmark's tasks")
 
 
 def pool_tasks(suite: str) -> list[tuple[int, str]]:
-    """The tasks of a pool, each with its number: the benchmark's own definition files of the suite, in the order of their names.
+    """The tasks of a suite, each with its number: the benchmark's own definition files of the suite.
 
-    That order is the order of the benchmark's own list of the suite (the host's check of a sequence compares the two
-    through upstream's registry before anything is drawn). Empty when the checkout holds no such suite.
+    For ``libero_90`` in the order of their names, which is the order of the benchmark's own list of the suite (the
+    host's check of a sequence compares the two through upstream's registry before anything is drawn). For a suite
+    registered with ``order: benchmark`` (framework 0.55.0) in the order of that list itself, read from the pinned
+    checkout; a task the list names without a definition file is refused. Empty when the checkout holds no such suite.
     """
     if suite not in POOLS:
         raise ValueError(f"{suite} is no registered pool of tasks")
-    directory = aspire_root() / "third_party" / "LIBERO-PRO" / "libero" / "libero" / "bddl_files" / suite
-    return list(enumerate(sorted(path.stem for path in directory.glob("*.bddl")))) if directory.is_dir() else []
+    directory = _libero_root() / "bddl_files" / suite
+    if not directory.is_dir():
+        return []
+    if POOLS[suite].get("order") != "benchmark":
+        return list(enumerate(sorted(path.stem for path in directory.glob("*.bddl"))))
+    names = benchmark_order(_libero_root() / "benchmark" / "libero_suite_task_map.py", suite)
+    missing = [name for name in names if not (directory / f"{name}.bddl").is_file()]
+    if missing or len(set(names)) != len(names):
+        raise ValueError(f"the benchmark's list of {suite} names a task twice or one without a definition file: {', '.join(missing)}")
+    return list(enumerate(names))
 
 
 def pool_plan_name(suite: str, task_id: int) -> str:
-    return f"{POOLS[suite]['prefix']}-{int(task_id):02d}"
+    """The name of the look-only plan of a task: the prefix of its suite and its number there. ``task_id`` is the pool's number of the task (:func:`pool_id`)."""
+    member, number = pool_member(suite, task_id)
+    return f"{POOLS[member]['prefix']}-{int(number):02d}"
 
 
 def pool_seeds(suite: str, group: str = "development_seeds") -> tuple[int, ...]:
-    first, last = POOLS[suite][group]
+    first, last = pool_terms(suite)[group]
     return tuple(range(first, last + 1))
+
+
+# Framework 0.55.0: the suites of SafeLIBERO (https://huggingface.co/datasets/THURCSCT/SafeLIBERO), on which a frozen bundle is
+# checked and nothing is developed. The release sets each of its tasks at two levels, each with saved initial states of its own;
+# upstream's registry builds a suite without arguments, so each level is a suite of its own here (``<suite>_level_i``,
+# ``<suite>_level_ii``; the host's overlay registers them, deploy/safelibero). A plan starts from a saved state (``init_mode``
+# ``saved``): the state with the index N is the seed N + 1, as upstream's adapter counts. The plans exist where the environment
+# names the release's own folder of the benchmark (the one that holds ``bddl_files`` and ``benchmark``).
+SAFELIBERO_VARIABLE = "FRIDAY_SAFELIBERO_LIBERO"
+SAFELIBERO_SUITES: Mapping[str, str] = {"safelibero_spatial": "ssp", "safelibero_object": "sob", "safelibero_goal": "sgo", "safelibero_long": "slo"}
+SAFELIBERO_LEVELS: Mapping[str, str] = {"I": "i", "II": "ii"}
+# The release's own order of each suite at each level: the first four tasks of its list, but at level II of safelibero_goal the fifth in the place of the fourth (its benchmark/__init__.py).
+SAFELIBERO_ORDER: tuple[int, ...] = (0, 1, 2, 3)
+SAFELIBERO_ORDER_AT: Mapping[tuple[str, str], tuple[int, ...]] = {("safelibero_goal", "II"): (0, 1, 2, 4)}
+SAFELIBERO_STATES = 50        # the saved initial states of a task at one level
+
+
+def safelibero_root() -> Path | None:
+    named = os.environ.get(SAFELIBERO_VARIABLE)
+    return Path(named) if named else None
+
+
+def safelibero_suite(suite: str, level: str) -> str:
+    """The name one level of a SafeLIBERO suite has as a suite of its own."""
+    if suite not in SAFELIBERO_SUITES or level not in SAFELIBERO_LEVELS:
+        raise ValueError(f"{suite} at level {level} is no suite of SafeLIBERO: {', '.join(SAFELIBERO_SUITES)} at {' or '.join(SAFELIBERO_LEVELS)}")
+    return f"{suite}_level_{SAFELIBERO_LEVELS[level]}"
+
+
+def safelibero_plan_name(suite: str, level: str, task_id: int) -> str:
+    return f"{SAFELIBERO_SUITES[suite]}-{SAFELIBERO_LEVELS[level]}-{int(task_id):02d}"
+
+
+def safelibero_seed(state: int) -> int:
+    """The seed that starts an episode from the saved initial state with the index ``state`` (upstream's adapter takes the state ``(seed - 1) mod N``)."""
+    if isinstance(state, bool) or not isinstance(state, int) or not 0 <= state < SAFELIBERO_STATES:
+        raise ValueError(f"a saved initial state of SafeLIBERO has an index from 0 to {SAFELIBERO_STATES - 1}")
+    return state + 1
+
+
+def safelibero_tasks(suite: str, level: str) -> list[tuple[int, str]]:
+    """The tasks of a SafeLIBERO suite at a level with their numbers, from the release's own list and order; empty when the environment names no release."""
+    root = safelibero_root()
+    if root is None or suite not in SAFELIBERO_SUITES or level not in SAFELIBERO_LEVELS:
+        return []
+    names = benchmark_order(root / "benchmark" / "libero_suite_task_map.py", suite)
+    return [(number, names[index]) for number, index in enumerate(SAFELIBERO_ORDER_AT.get((suite, level), SAFELIBERO_ORDER))]
 
 
 HOST_PLANS_VARIABLE = "FRIDAY_HOST_PLANS"
@@ -582,6 +731,16 @@ def plans() -> dict[str, EpisodePlan]:
                 program=own / "look_only.py", program_sha256="b590c1ecb0cb74a212d8e6742bd5fdad12173a878334885187a39f5734c32495", step_budget=2000, wall_clock_s=1800.0,
                 note=f"a task of the pool {suite} (framework 0.41.0), placed for the first development seed of the pool: the operator's look-only program, collection_only, nothing attempted",
             )
+    for suite in SAFELIBERO_SUITES:
+        # Framework 0.55.0: the look-only plan of every task of SafeLIBERO at each level, from its first saved state; a check of a frozen bundle names one and a seed.
+        for level in SAFELIBERO_LEVELS:
+            for task_id, task_name in safelibero_tasks(suite, level):
+                name = safelibero_plan_name(suite, level, task_id)
+                told[name] = EpisodePlan(
+                    name=name, purpose="development_collection", suite=safelibero_suite(suite, level), task_id=task_id, task_name=task_name, init_mode="saved", seed=1,
+                    program=own / "look_only.py", program_sha256="b590c1ecb0cb74a212d8e6742bd5fdad12173a878334885187a39f5734c32495", step_budget=2000, wall_clock_s=1800.0,
+                    note=f"task {task_id} of {suite} at level {level} (SafeLIBERO, framework 0.55.0), from its first saved initial state: the operator's look-only program, collection_only, nothing attempted",
+                )
     return {**told, **_host_plans(told)}
 
 
@@ -905,6 +1064,7 @@ def real_adapter(plan: EpisodePlan, *, sink: Any, recorder: Any, monitors: tuple
         init_mode=plan.init_mode,
         perturbation=None if plan.perturbation is None else Perturbation(load_spec(plan.perturbation), settle_steps=plan.settle_steps),
         tracking=plan.motion_execution != UPSTREAM_LOOPS,
+        motion_checks=plan.motion_checks,
     )
     return adapter, metadata
 
@@ -915,6 +1075,18 @@ def real_providers(sam3_url: str, pyroki_url: str) -> dict[str, Any]:
     from cap_harness.providers.sam3.client import Sam3Provider
 
     return {"sam3": Sam3Provider(base_url=sam3_url), "pyroki": PyRokiProvider(base_url=pyroki_url)}
+
+
+def real_grasps(grasp_url: str) -> Any:
+    """The client of the grasp-proposal service (framework 0.59.0): ASPIRE's Contact-GraspNet client, with its defaults."""
+    from cap_harness.providers.graspnet.client import ContactGraspNetProvider
+
+    return ContactGraspNetProvider(base_url=grasp_url)
+
+
+def grasp_url_of(environment: Mapping[str, str]) -> str | None:
+    """The address of the grasp-proposal service the host names, or None when it names none."""
+    return (environment.get(GRASP_VARIABLE) or "").strip() or None
 
 
 def real_motion(motion_url: str) -> Any:
@@ -929,6 +1101,8 @@ def api_options(providers: Mapping[str, Any], record: Callable[[Mapping[str, Any
 
     With a planner that checks collisions among the providers (``motion``, framework 0.19.0) the API can also be
     asked for it by a strategy; the default strategy stays upstream's. Every call of it is a row, like the others.
+    With a provider of grasp proposals among them (``grasp``, framework 0.59.0) ``generate_grasps`` asks it, and every
+    call is a row under the name ``contact_graspnet``; without one the tool answers that its backend is not configured.
     """
     options: dict[str, Any] = {
         "segmentation_provider": RecordedProvider(providers["sam3"], "sam3", record),
@@ -942,6 +1116,8 @@ def api_options(providers: Mapping[str, Any], record: Callable[[Mapping[str, Any
             integrated_pose_planning_providers={"curobo-integrated": recorded},
             motion_provider=providers["motion"],
         )
+    if providers.get("grasp") is not None:
+        options["grasp_providers"] = {GRASP_BACKEND: RecordedProvider(providers["grasp"], "contact_graspnet", record)}
     return options
 
 
@@ -1034,6 +1210,14 @@ def protocol_check(host_directory: Path | str, public_directory: Path | str, *, 
 
 
 # --------------------------------------------------------------------------------- running
+def default_recorder(public_dir: Path, host_dir: Path) -> TimedPublicRecorder:
+    """The public recorder of an episode as :func:`run_plan` builds it unless it is given another (framework 1.0.0rc1).
+
+    The rows go to ``public_dir`` as they arrive, and the wall clock of each to the host's ``timing.jsonl`` (0.27.0).
+    """
+    return TimedPublicRecorder(DiskPublicRecorder(public_dir), host_dir / TIMING_FILE)
+
+
 def run_plan(
     plan: EpisodePlan,
     run_root: Path | str,
@@ -1041,10 +1225,12 @@ def run_plan(
     sam3_url: str = DEFAULT_SAM3_URL,
     pyroki_url: str = DEFAULT_PYROKI_URL,
     motion_url: str = DEFAULT_MOTION_URL,
+    grasp_url: str | None = None,
     ledger: Any = None,
     build_adapter: Callable[..., tuple[Any, Any]] = real_adapter,
     build_providers: Callable[[str, str], Mapping[str, Any]] = real_providers,
     build_motion: Callable[[str], Any] = real_motion,
+    build_grasps: Callable[[str], Any] = real_grasps,
     identity: Callable[[], Mapping[str, Any]] = environment_identity,
     answers: Callable[[str], bool] = port_answers,
     environment: Mapping[str, str] | None = None,
@@ -1052,6 +1238,8 @@ def run_plan(
     clock: Callable[[], float] = time.time,
     feature_limits: Any = None,
     record_shared_calls: bool = False,
+    build_recorder: Callable[[Path, Path], Any] | None = None,
+    handed: str | None = None,
 ) -> dict[str, Any]:
     """Run ``plan`` once below ``run_root`` and return the host's summary of it.
 
@@ -1060,6 +1248,11 @@ def run_plan(
     ``ledger`` is the usage ledger of the cycle; a ``development_collection``
     needs it, because its reset starts the development clock.
 
+    ``handed`` (framework 1.0.1): what the Host hands the planner of this run
+    at its start, beside the program, as its JSON text (:func:`friday_agent.run.run_episode`);
+    the summary names it by its SHA-256 (``handed``). A plan without a planner
+    is handed nothing. Without it the run and its summary are what they were.
+
     ``record_shared_calls`` (framework 0.44.0; the user's decision of 2026-12-06,
     PROJECT.md D114): the host keeps a passive record of the program's calls
     into the functions of its skill library (:mod:`friday_agent.shared_calls`),
@@ -1067,6 +1260,11 @@ def run_plan(
     watch was on and how often each function was entered. Nothing of it is in
     the public record, and the program is given nothing. Without it the run and
     its summary are what they were.
+
+    ``build_recorder`` (framework 1.0.0rc1): what receives the public rows of the
+    episode, built from the public directory and the host's directory of the run
+    after the host sink and closed with it. None: :func:`default_recorder`, the
+    recorder of every earlier version.
     """
     environment = os.environ if environment is None else environment
     run_root = Path(run_root)
@@ -1155,6 +1353,8 @@ def run_plan(
     services = {"sam3": sam3_url, "pyroki": pyroki_url}
     if plan.motion_backend is not None:
         services["motion"] = motion_url  # asked for only by a plan that names the backend
+    if grasp_url:
+        services["grasp"] = grasp_url  # framework 0.59.0: named by the host that runs the service; an episode is refused while it is silent
     for name, url in services.items():
         if not answers(url):
             reasons.append(f"provider_does_not_answer:{name}")
@@ -1164,7 +1364,7 @@ def run_plan(
             reasons.append("development_needs_the_ledger_of_the_cycle")
         elif ledger.blocked:
             reasons.extend(f"ledger:{reason}" for reason in ledger.blocked)
-        elif plan.purpose == "development_revision":
+        elif plan.purpose in _RESETS_OF_A_HAND_OVER:
             reasons.extend(f"ledger:{reason}" for reason in ledger.development_reset_refusal())
         if reference_digest is None:
             reasons.append("motion_reference_not_registered")
@@ -1212,7 +1412,8 @@ def run_plan(
     }
     # Host-only (framework 0.27.0): the wall clock of every public row, in a file of the host beside its record. The
     # public record is written by the same recorder as before and is byte for byte what it is without the clock.
-    sink, recorder = DiskHostSink(host_dir), TimedPublicRecorder(DiskPublicRecorder(public_dir), host_dir / TIMING_FILE)
+    sink = DiskHostSink(host_dir)
+    recorder = (default_recorder if build_recorder is None else build_recorder)(public_dir, host_dir)
     adapter: Any = None
     clock_started: list[float] = []
 
@@ -1222,7 +1423,7 @@ def run_plan(
     def before_reset() -> None:
         if plan.purpose == "development_collection":
             clock_started.append(ledger.start_development_clock(f"first development reset: plan {plan.name}"))
-        elif plan.purpose == "development_revision":
+        elif plan.purpose in _RESETS_OF_A_HAND_OVER:
             window_started.append(ledger.start_development_reset(f"plan {plan.name}"))
         elif plan.purpose == "frozen_check" and ledger is not None:
             # The first check enters the stage; its window is counted from here.
@@ -1239,6 +1440,8 @@ def run_plan(
     try:
         adapter, task_ref = build_adapter(plan, sink=sink, recorder=recorder, **({"monitors": monitors} if monitors else {}))
         providers = build_providers(sam3_url, pyroki_url)
+        if grasp_url:
+            providers = {**providers, "grasp": build_grasps(grasp_url)}
         fault: InterfaceFault | None = None
         if plan.motion_backend is not None:
             providers = {**providers, "motion": build_motion(motion_url)}
@@ -1263,6 +1466,7 @@ def run_plan(
                     planner=plan.planned,
                     **({} if fault is None else {"on_planner_note": fault.note}),
                     **({} if shared_writer is None else {"shared_functions": [(item["function"], item["line"]) for item in watched], "on_shared_call": shared_writer}),
+                    **({} if handed is None or not plan.planned else {"handed": handed}),  # 1.0.1: beside the program, for its planner
                 )
                 summary.update(
                     valid=report.valid,
@@ -1273,6 +1477,9 @@ def run_plan(
                     host_failures=len(report.host_failures),
                     process=report.process,
                 )
+                if handed is not None and plan.planned:
+                    # Host-only (framework 1.0.1): what the planner of this run was handed at its start, by its SHA-256.
+                    summary["handed"] = {"sha256": handed_digest(json.loads(handed))}
                 if fault is not None:
                     # Host-only: at which request and in which skill the registered fault started, how many requests
                     # it silenced and when it ended. A fault that never started (no thing was carried while a skill
@@ -1395,6 +1602,7 @@ def main(arguments: list[str] | None = None) -> int:
             "services": {
                 "sam3": {"url": options.sam3_url, "answers": port_answers(options.sam3_url)},
                 "pyroki": {"url": options.pyroki_url, "answers": port_answers(options.pyroki_url)},
+                **({"grasp": {"url": grasp_url, "answers": port_answers(grasp_url)}} if (grasp_url := grasp_url_of(os.environ)) else {}),
             },
             "rendering": {key: os.environ.get(key) for key in ("MUJOCO_GL", "MUJOCO_EGL_DEVICE_ID", "CUDA_VISIBLE_DEVICES")},
             "gpu": gpu_snapshot(),
@@ -1412,6 +1620,7 @@ def main(arguments: list[str] | None = None) -> int:
             options.run_root,
             sam3_url=options.sam3_url,
             pyroki_url=options.pyroki_url,
+            grasp_url=grasp_url_of(os.environ),
             ledger=ledger,
             feature_limits=FeatureLimits.of_campaign(campaign) if plan.monitored else None,
         )

@@ -1,0 +1,52 @@
+{
+ "version": "1.0.1rc1",
+ "parts": [
+  {
+   "file": "ended.py",
+   "sha256": "242d5f1a48571a81aa0941c2984aa5c21a5f9dccbb2e4ba0eb6559b1fa0b7cb7"
+  },
+  {
+   "file": "vectors.py",
+   "sha256": "20c0a80db7a45d6aa8d30b5d66365b611df0ab2b2a7ad60be055e5a0075e02a9"
+  },
+  {
+   "file": "poses.py",
+   "sha256": "8116ca95189f53adbc619944ebb08cdb10c8a65714e4128f7a71755a63f07b21"
+  },
+  {
+   "file": "robot.py",
+   "sha256": "2f30e8021aaee5e4733a678e38f975cc9a5d129e949af7cb4ca1898a97727829"
+  },
+  {
+   "file": "motion.py",
+   "sha256": "9b690dbde0accc151bc59892c4a2d11dfd24700841517bc68b65e92a1b36c8f0"
+  },
+  {
+   "file": "locate.py",
+   "sha256": "8a1ef358b90891e8ddb43ddce1348de25c22f82e50a4f1d1ac120d2b0b0a3467"
+  },
+  {
+   "file": "claims.py",
+   "sha256": "b60467e3e1870946188ac72ba8f014013fbc21becd481aedc21ee7658615bf6e"
+  },
+  {
+   "file": "telemetry.py",
+   "sha256": "8bb70445764443489e0a2ad743bff02ef6f2e0af2532de60f0434afcd3874773"
+  }
+ ],
+ "monitor": {
+  "source": {
+   "file": "monitor.py",
+   "sha256": "5a21a9777690ff3a9545d1f74f8a4bb55f2dcf595f587c8666408f388a6232d9"
+  },
+  "spec": {
+   "file": "monitor_spec.json",
+   "sha256": "04f0b5cdee784c4f4ca7db7d91697571cf5586fdb3ab8ad2d1769e0f70a4ada8"
+  }
+ },
+ "admission": {
+  "file": "ADMISSION.md",
+  "sha256": "0963f0fa00d160989f3093898c8d3e27f90932d1c6b12680a9bdc603dbb4bcbd"
+ },
+ "kit_sha256": "1a0f2062f34ff734142c50a81fed84e77cd6b64f977cc53749f6f1f1c59a1574"
+}

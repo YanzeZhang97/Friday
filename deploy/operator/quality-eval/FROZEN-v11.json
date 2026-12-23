@@ -1,0 +1,37 @@
+{
+ "what": "The specification of evaluation version 11, the three sources that implement it and the four files of version 10 it is built on, as they were frozen before any answer of version 11 for a run of either campaign was computed (the specification, sections 11 and 12).",
+ "commit": "3d82adf060ea5f157ba57ba868a46d29f531e6fa",
+ "frozen_at": "2026-12-20T07:07:07Z",
+ "files": {
+  "specification": "docs/research/quality-evaluation-0.60.0-v11.md",
+  "contact_evidence_v2.py": "friday_agent/src/friday_agent/contact_evidence_v2.py",
+  "handling_contact_v11.py": "friday_agent/src/friday_agent/handling_contact_v11.py",
+  "controls_v11.py": "deploy/operator/quality-eval/controls_v11.py",
+  "specification_of_version_10": "docs/research/quality-evaluation-0.60.0.md",
+  "contact_evidence.py": "friday_agent/src/friday_agent/contact_evidence.py",
+  "handling_contact.py": "friday_agent/src/friday_agent/handling_contact.py",
+  "controls.py": "deploy/operator/quality-eval/controls.py"
+ },
+ "sha256": {
+  "specification": "c9619c93f6c6adbf51b09c5d50c2b99949893a756c8b0163119c57529cea8f95",
+  "contact_evidence_v2.py": "9b969a2b4a25b34811a690aeb4fbcfd7c17a6f5b9f58178d1357baa9cf095c86",
+  "handling_contact_v11.py": "0256b97f7c410c3e0774a1b3ef56ce46d7f50bb51cb209964470ac4648da9935",
+  "controls_v11.py": "acd09b3ad52668bee6e15ce1c442746368ccad7f29f10741ea8097c590a936e0",
+  "specification_of_version_10": "47595c0b41d515396c2f628726ea700f5a4a1fa67af13fd3126ac9a7d154136f",
+  "contact_evidence.py": "f0ebf67f0476eb8e797fba3d8c62b55ded16313cea99ea43ece427cdf0ea6971",
+  "handling_contact.py": "a471a4a21f29873522d8c1cce5a79b642991e2a83f89c2c636554fe6b9f77ae1",
+  "controls.py": "67a9ef6a4e40e76b8790ab7c0b7467c577aa38c637c23b0394bb342e1c329325"
+ },
+ "version_10": {
+  "frozen_by": "deploy/operator/quality-eval/FROZEN.json",
+  "commit": "dc607ae3da89ff03df39e7dffe484ca8e06ca040",
+  "its_four_files_are_as_that_freeze_has_them": true
+ },
+ "before_the_freeze": {
+  "controls": "21 of 21 agree with the answers written beside them: the 14 of version 10 under version 11 with version 10's expectations, and 7 new (deploy/operator/quality-eval/controls_v11.py; ~/friday-quality-eval/0.60.0/v11/controls). On 2 of the new ones version 10 on the same evidence names other effects, and on 1 of those it does not show what is expected.",
+  "unit_tests": "25 pass (friday_agent/tests/unit/test_handling_v11.py); 232 with the tests of versions 8, 9 and 10, of the term of version 9, of the sequence and of the pins",
+  "records_read": "the six of the design set (the specification, section 12), for the grasps read and for version 10 made again from schema 2 (0 differences from the stored evaluations); statistics of the stored evidence of the first comparison (no answer); 53 looks for faults only (29 tasks of the main campaign, 24 of the second: 0 faults, 0 not reconstructable), no answer kept",
+  "no_answer_of_version_11_for_a_run_of_a_campaign_was_computed_or_read": true
+ },
+ "corrections": []
+}

@@ -17,14 +17,15 @@ path that script never ran:
 
 from __future__ import annotations
 
+import copy
 import hashlib
 import json
-from collections.abc import Mapping, Sequence
+from collections.abc import Collection, Mapping, Sequence
 from pathlib import Path
 from typing import Any
 
 import friday_agent
-from friday_agent import adapter_record, common_package, compatibility, development, learning_cycle, library, quality_feedback, shared_round, skill_package
+from friday_agent import adapter_record, common_package, compatibility, development, learning_cycle, library, quality_feedback, shared_calls, shared_round, side_by_side, skill_package
 from friday_agent import history as development_history
 from friday_agent.cycle_core import CODE_FILES, Core, Refused, _sha, package_snapshot
 from friday_agent.rows import read_rows
@@ -136,6 +137,7 @@ class Curation(Core):
                 words += cycle_five.words_of(proposal)
         return sorted(set(words))
 
+    @side_by_side.during      # framework 0.59.3: the timelines and the digests of the runs are made by a few processes, which are ended when this returns or raises
     def curator_prepare(self, session: str, corrects: str | None = None) -> dict[str, Any]:
         """Write the workspace of a Curator session the fixed rule calls for (CPU)."""
         state, registered = self.load(), self.reg()
@@ -187,11 +189,25 @@ class Curation(Core):
             if verification is not None:
                 verification["asked"] = self.out_dir(curation["session"]) / learning_cycle.CURATION_FILE
             previous_out = self.out_dir(corrects)
+        # Framework 0.59.4 (the user, 2026-12-18; :mod:`friday_agent.correction_account`): where the registration says so, a session that corrects a
+        # refused hand-over is given, after the refusals, what the host adds to them: what they read together, what the checks of the next stage find
+        # in the same files, and what the hand-overs of this correction before it were refused for. A session that corrects the cases of a
+        # hand-over's checks alone is told what it was told.
+        correction = self.correction_told(corrects) if (corrects and not starts_only and self.correction_account) else None
         tasks = self.curator_tasks(state, exclude=returned_runs)
         given = sorted(run for task in tasks.values() for run in task["records"])
         history = [f"{record['version']}: {record.get('note') or record.get('decision')}" for record in library.versions(self.library)]
         traces = self.traces(state, given)
-        local = learning_cycle.local_skills(traces, self.decisions())
+        # Framework 0.56.0 (:mod:`friday_agent.across_tasks`): where the registration says so, a decision is open again as well on what a skill of
+        # another task's own showed since it was made.
+        local = learning_cycle.local_skills(traces, self.decisions_read(state), **({"across": True} if self.evidence_across_tasks else {}), **({"selective": True} if self.selective_review else {}))
+        if self.selective_review:
+            # Framework 0.57.0 (:mod:`friday_agent.selective_review`): a decision that only another task's execution speaks to awaits nothing: whether the
+            # session looks at it again is its own choice. In a session after the first hand-over of a round, the decisions that hand-over looked at
+            # again await a decision like every skill that awaited one then: the hand-over that closes the round says what becomes of each.
+            from friday_agent import selective_review
+
+            local = selective_review.with_looked(local, curation.get(selective_review.FIELD))
         catalog = self.catalog(state)
         places = self.where()
         more: dict[str, Any] = {}
@@ -235,7 +251,8 @@ class Curation(Core):
             candidate_dir = self.out_dir(curation["session"]) / "package" if (curation.get("session") and not curation.get("retain")) else None
             shared = sorted({*skill_package.shared_entries(self.published_dir(state)), *(skill_package.shared_entries(candidate_dir) if candidate_dir is not None and candidate_dir.is_dir() else ())})
             listed = [*given, *[run for run in returned_runs if run in state["runs"]]]
-            found = cycle_three.challenges(self.traces(state, listed), {run: cycle_three.timeline(read_rows(self.public / run, "record")) for run in listed}, shared=shared, answers=more["answers"])
+            # Framework 0.59.3: the timelines of the runs are made side by side (cycle_three.timelines); 0.59.2 read their records one after another here.
+            found = cycle_three.challenges(self.traces(state, listed), cycle_three.timelines({run: self.public / run for run in listed}), shared=shared, answers=more["answers"])
             more.update(third=True, trajectory_cache=self.export_cache, challenges=cycle_three.challenges_text(found), part_note=registered["learning_task"].get("part_note"))
             self.log().add("challenges_given", chosen_by="rule", evidence=sorted({item["run"] for item in found}), to=f"curator:{session}", runs=len({item["run"] for item in found}), skills=sorted({item["skill"] for item in found}))
             if self.fourth:
@@ -255,7 +272,9 @@ class Curation(Core):
                                   "repair_left": not book.get("repair"), "library_scope": self.scope_text(state),
                                   # Framework 0.43.2: what a session noticed of an entry while it verified another item is told with the frontier.
                                   "frontier": cycle_four.frontier_text(entries, languages=languages, **({"notes": frontier["notes"]} if self.late_ideas else {}),
-                                                                       **({"observations": frontier["observations"]} if self.fifth and frontier.get("observations") else {})),
+                                                                       **({"observations": frontier["observations"]} if self.fifth and frontier.get("observations") else {}),
+                                                                       # Framework 0.53.0: the comparisons of two tasks' skills that earlier sessions made.
+                                                                       **({"compared": frontier.get("whole_skills") or (), "accounts": True} if self.whole_skills else {})),
                                   **({"late": True} if self.late_ideas else {}), **({"function_scopes": True} if self.function_scopes else {})}
                 if self.fifth:
                     # Framework 0.43.0: whether the one request of this task is still to make; and, when results come back, which
@@ -264,6 +283,26 @@ class Curation(Core):
                     more["fifth"] = {"request_left": requests > 0, **(self.late_texts(state, step["checks"]) if returning else {}), **({"starts_only": True} if starts_only else {}),
                                      # Framework 0.46.0: where the registration cites runs, the task says how the original side of a replacement check is made.
                                      **({"cites": True} if self.cites else {}),
+                                     # Framework 0.49.0: where the registration says so, the hand-over that states an outcome may keep the library as it was.
+                                     **({"keeps": True} if self.keep_after_verification else {}),
+                                     # Framework 0.50.0: where the registration says so, the hand-over that makes the one repair of a round may say what holds if the repair still fails.
+                                     **({"keeps_if_repair_fails": True} if self.keep_if_repair_fails else {}),
+                                     # Framework 0.51.0: where the registration says so, the host carries the candidates and the ranking of a round forward, and the task says so.
+                                     **({"carried": True} if self.carry_forward else {}),
+                                     # Framework 0.53.0: where the registration says so, the task tells the comparison of two tasks' skills part by part, and a
+                                     # session that is returned the runs is given the host's account of the item (:mod:`friday_agent.skill_account`).
+                                     # Framework 0.58.0: where the registration also says so, the smaller part of a comparison may be one the published library holds already.
+                                     **({"whole_skills": {"tasks": len(tasks), **({"account": self.skill_account_text(state)} if returning else {}), **({"already": True} if self.shared_already else {})}}
+                                        if self.whole_skills else {}),
+                                     # Framework 0.56.0: where the registration says so, the skills of every task's own side by side, with what was recorded of
+                                     # other tasks since each decision (:mod:`friday_agent.across_tasks`).
+                                     **({"evidence_across_tasks": {"local_skills": self.local_skills_across(state, local, tasks, traces)}} if self.evidence_across_tasks else {}),
+                                     # Framework 0.57.0: where the registration says so, what is new is told once and the earlier decisions are an archive; the files
+                                     # are written with the workspace, from the same list, declarations and record of calls.
+                                     # Framework 0.58.0: where the registration also says so, the questions no look settled are written beside the archive
+                                     # (:mod:`friday_agent.look_evidence`), and the task says how a look settles a question and what becomes of an open one.
+                                     **({"selective_review": {**dict(zip(("listed", "declarations", "entered"), (local, *self.skills_described(state, local, tasks)), strict=True)),
+                                                              **({"evidence": {"questions": self.questions_book()}} if self.look_evidence else {})}} if self.selective_review else {}),
                                      # Framework 0.44.0: the calls into the functions of the library, as the host recorded them, for every run the session is given.
                                      "shared_calls": self.calls_text(state, [*given, *[run for run in returned_runs if run in state["runs"]]])}
         if returning:
@@ -300,13 +339,31 @@ class Curation(Core):
             cases=self.cases_marked(state) if self.fifth else {task: {case: {"scene": entry["scene"], "runs": entry["runs"]} for case, entry in listed.items()} for task, listed in catalog.items()}, limits=told_limits,
             **({"continues_from": self.out_dir(continued["session"])} if continued else {}),
             used_ids=used_ids, verification=verification, triggers=step.get("triggers") or told["curator_triggers"], local=local, pairs=self.all_pairs(state),
-            retained=retained and returning and not corrects, quality=self.quality(None), **more,
+            retained=retained and returning and not corrects, quality=self.quality(None), **({"correction": correction} if correction is not None else {}), **more,
         )
         awaiting = [{"task": item["task"], "skill": item["skill"]} for item in local if item["awaits"]]
         log = self.log()
         log.add("trigger", chosen_by="rule", evidence=step.get("records") or step.get("checks") or [], role="curator", trigger=step["trigger"], session=session, corrects=corrects, limits=told_limits,
                 triggers=sorted(step.get("triggers") or told["curator_triggers"]), awaiting=[f"{item['task']}/{item['skill']}" for item in awaiting],
                 **({"corrects_the_cases_of_its_checks_alone": True, "counts_as_a_correction": False} if starts_only else {}))
+        if correction is not None:
+            # The user, 2026-12-19: "a `correction_account_given` event with `given=false` must not be counted as a session receiving additional
+            # feedback." A session whose task was given the account has the line of one name; one the term held for and whose task is the task it
+            # would have been has the line of another, with why; and what could not be made or read of the account has a line of its own.
+            from friday_agent import correction_account
+
+            told_of_it = dict(handed.get("correction_account_told") or correction["told"])
+            for failure in [*correction["failures"], *([f"the account was not added to the task: {told_of_it['failed']}"] if told_of_it.get("failed") else [])]:
+                log.add(correction_account.FAILED, chosen_by="rule", session=session, corrects=corrects, at="preparation", error=failure,
+                        went_on="the session is prepared as it would have been without what could not be made or read; the refusals it is given are what they were")
+            if told_of_it.get("given"):
+                log.add(correction_account.GIVEN, chosen_by="rule", to=f"curator:{session}", session=session, corrects=corrects, **{key: value for key, value in told_of_it.items() if key != "given"},
+                        what="the account of the correction so far, after the refusals in the task of the session that corrects a refused hand-over: made by rule from the role's own hand-overs, "
+                             "the refusals its sessions were given and the published library; no check and no limit is changed by it")
+            else:
+                log.add(correction_account.NOT_GIVEN, chosen_by="rule", to=f"curator:{session}", session=session, corrects=corrects, hand_overs=told_of_it.get("hand_overs") or [],
+                        why="it could not be made or added (see the line of what failed)" if (told_of_it.get("failed") or (correction["failures"] and correction["text"] is None)) else "the host had nothing to add to the refusals",
+                        what="the term held for this session, which corrects a refused hand-over, and its task is the task it would have been without the term: no account was added to it")
         if returning:
             log.add("results_returned", chosen_by="host", evidence=returned_runs, checks=step["checks"], to=f"curator:{session}", asked_by=f"curator:{curation['session']}",
                     **({"with_them": {key: (more[key] if key in ("restored_answers", "revision_awaits_approval") else True) for key in ("question", "observations", "restored_answers", "revision_awaits_approval") if more.get(key)}}
@@ -328,11 +385,167 @@ class Curation(Core):
             **({"starts_correction": corrects} if starts_only else {}),
             "role": "curator", "session": session, "trigger": step["trigger"], "limits": told_limits, "returned": list(step.get("checks") or []) if returning else [],
             "records": given + returned_runs, "cases": {task: sorted(listed) for task, listed in catalog.items()}, "used_ids": used_ids, "local": awaiting,
+            # Framework 0.57.0: the session was prepared under the term, and is taken under it whatever the registration says by then.
+            # Framework 0.58.0: likewise the term on what a look rests on, with the keys of the questions that were open when the session was prepared.
+            **({"selective": {"optional": [[item["task"], item["skill"]] for item in local if item.get("optional")],
+                              **({"evidence": {"questions_open": self.questions_open()}} if self.look_evidence else {})}} if self.selective_review else {}),
             **({"answers_returned": answers_back} if answers_back else {}),
             **({"consolidation": more["consolidation"]} if more.get("consolidation") else {}),
         }
         self.save(state)
-        return {"session": session, "trigger": step["trigger"], "limits": told_limits, "files": len(handed["files"]), "bytes": sum(entry["bytes"] for entry in handed["files"]), "records": len(given), "returned": handed["returned"], "awaiting": awaiting}
+        return {"session": session, "trigger": step["trigger"], "limits": told_limits, "files": len(handed["files"]), "bytes": sum(entry["bytes"] for entry in handed["files"]), "records": len(given), "returned": handed["returned"], "awaiting": awaiting,
+                **({"correction_account": dict(handed.get("correction_account_told") or correction["told"])} if correction is not None else {})}
+
+    def correction_told(self, corrects: str) -> dict[str, Any]:
+        """The account a session that corrects the hand-over of ``corrects`` is given, and what the record keeps of it (framework 0.59.4; :mod:`friday_agent.correction_account`).
+
+        The hand-overs of the correction are read from this cycle's record: the hand-overs of the Curator the host refused one after
+        another, each made by the session that corrected the one before it, up to ``corrects``. Of each, what its session was told
+        it was refused for (the file the host keeps the refusals in) and the files as the host keeps them; of the last, what the
+        host put on record when it refused it. ``text`` is None when there is nothing to add to the refusals.
+
+        The user, 2026-12-19: "ensure that a failure in optional diagnostic generation does not unnecessarily block the existing
+        correction path. [...] make any diagnostic failure visible in the host's audit records." Nothing here stops the
+        preparation of the session: a record of the host's that cannot be read is left out (the hand-over is then told with its
+        refusals alone), an account that cannot be made is not given, and ``failures`` says what and why, for the cycle's record.
+        """
+        from friday_agent import correction_account
+
+        hand_overs: list[dict[str, Any]] = []
+        failures: list[str] = []
+        try:
+            for item in correction_account.sequence(self.log().entries(), corrects) or [corrects]:
+                refused = self.cycle / "curation" / f"{item}.refusals.json"
+                record, unread = correction_account.kept(self.cycle, item)
+                if unread:
+                    failures.append(f"what the host put on record of the hand-over of session {item} beside its refusals was not read: {unread}")
+                hand_overs.append({"session": item, "refusals": json.loads(refused.read_text(encoding="utf-8")) if refused.is_file() else [], "files": correction_account.files(self.out_dir(item)), "account": record})
+            made = correction_account.account(hand_overs)
+            return {"text": made["text"], "told": correction_account.told_record(hand_overs, made), "failures": failures}
+        except Exception as error:      # noqa: BLE001 - the account is what the host adds: the session is prepared without it
+            failures.append(correction_account.safe(f"the account could not be made: {type(error).__name__}: {error}")[:400])
+            return {"text": None, "told": correction_account.told_record(hand_overs, None), "failures": failures}
+
+    def correction_shown(self, session: str) -> dict[str, Any] | None:
+        """Put on record whether the stream of a session that was given an account shows the lines of it; None for a session that was given none (framework 0.59.4).
+
+        The user, 2026-12-19: "Please ensure that future analysis can reliably distinguish: [...] Whether the model was shown that
+        feedback, where observable from its tool stream." A session reads its task with the tool `Read`, and its stream keeps what
+        came back: the account counts as shown when one of its lines of ``task.md`` did (:func:`friday_agent.correction_account.shown_record`).
+        A session that left no stream (a stand-in) is told as that. Nothing is decided by it, and nothing it cannot read stops the
+        hand-over from being read.
+        """
+        from friday_agent import correction_account, look_evidence
+
+        try:
+            told = self.handover(session).get("correction_account_told") or {}
+            if not told.get("given") or not told.get("lines"):
+                return None
+            directory = development._session_dir(self.where(), session)
+            record = json.loads((directory / "session.json").read_text(encoding="utf-8")) if (directory / "session.json").is_file() else {}
+            stream = record.get("stream")
+            found = correction_account.shown_record(look_evidence.shown([stream]) if stream and Path(stream).is_file() else None, told["lines"])
+        except Exception as error:      # noqa: BLE001 - what a later analysis reads; the hand-over is read whatever this finds
+            self.log().add(correction_account.FAILED, chosen_by="rule", session=session, at="take", error=correction_account.safe(f"{type(error).__name__}: {error}")[:400],
+                           went_on="the hand-over is read as it would have been; whether the session was shown its account is not on record")
+            return None
+        self.log().add(correction_account.SHOWN, chosen_by="rule", session=session, **found,
+                       what="whether a `Read` of the session returned lines of the account at the end of its task, by its stream; what the session made of them is not read")
+        return found
+
+    def correction_recorded(self, session: str, facts: Mapping[str, Any] | None, read_ahead: Mapping[str, Any] | None, published: Mapping[str, Any] | None = None) -> dict[str, Any] | None:
+        """Put on record, beside the refusals of a hand-over, what the host can add to them for the session that corrects it (framework 0.59.4; :mod:`friday_agent.correction_account`).
+
+        ``facts``: what the checks of the claims of scope read where they refused. ``read_ahead``: what the checks of the next stage
+        find in the same files, or None when they were made anyway or cannot be made. ``published``: what the hand-over does with
+        the claims of scope the published library makes (:meth:`published_claims_read`), or None where that was not read. The
+        refusals themselves are in their own file and in their own line of the record, as before; nothing here decides whether a
+        hand-over is taken.
+
+        The record is kept in a directory of the cycle that holds nothing else and that no reader of the cycle's hand-overs reads
+        (:data:`friday_agent.correction_account.ACCOUNT_DIR`), and is written whole or not at all. Whatever goes wrong in making
+        or writing it is put in the cycle's record and stops nothing: the hand-over was refused before this was called, and the
+        session that corrects it is then given its refusals alone. Returns the record, or None when none was written.
+        """
+        from friday_agent import correction_account
+
+        try:
+            facts = dict(facts or {})
+            told = {"session": session, "format": correction_account.FORMAT, "framework_version": friday_agent.FRAMEWORK_VERSION, "together": correction_account.together(facts),
+                    "ahead": dict(read_ahead) if read_ahead is not None else None,
+                    "facts": {key: facts[key] for key in ("notes", "notes_compared", "share_scope", "scope") if key in facts} if ("notes" in facts or "share_scope" in facts) else None,
+                    "published": dict(published) if published is not None else None,
+                    # The user, 2026-12-19 (the twenty-third task of the first campaign): what a check of the form asked of each field it refused for, and the form of what was there.
+                    "fields": list(facts.get("fields") or ()), "fields_not_read": list(facts.get("fields_not_read") or ())}
+            correction_account.keep(self.cycle, session, told)
+        except Exception as error:      # noqa: BLE001 - the record is what the host adds to a refusal that stands
+            self.log().add(correction_account.FAILED, chosen_by="rule", session=session, at="refusal", error=correction_account.safe(f"{type(error).__name__}: {error}")[:400],
+                           went_on="the hand-over is refused by its refusals, which are on record as they were; nothing was put on record beside them")
+            return None
+        self.log().add(correction_account.RECORDED, chosen_by="rule", session=session, read_together=len(told["together"]), read_ahead=None if read_ahead is None else len(read_ahead["refusals"]),
+                       ahead_not_read=None if read_ahead is None else read_ahead["not_read"], ahead_checks=None if read_ahead is None else read_ahead["checks"],
+                       read_fields={"refusals": len(told["fields"]), "fields": sum(len(item["asked"]) for item in told["fields"]), "not_met": sum(1 for item in told["fields"] for one in item["asked"] if not one["met"]),
+                                    "of_what_is_read_ahead": len((read_ahead or {}).get("fields") or ()), "not_read": len(told["fields_not_read"])},
+                       kept_in=f"{correction_account.ACCOUNT_DIR}/{session}.json",
+                       what="beside the refusals of a hand-over: what the checks of the claims of scope read on both sides where they refused, what the checks of the form asked of each field they "
+                            "refused for and the form of what was there, and what the checks of the next stages find in the same files; kept apart from the refusals, which are what they were")
+        if read_ahead is not None and read_ahead["not_read"]:
+            self.log().add(correction_account.FAILED, chosen_by="rule", session=session, at="read_ahead", error=read_ahead["not_read"],
+                           went_on="nothing is told of the checks that come next; the hand-over is refused by its refusals, which are what they were" if not read_ahead["refusals"] else
+                                   "of the checks that come next, what the ones that could be read find is told and nothing of the ones named here; the hand-over is refused by its refusals, which are what they were")
+        if told["fields_not_read"]:
+            self.log().add(correction_account.FAILED, chosen_by="rule", session=session, at="fields", error=correction_account.safe("; ".join(told["fields_not_read"]))[:400],
+                           went_on="the fields of that refusal are not told; the hand-over is refused by its refusals, which are what they were")
+        return told
+
+    def published_claims_read(self, session: str, handed: Mapping[str, Any], *, candidate_dir: Path, published_dir: Path, records: Sequence[str], package_read: bool) -> dict[str, Any] | None:
+        """Put on record what a hand-over that changes the package does with the claims of scope the published library makes; None when that library makes none (framework 0.59.4).
+
+        The user, 2026-12-19: "Recognize existing structured scope declarations that are absent from its candidate package. [...]
+        Distinguish intentional changes in applicability from accidental omissions during correction." And: "Avoid blindly copying
+        obsolete claims, forcing the Curator to retain every historical declaration, introducing automatic executable preconditions
+        from textual restrictions, or silently modifying a submitted package on the Curator's behalf."
+
+        Read by :func:`friday_agent.correction_account.published_claims` from the two catalogs, ``scopes`` of the hand-over, the runs
+        the session was given, and the identity of the code of what each published claim is about in the two packages (the identity
+        the checks of a hand-over compare entries by). A package its own checks refuse is not read (``package_read``), as the
+        checks of the claims of scope do not read it. One line of the cycle's record for every such hand-over, taken or refused;
+        where it is refused, what was read goes with the host's record of it to the session that corrects it. Nothing is written
+        into a package, nothing of a hand-over is changed, and nothing here decides whether it is taken: whatever goes wrong is put
+        in the cycle's record and the hand-over is read as it would have been.
+        """
+        from friday_agent import correction_account
+
+        try:
+            published = learning_cycle._scope_notes(published_dir)
+            if not published:
+                return None
+            code: dict[str, str] | None = None
+            if package_read:
+                before, after = library.implementations(published_dir), library.implementations(candidate_dir)
+                functions_before, functions_after = library.package_functions(published_dir), library.package_functions(candidate_dir)
+                code = {}
+                for name in sorted({note.get("scope_of") for note in published if isinstance(note.get("scope_of"), str)}):
+                    try:
+                        if name in before or name in after:
+                            code[name] = "gone" if name not in after else "same" if before.get(name) == after[name] else "other"
+                        elif name in functions_after:
+                            code[name] = "same" if name in functions_before and library.function_sha256(published_dir, name) == library.function_sha256(candidate_dir, name) else "other"
+                        else:
+                            code[name] = "gone"
+                    except (KeyError, ValueError, SyntaxError):
+                        code[name] = "unread"
+            read = correction_account.published_claims(published, learning_cycle._scope_notes(candidate_dir) if package_read else None, handed.get("scopes"), code=code, records=records)
+            if read is None:
+                return None
+            self.log().add(correction_account.PUBLISHED, chosen_by="rule", session=session, decision=correction_account.safe(str(handed.get("decision"))), **correction_account.published_counts(read),
+                           what="what a hand-over that changes the package does with the claims of scope the published library makes: objects, names of runs and identities of code compared, "
+                                "nothing of what a claim says read; it decides nothing, and nothing is copied into the package")
+            return read
+        except Exception as error:      # noqa: BLE001 - what the host adds for a later reader: the hand-over is read whatever this finds
+            self.log().add(correction_account.FAILED, chosen_by="rule", session=session, at="published_claims", error=correction_account.safe(f"{type(error).__name__}: {error}")[:400],
+                           went_on="the hand-over is read as it would have been; what it does with the claims of the published library is not on record and is told to no session")
+            return None
 
     def tool_names(self, state: Mapping[str, Any]) -> list[str]:
         return list(self.handover(state["part"])["tool_names"])
@@ -344,11 +557,33 @@ class Curation(Core):
         opened = state["open_session"]
         if opened["session"] != session or opened["role"] != "curator":
             raise Refused(f"session {session} is not the open session of the Curator")
+        if self.correction_account:
+            # Framework 0.59.4 (the user, 2026-12-19): of a session that was given the account, whether its stream shows the lines of it. It decides nothing.
+            self.correction_shown(session)
         curation = state.get("curation") or {}
         handed, unread = learning_cycle.read_hand_over(self.out_dir(session), learning_cycle.CURATION_FILE)
+        carried = None
+        if self.carry_forward and not unread and isinstance(handed, Mapping):
+            # Framework 0.51.0 (the user, 2026-12-10, PROJECT.md D128; :mod:`friday_agent.carried_forward`): "The ranking was frozen before
+            # verification. Prefer having the host carry it forward so the Curator can focus on what the evidence supports and what to do
+            # with the candidate." A hand-over after the first of a round is taken with the candidates and the ranking the first froze: it
+            # may leave them out, and a ranking it gives names the same item in every place, by its name or by its ID. What it says
+            # otherwise of them is refused below with every other refusal; the session's own file stays as it was handed over.
+            from friday_agent import carried_forward
+
+            frozen = self.frozen_round(state, opened)
+            if frozen is not None:
+                handed, carried = carried_forward.read(handed, frozen=frozen, late=self.late_ideas)
+                self.log().add("round_carried_forward", chosen_by="rule", session=session, first_hand_over=carried["first_hand_over"], ranking=carried["ranking"], candidates=carried["candidates"], texts=carried["texts"],
+                               refused=bool(carried["refusals"]), rule=carried["rule"],
+                               what="a hand-over after the first of a round, read with the candidates and the ranking that hand-over froze: what it left out is carried forward, and what it says of them is what was frozen or is refused")
         published_dir = self.published_dir(state)
         retain = handed is not None and handed.get("decision") == "retain"
         candidate_dir = published_dir if retain or handed is None else self.out_dir(session) / "package"
+        # Framework 0.49.0 (the user, 2026-12-10, PROJECT.md D126; :mod:`friday_agent.kept_back`): a hand-over that follows the runs of a round's
+        # verification, in which a package was tested, and says `retain` keeps the library as it was before the round. The host takes
+        # the published version, as with any `retain`; the candidates of the round are read against the package as it was tested.
+        keeps = self.keeps_after_verification(state, opened, curation, retain)
         names = self.tool_names(state)
         package_refusals = [] if candidate_dir == published_dir else shared_round.package_refusals(candidate_dir, names, may_share_none=self.fourth)
         if candidate_dir != published_dir:
@@ -371,22 +606,73 @@ class Curation(Core):
                                the_check_of_a_program_on_the_package_alone=kept["the_check_of_a_program_on_the_package_with_a_program_that_defines_nothing"],
                                what="the candidate package read by itself, by the rule the program of a task is checked by: every name a function reads is defined by the package or given to every program")
         previous = self.out_dir(curation["session"]) / "package" if (opened["returned"] and curation.get("session") and not curation.get("retain")) else None
+        told_traces = self.traces(state, [run for run in opened["records"] if run in state["runs"]])
+        from friday_agent import selective_review
+
+        selective: dict[str, Any] | None = None
+        if opened.get("selective") is not None:
+            # Framework 0.57.0 (:mod:`friday_agent.selective_review`): the skills as the session was told them; the decisions its completed looks name,
+            # which it answers for like the skills that await a decision; and the ones it may look at again and did not, which are not given again.
+            listed_now = selective_review.with_looked(learning_cycle.local_skills(told_traces, self.decisions_read(state), across=True, selective=True), curation.get(selective_review.FIELD))
+            carried_questions = curation.get(selective_review.FIELD)
+            # Framework 0.58.0 (:mod:`friday_agent.look_evidence`): in a session that was prepared under that term, a decision is given again only by
+            # a look that settled its question; one that left its question open names its decisions without answering for them.
+            evidence = opened["selective"].get("evidence")
+            named = {} if carried_questions else selective_review.looked(handed, listed_now, settled_only=evidence is not None)
+            could = sorted(tuple(pair) for pair in opened["selective"].get("optional") or ())      # as the session was told, at its preparation
+            answered = [key for key in could if key in named]
+            selective = {"listed": listed_now, "frozen": carried_questions, "looked": answered, "optional": [key for key in could if key not in answered], "evidence": evidence,
+                         # What the Curator's sessions of this cycle were shown, read from their streams; None where one of them left none (a stand-in).
+                         "reads": self.shown_to_the_curator(state) if evidence is not None and not carried_questions else None}
+        # Framework 0.59.4 (:mod:`friday_agent.correction_account`): where the registration says so, the checks of the claims of scope put what they read
+        # where they refuse into `facts`. What is refused is the same with it and without it.
+        facts: dict[str, Any] | None = {} if self.correction_account else None
+        # The same term (the user, 2026-12-19, on the claims of scope a version loses): of a hand-over that changes the package, what it does with the
+        # claims the published library makes. Read before the checks and apart from them; it decides nothing and changes no file.
+        published_read = (self.published_claims_read(session, handed, candidate_dir=candidate_dir, published_dir=published_dir, records=opened["records"], package_read=not package_refusals)
+                          if self.correction_account and not unread and isinstance(handed, Mapping) and not retain else None)
         refusals = unread or learning_cycle.curation_refusals(
             handed, parent_dir=published_dir, candidate_dir=candidate_dir, records=opened["records"], tasks=list(registered["tasks"]), package_refusals=package_refusals,
-            cases=opened["cases"], returned=opened["returned"], used_ids=opened["used_ids"], limits=opened["limits"], previous_dir=previous, local=opened.get("local") or (),
+            cases=opened["cases"], returned=opened["returned"], used_ids=opened["used_ids"], limits=opened["limits"], previous_dir=previous,
+            local=[*(opened.get("local") or ()), *[{"task": task, "skill": skill} for task, skill in (selective or {}).get("looked") or ()]],
+            **({"optional": selective["optional"]} if selective and selective["optional"] else {}),
+            **({"settled": True} if selective and selective.get("evidence") is not None else {}),
             **({"second": True} if self.second else {}), **({"function_scopes": True} if self.function_scopes else {}),
+            # Framework 0.56.0: in a cycle that brings a decision back on what other tasks showed, what is said of a skill may name an entry the
+            # published library holds already and the hand-over leaves as it is. A decision that shared something earlier is given again so.
+            **({"standing": True} if self.evidence_across_tasks else {}),
+            **({"facts": facts} if facts is not None else {}),
         )
         if not unread and incompatible:
             refusals = [*refusals, *incompatible]
+        if not unread and selective is not None:
+            # Framework 0.57.0: the questions the hand-over raised about earlier decisions and the looks it took, read as a form. A hand-over after
+            # the first of a round leaves them as the first gave them.
+            refusals = [*refusals, *selective_review.refusals(handed, listed=selective["listed"], records=opened["records"], traces=told_traces,
+                                                              frozen=selective["frozen"].get("handed") if selective["frozen"] else None, **({"evidence": True} if selective["evidence"] is not None else {}),
+                                                              **({"facts": facts} if facts is not None else {}))]
+            if selective["evidence"] is not None:
+                # Framework 0.58.0: what a look that settles its question rests on, of every skill the question concerns; and what the sessions were shown of it.
+                # Where a skill's own functions are is read from the parts the session was given, as the archive tells them.
+                from friday_agent import across_tasks, look_evidence
+
+                given_tasks = self.handover(session).get("tasks") or {}
+                selective["where"] = {task: selective_review._functions(development._workspace(self.where(), session) / "tasks" / task / "part") for task in given_tasks}
+                selective["declared"] = {task: across_tasks.declared(development._workspace(self.where(), session) / "tasks" / task / "part") for task in given_tasks}
+                refusals = [*refusals, *look_evidence.refusals(handed, listed=selective["listed"], records=opened["records"], traces=told_traces, tasks=list(registered["tasks"]),
+                                                               open_keys=selective["evidence"].get("questions_open") or (), reads=selective["reads"],
+                                                               workspace=development._workspace(self.where(), session), frozen=selective["frozen"].get("handed") if selective["frozen"] else None,
+                                                               where=selective["where"], declarations=selective["declared"])]
         if not unread and opened.get("consolidation"):
             # Framework 0.40.0: what the candidate took over in each adapted copy, what remains local and which paths ran, as the Curator reads it.
             refusals = [*refusals, *learning_cycle.consolidation_refusals(handed, opened["consolidation"])]
-        told_traces = self.traces(state, [run for run in opened["records"] if run in state["runs"]])
+        compared_ahead: dict[str, Any] | None = None
         if self.third:
             from friday_agent import cycle_three
 
             self.access(session, "curator", handed, opened["records"])
-            if not refusals:
+
+            def compared(read: Any, fields: dict[str, Any] | None) -> list[str]:
                 # Framework 0.37.0: the comparison of two tasks, what an added entry returns to its caller, and what
                 # difference in the records supports a behaviour kept local.
                 files = [entry["path"] for entry in self.handover(session).get("files") or ()]
@@ -401,9 +687,48 @@ class Curation(Core):
                 for name in self.handover(session).get("tasks") or {}:
                     below = [path for path in files if path.startswith(f"tasks/{name}/")]
                     told_tasks[name] = {"files": {*below, *[path.removeprefix(f"tasks/{name}/") for path in below]}, "runs": runs_of[name]}
-                refusals = cycle_three.comparison_refusals(handed, tasks=told_tasks)
+                return cycle_three.comparison_refusals(read, tasks=told_tasks, **({"facts": fields} if fields is not None else {}))
+
+            if not refusals:
+                refusals = compared(handed, facts)
+            elif self.correction_account and not unread and isinstance(handed, Mapping):
+                # Framework 0.59.4 (the user, 2026-12-19, on the twenty-third task of the first campaign): these checks are made only of a hand-over the checks
+                # above refuse nothing of, so what they refuse was told one session late, of a file that had not changed. Where the registration says so
+                # they are read ahead like the checks of the fourth version below: of a copy of the hand-over, with a mapping of their own for the
+                # fields they read, and kept apart. `refusals` is not touched here, and whatever they cannot read tells nothing of them.
+                from friday_agent import correction_account
+
+                ahead_fields: dict[str, Any] = {}
+                compared_ahead = correction_account.ahead(lambda: compared(copy.deepcopy(handed), ahead_fields), correction_account.AHEAD_COMPARED)
+                compared_ahead["fields"] = list(ahead_fields.get("fields") or ()) if compared_ahead["not_read"] is None else []
+                if ahead_fields.get("fields_not_read") and facts is not None:
+                    facts.setdefault("fields_not_read", []).extend(ahead_fields["fields_not_read"])
+        read_ahead: dict[str, Any] | None = None
         if self.fourth and not refusals:
-            refusals = self.pilot_refusals(state, handed, opened=opened, curation=curation, candidate_dir=candidate_dir, published_dir=published_dir, retain=retain)
+            refusals = self.pilot_refusals(state, handed, opened=opened, curation=curation, candidate_dir=candidate_dir, published_dir=published_dir, retain=retain, keeps=keeps)
+        elif self.fourth and self.correction_account and not unread and isinstance(handed, Mapping) and not package_refusals:
+            # Framework 0.59.4 (the user, 2026-12-18; :mod:`friday_agent.correction_account`): "Consider reporting multiple independently detectable errors
+            # together when this can be done safely and deterministically." The hand-over is refused by what refused it above, and the checks of the
+            # fourth version are not made of it; where the registration says so they are made all the same, of copies of the state and of the
+            # hand-over, and what they find is kept apart for the session that corrects it. They are static: they run nothing and record nothing (what they
+            # read of a run is the host's own cache of its public record; where a run has none yet it is made, as by any step that reads the run). A hand-over whose
+            # form was refused may hold what they cannot read: then nothing is told of them. `refusals` is not touched here.
+            from friday_agent import correction_account
+
+            def next_checks() -> list[str]:
+                apart = copy.deepcopy(state)
+                return self.pilot_refusals(apart, copy.deepcopy(handed), opened=apart["open_session"], curation=apart.get("curation") or {}, candidate_dir=candidate_dir,
+                                           published_dir=published_dir, retain=retain, keeps=keeps)
+
+            read_ahead = correction_account.ahead(next_checks)
+        if compared_ahead is not None:
+            # What was read ahead of the two stages, as one record, the earlier stage first.
+            from friday_agent import correction_account
+
+            read_ahead = correction_account.ahead_together([compared_ahead, read_ahead])
+        if carried is not None and carried["refusals"]:
+            # Framework 0.51.0: what the hand-over says of the frozen candidates or ranking and cannot be taken, told first and with every other refusal.
+            refusals = [*carried["refusals"], *refusals]
         if self.second and not refusals and not retain:
             # Framework 0.33.0: an entry that is said supported was run by a record the session was given; and the package,
             # which sessions of the Actor read, repeats nothing of a proposal.
@@ -474,10 +799,13 @@ class Curation(Core):
         if refusals:
             (self.cycle / "curation" / f"{session}.refusals.json").write_text(json.dumps(refusals, indent=1), encoding="utf-8")
             self.log().add("curation_refused", chosen_by="host", session=session, refusals=refusals)
+            if self.correction_account:
+                # Framework 0.59.4: beside the refusals, which are what they were, what the host can add to them for the session that corrects this hand-over.
+                self.correction_recorded(session, facts, read_ahead, published_read)
             state["open_session"] = None
             state["last_refused"] = {"role": "curator", "session": session}
             self.save(state)
-            return {"session": session, "refusals": refusals}
+            return {"session": session, "refusals": refusals, **({"carried_forward": {key: carried[key] for key in ("first_hand_over", "ranking", "candidates", "texts")}} if carried is not None else {})}
         (self.cycle / "curation" / f"{session}.json").write_text(json.dumps(handed, indent=1), encoding="utf-8")
         number = curation.get("n", 0) + 1
         same = False
@@ -495,6 +823,36 @@ class Curation(Core):
             log.add("verdict", chosen_by=f"curator:{session}", evidence=[run["name"] for run in (curation["results"][verdict["check"]].get("runs") or ()) if run.get("name")], check=verdict["check"], decision=verdict["decision"], why=verdict["why"])
         for item in handed.get("considered") or ():
             log.add("considered", chosen_by=f"curator:{session}", evidence=item.get("records") or [], task=item["task"], skill=item["skill"], disposition=item["disposition"], why=item["why"], entry=item.get("entry"))
+        # Framework 0.57.0: the host's account of the questions and looks of the first hand-over of a round, kept with the round. What the session
+        # was shown (the archive and the decisions it could look at again, in its hand-over record) stays apart from what its looks cited.
+        reconsidered = curation.get(selective_review.FIELD)
+        if selective is not None and not selective["frozen"]:
+            audited = None
+            if selective["evidence"] is not None:
+                from friday_agent import look_evidence
+
+                audited = look_evidence.audit(handed, listed=selective["listed"], traces=told_traces, reads=selective["reads"], where=selective.get("where"), declarations=selective.get("declared"))
+            reconsidered = selective_review.account(handed, listed=selective["listed"], traces=told_traces, workspace=development._workspace(self.where(), session),
+                                                    entries={*skill_package.shared_entries(published_dir), *library.package_functions(published_dir)}, **({"evidence": audited} if audited is not None else {}))
+            log.add(selective_review.STEP, chosen_by=f"curator:{session}", evidence=sorted({run for question in reconsidered["questions"] for run in question.get("cited") or ()}), session=session,
+                    questions=reconsidered["questions"], none=reconsidered["none"], order=reconsidered["order"], purposes_looked_at=reconsidered["purposes_looked_at"], decisions=reconsidered["decisions"],
+                    optional=reconsidered["optional"], counts=reconsidered["counts"], notes=reconsidered["notes"], rule=reconsidered["rule"], reserve_tokens=reconsidered["reserve_tokens"],
+                    what="the questions the hand-over raised about earlier decisions and the looks it took: the session chose them; the host counts what the rule counts with, and a decision no completed look names stands as it was"
+                         if audited is None else
+                         "the questions the hand-over raised about earlier decisions and the looks it took: the session chose them; the host counts what the rule counts with and sets beside each look what it rested on; "
+                         "a decision that no look which settled its question names stands as it was")
+            if audited is not None:
+                # Framework 0.58.0: a question that no look settled is kept beside the versions of the library, where the session of a later task finds it;
+                # one of them that this hand-over took up is closed where its look settled it, or where the session said why it is no longer worth a look.
+                import time
+
+                book, done = look_evidence.keep(self.questions_book(), handed, task=self.task, session=session, at=time.time(), known=selective_review.ids(selective["listed"]))
+                self.questions_save(book)
+                reconsidered = {**reconsidered, "questions_kept": done}
+                log.add(look_evidence.STEP, chosen_by=f"curator:{session}", evidence=sorted({run for question in reconsidered["questions"] for run in question.get("cited") or ()}), session=session, **done,
+                        open_now=sorted(look_evidence.open_questions(book)), streams_read=None if selective["reads"] is None else selective["reads"]["streams"],
+                        what="what the hand-over did to the questions on record: the ones no look settled are kept open, with what the session found and what it said would settle them; "
+                             "a question changes nothing about the decisions it names")
         routed = learning_cycle.route_checks(handed, candidate=library.implementations(candidate_dir), published=library.implementations(published_dir), traces=told_traces, limits=opened["limits"], retained=retain)
         # Framework 0.33.1 (the user, 2026-11-29 19:36): "If it produces a revised candidate at that point, mark that version as
         # awaiting validation and bring me the evidence and estimate before a second pair of adaptations." A candidate that
@@ -542,7 +900,47 @@ class Curation(Core):
             "session": session, "n": number, "handed": handed, "package": label, "retain": retain, "results": results, "proposals": curation.get("proposals", {}),
             "used_ids": [*opened["used_ids"], *[told["id"] for told in routed]], "returns": curation.get("returns", 0) + (1 if (opened["returned"] or opened.get("answers_returned")) else 0), "adapted": adapted,
             "records": list(opened["records"]), "scopes": scopes,
+            **({selective_review.FIELD: reconsidered} if reconsidered is not None else {}),
         }
+        if keeps:
+            # Framework 0.49.0: the package as it was tested, with the copies that were adapted to it, stays on record under the label it was registered with.
+            import time
+
+            from friday_agent import kept_back
+
+            tested = self.out_dir(curation["session"]) / "package"
+            state["curation"][kept_back.FIELD] = {
+                **kept_back.record(task=self.task, session=session, library=state["published"], package=curation["package"], snapshot_sha256=library.snapshot_sha256(tested), tested_in=curation["session"],
+                                   item=(self.pilot_book(state).get("round") or {}).get("item"), handed=handed, at=time.time()),
+                "adapted": dict(curation.get("adapted") or {}), "adapters": dict(curation.get("adapters") or {}),
+            }
+            log.add("library_kept_after_verification", chosen_by=f"curator:{session}", evidence=list(state["curation"][kept_back.FIELD]["records"]), session=session, library=state["published"], package=curation["package"],
+                    package_snapshot_sha256=state["curation"][kept_back.FIELD]["package_snapshot_sha256"], item=state["curation"][kept_back.FIELD]["item_verified"], outcome=handed.get("outcome"),
+                    why=state["curation"][kept_back.FIELD]["why"], scope=state["curation"][kept_back.FIELD]["scope"], rule=kept_back.RULE,
+                    what="the hand-over that states the outcome of the verification keeps the library as it was: no version is made of the package, which stays on record as it was tested")
+        if self.keep_if_repair_fails:
+            # Framework 0.50.0 (PROJECT.md D127; :mod:`friday_agent.repair_fallback`): the word of the hand-over that makes the one repair of the round,
+            # kept with the package as it was tested before the repair. Nothing is decided by it here: the repair and its runs are made as
+            # before, and the close of the round reads them. The word is that hand-over's: a later hand-over that is taken says it anew, with
+            # its own package, or there is none.
+            import time
+
+            from friday_agent import cycle_four, repair_fallback
+
+            item_now = (self.pilot_book(state).get("round") or {}).get("item")
+            if not retain and isinstance(handed.get(repair_fallback.FIELD), Mapping):
+                asked_of = handed.get("repair")
+                state["curation"][repair_fallback.FIELD] = repair_fallback.record(
+                    task=self.task, session=session, library=state["published"], item=item_now, handed=handed, at=time.time(),
+                    before={"package": curation["package"], "package_snapshot_sha256": library.snapshot_sha256(self.out_dir(curation["session"]) / "package"), "handed_over_in": curation["session"],
+                            # The copies that were adapted to the package as it was tested: a change of the code is run again with them as they are.
+                            "adapted": dict(curation.get("adapted") or {}), "adapters": dict(curation.get("adapters") or {})},
+                    # The package as this session handed it over: with the repaired code, or, where the repair is of one task's adapter, with the code as it was tested.
+                    repair={"kind": cycle_four.REPAIR_KINDS[1 if asked_of else 0], **({"task": asked_of["task"]} if asked_of else {}), "package": label, "package_snapshot_sha256": library.snapshot_sha256(candidate_dir)})
+                said = state["curation"][repair_fallback.FIELD]
+                log.add("repair_fallback_recorded", chosen_by=f"curator:{session}", evidence=list(said["records"]), session=session, item=item_now, library=state["published"], decision=said["decision"], why=said["why"], scope=said["scope"],
+                        before_the_repair=said["before_the_repair"], repair=said["repair"], rule=repair_fallback.RULE,
+                        what="the hand-over that makes the one repair of the round says that the library is kept as it was if the repair still fails: the repair and its runs are made as before, and the close of the round reads them")
         if self.second:
             state["curation"]["adapters"] = (curation.get("adapters") or {}) if adapted else {}
             self.entry_statuses(state)
@@ -626,7 +1024,26 @@ class Curation(Core):
         self.save(state)
         return {"session": session, "decision": handed["decision"], "package": label, "awaiting_validation": awaiting, "entries": [(item["skill"], item["change"]) for item in handed.get("entries") or ()], "adaptations": wanted,
                 "checks": {told["id"]: (told["route"], told["status"]) for told in routed}, "verdicts": [(item["check"], item["decision"]) for item in handed.get("verdicts") or ()],
-                "considered": [(item["task"], item["skill"], item["disposition"]) for item in handed.get("considered") or ()], "final": state["candidate_awaiting_checks"]}
+                "considered": [(item["task"], item["skill"], item["disposition"]) for item in handed.get("considered") or ()], "final": state["candidate_awaiting_checks"],
+                **({"carried_forward": {key: carried[key] for key in ("first_hand_over", "ranking", "candidates", "texts")}} if carried is not None else {})}
+
+    def frozen_round(self, state: Mapping[str, Any], opened: Mapping[str, Any]) -> dict[str, Any] | None:
+        """What the first hand-over of the round froze, for a hand-over that follows it; None for the first hand-over of a round and where no round is on record (framework 0.51.0; :mod:`friday_agent.carried_forward`).
+
+        The candidates are read from that hand-over as the host put it on record; the IDs are the ones the frontier
+        gave them; an earlier entry the ranking holds by its ID is also known by the name the frontier has for it.
+        """
+        from friday_agent import carried_forward, cycle_four
+
+        round_ = ((state.get("pilot") or {}).get("round")) if self.fourth else None
+        if round_ is None or not round_.get("session") or (not opened.get("returned") and opened.get("trigger") != cycle_four.SECOND_TRIGGER):
+            return None
+        first = json.loads((self.cycle / "curation" / f"{round_['session']}.json").read_text(encoding="utf-8"))
+        by_name = {item.get("name"): item for item in first.get("candidates") or () if isinstance(item, Mapping)}
+        entries = self.frontier()["entries"]
+        return carried_forward.frozen_round(
+            session=round_["session"], names=round_["names"], ids=round_.get("ids") or {}, ranking=round_["ranking_as_handed"], candidates=[by_name[name] for name in round_["names"] if name in by_name],
+            earlier_names={key: entries[key]["name"] for key in round_["ranking_as_handed"] if key in entries and entries[key]["task"] != self.task}, why_first=round_.get("why_first"), would_change=round_.get("would_change"))
 
     def answers_return(self) -> dict[str, Any]:
         """Reopen the Curator's loop for one return when a final hand-over left answers about quality undelivered (framework 0.33.2; CPU, no session).
@@ -990,7 +1407,9 @@ class Curation(Core):
                 # Framework 0.45.1: from the case the run that is rechecked began from, under the name the host registered it under.
                 before = state["runs"].get(item["name"]) or {}
                 beside = {"handed_case": before["handed_case"]} if before.get("handed_case") and before.get("handed_case") != before.get("case") else {}
-                to_run.append(self.arm_run(state, f"{self.tag}-rc{state['curation']['n']}-{task}-{item['case']}", arm, cases=item["cases"], case=before.get("case") or item["case"], how="check", kind="recheck", check=item["check"], of=item["name"], parent=parent, signs_before=item["signs"], **beside))
+                # Framework 0.59.1: launched as the run it rechecks was (:meth:`friday_agent.cycle_core.Core.recheck_how`).
+                case = before.get("case") or item["case"]
+                to_run.append(self.arm_run(state, f"{self.tag}-rc{state['curation']['n']}-{task}-{item['case']}", arm, cases=item["cases"], case=case, how=self.recheck_how(task, item["cases"], case), kind="recheck", check=item["check"], of=item["name"], parent=parent, signs_before=item["signs"], **beside))
         waiting["recheck"] = {"not_run": not_run, "runs": [], "planned": [run["name"] for run in to_run]}
         state["to_run"] = to_run
         log.add("recheck_planned", chosen_by="rule", evidence=[item["name"] for item in waiting["tested"]["runs"]], package=label, revises=waiting["revises"], runs=[run["name"] for run in to_run], not_run=[item["task"] for item in not_run])
@@ -1221,8 +1640,24 @@ class Curation(Core):
         self.log().add("uses_read", chosen_by="host", evidence=sorted({run for key in found for run in entries[key]["uses"][self.task]["runs_reached"]}), task=self.task, program=now, first_program=first, library=state["published"], entries=found)
         return found
 
-    def pilot_refusals(self, state: Mapping[str, Any], handed: Any, *, opened: Mapping[str, Any], curation: Mapping[str, Any], candidate_dir: Path, published_dir: Path, retain: bool) -> list[str]:
-        """What the fourth version checks of a Curator's hand-over beside the rest: its candidates, reviews and ranking, the one item it verifies, the outcome of a return, and what its package holds. Static."""
+    def keeps_after_verification(self, state: Mapping[str, Any], opened: Mapping[str, Any], curation: Mapping[str, Any], retain: bool) -> bool:
+        """Whether a hand-over that says ``retain`` keeps the library as it was after the runs of a round's verification (framework 0.49.0; :mod:`friday_agent.kept_back`).
+
+        Where the registration says so: the session was returned the results of checks, the hand-over before it
+        handed a package over (it was not itself ``retain``), and the round verifies an item. Any other ``retain``
+        is what it was: the library as it is, with nothing of a round to keep back.
+        """
+        from friday_agent import cycle_four
+
+        return bool(self.keep_after_verification and retain and opened.get("returned") and opened.get("trigger") != cycle_four.SECOND_TRIGGER and curation.get("session") and curation.get("package")
+                    and not curation.get("retain") and ((state.get("pilot") or {}).get("round") or {}).get("item"))
+
+    def pilot_refusals(self, state: Mapping[str, Any], handed: Any, *, opened: Mapping[str, Any], curation: Mapping[str, Any], candidate_dir: Path, published_dir: Path, retain: bool, keeps: bool = False) -> list[str]:
+        """What the fourth version checks of a Curator's hand-over beside the rest: its candidates, reviews and ranking, the one item it verifies, the outcome of a return, and what its package holds. Static.
+
+        ``keeps`` (framework 0.49.0): the hand-over keeps the library as it was after the runs of the round's
+        verification (:meth:`keeps_after_verification`): its candidates name the code of the package as it was tested.
+        """
         from friday_agent import cycle_four
 
         book = self.pilot_book(state)
@@ -1233,6 +1668,10 @@ class Curation(Core):
         first_of_round = not returned and not second
         known = {key: {"open": not entry.get("withdrawn"), "callable": entry.get("callable")} for key, entry in entries.items() if entry["task"] != self.task}
         names_now = sorted({*skill_package.shared_entries(candidate_dir), *library.package_functions(candidate_dir)})
+        if keeps:
+            # Framework 0.49.0: the candidates of the round are frozen with the names of their code, which is the code of the package as it was tested.
+            tested_dir = self.out_dir(curation["session"]) / "package"
+            names_now = sorted({*names_now, *skill_package.shared_entries(tested_dir), *library.package_functions(tested_dir)})
         round_ = book.get("round")
         # Framework 0.42.4: with the names and the ranking, the note each candidate of the round was put forward from.
         frozen = None if (first_of_round or round_ is None) else {"names": round_["names"], "ranking": round_["ranking_as_handed"],
@@ -1241,6 +1680,18 @@ class Curation(Core):
                                                   **({"late": True, "notes": [note["id"] for note in frontier["notes"] if not note.get("nominated_as")]} if late else {}))
         if refusals:
             return refusals
+        if self.keep_after_verification:
+            from friday_agent import kept_back
+
+            refusals += kept_back.refusals(handed, keeps=keeps, records=opened["records"], asks=any(isinstance(check, Mapping) and check.get("route") == "proposer" for check in handed.get("checks") or ()))
+        if self.whole_skills:
+            # Framework 0.53.0: the comparison of two tasks' skills part by part, of the first hand-over of a round; a later hand-over leaves it as it was.
+            from friday_agent import skill_account
+
+            # Framework 0.58.0: where the registration says so, a comparison that decides `smaller_part` may name what the published library holds already.
+            refusals += skill_account.refusals(handed, skills=self.declared_skills(state), kinds={item["name"]: (item.get("kind"), item.get("callable")) for item in handed["candidates"]},
+                                               entries=sorted(skill_package.shared_entries(candidate_dir)), frozen=None if (first_of_round or round_ is None) else list(round_.get(skill_account.FIELD) or ()),
+                                               **({"held": self.held_already(state, candidate_dir)} if self.shared_already else {}))
         implements = dict(handed.get("implements") or {}) if late else {}
         callable_of = {**{key: entry["callable"] for key, entry in known.items()}, **implements, **{item["name"]: item.get("callable") for item in handed["candidates"]}}
         ranking = list(handed["ranking"])
@@ -1308,6 +1759,16 @@ class Curation(Core):
                 from friday_agent import cycle_five
 
                 refusals += cycle_five.repairs_refusals(handed, pending=self.pending_repairs(state))
+        if self.keep_if_repair_fails:
+            # Framework 0.50.0 (the user, 2026-12-10, PROJECT.md D127; :mod:`friday_agent.repair_fallback`): the hand-over that states `defect` and
+            # makes the one repair of the round may say that the library is kept as it was if the repair still fails. The word goes with
+            # that hand-over and with no other: the first of a round, one opened for the second item, and one that carries the request
+            # to the Proposer make no repair.
+            from friday_agent import repair_fallback
+
+            states = returned and not second and not asks and not retain
+            changed = states and bool(curation.get("session")) and not curation.get("retain") and not library.same_code(self.out_dir(curation["session"]) / "package", candidate_dir)
+            refusals += repair_fallback.refusals(handed, repairs=bool(states and handed.get("outcome") == cycle_four.OUTCOMES[2] and (changed or handed.get("repair") is not None)), records=opened["records"])
         if self.fifth:
             # Framework 0.43.2: what a hand-over keeps of another entry for a later review names an entry and the records that show it.
             from friday_agent import cycle_five
@@ -1465,6 +1926,158 @@ class Curation(Core):
         return {"id": key, "kept_as": kept, "name": name, "task": self.task, "proposed_at": time.strftime("%F %T %Z", time.localtime(proposed)), "entered_at": time.strftime("%F %T %Z", time.localtime(now)),
                 "candidates_of_the_task": len([entry for entry in entries.values() if entry["task"] == self.task]), "limit": limit}
 
+    def declared_skills(self, state: Mapping[str, Any]) -> dict[str, list[str]]:
+        """By task whose frozen part a Curator of this cycle is given, the names of the skills of its declaration: its own and those it registers from the library (framework 0.53.0; static)."""
+        found: dict[str, list[str]] = {}
+        for name in self.reg()["tasks"]:
+            try:
+                model = json.loads((self.out_dir(self.part_of(state, name)) / "skill_model.json").read_text(encoding="utf-8"))
+            except (OSError, ValueError):
+                continue
+            skills = model.get("skills") if isinstance(model, Mapping) else None
+            found[name] = sorted({str(skill.get("name") or skill.get(skill_package.SHARED)) for skill in skills or () if isinstance(skill, Mapping) and (skill.get("name") or skill.get(skill_package.SHARED))})
+        return found
+
+    def questions_book(self) -> dict[str, Any]:
+        """The questions Curators raised about earlier decisions that the host keeps, open or closed (``questions.json`` beside the versions; framework 0.58.0, :mod:`friday_agent.look_evidence`)."""
+        from friday_agent import look_evidence
+
+        path = self.library / look_evidence.BOOK_FILE
+        return json.loads(path.read_text(encoding="utf-8")) if path.is_file() else {"n": {}, "questions": {}}
+
+    def questions_save(self, told: Mapping[str, Any]) -> None:
+        from friday_agent import look_evidence
+
+        path = self.library / look_evidence.BOOK_FILE
+        temporary = path.with_suffix(".tmp")
+        temporary.write_text(json.dumps(told, indent=1, sort_keys=True), encoding="utf-8")
+        temporary.replace(path)
+
+    def questions_open(self) -> list[str]:
+        """The keys of the questions on record that no look settled."""
+        from friday_agent import look_evidence
+
+        return sorted(look_evidence.open_questions(self.questions_book()))
+
+    def shown_to_the_curator(self, state: Mapping[str, Any]) -> dict[str, Any] | None:
+        """What the Curator's sessions of this cycle were shown of their workspaces, read from their streams; None where one of them left no stream (framework 0.58.0; CPU).
+
+        Every session of the Curator in this cycle counts, so that a hand-over that corrects a refused one rests on
+        what the refused session read. A stand-in session of an acceptance run leaves no stream: nothing is told of it.
+        """
+        from friday_agent import look_evidence
+
+        streams = []
+        for name in state["sessions"]["curator"]:
+            directory = development._session_dir(self.where(), name)
+            record = json.loads((directory / "session.json").read_text(encoding="utf-8")) if (directory / "session.json").is_file() else {}
+            if not record.get("stream") or not Path(record["stream"]).is_file():
+                return None
+            streams.append(record["stream"])
+        return look_evidence.shown(streams) if streams else None
+
+    def held_already(self, state: Mapping[str, Any], candidate_dir: Path) -> dict[str, dict[str, Any]]:
+        """By a name a comparison may name it by, what the published library holds already and the package that is handed over still holds (framework 0.58.0; static).
+
+        A function of the package or an entry of its catalog, under its own name and under the ID of every entry of the
+        frontier that was put forward as it and is not withdrawn (:data:`friday_agent.skill_account.ALREADY_TERM`).
+        """
+        from friday_agent import skill_account
+
+        published = self.published_dir(state)
+        entries = set(skill_package.shared_entries(published)) & set(skill_package.shared_entries(candidate_dir))
+        functions = (set(library.package_functions(published)) & set(library.package_functions(candidate_dir))) - entries
+        found: dict[str, dict[str, Any]] = {name: {"callable": name, "frontier": None, "form": skill_account.FORMS[1]} for name in sorted(functions)}
+        found.update({name: {"callable": name, "frontier": None, "form": skill_account.FORMS[0]} for name in sorted(entries)})
+        for key, entry in sorted(self.frontier()["entries"].items()):
+            code = entry.get("callable")
+            if entry.get("withdrawn") or code not in functions | entries:
+                continue
+            if found[code]["frontier"] is None:
+                found[code] = {**found[code], "frontier": key}
+            found.setdefault(key, {**found[code], "frontier": key})
+        return found
+
+    def held_compared(self, state: Mapping[str, Any], compared: Sequence[Mapping[str, Any]], candidate_dir: Path, *, new: Collection[str]) -> dict[int, dict[str, Any]]:
+        """By its place in the list, what the host keeps of each comparison that names a component the published library holds already (framework 0.58.0; CPU, no run).
+
+        ``new``: the names of the candidates of the hand-over, which a comparison names first. The runs are the ones
+        the round was given; the calls are the host's own record of them (:meth:`skills_described`).
+        """
+        from friday_agent import skill_account
+
+        held = self.held_already(state, candidate_dir)
+        named = {index: held[item["candidate"]] for index, item in enumerate(compared)
+                 if item.get("decision") == skill_account.DECISIONS[1] and isinstance(item.get("candidate"), str) and item["candidate"] not in new and item["candidate"] in held}
+        if not named:
+            return {}
+        given = [run for run in (state.get("curation") or {}).get("records") or () if run in state["runs"]]
+        _declared, entered = self.skills_described(state, learning_cycle.local_skills(self.traces(state, given)), {})
+        return {index: skill_account.held_record(compared[index], held=component, entered=entered, library=state["published"]) for index, component in named.items()}
+
+    def skill_accounts(self, state: Mapping[str, Any], package_dir: Path | None = None) -> list[dict[str, Any]]:
+        """The host's account of the item a round verifies, for each task with a copy or a matched run of a check about it (framework 0.53.0; CPU; :mod:`friday_agent.skill_account`).
+
+        Made from what the cycle already keeps: the record of each adapted copy and what its session said of it, the
+        copy's declaration, the matched runs of every check about the item (:meth:`five_pairs`), the planner's rows
+        and the host's record of the calls in the copy's run, the evaluator's reading of each run and the answers on
+        record about the two principles. Nothing is run, and nothing is judged. ``package_dir``: the package whose
+        code the runs were made with, where it is not the one the Curator's last hand-over holds.
+        """
+        from friday_agent import skill_account
+
+        name = self.pilot_item_entry(state)
+        curation = state.get("curation") or {}
+        if name is None or not curation.get("session"):
+            return []
+        package_dir = self.out_dir(curation["session"]) / "package" if package_dir is None else package_dir
+        entry = skill_package.shared_entries(package_dir).get(name) if package_dir.is_dir() else None
+        answers = (state.get("quality") or {}).get("answers") or {}
+
+        def side(run: str | None) -> dict[str, Any] | None:
+            if run is None or run not in state["runs"]:
+                return None
+            valid = bool(state["runs"][run]["valid"])
+            return {"run": run, "valid": valid, "completed": self.completed(run) if valid else None, "answers": dict(answers.get(run) or {}), "met": self.met(state, run) if valid else None}
+
+        rows = self.five_pairs(state, skill=name)
+        adapters, adapted = curation.get("adapters") or {}, curation.get("adapted") or {}
+        found = []
+        for task in sorted({*adapters, *(row["task"] for row in rows)}):
+            adapter = adapters.get(task) or {}
+            needed: dict[str, list[str]] = {}
+            if entry is not None and adapted.get(task):
+                # What the copy's declaration says rests on each effect of the entry: its own word where it gives one, the entry's otherwise.
+                try:
+                    model = json.loads((self.out_dir(adapted[task]) / "skill_model.json").read_text(encoding="utf-8"))
+                except (OSError, ValueError):
+                    model = {}
+                reference = next((skill for skill in (model.get("skills") if isinstance(model, Mapping) else None) or () if isinstance(skill, Mapping) and skill.get(skill_package.SHARED) == name), None)
+                if reference is not None:
+                    said = reference.get("needed_by") if isinstance(reference.get("needed_by"), Mapping) else {}
+                    for effect in entry.get("effects") or ():
+                        if isinstance(effect, Mapping) and isinstance(effect.get("name"), str):
+                            targets = said.get(effect["name"], effect.get("needed_by") or [])
+                            if isinstance(targets, list) and targets:
+                                needed[effect["name"]] = [str(target) for target in targets]
+            handed = skill_account.delegated(name, entry=entry, adapter=adapter.get("record"), consolidation=adapter.get("consolidation"), needed_by=needed)
+            starts = []
+            for row in rows:
+                if row["task"] != task:
+                    continue
+                copy = row["candidate"] if row["candidate"] in state["runs"] else None
+                starts.append({"start": row["start"], "check": row["check"], "route": row["route"], "eligible_by": row["eligible_by"], "original": side(row["published"]), "copy": side(copy),
+                               "reading": skill_account.run_reading(read_rows(self.public / copy, "record"), name) if (entry is not None and copy is not None) else None,
+                               "execution": self.entry_execution(state, name, copy)})
+            found.append(skill_account.account(name, task=task, entry=entry, handed=handed, starts=starts))
+        return found
+
+    def skill_account_text(self, state: Mapping[str, Any]) -> str:
+        """``verification/account.md`` of a session that is returned the runs of a round's verification (framework 0.53.0)."""
+        from friday_agent import skill_account
+
+        return skill_account.text(self.skill_accounts(state))
+
     def pilot_item_entry(self, state: Mapping[str, Any]) -> str | None:
         """The entry of the package that implements the item verified now: a function or a shared skill; None when no item is verified."""
         round_ = (state.get("pilot") or {}).get("round") or {}
@@ -1534,6 +2147,22 @@ class Curation(Core):
             book["candidates"] = [{"id": ids[item["name"]], **{name: item.get(name) for name in ("name", "kind", "callable")}} for item in handed.get("candidates") or ()]
             book["round"] = {"session": session, "names": [item["name"] for item in handed.get("candidates") or ()], "ids": ids, "ranking_as_handed": list(handed.get("ranking") or ()), "ranking": ranking,
                              "item": ranking[0] if ranking else None, "tried": ranking[:1], "why_first": handed.get("why_first"), "would_change": handed.get("would_change"), "returns": [], "evidence": {}}
+            if self.whole_skills:
+                # Framework 0.53.0: the comparisons of two tasks' skills, in the session's words, with the round they were made in and with the frontier,
+                # where every later Curator reads them. A decision is a result as it stands: `keep_local` is kept as `put_forward` is.
+                from friday_agent import skill_account
+
+                compared = [dict(item) for item in handed.get(skill_account.FIELD) or ()]
+                book["round"][skill_account.FIELD] = compared
+                # Framework 0.58.0: a comparison that names what the published library holds already is kept with what the host's record of the calls
+                # shows of that component for each of the two skills. Nothing is put forward for it, and no run is made.
+                of_the_library = self.held_compared(state, compared, candidate_dir, new={item["name"] for item in handed.get("candidates") or ()}) if self.shared_already else {}
+                kept = skill_account.record(compared, task=self.task, session=session, at=time.time(), **({"held": of_the_library} if of_the_library else {}))
+                frontier.setdefault(skill_account.FIELD, []).extend(kept)
+                log.add("whole_skills_compared", chosen_by=f"curator:{session}", evidence=sorted({run for item in handed.get("candidates") or () for run in item.get("records") or ()}), session=session,
+                        tasks_given=sorted(self.reg()["tasks"]), comparisons=[{key: item.get(key) for key in ("skills", "decision", "candidate", skill_account.HELD) if key != skill_account.HELD or item.get(key)} for item in kept],
+                        what="skills of two tasks compared part by part by the session; which tasks and skills, and the decision, are the session's"
+                             + ("; where a comparison names a component the published library holds already, the host's record of the calls is set beside it (component reuse, observed or not)" if of_the_library else ""))
             self.frontier_save(frontier)
             log.add("candidates_recorded", chosen_by=f"curator:{session}", evidence=sorted({run for item in handed.get("candidates") or () for run in item.get("records") or ()}), session=session, package=label,
                     candidates=[{"id": ids[item["name"]], **{name: item.get(name) for name in ("name", "kind", "when_needed", "responsibility", "caller_decides", "callable")}} for item in handed.get("candidates") or ()])
@@ -1541,6 +2170,9 @@ class Curation(Core):
                 log.add("reviews_recorded", chosen_by=f"curator:{session}", session=session, reviews=[{name: review.get(name) for name in ("id", "need_arose", "implementation_ran", "caller_relied", "independently_confirmed", "non_use")} for review in handed["reviews"]])
             log.add("ranking_frozen", chosen_by=f"curator:{session}", session=session, ranking=ranking, verified_actively=ranking[0] if ranking else None, why_first=handed.get("why_first"), would_change=handed.get("would_change"),
                     before_any_run_of_it=True, what="one combined ranking of this task's new candidates and the earlier ones whose claims are open; the first item is the one verified actively in this round")
+            # Framework 0.54.0: which functions of the code that is put forward for the library are the operator's starter's as they were given, so
+            # that what a library holds of the operator's is told apart from what was learned (nothing where no starter is registered).
+            self.starter_recorded(session, {path.name: path.read_text(encoding="utf-8") for path in sorted(candidate_dir.glob("*.py"))}, of="the code a Curator handed over for the library", chosen_by="host")
             return
         round_ = book["round"]
         if self.late_ideas:
@@ -1700,16 +2332,24 @@ class Curation(Core):
         session, label = curation["session"], curation["package"]
         published_dir = self.published_dir(state)
         package_dir = published_dir if retain else self.out_dir(session) / "package"
+        # Framework 0.49.0 (PROJECT.md D126; :mod:`friday_agent.kept_back`): the round was closed with the library as it was, after the runs of its
+        # verification. What those runs show of the item is recorded as for a package that is released, with the code as it was tested.
+        from friday_agent import kept_back
+
+        kept = curation.get(kept_back.FIELD) if retain else None
+        tested_dir = self.out_dir(kept["package_handed_over_in"]) / "package" if kept else None
+        if kept and library.snapshot_sha256(tested_dir) != kept["package_snapshot_sha256"]:
+            raise Refused(f"the package {kept['package']} is not what it was when the library was kept as it was: its record is not made from other files")
         frontier = self.frontier()
         entries = frontier["entries"]
         item = round_.get("item")
         outcome = (round_["returns"][-1]["outcome"] if round_.get("returns") and round_["returns"][-1]["item"] == item else None)
         evidence: dict[str, Any] = {}
         pairs: list[dict[str, Any]] = []
-        if item is not None and not retain:
+        if item is not None and (not retain or kept):
             name = entries[item]["callable"]
-            shared = skill_package.shared_entries(package_dir)
-            identity = library.entry_identity(package_dir, name)
+            shared = skill_package.shared_entries(tested_dir if kept else package_dir)
+            identity = library.entry_identity(tested_dir if kept else package_dir, name)
             readings = {reading["task"]: reading for reading in (round_["returns"][-1]["readings"] if round_.get("returns") else ())}
             by = f"a copy of the task's part adapted to it, in the verification of the round of {self.task}" + (f"; one repair ({book['repair']['kind']})" if (book.get("repair") or {}).get("item") == item else "")
             if self.fifth:
@@ -1726,7 +2366,7 @@ class Curation(Core):
                 # was made with are the ones those runs are of. The caller of the runs told is read from the runs themselves (the session whose
                 # files ran), and the code is the identity the evidence is recorded for. A reading made before the code was revised (the one
                 # repair of a round by a change of the shared code) or before the copy was adapted anew stays a reading of what ran then.
-                adapted_now = dict(curation.get("adapted") or {})
+                adapted_now = dict((kept or curation).get("adapted") or {})
                 said: dict[str, list[dict[str, Any]]] = {}
                 for back in round_.get("returns") or ():
                     if back.get("item") != item:
@@ -1757,6 +2397,21 @@ class Curation(Core):
                 entries[item]["rounds"][-1]["outcome"] = outcome
                 if repaired and outcome is not None:
                     entries[item]["rounds"][-1]["outcome_stated_before_the_repair"] = True
+                if self.whole_skills:
+                    # Framework 0.53.0 (:mod:`friday_agent.skill_account`): the host's account of the item, task by task, as the runs stand at the close
+                    # of the round: the whole of it in a file of the cycle, and what the frontier keeps of it with the evidence it is of.
+                    from friday_agent import skill_account
+
+                    accounts = self.skill_accounts(state, tested_dir if kept else package_dir)
+                    path = self.cycle / "curation" / f"account-{item}.json"
+                    path.write_text(json.dumps(accounts, indent=1, sort_keys=True, ensure_ascii=False) + "\n", encoding="utf-8")
+                    briefs = {told["task"]: skill_account.brief(told) for told in accounts}
+                    for task, told in briefs.items():
+                        if task in entries[item].get("evidence", {}):
+                            entries[item]["evidence"][task]["account"] = {**told, "file": f"curation/{path.name}", "sha256": _sha(path)}
+                    log.add("account_recorded", chosen_by="host", evidence=sorted({row[side]["run"] for told in accounts for row in told["starts"] for side in ("original", "copy") if row.get(side)}), item=item, entry=name,
+                            version=identity, file=f"curation/{path.name}", sha256=_sha(path), by_task=briefs, rule="friday_agent.skill_account.account",
+                            what="made from the records the cycle keeps; nothing was run for it and nothing is judged: an effect the planner found confirmed is told as the program's own check")
                 log.add("evidence_recorded", chosen_by="host", evidence=sorted({run for pair in pairs for run in pair["runs"].values() if run}), item=item, entry=name, version=identity, outcome_said=outcome,
                         by_task={task: {"status": told["status"], "replacement": told["claims"]["replacement"]["state"], "starts": told["starts"], "copy_runs_made": told["copy_runs_made"],
                                         "execution_in_the_runs_of_a_copy": {key: len(runs) for key, runs in told["claims"]["execution_in_the_runs_of_a_copy"].items()},
@@ -1801,6 +2456,63 @@ class Curation(Core):
                         by_task={task: {key: told[key] for key in ("status", "starts", "runs_it_ran_in_with_the_outcome_met", "copy_runs_made")} for task, told in evidence.items()},
                         pairs=[{key: pair[key] for key in ("task", "start", "parent_ok", "candidate_ok")} for pair in pairs], repair=book.get("repair"), rule="friday_agent.cycle_four.evidence_of")
         failed = any(told["status"] == cycle_four.EVIDENCE[1] for told in evidence.values()) or outcome == cycle_four.OUTCOMES[3]
+        # Framework 0.50.0 (the user, 2026-12-10, PROJECT.md D127; :mod:`friday_agent.repair_fallback`): "When the Curator chooses that option and the
+        # result is explicitly `check_failed`, honor it. ... Keep `undetermined` distinct from failure. This decision should take no
+        # additional Curator session." The hand-over that made the one repair of the round said that the library is kept as it was if the
+        # repair still fails. What the runs of the repair show of the item is read here, by the rule that read every other run of the
+        # round. Some task `check_failed`: the round is closed with the library as it was, as a hand-over that says `retain` after the
+        # runs closes it (:mod:`friday_agent.kept_back`), with the package as it was tested after the repair. Anything else, runs that do
+        # not tell included: the word does not apply, and the round closes by the registered rule as it did.
+        fallback = None
+        said = curation.get("if_repair_fails") if (self.keep_if_repair_fails and not retain and item is not None) else None
+        if said is not None and said.get("item") == item:
+            import time
+
+            from friday_agent import repair_fallback
+
+            made = book.get("repair") or {}
+            waiting_now = state.get("awaiting_validation") or {}
+            of_item = made.get("item") == item
+            adapter = (made.get("kind") if of_item else said["repair"].get("kind")) == cycle_four.REPAIR_KINDS[1]
+            # The repair of one task's adapter is run again in that task alone: its record is the one read. A check that failed in another
+            # task before the repair stands as it was, is told beside the reading, and decides nothing of it.
+            of_task = (made.get("task") if of_item else said["repair"].get("task")) if adapter else None
+            copy_after = (curation.get("adapted") or {}).get(made.get("task")) if (of_item and adapter) else None
+            # A repair of an adapter is made when a copy of the task's part was adapted anew; where no session of the Actor was left for it,
+            # the part ran as it was, and the record says that no repair was made.
+            was_made = of_item and (copy_after is not None if adapter else True)
+            read = repair_fallback.reading({task: told["status"] for task, told in evidence.items()}, repaired=was_made, of_task=of_task)
+            if not of_item:
+                # The hand-over asked for a repair and none is on record as made of the item: the fourth version records a hand-over that changes the
+                # documentation of its package alone as no repair, also where it names the adapter of a task, and runs nothing after it. The host's
+                # record of the item is then what the first runs showed, and the record of the round says that no run followed a repair.
+                repair_told = {**{key: said["repair"][key] for key in ("kind", "task", "package") if said["repair"].get(key) is not None}, "session": said["session"], "made": False, "runs": [],
+                               "documentation_only": bool(waiting_now.get("documentation_only"))}
+            elif adapter:
+                repair_told = {"kind": made["kind"], "session": made.get("session"), "task": made.get("task"), "made": was_made, "copy_before": made.get("copy_before"), "copy_after": copy_after,
+                               "runs": [{key: run.get(key) for key in ("name", "of", "task", "case")} for run in made.get("runs") or ()]}
+            else:
+                repair_told = {"kind": made.get("kind"), "session": made.get("session"), "package": made.get("package"), "revises": made.get("revises"), "made": True,
+                               "runs": [{key: run.get(key) for key in ("name", "of", "task", "case")} for run in (waiting_now.get("recheck") or {}).get("runs") or ()],
+                               "not_run": [dict(told) for told in (waiting_now.get("recheck") or {}).get("not_run") or ()]}
+            fallback = {"session": said["session"], "item": item, "decision": said["decision"], "applies": read["applies"], "result": read["result"], "why": read["why"], "by_task": read["by_task"], "read_in": read["read_in"],
+                        **({"standing_failed_elsewhere": read["standing_failed_elsewhere"]} if read["standing_failed_elsewhere"] else {}), "repair": repair_told}
+            # Before anything is written of it: the package whose candidates would be kept back is the one the session handed over with the word.
+            if read["applies"] and library.snapshot_sha256(package_dir) != said["repair"]["package_snapshot_sha256"]:
+                raise Refused(f"the package {label} is not what it was when its session handed it over with the repair: its record is not made from other files")
+            log.add("repair_fallback_read", chosen_by="rule", evidence=sorted({run for pair in pairs for run in pair["runs"].values() if run}), session=said["session"], item=item, applies=read["applies"], result=read["result"],
+                    by_task=read["by_task"], read_in=read["read_in"], standing_failed_elsewhere=read["standing_failed_elsewhere"], why=read["why"], repair=repair_told, rule=repair_fallback.RULE,
+                    what=("where the repair is read, the check of the item is failed at the close of the round, and the session that stated `defect` had said that the library is then kept as it was: the round is closed with the library as it was, and no session is opened"
+                          if read["applies"] else "the session that stated `defect` had said that the library is kept as it was if the repair still fails; where the repair is read, the host's record of the item holds no failed check, so that does not apply"))
+            if read["applies"]:
+                # The package as it was tested last, after the repair, is the one whose candidates are kept back; the library is taken as it is published.
+                tested_dir = package_dir
+                # The copies the tested package ran with: those of the hand-over, or, after a change of the code (which is run again with the
+                # copies as they were adapted), those that were adapted to the package before the repair.
+                kept = {**repair_fallback.kept(said, library=state["published"], package=label, snapshot_sha256=library.snapshot_sha256(tested_dir), tested_in=session, read=read, repair=repair_told, at=time.time()),
+                        "adapted": dict(curation.get("adapted") or said["before_the_repair"].get("adapted") or {}), "adapters": dict(curation.get("adapters") or said["before_the_repair"].get("adapters") or {})}
+                retain, package_dir = True, published_dir
+                state["curation"][kept_back.FIELD] = kept
         # Framework 0.43.3: the one count of the Curator's sessions, in which a session that corrected the cases of a hand-over alone uses none
         # (0.43.2 counted it here, so the second-ranked candidate could be left untried while the driver's status showed a session left).
         left = self.curator_sessions(state)["left"]
@@ -1808,8 +2520,12 @@ class Curation(Core):
         if state.get("awaiting_validation"):
             state.setdefault("validations", []).append(state["awaiting_validation"])
             state["awaiting_validation"] = None
-        book["settled"].append({"candidate": item, "decision": "check_failed" if failed else "closed", "outcome": outcome, "evidence": evidence, "pairs": pairs, "package": label, "session": session, "repair": book.get("repair")})
-        if failed and len(round_["ranking"]) >= 2 and len(round_["tried"]) < 2 and left > 0:
+        book["settled"].append({"candidate": item, "decision": "check_failed" if failed else "closed", "outcome": outcome, "evidence": evidence, "pairs": pairs, "package": kept["package"] if kept else label, "session": session,
+                                "repair": book.get("repair"), **({"library_kept": state["published"], "kept_back": True} if kept else {}),
+                                # Framework 0.50.0: what the hand-over that made the repair said of a repair that still fails, and what the host read of its runs.
+                                **({"repair_fallback": fallback} if fallback else {})})
+        # Framework 0.49.0: a round that its Curator closed with the library as it was verifies no second item.
+        if failed and len(round_["ranking"]) >= 2 and len(round_["tried"]) < 2 and left > 0 and not kept:
             lost = any(told["status"] == cycle_four.EVIDENCE[1] for told in evidence.values())
             why = ("the one repair of the round was made, and a copy adapted to it still lost a run that the part itself completed with both requirements met" if lost and (book.get("repair") or {}).get("item") == item
                    else "a copy adapted to it lost a run that the part itself completed with both requirements met" if lost else "you found that the records support no specific repair")
@@ -1837,8 +2553,33 @@ class Curation(Core):
             if not compatible["compatible"]:
                 raise Refused("the package that is to be offered as the next version reads names that nothing gives it, and is not offered: " + "; ".join(compatibility.refusals(read, alone) or read.get("problems") or ["it could not be read"]))
         told_entries = {}
+        kept_entries: dict[str, Any] = {}
+        tested_names = sorted({*skill_package.shared_entries(tested_dir), *library.package_functions(tested_dir)}) if kept else []
         for key, entry in sorted(entries.items()):
             name = entry.get("callable")
+            if kept and name is not None and name in tested_names and name not in offered_now and not entry.get("versions"):
+                # Framework 0.49.0: a candidate of the round whose code is in the package as it was tested, and in no version of the library. The
+                # code, the check that failed and the Curator's reason stay with it for a later review; from here on it names no code of the
+                # library, so no version holds it and no session that prepares a task is given it.
+                from friday_agent import cycle_five
+
+                identity = library.entry_identity(tested_dir, name)
+                in_shared = name in skill_package.shared_entries(tested_dir)
+                lost = [{"check": pair["check"], "task": pair["task"], "start": pair["start"], "why": pair["why"], "original": pair["runs"]["published"], "copy": pair["runs"]["candidate"],
+                         # Framework 0.50.0: where the one repair of the round was made, the copy's run before it.
+                         **({"copy_before_the_repair": pair["runs"]["candidate_before_the_repair"]} if pair["runs"].get("candidate_before_the_repair") else {})}
+                        for pair in pairs if key == item and pair.get("claim") == cycle_five.CLAIMS[0] and pair.get("reading") == cycle_five.READINGS[1]]
+                if entry.get(kept_back.FIELD):
+                    entry.setdefault("kept_back_before", []).append(entry[kept_back.FIELD])
+                entry[kept_back.FIELD] = kept_back.entry_record(
+                    {name_: kept[name_] for name_ in ("task", "session", "at", "library_kept", "package", "package_snapshot_sha256", "package_handed_over_in", "item_verified", "outcome_stated", "why", "scope", "records", "rule",
+                                                      *(("after_a_repair",) if kept.get("after_a_repair") else ()))},
+                    callable_name=name, is_a="a shared skill of the catalog" if in_shared else "a function", file=(library.package_functions(tested_dir).get(name) or {}).get("file") or "skill_model.json",
+                    implementation_sha256=identity, depends_on=[other for other in library.reaches(tested_dir, name) if other != name], verified=key == item,
+                    evidence={task: told["status"] for task, told in (entry.get("evidence") or {}).items() if told.get("version") == identity}, failed=lost)
+                entry["callable"] = None
+                kept_entries[key] = {"name": name, "version": identity, "the_item_verified": key == item, "evidence": entry[kept_back.FIELD]["evidence"], "checks_failed": len(lost)}
+                continue
             if name in offered_now:
                 identity = library.entry_identity(package_dir, name)
                 if not entry.get("versions") or entry["versions"][-1]["implementation_sha256"] != identity:
@@ -1866,16 +2607,31 @@ class Curation(Core):
                                 origin["library_version"] = version
         self.frontier_save(frontier)
         log.add("library_offered" if changed else "candidate_settled", chosen_by="host", evidence=sorted({run for pair in pairs for run in pair["runs"].values() if run}), version=version, parent=None if not changed else curation.get("parent") or None,
-                decision="offered_with_its_evidence" if changed else "retain", entries=told_entries, ideas_without_code=sorted(key for key, entry in entries.items() if entry.get("callable") is None),
+                decision="offered_with_its_evidence" if changed else "retain", entries=told_entries, ideas_without_code=sorted(key for key, entry in entries.items() if entry.get("callable") is None and not entry.get(kept_back.FIELD)),
+                # Framework 0.49.0: the candidates that were kept back with the package as it was tested, and why.
+                **({"kept_back": kept_entries, "package_kept_back": kept["package"], "package_snapshot_sha256": kept["package_snapshot_sha256"], "library_kept": state["published"], "why": kept["why"], "scope": kept["scope"],
+                    "rule": kept["rule"], **({"after_a_repair": kept["after_a_repair"]} if kept.get("after_a_repair") else {})} if kept else {}),
+                # Framework 0.50.0: the word said with the repair did not apply, and the round closed by the registered rule.
+                **({"repair_fallback": fallback} if fallback and not fallback["applies"] else {}),
                 # Framework 0.46.0: the check of names the released package passed, told apart from the evidence of its entries.
                 **({"compatibility": {key: compatible[key] for key in ("checked", "compatible", "rule", "functions_read", "names_given_sha256")}} if compatible else {}),
                 withdrawn=sorted(key for key, entry in entries.items() if (entry.get("withdrawn") or {}).get("library") == version and changed))
-        self.record_decisions(state, curation)
+        # Framework 0.50.0: a round that was closed with the library as it was because the repair still failed shared nothing. What its hand-over
+        # said of a skill of a task's own to share goes with the package that was kept back, and is not entered as a decision: the skill
+        # awaits one as it did. (A hand-over that says `retain` can say `keep_local` alone, so the round of 0.49.0 has nothing of the kind.)
+        self.record_decisions(state, curation, shared_nothing=bool(kept and kept.get("after_a_repair")))
         state["revised_since_curation"] = []
         state["settled"] = {"decision": "offered_with_its_evidence" if changed else "retain", "reasons": [], "version": version if changed else None}
+        if kept:
+            state["settled"][kept_back.FIELD] = {**{name_: kept[name_] for name_ in ("session", "library_kept", "package", "package_snapshot_sha256", "item_verified", "outcome_stated", "why", "scope", "records", "rule")},
+                                                 "candidates": kept_entries, "check_failed": bool(failed), **({"after_a_repair": kept["after_a_repair"]} if kept.get("after_a_repair") else {})}
+        if fallback:
+            state["settled"]["repair_fallback"] = fallback
         state["curation_closed"] = True
         self.save(state)
-        return {"closed": True, "decision": state["settled"]["decision"], "version": version, "entries": sorted(told_entries), "host_only": {"evidence": {task: told["status"] for task, told in evidence.items()}, "pairs": [(pair["task"], pair["start"], pair["parent_ok"], pair["candidate_ok"]) for pair in pairs]}}
+        return {"closed": True, "decision": state["settled"]["decision"], "version": version, "entries": sorted(told_entries), **({"kept_back": sorted(kept_entries), "package_kept_back": kept["package"]} if kept else {}),
+                **({"repair_fallback": {key: fallback[key] for key in ("applies", "result")}} if fallback else {}),
+                "host_only": {"evidence": {task: told["status"] for task, told in evidence.items()}, "pairs": [(pair["task"], pair["start"], pair["parent_ok"], pair["candidate_ok"]) for pair in pairs]}}
 
     def citations(self, state: Mapping[str, Any], handed: Mapping[str, Any], given: Sequence[str]) -> dict[str, Any]:
         """Host-only, for the report: what a Curator was given and what its hand-over cites (framework 0.33.0); empty in a cycle of the first version.
@@ -1891,20 +2647,80 @@ class Curation(Core):
         of_the_passes = sorted(run for run, info in state["runs"].items() if info["task"] == self.task and info["kind"] in ("trial", "test") and info.get("handed_case") in state["trials"] | {case: None for case in self.reg()["revision_tests"]["plain_starts"]})
         return {"available_runs": len(given), "cited": cited, "runs_of_this_cycles_passes": of_the_passes, "cited_runs_of_this_cycles_passes": sorted(set(of_the_passes) & {*cited["named"], *cited["mentioned"]})}
 
-    def record_decisions(self, state: Mapping[str, Any], curation: Mapping[str, Any]) -> None:
-        """Keep, with the library, what the Curator decided of each skill of a task's own, and on which records."""
-        considered = curation["handed"].get("considered") or ()
+    def local_skills_across(self, state: Mapping[str, Any], local: Sequence[Mapping[str, Any]], tasks: Mapping[str, Mapping[str, Any]], traces: Mapping[str, Mapping[str, Any]]) -> str:
+        """``local_skills.md`` of a cycle that brings a decision back on what other tasks showed (framework 0.56.0; :func:`friday_agent.across_tasks.text`).
+
+        The declarations are read from the parts the session is given; which functions of the library were entered
+        while the planner executed a skill, from the host's record of the calls of each of its runs
+        (:meth:`calls_record`). Nothing is compared here and nothing is added to what the session is given elsewhere.
+        """
+        from friday_agent import across_tasks
+
+        declarations, entered = self.skills_described(state, local, tasks)
+        return across_tasks.text(local, declarations=declarations, entered=entered)
+
+    def skills_described(self, state: Mapping[str, Any], local: Sequence[Mapping[str, Any]], tasks: Mapping[str, Mapping[str, Any]]) -> tuple[dict[str, Any], dict[tuple[str, str], dict[str, Any]]]:
+        """By task, the skills its part declares; and by task and skill, in how many of its runs each function of the library was entered while the planner executed it."""
+        from friday_agent import across_tasks
+
+        declarations = {name: across_tasks.declared(task["part"]) for name, task in tasks.items()}
+        entered: dict[tuple[str, str], dict[str, Any]] = {}
+        for item in local:
+            told = entered.setdefault((item["task"], item["skill"]), {"runs": 0, "functions": {}})
+            for run in item["runs"]:
+                rows = self.calls_record(run)["rows"] if run in state["runs"] else None
+                if rows is None:
+                    continue
+                told["runs"] += 1
+                under = {call["function"] for call in shared_calls.calls(rows) if isinstance(call.get("under"), Mapping) and call["under"].get("skill") == item["skill"]
+                         and str(call.get("part") or "").startswith(skill_package.PART_PACKAGE)}
+                for name in under:
+                    told["functions"][name] = told["functions"].get(name, 0) + 1
+        return declarations, entered
+
+    def record_decisions(self, state: Mapping[str, Any], curation: Mapping[str, Any], *, shared_nothing: bool = False) -> None:
+        """Keep, with the library, what the Curator decided of each skill of a task's own, and on which records.
+
+        ``shared_nothing`` (framework 0.50.0): the round was closed with the library as it was although its hand-over
+        changed the package, so what that hand-over meant to share was shared nowhere. Only what it kept local is
+        a decision that stands. In a cycle that brings a decision back on what other tasks showed (framework 0.56.0)
+        so is what it said of a skill whose knowledge the library held already: an item that names an entry the
+        hand-over neither listed nor made a claim of scope about shared nothing in this round, and the library it
+        names is the one that was kept.
+        """
+        handed = curation["handed"]
+        stands: set[Any] = set()
+        if shared_nothing and self.evidence_across_tasks:
+            of_this_round = {entry.get("skill") for name in ("entries", "scopes") for entry in handed.get(name) or () if isinstance(entry, Mapping)}
+            stands = {item.get("entry") for item in handed.get("considered") or () if item.get("disposition") != "keep_local" and isinstance(item.get("entry"), str)} - of_this_round
+        considered = [item for item in handed.get("considered") or () if not shared_nothing or item.get("disposition") == "keep_local" or item.get("entry") in stands]
         if not considered:
             return
         traces = self.traces(state, [run for run in curation.get("records") or () if run in state["runs"]])
         listed = {(item["task"], item["skill"]): item for item in learning_cycle.local_skills(traces)}
         decisions = self.decisions()
+        # Framework 0.57.0 (:mod:`friday_agent.selective_review`): the decisions that completed looks of the round's first hand-over gave again without
+        # their awaiting one. What such a decision is made on of the other tasks grows by what its looks cited, and by nothing else.
+        looks = {key: told for key, told in ((curation.get("reconsideration") or {}).get("decisions") or {}).items() if told.get("optional")}
+        before = self.decisions_read(state) if looks else {}
         for item in considered:
             seen = listed.get((item["task"], item["skill"]), {"runs": [], "endings": {}, "parts": []})
             decisions[f"{item['task']}/{item['skill']}"] = {
                 "disposition": item["disposition"], "why": item["why"], "entry": item.get("entry"), "session": curation["session"], "cycle": self.tag, "library_after": state["published"],
                 "records": list(seen["runs"]), "endings": sorted(seen["endings"]), "parts": list(seen["parts"]),
             }
+            if f"{item['task']}/{item['skill']}" in looks and f"{item['task']}/{item['skill']}" in before:
+                from friday_agent import selective_review
+
+                key = f"{item['task']}/{item['skill']}"
+                cited = learning_cycle.local_skills({run: told for run, told in traces.items() if run in looks[key]["cited"]})
+                decisions[key] = selective_review.given_again(before[key], decisions[key], look=looks[key], session=curation["session"], cited=cited, task=item["task"])
+            elif self.evidence_across_tasks:
+                # Framework 0.56.0 (:mod:`friday_agent.across_tasks`): what the decision was made on of the other tasks' own skills, so that what
+                # one of them shows later can bring it back.
+                from friday_agent import across_tasks
+
+                decisions[f"{item['task']}/{item['skill']}"][across_tasks.FIELD] = across_tasks.horizon(list(listed.values()), item["task"])
         path = self.library / "considered.json"
         temporary = path.with_suffix(".tmp")
         temporary.write_text(json.dumps(decisions, indent=1, sort_keys=True), encoding="utf-8")

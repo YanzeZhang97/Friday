@@ -32,7 +32,16 @@ is on the host's record before the function returns, whatever comes after it:
     it was left by an exception.
 ``{"kind": "end", "entries": {"name:line": count}, "rows_at_most": N}``
     sent when the program has ended: how often each function was entered in all. Of one function the first
-    :data:`MAX_ROWS` entries are told row by row; later ones are counted.
+    :data:`MAX_ROWS` entries are told row by row; later ones are counted, except the first entry of the function in
+    each step the planner executes, which is told too (framework 1.0.0rc1).
+
+Framework 1.0.0rc1 (design of Friday 1.0, §2 item 2): the host attributes an entry to the step of the planner that was
+open when it came (the ``under`` the host adds to each row), and the ledger of the library reads a function's rows by
+step. With the first :data:`MAX_ROWS` entries only, a function the program enters often was attributed to the first
+steps of a run and to none after them. So at least one row of each function is told for each step: the watch knows a
+step is open while the code of the planner's :meth:`~friday_agent.isolation.planner.Planner.execute` runs, which is
+exactly from the planner's ``step_start`` row to its ``step`` row; it tells nothing more of the step and the rows keep
+their form. ``rows_at_most`` stays :data:`MAX_ROWS`: the bound of the rows told outside the planner's steps.
 
 A failure of the watch is the watch's: it is caught here and never reaches the program.
 """
@@ -46,7 +55,10 @@ from typing import Any
 
 import numpy as np
 
-MAX_ROWS = 64  # entries of one function that are told row by row; further entries are counted
+from . import planner
+
+MAX_ROWS = 64  # entries of one function that are told row by row; further entries are counted (but the first in each step of the planner is told)
+STEP_CODE = planner.Planner.execute.__code__  # while this code runs, a step of the planner is open (framework 1.0.0rc1)
 MAX_FRAMES = 12  # frames of the program told of where an entry came from
 MAX_NAME = 80
 MAX_TEXT = 200  # characters of a text that is told as a returned value
@@ -124,6 +136,9 @@ class Watch:
         self._open: list[tuple[Any, int]] = []  # the entries that have not ended: the code, and the number of the entry (0: counted, no row)
         self._n = 0
         self._tool: int | None = None
+        self._steps: list[int] = []  # the steps of the planner that are open, innermost last, each by its number in this run (from 1)
+        self._steps_opened = 0
+        self._told_in_step: set[tuple[tuple[str, int], int]] = set()  # (function, step) of which a row was told
 
     # ------------------------------------------------------------------------------------------ on and off
     def start(self) -> bool:
@@ -181,13 +196,21 @@ class Watch:
 
     def _started(self, code: Any, _offset: int) -> Any:
         try:
+            if code is STEP_CODE:
+                self._steps_opened += 1
+                self._steps.append(self._steps_opened)
+                return None  # the planner's step: asked about again at every step
             key = self._watched(code)
             if key is None:
                 return sys.monitoring.DISABLE  # other code: the interpreter does not ask about it again
             count = self._entries[key] = self._entries.get(key, 0) + 1
-            if count > MAX_ROWS:
+            step = self._steps[-1] if self._steps else 0
+            first_in_step = bool(step) and (key, step) not in self._told_in_step
+            if count > MAX_ROWS and not first_in_step:
                 self._open.append((code, 0))
                 return None
+            if step:
+                self._told_in_step.add((key, step))
             self._n += 1
             self._open.append((code, self._n))
             by: list[list[Any]] = []
@@ -209,8 +232,17 @@ class Watch:
                 return self._open.pop(index)[1]
         return None
 
+    def _step_ended(self, code: Any) -> bool:
+        if code is not STEP_CODE:
+            return False
+        if self._steps:
+            self._steps.pop()
+        return True
+
     def _returned(self, code: Any, _offset: int, value: Any) -> Any:
         try:
+            if self._step_ended(code):
+                return None
             if self._watched(code) is None:
                 return sys.monitoring.DISABLE
             number = self._ended(code)
@@ -230,6 +262,8 @@ class Watch:
 
     def _unwound(self, code: Any, _offset: int, exception: Any) -> Any:
         try:
+            if self._step_ended(code):
+                return None
             if self._watched(code) is None:
                 return None
             number = self._ended(code)

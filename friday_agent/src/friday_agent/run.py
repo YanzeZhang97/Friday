@@ -165,6 +165,7 @@ def run_episode(
     on_planner_note: Callable[[dict[str, Any]], None] | None = None,
     shared_functions: Sequence[tuple[str, int]] | None = None,
     on_shared_call: Callable[[dict[str, Any]], None] | None = None,
+    handed: str | None = None,
 ) -> EpisodeReport:
     """Run one program for one episode on ``adapter``; see the module documentation.
 
@@ -176,6 +177,13 @@ def run_episode(
     (a registered fault of an interface is told by it which skill executes:
     :mod:`friday_agent.interface_fault`); what it raises is the host's and
     does not end the episode, and the record is the same with and without it.
+
+    ``handed`` (framework 1.0.1): what the Host hands the planner at the start
+    of this run beside the program, as its JSON text
+    (:func:`friday_agent.isolation.planner.with_handed`): the counts of its
+    claims and the evidence of its steps from the runs on record. The program
+    source and the bundle hash are what they are without it; the planner's
+    ``start`` row names it by its SHA-256. None: nothing is handed.
 
     ``shared_functions`` (framework 0.44.0; the user's decision of 2026-12-06,
     PROJECT.md D114) asks for the host's passive record of the program's calls
@@ -266,6 +274,7 @@ def run_episode(
             on_planner_note=on_planner_note,
             shared_functions=shared_functions,
             on_shared_call=on_shared_call,
+            handed=handed,
         )
     finally:
         adapter.bind_monitor_host(None)
@@ -294,6 +303,7 @@ def _run_with_workers(
     on_planner_note: Callable[[dict[str, Any]], None] | None = None,
     shared_functions: Sequence[tuple[str, int]] | None = None,
     on_shared_call: Callable[[dict[str, Any]], None] | None = None,
+    handed: str | None = None,
 ) -> EpisodeReport:
     failures_before = len(adapter.host_failures)
     if before_reset is not None:
@@ -321,6 +331,7 @@ def _run_with_workers(
                 on_planner_note=on_planner_note,
                 shared_functions=shared_functions,
                 on_shared_call=on_shared_call,
+                handed=handed,
             )
     except BaseException:
         # An interrupt, or a failure of the entry that it did not account for: whoever
@@ -405,6 +416,7 @@ def _run_open_episode(
     on_planner_note: Callable[[dict[str, Any]], None] | None = None,
     shared_functions: Sequence[tuple[str, int]] | None = None,
     on_shared_call: Callable[[dict[str, Any]], None] | None = None,
+    handed: str | None = None,
 ) -> EpisodeReport:
     program: ProgramExecutionResult | None = None
     outcome: ProgramOutcome | None = None
@@ -469,6 +481,7 @@ def _run_open_episode(
                     planner=planner,
                     on_note=noted,
                     **({"shared": shared_functions, "on_shared": shared} if shared_functions is not None else {}),
+                    **({"handed": handed} if handed is not None else {}),
                 )
                 program = outcome.result
                 if outcome.ending == "timeout":

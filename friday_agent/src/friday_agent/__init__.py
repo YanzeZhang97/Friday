@@ -2244,8 +2244,1475 @@ were, to the byte, and so is what a Proposer and a Curator are told in such a
 cycle. No scoring, no evaluator, no verdict and no rule by which a candidate
 is verified changed.
 
+Version 0.48.0 (2026-12-10) gives an experiment a campaign of its own, on the
+GCP host and the branch ``dev/gcp-harness``, after the user's instruction of
+that day (PROJECT.md D125): "Please prepare Friday for one continuous run of
+18 distinct LIBERO-90 tasks. ... Give the experiment its own configuration and
+ledger. ... Choose the implementation that lets a new experiment use its own
+registration, name, run root and ledger, independently of W0 round 35 and the
+`pilot-35` account. Preserve the historical W0 registrations and records.
+Make the campaign-wide token ceiling, episode ceiling and time window
+independently optional. For the proposed 18-task experiment, I intend to
+leave all three unset and use task completion as the stopping rule. Continue
+to record actual tokens, episodes and elapsed time by task and for the
+campaign as a whole. Keep the current per-task rules ... Keep the evaluator
+and role-access boundaries as registered."
+
+Until 0.47.0 every entry point loaded one file, the approved W0
+configuration, and a ledger could only be a ledger of it: a new experiment
+was a further round of W0 with an account W0 named (round 35, ``pilot-35``),
+on a ledger in which the rounds before it were entered as not run.
+
+- **A campaign of its own**
+  (:func:`friday_agent.campaign.own_campaign`, ``schema_version: 2``). Its
+  file holds its name, ``terms_of: w0-first-drawer``, its three limits
+  (``tokens``, ``episodes``, ``hours``: each a number, or ``null`` for none)
+  and where it is recorded, and nothing else. The model and the roles, the
+  access route, what a monitor may use, the bounds of a search and the limits
+  of an episode are the approved W0 values, taken from the code when the file
+  is read: they are not written again and cannot differ
+  (:func:`friday_agent.campaign.validate_campaign`). It names no round, no
+  account, no rehearsal, no amendment and no stage. The approved W0 file is
+  read and checked as it was.
+- **Its ledger** (:mod:`friday_agent.ledger`) is opened under its own name,
+  with its limits in the first line; a ledger of W0 is not a ledger of it,
+  and the other way round. ``campaign_authorized`` is the operator's entry of
+  the user's authorization, made once, before which nothing starts;
+  ``campaign_start`` is written at the first session or episode after it;
+  every episode is one entry (``development_reset``, or ``check_reset`` for a
+  check of a frozen bundle), and a reset in which no program of a role runs
+  (a look at a start) is recorded by itself (``collection_reset``) and is no
+  episode of a ceiling, as it was none of a round's; ``campaign_closed`` is
+  its end, after which nothing starts. A limit that is ``None`` refuses nothing. A token ceiling
+  binds as the allowance always did; a ceiling of episodes refuses the next
+  episode (``campaign_episodes_used_up``); a window refuses everything after
+  its end (``campaign_window_over``). What was used is counted whatever the
+  limits are (:meth:`friday_agent.ledger.UsageLedger.usage_between`).
+- **A registration names its campaign** (``campaign_configuration``: the
+  file, its digest, the name, the limits). A sequence that names one opens
+  the ledger with it, registers every cycle with it, and its cycles read it
+  from their registration (:func:`friday_agent.cycle_core.load_named_campaign`);
+  a file that was edited since, or another campaign's, is refused. Such a
+  sequence names no account (``ledger_account: null``) and is registered by
+  whom its registration says. A registration without the term means the
+  approved W0 file, as before.
+- **A sequence may have up to 26 tasks** (:data:`friday_agent.sequence.TASK_LETTERS`;
+  the tag of a ninth task could not be written before). The first eight
+  letters are what they were. A sequence refuses a number of tasks beyond the
+  letters or beyond the distinct instructions of its pool when it is opened.
+- **The boundary after a task of such a sequence** records the outcome of the
+  task by a fixed rule (:func:`friday_agent.sequence.task_outcome`:
+  ``unresolved`` when no version of its program was frozen, or when the
+  program that runs at the close fails the host's check from the ordinary
+  start; the task counts all the same), the identity of the library before
+  and after, what the ledger holds of the task (sessions and tokens by role,
+  episodes, elapsed time; the session that chose the task included) and what
+  the campaign has used so far. **The boundary after the last task closes the
+  campaign**: the sequence records it, the ledger gets ``campaign_closed``,
+  no choice of a further task is due, and no session or episode starts.
+
+Nothing a role is told changed: every text of every harness version is what
+it was, and so are the per-task rules (the Actor's revisions, the Proposer's
+questions and trials, the Curator's candidates and its verification, the
+limits of an episode), the evaluator and the scoring. A sequence registered
+without ``campaign_configuration`` is driven and recorded as under 0.47.0.
+
+Version 0.49.0 (2026-12-10) makes the number of tasks of a sequence a matter
+of its pool, lets a Curator keep the library as it was once the runs of its
+verification are back, and tells the choice of the next task in words that
+hold after any number of tasks. The user's decision of 2026-12-10
+(PROJECT.md D126) on the review of 0.48.0, which is frozen as it was
+accepted. Each of the three is behind a term of the registration: a sequence
+or a cycle that does not name it is driven and told as under 0.48.0.
+
+- **What the tasks of a sequence are counted by** (``task_counting``;
+  :data:`friday_agent.sequence.COUNTING_RULES`). ``distinct_instructions`` is
+  the rule every sequence had: an instruction that several tasks of the pool
+  share counts once, and the task that stands for it is drawn by the
+  registered seed of the scene. ``task_ids`` counts every task of the pool:
+  the same instruction in another scene is another task, the first task is
+  drawn uniformly from the task IDs, and the session that chooses is told
+  every task that is left. The registration says the rule, how many tasks
+  were asked for and how many the pool has under the rule
+  (:func:`friday_agent.sequence.counting`); a sequence that asks for more is
+  refused when it is opened (:func:`friday_agent.sequence.count_refusal`).
+  When one task is left the host takes it by rule and opens no session.
+- **The tags of the cycles set no limit** (:func:`friday_agent.sequence.tag_suffix`):
+  the first 26 tasks keep the letters they had, and the tasks after them have
+  two letters and more (27 is ``aa``).
+- **The choice of the next task** is told to consider all of the work so far
+  in the place of "With two tasks learned, consider both"
+  (:data:`friday_agent.sequence.CHOICE_CONSIDER_NEW`); the preference, in the
+  user's words, is as it was.
+- **Keeping the library after a verification** (``keep_after_verification``;
+  :mod:`friday_agent.kept_back`). The hand-over that states the outcome of a
+  round's verification may say ``retain`` with any outcome but ``defect``.
+  Until now such a hand-over was refused, and a candidate whose check had
+  failed could only be released with the evidence ``check_failed``. The
+  library then stays at the version it had; the host records what the
+  matched runs show of the item as for a released package, and keeps with
+  each candidate of the round the package as it was tested, the check that
+  failed and the Curator's reason and, where the records support one, the
+  narrower scope it recorded. A candidate that was kept back names no code of
+  the library: no session that prepares a task is given it, and a later
+  session of the Curator reads it in ``frontier.md``. Without ``retain`` a
+  round closes as it did, and a candidate that was not verified actively is
+  offered as before.
+- **Beside the outcome of a task** the boundary of a campaign of its own now
+  tells the challenges that are open and what the evaluator answered about
+  the valid runs of the program that runs at the close
+  (:meth:`friday_agent.cycle_five_host.FiveCore.beside_the_outcome`). The
+  rule of the outcome is the one of 0.48.0.
+
+The texts of the Actor and of the Proposer are what they were. A Curator is
+told the new option, and a session that chooses is told the new sentence,
+only where the registration names the term; the per-task rules, the limits of
+an episode, the evaluator and the scoring are unchanged.
+
+Version 0.50.0 (2026-12-10) lets the Curator say, with the one repair of a
+round, that the library is kept as it was if the repair still fails. The
+user's instruction of 2026-12-10 (PROJECT.md D127), given with the acceptance
+of 0.49.0, which is frozen as it was accepted: "Let the Curator state at
+submission time, 'If this repair still fails verification, retain the prior
+library.' When the Curator chooses that option and the result is explicitly
+`check_failed`, honor it. Preserve the candidate, repair, run IDs, evidence
+and reason in the host record, and give the next Actor the prior library
+unchanged. Keep `undetermined` distinct from failure. This decision should
+take no additional Curator session." It is behind a term of the registration
+(``keep_if_repair_fails``, which goes with ``keep_after_verification``;
+:mod:`friday_agent.repair_fallback`): a sequence or a cycle that does not
+name it is driven and told as under 0.49.0.
+
+- **What stood.** With the outcome ``defect`` a Curator makes the one repair
+  of the round, and the runs of a repair are made after its session and are
+  not returned to it. A repaired candidate whose check failed again was
+  offered with the evidence ``check_failed`` (or the second item of the
+  ranking was verified); the option of 0.49.0 goes with every outcome but
+  ``defect``.
+- **The word.** The hand-over that states ``defect`` and makes the repair may
+  carry ``"if_repair_fails": {"decision": "retain", "why", "scope",
+  "records"}``. The host checks it like ``kept_back`` and keeps it with the
+  hand-over, beside the package as it was tested before the repair
+  (``repair_fallback_recorded``). The repair and its runs are made as before.
+- **The close of the round** reads the runs of the repair by the rule that
+  reads every run of a verification
+  (:func:`friday_agent.cycle_five.task_evidence`), with no session. When the
+  record of the item in some task is ``check_failed``, the round is closed
+  with the library as it was, in the form a ``retain`` after the runs closes
+  one: no version is made, every candidate of the package as it was tested
+  after the repair is kept on the frontier with its code, the check that
+  failed with its runs (the copy's run before the repair among them), the
+  Curator's reason and scope, and, new here, the repair: its kind, the package
+  before and after it or the copy before and after it, and the runs before
+  and after it. The second item of the ranking is not verified. When no task
+  is ``check_failed`` the word does not apply and the round closes by the
+  registered rule as it did. That is so for a repair that held and for runs
+  that do not tell: ``replacement_undetermined`` is no failed check and is
+  not read as one. What was read, and whether the word applied, is on record
+  either way (``repair_fallback_read``; the round's settled record; the
+  boundary after the task).
+- **Which tasks are read.** A change of the code of the item is run again
+  in every task of the item, and every task is read. The repair of one
+  task's adapter is run again in that task alone, and that task's record is
+  the one read: a check that failed in another task before the repair was
+  not run again, is told beside the reading and is no result of the repair.
+- **The next task** is given what the cycle closed with: the version the
+  library had before the round, unchanged, and nothing of the candidate.
+  What the hand-over meant to share of a task's own skills was shared
+  nowhere and is not entered as a decision.
+- **A repair that was asked for and not made.** A hand-over that changes the
+  documentation of its package alone and names the adapter of a task is, by
+  the rule of the fourth version of the cycle's harness, a change of
+  documentation and no repair, and nothing is run after it. That rule is not
+  changed. The word said with such a hand-over is read on the host's record
+  of the item in that task all the same: ``check_failed`` keeps the library,
+  and the record says that no repair is on record as made
+  (``repair.made: false``).
+
+A Curator is told the option after what it is told of the repair, in a session
+that is returned the results of its checks while the repair is still to make,
+and nowhere else. The texts of the Actor and of the Proposer, the repair and
+its runs, the per-task rules, the limits of an episode, the evaluator and the
+scoring are unchanged, and no session is added.
+
+Version 0.51.0 (2026-12-10) corrects how a hand-over that follows the runs of
+a round is read, and how a refused hand-over of the Curator or of the Proposer
+is corrected. The first task of the campaign of five that Round 41 began on
+0.50.0 showed both: its Curator was returned the results of its check in ten
+sessions, each ranked the candidates of its round by the IDs the frontier
+showed for them, each was refused with a list of allowed names that held none,
+none was told why the one before it was refused, and the host released the
+candidate by its rule for results that were not returned. The user's
+instruction of 2026-12-10 (PROJECT.md D128): "Fix both the normal return and
+the correction path. The ranking was frozen before verification. Prefer having
+the host carry it forward so the Curator can focus on what the evidence
+supports and what to do with the candidate. If the form still requires the
+ranking, a library ID and a name that uniquely identify the same candidate in
+the same position should agree. A changed order or ambiguous identity should
+still be refused. When a submission genuinely needs correction, the next
+eligible session must receive the refused submission, the specific reason, and
+the relevant values from its own frozen hand-over. Keep the existing
+correction limits. Check the Proposer path too if it uses the same routing."
+It is behind a term of the registration (``carry_forward``, in a cycle of the
+fifth version of the cycle's harness; :mod:`friday_agent.carried_forward`): a
+sequence or a cycle that does not name it is driven, told and checked as under
+0.50.0.
+
+- **The host carries the round forward.** A hand-over after the first of a
+  round may leave ``candidates``, ``ranking``, ``why_first`` and
+  ``would_change`` out, and the host takes each as the first hand-over froze
+  it (:func:`friday_agent.carried_forward.read`; ``round_carried_forward``).
+  A ranking that is given is the frozen one when every place names the item
+  the first hand-over ranked there, by its name or by its ID. Another order,
+  another length, a word that names no item of the ranking and a word that
+  names two are refused, and the refusal tells the frozen ranking with both
+  words of each item and what differs. What a hand-over may add to the
+  candidates is what it could before, and a candidate with code that is added
+  after the runs is refused by its name. The Curator is told so where its
+  task speaks of the runs that come back.
+- **A refused hand-over is corrected by the role's next session.** Where the
+  fixed rule calls the Curator or the Proposer again on the trigger of the
+  session that was refused last, the step names that session (``corrects``;
+  :meth:`friday_agent.cycle_core.Core.correction_named`). The session is
+  prepared as a correction always was: with what was handed over, with the
+  refusals as texts about its files and, for a Curator that is returned
+  results, with the hand-over that froze the round; a Proposer is given its
+  refused proposal for reading (``previous/proposal.json``).
+- **The limits** are what they were. A correcting session is a session of
+  its role, counted among the sessions the registration gives the role, and
+  entered on the estimate registered for a correction.
+
+The first hand-over of a round, what a round froze, the rule by which a
+candidate enters the library, the rule for results that are not returned, the
+per-task rules, the limits of an episode, the evaluator and the scoring are
+unchanged.
+
+Version 0.51.1 (2026-12-11) is an operational correction of the role launcher
+and changes nothing a role is told, nothing that is checked, run or scored.
+The client keeps, beside the transcript of a session
+(``projects/<folder>/<session id>.jsonl`` in the configuration directory that
+every role session shares), a folder of the same name: the output of a tool
+that was too large for the conversation, and what it kept when a session
+summarized itself. The launcher took the transcript to the host and left that
+folder, so a later session of any role started beside it (found in the first
+GCP campaign, 2026-12-10/11; the operator moved the folders by hand at each
+stop of the driver and found no session that had read one). The user,
+2026-12-11: "The previously discussed session-isolation cleanup is approved.
+Archive the client's leftover side folder alongside its transcript and verify
+that the next role session cannot read it. Keep this operational change
+separate from the research changes."
+
+- **The folder goes to the host with the transcript**
+  (:func:`friday_agent.roles.take_side_files`): to
+  ``sessions/<ledger id>/client-side-files`` of the host's record, mode 0700,
+  with what it held in the ledger's record of the session
+  (``client_side_files``). A link under that name is removed and not
+  followed. An interrupted session's transcript and folder are taken too.
+- **No session starts beside what an earlier one left**
+  (:func:`friday_agent.roles.sweep_projects`): whatever lies below
+  ``projects/`` when a session is about to start is moved, as it is, to
+  ``sessions/found-before-a-session/`` of the host's record and told
+  (``found_before_the_session``); nothing is deleted. It is moved only when
+  no other session is running in that configuration directory
+  (:class:`friday_agent.roles.SessionsLock`, a lock file beside the directory
+  that no sandbox binds); otherwise it is left and told.
+- **The probe of the role sandbox looks for it**
+  (``see_files_of_an_earlier_session``, one more of
+  :data:`friday_agent.roles.ROLE_SANDBOX_CHECKS`): it plants an earlier
+  session as the client leaves one, lets the launcher take it as at the end
+  of a session, and looks below ``projects/`` from inside the sandbox of the
+  next.
+
+Version 0.52.0 (2026-12-11) is the second version of what a Proposer is given
+(``proposer_harness: 2`` of a registration; a sequence that does not name it
+is told, checked and set up as before). The user, 2026-12-11: "Give the
+Proposer enough history to decide what is worth testing next. Start with the
+three unanswered questions in the latest campaign. For each, check what the
+Proposer requested, what the interface could express, what the host
+attempted, and what the records establish about feasibility. Give the
+Proposer an accurate account of the scene operations available to it. At
+each Proposer session, make the question history from the current campaign
+up to that point available in its read-only workspace. ... It can then
+choose a native start, a changed initial scene, an intervention during
+execution, or stop. It also decides whether a control would help."
+
+What the first GCP campaign showed. Its unanswered questions, and the
+proposals that were refused before them, were stopped by the host's own
+rules of placement and not by the scenes: a place beside a thing was a
+distance between two centres whatever the size of either; the centre of a
+fixture was the origin of its model, which need not be the middle of the
+surface a thing is set on; and a thing could be set only inside the box
+around the places the movable things themselves start at. The session was
+told one sentence, and a later session of the same task, told nothing of
+it, asked for the same scene again. Its Proposers also wrote down what they
+could not ask for: a turn, a distance of their choosing, a change while the
+code runs.
+
+- **The history of the campaign's questions**
+  (:mod:`friday_agent.question_history`;
+  :meth:`friday_agent.cycle_five_host.FiveCore.question_history`): every
+  Proposer session finds ``history/questions.md`` and
+  ``history/questions.json`` in its workspace, with every question put
+  before it, those of the earlier tasks first. For each: its words, the
+  scene or the change that was asked for, what the host set up, the
+  version of the code it was put to, each run with its version, outcome
+  and verdicts, and what a later version did from the same scene. A run
+  stays with the version that made it. A scene that was not set up, a
+  change whose moment never came and a run that ended before the behaviour
+  in question are told as what they are, and that behaviour as untested.
+  The host assembles it from records the cycles already keep and judges
+  nothing in it. What a fresh Actor is given does not change.
+- **A proposal says what it rests on** (``basis``: what earlier trials
+  established, what the code that runs now has been seen doing, what is
+  uncertain; :func:`friday_agent.cycle_five.basis_refusals`). Its form is
+  checked; what it says is the session's.
+- **A placement is realised by the outline of a thing, and the Proposer is
+  told how** (:data:`friday_agent.cycle_five.SCENES_SECTION_2`,
+  :func:`friday_agent.cycle_five.realise_placed`; the host's adapter does
+  the placing, ``deploy/host/scene_world_pool.py``): a gap between the
+  thing and what it would first meet, `on` a named surface of a fixture or
+  over a thing's centre of mass, a turn about the vertical, and the part
+  of the table that holds every thing and fixture of the task. A placement
+  may name its gap (``gap_cm``) and a turn (``turn_deg``); it still gives
+  no coordinate and is given none.
+- **A scene that is not set up is told with what did not hold**
+  (:func:`friday_agent.cycle_five.refusal_account`): which of the checks
+  the Proposer was told, at how many of the places tried. This sets aside
+  one sentence of 0.43.0 ("tells one sentence when it cannot"); the places
+  and the numbers stay in the host's record.
+- **One change during an episode** (``during`` of a trial;
+  :data:`friday_agent.cycle_five.DURING_SECTION`,
+  :func:`friday_agent.cycle_five.during_spec`): a thing shifted when the
+  hand comes near a thing, when another thing has been lifted, or when the
+  hand has travelled a distance; or a carried thing set down. It is
+  registered with the case of the trial as a perturbation of
+  :mod:`friday_agent.perturbation`, which the simulator's gate already
+  applies and the evaluator already takes apart from the robot's handling.
+  The program is told nothing. When the moment never comes, the trial's
+  prediction is not read and its question stays open
+  (:meth:`friday_agent.cycle_core.Core.read_trial`). A paired test takes
+  none: its two scenes are compared by a look before anything runs.
+
+Whether a control helps, and whether a start as it is, a changed scene, a
+change during the episode or a stop is worth a run, are the session's to
+decide; no rule reads task order, a first attempt or a count of reuse.
+
+Version 0.53.0 (2026-12-11) is about the two forms a shared skill may take
+(``whole_skills: true`` of a registration; a sequence that does not name it
+is told, checked and recorded as before), and corrects one reading of a
+program for every cycle. The user, 2026-12-11: "Support both complete
+planner skills and reusable Python functions. ... Let the Curator choose
+which tasks and skills to compare. Have it consider whether two tasks can
+share a complete skill, including candidate generation, checkable
+preconditions, predicted effects, execution, and outcome checks. Let it
+decide what belongs in the shared entry and what each caller should supply
+as observations, bindings, parameters, or goal dependencies. For a
+plausible complete skill, support registering the same frozen declaration
+and implementation in two isolated source-task copies. Compare each copy
+with its original on matched starts where the original completed the task
+with both quality principles met. Report what the caller delegated, whether
+the planner selected the entry, whether it executed, what evidence supports
+its predicted effects, and whether task quality was preserved. Identify
+when an effect is confirmed by the program's own check. If the evidence
+supports a smaller shared responsibility, let the Curator extract that
+function and state its scope. Both forms can coexist. Record later
+autonomous uptake separately".
+
+What stood before, and what the first GCP campaign showed. The path existed
+in every part: a candidate may be an entry of the catalog, which a task
+registers by its name with the goal dependencies that are its own
+(:func:`friday_agent.skill_package.expand_declaration`), or a function; the
+first item of a ranking is verified in copies of the parts of the tasks the
+Curator names, each copy with the one frozen implementation
+(:mod:`friday_agent.adapter_record`); a copy is run beside its task's own
+program from starts that program completed with both principles met; and
+what a fresh Actor takes is recorded by itself. In that campaign each
+Curator put functions and ideas forward and gave its reason for keeping its
+own task's skills whole in their task; none was asked to set two tasks'
+skills side by side. And a verification in an earlier task could not have
+been asked for: its frozen program was read as taking every name of the
+library, so no run of it counted once the library had changed.
+
+- **A text that spells a name is no use of it**
+  (:func:`friday_agent.library.identifiers_in`,
+  :func:`friday_agent.library.may_take`), for every cycle. A program takes
+  every name of the library when it holds, as an identifier, a name through
+  which code reaches names it does not write out
+  (:data:`friday_agent.library.DYNAMIC_NAMES`). 0.44.0 read the texts of a
+  program as well, and one of those names is an everyday word that a
+  program may use as a key. Such a program was read as depending on every
+  entry, every later version of the library stood as a change behind it,
+  and its earlier runs made no start eligible. A text that spells a name
+  of the package still takes that name.
+- **The Curator compares skills of two tasks part by part**
+  (:data:`friday_agent.skill_account.WHOLE`,
+  :func:`friday_agent.skill_account.refusals`). Where the frozen parts of
+  two or more tasks are given, the first hand-over of a round holds at
+  least one comparison of one skill of each of two tasks, by the five
+  parts of a skill, with what one entry would hold, what each caller would
+  still supply (observations, bindings, parameters, goal dependencies), and
+  a decision: a complete skill is put forward, a smaller part is, or the
+  code stays in its tasks. Which tasks and skills, and the decision, are
+  the session's; the host checks the form and that a decision names a
+  candidate of the form it says: a complete skill that is put forward is
+  an entry of the catalog of the package, a declaration with its
+  implementation that a task registers as one. The comparison is kept with
+  the round and with the frontier, where later Curators read it.
+- **One account of the item that was verified**
+  (:func:`friday_agent.skill_account.account`;
+  :meth:`friday_agent.cycle_curation.Curation.skill_accounts`), for each
+  task with a copy or a matched run, made by the host from records it
+  already keeps: what the copy handed to the item and what it still
+  supplies, whether the planner chose the entry and executed it, what the
+  planner found of each predicted effect, and what the host's evaluator
+  answered about the copy's run beside the run of the task's own program
+  from the same start. What the planner finds of an effect is told as the
+  program's own check; the evaluator's answers are told apart, and joined
+  to an effect in one case alone (an effect the copy's declaration says
+  its goal rests on, in a run the evaluator found completed). Quality is
+  read at the starts the task's own program completed with both principles
+  met. The Curator is given the account when the runs come back
+  (``verification/account.md``); the host records it at the close of the
+  round and keeps its counts with the evidence of the item on the frontier.
+  It adds no run and no judgment: whether a copy relied on the item stays
+  the Curator's reading.
+
+The session that chooses the next task and a fresh Actor are given neither
+the comparisons nor the account (:func:`friday_agent.cycle_four.frontier_text`
+tells them where the preparation of a Curator asks for them, and to no
+other reader): what an Actor is offered, and what it then registers or
+calls of its own accord (``reuse.json``, the uses on the frontier), are
+recorded where they were.
+
+Version 0.54.0 (2026-12-11) is about what the session that prepares a task
+starts from (:mod:`friday_agent.actor_start`), behind two registered terms
+(``actor_harness: 11``; ``actor_starter: 1``). A sequence that names
+neither is told and checked as before. The user, 2026-12-11: "Help the
+Actor reach its first quality-passing program sooner. Use the existing logs
+to identify four points where timestamps are available: when the Actor
+started, first wrote task code, submitted its first accepted program, and
+first completed an episode with both quality principles met. Find where it
+spent time and what work recurred across tasks. The UIC note ... proposes
+an editable four-file scaffold and an optional generic pick-and-place
+implementation. Decide what to supply based on what you find. Keep supplied
+code identifiable and separate from the learned library, which starts at
+`L0`. Report time to first accepted submission and time to first
+quality-passing program separately. A live run will be needed to establish
+whether either improves."
+
+What the first GCP campaign showed. In each task the first hand-over of the
+Actor was taken, and the first episode of that program completed the task
+with both principles met: the time to the first accepted submission and
+the time to the first quality-passing program differ by one run of the
+host. No time went to a refused hand-over or to a revision. Nearly all of
+it lay between the last file the session read and the first file it wrote,
+which was a whole program; the rest followed within minutes. And the first
+programs define many functions under the same names, each written anew: a
+fresh Actor is given nothing of an earlier task but the library. (The
+times are the operator's report, ``deploy/operator/actor_times.py``.)
+
+- **A draft to edit** (version 11 of the Actor's harness). The ``out`` of
+  the session that prepares a task holds the four files of a hand-over:
+  the skeleton of the neutral examples, as it is. The task says so, says
+  that a file may be written in parts and changed again, and says that a
+  hand-over whose ``program.py`` is still the draft is not taken: the host
+  refuses it as no submission before anything else is checked, so an
+  untouched draft is never an accepted hand-over. The session that
+  corrects a refused hand-over is given that hand-over, as before, and is
+  told that the session before it had the draft. A revision and an
+  adaptation are told what version 10 tells them, to the byte: they always
+  began from the files that ran.
+- **A starter of the operator's** (``actor_starter``; with version 11
+  only). ``starter/`` in the workspace of the session that prepares a
+  task, and of its correction: functions for taking one thing from above
+  and setting it down, every motion a path the planner that checks
+  collisions issued or validated, the release by the checked release of
+  the public tools; written for no task, with nothing chosen on one. It is
+  no part of the library: it is not in ``package/``, in no version of the
+  library and on no frontier, and nothing of it runs unless a session
+  copies it into its ``program.py``. The cycle's harness holds it by its
+  digest. No function of it has run on the simulator; its README says so
+  to the session.
+- **Where code came from is on record** (``starter_recorded``;
+  :func:`friday_agent.actor_start.taken`). For the first program of a
+  task, for every revision of it, and for the code a Curator puts forward
+  for the library, the host reads which functions are the starter's as
+  they were given (under whatever name) and which bear a name of the
+  starter and differ. What a library holds of the operator's is thereby
+  told apart from what was learned; a function that was renamed and
+  changed is not found, and the record says by which rule it reads.
+
+Whether either shortens the way to a first quality-passing program is not
+shown by anything here: that takes sessions of the model. The two are
+terms of their own so that a run can tell them apart, and the starter is
+named by no default: with it, a later Actor may take from the operator
+what it would otherwise take from the library, which changes what a
+campaign shows about transfer.
+
+Version 0.55.0 (2026-12-12) is about campaigns that run side by side on one
+list of tasks from several suites, and about a frozen bundle that is checked
+on another benchmark. The user, 2026-12-12: "Run a five-task experiment
+comparing training cost on LIBERO and direct transfer to SafeLIBERO for
+three arms ... Use one shared five-task list. All IDs are zero-based. Only
+the first row fixes the training order. The remaining four rows form an
+unordered pool. After each task, each Friday arm's Curator ... choose the
+next task from their own remaining pool, using only that arm's learning
+history. ... libero_10 / 4 and libero_goal / 4 must remain distinct
+throughout registration, execution, and reporting. ... Keep each arm's
+code, writable workspace, model-client session directory, learned skills,
+and run records separate. ... Queue only GPU episodes, and only when GPU
+capacity requires it." A sequence that names none of the new terms is told
+and checked as before, and its registration reads as it did.
+
+- **Two more suites, and a pool of several**
+  (:data:`friday_agent.libero_episode.POOLS`). ``libero_10`` and
+  ``libero_goal`` of the pinned release are pools, set up as the release
+  sets them up. Their tasks have the numbers the benchmark's own list
+  gives them, read from the checkout as text, which is not the order of
+  the names of their definition files. A registration may name several
+  suites joined by ``+``. A task of such a pool has a number of its own in
+  the pool that says its suite (:func:`friday_agent.libero_episode.pool_id`:
+  1000 times the place of the suite in the name, plus the benchmark's
+  number there), and its record names the suite and that number beside
+  it: ``libero_10`` / 4 is 1004 (``t1004``, plan ``l10-04``) and
+  ``libero_goal`` / 4 is 2004 (``t2004``, plan ``lgo-04``), in the
+  registration, the sheet, the cycle and every run. A suite whose
+  definition files name no scene sets its tasks in one scene, named by the
+  suite.
+- **A list of tasks** (``task_list``; :func:`friday_agent.sequence.listed_tasks`).
+  A registration may name the tasks the sequence has and which is first.
+  The first task is then that one and nothing is drawn; a session that
+  chooses the next task is given the listed tasks that are left and no
+  other task of the pool; the last one is taken by rule, as before. It
+  goes with counting by task ID and with as many tasks as are listed.
+- **Sessions of one campaign beside a shared login**
+  (:func:`friday_agent.roles.login_directory`). Campaigns that run at the
+  same time use one subscription login. The configuration directory a
+  campaign is given may be a directory of its own that names the login
+  directory in one file; a session's sandbox then binds the login
+  directory as the client's and the campaign's own ``projects/`` over the
+  one there. No session sees, moves or starts beside a transcript of
+  another campaign, and each campaign has a lock of its own.
+- **SafeLIBERO** (:data:`friday_agent.libero_episode.SAFELIBERO_SUITES`).
+  Where the environment names the release, every task of it at each of its
+  two levels has a plan that starts from a saved initial state, so that a
+  frozen bundle is checked on it by the command that checks one on another
+  seed (``development check --plan ... --seed N``). Nothing is developed
+  on it and no role is given anything of it. The package the episode's
+  process imports, the two levels as suites and the record of the
+  obstacle are the host's (``deploy/safelibero``).
+- **The services of a campaign.** The script of a batch of runs asks the
+  ports the operator's file ``service-ports`` names, where there is one,
+  so that campaigns with services of their own do not wait on each other.
+
+Version 0.56.0 (2026-12-14) is about two things the five-task experiment
+could not show. The user, 2026-12-14: "The Curator can compare actions
+across tasks. The gap is what brings an earlier decision back for
+consideration. An action can receive a local-only decision in one task. A
+later task can then demonstrate a similar effect under a different action
+name, while the earlier decision receives no new evidence under its
+original task and action name. ... Leave candidate discovery to the
+Curator. Do not supply a candidate name, a task pair, or a desired
+conclusion." And: "The current records can show that shared code ran or
+that a replacement preserved episode quality. Either can happen when a
+local action calls a shared helper. A shared action can also appear in a
+plan even though the episode stops before execution reaches it. These
+cases need separate accounting." A cycle that does not name the new term
+is told and checked as before; the account changes nothing of a cycle.
+
+- **What another task's own skill showed brings a decision back**
+  (``evidence_across_tasks``; :mod:`friday_agent.across_tasks`). A decision
+  of a Curator about a skill of a task's own was open again only on runs of
+  that skill, under its task and its name. With the term a decision keeps
+  what it was made on of the other tasks' own skills, and it awaits a
+  decision again when a skill of another task's own was executed that it
+  was not made on, or one it was made on ended otherwise or ran under a
+  revised part since (``evidence_of_other_tasks``; the trigger
+  ``evidence_of_other_tasks_on_a_decision``). It is a rule of the records:
+  every skill of every other task counts alike, whatever its name and
+  whatever it does. The host compares no two skills and names no pair, no
+  candidate and no conclusion. The Curator answers in the form it has
+  (``considered``): a complete skill, a smaller part, or the decision as it
+  was, given again with why it stands.
+- **A decision that shared something can be given again**
+  (:func:`friday_agent.learning_cycle.considered_refusals`, ``standing``).
+  An item of ``considered`` that shares had to name an entry of the same
+  hand-over, and with ``retain`` it was refused. A decision that shared
+  something in an earlier round names the entry it went into then, so the
+  first real session under the term (2026-12-14, on a copy of the
+  five-task archive) was refused for giving three such decisions again and
+  for one skill of the new task whose knowledge an earlier round had put
+  into the library. In a cycle with the term an item may name an entry the
+  published library holds and the hand-over leaves as it is, by the
+  identity of its code (with ``share_scope``: a skill a claim of scope of
+  the published library is about, which the package still makes word for
+  word). Such an item changes nothing of the package and goes with
+  ``retain``; when a round is closed with the library as it was, it is a
+  decision that stands. The task says so where it lists the skills that
+  await a decision. A value of ``entry`` that is no name is refused where
+  it ended the step with an error. The same rule had refused two sessions
+  of that archive under 0.55.0; a cycle without the term is checked as it
+  was.
+- **The skills of every task side by side** (``local_skills.md`` under the
+  term; :func:`friday_agent.across_tasks.text`). For each skill of a task's
+  own: what its declaration says it does and predicts, its runs by how they
+  ended, the functions of the library entered while the planner executed
+  it, the decision on record with its reason, and which skills of other
+  tasks were recorded since. Every line is copied or counted from what the
+  session is given already.
+- **The account of reuse** (:mod:`friday_agent.reuse_account`; the step
+  ``reuse_account DIR`` of a cycle of the fifth version). Read from the raw
+  records of the runs and from nothing a role or the host concluded, three
+  results that are kept apart. *Component reuse*: which function of the
+  library each task entered, from which of its skills, with the rows of
+  the host's record of calls. *Direct planner reuse*: one frozen skill
+  counts when two tasks registered the same entry with the same
+  implementation digest and in each the planner chose it and execution
+  entered it; for each task the initial state, the frozen identity, the
+  selection and the entry into its ``execute`` are kept. *Effect and
+  quality*: for each execution whether the predicted effect was observed,
+  and whether the episode met the quality criteria, counted apart from the
+  execution; what the records do not hold is ``unknown``. A step the
+  records cannot settle is ``undetermined`` and is counted nowhere. The
+  functions an entry names are entered by the planner's search as well, in
+  an episode that never executes the entry: such an entry is told as one
+  under no step, and is no execution of the skill.
+
+A known cost of the term, told with it: at every new task each earlier
+decision is open again, so the list a Curator answers grows with the
+number of local skills of the campaign.
+
+Version 0.57.0 (2026-12-14) is about that cost. The user, 2026-12-14:
+"Please implement and validate the selective-review policy described in
+`docs/research/curator-selective-reconsideration.md`. ... Give the Curator
+a compact summary of new executions and a searchable archive of earlier
+decisions, including the reasons for those decisions. Ask it to actively
+look for a reusable operation, state check, or planner-selectable action
+that the current library does not yet express. A single observed
+execution, a concrete clue from another task, and a feasible check that
+could disprove the connection are enough to justify a first look. When the
+budget permits, give a plausible new hypothesis that first look. Keep the
+existing verification standard for admitting anything to the library. Let
+the Curator choose the hypothesis and records itself. Keep candidate
+names, task pairs, and previous outcomes out of its instructions. Zero
+nominations is a valid result." A cycle that does not name the new term
+is told and checked as it was under 0.56.0.
+
+- **Which earlier decisions a Curator looks at again is its own choice,
+  by a fixed rule** (``selective_review``, which goes with
+  ``evidence_across_tasks``; :mod:`friday_agent.selective_review`). What a
+  session must answer is what it was before 0.56.0: a skill no decision is
+  about, and a skill whose own runs since its decision show another ending
+  or a revised part. A decision that only another task's execution speaks
+  to awaits nothing (:func:`friday_agent.learning_cycle.local_skills`,
+  ``selective``).
+- **What is new is told once, and the earlier decisions are an archive**
+  (:func:`friday_agent.selective_review.write`): ``local_skills.md`` holds
+  the skills that await a decision; ``decisions/index.md`` one line for
+  each decision on record and ``decisions/<task>.md`` each in full, with
+  its reason and where its code is, by lines; ``decisions/sizes.md`` what
+  there is to read, as an estimate of tokens.
+- **The session raises questions and looks by the rule the task tells**
+  (``reconsideration`` of the hand-over): a question ties earlier
+  decisions to an execution they were not made on and names two findings
+  that lead to different dispositions; high priority before low, then a
+  purpose that has had no look, then the least additional reading; a look
+  is started while its reading fits what is left after 600,000 tokens are
+  kept for the hand-over. A session has file tools only, so it applies the
+  rule itself. The launcher keeps ``balance.md`` in its workspace while it
+  runs (:func:`friday_agent.roles.balance_text`), and the host reads
+  afterwards how the looks went (:func:`friday_agent.selective_review.account`,
+  the step ``reconsideration_recorded``): it counts, and refuses nothing
+  of the order.
+- **A decision is given again only by a completed look that cites an
+  execution new to it** (:func:`friday_agent.selective_review.refusals`,
+  :func:`friday_agent.learning_cycle.considered_refusals`, ``optional``).
+  One that no look names stands as it is and is in the archive again next
+  time. What a decision is made on of the other tasks grows by what its
+  look cited, and by nothing that was only shown
+  (:func:`friday_agent.selective_review.given_again`). In a session after
+  the first of a round, the decisions the first hand-over looked at again
+  await a decision like the others.
+
+Version 0.58.0 (2026-12-14) follows the blind validation of 0.57.0, in
+which the one hand-over was refused by two rules of form that existed
+before and no session corrected it. The user, 2026-12-14: "Let the Curator
+submit conclusions the evidence supports. ... A reference to an existing
+component should count as reuse of that component, and a newly proposed
+planner-selectable skill should still meet the existing verification
+standard. ... One observed execution, a concrete clue from another task,
+and a feasible check that could disprove the connection should be enough
+to open an investigation. Keep the Curator free to choose its own
+hypotheses, including reusable operations, state checks, and
+planner-selectable actions. Zero nominations is a valid outcome. ...
+Please ensure the cited evidence bears on the decision and distinguish a
+supported rejection from an unresolved hypothesis. Relevant code or
+archived traces from both tasks can be sufficient. A worthwhile unresolved
+question should be recoverable by a later Curator. Consider making
+declared preconditions as easy to find in the archive index as predicted
+effects." Three terms, each a switch a sequence carries to every cycle it
+registers; a cycle that names none of them is told and checked as it was
+under 0.57.0. How a question is opened, which question is looked at next
+and what it takes for an entry to be verified are what they were.
+
+- **A sequence carries** ``function_scopes`` **to its cycles**
+  (:data:`friday_agent.sequence.SEQUENCE_ADDENDUM_TERMS`). The term is of
+  0.42.3: a claim of scope may be about a function of the library, read
+  from the record of calls for whether the same code ran. It was a term of
+  a cycle alone, which no campaign registers, so a Curator whose look
+  reassessed a function was refused the claim of scope the look supported.
+- **A comparison may name what the library holds already**
+  (``shared_already``, which goes with ``whole_skills``;
+  :func:`friday_agent.skill_account.refusals`). A comparison of two tasks'
+  skills that decides ``smaller_part`` named a candidate of its own
+  hand-over. With the term it may name instead a component the published
+  library and the handed package both hold, by the ID of the frontier or
+  by its name, that is no complete skill. Nothing is put forward for it.
+  The host keeps the comparison with what its record of calls shows of
+  that component for each of the two skills
+  (:func:`friday_agent.skill_account.held_record`): component reuse, told
+  as ``observed_in_both``, ``observed_in_one`` or ``not_observed``, and as
+  unknown where a skill has no record of calls. Direct planner reuse is
+  read from the records of the runs alone, as before
+  (:mod:`friday_agent.reuse_account`), and a complete skill that is put
+  forward is a candidate of the hand-over, verified as before.
+- **A look settles a question on what it read of every skill the question
+  concerns** (``look_evidence``, which goes with ``selective_review`` and
+  ``function_scopes``; :mod:`friday_agent.look_evidence`). A question names
+  the skill whose execution it is about (``action``), and the runs it is
+  anchored in show the planner executing that skill; a run is new to a
+  decision only when that skill was executed in it, where any run of the
+  decision's own task had counted. A look that says ``holds`` or
+  ``does_not_hold`` names in ``basis``, for the skill of the action and
+  for the skill of each decision it names, lines of a function that
+  skill's declaration names or a file of a run of its task in which it was
+  executed; other code of the same task is nothing of the skill. A side
+  that is not named is refused, and so is a side of which the sessions of
+  the cycle were shown too little, where their streams are on record: of
+  a function, less than half of its lines or fewer than three, and of the
+  files of a run, nothing (:func:`friday_agent.look_evidence.refusals`,
+  :func:`friday_agent.look_evidence.needed`). A run that is cited and was
+  never opened covers no side: the archive of the earlier campaigns shows
+  sessions citing most runs without opening them. What the lines mean
+  stays the Curator's judgment.
+- **A question no look settled is kept**
+  (:func:`friday_agent.look_evidence.keep`; ``questions.json`` beside the
+  versions of the library; the step ``questions_kept``). A look that says
+  ``undetermined``, or was interrupted, says what would settle it
+  (``needs``) and gives no decision again: the decisions it names stand
+  with what they were made on, so the execution that raised the question
+  stays new to them. Such a question, and one of high priority that had no
+  look, is listed for every later session (``decisions/questions.md``, one
+  line for a question, with what was found and what would settle it in the
+  file of the task whose session raised it, so that the list grows by a
+  line) and marked in the index beside the decisions it names; a later
+  question takes it up by its key (``continues``), a look that settles it
+  closes it, and ``withdrawn`` with a reason closes it without a look.
+- **The conditions a declaration states are in the index**
+  (:func:`friday_agent.selective_review.archive`, ``conditions``), beside
+  the effects it predicts, in ``decisions/index.md`` and
+  ``local_skills.md``. ``decisions/sizes.md`` lists the files at the top
+  of the workspace one by one and counts a task's files together, with one
+  file for each task, and the task says that the files at the top grow
+  with every task and that a long one is searched before it is read whole.
+
+The same version answers a question of capacity (the user, 2026-12-14: "We
+are open to raising the limits. ... Define an early-warning threshold and
+the action available to the operator while there is still time to act.").
+What a session may use and how many sessions a task may open are copied
+from the registration of a sequence into the registration of every cycle,
+and nothing could change them once a sequence was registered.
+
+- **An addendum of a sequence may raise them**
+  (:data:`friday_agent.sequence.RAISE_TERM`,
+  :func:`friday_agent.sequence.raise_refusals`,
+  :func:`friday_agent.sequence.raised`): the allowance and the estimate of
+  a kind of session, the wall clock of a role, the sessions a role may open
+  in a task, the returns to the Curator. It raises and never lowers, names
+  nothing of how much evidence a decision takes, and holds for the cycles
+  registered after it and the choices of a next task after it; a cycle
+  that is registered keeps its numbers. Several addenda may raise: each
+  number is the largest one of them names. The operator's
+  ``campaign forecast`` (``deploy/host/forecast.py``), which reads what a
+  campaign used against these numbers, is no part of the framework.
+
+Version 0.59.0 (2026-12-14) is about one service of the host. The user,
+2026-12-14: "Contact-GraspNet is now available on this host ... please
+reuse the running service and verify it through Friday's actual program
+API with one non-evaluation point cloud. Confirm that generate_grasps
+returns valid candidates and select_grasp can select one. Then remove the
+stale unavailability notice for those two tools from the new campaign
+configuration and check the generated Actor-facing api.md. Let each Actor
+decide whether the tool applies to its task. Record availability at launch
+and actual use during training so we can distinguish the two. Keep the
+archived five-task experiment and the 0.58.0 blind Curator check on their
+original tool configuration." Until now an episode built the public API
+without a provider of grasp proposals, whatever ran on the host:
+``generate_grasps`` answered that its backend is not configured, and every
+campaign told its roles so (``tools_unavailable_on_this_host``, framework
+0.32.0). An episode of a host that names no service is built, told and
+recorded as under 0.58.0.
+
+- **A host names the service, and an episode is given its provider**
+  (:data:`friday_agent.libero_episode.GRASP_VARIABLE`,
+  :func:`friday_agent.libero_episode.grasp_url_of`,
+  :func:`friday_agent.libero_episode.real_grasps`,
+  :func:`friday_agent.libero_episode.api_options`). The address has no
+  default. With one, :func:`friday_agent.libero_episode.run_plan` builds
+  ASPIRE's Contact-GraspNet client with its defaults and hands it to the
+  public API under upstream's name of the backend
+  (:data:`friday_agent.libero_episode.GRASP_BACKEND`); ``select_grasp`` is
+  upstream's and asks nothing. Nothing of a task is in it: no object, no
+  strategy, no number.
+- **Availability and use are two records.** The address is among the
+  ``services`` of the run's summary, and the episode is refused while the
+  service is silent (``provider_does_not_answer:grasp``), like the other
+  services: no episode of such a host runs without the tool. Every call is
+  a row of the public record under the provider ``contact_graspnet``, as
+  the calls of the other providers are, and counted in the summary's
+  ``provider_calls``: a run without such a row did not use it.
+- **Whether a program calls it is the Actor's.** No text of the framework
+  says when a grasp proposal applies. What a role is told of the tools a
+  host cannot answer is the campaign's registration, as before; the
+  deployment registers a campaign only when that notice and the host's
+  setting agree (``deploy/host/register.py``), and records the address
+  with the host at registration.
+
+Version 0.59.1 (2026-12-15) is an operational correction of one step of
+the host: how the runs of the recheck of a revised candidate are launched
+(framework 0.37.0; the one repair of a round, framework 0.50.0). No rule
+of the cycle changes: what a role is given, what a hand-over may say, how
+a run is judged and what enters the library are as under 0.59.0.
+
+- **The defect.** The recheck runs the revised candidate, frozen apart,
+  once from each case of the checks that came back. 0.37.0 planned every
+  such run as the launcher's check of a frozen bundle. That check starts
+  from a validation or a spare case and from no other
+  (:func:`friday_agent.development.check_plan`), and the runs of a
+  Curator's checks start from development cases: the first recheck of a
+  campaign with real runs was refused by the launcher before anything
+  ran, and its batch stopped with no run on record. The stand-ins of the
+  acceptance do not go through the launcher and had not met it.
+- **The correction** (:meth:`friday_agent.cycle_core.Core.recheck_how`).
+  A run of the recheck is launched as the run it rechecks was: from a
+  development case, a development episode of the arm that was frozen for
+  the revised candidate, as the retest of a repaired copy has been since
+  0.41.0; from any other case, the check it was. The arm, its label, the
+  case and the bundle that is expected are what they were, and the bundle
+  a run ran is compared with the frozen one when the run is taken.
+- **A recheck that was planned before.** :meth:`friday_agent.cycle_core.Core.batch`
+  gives the runs of such a recheck that did not run the form above, says
+  so once in the record of the cycle (``recheck_launch_corrected``), and
+  keeps the script that was written for them beside the new one. An arm
+  frozen under 0.59.0 runs from the frozen copy of 0.59.0, as every
+  frozen arm runs from the version its record names.
+
+Version 0.59.2 (2026-12-18) changes how long the host takes and nothing
+else. The user (2026-12-17): "make Friday computationally scalable to
+LIBERO-90 and beyond, while preserving the experimental methodology,
+evidence, and decision rules exactly." No rule of the cycle changes: what
+a role is given, what a hand-over may say, how a run is judged, which
+starts are eligible, what the identity of a piece of code is and what
+enters the library are as under 0.59.1, and a step writes what it wrote
+under 0.59.1.
+
+- **What was slow.** By the fifteenth task of a sequence one preparation
+  of a Curator's workspace took 13 minutes and one reading of a
+  hand-over up to 36. Nearly all of it was the same reading done again:
+  one step parsed one file of the library (220 KB) 26,790 times and took
+  the identity of the code of its functions 4,591 times, because every
+  question about a package read and parsed the package anew; and a
+  reading of the eligible starts read the catalog of the cases of every
+  cycle once more for every case of every cycle, so that the cost of one
+  such question grew with the square of what was on record. And what a
+  run shows of a function was read from the whole public record of the
+  run once more for every function asked about: at the ninth task of
+  the second campaign one reading of a hand-over read such records 611
+  times, which was 73 of its 102 seconds once the rest was read once.
+- **A file of a package is read once a process**
+  (:mod:`friday_agent.read_once`, :mod:`friday_agent.library`). What is
+  parsed of a file is kept by the digest of its bytes, and what follows
+  for a package (its functions, the identity of each under each rule of
+  identity and each set of bound names) by the digests of all its files.
+  A package on disk is given again without reading it only while the
+  size, the times and the inode of the directory and of every file in it
+  are what they were, and only after a second reading at least a quarter
+  of a second later found the same; a package that is refused is read
+  again at every call. Nothing is kept between processes and nothing is
+  written. ``FRIDAY_READ_ONCE=0`` reads everything anew, as 0.59.1 did;
+  ``FRIDAY_READ_ONCE=check`` reads anew beside everything that is kept
+  and stops at a difference (:class:`friday_agent.read_once.Stale`).
+- **The rule of identity is the one it was.** The functions of 0.59.1
+  stay in the module under the names ``_identity_anew``,
+  ``_implementation_sha256_anew``, ``_package_functions_anew``,
+  ``_function_sha256_anew``, ``_identifiers_in_anew``, ``_named_in_anew``
+  and ``_may_take_anew``; what is reached by direct and indirect calls,
+  by a name that is only mentioned, by the statements at the top of a
+  file and by the constants a function reads is computed by the same
+  steps over what was parsed once, and the order in which a package or
+  an entry is refused is the same.
+- **One reading of the catalog answers one question**
+  (:meth:`friday_agent.cycle_five_host.Host.eligible_starts`,
+  ``cases_marked``, ``starts_flags``, ``case_runs``,
+  ``missing_evidence``). The state of the cycle is still read anew at
+  every question, so an answer about quality that arrives while a
+  hand-over is read is seen by the next question as before; the states
+  of the cycles of the earlier tasks, which this cycle only reads, are
+  read once a process (``earlier_cycles``), by the same rule as a
+  package.
+- **The record of a run is read once for all the functions asked about**
+  (:func:`friday_agent.cycle_core.function_rows`,
+  :meth:`friday_agent.cycle_core.Core.function_rows_of`). What a run
+  shows of a function is told by
+  :func:`friday_agent.skill_package.function_record`, which is as it
+  was. Of a record it reads the rows of the planner's searches and of
+  the origins of the calls, eight keys of each, and counts the steps of
+  each tool call; that much of a record is kept for the length of the
+  process, and it is given again only while the size, the times and the
+  inode of the file are what they were when it was read. The answer for
+  every function of the source that ran is the same from what is kept
+  as from the whole record in each of the 502 runs the two campaigns
+  had on record on 2026-12-17 (40,207 questions).
+- **The name of a file below a workspace** is made once for the file
+  (:func:`friday_agent.learning_cycle._below`, used where a workspace is
+  closed and where it is searched for what must not be in it).
+
+At the fifteenth task of the campaign of 2026-12-14 three steps were
+replayed from copies of the same records with the sources of 0.59.1 and
+with these, and wrote the same bytes: the preparation of a Curator's
+workspace that took 797 seconds in the campaign took 870 and 186 in the
+replay, the reading of its hand-over that took 380 took 418 and 15, and
+the reading of the third hand-over of that round, which took 1,570, took
+1,804 and 44. What still grows with the number of runs on record grows
+in proportion to it: the digest of the evidence of each run and one
+reading of its record for what it shows of the functions, the digests
+of the files of a workspace and the search of them.
+
+A new version has a new digest of its sources, as every version has: an
+open campaign goes on under it by an addendum of its registrations, an
+arm frozen before runs from the copy of the version it was frozen with,
+and a run made under an earlier version is a run of another bundle where
+the rule asks for the same one (``deploy/CAMPAIGN.md``, "When a campaign
+goes on under a later version").
+
+Version 0.59.3 (2026-12-18) changes how long an episode takes to record
+and how long the host takes to prepare a workspace, and nothing else. The
+user (2026-12-18): "This must remain a performance-only release." No rule
+of the cycle changes, and nothing that is written does: the record of an
+episode, the workspace of a role and the record of its hand-over are, byte
+for byte, what 0.59.2 writes from the same input.
+
+- **What was slow.** In the two campaigns of 2026-12-14 the row of a
+  control step took 158 ms and 179 ms to write on the average of 440,493
+  such rows, which was 72% and 75% of the time of their episodes: the
+  four camera arrays of a step were compressed one after another. And the
+  first preparation of a Curator's workspace in the seventeenth task
+  (213,635 files, 16 GB, 220 runs on record) took 298 seconds under
+  0.59.2: every file was read twice by one thread, the first time from a
+  disk that gives one thread less than half of what it can give, and the
+  public record of every run on record was parsed twice, one run after
+  another.
+- **The arrays of one row are compressed side by side**
+  (:mod:`friday_agent.rows`). Each large array of a row is its own entry
+  of the archive; a writer hands them to four threads of its own, each of
+  which makes of one array the stream :mod:`zipfile` would have made of
+  it, and the archive is written by :mod:`zipfile` as before, entry by
+  entry in the order of the row. :meth:`RowWriter.write` returns when the
+  archive and the line of the row are written, as before, and what an
+  array cannot be written for is raised there, as before. Whatever stops
+  the writing of a row (an interrupt of the terminal, a disk that is
+  full) ends as it ended: what is raised, and what is left of the
+  archive, is what 0.59.2 raised and left at that point; and it ends the
+  threads with what they hold before it goes on, so that no thread reads
+  an array of a row once ``write`` has returned or raised. A process
+  finds once whether its interpreter writes such an archive as it writes
+  any other (:func:`friday_agent.rows.side_by_side_agrees`); where it does
+  not, and where a thread cannot be started, every archive is written as
+  0.59.2 wrote it. So is a row whose arrays hold 64 MB or more together
+  (a control step holds nine), and a row that is asked for while another
+  is being written.
+- **The files of a workspace are looked into by a few threads**
+  (:func:`friday_agent.learning_cycle.leaks`). Before a session starts
+  every file of its workspace is read twice, as it was: once to look for
+  the texts the role may not see, and once more, when the workspace is
+  closed, to list the file with its digest. The first reading is the one
+  that waits for the disk, and it is now made by a few threads: every
+  file is read whole, what is found is gathered in the order of the
+  files, and a file that cannot be read raises what it raised. Nothing of
+  that reading is kept. The closing
+  (:func:`friday_agent.learning_cycle._close`) is the code of 0.59.2,
+  untouched: it reads every file again and takes its digest of what it
+  reads then, from memory now. ``_leaks_in_turn`` is the check of 0.59.2,
+  left as it was to compare with and to fall back on.
+- **The digests and the timelines of the runs are made by a few
+  processes** (:mod:`friday_agent.side_by_side`,
+  :func:`friday_agent.evidence.write_digests`,
+  :func:`friday_agent.cycle_three.timelines`). Each is made of the public
+  record of one run and of nothing else; the results are taken in the
+  order of the runs, so the files are written in the order and with the
+  bytes of 0.59.2, and what a record cannot be read for is raised where
+  it was, by the same call made again in the process of the step. A
+  process is given its run as bytes, and a result is taken only for the
+  run that makes the very same bytes. There
+  are such processes only inside the preparation of a Proposer's or a
+  Curator's workspace; they are ended when it returns or raises (one
+  that is still computing then is waited for five seconds and ended: it
+  reads and computes, and what is lost with it is an answer nobody
+  waits for), and a step that is killed takes them with it; where the
+  processes cannot be made, or only some of them, those that were made
+  are ended and the step makes its digests itself. Every other caller
+  makes its digests one after another, as before.
+- **An interrupt of the terminal ends a row and a step as it ended
+  them.** 0.59.2 had neither threads nor processes, and an interrupt was
+  raised where it came. The pools and the waits of the standard library
+  take locks of their own in functions of Python, and an interrupt
+  between two lines of those can leave a lock taken for good: the thread
+  that was interrupted and one of its threads then wait for each other.
+  So the threads of a writer, and those that read the files of a
+  workspace, are dealt with by single calls of C (two queues of the C
+  library and a lock for the end of each thread), between which an
+  interrupt leaves nothing half done; and a step calls into its pool of
+  processes, which is the standard library's, only while the interrupt
+  is held back, to be raised when the call has returned (at once, a
+  tenth of a second later at the most where the call waits for a result,
+  or when the processes have been made or have ended). On an interrupt
+  the threads are ended with what they have (what they are doing is
+  waited for: the array or the file a thread is at; what they have not
+  begun is not begun) before the interrupt goes on, and so are the
+  processes; either ending is tried a second time where an interrupt
+  stopped the first. No thread waits with a limit of time to find out
+  that it is not needed: it ends when it is given the word to end, which
+  is put before an ending begins, again for a thread that has not ended
+  after five seconds, and by the interpreter itself where threads are
+  let go of without having been ended.
+- **What bounds it.** A writer uses four threads
+  (``rows.RECORD_WORKERS``), a step of the host at most eight threads or
+  eight processes (``side_by_side.WORKERS``), never more than the
+  processors the process may run on. A writer holds one row at a time,
+  and beside the caller's arrays at most a serialized and a compressed
+  copy of a row of less than 64 MB; a step holds at most eight files of
+  a workspace at a time, and one at a time of those of 32 MB or more,
+  and what it found in each until all are read. ``FRIDAY_RECORD_WORKERS=0`` and
+  ``FRIDAY_HOST_WORKERS=0`` in the environment of a process run the code
+  of 0.59.2; they are for tests, because the launcher of a campaign gives
+  a step an environment of its own.
+
+The step that prepared that workspace was run again from a copy of the
+records as they stood, each time with none of the files in memory: it
+took about 275 seconds with the sources of 0.59.2 and less than half of
+that with these, and wrote the same bytes, which but for the moments are
+the bytes on record. Archives of thirty episodes of the two campaigns
+were written again from their arrays, and each is byte for byte the
+archive on record. The first reading of a workspace is now about as fast
+as the disk gives the files, and both readings still read all of them:
+what grows with the number of runs on record grows in proportion to it,
+as under 0.59.2 (``friday_agent/README.md`` has the numbers, and what
+was measured and left out of this version).
+
+Like every version it has a new digest of its sources, and what the last
+paragraph on 0.59.2 says of a campaign that goes on under a later version
+holds for it.
+
+Version 0.59.4 (2026-12-18) adds to what a session of the Curator is told
+when it corrects a hand-over the host refused, in a cycle whose
+registration holds a new term, and changes nothing else. The user
+(2026-12-18): "The improvement should be limited to correction feedback
+and recovery support." No check changes, and so no hand-over is taken
+that was refused, and none refused that was taken. A registration
+without the term (every one before this version) is read as before: a
+workspace is prepared and a hand-over taken as 0.59.3 did, byte for
+byte.
+
+- **What went wrong.** In the twentieth task of the first campaign of
+  2026-12-14 the host refused six hand-overs of the Curator in a row
+  (sessions 0213 to 0218) and took the seventh; the six sessions that
+  corrected them were charged 595,535 tokens. Two checks refused in
+  turn. One asks that what a ``share_scope`` item of ``considered``
+  names be a skill a claim of ``scopes`` is about; the other that the
+  objects with ``scope_of`` among the ``notes`` of the package be the
+  claims of ``scopes`` and no others. Each refusal told its own rule
+  alone, and a session that corrects a hand-over is given that hand-over
+  and its refusals and nothing of the ones before (framework 0.51.0):
+  the task of each session was, byte for byte, the task of the session
+  two before it, and each undid what the one before had done. In the
+  fifteenth task of the second campaign the second of the two checks
+  refused session 0170. The two did not take turns there; the hand-over
+  that corrected it was refused by a later stage of the reading, because
+  a hand-over is read in stages and a stage is made only when the one
+  before it refused nothing.
+- **The term ``correction_account``**
+  (:mod:`friday_agent.correction_account`; a switch, ``true`` or left
+  out; it goes with ``carry_forward`` and speaks of the Curator alone; an
+  addendum may add it to an open sequence and to an open cycle). With it
+  the task of a session that corrects a refused hand-over ends with one
+  more section, made by rule from the role's own hand-overs and from the
+  host's record of the correction. It has up to three parts (four since
+  the user's second message of 2026-12-19, below), each there only when
+  it has something to tell. *What the refusals read together*:
+  where the two checks of the claims of scope refused, what the host
+  read on both sides (how many claims, which objects stand on one side
+  alone, which of them the published library holds word for word) and
+  the rules of the two checks side by side. *What the checks that come
+  next find*: when the form of a hand-over was refused, what the static
+  checks of the next stage (:meth:`Curation.pilot_refusals`) refuse of
+  the same files. *The hand-overs refused before*: from the second
+  refused hand-over of a correction on, what each earlier one was
+  refused for, oldest first, which files changed since the last, and
+  which are again, byte for byte, what an earlier one held. A correction
+  is the run of hand-overs of the Curator that the host refused one
+  after another in one cycle, each made by the session that corrected
+  the one before it; it ends when a hand-over is taken, and nothing of
+  another correction, role, task or campaign is in it. Two files of the
+  workspace differ for it and no others: the task, and
+  ``decisions/sizes.md``, whose one row for the task tells the size the
+  task now has.
+- **What the host does not do.** It changes no file of a hand-over. The
+  section names no skill to share, no decision to take and no file to
+  change: it tells what stands in the files and what the checks ask. A
+  hand-over is refused by the refusals that refused it and by no others:
+  what is read ahead is made on copies, is kept apart
+  (``correction-account/<session>.json`` of the cycle, a directory that
+  holds nothing else and that no reader of a cycle's hand-overs reads)
+  and decides nothing, and when the checks of the next stage cannot read
+  a hand-over that was refused already, nothing is told of them. The refusals a session is given, the
+  file the host keeps them in and their line of the record are what they
+  were, word for word. A session that corrects only the cases of its
+  checks (``starts_flagged``) is given what it was given, and so is
+  every session that corrects nothing, and every Actor and Proposer.
+- **What is on record.** Five lines of a cycle's record (six since the
+  user's second message of 2026-12-19, below), each of which says one
+  thing. ``correction_account_recorded`` when a hand-over is
+  refused. ``correction_account_given`` when the session that corrects
+  it is prepared and the section was added to its task, with the
+  hand-overs it tells of, its parts, its size, its digest and the lines
+  of the task it is; ``correction_account_not_given`` when the term held
+  and nothing was added, with why. A session counts as one that was
+  given the section by the line ``correction_account_given`` and by
+  nothing else (:func:`correction_account.sessions_given`).
+  ``correction_account_shown`` when the hand-over of such a session is
+  read: whether a `Read` of its stream returned lines of the section
+  (true, false, or not known where the session left no stream).
+  ``correction_account_failed`` for whatever of this could not be made
+  or read, with what went on without it. The record of the session's
+  hand-over keeps the same under ``correction_account_told``, and the
+  digest of the fixed texts. A cycle that is opened under the term has
+  the term in its frozen harness (``harness.json``; the role, the form,
+  the digest of the fixed texts, the bounds), and so another
+  ``harness_sha256`` in its line ``cycle_opened`` than a cycle opened
+  without it, whose harness and digest are what they were.
+- **After the user's review of 2026-12-19** (the same version; it was
+  given to no campaign before). *What is told is what was read.* The
+  host reads a hand-over in stages, and the section says so where it
+  tells of earlier hand-overs: a refusal that is not told again is not
+  thereby made good. Where the claims of the published library were not
+  set against the ``notes`` of a package (one that was itself refused)
+  the section says that this was not read, and not that there are none.
+  An object of ``notes`` and a claim of ``scopes`` are set value against
+  value only where one of each is about a thing; with more of them only
+  how many stand on each side is told, whatever order a hand-over lists
+  them in. The rule the section tells says of a claim about a function
+  of the package that is no shared skill what the host reads for it:
+  whether that code ran, and nothing of what the function returned
+  (:func:`learning_cycle.function_evidence_of`, which is what it was).
+  *A bound.* Lines of one kind (the same but for the names between
+  backticks) are told once with what the others name; every part stays
+  within a number of characters of its own and the whole within 9,000
+  (12,000 with the part added below), whatever the size of the library,
+  and what is not shown is counted.
+  *A record that stops nothing.* The host's record of a refused
+  hand-over is written under another name and renamed, into a directory
+  of its own; one that cannot be read, a section that cannot be made, a
+  name that is no text a file can hold: each is told in the cycle's
+  record, and the hand-over is refused, and the session that corrects it
+  prepared, as without the term. *No file a registration counts is
+  changed.* The first draft added the term to ``deploy/host/addendum.py``
+  and ``deploy/host/register.py`` and a line to ``deploy/lib/campaign.sh``:
+  three of the files every registration of both campaigns counts, in the
+  one checkout both run from. They are what they were. An open campaign
+  is given the term by its own registered tool of addenda, as it is,
+  through ``deploy/operator/framework-switch/term.sh``; the tool of the
+  switch (``fswitch.py``) reads, before it changes anything, whether the
+  campaign holds a term the framework it would go on under does not
+  know, and then changes nothing.
+- **After the user's second message of 2026-12-19, on the claims of
+  scope a version of the library loses** (the same version; it was given
+  to no campaign before). *What was found.* A version is published with
+  the ``notes`` its package was handed over with, and a hand-over that
+  changes the package may hold among its ``notes`` only the claims its
+  ``scopes`` makes (:func:`learning_cycle.scope_refusals`): a claim of
+  scope the published library makes is in the next version only when
+  the hand-over makes it again. No text a session is given says so. In
+  the two campaigns as they stood on 2026-12-19 at 05:41 UTC, 88 claims
+  were left out of the next version although that version kept the code
+  they were about and said nothing else of it (56 in the first
+  campaign, at five versions; 32 in the second, at one), each citing
+  only records its session had been given; no session of either
+  campaign was given anything of this version. The session of the
+  user's test left out five of six the same way, and said why: for the
+  form of its hand-over, not because the five no longer held.
+  *What is added, under the same term.* For every hand-over that changes
+  the package the host reads what it does with the claims the published
+  library makes (:func:`correction_account.published_claims`): how many
+  it makes again; of the others, which stand in ``notes`` alone, in
+  ``scopes`` alone or in neither, and whether as they stand they are
+  about the code the published version has and cite only records the
+  session was given, about code the package changed, about an entry it
+  no longer holds, or cite a record the session was not given. That is
+  a sixth line of the cycle's record,
+  ``correction_account_published_claims``, written for a hand-over that
+  is taken as for one that is refused. Where a hand-over is refused and
+  does not make every one of those claims again, the section its
+  correcting session is given has a fourth part: those numbers, what
+  the claims are about, what the earlier hand-overs of the correction
+  did with the same claims, and the rule as the host applies it (a
+  version is published with the ``notes`` handed over; the host adds
+  none and carries none over; a claim that is made again is read like
+  every claim of ``scopes``; no check asks for an item of ``entries``
+  for one; a text of ``README.md`` is no claim; which to make again, to
+  make in other words or to leave out is the session's to decide, and
+  no check asks for any). *What is not done.* Nothing is copied into a
+  package and no claim is made for a session; no check reads the new
+  line; a claim made again on records of other code is refused by the
+  check that always refused it
+  (:func:`learning_cycle.scope_results`). A hand-over that is taken at
+  once is told nothing, as before: its line of the record is all there
+  is of it. The part stays within 1,800 characters and its rule, the
+  whole section within 12,000. The host's record of a refused hand-over
+  has the form 2; one of the form 1, which no campaign holds, is read
+  as one that says nothing of this.
+
+In the two campaigns as they stood on 2026-12-18 at 21:57 UTC (36
+cycles, the last of each campaign still open) the host refused 44
+hand-overs of the Curator in 31 corrections, and the 44 sessions that
+corrected them were charged 8,004,934 tokens. Thirteen of the 44 were refused after another
+of the same correction, and those are what this version is about.
+Whether a session that is given the section needs fewer hand-overs is a
+question for sessions of the model. The tests of this version ran none;
+on 2026-12-19 the user approved one session off the campaigns, and
+docs/research/curator-correction-account.md tells whether it was run and
+what it did (``friday_agent/README.md`` has the figures, every text a session is
+given, what was replayed from the records of the two campaigns, and
+what was proposed and left out because it would change a rule).
+
+Like every version it has a new digest of its sources, and what the last
+paragraph on 0.59.2 says of a campaign that goes on under a later version
+holds for it; a campaign that goes on under it is given nothing new
+until a registration of it holds the term.
+
+Version 0.59.5 (2026-12-20) corrects two measurements of the host's
+evaluator of object effects, in a new version of that evaluator, and
+changes nothing else. The user (2026-12-20): "The scope of 0.59.5 is
+strictly measurement correction. [...] Do not modify Actor, Proposer or
+Curator behavior, task selection, library admission, budgets,
+information boundaries or training protocols." No rule, no reference
+value and no requirement of the evaluation changes: fifteen degrees are
+a tilt, two centimetres a displacement and a drop, a release settles for
+a second, and a placed thing ends released, at rest and upright or flat,
+as before. Evaluation versions 1 to 8 are what they were, byte for byte
+over the records they were made of, and a registration that names
+version 8 (every one before this version) is scored by version 8.
+
+- **What went wrong, 1: the tilt.** Versions 2 to 8 read the tilt of a
+  thing as the angle between its own z axis now and at the start. That
+  is its tip only when its z axis stood upright. Six kinds of things of
+  LIBERO-90 stand on their own y axis (alphabet soup, tomato sauce,
+  ketchup, milk, orange juice, salad dressing). A can of soup turned a
+  quarter about the vertical in the hand and set down upright (0.4
+  degrees from where it stood) was read as toppled by 89 degrees and
+  not upright at the end; and a fall of such a thing about its own z
+  axis would have been read as no tilt at all.
+- **What went wrong, 2: the drawer.** Versions 6 and 8 measure a thing
+  that lies in a drawer in the drawer's frame while "the benchmark's
+  goal holds", which stood for "the thing is inside". Of "put the
+  chocolate pudding in the top drawer of the cabinet and close it" the
+  goal holds only when the drawer has arrived. A pudding that rode
+  151.9 mm with the drawer and moved 0.1 mm in it was measured in the
+  world for all but the last 1.2 mm and read as displaced.
+- **Evaluation version 9** (:func:`friday_agent.handling.score_handling_v9`,
+  ``handling.v9.json``) is version 8 with both measurements corrected.
+  The tilt is measured against gravity
+  (:func:`friday_agent.disturbance.tilt_against_gravity`): the
+  direction of the thing's own frame that pointed straight up at the
+  reference pose is followed, and the tilt is its angle to the vertical
+  now. It is the rule the tip of a release has had since version 8,
+  used wherever a tilt is read. No table of kinds, no axis by name: a
+  thing that stands on its z axis reads as before. And a thing is
+  inside its registered carrier when the goal's own conjuncts ``in``
+  of it hold, each conjunct read by the benchmark's own predicate from
+  the simulator's states of the host's record
+  (:mod:`friday_agent.goal_parts`, new): the benchmark's environment of
+  the run is built on the CPU without a renderer, shown every recorded
+  state as the benchmark judged it (the places of one simulation substep
+  before, which is what its reward read; the joints as recorded), and
+  asked. Before it is relied on the replay is checked against the
+  record: the same model, the same layout of the seed, the thing where
+  the record has it to within its own movement over the step, and the
+  replayed goal the recorded reward at every step; a replay that
+  differs at any step is not relied on and the thing is undecided
+  (``inside_not_reproduced``). Everything else of the carrier is version 6's:
+  a thing that slides in the drawer has moved by how far it slid, one
+  that stays where it was while the drawer moves under it by as much
+  as the drawer, and a thing outside the drawer is measured where it
+  stands.
+- **Both readings are kept.** A run scored by version 9 has version
+  8's verdict over the same record beside it, each correction can be
+  left out to tell what it changes by itself, and no file of an
+  earlier version is touched. ``deploy/operator/rescore-0595`` reads
+  the runs a campaign has on record again, offline and on the CPU,
+  into a store of its own: a cutoff with digests, version 8 made again
+  and compared byte for byte with the evaluation on record, then the
+  four readings. ``docs/research/measurement-corrections-0.59.5.md``
+  has what that found in the two campaigns of 2026-12-14.
+- **The term ``evaluation_version_9``** (the user, 2026-12-20, after the
+  offline reading: "adopt evaluation version 9 prospectively";
+  :mod:`friday_agent.evaluation_term`). A term of the registration of a
+  sequence alone, given once by an addendum between two tasks. Every
+  cycle registered after it holds it in its own text, and names
+  ``handling.v9.json`` as the evaluation its steps read
+  (``scoring.evaluation_file``), with version 8 of the same record named
+  beside it (``scoring.beside``). No addendum gives it to a task that is
+  registered: a cycle is opened under the term or without it, and the
+  evaluation it reads is fixed when it is registered. It is not taken
+  back. No reference value, principle, criterion, limit or text of a
+  role differs under it: a role is told the same words, answered by the
+  corrected measurement.
+- **Every scored run has both files.** The scoring step of a campaign
+  (``python -m friday_agent.handling RUN PUBLIC --evaluation-version 8
+  --placed FILE``, the command the entry point has always made) writes
+  ``handling.v8.json`` as it did, byte for byte, and then
+  ``handling.v9.json`` beside it, whole or not at all
+  (:func:`friday_agent.handling.version_9_beside`). A failure of version
+  9 leaves version 8 as it was written, the exit code what it was, a
+  line on stderr and a record of its own
+  (``handling.v9.not-written-<UTC>.json``): it is never answered by a
+  file that looks like an evaluation.
+- **One evaluator for one run.** A cycle reads its runs from the file
+  its registration names and from no other
+  (:meth:`friday_agent.cycle_core.Core.evaluation_of`). A run of a cycle
+  under the term that has no ``handling.v9.json``, or one that is cut
+  short, is of another version or leaves a correction out, is refused
+  by its name, before anything of its batch is entered, and is scored
+  again before it is read: version 8 of the run is read in its place
+  by no step. The verdicts a cycle carries from the cycles of earlier
+  tasks are the ones those cycles recorded, each with the cycle that
+  gave it, as before; where a cycle under the term reads the
+  evaluation of a run of an earlier task, it reads the file that
+  task's cycle registered. And the registered rule by which a run on
+  record is cited for the original side of a matched check
+  (:mod:`friday_agent.cited_runs`, unchanged) compares the registered
+  scoring of the two cycles, the evaluator among it: a run scored under
+  version 8 is not cited by a cycle that reads version 9, and the
+  original side is then run, so that both sides of a matched pair are
+  read by one evaluator. A cycle without the term reads version 8 as
+  every version before read it, whatever stands beside it.
+- **What this version does not do.** It changes no run, verdict,
+  registration, frozen program or library that is on record: the
+  corrected readings of the runs made before the term are in the
+  offline store and nowhere in a campaign. Whether a wine bottle
+  on a rack, a ketchup bottle in a shallow drawer, a book in a caddy or
+  a bowl in a bowl should count as placed when it ends more than
+  fifteen degrees from how it stood is a question of method that the
+  user left outside this version; those runs read as they did.
+
+Like every version it has a new digest of its sources, and what the last
+paragraph on 0.59.2 says of a campaign that goes on under a later version
+holds for it; a campaign that goes on under it without the term is scored
+and told as before, with ``handling.v9.json`` written beside every run.
+A campaign that holds the term goes on under a framework that reads it:
+0.59.4 refuses a cycle whose registration names version 9.
+
+Version 0.60.0 (2026-12-20) adds an evaluation of the two quality
+principles that is read from contacts, and the registered term under
+which a campaign's cycles read it. The user's instructions of
+2026-12-20: first, "whether we can faithfully operationalize the
+original two quality principles across diverse manipulation tasks while
+allowing the agent to discover appropriate placement strategies
+independently"; then, "prepare it for formal integration into the
+training loop ... so that the new evaluator can become the registered
+primary evaluator for future training cycles", with "Do not deploy,
+register or enable the new evaluator in either campaign yet." The
+principles a role is told are version 2, word for word; versions 1 to 9
+of the evaluation, their files and every registration that names one
+read as they did.
+
+* **What is scored is what the principles entail or a task states.**
+  Versions 4 to 9 ask that a handled thing end as it started (upright,
+  or flat for three kinds), which no public sentence says. The
+  evaluation read from contacts asks of a placed thing that the goal
+  holds and keeps holding, that the robot has let go and is not what
+  holds it up, that it stays where it was left and that its destination
+  bears it; and an orientation only where a task states one publicly.
+* **The evidence is the simulator's states of the host's record, put
+  back into the benchmark's scene on the CPU** (``contact_evidence``,
+  ``contact_evidence_v2``): who touches what at every step, whether the
+  two fingers squeeze a thing and in which sense, what holds each thing
+  up, and the scene simulated on from the last state with the robot
+  taken away.
+* **Two versions, each frozen before the records of the campaigns were
+  read by it.** Version 10 (``handling_contact``,
+  ``docs/research/quality-evaluation-0.60.0.md``) is the first: it is
+  kept as it was frozen and is read by no cycle. Version 11
+  (``handling_contact_v11``,
+  ``docs/research/quality-evaluation-0.60.0-v11.md``) refines three
+  things of it: a grasp has a sense (a pinch, or a grasp from inside
+  held by outward pressure) and is let go by the motion that relieves
+  it; a squeeze that ends without such a motion is a loss and has no
+  time to settle, while a lapse with the thing in its place in the hand
+  is no end; and a placement is asked over five horizons beside the one
+  that decides, with every measure told with its share of the reference
+  it was compared with. No registered reference is changed.
+* **Readings computed beside the primary one decide nothing**: without
+  the rule of the tip of a release (D79, the second registered
+  reading), with the orientation requirement of version 8 kept, and
+  with open vessels asked to keep their opening up.
+* **The scoring of a run writes version 11 beside versions 8 and 9**
+  (``scoring_v11``). The registered scoring command is unchanged; after
+  ``handling.v8.json`` and ``handling.v9.json`` it leaves
+  ``contact_evidence.v2.npz`` and ``handling.v11.json`` in the run's
+  host-only folder, made by a process of its own with a limit of time,
+  so that nothing of version 11 can change or delay the two files
+  before it. No cycle reads the new files unless its registration says
+  so.
+* **The term ``evaluation_version_11``** (``evaluation_term``) is a term
+  of a sequence's registration alone, given once by one addendum
+  between two tasks and never taken back, exactly as the term of
+  version 9 is. A cycle registered after it names
+  ``handling.v11.json`` as the file its steps read and versions 9 and 8
+  beside it; ``cycle_core`` then reads version 11 wherever a cycle
+  reads an evaluation: what a role is told of each principle, the
+  judgement of the Actor's stage, the signs of a counterexample, the
+  Curator's checks and the outcome of the task. One run is read by one
+  evaluator: a run of an earlier cycle by the evaluation that cycle
+  registered, the verdicts of earlier cycles as they were recorded, and
+  the two sides of a check by the evaluation of the cycle that checks
+  (a run scored under other registered rules is not cited). A run
+  without a whole evaluation of version 11 is refused by its name and
+  no other version is read in its place.
+
+``deploy/operator/quality-eval`` holds the controls, the tools that read
+a campaign's runs again into a store of their own, and the checks of the
+scoring step and of the cycles' decisions on the records;
+``deploy/operator/framework-switch/README-0.60.0.md`` says how a
+campaign would adopt the version and the term. Nothing of the Actor, the
+Proposer, the Curator, the planner, admission, a budget, a limit or the
+choice of tasks is changed, and no file a registration of a running
+campaign counts. No campaign names these sources and no registration
+holds the term: both wait for the user's review.
+
+The measurement corrections of 0.59.5 (evaluation version 9) are joined
+with it here as that version was released: a campaign that holds the
+term ``evaluation_version_9`` goes on under these sources as under
+0.59.5, and the tests of that term pass as they are but for one line
+that counted the terms of a sequence. The evaluation read from contacts
+reads nothing of version 9. It takes five names of ``handling`` and
+three of ``disturbance``, each of which 0.59.5 left as it was, and it
+corrects the two measurements by its own means: a tilt is the turn of
+the direction of gravity as the thing sees it, whichever of its axes
+stands up, and a carried thing is measured in the frame of what bears
+it, a closing drawer among them.
+
 """
 
-FRAMEWORK_VERSION = "0.47.0"
+FRAMEWORK_VERSION = "1.0.1rc1"
 
 __all__ = ["FRAMEWORK_VERSION"]

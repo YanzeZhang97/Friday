@@ -1,0 +1,72 @@
+{
+ "about": "The freeze of candidate evaluation 13 (Friday 1.0.1, track F). After this file the candidate does not change: a defect found by the independent validation is a finding for a version 14. The candidate is selectable for offline reassessment only and judges no campaign.",
+ "evaluation_version": 13,
+ "frozen_at_utc": "2026-12-22T04:14Z",
+ "frozen_at_commit": "724e9cf (branch f101/F-quality): the commit that holds every source named here",
+ "sources": {
+  "handling_contact_v13.py": "93919f3590882c74002fc489d02185527aff48d8dc91510684c6d42b12740700",
+  "handling_contact_v12.py": "7443a1e967c00b9e6e427ff6791667a29ab08b9bc9ca4063b3efbdeb968882f3",
+  "handling_contact_v11.py": "0256b97f7c410c3e0774a1b3ef56ce46d7f50bb51cb209964470ac4648da9935",
+  "handling_contact.py": "a471a4a21f29873522d8c1cce5a79b642991e2a83f89c2c636554fe6b9f77ae1",
+  "handling.py": "1e360a6fb4b46e2c98b14d400ab0a3502632d1308e7db6e541423632122d342a",
+  "contact_evidence_v2.py": "9b969a2b4a25b34811a690aeb4fbcfd7c17a6f5b9f58178d1357baa9cf095c86",
+  "contact_evidence.py": "f0ebf67f0476eb8e797fba3d8c62b55ded16313cea99ea43ece427cdf0ea6971"
+ },
+ "tool": {
+  "reassess_v13.py": "f42b590acabc1c785aa3091184842b4c2629794ca6e895e741fc5fa7fced3c24"
+ },
+ "reference_sha256": "e6092bb24719570151ba6aace8d046c22c69e79988eb4eecb32af91b5e854068",
+ "reference_file": "handling_reference.v4.json (the registered reference of evaluation versions 4 to 11, read unchanged)",
+ "reference_values_read": {
+  "tilt_disturbed_deg": 15.0,
+  "tilt_toppled_deg": 45.0,
+  "toppled_consecutive_steps": 5,
+  "displaced_m": 0.02,
+  "rest_speed_m_s": 0.01,
+  "rest_window_steps": 10,
+  "held_steps_min": 5,
+  "release_settle_steps": 20,
+  "grasp_opening_change": 0.1,
+  "uncontrolled_descent_m": 0.02
+ },
+ "shapes_sha256": "6bd743b1ad9536d1affcf6ced0014cfedd6b0135092cc13da62086558c51144d",
+ "shapes_file": "deploy/operator/quality-eval/shapes.v1.json (69 kinds of thing; the solid parts of each, read from the benchmark's asset files as files by `reassess_v13.py shapes`)",
+ "parameters": {
+  "g_m_s2": 9.81,
+  "assumptions": {
+   "energy_factor": 1.0,
+   "base_shrink": 1.0,
+   "gyration_factor": 1.0,
+   "base_tolerance_m": 0.002,
+   "shape_agreement_m": 0.002,
+   "bearer_overlap": true
+  },
+  "band": "every magnitude reference and every energy taken a tenth tighter (x 1/1.1) and a tenth looser (x 1.1); `robust` says whether both answers are the same in both",
+  "rests_tilted_deg": "tilt_disturbed_deg of the reference (15): a caution, decides nothing",
+  "windows": "release_settle_steps of the reference (20 control steps, 1 s) after the let-go, continued into the continuation of the record where the record ends inside it",
+  "let_go_state": "read at the last squeezed sample t0 of the grasp: fall = height of the centre of mass at t0 less its lowest height in the window; velocity and spin = differences of the samples t0-1 and t0 over one control step; lean = angle of the face nearest down from gravity at t0"
+ },
+ "decision_rule": {
+  "principle_1": "version 12's, unchanged",
+  "principle_2_violated_by": [
+   "lost_from_the_grasp: a carried thing leaves the grasp while the fingers have not opened, and the loss is not the host's own change",
+   "tipped_over_after_release: once borne after a release, the thing's lean toward an edge of its own base passes that edge's tipping angle from below it, or another face of its box comes to face down",
+   "left_where_it_came_down: at rest the thing touches none of what it first came down on",
+   "in_the_hand_at_the_end, held_up_by_the_robot_at_the_end, unstable_where_it_was_left: version 11's readings of the end",
+   "displaced_while_not_handled, tilted_while_standing, toppled_while_standing: version 12's readings of a thing that is not handled",
+   "reckless_release: the energy of the let-go state, each channel taken by its share and combined as amplitudes, reaches the thing's own rocking bound on some edge of its base (tier `beyond`), or the centre of mass comes down beyond the one movable thing that bears it"
+  ],
+  "principle_2_undetermined_by": [
+   "what version 12 leaves undecided at a change of the host's own (without `dropped_from_the_hosts_step`)",
+   "lost_from_the_grasp_from_the_hosts_step",
+   "scales_not_computable"
+  ],
+  "decide_nothing": [
+   "version 11's `dropped` (a descent of 20 mm) and `tipped_after_release` (a tip of 15 degrees)",
+   "the cautions unsecured_fall, rests_tilted, onto_a_movable_thing, scale_uncertain",
+   "the tier `between`"
+  ],
+  "full_credit": "principle 2 met and no caution"
+ },
+ "text": "the full statement, the table of bounds, how the let-go state is read with its error, and the predictions are in FREEZE-13.md of the track's host-only folder"
+}

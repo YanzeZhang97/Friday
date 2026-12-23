@@ -44,7 +44,8 @@ import re
 from collections.abc import Mapping, Sequence
 from typing import Any
 
-from friday_agent.isolation.planner import AFTER_CANCEL, ENTRY_POINT, HARD_BASES, KINDS, ORDERINGS, SOFT_BASES, Bounds, SearchPolicy
+from friday_agent import skill_instance as instances
+from friday_agent.isolation.planner import AFTER_CANCEL, ENTRY_POINT, HARD_BASES, KINDS, ORDERINGS, SOFT_BASES, Bounds, SearchPolicy, read_evidence
 
 SCHEMA = 1
 MODEL_FILE = "skill_model.json"
@@ -139,7 +140,9 @@ class _Checker:
         if not isinstance(model, dict):
             found.append("skill_model.json must be a JSON object")
             return
-        _keys(model, _TOP, "skill_model.json", found)
+        # ``evidence`` (framework 1.0.1) is the Host's entry: the records of the skills' steps with their bindings, in the form
+        # the planner reads. Any other entry of that name is an unknown entry, in the words it always had.
+        _keys({key: value for key, value in model.items() if key != EVIDENCE} if host_evidence(model.get(EVIDENCE)) else model, _TOP, "skill_model.json", found)
         if model.get("schema") != SCHEMA:
             found.append(f"schema: {SCHEMA}")
         if not _text(model.get("task")):
@@ -172,7 +175,10 @@ class _Checker:
         for index, skill in enumerate(skills):
             name = skill.get("name")
             where = f"skills[{index}]" if not isinstance(name, str) else f"skill `{name}`"
-            _keys(skill, _SKILL, where, found)
+            # ``schema`` and ``wired`` (framework 1.0.1) are written together where a task takes a schema of its library
+            # (``skill_package.expand_declaration``). Anything else of these names is an unknown entry, in the words it always had.
+            taken = instances.SCHEMA in skill and instances.written(skill, facts)
+            _keys({key: value for key, value in skill.items() if key not in (instances.SCHEMA, instances.WIRED)} if taken else skill, _SKILL, where, found)
             if not isinstance(name, str) or _NAME.fullmatch(name) is None:
                 found.append(f"{where}.name: a lower-case name (letters, digits, `_`)")
             elif names.count(name) > 1:
@@ -343,6 +349,19 @@ def calls_while_loaded(source: str, tool_names: Sequence[str]) -> list[str]:
     return found
 
 
+EVIDENCE = "evidence"  # the entry of a declaration that holds the records the planner scores steps by (1.0.1)
+
+
+def host_evidence(entry: Any) -> bool:
+    """Whether ``entry`` has the form of the evidence a Host writes into a declaration (``planner.read_evidence``)."""
+    if not isinstance(entry, dict):
+        return False
+    try:
+        return read_evidence(entry) is not None
+    except ValueError:
+        return False
+
+
 def parse(text: str) -> tuple[Any, str | None]:
     try:
         return json.loads(text), None
@@ -422,6 +441,8 @@ def runtime_form(model: Mapping[str, Any]) -> dict[str, Any]:
                 **({"pool": True} if skill.get("pool") is True else {}),
                 # And so is a validation of motions (framework 0.19.0): only where a declaration names one.
                 **({"validate": _reference(skill["validate"])} if skill.get("validate") is not None else {}),
+                # And so is the wiring of an instance of a schema (framework 1.0.1): only for a skill that is one.
+                **({instances.WIRED: skill[instances.WIRED]} if skill.get(instances.WIRED) is not None else {}),
                 "candidates": _reference(skill["candidates"]),
                 "conditions": [
                     {
@@ -464,6 +485,9 @@ def runtime_form(model: Mapping[str, Any]) -> dict[str, Any]:
         # Written only when the declaration names one: the program composed from a declaration without it is,
         # to the byte, what it was before the entry existed.
         told["conclude"] = _reference(model["conclude"])
+    if model.get(EVIDENCE) is not None:
+        # Written only when the declaration holds one (1.0.1): without it the composed program is, to the byte, what it was.
+        told[EVIDENCE] = model[EVIDENCE]
     return told
 
 

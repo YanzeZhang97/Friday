@@ -41,13 +41,15 @@ results: behind the gate it is always false and says nothing.
 
 from __future__ import annotations
 
+import contextlib
 import csv
 import dataclasses
 import hashlib
 import hmac
 import io
 import json
-from collections.abc import Mapping, Sequence
+import threading
+from collections.abc import Iterator, Mapping, Sequence
 from pathlib import Path
 from types import SimpleNamespace
 from typing import Any
@@ -223,6 +225,35 @@ def _check_code(key: bytes, name: str) -> str:
     return "".join(CHECK_ALPHABET[byte % len(CHECK_ALPHABET)] for byte in digest[:4])
 
 
+_PLAIN_PNG = threading.RLock()
+
+
+@contextlib.contextmanager
+def _plain_png() -> Iterator[None]:
+    """While upstream's renderer writes an overlay that :func:`_caption` opens and writes again at once: no ``optimize``.
+
+    Upstream saves its overlay with ``optimize=True``, the smallest file Pillow can make and most of a second of one
+    processor an image; the exporter then reads that file, adds the caption strip and writes the image again over it
+    with ``compress_level=1``. A PNG holds its pixels without loss at every level, so what :func:`_caption` reads, and
+    with it every byte of the export, is the same whether the file in between was made small or not, and nobody else
+    reads that file. Here a save that asks for ``optimize`` in this thread is made at level 1 while the renderer runs;
+    a save of another thread is left as it is.
+    """
+    with _PLAIN_PNG:
+        save, thread = Image.Image.save, threading.get_ident()
+
+        def plain(image: Image.Image, fp: Any, format: str | None = None, **params: Any) -> None:
+            if threading.get_ident() == thread and params.get("optimize"):
+                params = {**params, "optimize": False, "compress_level": 1}
+            return save(image, fp, format, **params)
+
+        Image.Image.save = plain  # type: ignore[method-assign]
+        try:
+            yield
+        finally:
+            Image.Image.save = save  # type: ignore[method-assign]
+
+
 def _caption(path: Path, text: str, code: str | None) -> None:
     """Append the caption strip below the image at ``path``; the pixels above it stay as they are."""
     with Image.open(path) as opened:
@@ -332,7 +363,8 @@ def export_trajectory(
         step = row["step_index"]
         media.last_observation = record.frame(step)
         before = media.overlay_index
-        media._segmentation_overlay(SimpleNamespace(ok=True, segmentations=segmentations))
+        with _plain_png():
+            media._segmentation_overlay(SimpleNamespace(ok=True, segmentations=segmentations))
         if media.overlay_index == before:
             return None  # upstream's renderer found no camera for the masks
         stem = next(path.stem for path in (out / "media/overlays").glob(f"sam3-{media.overlay_index:06d}-*.json"))
@@ -541,6 +573,7 @@ def export_trajectory(
             checks=any(row.get("event") == "motion_check" for row in others),
             # Framework 0.36.0: the rows of a followed path and of a release are told of a record that can hold them.
             followed="motion_tracking" in record.reset,
+            given_starts=any(row.get("event") in ("motion_check", "release_check") and row.get("start") == "given" for row in others),
         ),
         encoding="utf-8",
     )
@@ -809,6 +842,7 @@ def _readme(
     actions: bool = False,
     checks: bool = False,
     followed: bool = False,
+    given_starts: bool = False,
 ) -> str:
     """``followed`` (framework 0.36.0): the record is of an episode whose joint paths were followed by measurement (its
     reset says so; frameworks 0.34.0 and later, unless the episode sent upstream's loops). Only then does the text tell
@@ -897,6 +931,12 @@ def _readme(
             "validated path `duration_s`, `hand_travel_m`, `max_line_deviation_m`, `max_orientation_deviation_deg` and "
             "`trajectory_sha256`, for a refused one `first_infeasible_point` and `at_fraction`. The action that sends a "
             "validated one has `checked_path` true and `checked_by` `check_motion` |\n"
+        )
+    if given_starts:
+        monitor_rows += (
+            "| `trace/other-events.jsonl`, those rows `motion_check` and `release_check` whose `start` is `given` | an answer about "
+            "a start the arm was not at. Its `ok` is false whatever its `status`, it has no path, no `trajectory_sha256`, and "
+            "nothing of it was sent: what is said of a validated path and of a validated release holds of the other rows |\n"
         )
     return f"""# How to read this episode
 

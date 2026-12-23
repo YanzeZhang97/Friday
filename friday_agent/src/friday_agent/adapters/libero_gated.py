@@ -49,7 +49,7 @@ from cap_harness.contracts import ArmCommand, ExecutionResult, Observation, Robo
 from cap_harness.errors import ApiError, ErrorCode
 from cap_harness.libero.adapter import CAMERA_NAMES, PRIMARY_ARM, LiberoAdapter, _load_offscreen_render_env
 
-from friday_agent import FRAMEWORK_VERSION
+from friday_agent import FRAMEWORK_VERSION, motion_options
 from friday_agent.adapters.libero_runtime import (
     GatedNativeEnv,
     HostFault,
@@ -178,6 +178,7 @@ class GatedLiberoAdapter(LiberoAdapter):
         monitor_clock: Callable[[], float] = time.perf_counter,
         perturbation: Any = None,
         tracking: bool = True,
+        motion_checks: Any = None,
         **adapter_options: Any,
     ) -> None:
         # A registered perturbation of the episode, or None (:mod:`friday_agent.perturbation`). Host-only.
@@ -187,6 +188,10 @@ class GatedLiberoAdapter(LiberoAdapter):
         if type(tracking) is not bool:
             raise TypeError("tracking is true or false")
         self._tracking = tracking
+        # The options of the motion tools of the plan, away from their default, or None (:mod:`friday_agent.motion_options`).
+        self._motion_checks = motion_options.canonical(motion_checks)
+        if self._motion_checks is not None and not tracking:
+            raise ValueError("the options of the motion tools are of the tools a program is given by default: an adapter without tracking has none")
         # What the paths followed in the open episode told, oldest first: read by the API for the rows of its actions.
         self._tracked: list[dict[str, Any]] = []
         for name in _FIXED_BY_LIMITS:
@@ -677,6 +682,16 @@ class GatedLiberoAdapter(LiberoAdapter):
     def tracking(self) -> bool:
         """Whether a joint path that is sent is followed by measurement (:mod:`friday_agent.tracking`)."""
         return self._tracking
+
+    @property
+    def motion_checks(self) -> tuple[tuple[str, str], ...] | None:
+        """The options of the motion tools that are away from their default; None on an adapter that was given none."""
+        return getattr(self, "_motion_checks", None)
+
+    @property
+    def steps_elapsed(self) -> int:
+        """The control steps of the open episode so far, as the rows of its record count them (``step_index``)."""
+        return int(self._elapsed_steps)
 
     @property
     def tracked(self) -> tuple[Mapping[str, Any], ...]:

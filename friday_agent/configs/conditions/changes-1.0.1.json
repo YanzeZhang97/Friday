@@ -1,0 +1,2569 @@
+{
+ "schema": 2,
+ "what": "What is always on in Friday 1.0.1 and was not in 1.0, by class. A change that is an option is not here: the registry of options states it (python -m friday_one.methods). No result of a campaign is in this file.",
+ "fields": {
+  "corrects": "of a defect_correction: the section of the pre-registration or of the commission it follows, the statement that was false, or the error of the Host that was given as an answer. A row without it is an engineering_change: no role can read a difference, and no decision of a campaign can differ.",
+  "decides_otherwise_when": "the cases in which the Host of a campaign with every option at its default does something else than 1.0's for the same acts of the roles: runs, refuses, credits, publishes, counts or answers. Empty where only words, records or time differ. A model that reads other words may act otherwise; no row can say when.",
+  "shown_by": "for each case, in that order, the scenario of deploy/checks/one_equivalence that shows it; for a row without a case, the first scenario whose log or texts show the change itself. `direct calls`: shown by its direct calls. `no difference`: the code runs there, and neither the log nor a text of a role differs. `not exercised`: no scenario comes to it.",
+  "under_an_option": "only where it is there: an option not at its default under which the same change does something more. No case of a campaign at the defaults."
+ },
+ "from": {
+  "versions": [
+   "1.0.0rc1"
+  ],
+  "code_hashes": [
+   "fe350f2252708694554f7772fce44768a9c95afcae126eb184f5d21aacb35c8e"
+  ]
+ },
+ "to": "1.0.1",
+ "tracks_not_yet_in": [],
+ "changes": [
+  {
+   "class": "defect_correction",
+   "track": "A",
+   "what": "The monitor's skeleton and page show the state of a check in the form it has",
+   "acts_on": "what a role is told or may do",
+   "corrects": "A statement that was false: the page and the skeleton showed the state as a dictionary, and a check written so raises.",
+   "decides_otherwise_when": [],
+   "shown_by": [
+    "tour_actor"
+   ],
+   "bears_on": [
+    "success",
+    "final_success",
+    "time"
+   ],
+   "commits": [
+    "38d3e7f"
+   ]
+  },
+  {
+   "class": "defect_correction",
+   "track": "A",
+   "what": "A program whose monitor raises on the first look is refused before any episode is spent",
+   "acts_on": "what a role is told or may do",
+   "corrects": "The commission's 5.4, and an error of the Host given as an answer: a check that raised was read as `unknown` and `continue`, so a monitor that raises in every check guarded nothing and nobody was told.",
+   "decides_otherwise_when": [
+    "A monitor raises in every call: `check`, `practice` and `submit` refuse the program before a run. 1.0 runs it and can accept it."
+   ],
+   "shown_by": [
+    "monitor_raises"
+   ],
+   "bears_on": [
+    "success",
+    "final_success",
+    "time",
+    "tokens",
+    "episodes",
+    "reuse"
+   ],
+   "commits": [
+    "4c0698b",
+    "c35db10",
+    "6124dbf"
+   ]
+  },
+  {
+   "class": "defect_correction",
+   "track": "A",
+   "what": "The planner asks the goal after a focused observation, before it executes another step",
+   "acts_on": "what a role is told or may do",
+   "corrects": "An error of the Host: a step was executed after the goal had been observed.",
+   "decides_otherwise_when": [
+    "A second look at the scene, made because a condition was unknown, shows that the goal is reached: the planner stops. 1.0 executes one more step, which can undo what was reached and can open the late stage."
+   ],
+   "shown_by": [
+    "focus_goal"
+   ],
+   "bears_on": [
+    "success",
+    "final_success",
+    "time",
+    "episodes"
+   ],
+   "commits": [
+    "cbb9975"
+   ]
+  },
+  {
+   "class": "defect_correction",
+   "track": "A",
+   "what": "A refused check names every reason at once, with the value that was refused",
+   "acts_on": "what a role is told or may do",
+   "corrects": "The commission's 5.4: a correction holds the refused material and every reason.",
+   "decides_otherwise_when": [],
+   "shown_by": [
+    "tour_actor"
+   ],
+   "bears_on": [
+    "time",
+    "tokens"
+   ],
+   "commits": [
+    "4c0698b"
+   ]
+  },
+  {
+   "class": "defect_correction",
+   "track": "A",
+   "what": "The plan a run's view shows is complete, and a result loses nothing at the cap of a text",
+   "acts_on": "what a role is told or may do",
+   "corrects": "A statement that was false: the page on the planner promised the searches of a plan and the run's view left them out, and a long result lost its end without a word.",
+   "decides_otherwise_when": [],
+   "shown_by": [
+    "long_run"
+   ],
+   "bears_on": [
+    "time",
+    "tokens"
+   ],
+   "commits": [
+    "4c0698b",
+    "40066e5"
+   ]
+  },
+  {
+   "class": "engineering_change",
+   "track": "A",
+   "what": "Repeated refusals and repeated runs, and each check of the whole task with its reasons, are on record",
+   "acts_on": "the records and the report only",
+   "decides_otherwise_when": [],
+   "shown_by": [
+    "tour_actor"
+   ],
+   "bears_on": [],
+   "under_an_option": "actor.run_history steps: a run's version, which `status`, the rows of `facts` and the sentences on earlier runs read, is the files as the Actor wrote them; the same files submitted again had a new number wherever the Host had written evidence into them in between (a correction of a defect of the option, N-106).",
+   "commits": [
+    "4c0698b",
+    "7a37a52",
+    "8f2a0f5"
+   ]
+  },
+  {
+   "class": "defect_correction",
+   "track": "A",
+   "what": "The schema of `submit` says what the evidence of a change is: a run the Actor holds, by its name, or a frame of one",
+   "acts_on": "what a role is told or may do",
+   "corrects": "The commission's 5.4: avoidable form errors; the form was learned from refusals.",
+   "decides_otherwise_when": [],
+   "shown_by": [
+    "walk"
+   ],
+   "bears_on": [
+    "tokens"
+   ],
+   "commits": [
+    "4c0698b"
+   ]
+  },
+  {
+   "class": "engineering_change",
+   "track": "A",
+   "what": "What the program of a task did with the library it was written under is on record: what it adapted and in which part, and what it did not take",
+   "acts_on": "the records and the report only",
+   "decides_otherwise_when": [],
+   "shown_by": [
+    "walk"
+   ],
+   "bears_on": [],
+   "commits": [
+    "7136add",
+    "94dc772"
+   ]
+  },
+  {
+   "class": "defect_correction",
+   "track": "B",
+   "what": "A retest records whether the change of the scene it was to make came",
+   "acts_on": "what a role is told or may do",
+   "corrects": "An error of the Host: a retest whose slip or shift never came stood on record as met, with nothing to tell it from one in which it came. What is taken is unchanged; `proposer.change_rule` is the option that reads it otherwise.",
+   "decides_otherwise_when": [],
+   "shown_by": [
+    "walk"
+   ],
+   "bears_on": [
+    "success",
+    "tokens",
+    "episodes"
+   ],
+   "commits": [
+    "68eb4ce"
+   ]
+  },
+  {
+   "class": "defect_correction",
+   "track": "B",
+   "what": "A thing set on a surface counts as placed only when it comes to rest there",
+   "acts_on": "what a role is told or may do",
+   "corrects": "The commission's 6.1: a scene that cannot be built as asked is told apart from one that stands.",
+   "decides_otherwise_when": [
+    "A scene sets a thing on a surface that lies inside a closed part, or on one whose middle does not bear it: the scene is refused, with where the thing stands. 1.0 takes it and registers it under the surface's name."
+   ],
+   "shown_by": [
+    "not exercised"
+   ],
+   "bears_on": [
+    "success",
+    "episodes"
+   ],
+   "commits": [
+    "3f48ab3"
+   ]
+  },
+  {
+   "class": "defect_correction",
+   "track": "B",
+   "what": "The Proposer's tools say the form of a trial, and a value given in another form is told at the first refusal; its list of frames is complete",
+   "acts_on": "what a role is told or may do",
+   "corrects": "The commission's 5.4: avoidable form errors; the form of a trial was learned from refusals.",
+   "decides_otherwise_when": [
+    "`scene_check` is given `predicts` as a text: it is refused and no check is used. 1.0 takes it and uses one."
+   ],
+   "shown_by": [
+    "tour_proposer"
+   ],
+   "bears_on": [
+    "tokens"
+   ],
+   "commits": [
+    "1080676",
+    "91a5f76",
+    "49140d7"
+   ]
+  },
+  {
+   "class": "defect_correction",
+   "track": "B",
+   "what": "A run of a revision that was not taken is told to the Actor as such, not as a run of its frozen program",
+   "acts_on": "what a role is told or may do",
+   "corrects": "A statement that was false: a run of a revision that was refused was told as a run of the Actor's frozen program.",
+   "decides_otherwise_when": [],
+   "shown_by": [
+    "refused_revision"
+   ],
+   "bears_on": [
+    "success",
+    "final_success",
+    "tokens"
+   ],
+   "commits": [
+    "722b206"
+   ]
+  },
+  {
+   "class": "defect_correction",
+   "track": "B",
+   "what": "A start a revision had no valid run from is still owed by the next revision",
+   "acts_on": "how the Host runs, not what a role is told",
+   "corrects": "The pre-registration's 3a.2: a revision is taken only if its retests from every such start are valid and show no sign.",
+   "decides_otherwise_when": [
+    "A revision had no valid run from a scene it was to repair, and the operator let the stage go on: the next revision is run from that scene too. 1.0 refuses every further run of the stage and comes to no next revision."
+   ],
+   "shown_by": [
+    "not exercised"
+   ],
+   "bears_on": [
+    "success",
+    "final_success",
+    "episodes"
+   ],
+   "commits": [
+    "d5febf5"
+   ]
+  },
+  {
+   "class": "defect_correction",
+   "track": "B",
+   "what": "The challenge stage is rebuilt with the retests that only a revision's judgement names",
+   "acts_on": "the records and the report only",
+   "corrects": "The commission's 6.3: correct attribution among questions, repairs, retests and program versions.",
+   "decides_otherwise_when": [],
+   "shown_by": [
+    "no difference"
+   ],
+   "bears_on": [],
+   "commits": [
+    "f975c86"
+   ]
+  },
+  {
+   "class": "engineering_change",
+   "track": "B",
+   "what": "Every proposal and trial has one outcome class, and the stage can be rebuilt from its events",
+   "acts_on": "the records and the report only",
+   "decides_otherwise_when": [],
+   "shown_by": [
+    "walk"
+   ],
+   "bears_on": [],
+   "commits": [
+    "b5db867"
+   ]
+  },
+  {
+   "class": "defect_correction",
+   "track": "B",
+   "what": "The Proposer can ask about every skill of the program, those it takes from the library with its own, and its counts list them",
+   "acts_on": "what a role is told or may do",
+   "corrects": "An error of the Host given as an answer: a question about a skill of the library was refused as if the program did not have it, and the refusal named a file the Proposer does not have.",
+   "decides_otherwise_when": [
+    "A program takes a skill from the library: a proposal whose `exercises` names it is accepted. 1.0 refuses it."
+   ],
+   "shown_by": [
+    "library_skill"
+   ],
+   "bears_on": [
+    "success",
+    "final_success",
+    "tokens",
+    "episodes",
+    "reuse"
+   ],
+   "commits": [
+    "500521c"
+   ]
+  },
+  {
+   "class": "defect_correction",
+   "track": "B",
+   "what": "A revision that changes only what it takes from the library is recorded as a change, and challenges the entry",
+   "acts_on": "what a role is told or may do",
+   "corrects": "A statement that was false: such a revision was recorded as having changed nothing.",
+   "decides_otherwise_when": [
+    "A revision made after a failed trial takes, drops or wires a skill of the library otherwise, without a changed line of its own program: the Curator's round then holds a blocking `challenged` event. 1.0 writes none."
+   ],
+   "shown_by": [
+    "library_skill"
+   ],
+   "bears_on": [
+    "tokens",
+    "reuse"
+   ],
+   "commits": [
+    "0305196"
+   ]
+  },
+  {
+   "class": "defect_correction",
+   "track": "B",
+   "what": "A counterexample counts as repaired only when the revision was tested by it again: a retest whose change never came is recorded and reported as avoided, not as a repair",
+   "acts_on": "the records and the report only",
+   "corrects": "A statement that was false: a retest in which the Host's change never came was recorded and reported as a repair.",
+   "decides_otherwise_when": [],
+   "shown_by": [
+    "refused_revision"
+   ],
+   "bears_on": [
+    "success"
+   ],
+   "commits": [
+    "45e1957",
+    "907f055",
+    "9b27987"
+   ]
+  },
+  {
+   "class": "engineering_change",
+   "track": "B",
+   "what": "What the Proposer weighed beside each question is kept from its own calls: proposals refused, scenes that stood and were not proposed, assumptions no run tested",
+   "acts_on": "the records and the report only",
+   "decides_otherwise_when": [],
+   "shown_by": [
+    "walk"
+   ],
+   "bears_on": [],
+   "commits": [
+    "8dde3ef"
+   ]
+  },
+  {
+   "class": "defect_correction",
+   "track": "B",
+   "what": "The Proposer's history does not say of a retest whose change never came that it met, and tells a refused revision from a taken one",
+   "acts_on": "what a role is told or may do",
+   "corrects": "Two statements that were false: a retest in which the Host's change never came, came not as asked, came only when the task was done, or was one the Host tried to make and failed, was told as met, and so was one of which the record does not say whether it came as asked; and every revision made after a failed trial was listed among its repairs, a refused one too. A change is called not as asked only when a thing it moved went on by itself, or when a relation of the goal holds by its doing: the relation's thing stands where the change left it, and the robot, if it touched it, did not bring it there. It came when the task was done when the goal held at the sample before it and was never lost, or came to hold again by nothing the robot did. Where the evidence of contact does not say, a hand that only touched or pushed the thing among the cases, it is called not known. The library's `challenged` event held the first as well; no role is shown that field.",
+   "decides_otherwise_when": [
+    "The Proposer reads its history after a retest in which the change the scene asks for did not come, came not as asked, came only when the task was done, or was not made because the Host failed in the attempt, or came in a run whose evidence of contact could not be made, or does not say whether the thing stayed where it was set or whether the change or the robot completed the task or a part of it: it reads `met` null and why, and may ask otherwise. 1.0 says `met` true.",
+    "The Proposer reads its history after a revision was refused: it reads that it was refused, and may ask otherwise. 1.0 lists it among the repairs, without the decision."
+   ],
+   "shown_by": [
+    "not exercised",
+    "refused_revision"
+   ],
+   "bears_on": [
+    "success",
+    "tokens"
+   ],
+   "commits": [
+    "17d90ff",
+    "e62efec",
+    "0ee2967",
+    "310089e",
+    "f20baba"
+   ]
+  },
+  {
+   "class": "defect_correction",
+   "track": "C",
+   "what": "The run with the entry disabled that independent verification waits for is owed and started by the set of the records, never by their order, and one that cannot be made is on record",
+   "acts_on": "what a role is told or may do",
+   "corrects": "The commission's 7.4: eligibility does not depend on the order in which records are listed.",
+   "decides_otherwise_when": [
+    "A later task's final program that uses an entry was taken after a challenge, so its first records are from altered scenes: the run with the entry disabled is made, one episode more, and the entry can become verified. 1.0 never makes it, and the entry stays provisional."
+   ],
+   "shown_by": [
+    "scene_reliance"
+   ],
+   "bears_on": [
+    "time",
+    "episodes",
+    "reuse"
+   ],
+   "commits": [
+    "046b8cc"
+   ]
+  },
+  {
+   "class": "defect_correction",
+   "track": "C",
+   "what": "A start that settles nothing is not passed over when a gate, an adoption or a regression is read",
+   "acts_on": "what a role is told or may do",
+   "corrects": "The pre-registration's 3a.5: `verified` has no unresolved start. 1.0's code was more lenient than its registration: 1.0.1 is stricter than 1.0's code and exactly as strict as 1.0's document.",
+   "decides_otherwise_when": [
+    "A start of a gate is not met, and met when it is run again: the gate is insufficient and the entry is not published. 1.0 passes the start over and publishes.",
+    "The last start of a gate has no valid run, nor has its repeat: the gate is insufficient and the entry is not published. 1.0 passes the start over and publishes.",
+    "An earlier start of a gate has no valid run, nor has its repeat: the gate ends there and says so. 1.0 publishes nothing either, but asks for one more run, which its own Host refuses, and gives the want of episodes as the reason.",
+    "A regression or an adoption holds such a start: the version is not published. 1.0 publishes it."
+   ],
+   "shown_by": [
+    "gate_met_again",
+    "gate_invalid_last",
+    "gate_invalid",
+    "not exercised"
+   ],
+   "bears_on": [
+    "success",
+    "final_success",
+    "time",
+    "tokens",
+    "episodes",
+    "reuse"
+   ],
+   "commits": [
+    "bb1dc60"
+   ]
+  },
+  {
+   "class": "defect_correction",
+   "track": "C",
+   "what": "A gate that had no start to hold back says so",
+   "acts_on": "what a role is told or may do",
+   "corrects": "A statement that told nothing: `0 of 0 held-back starts` stood where nothing had been confirmed. Whether such a gate may pass is the option `curator.confirmation_floor`.",
+   "decides_otherwise_when": [],
+   "shown_by": [
+    "gate_one_start"
+   ],
+   "bears_on": [
+    "reuse"
+   ],
+   "commits": [
+    "bb1dc60"
+   ]
+  },
+  {
+   "class": "defect_correction",
+   "track": "C",
+   "what": "A function the Host entered has the task it was lifted from as its source",
+   "acts_on": "what a role is told or may do",
+   "corrects": "A statement that was false: a task's use of its own function was told as another task's.",
+   "decides_otherwise_when": [],
+   "shown_by": [
+    "not exercised"
+   ],
+   "bears_on": [
+    "reuse"
+   ],
+   "commits": [
+    "d09b62d"
+   ]
+  },
+  {
+   "class": "defect_correction",
+   "track": "C",
+   "what": "A task that ended without an accepted program is answered for in plain words, and is never counted as a task to gate on",
+   "acts_on": "what a role is told or may do",
+   "corrects": "The pre-registration's 4 (the Curator still sees the records of an unresolved task), and an error of the Host given as an answer. Reading such a program is the option `curator.unresolved_tasks`.",
+   "decides_otherwise_when": [
+    "The Curator asks a tool for such a task: it is told what the Host holds of it and what is not offered. 1.0 gives an error of the Host.",
+    "A regression has a pair on such a task: the pair is passed over. 1.0's own step fails."
+   ],
+   "shown_by": [
+    "unaccepted_read",
+    "not exercised"
+   ],
+   "bears_on": [
+    "tokens",
+    "reuse"
+   ],
+   "commits": [
+    "8f39a6c"
+   ]
+  },
+  {
+   "class": "defect_correction",
+   "track": "C",
+   "what": "A version of an entry is read on the records of that exact version, and a regression runs and reads what the claim rests on",
+   "acts_on": "what a role is told or may do",
+   "corrects": "The commission's 7.5. The second commit corrects the first: while a conflict was open on a repaired version, or on the one it inherits from, a version that reads verified by inheritance alone was called a verified component and counted among those verified on their own records, and one verified on its own records was told with the tasks of the earlier version. An open conflict now changes no more of the label than the words on it at the end, and no figure that says on what an entry stands.",
+   "decides_otherwise_when": [
+    "A repaired version of a verified entry was run again in fewer tasks than the first was verified in: its label says that an earlier version was verified, and in how many of those tasks this one ran. 1.0 calls it verified in all of them.",
+    "A regression takes its pairs also from starts outside the gate's pool, and a run in which the version did not run counts for nothing. 1.0 leaves those starts out and counts the run as preserved.",
+    "A repaired version of an entry that was never verified was published by a passed regression: it shows what verification asks, and can become verified. 1.0 reads such a version as the one before it, so that it never can. A version changed after a failed gate and published by a gate of its own could be verified in 1.0 too."
+   ],
+   "shown_by": [
+    "direct calls",
+    "not exercised",
+    "not exercised"
+   ],
+   "bears_on": [
+    "success",
+    "episodes",
+    "reuse"
+   ],
+   "commits": [
+    "eaa0a2c",
+    "7c35474"
+   ]
+  },
+  {
+   "class": "engineering_change",
+   "track": "C",
+   "what": "A run that is kept to be used again is kept with the evaluator and the environment it was made under",
+   "acts_on": "how the Host runs, not what a role is told",
+   "decides_otherwise_when": [],
+   "shown_by": [
+    "no difference"
+   ],
+   "bears_on": [],
+   "commits": [
+    "dc723be"
+   ]
+  },
+  {
+   "class": "defect_correction",
+   "track": "C",
+   "what": "The tools that state and change a hypothesis say the form of what they take, and a need that no entry can meet is told when it is stated",
+   "acts_on": "what a role is told or may do",
+   "corrects": "A statement that told nothing (issue register C-05): `state_hypothesis` and `update_hypothesis` named `needs`, `caller_supplies`, `reopen_if` and `patch` and not what each takes, so a session learnt the forms from refusals; and a need `entry_state` that asks for a state no entry reaches was taken and never met, without a word.",
+   "decides_otherwise_when": [],
+   "shown_by": [
+    "walk"
+   ],
+   "bears_on": [
+    "tokens",
+    "reuse"
+   ],
+   "commits": [
+    "cd63b23"
+   ]
+  },
+  {
+   "class": "defect_correction",
+   "track": "C",
+   "what": "Rule 12 of the Curator's text names the three marks a sentence on the scope of an entry can have",
+   "acts_on": "what a role is told or may do",
+   "corrects": "A statement that was false: rule 12 said the Host marks such a sentence as shown or as stated and not shown. Since a sentence is shown only for the code that showed it (the row of track E), there is a third mark, shown on an earlier version; the rule now says when each of the three is given.",
+   "decides_otherwise_when": [],
+   "shown_by": [
+    "walk"
+   ],
+   "bears_on": [
+    "tokens",
+    "reuse"
+   ],
+   "commits": [
+    "3d2d7b9"
+   ],
+   "under_an_option": "library.initial (a campaign that begins with another campaign's library): the label of a carried entry that is not offered ends with the words on where it comes from, as every other label of a carried entry does"
+  },
+  {
+   "class": "defect_correction",
+   "track": "C",
+   "what": "With an entry disabled, the run of a gate or a regression counts for a later version where, and only where, the two disabled bundles are the same program",
+   "acts_on": "what a role is told or may do",
+   "corrects": "A version repaired from a verified one took over everything the earlier had shown once its regression passed, the runs with the earlier version disabled included. With an entry disabled a function runs no code of any version, and a skill loses its `execute` alone: its candidates, conditions, effects and checks stay for the planner. So such a run says the same of a later version exactly where what stays is unchanged.",
+   "decides_otherwise_when": [
+    "A skill is repaired in a function the planner still calls when the skill is disabled, and its regression keeps every pair: the Host runs each task's copy once more with the repaired version disabled, one episode a task. While such a run is not valid, or could not be made because no episode of the round is left, the regression is insufficient and does not publish the version: the earlier one, where it was published, stays so, and the Host does not run that regression again by itself. 1.0 makes no such run.",
+    "The run with such a repaired version disabled is met, so the program does without it: that task does not count for the version's verification. 1.0 counts every task the earlier version was verified in.",
+    "A skill was verified in two tasks, in one of them by a later task's own program, whose run with the skill disabled was made with the earlier version. A repair changes a function the planner still calls when the skill is disabled, and its regression keeps every pair: the repaired version reads provisional, and its label says that the run with this version disabled is owed, until the Host has run that program with this version disabled and it did not meet. Stricter: 1.0 reads it verified at once."
+   ],
+   "shown_by": [
+    "not exercised",
+    "not exercised",
+    "not exercised"
+   ],
+   "bears_on": [
+    "episodes",
+    "time",
+    "reuse"
+   ],
+   "commits": [
+    "eaa0a2c",
+    "a002766"
+   ],
+   "under_an_option": "curator.disabled_run on_record: the run the Host makes after a later task with an earlier version disabled counts for the repaired version too where the disabled bundles are the same program, one episode less. At the default it is read for the exact version alone, as in 1.0"
+  },
+  {
+   "class": "defect_correction",
+   "track": "C",
+   "what": "A unit is lifted out of a program that itself takes a skill from the library",
+   "acts_on": "what a role is told or may do",
+   "corrects": "An error of the Host given as an answer: the copy that lifts a unit out of a program whose declaration takes a library skill always had the finding `declaration: expanded and with names changed back, it is not the original`, because the copy's declaration was read expanded and the original's as written. Once a task took a skill of the library, nothing of its program could enter the library.",
+   "decides_otherwise_when": [
+    "The Curator lifts a function or a skill out of the program of a task that takes a skill from the library: the copy has no finding from that comparison, and its gate goes on to its runs. 1.0 gives every such copy the finding, and its gate ends at its first step without a run."
+   ],
+   "shown_by": [
+    "not exercised"
+   ],
+   "bears_on": [
+    "episodes",
+    "time",
+    "tokens",
+    "reuse"
+   ],
+   "commits": [
+    "6545617"
+   ]
+  },
+  {
+   "class": "defect_correction",
+   "track": "C",
+   "what": "A line separator inside a text moves no cut of a unit's source and breaks no line of a round's record, nor of the other records the Host reads back line by line (what a program did with the library, the candidate list, the campaign's log as read for a checkpoint and for the order of tasks; these records are new in this version)",
+   "acts_on": "what a role is told or may do",
+   "corrects": "An error of the Host given as an answer: a unit's source was cut, and a round's record read, by a rule that also cuts at a form feed or another separator inside a text, where the parser's line numbers and the record's lines count newlines alone (the defect track E found in the cuts of a package).",
+   "decides_otherwise_when": [
+    "A task's program holds such a separator inside a text above a function: the Curator is shown, and the Host compares, that function's own lines. 1.0 takes the lines that stand one line earlier for each separator.",
+    "The sentence the Curator gives with a call that the round's record keeps holds a separator other than a newline: the record is read as it was written. 1.0's Host fails at every later reading of that round's record."
+   ],
+   "shown_by": [
+    "not exercised",
+    "not exercised"
+   ],
+   "bears_on": [
+    "tokens",
+    "time",
+    "reuse"
+   ],
+   "commits": [
+    "c382a2c",
+    "d99a61a"
+   ]
+  },
+  {
+   "class": "engineering_change",
+   "track": "C",
+   "what": "What became of a decision is on the Host's records: a version made by an edit or a repair says which functions changed and which functions of the campaign's programs have that code, a disposition says which code of its unit it was made on, and a refused call that writes is kept on the round's record",
+   "acts_on": "the records and the report only",
+   "decides_otherwise_when": [],
+   "shown_by": [
+    "no difference"
+   ],
+   "bears_on": [],
+   "commits": [
+    "a7e9385",
+    "58da2a8",
+    "5d173be",
+    "826e99e"
+   ]
+  },
+  {
+   "class": "defect_correction",
+   "track": "D",
+   "what": "What was seen of a skill is credited to a later version only when what proposes and validates its steps is the same too",
+   "acts_on": "what a role is told or may do",
+   "corrects": "The commission's 8.1.",
+   "decides_otherwise_when": [
+    "A revision keeps what a skill does and changes what its generator or its validation reads (how far to pull, how deep to grasp, where to release): what the earlier version showed is not credited to it, its estimate falls, and the planner can choose another sequence. 1.0 credits it."
+   ],
+   "shown_by": [
+    "two_ways"
+   ],
+   "bears_on": [
+    "success",
+    "final_success",
+    "time",
+    "tokens",
+    "episodes",
+    "reuse"
+   ],
+   "commits": [
+    "1ef7630"
+   ]
+  },
+  {
+   "class": "defect_correction",
+   "track": "D",
+   "what": "A sentence on the scope of an entry is shown again by a later version only for the binding it speaks of",
+   "acts_on": "what a role is told or may do",
+   "corrects": "The commission's 8.2: evidence of one value of a parameter is none of another.",
+   "decides_otherwise_when": [],
+   "shown_by": [
+    "not exercised"
+   ],
+   "bears_on": [
+    "reuse"
+   ],
+   "commits": [
+    "c815490"
+   ]
+  },
+  {
+   "class": "engineering_change",
+   "track": "D",
+   "what": "Each row of the library's ledger says for which binding its step ran",
+   "acts_on": "the records and the report only",
+   "decides_otherwise_when": [],
+   "shown_by": [
+    "no difference"
+   ],
+   "bears_on": [],
+   "commits": [
+    "b53f084",
+    "eaa0a2c",
+    "e6113ed",
+    "1cd029a"
+   ]
+  },
+  {
+   "class": "engineering_change",
+   "track": "D",
+   "what": "A conversation's record says whether each run it holds is valid, and which version a handed run ran",
+   "acts_on": "the records and the report only",
+   "decides_otherwise_when": [],
+   "shown_by": [
+    "no difference"
+   ],
+   "bears_on": [],
+   "commits": [
+    "8dde2cf"
+   ]
+  },
+  {
+   "class": "engineering_change",
+   "track": "AP",
+   "what": "What a step says in which the Host's own change of a scene came stands behind the option `evidence.host_change`, whose default is the reading of 1.0. Always on is the Host's record alone: with each row of the library's ledger of such a step it keeps that the change came, of what kind and after which control step, and what the step's closing gave, so that a report can read the step both ways from one campaign",
+   "acts_on": "the records and the report only",
+   "decides_otherwise_when": [],
+   "shown_by": [
+    "no difference"
+   ],
+   "bears_on": [],
+   "commits": [
+    "8cdda97"
+   ],
+   "under_an_option": "What the step says of the claims of its skill is `evidence.host_change`: at the default what its closing gave, as in 1.0; under `interrupted` nothing, in the library's ledger and in what a planner or an Actor is counted from runs other than verdict runs."
+  },
+  {
+   "class": "defect_correction",
+   "track": "E",
+   "what": "A library larger than one source file can be released, and a source is cut by the parser's own lines",
+   "acts_on": "what a role is told or may do",
+   "corrects": "The commission's 9.2, and an error of the Host: replacing one function could delete lines of another.",
+   "decides_otherwise_when": [
+    "The text of the library passes the largest source the framework reads (1 MiB): the release is written in parts. 1.0 can write no release from there on.",
+    "The Curator replaces a function in a source that holds a form feed or a line separator inside a text: that function alone changes. 1.0 deletes lines of another."
+   ],
+   "shown_by": [
+    "not exercised",
+    "not exercised"
+   ],
+   "bears_on": [
+    "reuse",
+    "final_success"
+   ],
+   "commits": [
+    "7fef5b1",
+    "81c44aa"
+   ]
+  },
+  {
+   "class": "defect_correction",
+   "track": "E",
+   "what": "The final verification credits a relinked program only with evidence read under its own claims, and one program that cannot be linked does not end the evaluation of the others",
+   "acts_on": "how the Host runs, not what a role is told",
+   "corrects": "The commission's 9.3.",
+   "decides_otherwise_when": [
+    "A library function a final program reaches was changed after the program was written: evidence of the claims it changes is not credited in the final verification, so the planner can choose another sequence there. 1.0 credits it.",
+    "A final program cannot be linked with the final library: it is told as not linked, and the others are evaluated. 1.0 ends the final verification of every task after it."
+   ],
+   "shown_by": [
+    "not exercised",
+    "not exercised"
+   ],
+   "bears_on": [
+    "final_success",
+    "reuse"
+   ],
+   "commits": [
+    "02a216f"
+   ]
+  },
+  {
+   "class": "defect_correction",
+   "track": "E",
+   "what": "A sentence on the scope of an entry is shown only for the code that showed it",
+   "acts_on": "what a role is told or may do",
+   "corrects": "The commission's 9.1: earlier evidence keeps its version. A sentence about one version read as shown by the next.",
+   "decides_otherwise_when": [],
+   "shown_by": [
+    "direct calls"
+   ],
+   "bears_on": [
+    "success",
+    "reuse"
+   ],
+   "commits": [
+    "3860115",
+    "00b2f8d"
+   ]
+  },
+  {
+   "class": "engineering_change",
+   "track": "E",
+   "what": "The library as it stood after any task can be rebuilt, exported, verified and installed",
+   "acts_on": "how the Host runs, not what a role is told",
+   "decides_otherwise_when": [],
+   "shown_by": [
+    "not exercised"
+   ],
+   "bears_on": [],
+   "commits": [
+    "3860115",
+    "abe348b",
+    "5a5ea10"
+   ]
+  },
+  {
+   "class": "defect_correction",
+   "track": "E",
+   "what": "An experiment's cost is what its runs were: the store adds what each write spent, a count other than its runs is refused, every run charged is named, and a record of 1.0 is read by its runs",
+   "acts_on": "how the Host runs, not what a role is told",
+   "corrects": "An error of the Host: the count of a gate's second phase was written over that of the first.",
+   "decides_otherwise_when": [
+    "A write to an experiment's record gives another count of episodes than its runs, with those charged and not scored, make: it is refused. 1.0 keeps the count it is given."
+   ],
+   "shown_by": [
+    "direct calls"
+   ],
+   "bears_on": [
+    "episodes"
+   ],
+   "commits": [
+    "850db74",
+    "68918b1"
+   ],
+   "under_an_option": "curator.rerun open: a gate that was stopped at the repeat of its first start has a run on record, so a further gate goes on with it"
+  },
+  {
+   "class": "defect_correction",
+   "track": "E",
+   "what": "The Curator can take a sentence on the scope of an entry back, with its reason",
+   "acts_on": "what a role is told or may do",
+   "corrects": "The commission's 9.1: a later finding can narrow or revise a generalisation; 1.0's store could do it and no tool called it.",
+   "decides_otherwise_when": [
+    "The Curator takes a sentence back: it stays on record with the reason and is on no card any more. 1.0 refuses the call, and the sentence stays on every card."
+   ],
+   "shown_by": [
+    "scope_taken_back"
+   ],
+   "bears_on": [
+    "reuse"
+   ],
+   "commits": [
+    "00b2f8d"
+   ]
+  },
+  {
+   "class": "defect_correction",
+   "track": "E",
+   "what": "Of an index or a search of the library, only the lines with words a session may not be shown are held back, and how many is said",
+   "acts_on": "what a role is told or may do",
+   "corrects": "An error of the Host given as an answer: one such word refused the whole page.",
+   "decides_otherwise_when": [
+    "A line of the page holds such a word: the other lines are given. 1.0 gives none."
+   ],
+   "shown_by": [
+    "not exercised"
+   ],
+   "bears_on": [
+    "tokens",
+    "reuse"
+   ],
+   "commits": [
+    "4350a66"
+   ]
+  },
+  {
+   "class": "engineering_change",
+   "track": "E",
+   "what": "Every curation round records what there was to look at and where each candidate stopped",
+   "acts_on": "the records and the report only",
+   "decides_otherwise_when": [],
+   "shown_by": [
+    "walk"
+   ],
+   "bears_on": [],
+   "commits": [
+    "9c305ca",
+    "cc4e840",
+    "bfcf4a7"
+   ]
+  },
+  {
+   "class": "engineering_change",
+   "track": "F",
+   "what": "Each deciding finding of a quality evaluation is dated to control steps (Host only)",
+   "acts_on": "the records and the report only",
+   "decides_otherwise_when": [],
+   "shown_by": [
+    "not exercised"
+   ],
+   "bears_on": [],
+   "commits": [
+    "55bf2e8",
+    "82ac877"
+   ]
+  },
+  {
+   "class": "engineering_change",
+   "track": "F",
+   "what": "Archived runs can be read again under a candidate evaluation, offline and into a store of its own",
+   "acts_on": "the records and the report only",
+   "decides_otherwise_when": [],
+   "shown_by": [
+    "not exercised"
+   ],
+   "bears_on": [],
+   "commits": [
+    "ef025f7",
+    "ab5ae03"
+   ]
+  },
+  {
+   "class": "engineering_change",
+   "track": "F",
+   "what": "A second candidate evaluation (version 13) and the dating of its findings are kept off the campaigns: no campaign path imports it and no campaign is judged by it",
+   "acts_on": "the records and the report only",
+   "decides_otherwise_when": [],
+   "shown_by": [
+    "not exercised"
+   ],
+   "bears_on": [],
+   "commits": [
+    "724e9cf",
+    "615f3fb",
+    "f7e5dd6"
+   ]
+  },
+  {
+   "class": "engineering_change",
+   "track": "F",
+   "what": "A third candidate evaluation (version 14: a finger contact that carries a thing with the hand and leaves it at rest is handling) is in the tree as frozen and is kept off the campaigns: none is judged by it unless its file registers it, and archived evidence is read under it offline, into a store of its own",
+   "acts_on": "the records and the report only",
+   "decides_otherwise_when": [],
+   "shown_by": [
+    "not exercised"
+   ],
+   "bears_on": [],
+   "commits": [
+    "9aa29f4"
+   ]
+  },
+  {
+   "class": "engineering_change",
+   "track": "F",
+   "what": "A fourth candidate evaluation (version 15: handling without a grasp read from motion, where a seen touch of a finger is evidence of a contact and a missing one of nothing, and the end of a push is read from the hand's course) is in the tree as frozen and is kept off the campaigns: none is judged by it unless its file registers it, and archived evidence is read under it offline, into a store of its own",
+   "acts_on": "the records and the report only",
+   "decides_otherwise_when": [],
+   "shown_by": [
+    "not exercised"
+   ],
+   "bears_on": [],
+   "commits": [
+    "71cefd0"
+   ]
+  },
+  {
+   "class": "engineering_change",
+   "track": "F",
+   "what": "Two named evaluations of version 16 (a let-go is read by the harm that followed and by the height the hand did not need, which is an effect in one of the two and a caution in the other; a thing the experiment itself moved is read from its first rest; everything else is version 15) are in the tree and are kept off the campaigns: the table of evaluation versions does not know them, no campaign file can name them, and archived evidence is read under them offline, into a store of its own",
+   "acts_on": "the records and the report only",
+   "decides_otherwise_when": [],
+   "shown_by": [
+    "not exercised"
+   ],
+   "bears_on": [],
+   "commits": [
+    "0852dd2",
+    "a845e99",
+    "339bf28",
+    "db2e3f8"
+   ]
+  },
+  {
+   "class": "engineering_change",
+   "track": "F",
+   "what": "The words of a verdict pass through the Host's composition of what a verdict tells (quality.verdict_feedback); at the option's default the Actor's verdict message and system text are those of 1.0, byte for byte",
+   "acts_on": "how the Host runs, not what a role is told",
+   "decides_otherwise_when": [],
+   "shown_by": [
+    "no difference"
+   ],
+   "bears_on": [],
+   "commits": [
+    "88e12ba",
+    "925bed8",
+    "e3b9462"
+   ]
+  },
+  {
+   "class": "engineering_change",
+   "track": "F",
+   "what": "A value of an option that is reserved and not built (quality.practice_feedback: assessed) is refused when a campaign's options are checked",
+   "acts_on": "how the Host runs, not what a role is told",
+   "decides_otherwise_when": [],
+   "shown_by": [
+    "not exercised"
+   ],
+   "bears_on": [],
+   "commits": [
+    "7fe56d8"
+   ]
+  },
+  {
+   "class": "defect_correction",
+   "track": "F",
+   "what": "The evaluation version a campaign file registers is what judges it: one table of the versions the Host can judge by (11, 12, the frozen 13, the frozen 14 and the frozen 15), a file that names another is refused, and a campaign that says 11 is scored and read as before",
+   "acts_on": "how the Host runs, not what a role is told",
+   "corrects": "A registered term the Host did not follow: every campaign was judged by version 11, whatever its file said.",
+   "decides_otherwise_when": [
+    "A campaign file names another evaluation version than 11: it is judged by that version, or refused where the Host does not have it as frozen. 1.0 judges by 11 without a word."
+   ],
+   "shown_by": [
+    "not exercised"
+   ],
+   "bears_on": [],
+   "commits": [
+    "f81b793",
+    "069b69f",
+    "1536bc2",
+    "e50658e",
+    "e30f9e6",
+    "41eb555",
+    "c9df8f7",
+    "07018fa",
+    "e18d952",
+    "1392e0b",
+    "2071a89"
+   ]
+  },
+  {
+   "class": "defect_correction",
+   "track": "F",
+   "what": "An evaluation of given programs may name an option of class evaluator (an offline reading says nothing of a role)",
+   "acts_on": "how the Host runs, not what a role is told",
+   "corrects": "A refusal whose reason was false of this class of option.",
+   "decides_otherwise_when": [],
+   "shown_by": [
+    "not exercised"
+   ],
+   "bears_on": [],
+   "commits": [
+    "be0ec35"
+   ]
+  },
+  {
+   "class": "defect_correction",
+   "track": "G",
+   "what": "The sessions ledger charges each process its own usage; a counter that goes back or begins again charges nothing twice",
+   "acts_on": "how the Host runs, not what a role is told",
+   "corrects": "The commission's 11.3 and the pre-registration's 3a.1: a process is charged its own usage.",
+   "decides_otherwise_when": [
+    "A client's usage counter goes back or begins again within a conversation: the process is charged what it used. 1.0 charges the whole session again, and the stage's tokens end sooner."
+   ],
+   "shown_by": [
+    "not exercised"
+   ],
+   "bears_on": [
+    "tokens"
+   ],
+   "commits": [
+    "7403c33"
+   ]
+  },
+  {
+   "class": "defect_correction",
+   "track": "G",
+   "what": "The observation queries a revision adds are there in the turn of its verdict",
+   "acts_on": "what a role is told or may do",
+   "corrects": "The commission's 11.3: the additional observation queries came one model turn late.",
+   "decides_otherwise_when": [
+    "An Actor that has used up its queries looks at a frame in the turn whose verdict granted it a revision: the look is given. 1.0 refuses it until the next turn."
+   ],
+   "shown_by": [
+    "tour_actor"
+   ],
+   "bears_on": [
+    "success",
+    "tokens"
+   ],
+   "commits": [
+    "3b256d5"
+   ]
+  },
+  {
+   "class": "defect_correction",
+   "track": "G",
+   "what": "After an interruption nothing spent is given back or counted twice, a cut attempt is charged with what it used, and the next start goes on",
+   "acts_on": "how the Host runs, not what a role is told",
+   "corrects": "The commission's 11.3: recovery grants nothing twice, loses no usage and is not trapped by an acknowledged failure.",
+   "decides_otherwise_when": [
+    "The Host is stopped after a turn was opened and before its client started: the turn is not counted. 1.0 counts it, and the role has one turn less.",
+    "The Host is stopped inside a turn: the tokens the cut attempt used count in the budget of its stage. 1.0 counts none of them there.",
+    "The Host is stopped inside a turn: the calls the cut attempt used of an allowance stay used. 1.0 can give them back.",
+    "The last line of the ledger was cut by a stop: `clear` mends it and the campaign goes on. 1.0 fails at every later start."
+   ],
+   "shown_by": [
+    "kill:walk:t1:turn_calls_from:turn:curator:curate:1",
+    "kill:walk:t1:step_done:run:actor:develop:1",
+    "not exercised",
+    "not exercised"
+   ],
+   "bears_on": [
+    "tokens",
+    "time"
+   ],
+   "commits": [
+    "26eda41",
+    "9b529f5",
+    "71fc939"
+   ]
+  },
+  {
+   "class": "defect_correction",
+   "track": "G",
+   "what": "A start compares the role texts, the kit, the evaluator's references and the options with those registered",
+   "acts_on": "how the Host runs, not what a role is told",
+   "corrects": "The commission's 11.3: the complete identity of the frozen sources is checked, with role texts, references and configuration.",
+   "decides_otherwise_when": [
+    "A start finds a role text, a file of the kit, a reference of the evaluator or an option other than at the first start: it is refused until the operator accepts that state. 1.0 starts."
+   ],
+   "shown_by": [
+    "not exercised"
+   ],
+   "bears_on": [],
+   "commits": [
+    "9b529f5"
+   ]
+  },
+  {
+   "class": "defect_correction",
+   "track": "G",
+   "what": "Two invalid looks in a row can be cleared, and the campaign goes on",
+   "acts_on": "how the Host runs, not what a role is told",
+   "corrects": "The commission's 11.3: two invalid runs in a row made a refusal that survived the operator's acknowledgement.",
+   "decides_otherwise_when": [
+    "The Host's look at a task's start is not valid: it is made once more, and after a second one the campaign halts until the operator's word. 1.0 halts at the first and counts its step as done."
+   ],
+   "shown_by": [
+    "not exercised"
+   ],
+   "bears_on": [
+    "time"
+   ],
+   "commits": [
+    "26eda41"
+   ]
+  },
+  {
+   "class": "defect_correction",
+   "track": "G",
+   "what": "A registered parallelism the Host does not follow is refused",
+   "acts_on": "how the Host runs, not what a role is told",
+   "corrects": "A registered term the Host did not follow: it ran one episode at a time, whatever was registered.",
+   "decides_otherwise_when": [
+    "A campaign file registers more than one episode at a time: it is refused. 1.0 takes it."
+   ],
+   "shown_by": [
+    "not exercised"
+   ],
+   "bears_on": [],
+   "commits": [
+    "04e836b"
+   ]
+  },
+  {
+   "class": "engineering_change",
+   "track": "G",
+   "what": "The arrays of a formal run's record are compressed ahead: the same bytes, sooner",
+   "acts_on": "how the Host runs, not what a role is told",
+   "decides_otherwise_when": [],
+   "shown_by": [
+    "no difference"
+   ],
+   "bears_on": [
+    "time"
+   ],
+   "commits": [
+    "3654c5c"
+   ]
+  },
+  {
+   "class": "engineering_change",
+   "track": "G",
+   "what": "Each campaign has its own services, and a set a stopped Host left is ended by the next start",
+   "acts_on": "how the Host runs, not what a role is told",
+   "decides_otherwise_when": [],
+   "shown_by": [
+    "not exercised"
+   ],
+   "bears_on": [
+    "time"
+   ],
+   "commits": [
+    "7e88d99"
+   ]
+  },
+  {
+   "class": "engineering_change",
+   "track": "G",
+   "what": "The disk floor and its reserve cover the largest record a run may write; the size of each run is kept",
+   "acts_on": "how the Host runs, not what a role is told",
+   "decides_otherwise_when": [],
+   "shown_by": [
+    "not exercised"
+   ],
+   "bears_on": [
+    "time"
+   ],
+   "commits": [
+    "2fc7692",
+    "04e836b"
+   ]
+  },
+  {
+   "class": "engineering_change",
+   "track": "G",
+   "what": "Every run says what its monitor did and which services failed under it; the status forecasts the open tasks",
+   "acts_on": "the records and the report only",
+   "decides_otherwise_when": [],
+   "shown_by": [
+    "walk"
+   ],
+   "bears_on": [],
+   "commits": [
+    "bbe609f",
+    "04e836b"
+   ]
+  },
+  {
+   "class": "engineering_change",
+   "track": "G",
+   "what": "Answers cut at the client's limit and compactions of the context are on record",
+   "acts_on": "the records and the report only",
+   "decides_otherwise_when": [],
+   "shown_by": [
+    "walk"
+   ],
+   "bears_on": [],
+   "commits": [
+    "4cc2295",
+    "ac55a76"
+   ]
+  },
+  {
+   "class": "defect_correction",
+   "track": "G",
+   "what": "A result the seal withheld is counted once however often a restart makes its message, and the count begins anew after the operator's word",
+   "acts_on": "how the Host runs, not what a role is told",
+   "corrects": "The commission's 11.3: nothing is counted twice, and an acknowledged stop is not a trap.",
+   "decides_otherwise_when": [
+    "A restart makes a message again that holds a withheld result: it counts once towards the number that stops the role. 1.0 counts it twice and stops the role sooner.",
+    "The operator has read why a role was stopped for withheld results: the campaign goes on. 1.0 stops it again at once."
+   ],
+   "shown_by": [
+    "not exercised",
+    "not exercised"
+   ],
+   "bears_on": [
+    "success"
+   ],
+   "commits": [
+    "4cc2295",
+    "26eda41"
+   ]
+  },
+  {
+   "class": "defect_correction",
+   "track": "G",
+   "what": "A client stopped within milliseconds of its start ends with its whole sandbox",
+   "acts_on": "how the Host runs, not what a role is told",
+   "corrects": "An error of the Host: the sandbox went on without its client's Host.",
+   "decides_otherwise_when": [],
+   "shown_by": [
+    "not exercised"
+   ],
+   "bears_on": [],
+   "commits": [
+    "c916828"
+   ]
+  },
+  {
+   "class": "defect_correction",
+   "track": "G",
+   "what": "A turn whose result had come when the Host stopped it at the usage line is recorded as ended, not as an error",
+   "acts_on": "the records and the report only",
+   "corrects": "A statement that was false: the exit code of the Host's own stop was recorded as the client's error.",
+   "decides_otherwise_when": [],
+   "shown_by": [
+    "not exercised"
+   ],
+   "bears_on": [],
+   "commits": [
+    "7633786"
+   ]
+  },
+  {
+   "class": "defect_correction",
+   "track": "G",
+   "what": "A campaign file names a service only as the Host uses it: a grasp-proposal address needs the option that configures the service, and a name the Host does not know is refused",
+   "acts_on": "how the Host runs, not what a role is told",
+   "corrects": "A registered term the Host did not follow, or followed without a word: a grasp-proposal address reached every program's episodes and no start said so, and an address under another name was never used.",
+   "decides_otherwise_when": [
+    "A campaign file names an address under `services.grasp` and configures no grasp proposals: it is refused. 1.0 gives the address to every episode.",
+    "A campaign file names a service the Host does not know: it is refused. 1.0 takes the file and never uses the address."
+   ],
+   "shown_by": [
+    "not exercised",
+    "not exercised"
+   ],
+   "bears_on": [],
+   "commits": [
+    "85ef5e6"
+   ],
+   "under_an_option": "infra.grasp_proposals: `contact-graspnet` gives the address to the episodes, refuses a start while nothing listens there, and counts the calls."
+  },
+  {
+   "class": "defect_correction",
+   "track": "H",
+   "what": "The report tells valid failure, invalid run and missing evaluation apart, one outcome per replacement, and controlled replacement apart from autonomous reuse",
+   "acts_on": "the records and the report only",
+   "corrects": "The commission's 12: three aggregates added unlike things.",
+   "decides_otherwise_when": [],
+   "shown_by": [
+    "not exercised"
+   ],
+   "bears_on": [
+    "success",
+    "final_success",
+    "reuse"
+   ],
+   "commits": [
+    "4e6ac53",
+    "bb3d379"
+   ],
+   "gone_when": "both campaigns are read by this version's report"
+  },
+  {
+   "class": "defect_correction",
+   "track": "H",
+   "what": "Tokens of a resumed session are each process's own in the report, those of an open turn are not recorded yet, never zero, and an attempt a stop cut is counted as cut",
+   "acts_on": "the records and the report only",
+   "corrects": "A statement that was false: an open turn was reported as one that used nothing.",
+   "decides_otherwise_when": [],
+   "shown_by": [
+    "not exercised"
+   ],
+   "bears_on": [
+    "tokens"
+   ],
+   "commits": [
+    "bb3d379",
+    "ea48949",
+    "9eda862"
+   ],
+   "gone_when": "both campaigns are read by this version's report"
+  },
+  {
+   "class": "engineering_change",
+   "track": "H",
+   "what": "Time is partitioned, the origin of a final program's text is told by rule, and no figure of another campaign stands without the conditions that differ",
+   "acts_on": "the records and the report only",
+   "decides_otherwise_when": [],
+   "shown_by": [
+    "not exercised"
+   ],
+   "bears_on": [],
+   "commits": [
+    "4e6ac53",
+    "632e64f",
+    "e772160",
+    "e9c27b0",
+    "5d736e8",
+    "6275021"
+   ]
+  },
+  {
+   "class": "defect_correction",
+   "track": "H",
+   "what": "The report says in how many runs a monitor ran, answered and acted, and in which every check raised",
+   "acts_on": "the records and the report only",
+   "corrects": "A statement that was false: a run whose monitor raised in every check was reported as any other.",
+   "decides_otherwise_when": [],
+   "shown_by": [
+    "not exercised"
+   ],
+   "bears_on": [],
+   "commits": [
+    "4e6ac53",
+    "41e4dc3"
+   ],
+   "gone_when": "both campaigns are read by this version's report"
+  },
+  {
+   "class": "defect_correction",
+   "track": "L",
+   "what": "The Curator is told of every copy a gate ran, each with its kind and its experiment, and what a source gate still costs is read from the source copy's own experiment",
+   "acts_on": "what a role is told or may do",
+   "corrects": "The answer of 1.0 kept one report a task: of two copies of one task in one call the later one stood for both, and a failed source copy read as a task that had passed.",
+   "decides_otherwise_when": [
+    "Two copies of one task are in one call of the gate: its answer, and the answer after the held-back starts, hold a report of each copy with its kind and its experiment, and of held-back starts the counts alone. 1.0 tells of the later copy only and names its experiment only.",
+    "The source copy of a draft failed while another copy of the same task passed its working starts: the worklist gives the cost of a source gate that is still to run. 1.0 gives the held-back starts of the other copy as all that is owed."
+   ],
+   "shown_by": [
+    "direct calls",
+    "direct calls"
+   ],
+   "bears_on": [
+    "episodes",
+    "tokens",
+    "reuse"
+   ],
+   "commits": [
+    "3abe043"
+   ]
+  },
+  {
+   "class": "defect_correction",
+   "track": "L",
+   "what": "A writing call of the Curator that lasts longer than its client waits is answered, the same call made again goes on with it, and no turn or phase begins before it has ended",
+   "acts_on": "what a role is told or may do",
+   "corrects": "An answer that never arrived: the client gave a gate up after the campaign's inline wait and two minutes and its answer was dropped, while the Host ran it to its end.",
+   "decides_otherwise_when": [
+    "A writing call lasts longer than the client waits (the inline wait and two minutes): it is answered after the inline wait with what is settled so far, the same call again goes on with it and gives the whole answer, and any other call is refused at once and says what runs. 1.0 drops the answer, lets every other call wait behind it, and runs the work a second time when the same call is made again.",
+    "A writing call lasts longer than the inline wait and less than the client waits, a case 1.0 handled: its answer now comes in two, the settled copies first and the whole answer to the same call made again. 1.0 gives it in one piece.",
+    "A turn ends while a writing call of it still runs: the next turn, the phase after the session and the release wait for it, and the next message holds its answer. 1.0 goes on while the call still writes the store."
+   ],
+   "shown_by": [
+    "not exercised",
+    "not exercised",
+    "not exercised"
+   ],
+   "bears_on": [
+    "tokens",
+    "time",
+    "episodes"
+   ],
+   "commits": [
+    "801dd85"
+   ]
+  },
+  {
+   "class": "defect_correction",
+   "track": "L",
+   "what": "An entry is said to be rejected by its gates when its gate takes no further repair: the state that is told and the gate read one count of the failed gates, those of the source copy",
+   "acts_on": "what a role is told or may do",
+   "corrects": "The sentence of 1.0 was false: an entry was said to be rejected because its gate had failed after the repair where one call had failed on two copies, no repair had been made, and the gate still took the repaired version.",
+   "decides_otherwise_when": [
+    "More than one gate of an entry's copies has failed and its source copy failed once at most (the source copy and another copy in one call, or two other copies): the entry reads ready with one repair left, in the gate's answer, on its label and among the ready items of the worklist, until its source copy has failed after the repair. 1.0 reads it rejected and leaves it off the worklist, while its gate takes the repaired version."
+   ],
+   "shown_by": [
+    "direct calls"
+   ],
+   "bears_on": [
+    "reuse",
+    "episodes",
+    "tokens"
+   ],
+   "commits": [
+    "fd75f50"
+   ]
+  },
+  {
+   "class": "engineering_change",
+   "track": "L",
+   "what": "Of every counted run of a gate the Host keeps three facts beside its reading: which functions of the entry ran and which tool calls it issued, whether the run was the original's step for step, and, where it did not meet, what it raised; of a later task's own program the first of them, with the control it is read under",
+   "acts_on": "the records and the report only",
+   "decides_otherwise_when": [],
+   "shown_by": [
+    "no difference"
+   ],
+   "bears_on": [],
+   "commits": [
+    "ed420b9",
+    "2549e89"
+   ],
+   "under_an_option": "curator.gate_end raised: a working phase ends at a failed start whose runs raised the same exception; curator.credit exercised: an experiment in which the entry issued no tool call, while it did in another one of the same version, is not counted for the entry's operation"
+  },
+  {
+   "class": "defect_correction",
+   "track": "M",
+   "what": "A run with an entry disabled that ends without a reading is recorded with its reason and keeps no other from being made",
+   "acts_on": "what a role is told or may do",
+   "corrects": "The commission's 7.4: a run the independent route waits for does not depend on another's. One refusal ended all such runs of the round, and left those already made off the round's record.",
+   "decides_otherwise_when": [
+    "The machine refuses a run with an entry disabled, or its scoring is not complete, and another program's is owed in the same round: the other is made. 1.0 ends the round's runs there, and the other waits for a later round, which a campaign's last round does not have.",
+    "A later task's program does not link with an entry disabled: it is recorded as one that cannot run and never begun again, and the round goes on. 1.0 ends the step with the error."
+   ],
+   "shown_by": [
+    "not exercised",
+    "not exercised"
+   ],
+   "bears_on": [
+    "episodes",
+    "reuse"
+   ],
+   "commits": [
+    "b0dfbe7"
+   ]
+  },
+  {
+   "class": "defect_correction",
+   "track": "M",
+   "what": "A run with an entry disabled starts where the program always met with the entry on, wherever there is such a start",
+   "acts_on": "what a role is told or may do",
+   "corrects": "A reading that could be false: a program that fails from a start with the entry on may fail from it with the entry disabled for the same reason, and read as one that relies on the entry. Where no better start exists, the run's record says from how many of how many runs the program met there.",
+   "decides_otherwise_when": [
+    "Of the starts a later task's program met from, it also failed from the one that comes first and not from another: the run with the entry disabled starts from the other. 1.0 takes the first start its records list, and a failure there may have nothing to do with the entry."
+   ],
+   "shown_by": [
+    "not exercised"
+   ],
+   "bears_on": [
+    "reuse"
+   ],
+   "commits": [
+    "3f1dfad"
+   ]
+  },
+  {
+   "class": "defect_correction",
+   "track": "M",
+   "what": "A start from which a run with an entry disabled gave nothing gives way to the program's other starts",
+   "acts_on": "what a role is told or may do",
+   "corrects": "A start that gives nothing was taken again in every round, so that what is owed was never made although another start could show it.",
+   "decides_otherwise_when": [
+    "An earlier run with the entry disabled ended without a reading (refused, not scored, not valid), and the program met from another start as well: the next round starts from that one. 1.0 starts from the same one in every round."
+   ],
+   "shown_by": [
+    "not exercised"
+   ],
+   "bears_on": [
+    "episodes",
+    "reuse"
+   ],
+   "commits": [
+    "e34bb4a"
+   ]
+  },
+  {
+   "class": "defect_correction",
+   "track": "M",
+   "what": "A run with an entry disabled that was begun twice and ended twice in the same way without a reading is not begun a third time: it stands as not decided",
+   "acts_on": "what a role is told or may do",
+   "corrects": "An experiment that never gives a reading was made again in every round that had episodes left, and the entry read \"still owed\" for as long. Two such ends, from two starts where the choice of the start has two, say that the start is not the cause. At most two are made for each way of ending, each of at most two runs. The record of the round names each with its start and how it ended; another version or another final program of the task opens it again.",
+   "decides_otherwise_when": [
+    "Two runs of a later task's program with an entry disabled ended in the same way without a reading (refused, not scored, no valid run, left undetermined): no other is made or owed, whatever other start there is, and the entry's state says that the host has no result. 1.0 begins it again in every round with an episode left, and reads one that is left undetermined as a run that did not meet."
+   ],
+   "shown_by": [
+    "not exercised"
+   ],
+   "bears_on": [
+    "episodes",
+    "reuse"
+   ],
+   "commits": [
+    "50322d1",
+    "175317a"
+   ]
+  },
+  {
+   "class": "defect_correction",
+   "track": "M",
+   "what": "What a regression ran of a later task's own program is evidence for the task's final program where nothing but the repaired entry differs",
+   "acts_on": "what a role is told or may do",
+   "corrects": "Runs of the task's final program were read as runs of a program the task never had. Where anything else in the library differs too they still are, and the record names what differs.",
+   "decides_otherwise_when": [
+    "A regression runs a later task's own program from two starts, and the library it is linked with differs from the one the program was frozen with in the repaired entry alone: the run with the repaired version disabled is owed to that program and can be made, and the version can be verified by it. 1.0 counts those runs for a program of their own that no round can read back, and the version waits for good."
+   ],
+   "shown_by": [
+    "not exercised"
+   ],
+   "bears_on": [
+    "episodes",
+    "reuse"
+   ],
+   "commits": [
+    "05228ec",
+    "2fab8e9"
+   ]
+  },
+  {
+   "class": "defect_correction",
+   "track": "M",
+   "what": "The state of an entry says when the Host cannot make the run with the entry disabled",
+   "acts_on": "what a role is told or may do",
+   "corrects": "A statement that was false: an entry read \"the run with the entry disabled is still owed\" also where the Host can never make that run (the program is no longer the task's, the version has no draft, no start can be rebuilt, the program does not link).",
+   "decides_otherwise_when": [],
+   "shown_by": [
+    "reliance_superseded"
+   ],
+   "bears_on": [
+    "reuse"
+   ],
+   "commits": [
+    "bb608a2"
+   ]
+  },
+  {
+   "class": "defect_correction",
+   "track": "M",
+   "what": "The cost of verifying an entry counts the one run with it disabled only where the Host would make that run",
+   "acts_on": "what a role is told or may do",
+   "corrects": "A statement that was false: one episode was offered as the way to verify an entry that no episode of that kind can verify.",
+   "decides_otherwise_when": [
+    "Another task's program entered an entry, and the Host cannot run that program with the entry disabled: the Curator who asks what verifying it still costs is told the episodes of a copy on another task. 1.0 says one episode, which no round spends."
+   ],
+   "shown_by": [
+    "reliance_superseded"
+   ],
+   "bears_on": [
+    "episodes",
+    "reuse"
+   ],
+   "commits": [
+    "5acc3c3"
+   ]
+  },
+  {
+   "class": "defect_correction",
+   "track": "M",
+   "what": "No run is spent on an entry that was withdrawn",
+   "acts_on": "how the Host runs, not what a role is told",
+   "corrects": "An episode of the round was spent on an entry that no library offers any more.",
+   "decides_otherwise_when": [
+    "An entry is withdrawn while a run of a later task's program with it disabled is owed: the run is not made. 1.0 spends an episode of the round on it."
+   ],
+   "shown_by": [
+    "not exercised"
+   ],
+   "bears_on": [
+    "episodes"
+   ],
+   "commits": [
+    "c4cc736"
+   ]
+  },
+  {
+   "class": "defect_correction",
+   "track": "M",
+   "what": "A run with an entry disabled ends what is owed in its own task alone",
+   "acts_on": "what a role is told or may do",
+   "corrects": "Two readings of 1.0 that contradicted each other: what is owed did not look at the task of a run, and the rule of verification does.",
+   "decides_otherwise_when": [
+    "The final programs of two tasks are the same program and both owe a run with an entry disabled: each task has its own. 1.0 makes one, and the other task's use never counts for verification, since the rule reads the runs of each task alone."
+   ],
+   "shown_by": [
+    "not exercised"
+   ],
+   "bears_on": [
+    "episodes",
+    "reuse"
+   ],
+   "commits": [
+    "acf40c9"
+   ]
+  },
+  {
+   "class": "defect_correction",
+   "track": "M",
+   "what": "A run with an entry disabled whose evaluation is left undetermined shows nothing",
+   "acts_on": "what a role is told or may do",
+   "corrects": "A run that settles nothing was read as one that did not meet, so that an entry could be verified by it. The rule is stricter than 1.0's.",
+   "decides_otherwise_when": [
+    "The run with the entry disabled does the task, and the evaluation leaves a principle undetermined: it is run once more, and where that settles nothing either the entry stays provisional and the run stays owed. 1.0 reads it as a run that did not meet, and verifies the entry."
+   ],
+   "shown_by": [
+    "reliance_undecided"
+   ],
+   "bears_on": [
+    "episodes",
+    "reuse"
+   ],
+   "commits": [
+    "7a1f7e7"
+   ]
+  },
+  {
+   "class": "engineering_change",
+   "track": "M",
+   "what": "The account of the runs with an entry disabled lists the final programs first",
+   "acts_on": "the records and the report only",
+   "decides_otherwise_when": [],
+   "shown_by": [
+    "reliance_superseded"
+   ],
+   "bears_on": [],
+   "under_an_option": "inquiry.repair leftover: a program revised after the round's runs has an account of its own at the step by which the store follows it",
+   "commits": [
+    "11c9914"
+   ]
+  },
+  {
+   "class": "engineering_change",
+   "track": "M",
+   "what": "Four facts of an entry in a later task's final program are told apart: selected, entered and what it returned, effects confirmed, reliance shown or why it was not tried",
+   "acts_on": "the records and the report only",
+   "decides_otherwise_when": [],
+   "shown_by": [
+    "not exercised"
+   ],
+   "bears_on": [],
+   "commits": [
+    "52e37ae",
+    "019ec29"
+   ]
+  },
+  {
+   "class": "engineering_change",
+   "track": "H",
+   "what": "The report prints the learning curve, what each first thing cost, how far each limit was used and which figures of 1.0 it no longer carries, and a registration can state its contrast before it runs",
+   "acts_on": "the records and the report only",
+   "decides_otherwise_when": [],
+   "shown_by": [
+    "not exercised"
+   ],
+   "bears_on": [],
+   "commits": [
+    "02432c9",
+    "e3b9df1",
+    "4d8837b",
+    "297670d",
+    "1c7f6f7",
+    "823a0aa",
+    "727e6a3"
+   ]
+  },
+  {
+   "class": "defect_correction",
+   "track": "H",
+   "what": "The report's tables of a final program say where its library code comes from by one rule, the Host's record of the program: linked by name, a declared skill's functions too, copied unchanged, and copied and edited, also under its own name",
+   "acts_on": "the records and the report only",
+   "corrects": "A statement that was false: library code that a program copied unchanged, or reached by a declared skill, was counted as the task's own or as edited, and such a program was said to carry nothing of the library.",
+   "decides_otherwise_when": [],
+   "shown_by": [
+    "not exercised"
+   ],
+   "bears_on": [
+    "reuse"
+   ],
+   "commits": [
+    "0459f70",
+    "9be2120"
+   ],
+   "gone_when": "both campaigns are read by this version's report"
+  },
+  {
+   "class": "defect_correction",
+   "track": "H",
+   "what": "A task's waits at the GPU gate are those within its time, whichever task's program ran, in metrics.jsonl as in the report: it can change intrinsic_s, held_s and gpu_wait_s of that file and no decision",
+   "acts_on": "the records and the report only",
+   "corrects": "A statement that was false: metrics.jsonl gave a task's intrinsic time with the waits of earlier tasks' programs that ran during it, and its GPU wait with those of runs made after it.",
+   "decides_otherwise_when": [],
+   "shown_by": [
+    "not exercised"
+   ],
+   "bears_on": [
+    "time"
+   ],
+   "commits": [
+    "e7c9b68"
+   ],
+   "gone_when": "both campaigns are read by this version's report"
+  },
+  {
+   "class": "defect_correction",
+   "track": "H",
+   "what": "A replacement experiment whose working phase passed and whose confirmation has not run is counted apart in the report, in no count of verified",
+   "acts_on": "the records and the report only",
+   "corrects": "A statement that was false: the verdict of the working phase was reported as the experiment's.",
+   "decides_otherwise_when": [],
+   "shown_by": [
+    "not exercised"
+   ],
+   "bears_on": [
+    "reuse"
+   ],
+   "commits": [
+    "7b14f4e"
+   ],
+   "gone_when": "both campaigns are read by this version's report"
+  },
+  {
+   "class": "engineering_change",
+   "track": "T",
+   "what": "The stage of version adoption stands in every campaign and does nothing while `transfer.adoption` is none: copies are made from, and the final verification takes, the program the task settled with",
+   "acts_on": "how the Host runs, not what a role is told",
+   "decides_otherwise_when": [],
+   "shown_by": [
+    "no difference"
+   ],
+   "bears_on": [],
+   "commits": [
+    "0086d69",
+    "687a68b",
+    "8f4793e",
+    "ee9d912",
+    "8cdecac",
+    "09902cc",
+    "e5d4db0",
+    "6b8f0b2"
+   ]
+  },
+  {
+   "class": "defect_correction",
+   "track": "U",
+   "what": "A campaign file that names a final held-out start twice is refused",
+   "acts_on": "how the Host runs, not what a role is told",
+   "corrects": "A registered term the Host did not follow: each final held-out start is one start of the final verification. One named twice was run once, and its one reading was told as two verified starts.",
+   "decides_otherwise_when": [
+    "`seeds.final_fresh` of a campaign file names one start twice: the file is refused. 1.0 takes it, runs that start once and tells its one reading as two starts."
+   ],
+   "shown_by": [
+    "not exercised"
+   ],
+   "bears_on": [
+    "final_success"
+   ],
+   "commits": [
+    "0b92d03",
+    "4fed8b2"
+   ]
+  },
+  {
+   "class": "engineering_change",
+   "track": "U",
+   "what": "The seven outcomes of a campaign are read offline from its records, each with its own numerator and denominator: development, the ordinary start at first pass and after revision, counterexample repair by the account of retests, the final held-out starts, coverage, and the rows of the reserved safety evaluation by their join",
+   "acts_on": "the records and the report only",
+   "decides_otherwise_when": [],
+   "shown_by": [
+    "not exercised"
+   ],
+   "bears_on": [],
+   "commits": [
+    "0b92d03",
+    "bdd1089",
+    "c4700a7",
+    "7d83f94",
+    "945475e"
+   ],
+   "under_an_option": "outcome.kept_program other than none: a task whose first program is never accepted has one kept by a rule that reads its verdict runs alone, and the Host runs it once from the ordinary start; outcome.unresolved_learning repair: a valid failure there goes to the Actor for one revision, as after acceptance; outcome.evaluation kept: the final verification and an evaluation of given programs run the kept program too, in rows and tallies of their own; outcome.criteria: the digest of the reporting criteria a report names as primary. The task stays unresolved, and nothing of a kept program is published."
+  },
+  {
+   "class": "engineering_change",
+   "track": "Q",
+   "what": "The Curator's question to the Host and the repair of a task's program on a failure its curation round found stand in every campaign and do nothing while `inquiry.question` is off and `inquiry.repair` is none: no tool, sentence, step, run or record more, and 1.0's two limits of revisions as they were",
+   "acts_on": "how the Host runs, not what a role is told",
+   "decides_otherwise_when": [],
+   "shown_by": [
+    "no difference"
+   ],
+   "bears_on": [],
+   "under_an_option": "inquiry.question records or investigate: the Curator has one tool and one paragraph more, and under investigate a copy may be run from a start with a change of the scene that is on record, within the round's episodes; inquiry.repair record or leftover: a failure of the task's own frozen program that a run of its round shows is recorded, and under leftover handed to the Actor once, within the registered number of revisions",
+   "commits": [
+    "f03cd3b"
+   ]
+  },
+  {
+   "class": "engineering_change",
+   "track": "all",
+   "what": "The options of this version are declared in one place, each with the rule of 1.0 as its default, and a campaign file that names an unknown one is refused",
+   "acts_on": "how the Host runs, not what a role is told",
+   "decides_otherwise_when": [],
+   "shown_by": [
+    "no difference"
+   ],
+   "bears_on": [],
+   "commits": [
+    "da35fa4"
+   ]
+  },
+  {
+   "class": "engineering_change",
+   "track": "all",
+   "what": "The Host's record of a tool call it could not complete names where the error was raised; the session is told the same sentence, and the cause stays cut off the error it is shown",
+   "acts_on": "the records and the report only",
+   "decides_otherwise_when": [],
+   "shown_by": [
+    "not exercised"
+   ],
+   "bears_on": [],
+   "commits": [
+    "f1badbf",
+    "aa1443c"
+   ]
+  },
+  {
+   "class": "engineering_change",
+   "track": "J",
+   "what": "A run from a start the campaign holds out for the final verification is given to no reader of the evidence rows, whatever its class and whatever is counted beside; the Host's report may ask for that group by its name, and a role's reader that asks is refused. No reader of a campaign was given such a run before: each leaves the class or the start out already",
+   "acts_on": "how the Host runs, not what a role is told",
+   "decides_otherwise_when": [],
+   "shown_by": [
+    "not exercised"
+   ],
+   "bears_on": [],
+   "commits": [
+    "c23c7a5"
+   ]
+  },
+  {
+   "class": "engineering_change",
+   "track": "J",
+   "what": "The Host can make, from the logs and the records, the account of what every run on record shows of every claim of every program, by group of runs and by kind of evidence, each item with its provenance and the final runs from held-out starts only when asked for by name; no stage and no role reads it",
+   "acts_on": "the records and the report only",
+   "decides_otherwise_when": [],
+   "shown_by": [
+    "not exercised"
+   ],
+   "bears_on": [],
+   "commits": [
+    "82444ff"
+   ]
+  },
+  {
+   "class": "defect_correction",
+   "track": "H",
+   "what": "The report says what a claim was credited with at submission under that name, and beside it what the runs on record show of the claim: five kinds by group of runs, a library skill once, the held-out starts in a part of their own that no role is given",
+   "acts_on": "the records and the report only",
+   "corrects": "A statement that was false: what a declaration carried when it was frozen was reported as what its claims are credited with now, and the runs after it in no figure.",
+   "decides_otherwise_when": [],
+   "shown_by": [
+    "not exercised"
+   ],
+   "bears_on": [],
+   "commits": [
+    "f4ad210"
+   ],
+   "gone_when": "both campaigns are read by this version's report"
+  },
+  {
+   "class": "engineering_change",
+   "track": "H",
+   "what": "The report tells four facts of an entry's use in each later task's final program apart: selected by the planner, entered and what it returned, effects confirmed, reliance shown or why it was not; an exact version is called verified across tasks only where the rule of verification verifies it",
+   "acts_on": "the records and the report only",
+   "decides_otherwise_when": [],
+   "shown_by": [
+    "not exercised"
+   ],
+   "bears_on": [],
+   "commits": [
+    "ccec757",
+    "b5eb022"
+   ]
+  },
+  {
+   "class": "defect_correction",
+   "track": "MR",
+   "what": "The monitor's page says that a request to recover is not granted and ends the episode",
+   "acts_on": "what a role is told or may do",
+   "corrects": "A statement that was false by what it left out: the page offered the request `recover` with a key of `recovery_map` as if a recovery would run. No episode of a campaign has a recovery allowance: the request is refused and ends the episode with `recovery_budget`.",
+   "decides_otherwise_when": [],
+   "shown_by": [
+    "direct calls"
+   ],
+   "bears_on": [
+    "success",
+    "final_success"
+   ],
+   "commits": [
+    "7800558"
+   ]
+  },
+  {
+   "class": "defect_correction",
+   "track": "MR",
+   "what": "A run's result says when its monitor ran and judged nothing",
+   "acts_on": "what a role is told or may do",
+   "corrects": "The commission's 5.4, and a statement that told nothing: a result said that a monitor raised, and nothing of one that ran, answered `unknown` in every check, reported no deviation and asked for nothing.",
+   "decides_otherwise_when": [],
+   "shown_by": [
+    "walk"
+   ],
+   "bears_on": [
+    "success",
+    "final_success"
+   ],
+   "commits": [
+    "1a8aa10"
+   ]
+  },
+  {
+   "class": "defect_correction",
+   "track": "MR",
+   "what": "The page of the declaration shows the dict `validate` has to return and says that anything else counts as unknown",
+   "acts_on": "what a role is told or may do",
+   "corrects": "A statement that was false: the page listed the bare words `validated`, `refused` or `unknown`, and of `validate` the planner reads only a dict with such a `status`. A program that answered the word `refused` was read as `unknown`, and its step ran.",
+   "decides_otherwise_when": [],
+   "shown_by": [
+    "walk"
+   ],
+   "bears_on": [
+    "episodes",
+    "success",
+    "final_success"
+   ],
+   "commits": [
+    "e8f30e3"
+   ]
+  },
+  {
+   "class": "engineering_change",
+   "track": "AP",
+   "what": "The Host keeps every attempt of every run on record beside the campaign report: how each step was read, how far it came, what became of each effect it predicted, what counts once, what each search looked at, and the reading of each run as a whole; a run from a held-out start is not opened",
+   "acts_on": "the records and the report only",
+   "decides_otherwise_when": [],
+   "shown_by": [
+    "not exercised"
+   ],
+   "bears_on": [],
+   "commits": [
+    "8b69bd8",
+    "2f089c2",
+    "ea225a7"
+   ]
+  },
+  {
+   "class": "defect_correction",
+   "track": "J",
+   "what": "The identity of a claim sees the state a function holds itself, every lambda of a statement as what it is, and a name read inside a text or a pattern",
+   "acts_on": "what a role is told or may do",
+   "corrects": "An error of the Host: what an earlier version of a program showed was credited to a claim whose step the changed code makes come out otherwise.",
+   "decides_otherwise_when": [
+    "A function the claim uses has a default that can change, or a decorator, and another function that calls it is changed, added or gone: what the earlier version showed is not credited to the claim. 1.0 credits it.",
+    "Several lambdas stand in one statement and a parameter of one has the name of a value another reads, and that value is changed: what the earlier version showed is not credited to the claim. 1.0 credits it.",
+    "A program holds a text with a double underscore, a format of a text kept elsewhere or with a field that reads into its value, or a class pattern that reads an attribute the same way, and anything of it is changed: what the earlier version showed is credited to no claim. 1.0 credits it where it sees no use of what was changed."
+   ],
+   "shown_by": [
+    "not exercised",
+    "not exercised",
+    "not exercised"
+   ],
+   "bears_on": [
+    "success",
+    "final_success",
+    "time",
+    "tokens",
+    "episodes",
+    "reuse"
+   ],
+   "commits": [
+    "4a7f72b"
+   ]
+  },
+  {
+   "class": "defect_correction",
+   "track": "J",
+   "what": "A program, a monitor, a draft of the library and a probe reach an attribute only by a name the validation reads: none inside a format text, in a class pattern, or of the interpreter that runs them",
+   "acts_on": "what a role is told or may do",
+   "corrects": "An error of the Host: three ways to an attribute passed the validation that refuses names beginning with an underscore. By them a program could read what the Host hands its planner, make a control step while it was loaded, and write a row of its planner's trace.",
+   "decides_otherwise_when": [
+    "A source calls `.format` or `.format_map` on a text that is not written out at that place, or whose fields take an attribute or an index: it is refused where a source is checked, with a sentence that names an f-string for it. 1.0 runs it.",
+    "A source reads an attribute of a frame, a code object, a traceback, a generator or a cell, or a class pattern of it names an attribute that begins with an underscore: it is refused where a source is checked. 1.0 runs it."
+   ],
+   "shown_by": [
+    "not exercised",
+    "not exercised"
+   ],
+   "bears_on": [
+    "success",
+    "final_success",
+    "time",
+    "tokens"
+   ],
+   "commits": [
+    "97c7e6a"
+   ]
+  },
+  {
+   "class": "defect_correction",
+   "track": "J",
+   "what": "The page of the language says what the check of a source refuses of `.format` and of the attributes that lead to the interpreter",
+   "acts_on": "what a role is told or may do",
+   "corrects": "A statement that was false by what it left out: since the ways to an attribute were closed the page's list of what is not allowed lacked two things the check refuses, and an Actor learned of them by a refused check.",
+   "decides_otherwise_when": [],
+   "shown_by": [
+    "tour_actor"
+   ],
+   "bears_on": [
+    "success",
+    "final_success",
+    "tokens"
+   ],
+   "commits": [
+    "866db13"
+   ]
+  },
+  {
+   "class": "defect_correction",
+   "track": "MR",
+   "what": "The notes of plan_motion, check_motion and check_release say which points each check leaves out of its scene, count what a release check left out, and say which strategy of a plan gives which refusal",
+   "acts_on": "what a role is told or may do",
+   "corrects": "Statements that were false: that a check leaves out the arm's own points and those of the held thing, and that the surface under an absent cylinder always stays. It leaves out every point within a distance of a model of the arm, wherever it lies, and those near the declared shapes, a cylinder's past the end named top and not past the one named bottom.",
+   "decides_otherwise_when": [],
+   "shown_by": [
+    "tour_actor"
+   ],
+   "bears_on": [
+    "success",
+    "final_success"
+   ],
+   "commits": [
+    "1ff17dc",
+    "8e9de2a",
+    "3fc6ae4"
+   ]
+  },
+  {
+   "class": "defect_correction",
+   "track": "MR",
+   "what": "A plan asked of the planner that checks collisions is validated only when that planner checked it: a goal in joint positions is asked of it as well, and a path nothing checked is no answer",
+   "acts_on": "what a role is told or may do",
+   "corrects": "An error of the Host given as an answer: for a goal in joint positions with carried, absent, hold_orientation or the checking planner named, plan_motion gave the straight line that nothing checked and called it validated.",
+   "decides_otherwise_when": [
+    "A program asks plan_motion for joint positions with carried, absent, hold_orientation or a strategy that names curobo-integrated: the planner is asked, and its refusal or its silence is the answer. 1.0 asks nothing and answers validated."
+   ],
+   "shown_by": [
+    "not exercised"
+   ],
+   "bears_on": [
+    "success",
+    "final_success"
+   ],
+   "commits": [
+    "6a4db34"
+   ]
+  },
+  {
+   "class": "defect_correction",
+   "track": "W",
+   "what": "The refusal of a monitor that raises in every call counts its calls as calls, and not as recorded control steps",
+   "acts_on": "what a role is told or may do",
+   "corrects": "A statement that was false, in the refusal the first row of a raising monitor describes, which 1.0 does not have: it said `was called on 12 recorded control steps` of a monitor that asks for a feature, which is called twice on each step looked at, without a candidate and with one. It says `was called 12 times on recorded control steps`. The Actor reads the other words whenever `check`, `practice` or `submit` refuses a monitor that raised in every call, with a feature or without one; the count is the one it was.",
+   "decides_otherwise_when": [],
+   "shown_by": [
+    "monitor_raises"
+   ],
+   "bears_on": [
+    "tokens"
+   ],
+   "commits": [
+    "303f571"
+   ]
+  },
+  {
+   "class": "defect_correction",
+   "track": "W",
+   "what": "The Proposer's history says of which retests `met` is null: of those that showed no sign",
+   "acts_on": "what a role is told or may do",
+   "corrects": "A statement that was false, in the description of the tool `history`, which 1.0 does not have: it said that `met` is null when the change a retest's scene asks for is not on record as having come as asked. That is so of a retest that showed no sign; one that showed a sign reads false, whatever became of its change. It says `A retest that showed no sign has met null when ...`. The Proposer reads it in every session; what the tool answers is what it was.",
+   "decides_otherwise_when": [],
+   "shown_by": [
+    "walk"
+   ],
+   "bears_on": [
+    "success",
+    "tokens"
+   ],
+   "commits": [
+    "c797a2c"
+   ]
+  },
+  {
+   "class": "defect_correction",
+   "track": "W",
+   "what": "Rule 12 of the Curator's text says when each of the three marks is given: every row a sentence cites decides",
+   "acts_on": "what a role is told or may do",
+   "corrects": "A statement that was false in three places: a sentence was said to be marked as shown on an earlier version when the rows it cites are an earlier version's alone, where one such row that was not shown again is enough; as stated and not shown when it cites no row that holds, where one that does not hold is enough; and a row to be shown again by a run from the same start, where the run must also be of the same binding if both rows name one. The rule says each of the three as the store does it. The Curator reads it in every session; no sentence is marked otherwise than before.",
+   "decides_otherwise_when": [],
+   "shown_by": [
+    "walk"
+   ],
+   "bears_on": [
+    "tokens",
+    "reuse"
+   ],
+   "commits": [
+    "3a3f13e"
+   ]
+  },
+  {
+   "class": "defect_correction",
+   "track": "W",
+   "what": "The Curator's tool `scope` says the third type a sentence can have, and that `show` gives it",
+   "acts_on": "what a role is told or may do",
+   "corrects": "A statement that was false since a sentence is shown only for the code that showed it (the row of track E): the description said that the Host types a sentence shown or stated. It says that the Host types it shown or stated, and that `show` types it shown_earlier for a version that did not show it itself. The Curator reads it in every session; no sentence is typed otherwise than before.",
+   "decides_otherwise_when": [],
+   "shown_by": [
+    "walk"
+   ],
+   "bears_on": [
+    "tokens",
+    "reuse"
+   ],
+   "commits": [
+    "7f34b15"
+   ]
+  },
+  {
+   "class": "defect_correction",
+   "track": "W",
+   "what": "The tool `lib_card` names the three marks a card gives a scope sentence",
+   "acts_on": "what a role is told or may do",
+   "corrects": "A statement of 1.0 that was true of its cards and is false since a sentence is shown only for the code that showed it (the row of track E): the description said of the scope `shown or stated`, and the card of an entry whose present version has not shown a sentence itself marks it `shown on an earlier version`. It says `shown, shown on an earlier version, or stated`. The Actor, the Proposer and the Curator read it in every session that has a library; no card differs from before.",
+   "decides_otherwise_when": [],
+   "shown_by": [
+    "walk"
+   ],
+   "bears_on": [
+    "success",
+    "tokens",
+    "reuse"
+   ],
+   "commits": [
+    "70cb4f1"
+   ]
+  },
+  {
+   "class": "defect_correction",
+   "track": "M",
+   "what": "The Curator's tools say that closing a round checks the dispositions of skills and does not check open conflicts",
+   "acts_on": "what a role is told or may do",
+   "corrects": "A statement that was false: the tool that closes a round said that owed dispositions are checked, the worklist lists open conflicts among what is owed, and closing asks for none of them. The Curator reads other words than under 1.0 in the descriptions of `worklist` and `close_round`, in every session; what the two tools do, refuse and answer is as it was. Whether a round may close with a conflict open, and whether the row `attribute_elsewhere` cites is read against the attribution, are rules nobody has set: both are as in 1.0.",
+   "decides_otherwise_when": [],
+   "shown_by": [
+    "walk"
+   ],
+   "bears_on": [
+    "tokens",
+    "reuse"
+   ],
+   "commits": [
+    "2e411da"
+   ]
+  },
+  {
+   "class": "engineering_change",
+   "track": "M",
+   "what": "The record of a round's closing names the conflicts left open, and the report counts apart the verified entries under review, the conflicts attributed elsewhere and those each closing left open",
+   "acts_on": "the records and the report only",
+   "decides_otherwise_when": [],
+   "shown_by": [
+    "walk"
+   ],
+   "bears_on": [],
+   "commits": [
+    "8ab5f6b"
+   ]
+  },
+  {
+   "class": "defect_correction",
+   "track": "G",
+   "what": "A second start of a running campaign, by hand or by a driver, is refused before it writes anything there or touches a service",
+   "acts_on": "how the Host runs, not what a role is told",
+   "corrects": "An error of the Host: the campaign's lock was asked for after the start had read the usage line, opened the ledgers and started the services, and the services were stopped when the lock refused it.",
+   "decides_otherwise_when": [
+    "`run` is called for a campaign whose machine runs: it is refused and changes nothing. 1.0 can write a stop into the campaign's log, or start the services, find the lock taken and stop the services the running machine uses.",
+    "A driver is started for a campaign that a machine or another driver runs: it ends at once. 1.0's driver calls `run` all the same.",
+    "A start is made while the last machine is still stopping the campaign's services: it is refused. 1.0 has given the lock back by then, and the new machine can lose the services it has just started."
+   ],
+   "shown_by": [
+    "not exercised",
+    "not exercised",
+    "not exercised"
+   ],
+   "bears_on": [
+    "time",
+    "episodes"
+   ],
+   "commits": [
+    "e90752d"
+   ]
+  },
+  {
+   "class": "defect_correction",
+   "track": "G",
+   "what": "A library version, a package or a program's frozen record that a stop cut while it was written is moved aside at the next start, told in the campaign's log, and written again",
+   "acts_on": "how the Host runs, not what a role is told",
+   "corrects": "The commission's 11.3: recovery is not trapped by an interruption. The framework refuses to write over what is there, so that a step cut in its writing could never be done again.",
+   "decides_otherwise_when": [
+    "The Host is killed while it writes a task's library version or its package: the next start writes it again and goes on. 1.0 fails at every later start until a hand removes the folder.",
+    "The Host is killed while it writes the package or the frozen record of a program of the Curator's gate: the gate makes it again and runs. In 1.0 the call fails whenever it is made again, and the round releases nothing that needed that gate.",
+    "`init` is stopped while it writes the first library version, and called again: the version is written whole. 1.0 can take the empty folder for the version, or fail at it."
+   ],
+   "shown_by": [
+    "not exercised",
+    "not exercised",
+    "not exercised"
+   ],
+   "bears_on": [
+    "time",
+    "reuse"
+   ],
+   "commits": [
+    "83db6ba"
+   ]
+  },
+  {
+   "class": "defect_correction",
+   "track": "G",
+   "what": "An initialization that was stopped between two of the files it places, or inside one, makes the rest at the next call, each whole",
+   "acts_on": "how the Host runs, not what a role is told",
+   "corrects": "An error of the Host: the presence of one file stood for that of two, and a file cut in the copying for the whole one.",
+   "decides_otherwise_when": [
+    "`init` is stopped between its copies of the evaluator's two reference files, or inside one of its files, and called again: every file is there and whole. 1.0 takes the first file, whole or cut, for both, and leaves out the motion reference."
+   ],
+   "shown_by": [
+    "not exercised"
+   ],
+   "bears_on": [
+    "success"
+   ],
+   "commits": [
+    "26f9479"
+   ]
+  },
+  {
+   "class": "defect_correction",
+   "track": "G",
+   "what": "A line of a log ends at a newline alone for every reader, so that no event is lost for a line separator inside a text",
+   "acts_on": "how the Host runs, not what a role is told",
+   "corrects": "An error of the Host: the logs keep a text as it was written, and U+2028, U+2029 and U+0085, which end a line to the reader and not to the writer, made the event that holds one unreadable. In this version it also kept a turn that had ended from being taken over after a stop; 1.0 takes every such turn again.",
+   "decides_otherwise_when": [
+    "The only calls that changed something in a turn hold such a character in their arguments or their answer: the turn counts as one with progress. 1.0 counts it as one without, and the registered number of these in a row ends the role's stage.",
+    "The Host is stopped inside a turn, and a message of the client holds such a character: what that message shows of the usage is charged. 1.0 leaves the message out.",
+    "The reason of the machine's last stop holds such a character: the driver acts on that stop. 1.0's driver acts on the one before it, or on none."
+   ],
+   "shown_by": [
+    "not exercised",
+    "not exercised",
+    "not exercised"
+   ],
+   "bears_on": [
+    "tokens",
+    "time"
+   ],
+   "commits": [
+    "cf8cc5b"
+   ]
+  },
+  {
+   "class": "defect_correction",
+   "track": "G",
+   "what": "A line of the holds or of the runs' index that a stop cut is ended before the next record, and is lost alone",
+   "acts_on": "how the Host runs, not what a role is told",
+   "corrects": "An error of the Host: the rest of a cut line and the next record made one line that no reader could read, so that the report lost the interruption a start writes after a kill.",
+   "decides_otherwise_when": [
+    "The index of the runs holds a cut line, and a stage reads the runs from it because the task's log names none: the line is passed over. 1.0 fails at every such reading."
+   ],
+   "shown_by": [
+    "not exercised"
+   ],
+   "bears_on": [
+    "time"
+   ],
+   "commits": [
+    "b569d7a"
+   ]
+  },
+  {
+   "class": "engineering_change",
+   "track": "G",
+   "what": "The record of a freeze names every file the registered evaluation version is frozen with, and says which of the evaluator's files its folder lacks",
+   "acts_on": "the records and the report only",
+   "decides_otherwise_when": [],
+   "shown_by": [
+    "not exercised"
+   ],
+   "bears_on": [],
+   "commits": [
+    "08c5cc9"
+   ]
+  },
+  {
+   "class": "engineering_change",
+   "track": "AP",
+   "what": "The Host's store of every attempt is read anew where the code that reads a run is other code than that which made its file: grown after a release that corrects a reading, it is the store made anew; and of a run of the Curator, or one the Host made with an entry disabled after a later task, it says whether a gate holds its start back, works on it or neither, which no role is told",
+   "acts_on": "the records and the report only",
+   "decides_otherwise_when": [],
+   "shown_by": [
+    "not exercised"
+   ],
+   "bears_on": [],
+   "commits": [
+    "2704eb0"
+   ]
+  },
+  {
+   "class": "engineering_change",
+   "track": "AP",
+   "what": "Two campaign reports written at once into one folder do not take each other's files of the store of attempts, and no error in making that store ends the report, which says the error among its figures without data",
+   "acts_on": "the records and the report only",
+   "decides_otherwise_when": [],
+   "shown_by": [
+    "not exercised"
+   ],
+   "bears_on": [],
+   "commits": [
+    "951fa46"
+   ]
+  },
+  {
+   "class": "defect_correction",
+   "track": "L",
+   "what": "No run with an entry disabled stands for a body it did not run, for a function as for a skill: a repair that changes the not-ok value declared with the code of a function, or the function's parameters, owes the run with the entry disabled again",
+   "acts_on": "what a role is told or may do",
+   "corrects": "1.0 took every run made with an earlier version disabled for one of the repaired version too, since a disabled function runs no code of any version. But the function that stands in its place has the parameters of its version and returns the not-ok value declared with its code: where a repair changes either, the program that ran is not the one the repaired version leaves when it is disabled, and the run shows nothing of it. The record of each such run says what the function returned and who declared it.",
+   "decides_otherwise_when": [
+    "A repair changes the not-ok value a function declares with its code, or the function's parameters, and its regression keeps every pair: the Host runs each task's copy once more with the repaired version disabled, one episode a task. While such a run is not valid, or could not be made because no episode of the round is left, the regression is insufficient and does not publish the version: the earlier one, where it was published, stays so, and the Host does not run that regression again by itself. Stricter: 1.0 makes no such run and lets the repaired version stand on the earlier one's.",
+    "The run with such a repaired version disabled is met, so the program does without it: that task does not count for the version's verification. Stricter: 1.0 counts every task the earlier version was verified in.",
+    "An entry was verified in two tasks, in one of them by a later task's own program, whose run with the entry disabled was made with the earlier version. A repair changes the not-ok value declared with the code or the parameters, and its regression keeps every pair: the repaired version reads provisional, and its label says that the run with this version disabled is owed, until the Host has run that program with this version disabled and it did not meet. Stricter: 1.0 reads it verified at once."
+   ],
+   "shown_by": [
+    "not exercised",
+    "not exercised",
+    "not exercised"
+   ],
+   "bears_on": [
+    "episodes",
+    "time",
+    "reuse"
+   ],
+   "commits": [
+    "a888511",
+    "6cbed16",
+    "b65287e"
+   ],
+   "under_an_option": "What a disabled function does where its code declares no not-ok value is `curator.disabled_value`. At the default its call is refused, whatever the entry's documentation says, as in 1.0. Under `documented` it returns the first not-ok value of the documentation, which decides both ways: an entry can be admitted that 1.0 refused, and one whose programs fall back on that value is refused where 1.0 admitted it. A version then keeps the form it had in its first such run that stands, and a repaired version whose documented value is another owes the run too."
+  },
+  {
+   "class": "defect_correction",
+   "track": "L",
+   "what": "What a kill leaves of the last line of one of the Curator's files of lines stops nothing: it is passed over when the file is read, set aside before the next append and never joined to a record",
+   "acts_on": "how the Host runs, not what a role is told",
+   "corrects": "The commission's 11.3: recovery is not trapped by an interruption. A write cut in the store's log, events, evidence or marks, or in a round's notes, made every later start of the campaign raise.",
+   "decides_otherwise_when": [
+    "The Host is killed, or the disk is full, while a record is appended to one of these files: the next start goes on from the records that are whole, and the cut one is kept beside the file. 1.0 fails at every later reading of the file."
+   ],
+   "shown_by": [
+    "not exercised"
+   ],
+   "bears_on": [
+    "time"
+   ],
+   "commits": [
+    "f38e690"
+   ]
+  },
+  {
+   "class": "defect_correction",
+   "track": "L",
+   "what": "An edit or a repair of an entry takes `returns` in the form `document` takes them, and is refused with the form in words otherwise",
+   "acts_on": "what a role is told or may do",
+   "corrects": "A value that was not asked for reached the program: a text was read letter by letter, and the disabled function returned its first letter.",
+   "decides_otherwise_when": [
+    "An edit or a repair gives `returns` in another form than {ok: [values], not_ok: [values]} (a text, a list, one of the two alone): it is refused before anything is written and the answer names the form. 1.0 takes it, and what follows rests on `not_ok`: a list is taken as it stands, whatever `ok` is; of a text or a mapping the disabled function returns the first letter or key; where it is missing, null, false, zero or empty no value counts as declared and the disabled function raises; true or another number ends the gate in an error of the tool. Where `returns` itself is a text or a list the edit ends in an error of the tool; an empty one declares nothing."
+   ],
+   "shown_by": [
+    "direct calls"
+   ],
+   "bears_on": [
+    "tokens",
+    "reuse"
+   ],
+   "commits": [
+    "38569ad"
+   ]
+  },
+  {
+   "class": "engineering_change",
+   "track": "L",
+   "what": "What an edit or a repair is told of the values it gives with the code of a version on file stands behind the option `curator.disabled_value`, whose default is the answer of 1.0: the version keeps the values it was added with, and the answer does not say that the others were not taken. Nothing of it is always on",
+   "acts_on": "the records and the report only",
+   "decides_otherwise_when": [],
+   "shown_by": [
+    "no difference"
+   ],
+   "bears_on": [],
+   "commits": [
+    "0cdda43"
+   ],
+   "under_an_option": "Under `curator.disabled_value: documented` the answer says that the values are not taken, because a version keeps the values it was added with, and names `document` as the way to give values where that version declares no not-ok value with its code."
+  },
+  {
+   "class": "defect_correction",
+   "track": "L",
+   "what": "What a step of the curation puts back after a kill is the whole store or nothing, and a refused call the Host makes again after a kill is undone like any other",
+   "acts_on": "how the Host runs, not what a role is told",
+   "corrects": "The commission's 11.3: recovery is not trapped by an interruption. The copy of the store that a step puts back after a kill was written, and removed, in place, and so was the store when the copy was put back; and a call the Host made again after a kill kept what it had written before it was refused. Not corrected: a call that ended refused, or failed, keeps what it wrote (a draft, a documentation, an experiment without outcome) where its putting back is stopped by a kill after the step was closed, or by a full disk; the store as it was before the call then stays in the round's folder of copies. Part of `.store.restoring` or `.store.replaced` can stay beside the store until the next putting back: no reader takes it for the store, and it is neither kept aside nor told in the log.",
+   "decides_otherwise_when": [
+    "The Host is killed while a step of the curation writes its copy of the store, removes an earlier one or puts one back, or the disk is full while it is written: the store stays whole and the next start goes on. What a kill left of an unfinished copy is kept aside and told in the task's log. 1.0 puts what is left of the copy in the place of the store, and the next start goes on with a part of it or fails.",
+    "A call that writes is cut by a kill, and the Host, making it again, is refused by the store after part of it was written (a repair whose records do not support it, once its version was added): what it wrote is undone, as after a refusal the session was given. 1.0 leaves the version in the entry as a draft, while the answer says that nothing was changed."
+   ],
+   "shown_by": [
+    "not exercised",
+    "not exercised"
+   ],
+   "bears_on": [
+    "time",
+    "reuse"
+   ],
+   "commits": [
+    "c3de251",
+    "681e088",
+    "b932e26"
+   ]
+  },
+  {
+   "class": "defect_correction",
+   "track": "L",
+   "what": "A session of the curation that began is taken up again after a kill, also where its last conflict reads disposed of",
+   "acts_on": "how the Host runs, not what a role is told",
+   "corrects": "The commission's 11.3: recovery is not trapped by an interruption. Whether a task without an accepted program has a session was asked of the store as the kill had left it.",
+   "decides_otherwise_when": [
+    "The Host is killed in the round of a task without an accepted program, after a call of the session disposed of its last open conflict: the next start undoes the unfinished call, makes it again and takes the session up. 1.0 opens no session, and what the unfinished call had written stays as it was cut."
+   ],
+   "shown_by": [
+    "not exercised"
+   ],
+   "bears_on": [
+    "episodes",
+    "time",
+    "reuse"
+   ],
+   "commits": [
+    "9341fb5"
+   ]
+  }
+ ]
+}

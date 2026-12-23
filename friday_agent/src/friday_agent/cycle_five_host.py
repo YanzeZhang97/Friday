@@ -29,6 +29,7 @@ Framework 0.43.2 (PROJECT.md D112) adds, behind the same registration:
 
 from __future__ import annotations
 
+import contextlib
 import json
 import os
 import shutil
@@ -37,9 +38,10 @@ from collections.abc import Mapping, Sequence
 from pathlib import Path
 from typing import Any
 
-from friday_agent import cycle_five, development, learning_cycle, library, quality_feedback, shared_calls
+from friday_agent import cycle_five, development, learning_cycle, library, quality_feedback, read_once, shared_calls
 
 _MET = quality_feedback.ANSWERS[0]
+_EARLIER_STATES = read_once.Kept()      # by the file of the state of an earlier cycle: the state as it was read (:meth:`FiveCore.earlier_cycles`)
 
 
 class FiveCore:
@@ -49,6 +51,11 @@ class FiveCore:
     def fifth(self) -> bool:
         """Whether the cycle is registered with the fifth version of the cycle's harness (framework 0.43.0, ``cycle_harness: 5``). It builds on the fourth."""
         return int(self.reg().get("cycle_harness", 1)) >= 5
+
+    @property
+    def proposer_harness(self) -> int:
+        """The version of what a Proposer of this cycle is given (framework 0.52.0; the user, 2026-12-11; :mod:`friday_agent.cycle_five`, :mod:`friday_agent.question_history`): 2 where the registration says so, in a cycle of the fifth version; else 1."""
+        return 2 if self.fifth and self.reg().get("proposer_harness") == 2 else 1
 
     def five_book(self, state: dict[str, Any]) -> dict[str, Any]:
         """The book of the fifth version in the state of a cycle, beside the fourth's: the ordinary start, the late counterexamples, the pairs, the request and the comparisons."""
@@ -69,8 +76,65 @@ class FiveCore:
             "ordinary_start": (told.get("ordinary") or {}).get("start"), "pair_retries": int(asked.get("pair_retries", cycle_five.PAIR_RETRIES)),
             # Framework 0.43.2 (PROJECT.md D112): one reselection of a pair of two development starts, and the further runs from the ordinary start.
             "reselections": int(asked.get("reselections", cycle_five.RESELECTIONS)), "ordinary_reruns": int((told.get("ordinary") or {}).get("reruns", cycle_five.ORDINARY_RERUNS)),
-            "ladder": {key: list(asked[key]) for key in ("near_m", "apart_m", "between") if key in asked},
+            # Framework 0.52.0: the gaps of a placement by outline are registered beside the distances of the earlier form.
+            "ladder": {key: list(asked[key]) for key in ("near_m", "apart_m", "between", "near_gap_m", "apart_gap_m") if key in asked},
         }
+
+    # ------------------------------------------------------------------------------- the second version of what a Proposer is given (framework 0.52.0)
+    def scene_account(self) -> dict[str, Any]:
+        """What a Proposer is told of how a placement is realised: the gaps the host tries, as registered, and the margin of the part of the table it uses."""
+        asked = self.reg().get("scene_requests") or {}
+        return {"ladder": self.five_terms()["ladder"], "margin_m": asked.get("area_margin_m")}
+
+    def run_facts(self, run: str) -> dict[str, Any]:
+        """Of a run on the host's record: whether the task was completed at its end, and whether the host made the change that was registered for it. None where the record does not say."""
+        found: dict[str, Any] = {"completed": None, "change": None}
+        for name, read in (("evaluation.json", lambda told: found.update(completed=told["task_success"]) if told.get("complete") is True and type(told.get("task_success")) is bool else None),
+                           ("summary.json", lambda told: found.update(change={"made": told["perturbation"].get("applied") is not None, "native_step": (told["perturbation"].get("applied") or {}).get("native_step"),
+                                                                              "error": told["perturbation"].get("error")}) if isinstance(told.get("perturbation"), Mapping) else None)):
+            path = self.host / run / name
+            if path.is_file():
+                with contextlib.suppress(ValueError, KeyError, TypeError):
+                    read(json.loads(path.read_text(encoding="utf-8")))
+        return found
+
+    def question_history(self, state: Mapping[str, Any]) -> dict[str, Any]:
+        """The history of the questions of the campaign up to now, for a Proposer session (CPU; it runs nothing): this cycle and the cycles of the earlier tasks the registration names, oldest first.
+
+        Read from the records the cycles already keep (:mod:`friday_agent.question_history`). Returned: ``text``
+        (``history/questions.md``), ``data`` (``history/questions.json``) and ``counts`` (by task, what was chosen),
+        which no rule reads.
+        """
+        from friday_agent import question_history
+
+        registered = self.reg()
+        languages = {name: told.get("language") for name, told in (registered.get("tasks") or {}).items()}
+        cycles = []
+        for item in registered.get("history_cycles") or ():
+            base = self.host / item["dir"]
+            if (base / "state.json").is_file():
+                cycles.append({**self.cycle_record(base, tag=item["tag"], task=item["task"], state=json.loads((base / "state.json").read_text(encoding="utf-8"))), "language": languages.get(item["task"])})
+        cycles.append({**self.cycle_record(self.cycle, tag=self.tag, task=self.task, state=state), "language": registered["learning_task"]["language"]})
+        history = question_history.assemble(cycles, facts=self.run_facts)
+        return {"text": question_history.text(history, now={"task": self.task, "version": state.get("part")}), "data": history, "counts": question_history.counts(history)}
+
+    def during_file(self, label: str, name: str, during: Mapping[str, Any], *, session: str, spec: Mapping[str, Any]) -> Path:
+        """Write the registered perturbation that makes the one change a trial asked for during its episode (CPU; host-only), and say so in the cycle's record.
+
+        ``spec``: what :func:`friday_agent.cycle_five.during_spec` made of the change when the scene of the trial was
+        set up, with the names the simulator has for its things (:meth:`realise_relational`).
+        """
+        from friday_agent import perturbation
+
+        spec = dict(spec)
+        perturbation.PerturbationSpec.from_mapping(spec)      # ValueError: a file that is not a perturbation is not written
+        path = self.cycle / "interventions" / f"{label}-{name}.json"
+        path.parent.mkdir(exist_ok=True)
+        path.write_text(json.dumps(spec, indent=1), encoding="utf-8")
+        os.chmod(path, 0o600)
+        self.log().add("change_registered", chosen_by=f"proposer:{session}", evidence=[], case=name, cases=label, asked=dict(during), kind=spec["kind"], host_record=f"{self.cycle.name}/interventions/{path.name}",
+                       what="one change the host makes once during the episode, when its condition holds in the simulator; nothing of it reaches the program, its monitor or a public record, and the host's summary of the run says whether it was made")
+        return path
 
     # ------------------------------------------------------------------------------- the order in which runs were put on record (framework 0.43.3)
     def recorded(self, state: Mapping[str, Any]) -> list[str]:
@@ -379,12 +443,19 @@ class FiveCore:
 
     # ------------------------------------------------------------------------------- the verdicts on record, and the cases a replacement check may name (framework 0.43.2)
     def earlier_cycles(self) -> list[dict[str, Any]]:
-        """The cycles of the earlier tasks the registration names, each with its state: their development records are authorized for this cycle's Curator."""
+        """The cycles of the earlier tasks the registration names, each with its state: their development records are authorized for this cycle's Curator.
+
+        Framework 0.59.2: the state of an earlier cycle is read from its file once while the file stands as it was
+        read (:mod:`friday_agent.read_once`), and the one reading is what every call returns: it is read, and no
+        caller changes anything of it. 0.59.1 read and parsed the state of every earlier cycle at every call, and a
+        step asks for them once for every run it tells the origin of (508 times while one workspace of a Curator
+        was written at the fifteenth task of a campaign).
+        """
         found = []
         for item in self.reg().get("history_cycles") or ():
             path = self.host / item["dir"] / "state.json"
             if path.is_file():
-                found.append({**item, "state": json.loads(path.read_text(encoding="utf-8"))})
+                found.append({**item, "state": _EARLIER_STATES.get(os.fspath(path), lambda path=path: read_once.file_signature(path), lambda path=path: json.loads(path.read_text(encoding="utf-8")))})
         return found
 
     def answers_carry(self, state: dict[str, Any]) -> dict[str, str]:
@@ -541,7 +612,7 @@ class FiveCore:
             cache[run] = {"rows": rows, "source": source}
         return cache[run]
 
-    def case_runs(self, state: Mapping[str, Any], task: str, case: str) -> dict[str, Any]:
+    def case_runs(self, state: Mapping[str, Any], task: str, case: str, *, catalog: Mapping[str, Any] | None = None) -> dict[str, Any]:
         """The runs on record from one case of the catalog, in the order of recording, told apart for the rule of a replacement check (framework 0.43.3).
 
         ``own``: the runs of the program of the task as it is frozen (under its own session, or under a session that
@@ -551,8 +622,13 @@ class FiveCore:
         not held. The user (2026-12-06, PROJECT.md D113): "The task file can stay identical while a shared function it
         depends on changes. Verify that the recorded success supports the version being claimed. An unrelated
         addition to the library need not invalidate applicable evidence."
+
+        ``catalog`` (framework 0.59.2): the catalog of this state (:meth:`catalog`), from a caller that has read it
+        for this same reading and has changed nothing since. Without it the catalog is read here, as it always was.
+        0.59.1 read it here for every case, and a reading of the eligible starts asks about every case of every
+        task: the catalog was made once for each case it lists, each time from every run on record.
         """
-        listed = self.catalog(state).get(task) or {}
+        listed = (self.catalog(state) if catalog is None else catalog).get(task) or {}
         part, order = self.part_of(state, task), self.recorded(state)
         runs = sorted((run for run in (listed.get(case) or {}).get("runs") or () if state["runs"][run]["kind"] != "publication"), key=order.index)
         own = [run for run in runs if self.program_of(state["runs"][run]["session"]) == part]
@@ -575,12 +651,49 @@ class FiveCore:
                 differs[run] = sorted(name for name in {*then, *both} if then.get(name) != both.get(name))
         return {"runs": runs, "own": own, "applies": applies, "differs": differs, "part": part}
 
+    def reuse_account(self, directory: str | None = None) -> dict[str, Any]:
+        """Reuse told three ways, from the raw records of every run on record (framework 0.56.0; :mod:`friday_agent.reuse_account`). CPU; it reads, and changes nothing of the cycle.
+
+        Component reuse (the functions of the library each task's program entered), direct planner reuse (a shared
+        skill two tasks registered, selected and entered, under one identity of its implementation) and, of each
+        execution that was entered, whether the expected effect was observed and whether the episode met the quality
+        criteria. Each run is read from its own files: the public record, the host's record of calls, its summary.
+        The record of the cycle gives the task of a run, its case and the evaluator's answers, and nothing else.
+        ``directory``: a directory of the host, outside every workspace, to write the account into (as data and as a
+        text); without one only the counts are returned. It is the host's: it names starts and the host's evaluation.
+        """
+        from friday_agent import reuse_account
+
+        state = self.load()
+        answers = (state.get("quality") or {}).get("answers") or {}
+        readings = []
+        for run in self.recorded(state):
+            info = state["runs"][run]
+            reading = reuse_account.read_run(self.root, run, task=info["task"], answers=answers.get(run), case=info.get("case"), kind=info.get("kind"))
+            if reading["frozen"]["package"] != info.get("package"):
+                raise self._refused(f"{run} is on record with the package `{info.get('package')}`, and the session its plan names was handed `{reading['frozen']['package']}`: its records are not read against either")
+            reading["valid"] = bool(reading["valid"] and info["valid"])
+            readings.append(reading)
+        told = reuse_account.account(readings)
+        written = None
+        if directory is not None:
+            target = Path(directory).resolve()
+            if target == self.root.resolve() / "workspaces" or self.root.resolve() / "workspaces" in target.parents:
+                raise self._refused("the account of reuse is the host's: it is written outside every workspace")
+            written = reuse_account.write(target, told)
+        return {"runs_read": told["runs_read"], "runs_counted": told["runs_counted"], "tasks": told["tasks"],
+                "component_reuse": {key: value for key, value in told["component_reuse"].items() if key != "functions"},
+                "direct_planner_reuse": {key: value for key, value in told["direct_planner_reuse"].items() if key != "skills"},
+                "skills": {f"{skill['entry']}@{skill['implementation_sha256'][:12]}": {"directly_reused": skill["directly_reused"], "indeterminate": skill["indeterminate"], "why": skill["why"]}
+                           for skill in told["direct_planner_reuse"]["skills"]},
+                "runs_without_a_complete_record_of_calls": len(told["runs_without_a_complete_record_of_calls"]), "written": written, "host_only": True}
+
     def met(self, state: Mapping[str, Any], run: str) -> bool:
         """Whether one run on record completed its task with both principles answered `met`: the one reading of success the fifth version uses of a development run (framework 0.43.3)."""
         answers = ((state.get("quality") or {}).get("answers") or {}).get(run) or {}
         return bool(state["runs"][run]["valid"]) and self.completed(run) and all(answers.get(str(principle)) == _MET for principle in quality_feedback.PRINCIPLE_NUMBERS)
 
-    def eligible_starts(self, state: Mapping[str, Any]) -> dict[str, dict[str, dict[str, Any]]]:
+    def eligible_starts(self, state: Mapping[str, Any], *, catalog: Mapping[str, Any] | None = None) -> dict[str, dict[str, dict[str, Any]]]:
         """By task, the cases of the catalog that are eligible for a replacement check, each with the run that makes it so (framework 0.43.2; CPU).
 
         The user's answer of 2026-12-05 (PROJECT.md D112): "A start is eligible when the original frozen program has a
@@ -594,24 +707,35 @@ class FiveCore:
         Framework 0.43.3: first and newest are by the order of recording (:meth:`recorded`), and a run counts only when
         it ran with what the program takes from the library as the published version holds it now (:meth:`case_runs`).
         0.43.2 asked for the same files of the program and nothing of the library behind them.
+
+        Framework 0.59.2: the catalog is read once for one reading of the eligible starts, and every case is read
+        against it (``catalog``: from a caller that has read it for this same reading). Nothing between the cases
+        changes the state, the registration or the host's registry of cases, so each reading of 0.59.1 returned
+        the same catalog; what is read of each case, and in which order, is as it was.
         """
         found: dict[str, dict[str, dict[str, Any]]] = {}
-        for task, listed in self.catalog(state).items():
+        if catalog is None:
+            catalog = self.catalog(state)
+        for task, listed in catalog.items():
             found[task] = {}
             for case in listed:
-                told = self.case_runs(state, task, case)
+                told = self.case_runs(state, task, case, catalog=catalog)
                 ok = [run for run in told["applies"] if self.met(state, run)]
                 if ok:
                     newest = told["applies"][-1]
                     found[task][case] = {"run": ok[0], "source": self.source_words(state, ok[0]) + ("" if newest in ok else f"; the newest run of the same program from it, `{newest}`, did not")}
         return found
 
-    def missing_evidence(self, state: Mapping[str, Any], task: Any, case: Any) -> str:
-        """Which evidence is missing for a case to be eligible for a replacement check, in words a role may read (framework 0.43.2)."""
-        listed = self.catalog(state).get(task) or {}
+    def missing_evidence(self, state: Mapping[str, Any], task: Any, case: Any, *, catalog: Mapping[str, Any] | None = None) -> str:
+        """Which evidence is missing for a case to be eligible for a replacement check, in words a role may read (framework 0.43.2).
+
+        ``catalog`` (framework 0.59.2): as for :meth:`case_runs`."""
+        if catalog is None:
+            catalog = self.catalog(state)
+        listed = catalog.get(task) or {}
         if case not in listed:
             return "it is no case of that task the host can run again"
-        told = self.case_runs(state, task, case)
+        told = self.case_runs(state, task, case, catalog=catalog)
         if not told["own"]:
             return f"no run of the program of `{task}` as it is frozen is on record from it" + ("; the runs on record from it are of another version of that program or of a copy adapted to a candidate" if told["runs"] else "")
         if not told["applies"]:
@@ -629,8 +753,11 @@ class FiveCore:
         return f"in the newest run of the program of `{task}` as it is frozen from it (`{newest}`), " + "; ".join(lacks)
 
     def cases_marked(self, state: Mapping[str, Any]) -> dict[str, dict[str, dict[str, Any]]]:
-        """The catalog as a Curator of the fifth version is given it: every case marked as eligible for a replacement check, or with the evidence that is missing."""
-        eligible = self.eligible_starts(state)
+        """The catalog as a Curator of the fifth version is given it: every case marked as eligible for a replacement check, or with the evidence that is missing.
+
+        Framework 0.59.2: one reading of the catalog serves the whole marking (0.59.1 read it once more for every case)."""
+        catalog = self.catalog(state)
+        eligible = self.eligible_starts(state, catalog=catalog)
 
         def scene(task: str, case: str, words: str) -> str:
             # Framework 0.43.3: a trial that runs from a development start as it is names that start, so that a case can be told from the start behind it.
@@ -638,8 +765,8 @@ class FiveCore:
             native = task == self.task and trial.get("start") and not trial.get("operations") and trial.get("scene") is None
             return f"{words} (the development start `{trial['start']}`)" if native else words
 
-        marked = {task: {case: {"scene": scene(task, case, entry["scene"]), "runs": entry["runs"], "eligible": eligible[task].get(case), **({} if case in eligible[task] else {"missing": self.missing_evidence(state, task, case)})}
-                         for case, entry in listed.items()} for task, listed in self.catalog(state).items()}
+        marked = {task: {case: {"scene": scene(task, case, entry["scene"]), "runs": entry["runs"], "eligible": eligible[task].get(case), **({} if case in eligible[task] else {"missing": self.missing_evidence(state, task, case, catalog=catalog)})}
+                         for case, entry in listed.items()} for task, listed in catalog.items()}
         if self.cites:
             # Framework 0.46.0 (PROJECT.md D117): two names of a task's catalog may stand for one registered start (a control of a pair that
             # runs a development start as it is). Each is told with the other, and the runs from that start are listed with both.
@@ -654,8 +781,11 @@ class FiveCore:
         return marked
 
     def starts_flags(self, state: Mapping[str, Any], handed: Any) -> list[dict[str, str]]:
-        """The cases of a hand-over's checks to the evaluator that are not eligible for a replacement check, each with the evidence that is missing (CPU)."""
-        return cycle_five.starts_flags(handed, eligible=self.eligible_starts(state), missing=lambda task, case: self.missing_evidence(state, task, case))
+        """The cases of a hand-over's checks to the evaluator that are not eligible for a replacement check, each with the evidence that is missing (CPU).
+
+        Framework 0.59.2: one reading of the catalog serves the eligible starts and the evidence that is missing for each case flagged."""
+        catalog = self.catalog(state)
+        return cycle_five.starts_flags(handed, eligible=self.eligible_starts(state, catalog=catalog), missing=lambda task, case: self.missing_evidence(state, task, case, catalog=catalog))
 
     def replacement_pending(self, state: dict[str, Any], session: str, handed: Mapping[str, Any], *, item: str | None, entry: str | None) -> list[dict[str, Any]]:
         """Put on record the tasks of a hand-over whose replacement verification is pending because none of their cases is eligible (framework 0.43.2; CPU).
@@ -1348,17 +1478,24 @@ class FiveCore:
             if "case" in trial:
                 found[trial["name"]] = {"trial": trial, "refusals": [], "scene": None}
                 continue
-            realised = cycle_five.realise_relational(world, trial, ladder=self.five_terms()["ladder"])
+            # Framework 0.52.0: under the second account a placement is realised by the outline of a thing, and what did not hold is told.
+            by_outline = self.operations().account == 2
+            realised = (cycle_five.realise_placed if by_outline else cycle_five.realise_relational)(world, trial, ladder=self.five_terms()["ladder"])
             told = {"trial": trial, "refusals": realised["refusals"], "scene": None}
+            if by_outline and trial.get("during") and not realised["refusals"]:
+                # The registered perturbation that makes the change, with the simulator's names of its things: written when the trial is scheduled.
+                told["during_spec"] = cycle_five.during_spec(trial["during"], simulator_name=world.simulator_name, note=f"the learning cycle {self.tag}: the one change the Proposer asked the host to make during the episode of the trial {trial['name']} ({label})")
             if not realised["refusals"] and trial.get("placements"):
                 path = self.scenes / f"{label}-{trial['name']}.npy"
-                np.save(path, np.stack([world.state()]), allow_pickle=False)
+                np.save(path, np.stack([realised["state"] if by_outline else world.state()]), allow_pickle=False)
                 os.chmod(path, 0o600)
                 told["scene"] = {"file": str(path), "sha256": _sha(path)}
             found[trial["name"]] = told
-            host_only[trial["name"]] = {"trial": trial, "placed": realised["placed"], "facts": realised["facts"], "operations_of_the_simulator": realised["operations"], "tried": realised["tried"], "told_to_the_role": realised["refusals"], "scene": told["scene"]}
+            host_only[trial["name"]] = {"trial": trial, "placed": realised["placed"], "facts": realised["facts"], "operations_of_the_simulator": realised["operations"], "tried": realised["tried"], "told_to_the_role": realised["refusals"], "scene": told["scene"],
+                                        **({"by_outline": True, "shift_checked": realised.get("shift"), "during_spec": told.get("during_spec")} if by_outline else {})}
         (self.cycle / "feasibility").mkdir(exist_ok=True)
-        (self.cycle / "feasibility" / f"{label}.json").write_text(json.dumps({"purpose": purpose, "host_only": "the places the host tried and why a scene did not stand are told to no role", "trials": host_only}, indent=1), encoding="utf-8")
+        kept = "the places the host tried are told to no role; which of its checks did not hold is told" if self.operations().account == 2 else "the places the host tried and why a scene did not stand are told to no role"
+        (self.cycle / "feasibility" / f"{label}.json").write_text(json.dumps({"purpose": purpose, "host_only": kept, "trials": host_only}, indent=1), encoding="utf-8")
         return found
 
     # ------------------------------------------------------------------------------- a paired test
@@ -1460,7 +1597,8 @@ class FiveCore:
             native_seed = self.reg()["starts"]["development"][scene["start"]]["native_seed"]
             self.register_cases(label, {name: {"variation": cycle_five.scene_words(trial), "intent": f"a scene of {pair['id']} of the learning cycle {self.tag}, attempt {number}", "scene": realised["scene"]["file"]}},
                                 {name: {"situation": name, "seed": native_seed, "group": "development"}}, f"the learning cycle {self.tag}: a scene of {pair['id']}, set up by the host from a relation ({self.cycle.name}/feasibility/{label}.json)")
-        pair["attempts"].append({"n": number, "trial": name, "what": what, "placement": dict(placement), "reason": reason, "result": "set_up" if stands else "the_host_could_not_set_it_up", "label": label, "at": time.time()})
+        pair["attempts"].append({"n": number, "trial": name, "what": what, "placement": dict(placement), "reason": reason, "result": "set_up" if stands else "the_host_could_not_set_it_up", "label": label, "at": time.time(),
+                                 **({"told": list(realised["refusals"])} if self.operations().account == 2 else {})})
         pair["status"] = cycle_five.PAIR_STATES[0] if stands else cycle_five.PAIR_STATES[1]
         self.log().add("pair_attempt", chosen_by="host", evidence=[], pair=pair["id"], n=number, trial=name, what=what, placement=dict(placement), reason=reason, result=pair["attempts"][-1]["result"],
                        further_placement_attempts_left=pair["retries_left"], told_to_the_role=realised["refusals"], host_record=f"{self.cycle.name}/feasibility/{label}.json")
@@ -1519,14 +1657,17 @@ class FiveCore:
                              f"The move may have changed several relations of place or of visibility at once. Its look is `pair/{name}/`.")
                 write_observation(self.public / scene["look"], workspace / "pair" / name)
             else:
-                lines.append(f"- `{name}` ({scene['kind']}): {cycle_five.coarse_refusal(name).split(': ', 1)[1]}.")
+                # Framework 0.52.0: under the second account the session is told which of the host's checks did not hold, as its proposal's session would be.
+                said = next((attempt.get("told") for attempt in reversed(pair["attempts"]) if attempt["trial"] == name and attempt.get("told")), None)
+                lines.append(f"- `{name}` ({scene['kind']}): " + (" ".join(text.split(": ", 1)[1] for text in said) if said else cycle_five.coarse_refusal(name).split(": ", 1)[1] + "."))
         lines += ["", (f"Nothing was placed and nothing was run. Reselections left for this question: {pair['reselections_left']}." if reselecting else
                        f"Placement attempts made for the scene that is made: {len(pair['attempts'])}. Further attempts left for this pair: {pair['retries_left']}."), ""]
         (workspace / "pair" / "status.md").write_text("\n".join(lines), encoding="utf-8")
         for name, start in registered["starts"]["development"].items():
             write_observation(self.public / start["look"], workspace / "starts" / name)
         text = (cycle_five.reselection_text(allowance_tokens=registered["allowances_tokens"]["proposer"], operations=self.operations()) if reselecting else
-                cycle_five.qualification_text(left=pair["retries_left"], allowance_tokens=registered["allowances_tokens"]["proposer"], operations=self.operations()))
+                cycle_five.qualification_text(left=pair["retries_left"], allowance_tokens=registered["allowances_tokens"]["proposer"], operations=self.operations(),
+                                              **({"scene_account": self.scene_account()} if self.proposer_harness == 2 else {})))
         refusals = json.loads((self.cycle / "proposals" / f"{corrects}.refusals.json").read_text(encoding="utf-8")) if corrects else []
         if refusals:
             text = text.rstrip("\n") + "\n\n## What the host refused\n\nWhat you handed over last was refused. The refusals, as texts about your file:\n\n" + "".join(f"- {line}\n" for line in refusals)
@@ -1952,6 +2093,37 @@ class FiveCore:
         return {"start": ordinary["start"], "selected_by": "the host, by the registered rule", "chosen_for_a_question_of_a_role": False, "by_version": versions,
                 "exhausted": list(ordinary.get("exhausted") or ([ordinary["still_fails"]] if ordinary.get("still_fails") else [])), "the_version_that_runs_now": final,
                 "unresolved": None if now is None or not now.get("valid") else bool(now.get("signs")), "further_runs_at_most": self.five_terms()["ordinary_reruns"]}
+
+    def beside_the_outcome(self, state: Mapping[str, Any]) -> dict[str, Any]:
+        """What stands beside the outcome of a task when its cycle has closed: the challenges that are open, and what the evaluator answered about the program that runs (framework 0.49.0; CPU).
+
+        The user (2026-12-10, PROJECT.md D126): "Record a task as unresolved when no program froze or when the program in
+        use at closure has an unresolved failure on the host's ordinary start. Report open challenges and quality
+        outcomes alongside that label." Read from the record of the cycle, and nothing is judged anew. The challenges:
+        the Proposer's questions by the one count of the cycle (:meth:`question_counts`), with the ones that are still
+        open by name. The quality outcomes: every valid run on record of the program that runs at the close, each with
+        where it began, whether the task was completed at its end and the evaluator's answer about each principle,
+        and their counts. Neither decides the outcome, which is the fixed rule's
+        (:func:`friday_agent.sequence.task_outcome`).
+        """
+        counted = self.question_counts(state)
+        part = state.get("part")
+        answers = (state.get("quality") or {}).get("answers") or {}
+        runs = []
+        for run, info in state["runs"].items():
+            if part is None or not info.get("valid") or info.get("task") != self.task or info.get("session") != part or info.get("kind") == "history":
+                continue
+            said = answers.get(run) or {}
+            runs.append({"run": run, "kind": info.get("kind"), "start": info.get("handed_case") or info.get("case"), "library": info.get("package"), "completed": bool(self.completed(run)),
+                         "principles": {str(principle): said.get(str(principle)) or "not_answered" for principle in quality_feedback.PRINCIPLE_NUMBERS}, "completed_with_both_principles_met": self.met(state, run)})
+        by_principle = {str(principle): {word: sum(1 for run in runs if run["principles"][str(principle)] == word) for word in sorted({run["principles"][str(principle)] for run in runs})} for principle in quality_feedback.PRINCIPLE_NUMBERS}
+        return {
+            "open_challenges": {"questions_asked": counted["asked"], "questions_still_open": list(counted["still_open"]), "questions_unanswered": counted["unanswered"], "questions_answered_by_a_run": counted["answered_by_a_run"],
+                                "retests_unanswered": counted["retests_unanswered"], "a_pair_open_before_any_run": counted["open_before_any_run"]},
+            "quality": {"program": part, "valid_runs": len(runs), "completed": sum(1 for run in runs if run["completed"]), "completed_with_both_principles_met": sum(1 for run in runs if run["completed_with_both_principles_met"]),
+                        "by_principle": by_principle, "runs": runs},
+            "rule": "friday_agent.cycle_five_host.FiveCore.beside_the_outcome: read from the record of the cycle; it decides nothing of the outcome",
+        }
 
     # ------------------------------------------------------------------------------- the runs of a cycle by the activity each belongs to (framework 0.43.2)
     def activities(self) -> dict[str, Any]:

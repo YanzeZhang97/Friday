@@ -859,7 +859,8 @@ def idea_only(entry: Mapping[str, Any]) -> bool:
     return entry.get("callable") is None and not entry.get("versions")
 
 
-def frontier_text(entries: Mapping[str, Mapping[str, Any]], *, languages: Mapping[str, str], notes: Sequence[Mapping[str, Any]] = (), for_choice: bool = False, observations: Sequence[Mapping[str, Any]] = ()) -> str:
+def frontier_text(entries: Mapping[str, Mapping[str, Any]], *, languages: Mapping[str, str], notes: Sequence[Mapping[str, Any]] = (), for_choice: bool = False, observations: Sequence[Mapping[str, Any]] = (),
+                  compared: Sequence[Mapping[str, Any]] = (), accounts: bool = False) -> str:
     """``frontier.md`` for a session of the Curator: every candidate put forward so far, as the host's record holds it.
 
     What was predicted of it, its code and versions when it has any, what each task's own program did with it (the
@@ -869,6 +870,11 @@ def frontier_text(entries: Mapping[str, Mapping[str, Any]], *, languages: Mappin
     Framework 0.42.2 (the user, 2026-12-04, PROJECT.md D99): ``notes``, the Curator's dated notes, are told after the
     entries; with ``for_choice``, for the session that chooses the next task, the ideas without code and the notes
     are left out ("Keep them out of Actor workspaces and task-selection sessions").
+
+    Framework 0.53.0 (:mod:`friday_agent.skill_account`): ``compared``, the comparisons of two tasks' skills that
+    sessions of the Curator made, are told after the entries; with ``accounts``, the account the host kept with the
+    evidence of an item is told with that evidence. Both are given by the preparation of a Curator's session and by
+    no other: the session that chooses the next task is given the text it was given before, whatever the frontier holds.
     """
     if for_choice:
         entries = {name: entry for name, entry in entries.items() if not idea_only(entry)}
@@ -893,7 +899,7 @@ def frontier_text(entries: Mapping[str, Mapping[str, Any]], *, languages: Mappin
                   "what to take. Each run is told with the program and the version of the library that ran, the start it began from, and what",
                   "the run was made for. A run has one ID and was made once: where several lines cite it, they read the same episode, and no",
                   "run was made again for any of them.", ""]
-    if not entries and not ((notes or observations) and not for_choice):
+    if not entries and not ((notes or observations or compared) and not for_choice):
         return "\n".join([*lines, "No candidate has been put forward yet.", ""])
     for name, entry in sorted(entries.items()):
         lines += [f"## `{name}`: {entry['name']} ({entry['kind']})", "",
@@ -911,7 +917,12 @@ def frontier_text(entries: Mapping[str, Mapping[str, Any]], *, languages: Mappin
             lines.append(f"- the records the prediction rests on: {', '.join(f'`{run}`' for run in prediction['records']) or 'none'}")
         if entry.get("withdrawn"):
             lines.append(f"- its code was withdrawn from the library with version {entry['withdrawn']['library']} (session {entry['withdrawn']['session']}); the record stays.")
-        if entry.get("callable") is None:
+        if entry.get("kept_back"):
+            # Framework 0.49.0 (PROJECT.md D126): a candidate whose round was closed with the library as it was (:mod:`friday_agent.kept_back`).
+            from friday_agent import kept_back
+
+            lines += kept_back.frontier_lines(entry)
+        elif entry.get("callable") is None:
             lines.append("- code: none. It was put forward as an idea, and no session that prepares a task is given it.")
         if entry.get("late"):
             lines.append(f"- an unverified idea without code that came late: proposed in session {entry['late']['session']} on {_when(entry['proposed_at'])}, in a hand-over after the first of its round; "
@@ -945,6 +956,11 @@ def frontier_text(entries: Mapping[str, Mapping[str, Any]], *, languages: Mappin
                 lines += [f"  - {line}" for line in cycle_five.claims_lines(told, names=True)]
                 if told.get("runs"):
                     lines.append("  - the runs of this verification, each once: " + "; ".join(cycle_five.origin_words(origin) for origin in told["runs"]) + ".")
+                if told.get("account") and accounts and not for_choice:
+                    # Framework 0.53.0: what the host's account of the verification holds, kept with the evidence it is of.
+                    from friday_agent import skill_account
+
+                    lines += [f"  - {line}" for line in skill_account.evidence_lines(told["account"])]
                 continue
             more = "".join(f"; {key}: {told[key]}" for key in ("outcome", "relied", "confirmed") if told.get(key))
             lines.append(f"- evidence in `{task}` (version `{str(told.get('version'))[:12]}`): `{told['status']}`, from {len(told.get('starts') or ())} start(s), by {told.get('by')}{more}")
@@ -989,6 +1005,10 @@ def frontier_text(entries: Mapping[str, Mapping[str, Any]], *, languages: Mappin
             if note.get("nominated_as"):
                 lines.append(f"- put forward formally as `{note['nominated_as']}` in session {note['nominated_in']}.")
             lines.append("")
+    if compared and not for_choice:
+        from friday_agent import skill_account
+
+        lines += skill_account.frontier_lines(compared)
     if observations and not for_choice:
         # Framework 0.43.2 (the user, 2026-12-05, PROJECT.md D112): "If it notices an independent issue with B, preserve the
         # observation and its supporting record for a later review. B can then enter the usual ranking in its own right."

@@ -181,15 +181,22 @@ EVIDENCE_DIR = "evidence"
 #      also says that each start is read by itself, that `same` is exact and both numbers go on record, and that the
 #      session chooses the expectations that test its diagnosis and need not predict that an episode keeps its length
 #      (the user's answer of the same day to the first acceptance).
-ACTOR_HARNESS_VERSIONS = (1, 2, 3, 4, 5, 6, 7, 8, 9, 10)
+# 11 (framework 0.54.0; :mod:`friday_agent.actor_start`; the user, 2026-12-11: "Help the Actor reach its first quality-passing program
+#      sooner. ... The UIC note ... proposes an editable four-file scaffold and an optional generic pick-and-place implementation. Decide what
+#      to supply based on what you find. Keep supplied code identifiable and separate from the learned library"). The session that prepares
+#      a task finds a draft of its four files in `/work/out`: the skeleton of the neutral examples, as it is. Its task says so, says that a
+#      file may be written in parts and changed again, and says that a hand-over whose `program.py` is still the draft is not taken. Where a
+#      registration names a starter of the operator's (`actor_starter`), that session is given `starter/` and told whose it is and that it
+#      is no part of the library. The text of a revision and the text of an adaptation are those of version 10, to the byte.
+ACTOR_HARNESS_VERSIONS = (1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11)
 # The version of the quality principles each version of the harness tells (:data:`friday_agent.quality_principles.VERSIONS`).
-PRINCIPLES_OF_HARNESS = {4: 1, 5: 2, 6: 2, 7: 2, 8: 2, 9: 2, 10: 2}
+PRINCIPLES_OF_HARNESS = {4: 1, 5: 2, 6: 2, 7: 2, 8: 2, 9: 2, 10: 2, 11: 2}
 DIAGNOSIS_FILE = "diagnosis.json"
 LIBRARY_SCOPE_FILE = "library_scope.md"
 REUSE_FILE = "reuse.json"
 PILOT_PHASES = ("first", "challenge")
 # The version of the neutral materials each version of the harness gives (:data:`friday_agent.neutral_materials.VERSIONS`).
-NEUTRAL_OF_HARNESS = {4: 1, 5: 1, 6: 1, 7: 1, 8: 2, 9: 2, 10: 2}
+NEUTRAL_OF_HARNESS = {4: 1, 5: 1, 6: 1, 7: 1, 8: 2, 9: 2, 10: 2, 11: 2}
 # Framework 0.42.0 (the user's answer of 2026-12-04, PROJECT.md D98), before any session of version 8: the library a sequence
 # starts with holds no helper file, so the text of version 8 says nothing of one; `library_scope.md` tells every callable
 # entry with its version, what it depends on, where it came from and the evidence it has; and a part says in `reuse.json`
@@ -970,6 +977,11 @@ def actor_harness(version: int) -> dict[str, Any]:
             return eighth_text(seventh_revised(**more), pilot={"phase": "first", "revision": 0, "revisions": 0, "diagnosis": not adaptation, "library_scope": True, "reuse": True}, second=True, adaptation=adaptation)
 
         new_task = eighth_text(new_task, pilot={"phase": "first", "revision": 0, "revisions": 0, "library_scope": True, "reuse": True}, second=False, adaptation=False)
+    if version >= 11:
+        # Version 11: the text of a new task says where the draft is; no other text changes.
+        from friday_agent import actor_start
+
+        new_task = actor_start.text(new_task)
     # Version 10: a revision names the starts an expectation is about; an adaptation is told what version 9 tells it.
     named: dict[str, Any] = {"named_starts": True} if version >= 10 else {}
     told = {
@@ -1016,6 +1028,10 @@ def actor_harness(version: int) -> dict[str, Any]:
                               "given": "only where the host has two runs of equal quality from the same start and scene, one of them by other frozen code"}
         # Framework 0.45.0 (PROJECT.md D115): the host's record of the calls into the functions of the library, for the runs a session is handed.
         told["shared_calls"] = {"file": cycle_five.CALLS_FILE, "bullet_sha256": digest(cycle_five.actor_calls(evidence=EVIDENCE_DIR)), "given_to": ["a revision", "an adaptation"]}
+    if version >= 11:
+        from friday_agent import actor_start
+
+        told["draft"] = {**actor_start.draft_record(NEUTRAL_OF_HARNESS[version]), "told_sha256": digest(actor_start.DRAFT_TOLD), "told_after_a_refusal_sha256": digest(actor_start.DRAFT_TOLD_AFTER_A_REFUSAL)}
     if version >= 10:
         from friday_agent.learning_cycle import UNTESTED, UNVERIFIED
 
@@ -1221,8 +1237,13 @@ def prepare(
     quality_answers: str | None = None,
     trajectory_cache: Path | str | None = None,
     pilot: Mapping[str, Any] | None = None,
+    starter: int | None = None,
 ) -> dict[str, Any]:
     """Write the workspace of one preparation session and the host's record of what it was handed.
+
+    ``starter`` (version 11 of the Actor's harness, framework 0.54.0; :mod:`friday_agent.actor_start`): the version
+    of the operator's starter a registration names, given to the session that prepares a task and to the session
+    that corrects its refused hand-over, in ``starter/`` of the workspace. It is no part of the package.
 
     ``pilot`` (version 8 of the Actor's harness, framework 0.41.0; :func:`eighth_text`): the phase of the session, which
     revision of how many it is, whether it writes its diagnosis before the last revision, and, as ``library_scope``,
@@ -1490,6 +1511,17 @@ def prepare(
             (workspace / LIBRARY_SCOPE_FILE).write_text(scope_text, encoding="utf-8")
         told["pilot"] = {"phase": pilot["phase"], "revision": int(pilot["revision"]), "revisions": int(pilot["revisions"]), "diagnosis": bool(pilot.get("diagnosis")), "library_scope": scope_text is not None,
                          "no_helper_file_in_the_library": cold, "reuse_record": bool(pilot.get("reuse"))}
+    if starter is not None and not (actor_harness >= 11 and method == "friday" and second is None):
+        raise ValueError("the operator's starter is given to the session that prepares a task under version 11 of the Actor's harness, and to no other")
+    if actor_harness >= 11 and method == "friday" and second is None:
+        # Version 11 (framework 0.54.0): the session that prepares a task starts from a draft of its four files, and from the operator's
+        # starter where the registration names one. A session that corrects a refused hand-over finds that hand-over in `out` (below).
+        from friday_agent import actor_start
+
+        text = actor_start.text(text, starter=starter, corrects=bool(refusals))
+        told["draft"] = {**actor_start.draft_record(NEUTRAL_OF_HARNESS[actor_harness]), "written_into_out": [] if refusals else actor_start.write_draft(workspace / "out", NEUTRAL_OF_HARNESS[actor_harness])}
+        if starter is not None:
+            told["starter"] = {**actor_start.starter_record(starter), "written": actor_start.write_starter(workspace / actor_start.STARTER_DIR, starter)}
     if fifth:
         told["quality_requests_at_a_hand_over"] = int(quality_requests)
     if second is not None and second.get("retest") is not None:
@@ -1570,6 +1602,7 @@ def main(arguments: list[str] | None = None) -> int:
     parser.add_argument("--constructed-starts", action="store_true", help="the starts that count are set up by the host, not all as the benchmark sets them")
     parser.add_argument("--trajectory-cache", type=Path, help="with --actor-harness 6, a second preparation: the host's directory of exported public records, by the name of each run")
     parser.add_argument("--quality-requests", type=int, help="with --actor-harness 5: how many requests about quality a hand-over may make")
+    parser.add_argument("--starter", type=int, help="with --actor-harness 11, for the session that prepares a task: the version of the operator's starter the registration names (0.54.0)")
     parser.add_argument("--quality-answers", type=Path, help="with --actor-harness 5, a second preparation: a text file with the answers on record about the runs the session is given")
     parser.add_argument("--pilot-phase", choices=PILOT_PHASES, help="with --actor-harness 8: the phase of the session (a first program, or a revision after it first completed the task)")
     parser.add_argument("--revision", help="with --actor-harness 8: K:N, which revision of how many this session is (0:N for the session that writes the first program)")
@@ -1732,6 +1765,7 @@ def main(arguments: list[str] | None = None) -> int:
         quality_requests=options.quality_requests,
         quality_answers=None if options.quality_answers is None else options.quality_answers.read_text(encoding="utf-8"),
         trajectory_cache=options.trajectory_cache,
+        starter=options.starter,
         pilot=None if options.pilot_phase is None else {
             "phase": options.pilot_phase, "revision": int(options.revision.split(":")[0]), "revisions": int(options.revision.split(":")[1]), "diagnosis": options.diagnosis,
             "library_scope": None if options.library_scope is None else options.library_scope.read_text(encoding="utf-8"), "reuse": options.reuse,

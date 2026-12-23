@@ -37,11 +37,11 @@ import os
 import re
 import shutil
 import time
-from collections.abc import Mapping, Sequence
+from collections.abc import Callable, Collection, Mapping, Sequence
 from pathlib import Path
 from typing import Any, Protocol
 
-from friday_agent import FRAMEWORK_VERSION, library, shared_calls, skill_package
+from friday_agent import FRAMEWORK_VERSION, library, shared_calls, side_by_side, skill_package
 
 PROPOSAL_FILE = "proposal.json"
 CURATION_FILE = "curation.json"
@@ -153,7 +153,11 @@ CURATOR_TRIGGERS = (
     # task whose first working program is frozen and whose questions are answered or left open, and its second candidate
     # when the first was verified and did not enter the library. They come first of the triggers that hold then.
     "review_of_a_task", "second_candidate",
-    "local_revision_may_transfer", "task_skill_not_considered", "new_evidence_on_a_decision", "evidence_challenges_a_shared_skill",
+    "local_revision_may_transfer", "task_skill_not_considered", "new_evidence_on_a_decision",
+    # Framework 0.56.0 (the user, 2026-12-14; :mod:`friday_agent.across_tasks`): what another task's own skill showed since a decision. It holds
+    # only in a cycle whose registration names the term (`evidence_across_tasks`).
+    "evidence_of_other_tasks_on_a_decision",
+    "evidence_challenges_a_shared_skill",
     "common_behaviour_in_different_tasks", "verification_results",
 )
 CURATOR_DECISIONS = ("template", "narrow", "split", "withdraw", "retain")
@@ -631,6 +635,13 @@ class Operations:
     max_offset_m: float = 0.30
     max_operations: int = 2
     max_trials_per_proposal: int = 2
+    # Framework 0.52.0 (the second version of what a Proposer is given; :mod:`friday_agent.cycle_five`): ``account`` 2 says that a placement is
+    # realised by the outline of a thing and told with its rules; ``surfaces`` are the surfaces of fixtures that `on` may name beside the
+    # references; ``during`` says that a trial may carry one change the host makes during the episode. A registration that names none of them is
+    # read, told and recorded as before.
+    surfaces: tuple[str, ...] = ()
+    account: int = 1
+    during: bool = False
 
     def __post_init__(self) -> None:
         for name, value in (("starts", self.starts), ("movable", self.movable), ("references", self.references)):
@@ -638,9 +649,15 @@ class Operations:
                 raise ValueError(f"{name}: a non-empty list of different names")
         if not (0 < self.max_offset_m <= 1.0) or self.max_operations < 1 or self.max_trials_per_proposal < 1:
             raise ValueError("the bounds of the scene operations are positive")
+        if self.account not in (1, 2) or type(self.during) is not bool or (self.account == 1 and (self.surfaces or self.during)):
+            raise ValueError("the account of the scene operations is 1 or 2, and surfaces and a change during the episode go with 2")
 
     def told(self) -> dict[str, Any]:
-        return dataclasses.asdict(self)
+        told = dataclasses.asdict(self)
+        if self.account == 1:
+            for key in ("surfaces", "account", "during"):
+                del told[key]       # a registration of the first account is recorded as it always was
+        return told
 
 
 OPERATION_FIELDS: Mapping[str, tuple[str, ...]] = {
@@ -1175,17 +1192,65 @@ def leaks(workspace: Path | str, forbidden: Sequence[str], *, but: Sequence[str]
 
     ``but`` (framework 0.46.1): the SHA-256 of files whose content is not looked into, because they are copies, to
     the byte, of what the role of the workspace wrote itself. The name of such a file is looked at as any other.
+
+    Framework 0.59.3: the files are read by a few threads side by side (:func:`friday_agent.side_by_side.in_order`)
+    instead of one after another. Every file is read whole, as it was, and what is found is gathered in the order
+    of the files, so what is returned is what :func:`_leaks_in_turn`, the code of 0.59.2, returns, in the same
+    order; a file that cannot be read raises what it raised, and it is the first such file in that order. Nothing of
+    a reading is kept: whoever closes the workspace afterwards (:func:`_close`) reads every file again, as before,
+    and finds in memory what was read here a moment ago. With no threads to use (``FRIDAY_HOST_WORKERS=0``) the
+    files are read by :func:`_leaks_in_turn`.
     """
+    count = side_by_side.workers()
+    if not count:
+        return _leaks_in_turn(workspace, forbidden, but=but)
+    needles = [(text, text.lower().encode("utf-8")) for text in forbidden if isinstance(text, str) and len(text.strip()) >= 4]
+    own = set(but)
+    root = Path(workspace)
+    below = _below(root)
+
+    def one(path: Path) -> list[str]:
+        with open(path, "rb") as stream, side_by_side.room(os.fstat(stream.fileno()).st_size):
+            raw = stream.read()
+            name = below(path) if needles else ""
+            hits: list[str] = []
+            if needles and not (own and hashlib.sha256(raw).hexdigest() in own):
+                hits = _texts_in(raw, name, needles)
+            del raw
+        if needles:
+            named = name.lower().encode("utf-8")
+            hits += [f"{name} (its name): {text!r}" for text, needle in needles if needle in named]
+        return hits
+
+    found: list[str] = []
+    for hits in side_by_side.in_order(sorted(item for item in root.rglob("*") if item.is_file()), one, count=count):
+        found += hits
+    return found
+
+
+def _texts_in(raw: bytes, name: str, needles: Sequence[tuple[str, bytes]]) -> list[str]:
+    """The texts of ``needles`` that the bytes of a file hold, case ignored, as :func:`leaks` tells them."""
+    data = raw.lower()
+    return [f"{name}: {text!r}" for text, needle in needles if needle in data]
+
+
+def _leaks_in_turn(workspace: Path | str, forbidden: Sequence[str], *, but: Sequence[str] = ()) -> list[str]:
+    """:func:`leaks` as 0.59.2 ran it: one file after another, in this thread. The code is left as it was, to compare with and to fall back on."""
     needles = [(text, text.lower().encode("utf-8")) for text in forbidden if isinstance(text, str) and len(text.strip()) >= 4]
     own = set(but)
     found: list[str] = []
     root = Path(workspace)
+    below = _below(root)
     for path in sorted(item for item in root.rglob("*") if item.is_file()):
         raw = path.read_bytes()
+        # Framework 0.59.2: the name of a file below the workspace is made once for the file (0.59.1 made it again for every text looked for).
+        name = below(path) if needles else ""
         if not (own and hashlib.sha256(raw).hexdigest() in own):
             data = raw.lower()
-            found += [f"{path.relative_to(root)}: {text!r}" for text, needle in needles if needle in data]
-        found += [f"{path.relative_to(root)} (its name): {text!r}" for text, needle in needles if needle in str(path.relative_to(root)).lower().encode("utf-8")]
+            found += [f"{name}: {text!r}" for text, needle in needles if needle in data]
+        if needles:
+            named = name.lower().encode("utf-8")
+            found += [f"{name} (its name): {text!r}" for text, needle in needles if needle in named]
     return found
 
 
@@ -1286,6 +1351,8 @@ def curator_text(
         + f"; `records/` holds one digest for each of {len(task['records'])} run(s) on record and `index.md`; `feedback.md` says whether the task was completed at the end of each."
         for name, task in tasks.items()
     )
+    from friday_agent import across_tasks, cycle_four
+
     why = {
         "continuation": (
             f"This session continues from the hand-over of your last session (`previous/{CURATION_FILE}`). When you made it, no further session\n"
@@ -1297,12 +1364,11 @@ def curator_text(
         "local_revision_may_transfer": "The part of a task was revised on its own records since the library was last published: a local revision may hold for other tasks.",
         "task_skill_not_considered": "A skill of a task's own has been executed in runs on record, and no session of yours has yet decided whether it, or something of it, belongs in the shared library (`local_skills.md`).",
         "new_evidence_on_a_decision": "Runs on record since an earlier decision of yours about a skill of a task's own show that skill in a way the records of that decision did not: another ending, or a revised part (`local_skills.md`).",
+        across_tasks.TRIGGER: across_tasks.TRIGGER_WORDS,
         "common_behaviour_in_different_tasks": "Runs of different tasks on record move the arm through the same functions of the library without a shared skill naming what they do (`invocations.md`).",
         "evidence_challenges_a_shared_skill": "In a run on record a shared skill ended otherwise than its entry predicts (`invocations.md` and the planner's rows in the digests).",
         "verification_results": "The checks you asked for in your last session have come back (`verification/`).",
     }
-    from friday_agent import cycle_four
-
     why.update(cycle_four.TRIGGER_WORDS)
     also = [name for name in CURATOR_TRIGGERS if name in (triggers or {}) and name != trigger]
     why = why[trigger] + ("".join(f"\n\nThis holds as well: {why[name]}" for name in also) if also else "")
@@ -1675,8 +1741,27 @@ def curation_refusals(
     local: Sequence[Mapping[str, Any]] = (),
     second: bool = False,
     function_scopes: bool = False,
+    standing: bool = False,
+    optional: Collection[tuple[str, str]] = (),
+    settled: bool = False,
+    facts: dict[str, Any] | None = None,
 ) -> list[str]:
     """Why a Curator's hand-over cannot go to the runs, as texts about its files only; empty when it can.
+
+    ``facts`` (framework 0.59.4; :mod:`friday_agent.correction_account`): a mapping the caller keeps, in which the checks of the
+    claims of scope put what they read where they refuse (:func:`scope_refusals`, :func:`considered_refusals`), with what both
+    were read against (``scope``: the decision, the skills the claims of ``scopes`` are about, the claims the published library
+    makes and which of them the package still makes word for word). What was not read is put there as None, apart from what
+    was read and found empty: ``claims`` when ``scopes`` is no list, ``kept_scoped`` when the package was itself refused and
+    its ``notes`` were therefore not set against the published library's. What is refused is the same with it and without it.
+    Since the user's message of 2026-12-19 on the twenty-third task of the first campaign, the two refusals here that read two
+    fields under one text (the form of ``adaptations``; the ``skill`` and the ``change`` of an entry) also put there what each
+    field was asked and the form of what it holds (``fields``; :func:`friday_agent.correction_account.asked`).
+
+    ``standing`` (framework 0.56.0; a cycle that brings a decision back on what other tasks showed,
+    :mod:`friday_agent.across_tasks`): what ``considered`` says of a skill may name an entry the published library
+    holds already and the hand-over leaves as it is (:func:`considered_refusals`). A decision that shared something
+    in an earlier round can only be given again so.
 
     ``function_scopes`` (framework 0.42.3): a claim of scope may be about a function of the package that is no
     shared skill, and such a function may be listed as ``narrowed`` by a claim alone.
@@ -1715,6 +1800,15 @@ def curation_refusals(
     adaptations = curation.get("adaptations")
     if not isinstance(adaptations, list) or not all(isinstance(item, Mapping) and item.get("task") in tasks and isinstance(item.get("what"), str) for item in adaptations):
         found.append(f"`adaptations` is a list of `{{task, what}}`, each task one of {list(tasks)}")
+        if facts is not None:
+            # Framework 0.59.4 (the user, 2026-12-19; :func:`friday_agent.correction_account.asked`): which of the things this text reads together was not met, by the comparisons above.
+            from friday_agent import correction_account as told_fields
+
+            told_fields.asked(facts, found[-1], lambda: [("adaptations", told_fields.LIST, told_fields.held(curation, "adaptations"), False)] if not isinstance(adaptations, list) else [
+                one for at, item in enumerate(adaptations) if not (isinstance(item, Mapping) and item.get("task") in tasks and isinstance(item.get("what"), str))
+                for one in ([(f"adaptations[{at}]", told_fields.OBJECT, item, False)] if not isinstance(item, Mapping) else [
+                    (f"adaptations[{at}].task", f"one of {list(tasks)}", told_fields.one_of(told_fields.held(item, "task")), item.get("task") in tasks),
+                    (f"adaptations[{at}].what", told_fields.STRING, told_fields.held(item, "what"), isinstance(item.get("what"), str))])])
     elif second and len({item["task"] for item in adaptations}) != len(adaptations):
         found.append("`adaptations` names a task once: one session of the Actor adapts the part of one task")
     elif second:
@@ -1730,9 +1824,32 @@ def curation_refusals(
     identical = library.snapshot_sha256(parent_dir) == library.snapshot_sha256(candidate_dir)
     scopes = curation.get("scopes", [])
     found += scope_refusals(scopes, skills=sorted(after or before), records=records, package_dir=None if (package_refusals or decision == "retain") else candidate_dir,
-                            functions=sorted(set(functions_after or functions_before) - set(after or before)) if function_scopes else ())
+                            functions=sorted(set(functions_after or functions_before) - set(after or before)) if function_scopes else (), **({"facts": facts} if facts is not None else {}))
     scoped = {item.get("skill") for item in scopes if isinstance(item, Mapping)} if isinstance(scopes, list) else set()
-    found += considered_refusals(curation.get("considered", []), local=local, records=records, decision=decision, entries=entries, scoped=scoped)
+    kept: set[str] = set()
+    kept_scoped: set[str] = set()
+    if standing and not package_refusals:
+        # Framework 0.56.0: the entries the published library holds that this hand-over leaves as they are, by the identity of their code, among
+        # the ones `considered` names; and the skills a claim of scope of the published library is about that the package still makes word for word.
+        named = sorted({item.get("entry") for item in curation.get("considered") or () if isinstance(item, Mapping) and isinstance(item.get("entry"), str)})
+        kept = {name for name in named if name in before and after.get(name) == before[name]}
+        for name in named:
+            if name in before or name in after or name not in functions_before or name not in functions_after:
+                continue
+            try:
+                same = library.function_sha256(parent_dir, name) == library.function_sha256(candidate_dir, name)
+            except (KeyError, ValueError, SyntaxError):
+                same = False
+            if same:
+                kept.add(name)
+        claims = [[json.dumps(note, sort_keys=True, ensure_ascii=False) for note in _scope_notes(directory)] for directory in (parent_dir, candidate_dir)]
+        kept_scoped = {json.loads(note)["scope_of"] for note in claims[0] if note in claims[1] and isinstance(json.loads(note)["scope_of"], str)}
+    if facts is not None:
+        facts["scope"] = {"decision": decision, "claims": [item.get("skill") for item in scopes if isinstance(item, Mapping)] if isinstance(scopes, list) else None,
+                          "published": _scope_notes(parent_dir), "standing": bool(standing), "kept_scoped": sorted(kept_scoped) if (standing and not package_refusals) else None}
+    found += considered_refusals(curation.get("considered", []), local=local, records=records, decision=decision, entries=entries, scoped=scoped,
+                                 **({"standing": True, "kept": kept, "kept_scoped": kept_scoped} if standing else {}), **({"optional": optional} if optional else {}),
+                                 **({"settled": True} if settled and optional else {}), **({"facts": facts} if facts is not None else {}))
     if decision == "retain":
         if scopes:
             found.append("`retain` leaves the library as it is: a claim of scope is a change of what the package says (`narrow`)")
@@ -1752,6 +1869,16 @@ def curation_refusals(
         skill, change = item.get("skill"), item.get("change")
         if not isinstance(skill, str) or change not in ENTRY_CHANGES[:-1]:
             found.append(f"an entry names a `skill` and a `change` that is one of {list(ENTRY_CHANGES[:-1])}")
+            if facts is not None:
+                # Framework 0.59.4 (:func:`friday_agent.correction_account.asked`): which entry, and which of the two.
+                from friday_agent import correction_account as told_fields
+
+                def read_entry(item: Mapping[str, Any] = item, skill: Any = skill, change: Any = change) -> list[tuple[str, str, Any, bool]]:
+                    at = next(place for place, one in enumerate(entries) if one is item)
+                    return [(f"entries[{at}].skill", told_fields.STRING, told_fields.held(item, "skill"), isinstance(skill, str)),
+                            (f"entries[{at}].change", f"one of {list(ENTRY_CHANGES[:-1])}", told_fields.one_of(told_fields.held(item, "change")), change in ENTRY_CHANGES[:-1])]
+
+                told_fields.asked(facts, found[-1], read_entry)
             continue
         named.add(skill)
         for key in ("expected_effect", "tested_limits", "scope", *(("would_change",) if second and change != "withdrawn" else ())):
@@ -1829,7 +1956,8 @@ def cited_records(curation: Mapping[str, Any], known: Sequence[str]) -> dict[str
     return {"named": sorted(named & known), "mentioned": sorted(mentioned)}
 
 
-def scope_refusals(scopes: Any, *, skills: Sequence[str], records: Sequence[str], package_dir: Path | str | None, functions: Sequence[str] = ()) -> list[str]:
+def scope_refusals(scopes: Any, *, skills: Sequence[str], records: Sequence[str], package_dir: Path | str | None, functions: Sequence[str] = (),
+                   facts: dict[str, Any] | None = None) -> list[str]:
     """Why the claims of scope of a hand-over cannot be taken; empty when they can. Static.
 
     ``functions`` (framework 0.42.3; the user, 2026-12-04, PROJECT.md D100): the functions of the package that are no
@@ -1839,7 +1967,13 @@ def scope_refusals(scopes: Any, *, skills: Sequence[str], records: Sequence[str]
     cites show of the skill (``shows``, one of :data:`ENDINGS`) and those records. The package says the same to a
     later session: the list ``notes`` at the top level of its ``skill_model.json`` holds the same objects, each with
     ``scope_of`` in the place of ``skill`` (``package_dir`` None: not compared).
+
+    ``facts`` (framework 0.59.4; :mod:`friday_agent.correction_account`): a mapping the caller keeps. Where the two lists are
+    found not to be the same, what was compared is put there (``notes``: the objects the package holds and the object each
+    claim stands for); ``notes_compared`` says whether the two lists were compared at all. It changes nothing of what is refused.
     """
+    if facts is not None:
+        facts["notes_compared"] = False
     if not isinstance(scopes, list) or not all(isinstance(item, Mapping) for item in scopes):
         return ["`scopes` is a list of mappings"]
     found: list[str] = []
@@ -1865,7 +1999,11 @@ def scope_refusals(scopes: Any, *, skills: Sequence[str], records: Sequence[str]
         written = [note for note in notes if isinstance(note, Mapping) and "scope_of" in note] if isinstance(notes, list) else []
         wanted = [{"scope_of": item["skill"], "restriction": item["restriction"], "shows": item["shows"], "records": list(item["records"])} for item in scopes]
         key = lambda item: json.dumps(item, sort_keys=True, ensure_ascii=False)  # noqa: E731
+        if facts is not None:
+            facts["notes_compared"] = True
         if sorted(map(key, written)) != sorted(map(key, wanted)):
+            if facts is not None:
+                facts["notes"] = {"written": written, "wanted": wanted}
             found.append(
                 f"the claims of scope of `{CURATION_FILE}` and the list `notes` of `package/{skill_package.MODEL_ENTRIES_FILE}` are not the same: "
                 "`notes` holds one object for each claim, `{scope_of, restriction, shows, records}`, and no other object with `scope_of`"
@@ -1873,12 +2011,48 @@ def scope_refusals(scopes: Any, *, skills: Sequence[str], records: Sequence[str]
     return found
 
 
-def considered_refusals(considered: Any, *, local: Sequence[Mapping[str, Any]], records: Sequence[str], decision: Any, entries: Sequence[Mapping[str, Any]], scoped: set[Any]) -> list[str]:
+def _scope_notes(package_dir: Path | str) -> list[Mapping[str, Any]]:
+    """The claims of scope a package makes (the objects with ``scope_of`` among the ``notes`` of its catalog); none when the catalog cannot be read."""
+    try:
+        model = json.loads((Path(package_dir) / skill_package.MODEL_ENTRIES_FILE).read_text(encoding="utf-8"))
+    except (OSError, ValueError):
+        return []
+    notes = model.get("notes") if isinstance(model, Mapping) else None
+    return [note for note in notes if isinstance(note, Mapping) and "scope_of" in note] if isinstance(notes, list) else []
+
+
+STANDS = {      # framework 0.56.0: what a refusal adds in a cycle whose hand-over may name an entry the library holds already
+    "entry": ", or an entry the published library holds that your package leaves as it is",
+    "scope": ", or one a claim of scope of the published library is about, which your package still makes word for word",
+    "retain": "; an item that names an entry the published library holds changes nothing and goes with `retain`",
+}
+
+
+def considered_refusals(considered: Any, *, local: Sequence[Mapping[str, Any]], records: Sequence[str], decision: Any, entries: Sequence[Mapping[str, Any]], scoped: set[Any],
+                        standing: bool = False, kept: Collection[str] = (), kept_scoped: Collection[str] = (), optional: Collection[tuple[str, str]] = (), settled: bool = False,
+                        facts: dict[str, Any] | None = None) -> list[str]:
     """Why what a hand-over says of the skills of the tasks' own cannot be taken; empty when it can. Static.
 
     Every skill that awaits a decision (``local``) is named once, with one of :data:`DISPOSITIONS` and why. To share
     something is to change the package: the ``entry`` it goes into is an entry the hand-over lists (or, for
     ``share_scope``, a skill a claim of scope names), and the decision is not ``retain``.
+
+    ``standing`` (framework 0.56.0; a cycle that brings a decision back on what other tasks showed): the knowledge of
+    a skill may be in the library already. An item that shares may then also name an entry the published library
+    holds and the hand-over leaves as it is (``kept``; with ``share_scope``, a skill a claim of scope of the published
+    library is about, ``kept_scoped``). A decision that shared something in an earlier round is given again so, and
+    so is said of a skill whose knowledge an earlier round put there. Such an item changes nothing of the package,
+    and goes with ``retain`` as with any other decision. Without it the rule is what it was, word for word.
+
+    ``optional`` (framework 0.57.0; :mod:`friday_agent.selective_review`): the skills with an earlier decision that
+    the session may look at again and that no completed look of its hand-over names. Such a decision is not given
+    again: it stands as it is, with what it was made on. (One that a completed look names is among ``local``.)
+    ``settled`` (framework 0.58.0; :mod:`friday_agent.look_evidence`): the looks that count are the ones that settled
+    their question, and the refusal says so.
+
+    ``facts`` (framework 0.59.4; :mod:`friday_agent.correction_account`): a mapping the caller keeps. Where what a
+    ``share_scope`` item names is refused, the item is put there (``share_scope``: its task, its skill and its ``entry``).
+    It changes nothing of what is refused.
     """
     if not isinstance(considered, list) or not all(isinstance(item, Mapping) for item in considered):
         return ["`considered` is a list of mappings"]
@@ -1889,6 +2063,12 @@ def considered_refusals(considered: Any, *, local: Sequence[Mapping[str, Any]], 
     for item in considered:
         key = (item.get("task"), item.get("skill"))
         name = f"`considered`, task `{key[0]}`, skill `{key[1]}`"
+        if key in optional and key not in waiting:
+            found.append(f"{name}: an earlier decision is given again only with the completed look that examined it (`reconsideration`): record the look and what it cited, or leave the item out, and the decision stands as it is"
+                         if not settled else
+                         f"{name}: an earlier decision is given again only by a look that settled a question about it (`reconsideration`: `holds` or `does_not_hold`, on what it read of every task the question concerns): "
+                         "leave the item out, and the decision stands as it is; a question that stays open is kept for a later session")
+            continue
         if key not in waiting or key in seen:
             found.append(f"{name}: it names, once, a skill that awaits a decision: one of {sorted(f'{task}/{skill}' for task, skill in waiting)}")
             continue
@@ -1906,12 +2086,18 @@ def considered_refusals(considered: Any, *, local: Sequence[Mapping[str, Any]], 
             found += [f"{name}: `records` names `{run}`, which is no run you were given" for run in named if run not in records]
         if disposition == "keep_local":
             continue
+        if standing and isinstance(item.get("entry"), str) and item["entry"] in (kept_scoped if disposition == "share_scope" else kept):
+            continue      # the knowledge is in an entry the library holds already, which this hand-over leaves as it is: nothing of the package changes for it
+        # A value that cannot be a name (a list of names, say) is no entry; read as it was, it ended the step with an error in the place of a refusal.
+        entry = item.get("entry") if isinstance(item.get("entry"), (str, int, float, bool, type(None))) else object()
         if decision == "retain":
-            found.append(f"{name}: to share something changes the package, and the decision is `retain`")
-        elif disposition == "share_scope" and item.get("entry") not in scoped:
-            found.append(f"{name}: `entry` names the shared skill a claim of scope (`scopes`) is about")
-        elif disposition != "share_scope" and item.get("entry") not in listed:
-            found.append(f"{name}: `entry` names the shared skill of `entries` the knowledge goes into")
+            found.append(f"{name}: to share something changes the package, and the decision is `retain`" + (STANDS["retain"] if standing else ""))
+        elif disposition == "share_scope" and entry not in scoped:
+            if facts is not None:
+                facts.setdefault("share_scope", []).append({"task": key[0], "skill": key[1], "entry": item.get("entry")})
+            found.append(f"{name}: `entry` names the shared skill a claim of scope (`scopes`) is about" + (STANDS["scope"] if standing else ""))
+        elif disposition != "share_scope" and entry not in listed:
+            found.append(f"{name}: `entry` names the shared skill of `entries` the knowledge goes into" + (STANDS["entry"] if standing else ""))
     found += [f"`considered` says for every skill that awaits a decision what becomes of it: task `{task}`, skill `{skill}` is missing" for task, skill in sorted(waiting - seen)]
     return found
 
@@ -2402,7 +2588,7 @@ def cases_text(cases: Mapping[str, Mapping[str, Mapping[str, Any]]]) -> str:
     return "\n".join(lines)
 
 
-def local_skills(traces: Mapping[str, Mapping[str, Any]], decisions: Mapping[str, Mapping[str, Any]] | None = None) -> list[dict[str, Any]]:
+def local_skills(traces: Mapping[str, Mapping[str, Any]], decisions: Mapping[str, Mapping[str, Any]] | None = None, *, across: bool = False, selective: bool = False) -> list[dict[str, Any]]:
     """The skills of the tasks' own that the records show executed, each with its runs and what a Curator decided of it.
 
     ``traces``: by run, ``task``, ``skills`` (:func:`friday_agent.library.skill_trace`) and ``part`` (the session
@@ -2410,7 +2596,17 @@ def local_skills(traces: Mapping[str, Mapping[str, Any]], decisions: Mapping[str
     ``records`` (the runs it was given), ``endings`` (what those showed of the skill) and ``parts`` (the parts that
     had run). A skill ``awaits`` a decision when none is on record (``not_considered``), or when a run since the
     decision shows an ending its records did not, or is a run of a part they did not hold (``new_evidence``).
+
+    ``across`` (framework 0.56.0; :mod:`friday_agent.across_tasks`): a decision is open again as well on what a
+    skill of another task's own showed that it was not made on (``evidence_of_other_tasks``), and every skill that
+    has a decision carries ``since``, what was recorded of other tasks since it. Without it the list is what it was.
+
+    ``selective`` (framework 0.57.0; :mod:`friday_agent.selective_review`), with ``across``: such a decision awaits
+    nothing. It is ``optional``: whether the session looks at it again is its own choice, and it answers for the ones
+    it looked at. What awaits a decision is then what awaited one before 0.56.0.
     """
+    from friday_agent import across_tasks
+
     found: dict[tuple[str, str], dict[str, Any]] = {}
     for run, told in traces.items():
         for skill, entry in told["skills"].items():
@@ -2437,7 +2633,14 @@ def local_skills(traces: Mapping[str, Mapping[str, Any]], decisions: Mapping[str
                     ([f"runs show it as {', '.join(f'`{ending}`' for ending in endings)}, which the records of that decision did not"] if endings else [])
                     + (["its part was revised and has run"] if parts else [])
                 )
-        listed.append({**item, "decision": decision, "awaits": awaits, "why": why})
+        more: dict[str, Any] = {}
+        if across and decision is not None:
+            more["since"] = across_tasks.since(task, decision, [found[key] for key in sorted(found)])
+            if awaits is None and more["since"] and selective:
+                more["optional"] = True
+            elif awaits is None and more["since"]:
+                awaits, why = across_tasks.AWAITS, across_tasks.why(decision, more["since"])
+        listed.append({**item, "decision": decision, "awaits": awaits, "why": why, **more})
     return listed
 
 
@@ -2708,7 +2911,8 @@ def counterexample_signs(*, completed: bool, contradicted: bool, answers: Sequen
 
 
 def curator_triggers(
-    *, traces: Mapping[str, Mapping[str, Any]], revised_since_curation: Sequence[str], shared: Sequence[str], decisions: Mapping[str, Mapping[str, Any]] | None = None,
+    *, traces: Mapping[str, Mapping[str, Any]], revised_since_curation: Sequence[str], shared: Sequence[str], decisions: Mapping[str, Mapping[str, Any]] | None = None, across: bool = False,
+    selective: bool = False,
 ) -> dict[str, list[str]]:
     """The Curator's triggers that hold, from the records alone, each with what it rests on.
 
@@ -2735,8 +2939,12 @@ def curator_triggers(
     challenged = sorted(name for name, told in traces.items() if any(entry["executed"] > entry["verified"] for skill, entry in told["skills"].items() if skill in shared))
     if challenged:
         found["evidence_challenges_a_shared_skill"] = challenged
-    listed = local_skills(traces, decisions)
-    for awaits, trigger in (("not_considered", "task_skill_not_considered"), ("new_evidence", "new_evidence_on_a_decision")):
+    from friday_agent import across_tasks
+
+    # Framework 0.56.0: with `across`, a decision is open again as well on what a skill of another task's own showed since (:mod:`friday_agent.across_tasks`).
+    # Framework 0.57.0: with `selective`, such a decision awaits nothing and is no trigger (:mod:`friday_agent.selective_review`).
+    listed = local_skills(traces, decisions, across=across, selective=selective)
+    for awaits, trigger in (("not_considered", "task_skill_not_considered"), ("new_evidence", "new_evidence_on_a_decision"), (across_tasks.AWAITS, across_tasks.TRIGGER)):
         named = [f"{item['task']}/{item['skill']}" for item in listed if item["awaits"] == awaits]
         if named:
             found[trigger] = named
@@ -2764,6 +2972,8 @@ STEPS = (
     # Framework 0.37.0, the third version of the cycle's harness: what a session could open, opened and cited; the runs that
     # challenge a shared skill as they were laid out for the Curator; and the recheck of a candidate revised after its checks.
     "access_recorded", "challenges_given", "recheck_planned", "recheck_run", "recheck_not_run", "candidate_rechecked",
+    # Framework 0.59.1: the runs of a recheck that were planned in a form the launcher refuses, launched as the runs they recheck were.
+    "recheck_launch_corrected",
     # Framework 0.33.2: answers about quality that a hand-over of the Curator left undelivered, and their return to it.
     "answers_to_return", "answers_returned",
     # Framework 0.38.0: a cycle that continues from a hand-over of the Curator of an earlier cycle.
@@ -2807,6 +3017,8 @@ STEPS = (
     "challenge_read", "ordinary_later_version_passes",
     # Framework 0.44.0 (PROJECT.md D114): what a revision of the program did from the scenes of a pair that was frozen with the version before it.
     "pair_revised_read",
+    # framework 0.52.0: one change the host makes during the episode of a trial, registered with its case before anything runs
+    "change_registered",
     # The recorded quality feedback a session that adapts a copy is given for the runs it is handed.
     "quality_given_to_an_adaptation",
     # Framework 0.45.0: a session of the Actor that repairs a program or adapts a copy is handed the host's record of the calls of its runs into the library.
@@ -2820,6 +3032,35 @@ STEPS = (
     # Framework 0.47.0 (the user's instruction of 2026-12-09): the starts a revision of version 10 of the Actor's harness is told its
     # change is run from, by name, before its session runs.
     "starts_told",
+    # Framework 0.49.0 (PROJECT.md D126; :mod:`friday_agent.kept_back`): the hand-over that states the outcome of a round's verification keeps
+    # the library as it was; the package as it was tested, the check that failed and the Curator's reason stay on record.
+    "library_kept_after_verification",
+    # Framework 0.50.0 (PROJECT.md D127; :mod:`friday_agent.repair_fallback`): the hand-over that makes the one repair of a round says that the
+    # library is kept as it was if the repair still fails; and what the host read of the runs of that repair when it closed the round
+    # (`check_failed`: the word is honoured; anything else, `undetermined` told as itself: it does not apply).
+    "repair_fallback_recorded", "repair_fallback_read",
+    # Framework 0.51.0 (PROJECT.md D128; :mod:`friday_agent.carried_forward`): how the host read what a hand-over after the first of a round
+    # says of the candidates and the ranking that hand-over froze, and what it took of them.
+    "round_carried_forward",
+    # Framework 0.53.0 (the user, 2026-12-11; :mod:`friday_agent.skill_account`): the comparisons of two tasks' skills part by part that the first
+    # hand-over of a round carried, and the host's account of the item a round verified, made at its close from the records the cycle keeps.
+    "whole_skills_compared", "account_recorded", "starter_recorded",
+    # Framework 0.57.0 (the user, 2026-12-14; :mod:`friday_agent.selective_review`): the questions a hand-over raised about earlier decisions and the
+    # looks it took, with the host's account of them (what the rule counts with, and the decisions that were and were not looked at).
+    "reconsideration_recorded",
+    # Framework 0.58.0 (the user, 2026-12-14; :mod:`friday_agent.look_evidence`): what a hand-over did to the questions on record that no look settled:
+    # the ones it opened, took up and closed.
+    "questions_kept",
+    # Framework 0.59.4 (the user, 2026-12-18; :mod:`friday_agent.correction_account`): what the host put on record of a refused hand-over of the Curator beside
+    # its refusals (what the refusals read together, and what the checks of the next stage find in the same files), and the account of the correction so
+    # far that the session which corrects it was given.
+    "correction_account_recorded", "correction_account_given",
+    # The same version, after the user's review of 2026-12-19: a session the term held for that was given nothing (which is no session that was given an
+    # account), whether the stream of a session that was given one shows its lines, and what of the account could not be made or read.
+    "correction_account_not_given", "correction_account_shown", "correction_account_failed",
+    # The same version, after the user's second message of 2026-12-19: what a hand-over that changes the package does with the claims of scope the
+    # published library makes (how many it makes again, and of the others what stands in the files), read where the registration holds the term.
+    "correction_account_published_claims",
 )
 
 
@@ -2863,8 +3104,15 @@ class CycleLog:
 def harness_record(
     *, campaign: Mapping[str, Any], actor: Mapping[str, Any], operations: Operations, limits: Mapping[str, Any], criteria: Mapping[str, Any], host: Mapping[str, Any] | None = None,
     quality: bool = False, scope: bool = False, second: bool = False, requests: int = 0, third: bool = False, fourth: bool = False, fifth: bool = False,
+    correction_account: bool = False,
 ) -> dict[str, Any]:
     """What is frozen of the three roles before formal collection, with one digest over all of it.
+
+    ``correction_account`` (framework 0.59.4; the user, 2026-12-19: "Under the same 0.59.4 framework and otherwise identical
+    settings, enabling and disabling `correction_account` currently produces the same `harness_sha256`."): the cycle is opened
+    under that term. What the term adds is recorded by the module that holds it (:func:`friday_agent.correction_account.record`),
+    so that the digest of the harness tells a cycle opened under it from one opened without it; without it the record is what
+    it was.
 
     ``fifth`` (framework 0.43.0): the cycle is registered with the fifth version of this harness, which builds on the
     fourth; what it adds is recorded by the module that holds it (:func:`friday_agent.cycle_five.record`).
@@ -3008,6 +3256,10 @@ def harness_record(
             raise ValueError("the fifth version of the cycle's harness builds on the fourth")
         told["cycle_harness"] = 5
         told["fifth"] = cycle_five.record()
+    if correction_account:
+        from friday_agent import correction_account as account_term
+
+        told[account_term.TERM] = account_term.record()
     return {**told, "sha256": _sha(json.dumps(told, sort_keys=True, ensure_ascii=False))}
 
 
@@ -3024,12 +3276,33 @@ def _private_json(path: Path, value: Any) -> None:
         stream.write("\n")
 
 
+def _below(root: Path) -> Callable[[Path], str]:
+    """For a path that a walk of ``root`` returned: its name below ``root``, as ``str(path.relative_to(root))`` gives it (framework 0.59.2).
+
+    A walk returns every path as the root with the names below it joined on, so the text of the path begins with the
+    text of the root and a separator, and what follows is the name. That is read off the text; where a path does not
+    begin so (a root that is the directory a process stands in, written `.`), the name is made as it always was.
+    0.59.1 made it from the parts of both paths for every file, which took half of the time of closing a workspace
+    of a hundred and ninety thousand files.
+    """
+    text = str(root)
+    prefix = text if text.endswith(os.sep) else text + os.sep
+    cut = len(prefix)
+
+    def below(path: Path) -> str:
+        whole = str(path)
+        return whole[cut:] if text != "." and whole.startswith(prefix) and len(whole) > cut else str(path.relative_to(root))
+
+    return below
+
+
 def _close(workspace: Path) -> list[dict[str, Any]]:
     listed = []
+    below = _below(workspace)
     for path in sorted(workspace.rglob("*")):
         os.chmod(path, 0o700 if path.is_dir() else 0o600)
         if path.is_file():
-            listed.append({"path": str(path.relative_to(workspace)), "sha256": hashlib.sha256(path.read_bytes()).hexdigest(), "bytes": path.stat().st_size})
+            listed.append({"path": below(path), "sha256": hashlib.sha256(path.read_bytes()).hexdigest(), "bytes": path.stat().st_size})
     return listed
 
 
@@ -3040,6 +3313,7 @@ def _feedback(path: Path, feedback: Mapping[str, bool]) -> None:
     )
 
 
+@side_by_side.during      # framework 0.59.3: the digests of the runs are made by a few processes, which are ended when this returns or raises
 def prepare_proposer(
     *,
     workspace: Path | str,
@@ -3080,8 +3354,13 @@ def prepare_proposer(
     fourth: Mapping[str, Any] | None = None,
     fifth: Mapping[str, Any] | None = None,
     predictions: Sequence[str] = (),
+    refused: Path | str | None = None,
 ) -> dict[str, Any]:
     """Write the workspace of one Proposer session and the host's record of what it was handed.
+
+    ``refused`` (framework 0.51.0; :mod:`friday_agent.carried_forward`): the file of the proposal the host refused,
+    for a session that corrects it. It is given beside the refusals, for reading (``previous/``), and the task says
+    so. It goes with ``refusals``.
 
     ``predictions`` (framework 0.47.0): the lines of :func:`prediction_lines` the text tells after the reason of the
     call (:func:`proposer_text`); they are kept in the host's record of what the session was handed.
@@ -3216,13 +3495,33 @@ def prepare_proposer(
         if not third or fourth is not None or bounds is not None:
             shutil.rmtree(workspace)
             raise ValueError("the fifth version of the cycle's harness builds on the third, tells its own questions of a task, and gives no table of offsets")
-        text = cycle_five.request_text(text, operations=operations, retries=int(fifth.get("retries", cycle_five.PAIR_RETRIES))) if request is not None else cycle_five.proposer_text(text, fifth, operations=operations)
+        history = fifth.get("history")
+        if history is not None:
+            # Framework 0.52.0: the history of the campaign's questions up to this session, for reading (:mod:`friday_agent.question_history`).
+            from friday_agent import question_history
+
+            (workspace / question_history.DIRECTORY).mkdir()
+            (workspace / question_history.DIRECTORY / question_history.FILE_TEXT).write_text(history["text"], encoding="utf-8")
+            (workspace / question_history.DIRECTORY / question_history.FILE_DATA).write_text(json.dumps(history["data"], indent=1, ensure_ascii=False) + "\n", encoding="utf-8")
+        text = (cycle_five.request_text(text, operations=operations, retries=int(fifth.get("retries", cycle_five.PAIR_RETRIES)), scene_account=fifth.get("scene_account"), history=history is not None) if request is not None
+                else cycle_five.proposer_text(text, {**fifth, "history": history is not None}, operations=operations))
+    if refused is not None:
+        # Framework 0.51.0: the session that corrects a refused proposal is given that proposal as it was handed over.
+        from friday_agent import carried_forward
+
+        if not refusals or not Path(refused).is_file():
+            shutil.rmtree(workspace)
+            raise ValueError("a refused proposal is given to the session that corrects it, with the refusals, and is a file on record")
+        (workspace / "previous").mkdir()
+        shutil.copyfile(refused, workspace / "previous" / PROPOSAL_FILE)
+        text = text.rstrip("\n") + "\n" + carried_forward.REFUSED_PROPOSAL.format(file=PROPOSAL_FILE)
     (workspace / "task.md").write_text(text, encoding="utf-8")
     found = leaks(workspace, forbidden)
     if found:
         shutil.rmtree(workspace)
         raise ValueError("the workspace of the Proposer would hold what it may not: " + "; ".join(found))
     told = {
+        **({"refused_proposal_given": hashlib.sha256(Path(refused).read_bytes()).hexdigest()} if refused is not None else {}),
         "session": session, "role": "proposer", "scope": "choice_of_a_development_trial" if request is None else "trial_for_a_check_of_the_curator", "trigger": trigger,
         "request": None if request is None else dict(request), "candidate_snapshot_sha256": None if candidate_dir is None else library.snapshot_sha256(candidate_dir), "language": language,
         "requirements": [{"source": "user", "text": line} for line in requirements], "operations": operations.told(), "records": {name: str(source) for name, source in records.items()},
@@ -3239,14 +3538,20 @@ def prepare_proposer(
     if fourth is not None:
         told.update(cycle_harness=4, fourth=dict(fourth))
     if fifth is not None:
-        told.update(cycle_harness=5, fifth=dict(fifth), bounds=None, scene_requests="relations in words; no place, distance or bound of the host's is told",
+        told.update(cycle_harness=5, fifth={key: value for key, value in fifth.items() if key != "history"}, bounds=None, scene_requests="relations in words; no place, distance or bound of the host's is told",
                     source_given=source_given)      # framework 0.43.1: the files of the frozen program the session was given, each with its digest
+        if fifth.get("history") is not None:
+            # Framework 0.52.0: the history the session was given is in its workspace; the host's record of the hand-over keeps how many questions it held and what was chosen so far.
+            told.update(proposer_harness=2, scene_requests="relations in words, realised by the outline of a thing; the rules and the gaps are told, no place of the host's is",
+                        question_history={"questions": len(fifth["history"]["data"]["questions"]), "not_expressible": len(fifth["history"]["data"]["not_expressible"]), "chosen_so_far": fifth["history"]["counts"],
+                                          "sha256": hashlib.sha256(fifth["history"]["text"].encode("utf-8")).hexdigest()})
     if predictions:
         told["predictions_told"] = list(predictions)      # framework 0.47.0: what the text told of the predictions of the last revision
     _private_json(session_dir / "handover.json", told)
     return told
 
 
+@side_by_side.during      # framework 0.59.3: the digests of the runs are made by a few processes, which are ended when this returns or raises
 def prepare_curator(
     *,
     workspace: Path | str,
@@ -3293,8 +3598,18 @@ def prepare_curator(
     consolidation: Mapping[str, Sequence[str]] | None = None,
     fifth: Mapping[str, Any] | None = None,
     api_text: str | None = None,
+    correction: Mapping[str, Any] | None = None,
 ) -> dict[str, Any]:
     """Write the workspace of one Curator session and the host's record of what it was handed.
+
+    ``correction`` (framework 0.59.4; the user, 2026-12-18; :mod:`friday_agent.correction_account`): for a session that corrects
+    a refused hand-over in a cycle whose registration says so, the host's account of the correction so far: ``text`` (the
+    section that follows the refusals in the task; None when the host has nothing to add to them) and ``told`` (what the
+    record of the session keeps of it). No file is added to the workspace; the row of ``decisions/sizes.md`` that tells the size
+    of the task tells the size it has with the section, as it does of any task. Without it the task is what it was. A task
+    the section cannot be added to (it tells no refusal, or not once) is written as it was, without the section: the record
+    of the session then says that no account was given and why (``given``, ``failed`` of ``correction_account_told``), and
+    where one was given, which lines of the task it is (``lines``).
 
     ``api_text`` (framework 0.46.0; the user, 2026-12-07, PROJECT.md D117: "Give the Curator an accurate account of the
     available interfaces and built-ins before it writes code."): the text a session that prepares a task is given of
@@ -3493,6 +3808,56 @@ def prepare_curator(
             from friday_agent import cited_runs
 
             text = cited_runs.curator_text(text)
+        if fifth.get("keeps"):
+            # Framework 0.49.0 (PROJECT.md D126): the hand-over that states the outcome of a verification may keep the library as it was (:mod:`friday_agent.kept_back`).
+            from friday_agent import kept_back
+
+            text = kept_back.curator_text(text)
+        if fifth.get("keeps_if_repair_fails"):
+            # Framework 0.50.0 (PROJECT.md D127): the hand-over that makes the one repair of a round may say that the library is kept as it was if the
+            # repair still fails (:mod:`friday_agent.repair_fallback`). Told where the repair is told, and nowhere else.
+            from friday_agent import repair_fallback
+
+            text = repair_fallback.curator_text(text)
+        if fifth.get("carried"):
+            # Framework 0.51.0 (PROJECT.md D128): the host carries the candidates and the ranking of a round forward, and a hand-over that follows
+            # the runs leaves them out (:mod:`friday_agent.carried_forward`). Told where the task speaks of that hand-over.
+            from friday_agent import carried_forward
+
+            text = carried_forward.curator_text(text)
+        if fifth.get("whole_skills"):
+            # Framework 0.53.0 (the user, 2026-12-11; :mod:`friday_agent.skill_account`): the comparison of two tasks' skills part by part, told before
+            # the ranking, and the host's account of the item that was verified, told where the task speaks of the runs that come back.
+            from friday_agent import skill_account
+
+            # Framework 0.58.0: where the registration says so, the smaller part of a comparison may be one the published library holds already.
+            text = skill_account.curator_text(text, tasks=int(fifth["whole_skills"]["tasks"]), already=bool(fifth["whole_skills"].get("already")))
+            if verification:
+                (workspace / "verification" / skill_account.ACCOUNT_FILE).write_text(str(fifth["whole_skills"].get("account") or skill_account.text(())), encoding="utf-8")
+        if fifth.get("evidence_across_tasks"):
+            # Framework 0.56.0 (the user, 2026-12-14; :mod:`friday_agent.across_tasks`): the skills of every task's own side by side, with what was recorded
+            # of other tasks since each decision, and the task says why such a decision is open again where it lists the skills that await one.
+            from friday_agent import across_tasks
+
+            if not fifth.get("selective_review"):
+                text = across_tasks.curator_text(text)
+                (workspace / "local_skills.md").write_text(str(fifth["evidence_across_tasks"]["local_skills"]), encoding="utf-8")
+        if fifth.get("selective_review"):
+            # Framework 0.57.0 (the user, 2026-12-14; :mod:`friday_agent.selective_review`): what is new is told once, the earlier decisions are an
+            # archive that can be searched, and which of them the session looks at again is its own choice by the rule the task tells. Written
+            # here, with the parts and the runs in place: the archive says where the code of each skill is, by lines, and how much there is to read.
+            from friday_agent import selective_review
+
+            if not fifth.get("evidence_across_tasks"):
+                shutil.rmtree(workspace)
+                raise ValueError("a Curator chooses which earlier decisions it looks at again in a cycle that keeps what a decision was made on across the tasks")
+            text = selective_review.curator_text(text)
+            if fifth["selective_review"].get("evidence") is not None:
+                # Framework 0.58.0 (the user, 2026-12-14; :mod:`friday_agent.look_evidence`): a look settles a question on what it read of every task
+                # the question concerns, and a question no look settled is kept for a later session. How a question is opened is what it was.
+                from friday_agent import look_evidence
+
+                text = look_evidence.curator_text(text)
         # Framework 0.44.0: the host's record of the calls into the functions of the library, for the runs the session is given.
         (workspace / cycle_five.CALLS_FILE).write_text(str(fifth.get("shared_calls") or shared_calls.text(())), encoding="utf-8")
         if verification:
@@ -3507,7 +3872,29 @@ def prepare_curator(
 
         (workspace / compatibility.API_FILE).write_text(api_text, encoding="utf-8")
         text = compatibility.curator_text(text)
+    correction_told: dict[str, Any] | None = None if correction is None else {**dict(correction.get("told") or {}), "given": False}
+    if correction is not None and correction.get("text") is not None:
+        # Framework 0.59.4 (the user, 2026-12-18): after the refusals of the hand-over the session is given back, what the host adds to them: what
+        # those refusals read together, what the checks of the next stage find in the same files, and what the hand-overs before it were refused for.
+        # The user, 2026-12-19: "ensure that a failure in optional diagnostic generation does not unnecessarily block the existing correction path":
+        # a task the section cannot be added to is the task it was, and the record says that nothing was given.
+        from friday_agent import correction_account
+
+        try:
+            if not refusals:
+                raise ValueError("the account of a correction is given to a session that corrects a refused hand-over, and this task tells no refusal")
+            text, account_lines = correction_account.curator_text(text, str(correction["text"]))
+        except ValueError as error:
+            correction_told.update(failed=str(error)[:400])
+        else:
+            correction_told.update(given=True, lines=list(account_lines))
     (workspace / "task.md").write_text(text, encoding="utf-8")
+    selective_given: dict[str, Any] | None = None
+    if fifth is not None and fifth.get("selective_review"):
+        # Framework 0.57.0: written last, with every other file in place, so that the sizes told are the sizes of what the session is given.
+        from friday_agent import selective_review
+
+        selective_given = selective_review.write(workspace, languages={name: task["language"] for name, task in tasks.items()}, allowance_tokens=allowance_tokens, **fifth["selective_review"])
     found = leaks(workspace, forbidden)
     if found:
         shutil.rmtree(workspace)
@@ -3537,6 +3924,9 @@ def prepare_curator(
         told.update(consolidation_asked={task: sorted(runs) for task, runs in consolidation.items()})
     if api_text is not None:
         told.update(api_given_sha256=hashlib.sha256(api_text.encode("utf-8")).hexdigest())
+    if correction_told is not None:
+        # Framework 0.59.4: which hand-overs the account told of, its digest and the lines of `task.md` it is; `given` is true when it was added to the task.
+        told.update(correction_account_told=correction_told)
     if fourth is not None:
         told.update(cycle_harness=4, fourth={key: value for key, value in fourth.items() if key not in ("library_scope", "frontier")}, library_scope_given=fourth.get("library_scope") is not None,
                     frontier_sha256=hashlib.sha256(str(fourth["frontier"]).encode("utf-8")).hexdigest())
@@ -3545,6 +3935,10 @@ def prepare_curator(
                                             **{f"{key}_sha256": hashlib.sha256(str(fifth[key]).encode("utf-8")).hexdigest() for key in ("attribution", "original_program", "request", "shared_calls") if fifth.get(key)}},
                     # Framework 0.43.2: which cases the session was told are eligible for a replacement check.
                     eligible_cases={task: sorted(case for case, entry in listed.items() if entry.get("eligible")) for task, listed in (cases or {}).items()})
+        if selective_given is not None:
+            # Framework 0.57.0: what the session was shown of the earlier decisions (the IDs of the archive, and which of them it may look at again),
+            # apart from what its hand-over will say it looked at; and the file of the balance its launcher keeps.
+            told.update(selective_review=selective_given)
     _private_json(session_dir / "handover.json", told)
     return told
 
@@ -3593,6 +3987,8 @@ def run_role(where: Any, campaign: Mapping[str, Any], *, session: str, role: str
                 # Framework 0.41.0: the account of the ledger the session is charged to, when it is not the campaign's own allowance
                 # (a registered diagnostic, or a scoped account that has no token ceiling).
                 **({} if account is None else {"diagnostic": account}),
+                # Framework 0.57.0 (:mod:`friday_agent.selective_review`): where the session was prepared with a file of its balance, the launcher keeps it.
+                **({"balance_file": balance["file"], "balance_reserve_tokens": int(balance["reserve_tokens"])} if (balance := (handed.get("selective_review") or {}).get("balance")) else {}),
             ),
             campaign=campaign, ledger=ledger, home=home,
         )

@@ -99,9 +99,9 @@ from dataclasses import dataclass
 from pathlib import Path
 from typing import Any
 
-from cap_harness import runtime as upstream_runtime
 
-from friday_agent.isolation.loading import SOURCE_FILE, executor_names, undefined_names
+from friday_agent import skill_instance
+from friday_agent.isolation.loading import SOURCE_FILE, check_tree, executor_names, undefined_names
 from friday_agent.isolation.planner import MOTION_TOOLS
 from friday_agent.skill_model import MARK as MARK_COMPOSED
 from friday_agent.skill_model import calls_while_loaded
@@ -521,7 +521,7 @@ def check_package(directory: Path | str, source_program_text: str | None = None,
     for file in package.files:
         tree = ast.parse(file.text)
         try:
-            upstream_runtime._ProgramValidator().visit(tree)
+            check_tree(tree)
             compile(tree, SOURCE_FILE, "exec")
         except (SyntaxError, ValueError, RecursionError, MemoryError) as error:
             problems.append(f"`{file.path}` is not what a program may be: {error}")
@@ -717,7 +717,7 @@ def entries_sha256(directory: Path | str) -> str | None:
     return hashlib.sha256(path.read_bytes()).hexdigest() if path.is_file() and not path.is_symlink() else None
 
 
-def expand_declaration(model_text: str, package_dir: Path | str | None) -> tuple[str, dict[str, Any]]:
+def expand_declaration(model_text: str, package_dir: Path | str | None, forms: Mapping[str, Any] | None = None) -> tuple[str, dict[str, Any]]:
     """The declaration that runs for a task that takes skills of a package, and what was taken.
 
     Every element of ``skills`` that is ``{"shared": "<name>"}`` is replaced
@@ -728,11 +728,21 @@ def expand_declaration(model_text: str, package_dir: Path | str | None) -> tuple
     because which condition rests on an effect is a matter of the task.
     Nothing else of a shared entry can be changed from a task.
 
+    An entry that holds a ``schema`` (framework 1.0.1) reads its facts through
+    ports (:mod:`friday_agent.skill_instance`). A reference to it says, under
+    ``ports``, which of the task's facts each port is, and may set, under
+    ``parameters``, another value than a default. The entry is then written
+    with the instance (``wired``), and the facts its conditions ask to be
+    observed and its tolerances name are the task's, by the wiring; a target
+    of ``needed_by`` names no fact and is written as it is. ``forms``: the
+    task's facts as they were observed, where the caller has observations; a
+    fact of another form than its port's is then refused.
+
     A declaration without a reference is returned as it is, to the byte. A
     declaration that cannot be read as one is returned as it is too: the
     check of a declaration says what is wrong with it. ``ValueError`` when a
     reference names no entry of the package, has another key, names an
-    effect the entry has not, or when the task defines a skill of its own
+    effect the entry has not, is no instance of the entry's schema, or when the task defines a skill of its own
     under the name of an entry of the package.
     """
     told: dict[str, Any] = {"shared": [], "own": [], "entries_sha256": None if package_dir is None else entries_sha256(package_dir)}
@@ -762,6 +772,14 @@ def expand_declaration(model_text: str, package_dir: Path | str | None) -> tuple
         name = skill[SHARED]
         where = f"{MODEL_ENTRIES_FILE}: skills[{index}]"
         extra = sorted(set(skill) - set(_SHARED_REFERENCE))
+        schema = isinstance(name, str) and skill_instance.SCHEMA in entries.get(name, {})
+        if schema:
+            extra = [key for key in extra if key not in skill_instance.REFERENCE_KEYS]
+            if extra:
+                raise ValueError(
+                    f"{where}: a reference to `{name}` has `{SHARED}`, `{skill_instance.PORTS}`, and optionally `{skill_instance.PARAMETERS}` and `needed_by`; "
+                    f"{', '.join(extra)} cannot be set from a task: change the entry of the package"
+                )
         if extra:
             raise ValueError(
                 f"{where}: a skill taken from the package is written `{{\"{SHARED}\": \"<name>\"}}`, optionally with `needed_by`; "
@@ -772,7 +790,14 @@ def expand_declaration(model_text: str, package_dir: Path | str | None) -> tuple
             raise ValueError(f"{where}: the package shares no skill `{name}`; its `{MODEL_ENTRIES_FILE}` has: {listed}")
         if name in told["shared"]:
             raise ValueError(f"{where}: `{name}` is taken twice")
-        entry = copy.deepcopy(entries[name])
+        if schema:
+            facts = model.get("facts")
+            try:
+                entry = skill_instance.expand(entries[name], skill, facts if isinstance(facts, dict) else None, forms)
+            except ValueError as problem:
+                raise ValueError(f"{where}: `{name}`: {problem}") from None
+        else:
+            entry = copy.deepcopy(entries[name])
         needed = skill.get("needed_by", {})
         if not isinstance(needed, dict) or not all(isinstance(targets, list) for targets in needed.values()):
             raise ValueError(f"{where}: `needed_by` maps an effect of `{name}` to a list of `goal` and `<skill>.<condition>`")
